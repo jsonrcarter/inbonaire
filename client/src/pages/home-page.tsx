@@ -3,6 +3,7 @@ import { AppHeader } from "@/components/app-header";
 import { BusinessCard } from "@/components/business-card";
 import { CategoryFilters } from "@/components/category-filters";
 import { DealCard } from "@/components/deal-card";
+import { AdBanner, AdvertiseHere } from "@/components/ad-banner";
 import { useState } from "react";
 import { Sliders, Map } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -52,8 +53,13 @@ export default function HomePage() {
       <AppHeader onSearch={setSearchQuery} />
       
       <main className="container mx-auto px-4 pb-20">
-        {/* Deals Section */}
+        {/* Ad Banner */}
         <section className="mt-4">
+          <AdBanner />
+        </section>
+
+        {/* Deals Section */}
+        <section>
           <div className="flex justify-between items-center mb-3">
             <h2 className="text-lg font-bold">Deals of the Week</h2>
             <a href="#" className="text-sm text-primary font-medium">View All</a>
@@ -117,7 +123,7 @@ export default function HomePage() {
         </section>
         
         {/* Explore Bonaire Map Section */}
-        <section className="mb-12">
+        <section className="mb-6">
           <div className="flex justify-between items-center mb-3">
             <h2 className="text-lg font-bold">Explore Bonaire</h2>
             <Button variant="ghost" size="sm" className="text-primary">
@@ -137,6 +143,11 @@ export default function HomePage() {
               <p className="text-sm">Find local businesses across Bonaire</p>
             </div>
           </div>
+        </section>
+        
+        {/* Advertise Here Section */}
+        <section>
+          <AdvertiseHere />
         </section>
       </main>
     </div>
