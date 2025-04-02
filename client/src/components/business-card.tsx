@@ -1,4 +1,4 @@
-import { FlamingoRating } from "./flamingo-rating";
+import { InbonaireRating } from "./inbonaire-rating";
 import { PremiumBadge } from "./ui/premium-badge";
 import { PriceRangeBadge } from "./price-range-badge";
 import { Heart } from "lucide-react";
@@ -93,7 +93,7 @@ export function BusinessCard({ business, className }: BusinessCardProps) {
         </div>
         
         <div className="mt-1 mb-1.5">
-          <FlamingoRating 
+          <InbonaireRating 
             rating={Math.round(business.avgRating)} 
             showCount={true} 
             count={business.reviewCount}

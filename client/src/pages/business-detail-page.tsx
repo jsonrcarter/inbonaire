@@ -3,7 +3,7 @@ import { useQuery, useMutation } from "@tanstack/react-query";
 import { useParams, useLocation } from "wouter";
 import { Heart, Navigation, ChevronDown, Phone, Globe, MapPin, Clock } from "lucide-react";
 import { AppHeader } from "@/components/app-header";
-import { FlamingoRating } from "@/components/flamingo-rating";
+import { InbonaireRating } from "@/components/inbonaire-rating";
 import { PremiumBadge } from "@/components/ui/premium-badge";
 import { Button } from "@/components/ui/button";
 import { apiRequest, queryClient } from "@/lib/queryClient";
@@ -133,7 +133,7 @@ export default function BusinessDetailPage() {
             </div>
             <h1 className="text-2xl font-bold text-white mt-1">{business.name}</h1>
             <div className="flex items-center mt-1">
-              <FlamingoRating 
+              <InbonaireRating 
                 rating={Math.round(business.avgRating)} 
                 size="md"
               />

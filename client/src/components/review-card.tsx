@@ -1,5 +1,5 @@
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { FlamingoRating } from "./flamingo-rating";
+import { InbonaireRating } from "./inbonaire-rating";
 import { formatDistanceToNow } from "date-fns";
 
 interface ReviewCardProps {
@@ -29,7 +29,7 @@ export function ReviewCard({ review }: ReviewCardProps) {
           </Avatar>
           <div>
             <p className="text-sm font-medium">{review.author.fullName || review.author.username}</p>
-            <FlamingoRating rating={review.rating} size="sm" />
+            <InbonaireRating rating={review.rating} size="sm" />
           </div>
         </div>
         <span className="text-xs text-muted-foreground">

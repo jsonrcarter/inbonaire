@@ -1,6 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
 import { AppHeader } from "@/components/app-header";
-import { TabNavigation } from "@/components/tab-navigation";
 import { format } from "date-fns";
 import { Calendar, MapPin, CalendarPlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -19,7 +18,6 @@ export default function EventsPage() {
   return (
     <div className="pb-20">
       <AppHeader />
-      <TabNavigation />
       
       <div className="container mx-auto px-4 pb-20">
         <div className="mt-4 mb-5">

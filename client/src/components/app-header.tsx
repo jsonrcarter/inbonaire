@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { FlamingoLogo } from "@/lib/flamingo-logo";
+import { InbonaireLogo } from "@/lib/inbonaire-logo";
 import { Search, Heart, User, ArrowLeft } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import { useAuth } from "@/hooks/use-auth";
@@ -53,33 +53,25 @@ export function AppHeader({
               <ArrowLeft className="h-5 w-5 text-gray-600" />
             </button>
           ) : (
-            <Link href="/">
-              <a className="flex items-center">
-                <FlamingoLogo className="h-10 w-10 text-amber-500" />
+            <Link href="/" className="flex items-center">
+                <InbonaireLogo size="lg" />
                 <h1 className="ml-2 text-xl font-bold text-primary">InBonaire</h1>
-              </a>
             </Link>
           )}
           {title && <h1 className="ml-2 text-lg font-semibold">{title}</h1>}
         </div>
         
         <div className="flex items-center">
-          <Link href="/search">
-            <a className="p-2 mr-2 text-gray-600 hover:text-primary" aria-label="Search">
+          <Link href="/search" className="p-2 mr-2 text-gray-600 hover:text-primary" aria-label="Search">
               <Search className="h-5 w-5" />
-            </a>
           </Link>
           
-          <Link href={user ? "/favorites" : "/auth"}>
-            <a className="p-2 mr-2 text-gray-600 hover:text-primary" aria-label="Favorites">
+          <Link href={user ? "/favorites" : "/auth"} className="p-2 mr-2 text-gray-600 hover:text-primary" aria-label="Favorites">
               <Heart className="h-5 w-5" />
-            </a>
           </Link>
           
-          <Link href={user ? "/profile" : "/auth"}>
-            <a className="bg-primary text-white rounded-full h-8 w-8 flex items-center justify-center hover:bg-primary/90">
+          <Link href={user ? "/profile" : "/auth"} className="bg-primary text-white rounded-full h-8 w-8 flex items-center justify-center hover:bg-primary/90">
               <User className="h-4 w-4" />
-            </a>
           </Link>
         </div>
       </div>

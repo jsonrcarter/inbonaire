@@ -1,12 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
 import { AppHeader } from "@/components/app-header";
-import { TabNavigation } from "@/components/tab-navigation";
 import { useState } from "react";
 import { Sliders, MapPin } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CategoryFilters } from "@/components/category-filters";
 import { PremiumBadge } from "@/components/ui/premium-badge";
-import { FlamingoRating } from "@/components/flamingo-rating";
+import { InbonaireRating } from "@/components/inbonaire-rating";
 import { useLocation } from "wouter";
 import { SHOP_CATEGORIES } from "@/lib/utils/constants";
 
@@ -33,7 +32,6 @@ export default function ShoppingPage() {
   return (
     <div className="pb-20">
       <AppHeader />
-      <TabNavigation />
       
       <div className="container mx-auto px-4 pb-20">
         <div className="mt-4">
@@ -88,7 +86,7 @@ export default function ShoppingPage() {
                         )).join(', ')}
                       </p>
                       <div className="mb-2">
-                        <FlamingoRating 
+                        <InbonaireRating 
                           rating={Math.round(shop.avgRating)} 
                           showCount={true} 
                           count={shop.reviewCount}

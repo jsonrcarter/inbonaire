@@ -1,7 +1,7 @@
-import { FlamingoIcon } from "@/lib/flamingo-icon";
+import { InbonaireIcon } from "@/lib/inbonaire-icon";
 import { cn } from "@/lib/utils";
 
-interface FlamingoRatingProps {
+interface InbonaireRatingProps {
   rating: number;
   max?: number;
   className?: string;
@@ -12,7 +12,7 @@ interface FlamingoRatingProps {
   readOnly?: boolean;
 }
 
-export function FlamingoRating({
+export function InbonaireRating({
   rating,
   max = 5,
   className,
@@ -21,12 +21,8 @@ export function FlamingoRating({
   size = 'md',
   onChange,
   readOnly = true
-}: FlamingoRatingProps) {
-  const sizeClasses = {
-    sm: 'h-3 w-3',
-    md: 'h-4 w-4',
-    lg: 'h-5 w-5'
-  };
+}: InbonaireRatingProps) {
+  // Sizes not needed anymore as we use the InbonaireIcon's size prop directly
 
   return (
     <div className={cn("flex items-center", className)}>
@@ -43,11 +39,11 @@ export function FlamingoRating({
             )}
             disabled={readOnly}
           >
-            <FlamingoIcon
+            <InbonaireIcon
+              size={size === 'sm' ? 12 : size === 'md' ? 16 : 20}
               className={cn(
-                sizeClasses[size],
-                i < rating ? "text-amber-500 fill-amber-500" : "text-gray-300",
-                !readOnly && "transition-colors duration-150"
+                i < rating ? "opacity-100" : "opacity-30",
+                !readOnly && "transition-opacity duration-150"
               )}
               aria-hidden="true"
             />
