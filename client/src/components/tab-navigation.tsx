@@ -17,7 +17,7 @@ export function TabNavigation() {
             isHomeActive ? "text-primary border-b-3 border-primary" : "text-muted-foreground"
           )}>
             <Utensils className="inline-block mr-1 h-4 w-4" />
-            Home
+            Food
           </a>
         </Link>
         

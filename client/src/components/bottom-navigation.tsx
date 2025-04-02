@@ -22,7 +22,7 @@ export function BottomNavigation() {
             isHomeActive ? "text-primary" : "text-muted-foreground"
           )}>
             <Utensils className="text-lg mb-1 h-5 w-5" />
-            <span className="text-xs">Home</span>
+            <span className="text-xs">Food</span>
           </a>
         </Link>
         
