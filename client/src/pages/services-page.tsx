@@ -53,32 +53,34 @@ export default function ServicesPage() {
             className="mb-4"
           />
           
-          <div className="grid grid-cols-1 gap-4 mb-12">
+          <div className="mb-12">
             {isLoading ? (
               <div className="py-8 text-center text-muted-foreground">
                 Loading services...
               </div>
             ) : filteredServices.length > 0 ? (
-              filteredServices.map(service => (
-                <div 
-                  key={service.id} 
-                  className="bg-white rounded-lg overflow-hidden shadow-md cursor-pointer"
-                  onClick={() => navigate(`/business/${service.id}`)}
-                >
-                  <div className="flex">
-                    <div className="w-1/3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+                {filteredServices.map(service => (
+                  <div 
+                    key={service.id} 
+                    className="bg-white rounded-lg overflow-hidden shadow-md cursor-pointer flex flex-col h-full"
+                    onClick={() => navigate(`/business/${service.id}`)}
+                  >
+                    <div className="h-40 relative">
                       <img 
                         src={service.imageUrl} 
                         alt={service.name}
                         className="w-full h-full object-cover"
                       />
+                      {service.isPremium && (
+                        <div className="absolute top-2 right-2">
+                          <PremiumBadge size="sm" />
+                        </div>
+                      )}
                     </div>
-                    <div className="w-2/3 p-3">
-                      <div className="flex items-start justify-between mb-1">
-                        <h3 className="font-medium">{service.name}</h3>
-                        {service.isPremium && <PremiumBadge size="sm" />}
-                      </div>
-                      <p className="text-xs text-muted-foreground mb-2">
+                    <div className="p-3 flex-grow flex flex-col">
+                      <h3 className="font-medium text-sm line-clamp-1">{service.name}</h3>
+                      <p className="text-xs text-muted-foreground mb-2 line-clamp-1">
                         {service.categories.map(category => (
                           category.replace(/_/g, ' ').toLowerCase()
                             .split(' ')
@@ -97,14 +99,14 @@ export default function ServicesPage() {
                       <div className="flex flex-wrap gap-1 mb-1">
                         <PriceRangeBadge priceRange={service.priceRange} />
                       </div>
-                      <div className="flex items-center text-xs text-muted-foreground">
-                        <MapPin className="mr-1 h-3 w-3" />
-                        <p>{service.address}</p>
+                      <div className="flex items-center text-xs text-muted-foreground mt-auto">
+                        <MapPin className="mr-1 h-3 w-3 flex-shrink-0" />
+                        <p className="line-clamp-1">{service.address}</p>
                       </div>
                     </div>
                   </div>
-                </div>
-              ))
+                ))}
+              </div>
             ) : (
               <div className="py-8 text-center text-muted-foreground">
                 No services found in this category

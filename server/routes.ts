@@ -341,6 +341,80 @@ async function seedDatabase() {
     });
 
     // Seed events
+    // Annual Bonaire events
+    await storage.createEvent({
+      title: "Bonaire Carnival",
+      description: "The biggest annual cultural celebration on the island with colorful parades, music competitions, and street parties throughout February and March.",
+      imageUrl: "https://images.unsplash.com/photo-1514525253161-7a46d19cd819",
+      location: "Kralendijk",
+      startDate: addDays(new Date(), 55),
+      endDate: addDays(new Date(), 70),
+      category: "Cultural",
+      organizer: "Bonaire Carnival Foundation",
+      ticketLink: "https://bonairecarnival.example.com"
+    });
+
+    await storage.createEvent({
+      title: "Dia di Rincon Festival",
+      description: "A celebration of Bonaire's cultural heritage in the island's oldest village, with traditional food, music, and crafts.",
+      imageUrl: "https://images.unsplash.com/photo-1504196606672-aef5c9cefc92",
+      location: "Rincon",
+      startDate: addDays(new Date(), 45),
+      endDate: addDays(new Date(), 46),
+      category: "Cultural",
+      organizer: "Rincon Community Foundation",
+      ticketLink: null
+    });
+
+    await storage.createEvent({
+      title: "Bonaire International Sailing Regatta",
+      description: "A week-long sailing competition attracting participants from around the Caribbean and beyond, with races for various boat classes.",
+      imageUrl: "https://images.unsplash.com/photo-1534224039826-c7a0fb859ab5",
+      location: "Kralendijk Bay",
+      startDate: addDays(new Date(), 75),
+      endDate: addDays(new Date(), 82),
+      category: "Sport",
+      organizer: "Bonaire Sailing Association",
+      ticketLink: "https://bonairesailing.example.com"
+    });
+    
+    // Happy Hour Events
+    await storage.createEvent({
+      title: "Karel's Beach Bar Happy Hour",
+      description: "Daily happy hour with 2-for-1 drinks and live music on Fridays from 5pm to 7pm. Enjoy tropical cocktails with a stunning sunset view over the water.",
+      imageUrl: "https://images.unsplash.com/photo-1536935338788-846bb9981813",
+      location: "Karel's Beach Bar, Kaya J. N. E. Craane",
+      startDate: new Date(new Date().setHours(17, 0, 0, 0)),
+      endDate: new Date(new Date().setHours(19, 0, 0, 0)),
+      category: "Happy Hour",
+      organizer: "Karel's Beach Bar",
+      ticketLink: null
+    });
+
+    await storage.createEvent({
+      title: "Little Havana Happy Hour",
+      description: "Caribbean-style happy hour every Monday to Friday, 4pm to 6pm with special prices on mojitos and rum cocktails. Live Cuban music on Thursdays.",
+      imageUrl: "https://images.unsplash.com/photo-1470337458703-46ad1756a187",
+      location: "Little Havana, Kaya Grandi 23",
+      startDate: new Date(new Date().setHours(16, 0, 0, 0)),
+      endDate: new Date(new Date().setHours(18, 0, 0, 0)),
+      category: "Happy Hour",
+      organizer: "Little Havana Restaurant & Bar",
+      ticketLink: null
+    });
+
+    await storage.createEvent({
+      title: "Diver's Sunset Social",
+      description: "Special happy hour for divers at Captain Don's Habitat, Monday and Wednesday 5pm to 7pm. Share dive stories and enjoy discounted drinks after a day underwater.",
+      imageUrl: "https://images.unsplash.com/photo-1559732277-7ac0f2ca55e8",
+      location: "Captain Don's Habitat, Kaya Gob. N. Debrot 103",
+      startDate: new Date(new Date().setHours(17, 0, 0, 0)),
+      endDate: new Date(new Date().setHours(19, 0, 0, 0)),
+      category: "Happy Hour",
+      organizer: "Captain Don's Habitat",
+      ticketLink: null
+    });
+    
     await storage.createEvent({
       title: "Taste of Bonaire Festival",
       description: "Experience the diverse culinary delights of Bonaire with local restaurants showcasing their signature dishes, live music, and cultural performances.",
@@ -555,8 +629,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Events routes
   app.get("/api/events", async (req, res) => {
     try {
+      const category = req.query.category as string;
       const events = await storage.getEvents();
-      res.json(events);
+      
+      // Filter events by category if specified
+      const filteredEvents = category
+        ? events.filter(event => event.category === category)
+        : events;
+      
+      res.json(filteredEvents);
     } catch (error) {
       console.error("Error fetching events:", error);
       res.status(500).json({ message: "Failed to fetch events" });

@@ -98,17 +98,19 @@ export default function HomePage() {
         </section>
         
         {/* Restaurant Grid */}
-        <section className="grid grid-cols-2 gap-4 mb-6">
+        <section className="mb-6">
           {restaurantsLoading ? (
-            <div className="col-span-2 py-8 text-center text-muted-foreground">
+            <div className="py-8 text-center text-muted-foreground">
               Loading restaurants...
             </div>
           ) : filteredRestaurants.length > 0 ? (
-            filteredRestaurants.map(restaurant => (
-              <BusinessCard key={restaurant.id} business={restaurant} />
-            ))
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+              {filteredRestaurants.map(restaurant => (
+                <BusinessCard key={restaurant.id} business={restaurant} />
+              ))}
+            </div>
           ) : (
-            <div className="col-span-2 py-8 text-center text-muted-foreground">
+            <div className="py-8 text-center text-muted-foreground">
               No restaurants found for your search
             </div>
           )}
