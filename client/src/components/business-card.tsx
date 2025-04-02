@@ -1,0 +1,116 @@
+import { FlamingoRating } from "./flamingo-rating";
+import { PremiumBadge } from "./ui/premium-badge";
+import { PriceRangeBadge } from "./price-range-badge";
+import { Heart } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { useLocation } from "wouter";
+import { useMutation } from "@tanstack/react-query";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { useAuth } from "@/hooks/use-auth";
+import { useToast } from "@/hooks/use-toast";
+
+interface BusinessCardProps {
+  business: {
+    id: number;
+    name: string;
+    imageUrl: string;
+    priceRange: string;
+    isPremium: boolean;
+    avgRating: number;
+    reviewCount: number;
+    categories: string[];
+    isFavorite: boolean;
+  };
+  className?: string;
+}
+
+export function BusinessCard({ business, className }: BusinessCardProps) {
+  const [, navigate] = useLocation();
+  const { user } = useAuth();
+  const { toast } = useToast();
+  
+  const toggleFavorite = useMutation({
+    mutationFn: async () => {
+      if (!user) throw new Error("You must be logged in to save favorites");
+      
+      if (business.isFavorite) {
+        await apiRequest("DELETE", `/api/favorites/${business.id}`);
+      } else {
+        await apiRequest("POST", "/api/favorites", { businessId: business.id });
+      }
+    },
+    onSuccess: () => {
+      // Invalidate all business related queries to refresh the UI
+      queryClient.invalidateQueries({ queryKey: ["/api/businesses"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/favorites"] });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error",
+        description: error.message,
+        variant: "destructive"
+      });
+    }
+  });
+
+  const handleFavoriteClick = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    toggleFavorite.mutate();
+  };
+
+  return (
+    <div 
+      className={cn("rounded-lg overflow-hidden shadow-md bg-white cursor-pointer", className)} 
+      onClick={() => navigate(`/business/${business.id}`)}
+    >
+      <div className="relative">
+        <img 
+          src={business.imageUrl} 
+          alt={business.name}
+          className="w-full h-36 object-cover" 
+        />
+        <button 
+          className={cn(
+            "absolute top-2 right-2 bg-white bg-opacity-70 rounded-full p-1.5 text-xs",
+            business.isFavorite ? "text-amber-500" : "text-gray-700"
+          )}
+          onClick={handleFavoriteClick}
+        >
+          <Heart className={cn("h-4 w-4", business.isFavorite && "fill-amber-500")} />
+        </button>
+        
+        {business.isPremium && (
+          <div className="absolute bottom-2 left-2">
+            <PremiumBadge />
+          </div>
+        )}
+      </div>
+      
+      <div className="p-3">
+        <div className="flex items-start justify-between">
+          <h3 className="font-medium text-gray-900">{business.name}</h3>
+          <PriceRangeBadge priceRange={business.priceRange} />
+        </div>
+        
+        <div className="mt-1 mb-1.5">
+          <FlamingoRating 
+            rating={Math.round(business.avgRating)} 
+            showCount={true} 
+            count={business.reviewCount}
+          />
+        </div>
+        
+        <div className="flex flex-wrap gap-1">
+          {business.categories.slice(0, 2).map((category, i) => (
+            <span key={i} className="text-xs bg-gray-100 rounded-full px-2 py-0.5">
+              {category.replace(/_/g, ' ').toLowerCase()
+                .split(' ')
+                .map(word => word.charAt(0).toUpperCase() + word.slice(1))
+                .join(' ')}
+            </span>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}

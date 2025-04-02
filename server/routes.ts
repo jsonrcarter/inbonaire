@@ -1,0 +1,684 @@
+import type { Express } from "express";
+import { createServer, type Server } from "http";
+import { storage } from "./storage";
+import { setupAuth } from "./auth";
+import { format, addDays, subDays, addHours } from "date-fns";
+import { BusinessCategory, InsertReview } from "@shared/schema";
+
+// Seed the database with initial data
+async function seedDatabase() {
+  try {
+    // Seed restaurant businesses
+    const oceanViewRestaurant = await storage.createBusiness({
+      name: "Ocean View Restaurant",
+      description: "A waterfront restaurant offering fresh seafood and spectacular views.",
+      address: "Kaya Grandi 19, Kralendijk",
+      phone: "+599 717-1234",
+      website: "https://oceanview.example.com",
+      email: "info@oceanview.example.com",
+      imageUrl: "https://images.unsplash.com/photo-1555396273-367ea4eb4db5",
+      latitude: "12.1490",
+      longitude: "-68.2775",
+      priceRange: "MEDIUM",
+      businessType: "RESTAURANT",
+      isPremium: true
+    });
+
+    await storage.createBusinessCategory({
+      businessId: oceanViewRestaurant.id,
+      category: "LOCAL_CUISINE"
+    });
+
+    await storage.createBusinessCategory({
+      businessId: oceanViewRestaurant.id,
+      category: "DINING"
+    });
+
+    // Add business hours for Ocean View
+    for (let i = 0; i < 7; i++) {
+      await storage.createBusinessHours({
+        businessId: oceanViewRestaurant.id,
+        dayOfWeek: i,
+        openTime: "12:00",
+        closeTime: "22:00",
+        isClosed: i === 1 // Closed on Mondays
+      });
+    }
+
+    const islandCafe = await storage.createBusiness({
+      name: "Island Cafe",
+      description: "Cozy cafe serving breakfast, lunch, and local coffee.",
+      address: "Kaya Isla 45, Kralendijk",
+      phone: "+599 717-5678",
+      website: "https://islandcafe.example.com",
+      email: "hello@islandcafe.example.com",
+      imageUrl: "https://images.unsplash.com/photo-1544148103-0773bf10d330",
+      latitude: "12.1452",
+      longitude: "-68.2789",
+      priceRange: "LOW",
+      businessType: "RESTAURANT",
+      isPremium: false
+    });
+
+    await storage.createBusinessCategory({
+      businessId: islandCafe.id,
+      category: "FAST_FOOD"
+    });
+
+    const flamingoBistro = await storage.createBusiness({
+      name: "Flamingo Bistro",
+      description: "Upscale dining with international cuisine and extensive wine list.",
+      address: "Kaya Flamingo 12, Kralendijk",
+      phone: "+599 717-9012",
+      website: "https://flamingobistro.example.com",
+      email: "reservations@flamingobistro.example.com",
+      imageUrl: "https://images.unsplash.com/photo-1534422298391-e4f8c172dddb",
+      latitude: "12.1467",
+      longitude: "-68.2805",
+      priceRange: "HIGH",
+      businessType: "RESTAURANT",
+      isPremium: true
+    });
+
+    await storage.createBusinessCategory({
+      businessId: flamingoBistro.id,
+      category: "DINING"
+    });
+
+    await storage.createBusinessCategory({
+      businessId: flamingoBistro.id,
+      category: "INTERNATIONAL"
+    });
+
+    const beachBar = await storage.createBusiness({
+      name: "Beach Bar",
+      description: "Casual beachfront bar with cocktails and light fare.",
+      address: "Playa Lechi, Kralendijk",
+      phone: "+599 717-3456",
+      website: "https://beachbar.example.com",
+      email: "info@beachbar.example.com",
+      imageUrl: "https://images.unsplash.com/photo-1482049016688-2d3e1b311543",
+      latitude: "12.1506",
+      longitude: "-68.2820",
+      priceRange: "MEDIUM",
+      businessType: "RESTAURANT",
+      isPremium: false
+    });
+
+    await storage.createBusinessCategory({
+      businessId: beachBar.id,
+      category: "SOUL_FOOD"
+    });
+
+    const bonaireBBQ = await storage.createBusiness({
+      name: "Bonaire BBQ",
+      description: "Local BBQ joint with authentic island flavors.",
+      address: "Kaya Papa Cornes 28, Kralendijk",
+      phone: "+599 717-7890",
+      website: "https://bonairebbq.example.com",
+      email: "eat@bonairebbq.example.com",
+      imageUrl: "https://images.unsplash.com/photo-1476224203421-9ac39bcb3327",
+      latitude: "12.1440",
+      longitude: "-68.2756",
+      priceRange: "MEDIUM",
+      businessType: "RESTAURANT",
+      isPremium: true
+    });
+
+    await storage.createBusinessCategory({
+      businessId: bonaireBBQ.id,
+      category: "LOCAL_CUISINE"
+    });
+
+    const saltAndPepper = await storage.createBusiness({
+      name: "Salt & Pepper",
+      description: "Fast-casual eatery serving sandwiches and local specialties.",
+      address: "Kaya Libertador 15, Kralendijk",
+      phone: "+599 717-2345",
+      website: "https://saltandpepper.example.com",
+      email: "saltandpepper@example.com",
+      imageUrl: "https://images.unsplash.com/photo-1499028344343-cd173ffc68a9",
+      latitude: "12.1482",
+      longitude: "-68.2762",
+      priceRange: "LOW",
+      businessType: "RESTAURANT",
+      isPremium: false
+    });
+
+    await storage.createBusinessCategory({
+      businessId: saltAndPepper.id,
+      category: "FAST_FOOD"
+    });
+
+    // Seed shop businesses
+    const islandBoutique = await storage.createBusiness({
+      name: "Island Boutique",
+      description: "Trendy boutique offering stylish beach wear and accessories.",
+      address: "Kaya Grandi 33, Kralendijk",
+      phone: "+599 717-8901",
+      website: "https://islandboutique.example.com",
+      email: "shop@islandboutique.example.com",
+      imageUrl: "https://images.unsplash.com/photo-1567401893414-76b7b1e5a7a5",
+      latitude: "12.1497",
+      longitude: "-68.2777",
+      priceRange: "MEDIUM",
+      businessType: "SHOP",
+      isPremium: true
+    });
+
+    await storage.createBusinessCategory({
+      businessId: islandBoutique.id,
+      category: "CLOTHING"
+    });
+
+    const bonaireTreasures = await storage.createBusiness({
+      name: "Bonaire Treasures",
+      description: "Souvenir shop featuring locally made crafts and memorabilia.",
+      address: "Kaya J. N. E. Craane 24, Kralendijk",
+      phone: "+599 717-4567",
+      website: "https://bonairetreasures.example.com",
+      email: "info@bonairetreasures.example.com",
+      imageUrl: "https://images.unsplash.com/photo-1589492477829-5e65395b66cc",
+      latitude: "12.1488",
+      longitude: "-68.2768",
+      priceRange: "MEDIUM",
+      businessType: "SHOP",
+      isPremium: false
+    });
+
+    await storage.createBusinessCategory({
+      businessId: bonaireTreasures.id,
+      category: "SOUVENIRS"
+    });
+
+    const vanDenTweel = await storage.createBusiness({
+      name: "Van den Tweel Supermarket",
+      description: "Large supermarket with a wide selection of groceries, including imported items.",
+      address: "Kaya Industria 25, Kralendijk",
+      phone: "+599 717-5678",
+      website: "https://vandentweel.example.com",
+      email: "customer@vandentweel.example.com",
+      imageUrl: "https://images.unsplash.com/photo-1472851294608-062f824d29cc",
+      latitude: "12.1520",
+      longitude: "-68.2745",
+      priceRange: "MEDIUM",
+      businessType: "SHOP",
+      isPremium: true
+    });
+
+    await storage.createBusinessCategory({
+      businessId: vanDenTweel.id,
+      category: "GROCERIES"
+    });
+
+    const elementsArtGallery = await storage.createBusiness({
+      name: "Elements Art Gallery",
+      description: "Art gallery showcasing works by local and Caribbean artists.",
+      address: "Kaya C. E. B. Hellmund 12, Kralendijk",
+      phone: "+599 717-6789",
+      website: "https://elementsart.example.com",
+      email: "art@elementsart.example.com",
+      imageUrl: "https://images.unsplash.com/photo-1460661419201-fd4cecdf8a8b",
+      latitude: "12.1475",
+      longitude: "-68.2792",
+      priceRange: "HIGH",
+      businessType: "SHOP",
+      isPremium: false
+    });
+
+    await storage.createBusinessCategory({
+      businessId: elementsArtGallery.id,
+      category: "ART"
+    });
+
+    // Seed service businesses
+    const bonaireDiveCenter = await storage.createBusiness({
+      name: "Bonaire Dive Center",
+      description: "Full-service dive shop offering equipment rentals, courses, and guided dives.",
+      address: "Kaya Gobernador N. Debrot 73, Kralendijk",
+      phone: "+599 717-8901",
+      website: "https://bonairedive.example.com",
+      email: "dive@bonairedive.example.com",
+      imageUrl: "https://images.unsplash.com/photo-1682905926517-6be3768e29f0",
+      latitude: "12.1512",
+      longitude: "-68.2783",
+      priceRange: "MEDIUM",
+      businessType: "SERVICE",
+      isPremium: true
+    });
+
+    await storage.createBusinessCategory({
+      businessId: bonaireDiveCenter.id,
+      category: "DIVE_SHOPS"
+    });
+
+    const islandWellnessSpa = await storage.createBusiness({
+      name: "Island Wellness Spa",
+      description: "Luxurious spa offering massages, facials, and body treatments.",
+      address: "Kaya Gob. N. Debrot 80, Kralendijk",
+      phone: "+599 717-2345",
+      website: "https://islandwellness.example.com",
+      email: "relax@islandwellness.example.com",
+      imageUrl: "https://images.unsplash.com/photo-1544161515-4ab6ce6db874",
+      latitude: "12.1505",
+      longitude: "-68.2795",
+      priceRange: "HIGH",
+      businessType: "SERVICE",
+      isPremium: false
+    });
+
+    await storage.createBusinessCategory({
+      businessId: islandWellnessSpa.id,
+      category: "SPA_WELLNESS"
+    });
+
+    const abCarRental = await storage.createBusiness({
+      name: "AB Car Rental",
+      description: "Car and scooter rental service with pickup and drop-off at the airport.",
+      address: "Kaya International z/n, Kralendijk",
+      phone: "+599 717-3456",
+      website: "https://abcarrental.example.com",
+      email: "reservations@abcarrental.example.com",
+      imageUrl: "https://images.unsplash.com/photo-1449965408869-eaa3f722e40d",
+      latitude: "12.1523",
+      longitude: "-68.2750",
+      priceRange: "MEDIUM",
+      businessType: "SERVICE",
+      isPremium: true
+    });
+
+    await storage.createBusinessCategory({
+      businessId: abCarRental.id,
+      category: "CAR_RENTAL"
+    });
+
+    const bonaireTours = await storage.createBusiness({
+      name: "Bonaire Tours & Adventures",
+      description: "Tour company offering guided island tours, hiking excursions, and cultural experiences.",
+      address: "Kaya Grandi 42, Kralendijk",
+      phone: "+599 717-4567",
+      website: "https://bonairetours.example.com",
+      email: "tours@bonairetours.example.com",
+      imageUrl: "https://images.unsplash.com/photo-1527631746610-bca00a040d60",
+      latitude: "12.1493",
+      longitude: "-68.2774",
+      priceRange: "MEDIUM",
+      businessType: "SERVICE",
+      isPremium: false
+    });
+
+    await storage.createBusinessCategory({
+      businessId: bonaireTours.id,
+      category: "TOUR_GUIDES"
+    });
+
+    // Seed deals
+    await storage.createDeal({
+      businessId: oceanViewRestaurant.id,
+      title: "Seafood Special",
+      description: "Enjoy our special seafood platter at a discounted price.",
+      imageUrl: "https://images.unsplash.com/photo-1600891964599-f61ba0e24092",
+      discount: "20% OFF",
+      validUntil: addDays(new Date(), 30) // 30 days from now
+    });
+
+    await storage.createDeal({
+      businessId: islandCafe.id,
+      title: "Weekend Brunch",
+      description: "Special weekend brunch menu with complimentary mimosa.",
+      imageUrl: "https://images.unsplash.com/photo-1414235077428-338989a2e8c0",
+      discount: "15% OFF",
+      validUntil: addDays(new Date(), 45) // 45 days from now
+    });
+
+    await storage.createDeal({
+      businessId: beachBar.id,
+      title: "Sunset Cocktails",
+      description: "Buy one, get one free on all cocktails during happy hour.",
+      imageUrl: "https://images.unsplash.com/photo-1565299585323-38d6b0865b47",
+      discount: "BOGO",
+      validUntil: addDays(new Date(), 60) // 60 days from now
+    });
+
+    // Seed events
+    await storage.createEvent({
+      title: "Taste of Bonaire Festival",
+      description: "Experience the diverse culinary delights of Bonaire with local restaurants showcasing their signature dishes, live music, and cultural performances.",
+      imageUrl: "https://images.unsplash.com/photo-1520869578617-557561d7b114",
+      location: "Wilhelmina Park, Kralendijk",
+      startDate: addDays(new Date(), 15), // 15 days from now
+      endDate: addDays(new Date(), 15),
+      category: "Food",
+      organizer: "Bonaire Tourism Board",
+      ticketLink: "https://tasteofbonaire.example.com"
+    });
+
+    await storage.createEvent({
+      title: "Bonaire Jazz Festival",
+      description: "Three nights of world-class jazz performances under the stars, featuring international and Caribbean artists in a beautiful beachfront setting.",
+      imageUrl: "https://images.unsplash.com/photo-1517404774609-da9f1632868e",
+      location: "Plaza Resort Bonaire",
+      startDate: addDays(new Date(), 38), // 38 days from now
+      endDate: addDays(new Date(), 40),
+      category: "Music",
+      organizer: "Bonaire Jazz Foundation",
+      ticketLink: "https://bonairejazz.example.com"
+    });
+
+    await storage.createEvent({
+      title: "Bonaire Dive Festival",
+      description: "Celebrate Bonaire's world-renowned diving with special dive trips, underwater photography workshops, coral restoration activities, and evening socials.",
+      imageUrl: "https://images.unsplash.com/photo-1544551763-46a013bb70d5",
+      location: "Various Dive Shops & Locations",
+      startDate: addDays(new Date(), 25), // 25 days from now
+      endDate: addDays(new Date(), 30),
+      category: "Sport",
+      organizer: "Bonaire Marine Park Foundation",
+      ticketLink: "https://bonairedivefestival.example.com"
+    });
+
+    // Seed reviews
+    // Create a test user for reviews
+    const testUser = await storage.createUser({
+      username: "reviewer1",
+      email: "maria@example.com",
+      password: "$2b$10$JH9at2MmY9yK2N5QlIV8V.UiEezjCN0Q4ZP.fBLtS3oHIScWbUiou", // hashed "password123"
+      fullName: "Maria Johnson"
+    });
+
+    const testUser2 = await storage.createUser({
+      username: "reviewer2",
+      email: "tom@example.com",
+      password: "$2b$10$JH9at2MmY9yK2N5QlIV8V.UiEezjCN0Q4ZP.fBLtS3oHIScWbUiou", // hashed "password123"
+      fullName: "Tom Smith"
+    });
+
+    await storage.createReview({
+      businessId: oceanViewRestaurant.id,
+      userId: testUser.id,
+      rating: 5,
+      comment: "Absolutely loved the fresh seafood here! The view of the ocean while dining was spectacular. Highly recommend the catch of the day."
+    });
+
+    await storage.createReview({
+      businessId: oceanViewRestaurant.id,
+      userId: testUser2.id,
+      rating: 4,
+      comment: "Great atmosphere and friendly staff. The lobster was a bit overpriced but delicious. Would come back for the sunset views alone."
+    });
+
+    await storage.createReview({
+      businessId: flamingoBistro.id,
+      userId: testUser.id,
+      rating: 5,
+      comment: "Exceptional service and the food was outstanding. The wine pairing suggestions were perfect."
+    });
+
+    await storage.createReview({
+      businessId: bonaireDiveCenter.id,
+      userId: testUser.id,
+      rating: 5,
+      comment: "Professional instructors who prioritize safety. Equipment was in excellent condition."
+    });
+
+    await storage.createReview({
+      businessId: islandBoutique.id,
+      userId: testUser2.id,
+      rating: 4,
+      comment: "Great selection of beach wear. Prices are a bit high but the quality is good."
+    });
+
+    console.log("Database seeded successfully");
+  } catch (error) {
+    console.error("Error seeding database:", error);
+  }
+}
+
+export async function registerRoutes(app: Express): Promise<Server> {
+  // Setup authentication routes
+  setupAuth(app);
+
+  // Seed the database
+  await seedDatabase();
+
+  // Business routes
+  app.get("/api/businesses", async (req, res) => {
+    try {
+      const type = req.query.type as string; // "RESTAURANT", "SHOP", "SERVICE"
+      const businesses = type 
+        ? await storage.getBusinessesByType(type)
+        : [];
+      
+      // Enhance businesses with categories and average rating
+      const enhancedBusinesses = await Promise.all(businesses.map(async (business) => {
+        const categories = await storage.getBusinessCategories(business.id);
+        const avgRating = await storage.getBusinessAvgRating(business.id);
+        const reviewCount = (await storage.getReviewsByBusiness(business.id)).length;
+        
+        // Add favorite status if user is logged in
+        let isFavorite = false;
+        if (req.isAuthenticated()) {
+          isFavorite = await storage.checkFavorite(req.user.id, business.id);
+        }
+        
+        return {
+          ...business,
+          categories: categories.map(c => c.category),
+          avgRating,
+          reviewCount,
+          isFavorite
+        };
+      }));
+      
+      res.json(enhancedBusinesses);
+    } catch (error) {
+      console.error("Error fetching businesses:", error);
+      res.status(500).json({ message: "Failed to fetch businesses" });
+    }
+  });
+
+  app.get("/api/businesses/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const business = await storage.getBusiness(id);
+      
+      if (!business) {
+        return res.status(404).json({ message: "Business not found" });
+      }
+      
+      const categories = await storage.getBusinessCategories(id);
+      const hours = await storage.getBusinessHours(id);
+      const reviews = await storage.getReviewsByBusiness(id);
+      const avgRating = await storage.getBusinessAvgRating(id);
+      const deals = await storage.getDealsByBusiness(id);
+      
+      // Add favorite status if user is logged in
+      let isFavorite = false;
+      if (req.isAuthenticated()) {
+        isFavorite = await storage.checkFavorite(req.user.id, id);
+      }
+      
+      const businessDetails = {
+        ...business,
+        categories: categories.map(c => c.category),
+        hours,
+        reviews: await Promise.all(reviews.map(async (review) => {
+          const user = await storage.getUser(review.userId);
+          return {
+            ...review,
+            author: user ? {
+              id: user.id,
+              username: user.username,
+              fullName: user.fullName,
+              initials: user.fullName ? user.fullName.split(' ').map(n => n[0]).join('') : user.username.substring(0, 2).toUpperCase()
+            } : null
+          };
+        })),
+        avgRating,
+        reviewCount: reviews.length,
+        deals,
+        isFavorite
+      };
+      
+      res.json(businessDetails);
+    } catch (error) {
+      console.error("Error fetching business details:", error);
+      res.status(500).json({ message: "Failed to fetch business details" });
+    }
+  });
+
+  // Deals routes
+  app.get("/api/deals", async (req, res) => {
+    try {
+      const deals = await storage.getDeals();
+      
+      // Enhance deals with business info
+      const enhancedDeals = await Promise.all(deals.map(async (deal) => {
+        const business = await storage.getBusiness(deal.businessId);
+        return {
+          ...deal,
+          business: business ? {
+            id: business.id,
+            name: business.name,
+            isPremium: business.isPremium
+          } : null
+        };
+      }));
+      
+      res.json(enhancedDeals);
+    } catch (error) {
+      console.error("Error fetching deals:", error);
+      res.status(500).json({ message: "Failed to fetch deals" });
+    }
+  });
+
+  // Events routes
+  app.get("/api/events", async (req, res) => {
+    try {
+      const events = await storage.getEvents();
+      res.json(events);
+    } catch (error) {
+      console.error("Error fetching events:", error);
+      res.status(500).json({ message: "Failed to fetch events" });
+    }
+  });
+
+  // Reviews routes
+  app.post("/api/reviews", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "You must be logged in to post a review" });
+    }
+    
+    try {
+      const reviewData: InsertReview = {
+        businessId: req.body.businessId,
+        userId: req.user.id,
+        rating: req.body.rating,
+        comment: req.body.comment
+      };
+      
+      const newReview = await storage.createReview(reviewData);
+      
+      // Get user info to send back with the review
+      const user = await storage.getUser(newReview.userId);
+      const enhancedReview = {
+        ...newReview,
+        author: user ? {
+          id: user.id,
+          username: user.username,
+          fullName: user.fullName,
+          initials: user.fullName ? user.fullName.split(' ').map(n => n[0]).join('') : user.username.substring(0, 2).toUpperCase()
+        } : null
+      };
+      
+      res.status(201).json(enhancedReview);
+    } catch (error) {
+      console.error("Error creating review:", error);
+      res.status(500).json({ message: "Failed to create review" });
+    }
+  });
+
+  // Favorites routes
+  app.get("/api/favorites", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "You must be logged in to view favorites" });
+    }
+    
+    try {
+      const favoriteBusinesses = await storage.getFavoriteBusinessesByUser(req.user.id);
+      
+      // Enhance businesses with additional info
+      const enhancedFavorites = await Promise.all(favoriteBusinesses.map(async (business) => {
+        const categories = await storage.getBusinessCategories(business.id);
+        const avgRating = await storage.getBusinessAvgRating(business.id);
+        const reviewCount = (await storage.getReviewsByBusiness(business.id)).length;
+        
+        return {
+          ...business,
+          categories: categories.map(c => c.category),
+          avgRating,
+          reviewCount,
+          isFavorite: true
+        };
+      }));
+      
+      res.json(enhancedFavorites);
+    } catch (error) {
+      console.error("Error fetching favorites:", error);
+      res.status(500).json({ message: "Failed to fetch favorites" });
+    }
+  });
+
+  app.post("/api/favorites", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "You must be logged in to add favorites" });
+    }
+    
+    try {
+      const { businessId } = req.body;
+      
+      // Check if business exists
+      const business = await storage.getBusiness(parseInt(businessId));
+      if (!business) {
+        return res.status(404).json({ message: "Business not found" });
+      }
+      
+      // Check if already favorited
+      const isAlreadyFavorite = await storage.checkFavorite(req.user.id, business.id);
+      if (isAlreadyFavorite) {
+        return res.status(400).json({ message: "Business already in favorites" });
+      }
+      
+      const newFavorite = await storage.createFavorite({
+        userId: req.user.id,
+        businessId: business.id
+      });
+      
+      res.status(201).json({ success: true, favorite: newFavorite });
+    } catch (error) {
+      console.error("Error adding favorite:", error);
+      res.status(500).json({ message: "Failed to add favorite" });
+    }
+  });
+
+  app.delete("/api/favorites/:businessId", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "You must be logged in to remove favorites" });
+    }
+    
+    try {
+      const businessId = parseInt(req.params.businessId);
+      
+      await storage.deleteFavorite(req.user.id, businessId);
+      
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error removing favorite:", error);
+      res.status(500).json({ message: "Failed to remove favorite" });
+    }
+  });
+
+  const httpServer = createServer(app);
+
+  return httpServer;
+}
