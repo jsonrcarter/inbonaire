@@ -1,6 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
 import { AppHeader } from "@/components/app-header";
-import { TabNavigation } from "@/components/tab-navigation";
 import { BusinessCard } from "@/components/business-card";
 import { CategoryFilters } from "@/components/category-filters";
 import { DealCard } from "@/components/deal-card";
@@ -51,7 +50,6 @@ export default function HomePage() {
   return (
     <div className="pb-20">
       <AppHeader onSearch={setSearchQuery} />
-      <TabNavigation />
       
       <main className="container mx-auto px-4 pb-20">
         {/* Deals Section */}
