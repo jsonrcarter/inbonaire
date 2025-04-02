@@ -3,12 +3,17 @@ import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
 // User schema
+export const authProviderEnum = pgEnum('auth_provider', ['LOCAL', 'GOOGLE', 'FACEBOOK']);
+
 export const users = pgTable("users", {
   id: serial("id").primaryKey(),
   username: text("username").notNull().unique(),
   email: text("email").notNull().unique(),
-  password: text("password").notNull(),
+  password: text("password"),
   fullName: text("full_name"),
+  profilePicture: text("profile_picture"),
+  authProvider: authProviderEnum("auth_provider").default('LOCAL'),
+  authProviderId: text("auth_provider_id"),
   createdAt: timestamp("created_at").defaultNow(),
 });
 
@@ -17,6 +22,9 @@ export const insertUserSchema = createInsertSchema(users).pick({
   email: true,
   password: true,
   fullName: true,
+  profilePicture: true,
+  authProvider: true,
+  authProviderId: true,
 });
 
 // Business Categories

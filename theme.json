@@ -1,6 +1,6 @@
 {
   "variant": "vibrant",
-  "primary": "hsl(40, 100%, 50%)",
+  "primary": "oklch(70% 0.1 50)",
   "appearance": "light",
   "radius": 0.5
 }
