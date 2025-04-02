@@ -1,0 +1,78 @@
+Create a user-friendly mobile app that serves as a centralized marketplace for discovering and supporting local businesses in Bonaire, with a focus on restaurants, events, shopping, and services. The app will empower users to explore dining options, events, shops, and service providers while enabling businesses to showcase their offerings through subscriptions.
+
+Core Features:
+1. Home Tab
+Deals of the Week: Highlight promotions/discounts from subscribed restaurants and businesses.
+
+Restaurant Grid: Display restaurant cards in a scrollable grid.
+
+Restaurant Card Details:
+
+Name, thumbnail image, average cost rating (
+0
+–
+0–30, 
+30
+–
+30–60, $60+), and category tags (Local Cuisine, Dining, Soul Food from Home, Finger/Fast Food, International).
+
+Clicking a card opens a dedicated page with:
+
+Full menu, business hours, contact info, photos, subscription badge.
+
+Interactive map pinpointing the location.
+
+Review section (user ratings + written reviews).
+
+"Save to Favorites" button for registered users.
+
+2. Events Tab
+Bonaire Events Calendar:
+
+List local events (food festivals, live music, cultural activities) with dates, descriptions, and ticket links.
+
+Filter by date, category, or location.
+
+3. Shopping Tab
+Local Stores Directory:
+
+Retailers, boutiques, and markets with cards showing name, category (e.g., clothing, groceries), location, and operating hours.
+
+Click for store details, promotions, and user reviews.
+
+4. Services Tab
+Service Providers Directory:
+
+Businesses offering spa treatments, repairs, cleaning, etc.
+
+Cards include service type, pricing range, contact info, and reviews.
+
+User Experience (UX) Requirements:
+Mandatory User Accounts: Registration via email/social media to access reviews, favorites, and deals.
+
+Search & Filters:
+
+Search by name, cuisine, or service type.
+
+Filter restaurants by cost, category, or dietary preferences (e.g., vegan).
+
+Interactive Map Integration: Display all businesses/restaurants with real-time location pins.
+
+Business Model:
+Monthly Subscription for Businesses:
+
+Tiered pricing for restaurants/shops/services to list profiles, menus, and promotions.
+
+Subscribers gain access to analytics (views, clicks, reviews).
+
+Freemium Option: Basic listings for free (limited details), paid tiers for premium visibility.
+
+Additional Features:
+Review System: Users can rate businesses (1–5 stars) and write reviews.
+
+Push Notifications: Alert users about new deals, event reminders, or saved favorites.
+
+Offline Mode: Access saved favorites and business details without internet.
+
+Prompt for Developer/Designer:
+"Design and develop a comprehensive marketplace app for Bonaire that prioritizes local businesses. Focus on intuitive navigation, visually appealing restaurant/service cards, and seamless integration of maps, reviews, and subscription management. Ensure scalability for future features like in-app reservations or payments."
