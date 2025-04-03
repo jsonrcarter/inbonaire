@@ -26,7 +26,7 @@ export default function ServicesPage() {
   });
   
   // Filter services based on selected category
-  const filteredServices = services.filter(service => {
+  const filteredServices = services.filter((service: any) => {
     if (selectedCategory === "ALL") return true;
     return service.categories.includes(selectedCategory);
   });
@@ -42,11 +42,8 @@ export default function ServicesPage() {
         </section>
         
         <div className="mt-4">
-          <div className="flex justify-between items-center mb-3">
+          <div className="mb-3">
             <h2 className="text-xl font-bold">Services</h2>
-            <Button variant="ghost" size="sm" className="text-primary">
-              <Sliders className="mr-1 h-4 w-4" /> Filters
-            </Button>
           </div>
           
           <CategoryFilters 
@@ -66,7 +63,7 @@ export default function ServicesPage() {
               </div>
             ) : filteredServices.length > 0 ? (
               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-                {filteredServices.map(service => (
+                {filteredServices.map((service: any) => (
                   <div 
                     key={service.id} 
                     className="bg-white rounded-lg overflow-hidden shadow-md cursor-pointer flex flex-col h-full"
@@ -87,10 +84,10 @@ export default function ServicesPage() {
                     <div className="p-3 flex-grow flex flex-col">
                       <h3 className="font-medium text-sm line-clamp-1">{service.name}</h3>
                       <p className="text-xs text-muted-foreground mb-2 line-clamp-1">
-                        {service.categories.map(category => (
+                        {service.categories.map((category: string) => (
                           category.replace(/_/g, ' ').toLowerCase()
                             .split(' ')
-                            .map(word => word.charAt(0).toUpperCase() + word.slice(1))
+                            .map((word: string) => word.charAt(0).toUpperCase() + word.slice(1))
                             .join(' ')
                         )).join(', ')}
                       </p>

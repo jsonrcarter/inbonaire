@@ -34,7 +34,7 @@ export default function HomePage() {
   });
   
   // Filter restaurants based on search query and selected category
-  const filteredRestaurants = restaurants.filter(restaurant => {
+  const filteredRestaurants = restaurants.filter((restaurant: any) => {
     // Filter by search query
     if (searchQuery && !restaurant.name.toLowerCase().includes(searchQuery.toLowerCase())) {
       return false;
@@ -72,7 +72,7 @@ export default function HomePage() {
                   Loading deals...
                 </div>
               ) : deals.length > 0 ? (
-                deals.map(deal => (
+                deals.map((deal: any) => (
                   <DealCard key={deal.id} deal={deal} />
                 ))
               ) : (
@@ -86,11 +86,8 @@ export default function HomePage() {
         
         {/* Restaurant Filters */}
         <section className="my-4">
-          <div className="flex items-center justify-between mb-2">
+          <div className="mb-2">
             <h2 className="text-lg font-bold">Restaurants</h2>
-            <Button variant="ghost" size="sm" className="text-primary">
-              <Sliders className="mr-1 h-4 w-4" /> Filters
-            </Button>
           </div>
           
           <CategoryFilters 
@@ -111,7 +108,7 @@ export default function HomePage() {
             </div>
           ) : filteredRestaurants.length > 0 ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-              {filteredRestaurants.map(restaurant => (
+              {filteredRestaurants.map((restaurant: any) => (
                 <BusinessCard key={restaurant.id} business={restaurant} />
               ))}
             </div>

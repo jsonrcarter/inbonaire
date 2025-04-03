@@ -90,11 +90,8 @@ export default function ShoppingPage() {
             </TabsList>
             
             <TabsContent value="shopping">
-              <div className="flex justify-between items-center mb-3">
+              <div className="mb-3">
                 <h2 className="text-xl font-bold">Shopping</h2>
-                <Button variant="ghost" size="sm" className="text-primary">
-                  <Sliders className="mr-1 h-4 w-4" /> Filters
-                </Button>
               </div>
               
               <CategoryFilters 
