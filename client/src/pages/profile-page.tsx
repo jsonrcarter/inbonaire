@@ -3,7 +3,7 @@ import { AppHeader } from "@/components/app-header";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { Settings, LogOut, Heart, Calendar, Clock, Info } from "lucide-react";
+import { Settings, LogOut, Heart, Calendar, Clock, Info, Bell } from "lucide-react";
 import { useLocation } from "wouter";
 
 export default function ProfilePage() {
@@ -78,6 +78,14 @@ export default function ProfilePage() {
             </CardHeader>
             <CardContent className="pb-2">
               <div className="space-y-4">
+                <div className="flex items-center justify-between cursor-pointer" onClick={() => navigate("/notification-settings")}>
+                  <div className="flex items-center">
+                    <Bell className="h-5 w-5 mr-3 text-muted-foreground" />
+                    <span>Notification Settings</span>
+                  </div>
+                  <span className="text-muted-foreground">→</span>
+                </div>
+
                 <div className="flex items-center justify-between cursor-pointer">
                   <div className="flex items-center">
                     <Settings className="h-5 w-5 mr-3 text-muted-foreground" />

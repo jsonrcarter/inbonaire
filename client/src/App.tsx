@@ -13,6 +13,7 @@ import BusinessDetailPage from "@/pages/business-detail-page";
 import FavoritesPage from "@/pages/favorites-page";
 import ProfilePage from "@/pages/profile-page";
 import SearchPage from "@/pages/search-page";
+import NotificationSettingsPage from "@/pages/notification-settings-page";
 import NotFound from "@/pages/not-found";
 import { BottomNavigation } from "@/components/bottom-navigation";
 
@@ -27,6 +28,7 @@ function Router() {
       <Route path="/business/:id" component={BusinessDetailPage} />
       <ProtectedRoute path="/favorites" component={FavoritesPage} />
       <ProtectedRoute path="/profile" component={ProfilePage} />
+      <ProtectedRoute path="/notification-settings" component={NotificationSettingsPage} />
       <Route path="/search" component={SearchPage} />
       <Route component={NotFound} />
     </Switch>

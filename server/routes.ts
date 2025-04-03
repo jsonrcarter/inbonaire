@@ -4,6 +4,7 @@ import { storage } from "./storage";
 import { setupAuth } from "./auth";
 import { format, addDays, subDays, addHours } from "date-fns";
 import { BusinessCategory, InsertReview } from "@shared/schema";
+import { getVapidPublicKey, sendNewDealNotification, sendNewEventNotification } from "./push-notifications";
 
 // Seed the database with initial data
 async function seedDatabase() {
@@ -757,6 +758,104 @@ export async function registerRoutes(app: Express): Promise<Server> {
       console.error("Error removing favorite:", error);
       res.status(500).json({ message: "Failed to remove favorite" });
     }
+  });
+
+  // Notification routes
+  app.post("/api/notifications/subscription", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "You must be logged in to manage notifications" });
+    }
+    
+    try {
+      const { endpoint, expirationTime, keys } = req.body;
+      
+      if (!endpoint || !keys || !keys.p256dh || !keys.auth) {
+        return res.status(400).json({ message: "Invalid subscription data" });
+      }
+      
+      // Delete existing subscription if it exists
+      await storage.deleteNotificationSubscription(req.user.id);
+      
+      // Create new subscription
+      const subscription = await storage.createNotificationSubscription({
+        userId: req.user.id,
+        endpoint,
+        expirationTime: expirationTime || null,
+        p256dh: keys.p256dh,
+        auth: keys.auth
+      });
+      
+      // Ensure user has notification preferences
+      await storage.updateNotificationPreferences(req.user.id, {});
+      
+      res.status(201).json({ success: true, subscription });
+    } catch (error) {
+      console.error("Error saving notification subscription:", error);
+      res.status(500).json({ message: "Failed to save notification subscription" });
+    }
+  });
+  
+  app.delete("/api/notifications/subscription", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "You must be logged in to manage notifications" });
+    }
+    
+    try {
+      await storage.deleteNotificationSubscription(req.user.id);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error removing notification subscription:", error);
+      res.status(500).json({ message: "Failed to remove notification subscription" });
+    }
+  });
+  
+  app.get("/api/notifications/preferences", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "You must be logged in to view notification preferences" });
+    }
+    
+    try {
+      const preferences = await storage.getNotificationPreferences(req.user.id);
+      
+      // If no preferences exist yet, create default ones
+      if (!preferences) {
+        const newPreferences = await storage.updateNotificationPreferences(req.user.id, {});
+        return res.json(newPreferences);
+      }
+      
+      res.json(preferences);
+    } catch (error) {
+      console.error("Error fetching notification preferences:", error);
+      res.status(500).json({ message: "Failed to fetch notification preferences" });
+    }
+  });
+  
+  app.put("/api/notifications/preferences", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "You must be logged in to update notification preferences" });
+    }
+    
+    try {
+      const { deals, events, nearbyOffers } = req.body;
+      
+      // Validate preferences
+      const validPreferences: Partial<{ deals: boolean, events: boolean, nearbyOffers: boolean }> = {};
+      if (typeof deals === 'boolean') validPreferences.deals = deals;
+      if (typeof events === 'boolean') validPreferences.events = events;
+      if (typeof nearbyOffers === 'boolean') validPreferences.nearbyOffers = nearbyOffers;
+      
+      const updatedPreferences = await storage.updateNotificationPreferences(req.user.id, validPreferences);
+      
+      res.json(updatedPreferences);
+    } catch (error) {
+      console.error("Error updating notification preferences:", error);
+      res.status(500).json({ message: "Failed to update notification preferences" });
+    }
+  });
+  
+  // Get the VAPID public key for push notification subscription
+  app.get("/api/notifications/vapid-public-key", (req, res) => {
+    res.json({ publicKey: getVapidPublicKey() });
   });
 
   const httpServer = createServer(app);

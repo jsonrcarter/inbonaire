@@ -6,7 +6,9 @@ import {
   deals, Deal, InsertDeal, 
   events, Event, InsertEvent,
   reviews, Review, InsertReview,
-  favorites, Favorite, InsertFavorite
+  favorites, Favorite, InsertFavorite,
+  notificationSubscriptions, NotificationSubscription, InsertNotificationSubscription,
+  notificationPreferences, NotificationPreference, InsertNotificationPreference
 } from "@shared/schema";
 import session from "express-session";
 import createMemoryStore from "memorystore";
@@ -53,6 +55,15 @@ export interface IStorage {
   checkFavorite(userId: number, businessId: number): Promise<boolean>;
   createFavorite(favorite: InsertFavorite): Promise<Favorite>;
   deleteFavorite(userId: number, businessId: number): Promise<void>;
+  
+  // Notification methods
+  getNotificationSubscription(userId: number): Promise<NotificationSubscription | undefined>;
+  createNotificationSubscription(subscription: InsertNotificationSubscription & { userId: number }): Promise<NotificationSubscription>;
+  deleteNotificationSubscription(userId: number): Promise<void>;
+  getNotificationPreferences(userId: number): Promise<NotificationPreference | undefined>;
+  updateNotificationPreferences(userId: number, preferences: Partial<Omit<InsertNotificationPreference, 'userId'>>): Promise<NotificationPreference>;
+  getUsersSubscribedToDeals(): Promise<{ userId: number; endpoint: string; p256dh: string; auth: string; }[]>;
+  getUsersSubscribedToEvents(): Promise<{ userId: number; endpoint: string; p256dh: string; auth: string; }[]>;
 }
 
 export class MemStorage implements IStorage {
@@ -64,6 +75,8 @@ export class MemStorage implements IStorage {
   private events: Map<number, Event>;
   private reviews: Map<number, Review>;
   private favorites: Map<number, Favorite>;
+  private notificationSubscriptions: Map<number, NotificationSubscription>;
+  private notificationPreferences: Map<number, NotificationPreference>;
   sessionStore: session.SessionStore;
 
   private userCurrentId: number;
@@ -74,6 +87,8 @@ export class MemStorage implements IStorage {
   private eventCurrentId: number;
   private reviewCurrentId: number;
   private favoriteCurrentId: number;
+  private notificationSubscriptionCurrentId: number;
+  private notificationPreferenceCurrentId: number;
 
   constructor() {
     this.sessionStore = new MemoryStore({
@@ -88,6 +103,8 @@ export class MemStorage implements IStorage {
     this.events = new Map();
     this.reviews = new Map();
     this.favorites = new Map();
+    this.notificationSubscriptions = new Map();
+    this.notificationPreferences = new Map();
     
     this.userCurrentId = 1;
     this.businessCurrentId = 1;
@@ -97,6 +114,8 @@ export class MemStorage implements IStorage {
     this.eventCurrentId = 1;
     this.reviewCurrentId = 1;
     this.favoriteCurrentId = 1;
+    this.notificationSubscriptionCurrentId = 1;
+    this.notificationPreferenceCurrentId = 1;
 
     // Sample initialization with default data will happen in routes.ts
   }
@@ -299,6 +318,125 @@ export class MemStorage implements IStorage {
     if (favoriteToDelete) {
       this.favorites.delete(favoriteToDelete[0]);
     }
+  }
+
+  // Notification methods
+  async getNotificationSubscription(userId: number): Promise<NotificationSubscription | undefined> {
+    return Array.from(this.notificationSubscriptions.values()).find(
+      (subscription) => subscription.userId === userId
+    );
+  }
+
+  async createNotificationSubscription(subscription: InsertNotificationSubscription & { userId: number }): Promise<NotificationSubscription> {
+    const id = this.notificationSubscriptionCurrentId++;
+    const now = new Date();
+    const newSubscription: NotificationSubscription = {
+      ...subscription,
+      id,
+      createdAt: now,
+      expirationTime: subscription.expirationTime || null
+    };
+    this.notificationSubscriptions.set(id, newSubscription);
+    return newSubscription;
+  }
+
+  async deleteNotificationSubscription(userId: number): Promise<void> {
+    const subscriptions = Array.from(this.notificationSubscriptions.entries());
+    const subscriptionToDelete = subscriptions.find(([_, subscription]) =>
+      subscription.userId === userId
+    );
+    
+    if (subscriptionToDelete) {
+      this.notificationSubscriptions.delete(subscriptionToDelete[0]);
+    }
+  }
+
+  async getNotificationPreferences(userId: number): Promise<NotificationPreference | undefined> {
+    return Array.from(this.notificationPreferences.values()).find(
+      (preference) => preference.userId === userId
+    );
+  }
+
+  async updateNotificationPreferences(
+    userId: number, 
+    preferences: Partial<Omit<InsertNotificationPreference, 'userId'>>
+  ): Promise<NotificationPreference> {
+    // Check if preferences already exist for this user
+    const existingPreferences = await this.getNotificationPreferences(userId);
+    
+    if (existingPreferences) {
+      // Update existing preferences
+      const updatedPreferences: NotificationPreference = {
+        ...existingPreferences,
+        ...preferences,
+        updatedAt: new Date()
+      };
+      this.notificationPreferences.set(existingPreferences.id, updatedPreferences);
+      return updatedPreferences;
+    } else {
+      // Create new preferences
+      const id = this.notificationPreferenceCurrentId++;
+      const now = new Date();
+      const newPreferences: NotificationPreference = {
+        id,
+        userId,
+        deals: preferences.deals ?? true,
+        events: preferences.events ?? true,
+        nearbyOffers: preferences.nearbyOffers ?? false,
+        createdAt: now,
+        updatedAt: now
+      };
+      this.notificationPreferences.set(id, newPreferences);
+      return newPreferences;
+    }
+  }
+
+  async getUsersSubscribedToDeals(): Promise<{ userId: number; endpoint: string; p256dh: string; auth: string; }[]> {
+    const preferences = Array.from(this.notificationPreferences.values())
+      .filter(pref => pref.deals);
+    
+    const subscriptions = await Promise.all(
+      preferences.map(async (pref) => {
+        const subscription = await this.getNotificationSubscription(pref.userId);
+        if (subscription) {
+          return {
+            userId: pref.userId,
+            endpoint: subscription.endpoint,
+            p256dh: subscription.p256dh,
+            auth: subscription.auth
+          };
+        }
+        return null;
+      })
+    );
+    
+    return subscriptions.filter((sub): sub is { userId: number; endpoint: string; p256dh: string; auth: string; } => 
+      sub !== null
+    );
+  }
+
+  async getUsersSubscribedToEvents(): Promise<{ userId: number; endpoint: string; p256dh: string; auth: string; }[]> {
+    const preferences = Array.from(this.notificationPreferences.values())
+      .filter(pref => pref.events);
+    
+    const subscriptions = await Promise.all(
+      preferences.map(async (pref) => {
+        const subscription = await this.getNotificationSubscription(pref.userId);
+        if (subscription) {
+          return {
+            userId: pref.userId,
+            endpoint: subscription.endpoint,
+            p256dh: subscription.p256dh,
+            auth: subscription.auth
+          };
+        }
+        return null;
+      })
+    );
+    
+    return subscriptions.filter((sub): sub is { userId: number; endpoint: string; p256dh: string; auth: string; } => 
+      sub !== null
+    );
   }
 }
 
