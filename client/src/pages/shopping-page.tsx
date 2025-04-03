@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { AppHeader } from "@/components/app-header";
+import { AdBanner } from "@/components/ad-banner";
 import { useState } from "react";
 import { Sliders, MapPin, Clock, Beer, Store, RefreshCcw, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -69,6 +70,11 @@ export default function ShoppingPage() {
       <AppHeader />
       
       <div className="container mx-auto px-4 pb-20">
+        {/* Ad Banner */}
+        <section className="mt-4">
+          <AdBanner />
+        </section>
+        
         <div className="mt-4">
           <Tabs defaultValue="shopping">
             <TabsList className="grid grid-cols-3 mb-4">

@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { AppHeader } from "@/components/app-header";
+import { AdBanner } from "@/components/ad-banner";
 import { format } from "date-fns";
 import { Calendar, MapPin, CalendarPlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -20,6 +21,11 @@ export default function EventsPage() {
       <AppHeader />
       
       <div className="container mx-auto px-4 pb-20">
+        {/* Ad Banner */}
+        <section className="mt-4">
+          <AdBanner />
+        </section>
+        
         <div className="mt-4 mb-5">
           <h2 className="text-xl font-bold mb-4">Upcoming Events</h2>
           

@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { AppHeader } from "@/components/app-header";
+import { AdBanner } from "@/components/ad-banner";
 import { useState } from "react";
 import { Sliders, MapPin } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -35,6 +36,11 @@ export default function ServicesPage() {
       <AppHeader />
       
       <div className="container mx-auto px-4 pb-20">
+        {/* Ad Banner */}
+        <section className="mt-4">
+          <AdBanner />
+        </section>
+        
         <div className="mt-4">
           <div className="flex justify-between items-center mb-3">
             <h2 className="text-xl font-bold">Services</h2>
