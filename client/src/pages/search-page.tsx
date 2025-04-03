@@ -77,11 +77,11 @@ export default function SearchPage() {
       <AppHeader showSearch={false} showBackButton={true} title="Search" />
       
       <div className="container mx-auto px-4 pb-20">
-        <div className="my-4 relative">
+        <div className="my-4 relative max-w-xs mx-auto">
           <Input
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search restaurants, shops, events..."
+            placeholder="Search..."
             className="w-full rounded-full pl-10"
           />
           <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-5 w-5 text-muted-foreground" />

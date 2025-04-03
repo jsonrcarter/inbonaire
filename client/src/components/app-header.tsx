@@ -78,10 +78,10 @@ export function AppHeader({
       
       {showSearch && (
         <div className="px-4 py-2 bg-white border-t">
-          <div className="relative">
+          <div className="relative max-w-xs mx-auto">
             <Input
               type="search"
-              placeholder="Search restaurants, shops, events..."
+              placeholder="Search..."
               className="w-full rounded-full pl-10 text-sm"
               value={searchValue}
               onChange={handleSearchChange}
