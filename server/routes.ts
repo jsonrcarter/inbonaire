@@ -5,7 +5,6 @@ import { setupAuth } from "./auth";
 import { format, addDays, subDays, addHours } from "date-fns";
 import { BusinessCategory, InsertReview } from "@shared/schema";
 import { getVapidPublicKey, sendNewDealNotification, sendNewEventNotification } from "./push-notifications";
-import { registerBusinessRoutes } from "./business-routes";
 
 // Seed the database with initial data
 async function seedDatabase() {
@@ -858,9 +857,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/notifications/vapid-public-key", (req, res) => {
     res.json({ publicKey: getVapidPublicKey() });
   });
-
-  // Register all business-specific routes for InBonairePro
-  registerBusinessRoutes(app);
 
   const httpServer = createServer(app);
 
