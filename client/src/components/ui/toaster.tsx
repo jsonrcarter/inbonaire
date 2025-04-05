@@ -1,4 +1,4 @@
-import React from "react";
+import * as React from "react";
 import {
   Toast,
   ToastClose,
@@ -7,21 +7,20 @@ import {
   ToastTitle,
   ToastViewport,
 } from "@/components/ui/toast";
+import { useToast } from "@/hooks/use-toast";
 
-// Create a simpler Toaster component that doesn't rely on the useToast hook
 export function Toaster() {
-  const [toasts, setToasts] = React.useState([]);
-
-  // Subscribe to toast events
-  React.useEffect(() => {
-    // Handle any subscriptions if needed
-    return () => {
-      // Cleanup
-    };
-  }, []);
-
+  const { toasts } = useToast();
+  
   return (
     <ToastProvider>
+      {toasts.map(({ id, title, description, variant, open }) => (
+        <Toast key={id} variant={variant} open={open}>
+          {title && <ToastTitle>{title}</ToastTitle>}
+          {description && <ToastDescription>{description}</ToastDescription>}
+          <ToastClose />
+        </Toast>
+      ))}
       <ToastViewport />
     </ToastProvider>
   );
