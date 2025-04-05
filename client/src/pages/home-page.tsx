@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { AppHeader } from "@/components/app-header";
 import { BusinessCard } from "@/components/business-card";
 import { CategoryFilters } from "@/components/category-filters";
+import { VeganFilter } from "@/components/vegan-filter";
 import { DealCard } from "@/components/deal-card";
 import { AdBanner, AdvertiseHere } from "@/components/ad-banner";
 import { useState } from "react";
@@ -12,6 +13,7 @@ import { RESTAURANT_CATEGORIES } from "@/lib/utils/constants";
 export default function HomePage() {
   const [selectedCategory, setSelectedCategory] = useState("ALL");
   const [searchQuery, setSearchQuery] = useState("");
+  const [veganFilterActive, setVeganFilterActive] = useState(false);
   
   // Fetch restaurants
   const { data: restaurants = [], isLoading: restaurantsLoading } = useQuery({
@@ -33,7 +35,12 @@ export default function HomePage() {
     }
   });
   
-  // Filter restaurants based on search query and selected category
+  // Toggle vegan filter
+  const toggleVeganFilter = () => {
+    setVeganFilterActive(!veganFilterActive);
+  };
+  
+  // Filter restaurants based on search query, selected category, and vegan filter
   const filteredRestaurants = restaurants.filter((restaurant: any) => {
     // Filter by search query
     if (searchQuery && !restaurant.name.toLowerCase().includes(searchQuery.toLowerCase())) {
@@ -43,6 +50,16 @@ export default function HomePage() {
     // Filter by category
     if (selectedCategory !== "ALL" && !restaurant.categories.includes(selectedCategory)) {
       return false;
+    }
+    
+    // Filter vegan options (for demonstration, we'll use a simple check if name or description contains "vegan")
+    if (veganFilterActive) {
+      const hasVeganOptions = 
+        (restaurant.name && restaurant.name.toLowerCase().includes("vegan")) || 
+        (restaurant.description && restaurant.description.toLowerCase().includes("vegan"));
+      if (!hasVeganOptions) {
+        return false;
+      }
     }
     
     return true;
@@ -90,14 +107,21 @@ export default function HomePage() {
             <h2 className="text-lg font-bold">Restaurants</h2>
           </div>
           
-          <CategoryFilters 
-            categories={[
-              { id: "ALL", label: "All" },
-              ...RESTAURANT_CATEGORIES
-            ]}
-            selectedCategory={selectedCategory}
-            onSelectCategory={setSelectedCategory}
-          />
+          <div className="flex items-center space-x-2">
+            <CategoryFilters 
+              categories={[
+                { id: "ALL", label: "All" },
+                ...RESTAURANT_CATEGORIES
+              ]}
+              selectedCategory={selectedCategory}
+              onSelectCategory={setSelectedCategory}
+              className="flex-1"
+            />
+            <VeganFilter 
+              isActive={veganFilterActive}
+              onClick={toggleVeganFilter}
+            />
+          </div>
         </section>
         
         {/* Restaurant Grid */}
