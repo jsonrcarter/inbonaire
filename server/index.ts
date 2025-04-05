@@ -50,10 +50,16 @@ app.use((req, res, next) => {
   // importantly only setup vite in development and after
   // setting up all the other routes so the catch-all route
   // doesn't interfere with the other routes
-  if (app.get("env") === "development") {
+  // Always use setupVite in development environment
+  const env = process.env.NODE_ENV || app.get("env");
+  console.log("Environment:", env);
+  
+  if (env === "development" || env === undefined) {
     await setupVite(app, server);
+    console.log("Using Vite development server");
   } else {
     serveStatic(app);
+    console.log("Using static file serving");
   }
 
   // ALWAYS serve the app on port 5000

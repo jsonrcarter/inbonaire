@@ -1,6 +1,7 @@
 import { InbonaireRating } from "./inbonaire-rating";
 import { PremiumBadge } from "./ui/premium-badge";
 import { PriceRangeBadge } from "./price-range-badge";
+import { SocialShare } from "./social-share";
 import { Heart } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useLocation } from "wouter";
@@ -69,15 +70,28 @@ export function BusinessCard({ business, className }: BusinessCardProps) {
           alt={business.name}
           className="w-full h-36 object-cover" 
         />
-        <button 
-          className={cn(
-            "absolute top-2 right-2 bg-white bg-opacity-70 rounded-full p-1.5 text-xs",
-            business.isFavorite ? "text-amber-500" : "text-gray-700"
-          )}
-          onClick={handleFavoriteClick}
-        >
-          <Heart className={cn("h-4 w-4", business.isFavorite && "fill-amber-500")} />
-        </button>
+        <div className="absolute top-2 right-2 flex space-x-1">
+          <button 
+            className={cn(
+              "bg-white bg-opacity-70 rounded-full p-1.5 text-xs",
+              business.isFavorite ? "text-amber-500" : "text-gray-700"
+            )}
+            onClick={handleFavoriteClick}
+          >
+            <Heart className={cn("h-4 w-4", business.isFavorite && "fill-amber-500")} />
+          </button>
+          <div 
+            onClick={(e) => e.stopPropagation()} 
+            className="bg-white bg-opacity-70 rounded-full p-1.5"
+          >
+            <SocialShare 
+              title={business.name}
+              description={`Check out ${business.name} on inBonaire app`}
+              imageUrl={business.imageUrl}
+              url={`/business/${business.id}`}
+            />
+          </div>
+        </div>
         
         {business.isPremium && (
           <div className="absolute bottom-2 left-2">

@@ -12,6 +12,7 @@ import { useToast } from "@/hooks/use-toast";
 import { ReviewCard } from "@/components/review-card";
 import { ReviewForm } from "@/components/review-form";
 import { BusinessHours } from "@/components/business-hours";
+import { SocialShare } from "@/components/social-share";
 import { formatCategory } from "@/lib/utils/constants";
 
 export default function BusinessDetailPage() {
@@ -115,12 +116,22 @@ export default function BusinessDetailPage() {
           >
             <MapPin className="h-5 w-5" />
           </button>
-          <button 
-            className={`absolute top-4 right-4 bg-white rounded-full p-2 shadow-md ${business.isFavorite ? 'text-amber-500' : ''}`}
-            onClick={() => toggleFavorite.mutate()}
-          >
-            <Heart className={`h-5 w-5 ${business.isFavorite ? 'fill-amber-500' : ''}`} />
-          </button>
+          <div className="absolute top-4 right-4 flex space-x-2">
+            <div className="bg-white rounded-full p-2 shadow-md">
+              <SocialShare 
+                title={business.name}
+                description={business.description || `Discover ${business.name} on inBonaire app`}
+                imageUrl={business.imageUrl}
+                url={`/business/${business.id}`}
+              />
+            </div>
+            <button 
+              className={`bg-white rounded-full p-2 shadow-md ${business.isFavorite ? 'text-amber-500' : ''}`}
+              onClick={() => toggleFavorite.mutate()}
+            >
+              <Heart className={`h-5 w-5 ${business.isFavorite ? 'fill-amber-500' : ''}`} />
+            </button>
+          </div>
           <div className="absolute bottom-0 left-0 right-0 p-4 bg-gradient-to-t from-black to-transparent">
             <div className="flex items-center">
               {business.isPremium && (

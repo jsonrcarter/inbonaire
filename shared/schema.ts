@@ -1,9 +1,10 @@
-import { pgTable, text, serial, integer, boolean, timestamp, pgEnum } from "drizzle-orm/pg-core";
+import { pgTable, text, serial, integer, boolean, timestamp, pgEnum, json, decimal } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
 // User schema
 export const authProviderEnum = pgEnum('auth_provider', ['LOCAL', 'GOOGLE', 'FACEBOOK']);
+export const userRoleEnum = pgEnum('user_role', ['CUSTOMER', 'BUSINESS', 'ADMIN']);
 
 export const users = pgTable("users", {
   id: serial("id").primaryKey(),
@@ -14,6 +15,7 @@ export const users = pgTable("users", {
   profilePicture: text("profile_picture"),
   authProvider: authProviderEnum("auth_provider").default('LOCAL'),
   authProviderId: text("auth_provider_id"),
+  role: userRoleEnum("role").default('CUSTOMER'),
   createdAt: timestamp("created_at").defaultNow(),
 });
 
@@ -25,6 +27,7 @@ export const insertUserSchema = createInsertSchema(users).pick({
   profilePicture: true,
   authProvider: true,
   authProviderId: true,
+  role: true,
 });
 
 // Business Categories
@@ -197,6 +200,133 @@ export const insertNotificationPreferencesSchema = createInsertSchema(notificati
   updatedAt: true,
 });
 
+// Business account schema for inBonairePro
+export const businessAccounts = pgTable("business_accounts", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().unique(),
+  businessId: integer("business_id").notNull().unique(),
+  bankName: text("bank_name"),
+  accountNumber: text("account_number"),
+  routingNumber: text("routing_number"),
+  acceptsOrders: boolean("accepts_orders").default(true),
+  deliveryAvailable: boolean("delivery_available").default(false),
+  deliveryRadius: decimal("delivery_radius", { precision: 5, scale: 2 }),
+  minOrderAmount: decimal("min_order_amount", { precision: 10, scale: 2 }),
+  subscriptionTier: text("subscription_tier").default('basic'), // 'basic' or 'premium'
+  subscriptionExpiresAt: timestamp("subscription_expires_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertBusinessAccountSchema = createInsertSchema(businessAccounts).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+// Order status enum
+export const orderStatusEnum = pgEnum('order_status', [
+  'PENDING',
+  'CONFIRMED',
+  'PREPARING',
+  'READY',
+  'COMPLETED',
+  'CANCELLED',
+  'REJECTED'
+]);
+
+// Payment status enum
+export const paymentStatusEnum = pgEnum('payment_status', [
+  'PENDING',
+  'COMPLETED',
+  'FAILED',
+  'REFUNDED'
+]);
+
+// Orders schema
+export const orders = pgTable("orders", {
+  id: serial("id").primaryKey(),
+  customerId: integer("customer_id").notNull(),
+  businessId: integer("business_id").notNull(),
+  orderItems: json("order_items").notNull(), // Array of items with name, quantity, price
+  specialInstructions: text("special_instructions"),
+  subtotal: decimal("subtotal", { precision: 10, scale: 2 }).notNull(),
+  tax: decimal("tax", { precision: 10, scale: 2 }).notNull(),
+  platformFee: decimal("platform_fee", { precision: 10, scale: 2 }).default('3.00'),
+  total: decimal("total", { precision: 10, scale: 2 }).notNull(),
+  status: orderStatusEnum("status").default('PENDING'),
+  paymentStatus: paymentStatusEnum("payment_status").default('PENDING'),
+  isDelivery: boolean("is_delivery").default(false),
+  deliveryAddress: text("delivery_address"),
+  requestedTime: timestamp("requested_time"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertOrderSchema = createInsertSchema(orders).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+// Payments schema
+export const payments = pgTable("payments", {
+  id: serial("id").primaryKey(),
+  orderId: integer("order_id").notNull().unique(),
+  amount: decimal("amount", { precision: 10, scale: 2 }).notNull(),
+  platformFee: decimal("platform_fee", { precision: 10, scale: 2 }).notNull(),
+  merchantAmount: decimal("merchant_amount", { precision: 10, scale: 2 }).notNull(),
+  paymentMethod: text("payment_method").notNull(),
+  transactionId: text("transaction_id"),
+  status: paymentStatusEnum("status").default('PENDING'),
+  payoutDate: timestamp("payout_date"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertPaymentSchema = createInsertSchema(payments).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+// Messages schema for business-customer chat
+export const messages = pgTable("messages", {
+  id: serial("id").primaryKey(),
+  senderId: integer("sender_id").notNull(),
+  recipientId: integer("recipient_id").notNull(),
+  orderId: integer("order_id"),
+  content: text("content").notNull(),
+  isRead: boolean("is_read").default(false),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertMessageSchema = createInsertSchema(messages).omit({
+  id: true,
+  createdAt: true,
+});
+
+// Business analytics
+export const businessAnalytics = pgTable("business_analytics", {
+  id: serial("id").primaryKey(),
+  businessId: integer("business_id").notNull(),
+  date: timestamp("date").notNull(),
+  totalOrders: integer("total_orders").default(0),
+  totalRevenue: decimal("total_revenue", { precision: 10, scale: 2 }).default('0'),
+  totalFees: decimal("total_fees", { precision: 10, scale: 2 }).default('0'),
+  customerCount: integer("customer_count").default(0),
+  avgOrderValue: decimal("avg_order_value", { precision: 10, scale: 2 }),
+  topSellingItems: json("top_selling_items"), // Array of top items
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertBusinessAnalyticsSchema = createInsertSchema(businessAnalytics).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
 // Type exports
 export type User = typeof users.$inferSelect;
 export type InsertUser = z.infer<typeof insertUserSchema>;
@@ -227,3 +357,18 @@ export type InsertNotificationSubscription = z.infer<typeof insertNotificationSu
 
 export type NotificationPreference = typeof notificationPreferences.$inferSelect;
 export type InsertNotificationPreference = z.infer<typeof insertNotificationPreferencesSchema>;
+
+export type BusinessAccount = typeof businessAccounts.$inferSelect;
+export type InsertBusinessAccount = z.infer<typeof insertBusinessAccountSchema>;
+
+export type Order = typeof orders.$inferSelect;
+export type InsertOrder = z.infer<typeof insertOrderSchema>;
+
+export type Payment = typeof payments.$inferSelect;
+export type InsertPayment = z.infer<typeof insertPaymentSchema>;
+
+export type Message = typeof messages.$inferSelect;
+export type InsertMessage = z.infer<typeof insertMessageSchema>;
+
+export type BusinessAnalytic = typeof businessAnalytics.$inferSelect;
+export type InsertBusinessAnalytic = z.infer<typeof insertBusinessAnalyticsSchema>;

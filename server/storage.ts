@@ -8,7 +8,13 @@ import {
   reviews, Review, InsertReview,
   favorites, Favorite, InsertFavorite,
   notificationSubscriptions, NotificationSubscription, InsertNotificationSubscription,
-  notificationPreferences, NotificationPreference, InsertNotificationPreference
+  notificationPreferences, NotificationPreference, InsertNotificationPreference,
+  // inBonairePro types
+  businessAccounts, BusinessAccount, InsertBusinessAccount,
+  orders, Order, InsertOrder,
+  payments, Payment, InsertPayment,
+  messages, Message, InsertMessage,
+  businessAnalytics, BusinessAnalytic, InsertBusinessAnalytic
 } from "@shared/schema";
 import session from "express-session";
 import createMemoryStore from "memorystore";
@@ -23,6 +29,7 @@ export interface IStorage {
   getUserByUsername(username: string): Promise<User | undefined>;
   getUserByEmail(email: string): Promise<User | undefined>;
   createUser(user: InsertUser): Promise<User>;
+  updateUser(id: number, data: Partial<Omit<InsertUser, 'email' | 'username'>>): Promise<User>;
 
   // Business methods
   getBusiness(id: number): Promise<Business | undefined>;
@@ -30,19 +37,25 @@ export interface IStorage {
   getBusinessCategories(businessId: number): Promise<BusinessCategory[]>;
   getBusinessHours(businessId: number): Promise<BusinessHours[]>;
   createBusiness(business: InsertBusiness): Promise<Business>;
+  updateBusiness(id: number, data: Partial<InsertBusiness>): Promise<Business>;
   createBusinessCategory(category: InsertBusinessCategory): Promise<BusinessCategory>;
   createBusinessHours(hours: InsertBusinessHours): Promise<BusinessHours>;
+  updateBusinessHours(id: number, data: Partial<InsertBusinessHours>): Promise<BusinessHours>;
 
   // Deal methods
   getDeal(id: number): Promise<Deal | undefined>;
   getDeals(limit?: number): Promise<Deal[]>;
   getDealsByBusiness(businessId: number): Promise<Deal[]>;
   createDeal(deal: InsertDeal): Promise<Deal>;
+  updateDeal(id: number, data: Partial<InsertDeal>): Promise<Deal>;
+  deleteDeal(id: number): Promise<void>;
 
   // Event methods
   getEvent(id: number): Promise<Event | undefined>;
   getEvents(limit?: number): Promise<Event[]>;
   createEvent(event: InsertEvent): Promise<Event>;
+  updateEvent(id: number, data: Partial<InsertEvent>): Promise<Event>;
+  deleteEvent(id: number): Promise<void>;
 
   // Review methods
   getReviewsByBusiness(businessId: number): Promise<Review[]>;
@@ -64,6 +77,45 @@ export interface IStorage {
   updateNotificationPreferences(userId: number, preferences: Partial<Omit<InsertNotificationPreference, 'userId'>>): Promise<NotificationPreference>;
   getUsersSubscribedToDeals(): Promise<{ userId: number; endpoint: string; p256dh: string; auth: string; }[]>;
   getUsersSubscribedToEvents(): Promise<{ userId: number; endpoint: string; p256dh: string; auth: string; }[]>;
+  
+  // Business Account methods (inBonairePro)
+  getBusinessAccount(id: number): Promise<BusinessAccount | undefined>;
+  getBusinessAccountByUserId(userId: number): Promise<BusinessAccount | undefined>;
+  getBusinessAccountByBusinessId(businessId: number): Promise<BusinessAccount | undefined>;
+  createBusinessAccount(account: InsertBusinessAccount): Promise<BusinessAccount>;
+  updateBusinessAccount(id: number, data: Partial<InsertBusinessAccount>): Promise<BusinessAccount>;
+  
+  // Order methods (inBonairePro)
+  getOrder(id: number): Promise<Order | undefined>;
+  getOrdersByBusiness(businessId: number, status?: string, limit?: number): Promise<Order[]>;
+  getOrdersByCustomer(customerId: number, limit?: number): Promise<Order[]>;
+  createOrder(order: InsertOrder): Promise<Order>;
+  updateOrderStatus(id: number, status: string): Promise<Order>;
+  updateOrderPaymentStatus(id: number, status: string): Promise<Order>;
+  getOrdersCountByBusiness(businessId: number): Promise<number>;
+  
+  // Payment methods (inBonairePro)
+  getPayment(id: number): Promise<Payment | undefined>;
+  getPaymentByOrderId(orderId: number): Promise<Payment | undefined>;
+  getPaymentsByBusiness(businessId: number, limit?: number): Promise<Payment[]>;
+  createPayment(payment: InsertPayment): Promise<Payment>;
+  updatePayment(id: number, data: Partial<InsertPayment>): Promise<Payment>;
+  getBusinessRevenue(businessId: number): Promise<{ totalRevenue: number; platformFees: number; merchantAmount: number; }>;
+  
+  // Message methods (inBonairePro)
+  getMessage(id: number): Promise<Message | undefined>;
+  getMessagesByOrder(orderId: number): Promise<Message[]>;
+  getMessagesBySender(senderId: number, limit?: number): Promise<Message[]>;
+  getMessagesByRecipient(recipientId: number, limit?: number): Promise<Message[]>;
+  getUnreadMessageCountForUser(userId: number): Promise<number>;
+  createMessage(message: InsertMessage): Promise<Message>;
+  markMessageAsRead(id: number): Promise<Message>;
+  
+  // Business Analytics methods (inBonairePro)
+  getBusinessAnalytics(businessId: number, startDate: Date, endDate: Date): Promise<BusinessAnalytic[]>;
+  getBusinessAnalyticsSummary(businessId: number): Promise<BusinessAnalytic | undefined>;
+  createBusinessAnalytics(analytics: InsertBusinessAnalytic): Promise<BusinessAnalytic>;
+  updateBusinessAnalytics(id: number, data: Partial<InsertBusinessAnalytic>): Promise<BusinessAnalytic>;
 }
 
 export class MemStorage implements IStorage {
@@ -77,6 +129,12 @@ export class MemStorage implements IStorage {
   private favorites: Map<number, Favorite>;
   private notificationSubscriptions: Map<number, NotificationSubscription>;
   private notificationPreferences: Map<number, NotificationPreference>;
+  // inBonairePro tables
+  private businessAccounts: Map<number, BusinessAccount>;
+  private orders: Map<number, Order>;
+  private payments: Map<number, Payment>;
+  private messages: Map<number, Message>;
+  private businessAnalytics: Map<number, BusinessAnalytic>;
   sessionStore: session.SessionStore;
 
   private userCurrentId: number;
@@ -89,6 +147,12 @@ export class MemStorage implements IStorage {
   private favoriteCurrentId: number;
   private notificationSubscriptionCurrentId: number;
   private notificationPreferenceCurrentId: number;
+  // inBonairePro IDs
+  private businessAccountCurrentId: number;
+  private orderCurrentId: number;
+  private paymentCurrentId: number;
+  private messageCurrentId: number;
+  private businessAnalyticCurrentId: number;
 
   constructor() {
     this.sessionStore = new MemoryStore({
@@ -106,6 +170,13 @@ export class MemStorage implements IStorage {
     this.notificationSubscriptions = new Map();
     this.notificationPreferences = new Map();
     
+    // inBonairePro maps
+    this.businessAccounts = new Map();
+    this.orders = new Map();
+    this.payments = new Map();
+    this.messages = new Map();
+    this.businessAnalytics = new Map();
+    
     this.userCurrentId = 1;
     this.businessCurrentId = 1;
     this.businessCategoryCurrentId = 1;
@@ -116,6 +187,13 @@ export class MemStorage implements IStorage {
     this.favoriteCurrentId = 1;
     this.notificationSubscriptionCurrentId = 1;
     this.notificationPreferenceCurrentId = 1;
+    
+    // inBonairePro IDs
+    this.businessAccountCurrentId = 1;
+    this.orderCurrentId = 1;
+    this.paymentCurrentId = 1;
+    this.messageCurrentId = 1;
+    this.businessAnalyticCurrentId = 1;
 
     // Sample initialization with default data will happen in routes.ts
   }
@@ -147,6 +225,18 @@ export class MemStorage implements IStorage {
     };
     this.users.set(id, user);
     return user;
+  }
+  
+  async updateUser(id: number, data: Partial<Omit<InsertUser, 'email' | 'username'>>): Promise<User> {
+    const user = await this.getUser(id);
+    if (!user) throw new Error(`User not found: ${id}`);
+    
+    const updatedUser: User = {
+      ...user,
+      ...data
+    };
+    this.users.set(id, updatedUser);
+    return updatedUser;
   }
 
   // Business methods
@@ -181,6 +271,18 @@ export class MemStorage implements IStorage {
     this.businesses.set(id, newBusiness);
     return newBusiness;
   }
+  
+  async updateBusiness(id: number, data: Partial<InsertBusiness>): Promise<Business> {
+    const business = await this.getBusiness(id);
+    if (!business) throw new Error(`Business not found: ${id}`);
+    
+    const updatedBusiness: Business = {
+      ...business,
+      ...data
+    };
+    this.businesses.set(id, updatedBusiness);
+    return updatedBusiness;
+  }
 
   async createBusinessCategory(category: InsertBusinessCategory): Promise<BusinessCategory> {
     const id = this.businessCategoryCurrentId++;
@@ -194,6 +296,18 @@ export class MemStorage implements IStorage {
     const newHours: BusinessHours = { ...hours, id };
     this.businessHours.set(id, newHours);
     return newHours;
+  }
+  
+  async updateBusinessHours(id: number, data: Partial<InsertBusinessHours>): Promise<BusinessHours> {
+    const hours = this.businessHours.get(id);
+    if (!hours) throw new Error(`Business hours not found: ${id}`);
+    
+    const updatedHours: BusinessHours = {
+      ...hours,
+      ...data
+    };
+    this.businessHours.set(id, updatedHours);
+    return updatedHours;
   }
 
   // Deal methods
@@ -224,6 +338,23 @@ export class MemStorage implements IStorage {
     this.deals.set(id, newDeal);
     return newDeal;
   }
+  
+  async updateDeal(id: number, data: Partial<InsertDeal>): Promise<Deal> {
+    const deal = await this.getDeal(id);
+    if (!deal) throw new Error(`Deal not found: ${id}`);
+    
+    const updatedDeal: Deal = {
+      ...deal,
+      ...data
+    };
+    this.deals.set(id, updatedDeal);
+    return updatedDeal;
+  }
+  
+  async deleteDeal(id: number): Promise<void> {
+    if (!this.deals.has(id)) throw new Error(`Deal not found: ${id}`);
+    this.deals.delete(id);
+  }
 
   // Event methods
   async getEvent(id: number): Promise<Event | undefined> {
@@ -246,6 +377,23 @@ export class MemStorage implements IStorage {
     };
     this.events.set(id, newEvent);
     return newEvent;
+  }
+  
+  async updateEvent(id: number, data: Partial<InsertEvent>): Promise<Event> {
+    const event = await this.getEvent(id);
+    if (!event) throw new Error(`Event not found: ${id}`);
+    
+    const updatedEvent: Event = {
+      ...event,
+      ...data
+    };
+    this.events.set(id, updatedEvent);
+    return updatedEvent;
+  }
+  
+  async deleteEvent(id: number): Promise<void> {
+    if (!this.events.has(id)) throw new Error(`Event not found: ${id}`);
+    this.events.delete(id);
   }
 
   // Review methods
@@ -437,6 +585,297 @@ export class MemStorage implements IStorage {
     return subscriptions.filter((sub): sub is { userId: number; endpoint: string; p256dh: string; auth: string; } => 
       sub !== null
     );
+  }
+  
+  // Business Account methods (inBonairePro)
+  async getBusinessAccount(id: number): Promise<BusinessAccount | undefined> {
+    return this.businessAccounts.get(id);
+  }
+  
+  async getBusinessAccountByUserId(userId: number): Promise<BusinessAccount | undefined> {
+    return Array.from(this.businessAccounts.values()).find(
+      (account) => account.userId === userId
+    );
+  }
+  
+  async getBusinessAccountByBusinessId(businessId: number): Promise<BusinessAccount | undefined> {
+    return Array.from(this.businessAccounts.values()).find(
+      (account) => account.businessId === businessId
+    );
+  }
+  
+  async createBusinessAccount(account: InsertBusinessAccount): Promise<BusinessAccount> {
+    const id = this.businessAccountCurrentId++;
+    const now = new Date();
+    const newAccount: BusinessAccount = { 
+      ...account, 
+      id, 
+      createdAt: now,
+      updatedAt: now
+    };
+    this.businessAccounts.set(id, newAccount);
+    return newAccount;
+  }
+  
+  async updateBusinessAccount(id: number, data: Partial<InsertBusinessAccount>): Promise<BusinessAccount> {
+    const account = await this.getBusinessAccount(id);
+    if (!account) throw new Error(`Business account not found: ${id}`);
+    
+    const updatedAccount: BusinessAccount = {
+      ...account,
+      ...data,
+      updatedAt: new Date()
+    };
+    this.businessAccounts.set(id, updatedAccount);
+    return updatedAccount;
+  }
+  
+  // Order methods (inBonairePro)
+  async getOrder(id: number): Promise<Order | undefined> {
+    return this.orders.get(id);
+  }
+  
+  async getOrdersByBusiness(businessId: number, status?: string, limit: number = 20): Promise<Order[]> {
+    let orders = Array.from(this.orders.values())
+      .filter(order => order.businessId === businessId);
+      
+    if (status) {
+      orders = orders.filter(order => order.status === status);
+    }
+    
+    return orders
+      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+      .slice(0, limit);
+  }
+  
+  async getOrdersByCustomer(customerId: number, limit: number = 20): Promise<Order[]> {
+    return Array.from(this.orders.values())
+      .filter(order => order.customerId === customerId)
+      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+      .slice(0, limit);
+  }
+  
+  async createOrder(order: InsertOrder): Promise<Order> {
+    const id = this.orderCurrentId++;
+    const now = new Date();
+    const newOrder: Order = { 
+      ...order, 
+      id, 
+      createdAt: now,
+      updatedAt: now
+    };
+    this.orders.set(id, newOrder);
+    return newOrder;
+  }
+  
+  async updateOrderStatus(id: number, status: string): Promise<Order> {
+    const order = await this.getOrder(id);
+    if (!order) throw new Error(`Order not found: ${id}`);
+    
+    const updatedOrder: Order = {
+      ...order,
+      status: status as any, // Cast to any as a workaround for type issues
+      updatedAt: new Date()
+    };
+    this.orders.set(id, updatedOrder);
+    return updatedOrder;
+  }
+  
+  async updateOrderPaymentStatus(id: number, status: string): Promise<Order> {
+    const order = await this.getOrder(id);
+    if (!order) throw new Error(`Order not found: ${id}`);
+    
+    const updatedOrder: Order = {
+      ...order,
+      paymentStatus: status as any, // Cast to any as a workaround for type issues
+      updatedAt: new Date()
+    };
+    this.orders.set(id, updatedOrder);
+    return updatedOrder;
+  }
+  
+  async getOrdersCountByBusiness(businessId: number): Promise<number> {
+    return Array.from(this.orders.values())
+      .filter(order => order.businessId === businessId)
+      .length;
+  }
+  
+  // Payment methods (inBonairePro)
+  async getPayment(id: number): Promise<Payment | undefined> {
+    return this.payments.get(id);
+  }
+  
+  async getPaymentByOrderId(orderId: number): Promise<Payment | undefined> {
+    return Array.from(this.payments.values()).find(
+      (payment) => payment.orderId === orderId
+    );
+  }
+  
+  async getPaymentsByBusiness(businessId: number, limit: number = 20): Promise<Payment[]> {
+    // Get all orders for this business
+    const businessOrders = Array.from(this.orders.values())
+      .filter(order => order.businessId === businessId)
+      .map(order => order.id);
+      
+    // Find payments for these orders
+    return Array.from(this.payments.values())
+      .filter(payment => businessOrders.includes(payment.orderId))
+      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+      .slice(0, limit);
+  }
+  
+  async createPayment(payment: InsertPayment): Promise<Payment> {
+    const id = this.paymentCurrentId++;
+    const now = new Date();
+    const newPayment: Payment = { 
+      ...payment, 
+      id, 
+      createdAt: now,
+      updatedAt: now
+    };
+    this.payments.set(id, newPayment);
+    return newPayment;
+  }
+  
+  async updatePayment(id: number, data: Partial<InsertPayment>): Promise<Payment> {
+    const payment = await this.getPayment(id);
+    if (!payment) throw new Error(`Payment not found: ${id}`);
+    
+    const updatedPayment: Payment = {
+      ...payment,
+      ...data,
+      updatedAt: new Date()
+    };
+    this.payments.set(id, updatedPayment);
+    return updatedPayment;
+  }
+  
+  async getBusinessRevenue(businessId: number): Promise<{ totalRevenue: number; platformFees: number; merchantAmount: number; }> {
+    // Get all orders for this business with completed payment status
+    const businessOrders = Array.from(this.orders.values())
+      .filter(order => order.businessId === businessId && order.paymentStatus === 'COMPLETED')
+      .map(order => order.id);
+      
+    // Find payments for these orders
+    const payments = Array.from(this.payments.values())
+      .filter(payment => businessOrders.includes(payment.orderId) && payment.status === 'COMPLETED');
+      
+    // Calculate totals
+    const totalRevenue = payments.reduce((sum, payment) => sum + Number(payment.amount), 0);
+    const platformFees = payments.reduce((sum, payment) => sum + Number(payment.platformFee), 0);
+    const merchantAmount = payments.reduce((sum, payment) => sum + Number(payment.merchantAmount), 0);
+    
+    return {
+      totalRevenue,
+      platformFees,
+      merchantAmount
+    };
+  }
+  
+  // Message methods (inBonairePro)
+  async getMessage(id: number): Promise<Message | undefined> {
+    return this.messages.get(id);
+  }
+  
+  async getMessagesByOrder(orderId: number): Promise<Message[]> {
+    return Array.from(this.messages.values())
+      .filter(message => message.orderId === orderId)
+      .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
+  }
+  
+  async getMessagesBySender(senderId: number, limit: number = 50): Promise<Message[]> {
+    return Array.from(this.messages.values())
+      .filter(message => message.senderId === senderId)
+      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+      .slice(0, limit);
+  }
+  
+  async getMessagesByRecipient(recipientId: number, limit: number = 50): Promise<Message[]> {
+    return Array.from(this.messages.values())
+      .filter(message => message.recipientId === recipientId)
+      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+      .slice(0, limit);
+  }
+  
+  async getUnreadMessageCountForUser(userId: number): Promise<number> {
+    return Array.from(this.messages.values())
+      .filter(message => message.recipientId === userId && !message.isRead)
+      .length;
+  }
+  
+  async createMessage(message: InsertMessage): Promise<Message> {
+    const id = this.messageCurrentId++;
+    const now = new Date();
+    const newMessage: Message = { 
+      ...message, 
+      id, 
+      createdAt: now 
+    };
+    this.messages.set(id, newMessage);
+    return newMessage;
+  }
+  
+  async markMessageAsRead(id: number): Promise<Message> {
+    const message = await this.getMessage(id);
+    if (!message) throw new Error(`Message not found: ${id}`);
+    
+    const updatedMessage: Message = {
+      ...message,
+      isRead: true
+    };
+    this.messages.set(id, updatedMessage);
+    return updatedMessage;
+  }
+  
+  // Business Analytics methods (inBonairePro)
+  async getBusinessAnalytics(businessId: number, startDate: Date, endDate: Date): Promise<BusinessAnalytic[]> {
+    return Array.from(this.businessAnalytics.values())
+      .filter(analytic => 
+        analytic.businessId === businessId && 
+        analytic.date >= startDate && 
+        analytic.date <= endDate
+      )
+      .sort((a, b) => a.date.getTime() - b.date.getTime());
+  }
+  
+  async getBusinessAnalytic(id: number): Promise<BusinessAnalytic | undefined> {
+    return this.businessAnalytics.get(id);
+  }
+  
+  async getBusinessAnalyticsSummary(businessId: number): Promise<BusinessAnalytic | undefined> {
+    const analytics = Array.from(this.businessAnalytics.values())
+      .filter(analytic => analytic.businessId === businessId);
+      
+    if (analytics.length === 0) return undefined;
+    
+    // Get the most recent entry
+    return analytics.sort((a, b) => b.date.getTime() - a.date.getTime())[0];
+  }
+  
+  async createBusinessAnalytics(analytics: InsertBusinessAnalytic): Promise<BusinessAnalytic> {
+    const id = this.businessAnalyticCurrentId++;
+    const now = new Date();
+    const newAnalytic: BusinessAnalytic = { 
+      ...analytics, 
+      id, 
+      createdAt: now,
+      updatedAt: now
+    };
+    this.businessAnalytics.set(id, newAnalytic);
+    return newAnalytic;
+  }
+  
+  async updateBusinessAnalytics(id: number, data: Partial<InsertBusinessAnalytic>): Promise<BusinessAnalytic> {
+    const analytic = await this.getBusinessAnalytic(id);
+    if (!analytic) throw new Error(`Business analytic not found: ${id}`);
+    
+    const updatedAnalytic: BusinessAnalytic = {
+      ...analytic,
+      ...data,
+      updatedAt: new Date()
+    };
+    this.businessAnalytics.set(id, updatedAnalytic);
+    return updatedAnalytic;
   }
 }
 
