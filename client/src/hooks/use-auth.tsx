@@ -23,8 +23,9 @@ type LoginData = {
 };
 
 export const AuthContext = createContext<AuthContextType | null>(null);
+
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const { toast } = useToast();
+  const toastHook = useToast();
   const {
     data: user,
     error,
@@ -41,13 +42,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     },
     onSuccess: (user: SelectUser) => {
       queryClient.setQueryData(["/api/user"], user);
-      toast({
+      toastHook.toast({
         title: "Welcome back!",
         description: "You have successfully logged in.",
       });
     },
     onError: (error: Error) => {
-      toast({
+      toastHook.toast({
         title: "Login failed",
         description: error.message,
         variant: "destructive",
@@ -62,13 +63,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     },
     onSuccess: (user: SelectUser) => {
       queryClient.setQueryData(["/api/user"], user);
-      toast({
+      toastHook.toast({
         title: "Welcome to InBonaire!",
         description: "Your account has been created successfully.",
       });
     },
     onError: (error: Error) => {
-      toast({
+      toastHook.toast({
         title: "Registration failed",
         description: error.message,
         variant: "destructive",
@@ -82,13 +83,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     },
     onSuccess: () => {
       queryClient.setQueryData(["/api/user"], null);
-      toast({
+      toastHook.toast({
         title: "Logged out",
         description: "You have been logged out successfully.",
       });
     },
     onError: (error: Error) => {
-      toast({
+      toastHook.toast({
         title: "Logout failed",
         description: error.message,
         variant: "destructive",

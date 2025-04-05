@@ -1,9 +1,55 @@
 import { Express, Request, Response } from "express";
 import { storage } from "./storage";
 import { z } from "zod";
-import { insertMenuSchema, insertMenuCategorySchema, insertMenuItemSchema, insertOrderSchema, insertOrderItemSchema, insertPaymentSchema, insertChatMessageSchema } from "@shared/schema";
+import { insertMenuSchema, insertMenuCategorySchema, insertMenuItemSchema, insertOrderSchema, insertOrderItemSchema, insertPaymentSchema, insertChatMessageSchema, insertBusinessSchema } from "@shared/schema";
+import { scrypt, randomBytes, timingSafeEqual } from "crypto";
+import { promisify } from "util";
+
+const scryptAsync = promisify(scrypt);
+
+async function hashPassword(password: string) {
+  const salt = randomBytes(16).toString("hex");
+  const buf = (await scryptAsync(password, salt, 64)) as Buffer;
+  return `${buf.toString("hex")}.${salt}`;
+}
 
 export function registerBusinessRoutes(app: Express) {
+  // Register a new business
+  app.post("/api/business/register", async (req, res) => {
+    try {
+      if (!req.isAuthenticated()) {
+        return res.status(401).json({ error: "You must be logged in to register a business" });
+      }
+
+      // Check if user already has a business
+      const existingBusiness = await storage.getBusinessByOwner(req.user.id);
+      if (existingBusiness) {
+        return res.status(400).json({ error: "You already have a registered business" });
+      }
+
+      // Validate business data
+      const businessData = insertBusinessSchema.parse({
+        ...req.body,
+        ownerId: req.user.id,
+        subscriptionTier: "BASIC", // Default tier
+        isVerified: false
+      });
+
+      // Create the business
+      const business = await storage.createBusiness(businessData);
+
+      res.status(201).json(business);
+    } catch (error) {
+      console.error("Error registering business:", error);
+
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: "Invalid business data", details: error.errors });
+      }
+
+      res.status(500).json({ error: "Failed to register business" });
+    }
+  });
+
   // Authentication middleware for business owners
   function requireBusinessOwner(req: Request, res: Response, next: Function) {
     if (!req.isAuthenticated()) {
