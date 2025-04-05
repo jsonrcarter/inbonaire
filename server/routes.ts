@@ -513,6 +513,84 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Setup authentication routes
   setupAuth(app);
 
+  // Business routes
+  app.get("/api/user/business", async (req, res) => {
+    if (!req.isAuthenticated()) return res.sendStatus(401);
+    
+    try {
+      const userId = req.user.id;
+      
+      // Get business account
+      const businessAccount = await storage.getBusinessAccountByUserId(userId);
+      
+      if (!businessAccount) {
+        return res.status(404).json({ message: "Business account not found" });
+      }
+      
+      // Get business information
+      const business = await storage.getBusiness(businessAccount.businessId);
+      
+      if (!business) {
+        return res.status(404).json({ message: "Business not found" });
+      }
+      
+      res.status(200).json({
+        business,
+        businessAccount
+      });
+    } catch (error) {
+      console.error("Error fetching business account:", error);
+      res.status(500).json({ message: "Error fetching business account" });
+    }
+  });
+  
+  app.post("/api/business/setup", async (req, res) => {
+    if (!req.isAuthenticated()) return res.sendStatus(401);
+    
+    try {
+      const userId = req.user.id;
+      
+      // Check if user is a business account
+      if (req.user.role !== 'BUSINESS') {
+        return res.status(403).json({ message: "Only business accounts can access this endpoint" });
+      }
+      
+      const { business: businessData, businessAccount: businessAccountData } = req.body;
+      
+      // Check if user already has a business account
+      const existingBusinessAccount = await storage.getBusinessAccountByUserId(userId);
+      
+      let business;
+      let businessAccount;
+      
+      if (existingBusinessAccount) {
+        // Update existing business
+        business = await storage.updateBusiness(existingBusinessAccount.businessId, businessData);
+        
+        // Update existing business account
+        businessAccount = await storage.updateBusinessAccount(existingBusinessAccount.id, businessAccountData);
+      } else {
+        // Create new business
+        business = await storage.createBusiness(businessData);
+        
+        // Create new business account
+        businessAccount = await storage.createBusinessAccount({
+          userId,
+          businessId: business.id,
+          ...businessAccountData
+        });
+      }
+      
+      res.status(200).json({
+        business,
+        businessAccount
+      });
+    } catch (error) {
+      console.error("Error setting up business:", error);
+      res.status(500).json({ message: "Error setting up business" });
+    }
+  });
+
   // Seed the database
   await seedDatabase();
 

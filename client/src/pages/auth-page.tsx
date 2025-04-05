@@ -16,7 +16,10 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { insertUserSchema } from "@shared/schema";
+import { insertUserSchema, userRoleEnum } from "@shared/schema";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Label } from "@/components/ui/label";
+import { Building2, User } from "lucide-react";
 
 const loginSchema = z.object({
   username: z.string().min(1, "Username is required"),
@@ -26,6 +29,7 @@ const loginSchema = z.object({
 const registerSchema = insertUserSchema
   .extend({
     confirmPassword: z.string().min(1, "Confirm password is required"),
+    role: z.enum(['CUSTOMER', 'BUSINESS']).default('CUSTOMER'),
   })
   .refine((data) => data.password === data.confirmPassword, {
     message: "Passwords do not match",
@@ -240,6 +244,44 @@ export default function AuthPage() {
                     </FormItem>
                   )}
                 />
+                <FormField
+                  control={registerForm.control}
+                  name="role"
+                  render={({ field }) => (
+                    <FormItem className="space-y-3">
+                      <FormLabel>Account Type</FormLabel>
+                      <FormControl>
+                        <RadioGroup
+                          onValueChange={field.onChange}
+                          defaultValue={field.value}
+                          className="flex flex-col space-y-2 sm:flex-row sm:space-y-0 sm:space-x-4"
+                        >
+                          <div className="flex items-center space-x-2 border rounded-md p-3 cursor-pointer hover:bg-gray-50 transition-colors flex-1">
+                            <RadioGroupItem value="CUSTOMER" id="customer" />
+                            <Label htmlFor="customer" className="flex items-center cursor-pointer">
+                              <User className="h-5 w-5 mr-2 text-muted-foreground" />
+                              <div>
+                                <p className="font-medium">Customer</p>
+                                <p className="text-sm text-muted-foreground">Browse local businesses and events</p>
+                              </div>
+                            </Label>
+                          </div>
+                          <div className="flex items-center space-x-2 border rounded-md p-3 cursor-pointer hover:bg-gray-50 transition-colors flex-1">
+                            <RadioGroupItem value="BUSINESS" id="business" />
+                            <Label htmlFor="business" className="flex items-center cursor-pointer">
+                              <Building2 className="h-5 w-5 mr-2 text-muted-foreground" />
+                              <div>
+                                <p className="font-medium">Business</p>
+                                <p className="text-sm text-muted-foreground">Manage your business profile and orders</p>
+                              </div>
+                            </Label>
+                          </div>
+                        </RadioGroup>
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
                 <Button
                   type="submit"
                   className="w-full"
@@ -270,26 +312,55 @@ export default function AuthPage() {
         <div className="h-full flex flex-col justify-center items-center text-white p-8">
           <div className="max-w-md text-center">
             <h2 className="text-3xl font-bold mb-4">
-              Discover the best of Bonaire
+              One App for All Your Bonaire Needs
             </h2>
             <p className="text-lg mb-6">
-              Your centralized marketplace for local businesses, restaurants, 
-              events, and services on the beautiful island of Bonaire.
+              Whether you're a visitor exploring Bonaire or a local business owner,
+              inBonaire provides everything you need in one convenient app.
             </p>
-            <ul className="text-left space-y-3 mb-8">
-              <li className="flex items-center">
-                <span className="mr-2 text-amber-300">✓</span> Find the best restaurants and local cuisine
-              </li>
-              <li className="flex items-center">
-                <span className="mr-2 text-amber-300">✓</span> Discover upcoming events and activities
-              </li>
-              <li className="flex items-center">
-                <span className="mr-2 text-amber-300">✓</span> Explore local shops and services
-              </li>
-              <li className="flex items-center">
-                <span className="mr-2 text-amber-300">✓</span> Save your favorites for easy access
-              </li>
-            </ul>
+            
+            <div className="grid grid-cols-2 gap-6 mb-8">
+              <div className="text-left">
+                <h3 className="text-xl font-semibold mb-3 flex items-center">
+                  <User className="mr-2 h-5 w-5" /> For Customers
+                </h3>
+                <ul className="space-y-2">
+                  <li className="flex items-center">
+                    <span className="mr-2 text-amber-300">✓</span> Find restaurants and local cuisine
+                  </li>
+                  <li className="flex items-center">
+                    <span className="mr-2 text-amber-300">✓</span> Discover events and activities
+                  </li>
+                  <li className="flex items-center">
+                    <span className="mr-2 text-amber-300">✓</span> Explore shops and services
+                  </li>
+                  <li className="flex items-center">
+                    <span className="mr-2 text-amber-300">✓</span> Save favorites for easy access
+                  </li>
+                </ul>
+              </div>
+              
+              <div className="text-left">
+                <h3 className="text-xl font-semibold mb-3 flex items-center">
+                  <Building2 className="mr-2 h-5 w-5" /> For Business Owners
+                </h3>
+                <ul className="space-y-2">
+                  <li className="flex items-center">
+                    <span className="mr-2 text-amber-300">✓</span> Manage your business profile
+                  </li>
+                  <li className="flex items-center">
+                    <span className="mr-2 text-amber-300">✓</span> Process customer orders
+                  </li>
+                  <li className="flex items-center">
+                    <span className="mr-2 text-amber-300">✓</span> Handle payments securely
+                  </li>
+                  <li className="flex items-center">
+                    <span className="mr-2 text-amber-300">✓</span> Track business analytics
+                  </li>
+                </ul>
+              </div>
+            </div>
+            
             <div className="inline-block border-2 border-white px-6 py-3 rounded-lg">
               Join our community today!
             </div>

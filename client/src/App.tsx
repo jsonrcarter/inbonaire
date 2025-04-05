@@ -4,6 +4,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { AuthProvider } from "@/hooks/use-auth";
 import { ProtectedRoute } from "@/lib/protected-route";
+import { BusinessRoute } from "@/lib/business-route";
 import HomePage from "@/pages/home-page";
 import EventsPage from "@/pages/events-page";
 import ShoppingPage from "@/pages/shopping-page";
@@ -14,6 +15,8 @@ import FavoritesPage from "@/pages/favorites-page";
 import ProfilePage from "@/pages/profile-page";
 import SearchPage from "@/pages/search-page";
 import NotificationSettingsPage from "@/pages/notification-settings-page";
+import BusinessDashboardPage from "@/pages/business-dashboard-page";
+import BusinessSetupPage from "@/pages/business-setup-page";
 import NotFound from "@/pages/not-found";
 import { BottomNavigation } from "@/components/bottom-navigation";
 
@@ -30,6 +33,16 @@ function Router() {
       <ProtectedRoute path="/profile" component={ProfilePage} />
       <ProtectedRoute path="/notification-settings" component={NotificationSettingsPage} />
       <Route path="/search" component={SearchPage} />
+      
+      {/* Business Routes */}
+      <BusinessRoute path="/business-dashboard" component={BusinessDashboardPage} />
+      <BusinessRoute path="/business-setup" component={BusinessSetupPage} />
+      <BusinessRoute path="/business-orders" component={BusinessDashboardPage} /> {/* Placeholder */}
+      <BusinessRoute path="/business-analytics" component={BusinessDashboardPage} /> {/* Placeholder */}
+      <BusinessRoute path="/business-messages" component={BusinessDashboardPage} /> {/* Placeholder */}
+      <BusinessRoute path="/business-settings" component={BusinessDashboardPage} /> {/* Placeholder */}
+      <BusinessRoute path="/business-profile-edit" component={BusinessSetupPage} /> {/* Placeholder */}
+      
       <Route component={NotFound} />
     </Switch>
   );

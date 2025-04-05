@@ -92,6 +92,30 @@ export function setupAuth(app: Express) {
         password: await hashPassword(req.body.password),
       });
       
+      // If registering as a business account, create initial business account record
+      if (user.role === 'BUSINESS') {
+        try {
+          // Check if a business entity exists with the user's name as a placeholder
+          // This allows the user to complete their business profile later
+          let business = await storage.createBusiness({
+            name: user.fullName || `${user.username}'s Business`,
+            description: "Business profile to be completed",
+            businessType: "SERVICE", // Default, can be changed later
+            email: user.email,
+          });
+          
+          // Create the business account linking the user to the business
+          await storage.createBusinessAccount({
+            userId: user.id,
+            businessId: business.id,
+            acceptsOrders: false, // Default until setup is complete
+          });
+        } catch (businessError) {
+          console.error("Error creating business account:", businessError);
+          // We still continue even if business account creation fails - user can set it up later
+        }
+      }
+      
       // Remove password from the response
       const userResponse = { ...user, password: undefined };
 
@@ -122,5 +146,35 @@ export function setupAuth(app: Express) {
     // Remove password from the response
     const userResponse = { ...req.user, password: undefined };
     res.json(userResponse);
+  });
+  
+  // Get business account information for the current user
+  app.get("/api/user/business", async (req, res) => {
+    if (!req.isAuthenticated()) return res.sendStatus(401);
+    
+    try {
+      // Get business account for the current user
+      const businessAccount = await storage.getBusinessAccountByUserId(req.user.id);
+      
+      if (!businessAccount) {
+        return res.status(404).json({ message: "No business account found for this user" });
+      }
+      
+      // Get business details
+      const business = await storage.getBusiness(businessAccount.businessId);
+      
+      if (!business) {
+        return res.status(404).json({ message: "Business not found" });
+      }
+      
+      // Return combined business and business account data
+      res.json({
+        businessAccount,
+        business
+      });
+    } catch (error) {
+      console.error("Error fetching business account:", error);
+      res.status(500).json({ message: "Error fetching business account" });
+    }
   });
 }

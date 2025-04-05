@@ -1,18 +1,81 @@
 import { Link, useRoute } from "wouter";
 import { cn } from "@/lib/utils";
-import { Utensils, Calendar, ShoppingBag, Bell } from "lucide-react";
+import { Utensils, Calendar, ShoppingBag, Bell, Store, BarChart2, ShoppingCart, MessageSquare } from "lucide-react";
+import { useAuth } from "@/hooks/use-auth";
+import { useBusinessAccount } from "@/hooks/use-business-account";
 
 export function BottomNavigation() {
+  const { user } = useAuth();
+  const { hasBusinessAccount } = useBusinessAccount();
+  const isBusinessUser = user?.role === "BUSINESS";
+  
+  // Consumer routes
   const [isHomeActive] = useRoute("/");
   const [isEventsActive] = useRoute("/events");
   const [isShoppingActive] = useRoute("/shopping");
   const [isServicesActive] = useRoute("/services");
+  
+  // Business routes
+  const [isBusinessDashboardActive] = useRoute("/business-dashboard");
+  const [isBusinessOrdersActive] = useRoute("/business-orders");
+  const [isBusinessAnalyticsActive] = useRoute("/business-analytics");
+  const [isBusinessMessagesActive] = useRoute("/business-messages");
   
   // Don't show bottom navigation on certain pages
   const [isAuthActive] = useRoute("/auth");
   const [isBusinessDetailActive] = useRoute("/business/:id");
   if (isAuthActive || isBusinessDetailActive) return null;
   
+  // Show business navigation for business users
+  if (isBusinessUser && hasBusinessAccount) {
+    return (
+      <nav className="fixed bottom-0 left-0 right-0 bg-white shadow-lg border-t z-40">
+        <div className="flex justify-around">
+          <Link href="/business-dashboard">
+            <a className={cn(
+              "p-2 flex flex-col items-center justify-center w-1/4 pt-2 pb-1",
+              isBusinessDashboardActive ? "text-primary" : "text-muted-foreground"
+            )}>
+              <Store className="text-lg mb-1 h-5 w-5" />
+              <span className="text-xs">Dashboard</span>
+            </a>
+          </Link>
+          
+          <Link href="/business-orders">
+            <a className={cn(
+              "p-2 flex flex-col items-center justify-center w-1/4 pt-2 pb-1",
+              isBusinessOrdersActive ? "text-primary" : "text-muted-foreground"
+            )}>
+              <ShoppingCart className="text-lg mb-1 h-5 w-5" />
+              <span className="text-xs">Orders</span>
+            </a>
+          </Link>
+          
+          <Link href="/business-analytics">
+            <a className={cn(
+              "p-2 flex flex-col items-center justify-center w-1/4 pt-2 pb-1",
+              isBusinessAnalyticsActive ? "text-primary" : "text-muted-foreground"
+            )}>
+              <BarChart2 className="text-lg mb-1 h-5 w-5" />
+              <span className="text-xs">Analytics</span>
+            </a>
+          </Link>
+          
+          <Link href="/business-messages">
+            <a className={cn(
+              "p-2 flex flex-col items-center justify-center w-1/4 pt-2 pb-1",
+              isBusinessMessagesActive ? "text-primary" : "text-muted-foreground"
+            )}>
+              <MessageSquare className="text-lg mb-1 h-5 w-5" />
+              <span className="text-xs">Messages</span>
+            </a>
+          </Link>
+        </div>
+      </nav>
+    );
+  }
+  
+  // Default consumer navigation
   return (
     <nav className="fixed bottom-0 left-0 right-0 bg-white shadow-lg border-t z-40">
       <div className="flex justify-around">

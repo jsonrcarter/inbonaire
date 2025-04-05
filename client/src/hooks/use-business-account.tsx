@@ -1,0 +1,70 @@
+import { useQuery } from "@tanstack/react-query";
+import { useAuth } from "@/hooks/use-auth";
+
+export interface Business {
+  id: number;
+  name: string;
+  description: string | null;
+  address: string | null;
+  phone: string | null;
+  website: string | null;
+  email: string | null;
+  imageUrl: string | null;
+  businessType: "RESTAURANT" | "SHOP" | "SERVICE";
+  isPremium: boolean | null;
+  createdAt: Date | null;
+}
+
+export interface BusinessAccount {
+  id: number;
+  userId: number;
+  businessId: number;
+  acceptsOrders: boolean | null;
+  deliveryAvailable: boolean | null;
+  deliveryRadius: string | null;
+  minOrderAmount: string | null;
+  bankName: string | null;
+  accountNumber: string | null;
+  routingNumber: string | null;
+  subscriptionTier: "basic" | "premium" | null;
+  subscriptionExpiresAt: Date | null;
+  createdAt: Date | null;
+  updatedAt: Date | null;
+}
+
+interface BusinessAccountData {
+  business: Business;
+  businessAccount: BusinessAccount;
+}
+
+export function useBusinessAccount() {
+  const { user, isLoading: isAuthLoading } = useAuth();
+  const isBusinessUser = user?.role === "BUSINESS";
+  
+  const {
+    data,
+    isLoading: isBusinessLoading,
+    error,
+  } = useQuery({
+    queryKey: ["/api/user/business"],
+    enabled: !!user && isBusinessUser,
+    retry: (failureCount, error: Error) => {
+      // Don't retry on 404 (business account not found)
+      if (error.message.includes("404")) {
+        return false;
+      }
+      return failureCount < 3;
+    },
+  });
+  
+  const businessData = data as BusinessAccountData | undefined;
+  const hasBusinessAccount = !!businessData;
+  
+  return {
+    business: businessData?.business,
+    businessAccount: businessData?.businessAccount,
+    isLoading: isAuthLoading || (isBusinessUser && isBusinessLoading),
+    error,
+    hasBusinessAccount,
+  };
+}
