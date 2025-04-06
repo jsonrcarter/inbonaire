@@ -47,8 +47,8 @@ async function seedDatabase() {
     }
 
     const islandCafe = await storage.createBusiness({
-      name: "Island Cafe",
-      description: "Cozy cafe serving breakfast, lunch, and local coffee.",
+      name: "Green Island Cafe",
+      description: "Cozy cafe serving breakfast, lunch, and local coffee with vegan options available.",
       address: "Kaya Isla 45, Kralendijk",
       phone: "+599 717-5678",
       website: "https://islandcafe.example.com",
@@ -145,10 +145,35 @@ async function seedDatabase() {
       businessType: "RESTAURANT",
       isPremium: false
     });
+    
+    const veganOasis = await storage.createBusiness({
+      name: "Vegan Oasis",
+      description: "100% plant-based restaurant with fresh locally-sourced ingredients and creative vegan dishes.",
+      address: "Kaya Internacional 10, Kralendijk",
+      phone: "+599 717-9876",
+      website: "https://veganoasis.example.com",
+      email: "info@veganoasis.example.com",
+      imageUrl: "https://images.unsplash.com/photo-1512621776951-a57141f2eefd",
+      latitude: "12.1475",
+      longitude: "-68.2780",
+      priceRange: "MEDIUM",
+      businessType: "RESTAURANT",
+      isPremium: true
+    });
 
     await storage.createBusinessCategory({
       businessId: saltAndPepper.id,
       category: "FAST_FOOD"
+    });
+    
+    await storage.createBusinessCategory({
+      businessId: veganOasis.id,
+      category: "INTERNATIONAL"
+    });
+    
+    await storage.createBusinessCategory({
+      businessId: veganOasis.id,
+      category: "DINING"
     });
 
     // Seed shop businesses
@@ -339,6 +364,15 @@ async function seedDatabase() {
       imageUrl: "https://images.unsplash.com/photo-1565299585323-38d6b0865b47",
       discount: "BOGO",
       validUntil: addDays(new Date(), 60) // 60 days from now
+    });
+    
+    await storage.createDeal({
+      businessId: veganOasis.id,
+      title: "Vegan Tasting Menu",
+      description: "Experience our 5-course plant-based tasting menu featuring local and sustainable ingredients.",
+      imageUrl: "https://images.unsplash.com/photo-1543362906-acfc16c67564",
+      discount: "25% OFF",
+      validUntil: addDays(new Date(), 40) // 40 days from now
     });
 
     // Seed events

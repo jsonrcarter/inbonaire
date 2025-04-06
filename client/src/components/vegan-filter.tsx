@@ -14,16 +14,17 @@ export function VeganFilter({
 }: VeganFilterProps) {
   return (
     <button
+      type="button"
       className={cn(
-        "flex items-center space-x-1.5 rounded-full px-3 py-1.5 text-xs font-medium border transition-colors",
+        "flex items-center gap-1.5 rounded-full px-4 py-1.5 text-sm font-medium border transition-colors shadow-sm",
         isActive
-          ? "bg-green-500 text-white hover:bg-green-600 border-green-500"
-          : "bg-white text-green-700 hover:bg-green-50 border-green-300",
+          ? "bg-green-600 text-white hover:bg-green-700 border-green-600"
+          : "bg-white text-green-700 hover:bg-green-50 border-green-400",
         className
       )}
       onClick={onClick}
     >
-      <Leaf className="h-3.5 w-3.5" />
+      <Leaf className="h-4 w-4" />
       <span>Vegan</span>
     </button>
   );

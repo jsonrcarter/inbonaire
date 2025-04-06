@@ -103,25 +103,22 @@ export default function HomePage() {
         
         {/* Restaurant Filters */}
         <section className="my-4">
-          <div className="mb-2">
+          <div className="mb-2 flex justify-between items-center">
             <h2 className="text-lg font-bold">Restaurants</h2>
-          </div>
-          
-          <div className="flex items-center space-x-2">
-            <CategoryFilters 
-              categories={[
-                { id: "ALL", label: "All" },
-                ...RESTAURANT_CATEGORIES
-              ]}
-              selectedCategory={selectedCategory}
-              onSelectCategory={setSelectedCategory}
-              className="flex-1"
-            />
             <VeganFilter 
               isActive={veganFilterActive}
               onClick={toggleVeganFilter}
             />
           </div>
+          
+          <CategoryFilters 
+            categories={[
+              { id: "ALL", label: "All" },
+              ...RESTAURANT_CATEGORIES
+            ]}
+            selectedCategory={selectedCategory}
+            onSelectCategory={setSelectedCategory}
+          />
         </section>
         
         {/* Restaurant Grid */}
