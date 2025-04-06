@@ -3,7 +3,8 @@ export const RESTAURANT_CATEGORIES = [
   { id: "DINING", label: "Dining" },
   { id: "SOUL_FOOD", label: "Soul Food" },
   { id: "FAST_FOOD", label: "Fast Food" },
-  { id: "INTERNATIONAL", label: "International" }
+  { id: "INTERNATIONAL", label: "International" },
+  { id: "VEGAN", label: "Vegan" }
 ];
 
 export const SHOP_CATEGORIES = [

@@ -17,6 +17,9 @@ import SearchPage from "@/pages/search-page";
 import NotificationSettingsPage from "@/pages/notification-settings-page";
 import BusinessDashboardPage from "@/pages/business-dashboard-page";
 import BusinessSetupPage from "@/pages/business-setup-page";
+import BusinessOrdersPage from "@/pages/business-orders-page";
+import BusinessAnalyticsPage from "@/pages/business-analytics-page";
+import BusinessMessagesPage from "@/pages/business-messages-page";
 import NotFound from "@/pages/not-found";
 import { BottomNavigation } from "@/components/bottom-navigation";
 
@@ -37,11 +40,11 @@ function Router() {
       {/* Business Routes */}
       <BusinessRoute path="/business-dashboard" component={BusinessDashboardPage} />
       <BusinessRoute path="/business-setup" component={BusinessSetupPage} />
-      <BusinessRoute path="/business-orders" component={BusinessDashboardPage} /> {/* Placeholder */}
-      <BusinessRoute path="/business-analytics" component={BusinessDashboardPage} /> {/* Placeholder */}
-      <BusinessRoute path="/business-messages" component={BusinessDashboardPage} /> {/* Placeholder */}
-      <BusinessRoute path="/business-settings" component={BusinessDashboardPage} /> {/* Placeholder */}
-      <BusinessRoute path="/business-profile-edit" component={BusinessSetupPage} /> {/* Placeholder */}
+      <BusinessRoute path="/business-orders" component={BusinessOrdersPage} />
+      <BusinessRoute path="/business-analytics" component={BusinessAnalyticsPage} />
+      <BusinessRoute path="/business-messages" component={BusinessMessagesPage} />
+      <BusinessRoute path="/business-settings" component={BusinessSetupPage} /> {/* Reusing setup page for settings */}
+      <BusinessRoute path="/business-profile-edit" component={BusinessSetupPage} />
       
       <Route component={NotFound} />
     </Switch>
