@@ -33,10 +33,45 @@ export const RENTAL_CATEGORIES = [
 ];
 
 export const SERVICE_CATEGORIES = [
-  { id: "DIVE_SHOPS", label: "Dive Shops" },
+  { id: "ALL_SERVICES", label: "All Services" },
   { id: "SPA_WELLNESS", label: "Spa & Wellness" },
-  { id: "CAR_RENTAL", label: "Car Rental" },
+  { id: "RENTAL", label: "Rental" },
+  { id: "REPAIR", label: "Repair" },
+  { id: "OTHER_SERVICES", label: "Other" }
+];
+
+export const SPA_WELLNESS_CATEGORIES = [
+  { id: "MASSAGE", label: "Massage" },
+  { id: "YOGA", label: "Yoga" },
+  { id: "BEAUTY", label: "Beauty Treatments" },
+  { id: "FITNESS", label: "Fitness" },
+  { id: "DIVE_SHOPS", label: "Dive Shops" },
   { id: "TOUR_GUIDES", label: "Tour Guides" }
+];
+
+export const RENTAL_SERVICE_CATEGORIES = [
+  { id: "EQUIPMENT_RENTAL", label: "Equipment Rental" },
+  { id: "EVENT_SPACE", label: "Event Space" },
+  { id: "COMMERCIAL_GEAR", label: "Commercial Gear" },
+  { id: "CAR_RENTAL", label: "Car Rental" }
+];
+
+export const REPAIR_CATEGORIES = [
+  { id: "MECHANICS", label: "Mechanics" },
+  { id: "CONTRACTORS", label: "Builders/Contractors" },
+  { id: "ELECTRICIANS", label: "Electricians" },
+  { id: "PLUMBING", label: "Plumbing" },
+  { id: "ELECTRONICS", label: "Electronics" }
+];
+
+export const OTHER_SERVICE_CATEGORIES = [
+  { id: "TAILORING", label: "Sewing/Tailoring" },
+  { id: "CHILDCARE", label: "Babysitting" },
+  { id: "PETCARE", label: "Petsitting" },
+  { id: "PHOTOGRAPHY", label: "Photography/Videography" },
+  { id: "HOME_DECOR", label: "Home Decor/Assembly" },
+  { id: "CLEANING", label: "Cleaning Services" },
+  { id: "DIGITAL", label: "Digital Services" }
 ];
 
 export const DAYS_OF_WEEK = [

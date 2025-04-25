@@ -1,19 +1,56 @@
 import { useQuery } from "@tanstack/react-query";
 import { AppHeader } from "@/components/app-header";
 import { AdBanner } from "@/components/ad-banner";
-import { useState } from "react";
-import { Sliders, MapPin } from "lucide-react";
+import { useState, useMemo } from "react";
+import { Sliders, MapPin, ArrowUp, Shield, Award, Clock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CategoryFilters } from "@/components/category-filters";
 import { PremiumBadge } from "@/components/ui/premium-badge";
 import { InbonaireRating } from "@/components/inbonaire-rating";
 import { useLocation } from "wouter";
 import { PriceRangeBadge } from "@/components/price-range-badge";
-import { SERVICE_CATEGORIES } from "@/lib/utils/constants";
+import { 
+  SERVICE_CATEGORIES, 
+  SPA_WELLNESS_CATEGORIES,
+  RENTAL_SERVICE_CATEGORIES,
+  REPAIR_CATEGORIES,
+  OTHER_SERVICE_CATEGORIES,
+  formatCategory 
+} from "@/lib/utils/constants";
+import { Badge } from "@/components/ui/badge";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useAuth } from "@/hooks/use-auth";
+import { useBusinessAccount } from "@/hooks/use-business-account";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { Card, CardContent } from "@/components/ui/card";
+import { ScrollArea } from "@/components/ui/scroll-area";
 
 export default function ServicesPage() {
-  const [selectedCategory, setSelectedCategory] = useState("ALL");
+  const [activeTab, setActiveTab] = useState("ALL_SERVICES");
+  const [selectedCategory, setSelectedCategory] = useState("");
   const [, navigate] = useLocation();
+  const { user } = useAuth();
+  const { hasBusinessAccount } = useBusinessAccount();
+  const [showBackToTop, setShowBackToTop] = useState(false);
+
+  // Listen for scroll to show/hide back to top button
+  if (typeof window !== 'undefined') {
+    window.addEventListener('scroll', () => {
+      if (window.scrollY > 300) {
+        setShowBackToTop(true);
+      } else {
+        setShowBackToTop(false);
+      }
+    });
+  }
+
+  // Scroll to top function
+  const scrollToTop = () => {
+    window.scrollTo({
+      top: 0,
+      behavior: 'smooth'
+    });
+  };
   
   // Fetch services
   const { data: services = [], isLoading } = useQuery({
@@ -24,15 +61,63 @@ export default function ServicesPage() {
       return res.json();
     }
   });
+
+  // Get subcategories based on the active main category
+  const getSubcategories = () => {
+    switch(activeTab) {
+      case "SPA_WELLNESS": return SPA_WELLNESS_CATEGORIES;
+      case "RENTAL": return RENTAL_SERVICE_CATEGORIES;
+      case "REPAIR": return REPAIR_CATEGORIES;
+      case "OTHER_SERVICES": return OTHER_SERVICE_CATEGORIES;
+      default: return [];
+    }
+  };
+
+  const subcategories = getSubcategories();
   
-  // Filter services based on selected category
-  const filteredServices = services.filter((service: any) => {
-    if (selectedCategory === "ALL") return true;
-    return service.categories.includes(selectedCategory);
-  });
+  // Filter services based on selected category and tab
+  const filteredServices = useMemo(() => {
+    return services.filter((service: any) => {
+      // For ALL_SERVICES tab with no subcategory selected, show all services
+      if (activeTab === "ALL_SERVICES" && !selectedCategory) return true;
+      
+      // For specific tab with no subcategory selected, show all services in that main category
+      if (activeTab !== "ALL_SERVICES" && !selectedCategory) {
+        return service.mainCategory === activeTab;
+      }
+      
+      // For both ALL_SERVICES tab and specific tabs when a subcategory is selected
+      if (selectedCategory) {
+        return service.categories.includes(selectedCategory);
+      }
+      
+      return true;
+    });
+  }, [services, activeTab, selectedCategory]);
+
+  // Check if service provider is verified
+  const isVerified = (service: any) => {
+    return service.verificationStatus === "VERIFIED";
+  };
+
+  // Check if service provider has safety certification
+  const hasSafetyCert = (service: any) => {
+    return service.safetyCertified === true;
+  };
+
+  // Handle tab change
+  const handleTabChange = (value: string) => {
+    setActiveTab(value);
+    setSelectedCategory(""); // Reset subcategory when changing main category
+  };
+
+  // Handle category selection
+  const handleCategorySelect = (category: string) => {
+    setSelectedCategory(category);
+  };
   
   return (
-    <div className="pb-20">
+    <div className="pb-20 relative">
       <AppHeader />
       
       <div className="container mx-auto px-4 pb-20">
@@ -42,19 +127,56 @@ export default function ServicesPage() {
         </section>
         
         <div className="mt-4">
-          <div className="mb-3">
+          <div className="mb-3 flex justify-between items-center">
             <h2 className="text-xl font-bold">Services</h2>
+            {user?.role === "BUSINESS" && (
+              <Button 
+                variant="outline" 
+                size="sm"
+                onClick={() => navigate(hasBusinessAccount ? "/business-dashboard" : "/business-setup")}
+              >
+                {hasBusinessAccount ? "Manage Your Services" : "Add Your Services"}
+              </Button>
+            )}
           </div>
           
-          <CategoryFilters 
-            categories={[
-              { id: "ALL", label: "All" },
-              ...SERVICE_CATEGORIES
-            ]}
-            selectedCategory={selectedCategory}
-            onSelectCategory={setSelectedCategory}
-            className="mb-4"
-          />
+          {/* Main Category Tabs */}
+          <Tabs defaultValue="ALL_SERVICES" value={activeTab} onValueChange={handleTabChange} className="w-full mb-4">
+            <TabsList className="grid grid-cols-5 mb-4">
+              <TabsTrigger value="ALL_SERVICES">All</TabsTrigger>
+              <TabsTrigger value="SPA_WELLNESS">Spa & Wellness</TabsTrigger>
+              <TabsTrigger value="RENTAL">Rental</TabsTrigger>
+              <TabsTrigger value="REPAIR">Repair</TabsTrigger>
+              <TabsTrigger value="OTHER_SERVICES">Other</TabsTrigger>
+            </TabsList>
+
+            {/* Subcategory filters - only show if not on ALL_SERVICES tab */}
+            {activeTab !== "ALL_SERVICES" && subcategories.length > 0 && (
+              <ScrollArea className="w-full whitespace-nowrap pb-4">
+                <div className="flex space-x-2 pb-2">
+                  <Button
+                    variant={selectedCategory === "" ? "default" : "outline"}
+                    size="sm"
+                    onClick={() => handleCategorySelect("")}
+                    className="rounded-full"
+                  >
+                    All {formatCategory(activeTab)}
+                  </Button>
+                  {subcategories.map((category) => (
+                    <Button
+                      key={category.id}
+                      variant={selectedCategory === category.id ? "default" : "outline"}
+                      size="sm"
+                      onClick={() => handleCategorySelect(category.id)}
+                      className="rounded-full"
+                    >
+                      {category.label}
+                    </Button>
+                  ))}
+                </div>
+              </ScrollArea>
+            )}
+          </Tabs>
           
           <div className="mb-12">
             {isLoading ? (
@@ -64,9 +186,9 @@ export default function ServicesPage() {
             ) : filteredServices.length > 0 ? (
               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
                 {filteredServices.map((service: any) => (
-                  <div 
+                  <Card 
                     key={service.id} 
-                    className="bg-white rounded-lg overflow-hidden shadow-md cursor-pointer flex flex-col h-full"
+                    className="overflow-hidden cursor-pointer flex flex-col h-full hover:shadow-lg transition-shadow"
                     onClick={() => navigate(`/business/${service.id}`)}
                   >
                     <div className="h-40 relative">
@@ -80,16 +202,44 @@ export default function ServicesPage() {
                           <PremiumBadge size="sm" />
                         </div>
                       )}
+                      {/* Verification badges */}
+                      <div className="absolute bottom-2 right-2 flex space-x-1">
+                        {isVerified(service) && (
+                          <TooltipProvider>
+                            <Tooltip>
+                              <TooltipTrigger asChild>
+                                <Badge variant="secondary" className="bg-emerald-100 text-emerald-800 border-emerald-200">
+                                  <Award className="h-3 w-3 mr-1" />
+                                  Verified
+                                </Badge>
+                              </TooltipTrigger>
+                              <TooltipContent>
+                                <p>Verified service provider</p>
+                              </TooltipContent>
+                            </Tooltip>
+                          </TooltipProvider>
+                        )}
+                        {hasSafetyCert(service) && (
+                          <TooltipProvider>
+                            <Tooltip>
+                              <TooltipTrigger asChild>
+                                <Badge variant="secondary" className="bg-blue-100 text-blue-800 border-blue-200">
+                                  <Shield className="h-3 w-3 mr-1" />
+                                  Safety
+                                </Badge>
+                              </TooltipTrigger>
+                              <TooltipContent>
+                                <p>Safety certified provider</p>
+                              </TooltipContent>
+                            </Tooltip>
+                          </TooltipProvider>
+                        )}
+                      </div>
                     </div>
-                    <div className="p-3 flex-grow flex flex-col">
+                    <CardContent className="p-3 flex-grow flex flex-col">
                       <h3 className="font-medium text-sm line-clamp-1">{service.name}</h3>
                       <p className="text-xs text-muted-foreground mb-2 line-clamp-1">
-                        {service.categories.map((category: string) => (
-                          category.replace(/_/g, ' ').toLowerCase()
-                            .split(' ')
-                            .map((word: string) => word.charAt(0).toUpperCase() + word.slice(1))
-                            .join(' ')
-                        )).join(', ')}
+                        {service.categories.map((category: string) => formatCategory(category)).join(', ')}
                       </p>
                       <div className="mb-2">
                         <InbonaireRating 
@@ -101,13 +251,19 @@ export default function ServicesPage() {
                       </div>
                       <div className="flex flex-wrap gap-1 mb-1">
                         <PriceRangeBadge priceRange={service.priceRange} />
+                        {service.responseTime && (
+                          <Badge variant="outline" className="text-xs flex items-center">
+                            <Clock className="h-3 w-3 mr-1" />
+                            {service.responseTime}
+                          </Badge>
+                        )}
                       </div>
                       <div className="flex items-center text-xs text-muted-foreground mt-auto">
                         <MapPin className="mr-1 h-3 w-3 flex-shrink-0" />
                         <p className="line-clamp-1">{service.address}</p>
                       </div>
-                    </div>
-                  </div>
+                    </CardContent>
+                  </Card>
                 ))}
               </div>
             ) : (
@@ -118,6 +274,16 @@ export default function ServicesPage() {
           </div>
         </div>
       </div>
+
+      {/* Back to top button */}
+      {showBackToTop && (
+        <Button
+          className="fixed bottom-24 right-4 rounded-full shadow-lg z-10 h-10 w-10 p-0"
+          onClick={scrollToTop}
+        >
+          <ArrowUp className="h-5 w-5" />
+        </Button>
+      )}
     </div>
   );
 }
