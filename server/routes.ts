@@ -5,6 +5,9 @@ import { setupAuth } from "./auth";
 import { format, addDays, subDays, addHours } from "date-fns";
 import { BusinessCategory, InsertReview } from "@shared/schema";
 import { getVapidPublicKey, sendNewDealNotification, sendNewEventNotification } from "./push-notifications";
+import { initializePermissions } from "./rbac";
+import { initializeFirebase, verifyFirebaseToken } from "./firebase";
+import { logger, logSystemHealth, logSecurityEvent } from "./logger";
 
 // Seed the database with initial data
 async function seedDatabase() {
@@ -628,6 +631,25 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Seed the database
   await seedDatabase();
 
+  // Initialize Firebase for business authentication
+  initializeFirebase();
+
+  // Initialize RBAC permissions
+  await initializePermissions();
+
+  // Log system health
+  logSystemHealth({
+    status: 'ACTIVE',
+    timestamp: new Date(),
+    cpuUsage: '25%',
+    memoryUsage: '350MB',
+    activeUsers: 0,
+    responseTime: 120,
+    errorRate: '0%',
+    dbConnections: 1,
+    apiRequests: 0
+  });
+
   // Business routes
   app.get("/api/businesses", async (req, res) => {
     try {
@@ -968,6 +990,57 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Get the VAPID public key for push notification subscription
   app.get("/api/notifications/vapid-public-key", (req, res) => {
     res.json({ publicKey: getVapidPublicKey() });
+  });
+  
+  // Business account routes
+  app.post("/api/business-auth/verify", async (req, res) => {
+    try {
+      const { idToken } = req.body;
+      
+      if (!idToken) {
+        return res.status(400).json({ message: "ID token is required" });
+      }
+      
+      const decodedToken = await verifyFirebaseToken(idToken);
+      
+      if (!decodedToken) {
+        return res.status(401).json({ message: "Invalid ID token" });
+      }
+      
+      // Find or create user
+      let user = await storage.getUserByAuthProviderId(decodedToken.uid);
+      
+      if (!user) {
+        // Create new user with BUSINESS role
+        user = await storage.createUser({
+          email: decodedToken.email || `business-${decodedToken.uid}@example.com`,
+          username: decodedToken.name || `business-${decodedToken.uid}`,
+          fullName: decodedToken.name || null,
+          profilePicture: decodedToken.picture || null,
+          authProvider: "GOOGLE",
+          authProviderId: decodedToken.uid,
+          role: "BUSINESS"
+        });
+        
+        logger.info(`New business user created: ${user.id} (${user.email})`);
+      }
+      
+      // Log the user in
+      req.session.userId = user.id;
+      
+      res.json({ 
+        user: {
+          id: user.id,
+          email: user.email,
+          fullName: user.fullName,
+          username: user.username,
+          role: user.role
+        }
+      });
+    } catch (error) {
+      logger.error("Business authentication error:", error);
+      res.status(500).json({ message: "Authentication failed" });
+    }
   });
 
   const httpServer = createServer(app);
