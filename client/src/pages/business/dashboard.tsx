@@ -5,14 +5,12 @@ import { useToast } from "@/hooks/use-toast";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { signOut } from "firebase/auth";
-import { auth } from "@/lib/firebase";
 import { useLocation } from "wouter";
 
 export default function BusinessDashboard() {
   const { t } = useLanguage();
   const { toast } = useToast();
-  const { currentUser, isLoading } = useFirebaseAuth();
+  const { currentUser, isLoading, logout } = useFirebaseAuth();
   const [, setLocation] = useLocation();
   const [orders, setOrders] = useState([]);
   const [analytics, setAnalytics] = useState(null);
@@ -28,7 +26,8 @@ export default function BusinessDashboard() {
   // Handle sign out
   const handleSignOut = async () => {
     try {
-      await signOut(auth);
+      // Use the logout function from the useFirebaseAuth hook
+      await logout();
       toast({
         title: t('success'),
         description: t('business.dashboard.signedOut'),
