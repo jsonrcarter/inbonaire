@@ -1,4 +1,4 @@
-import { createContext, useState, useEffect, useContext, ReactNode, useCallback } from 'react';
+import * as React from 'react';
 import { 
   User as FirebaseUser,
   onAuthStateChanged,
@@ -7,6 +7,7 @@ import {
 } from 'firebase/auth';
 import { auth } from '@/lib/firebase';
 
+// Context type
 type FirebaseAuthContextType = {
   currentUser: FirebaseUser | null;
   isLoading: boolean;
@@ -14,18 +15,26 @@ type FirebaseAuthContextType = {
   logout: () => Promise<void>;
 };
 
-// Create context with default values
-const FirebaseAuthContext = createContext<FirebaseAuthContextType | undefined>(undefined);
+// Default values
+const defaultContext: FirebaseAuthContextType = {
+  currentUser: null,
+  isLoading: true,
+  getToken: async () => null,
+  logout: async () => {}
+};
+
+// Create context
+const FirebaseAuthContext = React.createContext<FirebaseAuthContextType>(defaultContext);
 
 /**
  * Firebase Authentication Provider Component
  */
-export function FirebaseAuthProvider({ children }: { children: ReactNode }) {
-  const [currentUser, setCurrentUser] = useState<FirebaseUser | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
+export function FirebaseAuthProvider({ children }: { children: React.ReactNode }) {
+  const [currentUser, setCurrentUser] = React.useState<FirebaseUser | null>(null);
+  const [isLoading, setIsLoading] = React.useState(true);
 
   // Listen for auth state changes when the component mounts
-  useEffect(() => {
+  React.useEffect(() => {
     console.log("Setting up Firebase auth listener");
     const unsubscribe = onAuthStateChanged(auth, (user) => {
       console.log("Firebase auth state changed", user ? "User authenticated" : "No user");
@@ -44,7 +53,7 @@ export function FirebaseAuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   // Get the current user's ID token - memoized with useCallback
-  const getToken = useCallback(async (): Promise<string | null> => {
+  const getToken = React.useCallback(async (): Promise<string | null> => {
     try {
       if (!currentUser) return null;
       return await getIdToken(currentUser);
@@ -55,7 +64,7 @@ export function FirebaseAuthProvider({ children }: { children: ReactNode }) {
   }, [currentUser]);
 
   // Log out the current user - memoized with useCallback
-  const logout = useCallback(async (): Promise<void> => {
+  const logout = React.useCallback(async (): Promise<void> => {
     try {
       await signOut(auth);
     } catch (error) {
@@ -65,12 +74,12 @@ export function FirebaseAuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   // Create the context value object
-  const value = {
+  const value = React.useMemo(() => ({
     currentUser,
     isLoading,
     getToken,
     logout
-  };
+  }), [currentUser, isLoading, getToken, logout]);
 
   // Provide the authentication context to children
   return (
@@ -84,9 +93,9 @@ export function FirebaseAuthProvider({ children }: { children: ReactNode }) {
  * Hook to use Firebase authentication context
  */
 export function useFirebaseAuth() {
-  const context = useContext(FirebaseAuthContext);
+  const context = React.useContext(FirebaseAuthContext);
   
-  if (context === undefined) {
+  if (!context) {
     throw new Error('useFirebaseAuth must be used within a FirebaseAuthProvider');
   }
   

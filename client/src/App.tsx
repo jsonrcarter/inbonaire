@@ -1,3 +1,4 @@
+import * as React from "react";
 import { Switch, Route } from "wouter";
 import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
@@ -29,7 +30,8 @@ import BusinessAuth from "@/pages/business/auth";
 import BusinessDashboard from "@/pages/business/dashboard";
 import { BottomNavigation } from "@/components/bottom-navigation";
 
-function Router() {
+// Application routing component
+const Router: React.FC = () => {
   return (
     <Switch>
       <Route path="/" component={HomePage} />
@@ -60,30 +62,34 @@ function Router() {
       <Route component={NotFound} />
     </Switch>
   );
-}
+};
 
-function AppProviders({ children }: { children: React.ReactNode }) {
+// Application providers wrapper component
+const AppProviders: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   return (
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
         <LanguageProvider>
-          {children}
+          <FirebaseAuthProvider>
+            {children}
+          </FirebaseAuthProvider>
         </LanguageProvider>
       </AuthProvider>
     </QueryClientProvider>
   );
-}
+};
 
-function App() {
+// Main application component
+const App: React.FC = () => {
   return (
     <AppProviders>
-      <FirebaseAuthProvider>
+      <React.Fragment>
         <Router />
         <BottomNavigation />
         <Toaster />
-      </FirebaseAuthProvider>
+      </React.Fragment>
     </AppProviders>
   );
-}
+};
 
 export default App;

@@ -1,7 +1,8 @@
+import * as React from "react";
 import { BusinessAuthForm } from "@/components/business/auth/business-auth";
 import { useLanguage } from "@/hooks/use-language";
 
-export default function BusinessAuth() {
+const BusinessAuth: React.FC = () => {
   const { t } = useLanguage();
   
   return (
@@ -34,4 +35,6 @@ export default function BusinessAuth() {
       </div>
     </div>
   );
-}
+};
+
+export default BusinessAuth;

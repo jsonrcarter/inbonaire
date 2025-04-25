@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import * as React from "react";
 import { useLanguage } from "@/hooks/use-language";
 import { useFirebaseAuth } from "@/hooks/use-firebase-auth";
 import { useToast } from "@/hooks/use-toast";
@@ -7,17 +7,17 @@ import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useLocation } from "wouter";
 
-export default function BusinessDashboard() {
+export const BusinessDashboard: React.FC = () => {
   const { t } = useLanguage();
   const { toast } = useToast();
   const { currentUser, isLoading, logout } = useFirebaseAuth();
   const [, setLocation] = useLocation();
-  const [orders, setOrders] = useState([]);
-  const [analytics, setAnalytics] = useState(null);
-  const [activeTab, setActiveTab] = useState("orders");
+  const [orders, setOrders] = React.useState([]);
+  const [analytics, setAnalytics] = React.useState(null);
+  const [activeTab, setActiveTab] = React.useState("orders");
 
   // Redirect if not authenticated
-  useEffect(() => {
+  React.useEffect(() => {
     if (!isLoading && !currentUser) {
       setLocation("/business/auth");
     }
@@ -191,3 +191,5 @@ export default function BusinessDashboard() {
     </div>
   );
 }
+
+export default BusinessDashboard;
