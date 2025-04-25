@@ -15,6 +15,13 @@ import {
   payments, Payment, InsertPayment,
   messages, Message, InsertMessage,
   businessAnalytics, BusinessAnalytic, InsertBusinessAnalytic,
+  // Media Management types
+  businessMedia, BusinessMedia, InsertBusinessMedia,
+  menuCategories, MenuCategory, InsertMenuCategory,
+  menuItems, MenuItem, InsertMenuItem,
+  menuItemDietaryTags, MenuItemDietaryTag, InsertMenuItemDietaryTag,
+  pdfMenus, PdfMenu, InsertPdfMenu,
+  mediaAnalytics, MediaAnalytic, InsertMediaAnalytic,
   // RBAC and System types
   permissions, Permission, InsertPermission,
   adminBiometrics, AdminBiometric, InsertAdminBiometric,
@@ -153,6 +160,59 @@ export interface IStorage {
   createFinancialSummary(summary: InsertFinancialSummary): Promise<FinancialSummary>;
   updateFinancialSummary(id: number, data: Partial<InsertFinancialSummary>): Promise<FinancialSummary>;
   getAnnualFinancialSummary(year: number): Promise<any>;
+  
+  // Business Media Gallery methods
+  getBusinessMedia(id: number): Promise<BusinessMedia | undefined>;
+  getBusinessMediaByBusiness(businessId: number): Promise<BusinessMedia[]>;
+  getBusinessMediaCount(businessId: number): Promise<number>;
+  createBusinessMedia(media: InsertBusinessMedia): Promise<BusinessMedia>;
+  updateBusinessMedia(id: number, data: Partial<InsertBusinessMedia>): Promise<BusinessMedia>;
+  updateBusinessMediaStatus(id: number, status: string): Promise<BusinessMedia>;
+  updateBusinessMediaOrder(mediaIds: number[], businessId: number): Promise<void>;
+  deleteBusinessMedia(id: number): Promise<void>;
+  
+  // Menu Category methods
+  getMenuCategory(id: number): Promise<MenuCategory | undefined>;
+  getMenuCategoriesByBusiness(businessId: number): Promise<MenuCategory[]>;
+  createMenuCategory(category: InsertMenuCategory): Promise<MenuCategory>;
+  updateMenuCategory(id: number, data: Partial<InsertMenuCategory>): Promise<MenuCategory>;
+  updateMenuCategoryOrder(categoryIds: number[], businessId: number): Promise<void>;
+  deleteMenuCategory(id: number): Promise<void>;
+  
+  // Menu Item methods
+  getMenuItem(id: number): Promise<MenuItem | undefined>;
+  getMenuItemsByCategory(categoryId: number): Promise<MenuItem[]>;
+  getMenuItemsByBusiness(businessId: number): Promise<MenuItem[]>;
+  getAvailableMenuItemsByBusiness(businessId: number): Promise<MenuItem[]>;
+  createMenuItem(item: InsertMenuItem): Promise<MenuItem>;
+  updateMenuItem(id: number, data: Partial<InsertMenuItem>): Promise<MenuItem>;
+  updateMenuItemAvailability(id: number, isAvailable: boolean): Promise<MenuItem>;
+  updateMenuItemOrder(itemIds: number[], categoryId: number): Promise<void>;
+  deleteMenuItem(id: number): Promise<void>;
+  
+  // Menu Item Dietary Tag methods
+  getMenuItemDietaryTags(menuItemId: number): Promise<MenuItemDietaryTag[]>;
+  createMenuItemDietaryTag(tag: InsertMenuItemDietaryTag): Promise<MenuItemDietaryTag>;
+  deleteMenuItemDietaryTag(menuItemId: number, tag: string): Promise<void>;
+  
+  // PDF Menu methods
+  getPdfMenu(id: number): Promise<PdfMenu | undefined>;
+  getPdfMenusByBusiness(businessId: number): Promise<PdfMenu[]>;
+  getActivePdfMenu(businessId: number): Promise<PdfMenu | undefined>;
+  createPdfMenu(menu: InsertPdfMenu): Promise<PdfMenu>;
+  updatePdfMenu(id: number, data: Partial<InsertPdfMenu>): Promise<PdfMenu>;
+  setActivePdfMenu(id: number, businessId: number): Promise<void>;
+  deletePdfMenu(id: number): Promise<void>;
+  
+  // Media Analytics methods
+  getMediaAnalytics(mediaId: number): Promise<MediaAnalytic | undefined>;
+  getPdfAnalytics(pdfId: number): Promise<MediaAnalytic | undefined>;
+  incrementMediaViews(mediaId: number): Promise<void>;
+  incrementMediaDownloads(mediaId: number): Promise<void>;
+  incrementMediaShares(mediaId: number): Promise<void>;
+  incrementPdfViews(pdfId: number): Promise<void>;
+  incrementPdfDownloads(pdfId: number): Promise<void>;
+  getBusinessMediaAnalytics(businessId: number): Promise<any[]>;
 }
 
 export class MemStorage implements IStorage {
@@ -172,6 +232,13 @@ export class MemStorage implements IStorage {
   private payments: Map<number, Payment>;
   private messages: Map<number, Message>;
   private businessAnalytics: Map<number, BusinessAnalytic>;
+  // Media Management tables
+  private businessMedia: Map<number, BusinessMedia>;
+  private menuCategories: Map<number, MenuCategory>;
+  private menuItems: Map<number, MenuItem>;
+  private menuItemDietaryTags: Map<number, MenuItemDietaryTag>;
+  private pdfMenus: Map<number, PdfMenu>;
+  private mediaAnalytics: Map<number, MediaAnalytic>;
   // RBAC and System tables
   private permissions: Map<number, Permission>;
   private adminBiometrics: Map<number, AdminBiometric>;
@@ -195,6 +262,13 @@ export class MemStorage implements IStorage {
   private paymentCurrentId: number;
   private messageCurrentId: number;
   private businessAnalyticCurrentId: number;
+  // Media Management IDs
+  private businessMediaCurrentId: number;
+  private menuCategoryCurrentId: number;
+  private menuItemCurrentId: number;
+  private menuItemDietaryTagCurrentId: number;
+  private pdfMenuCurrentId: number;
+  private mediaAnalyticsCurrentId: number;
   // RBAC and System IDs
   private permissionCurrentId: number;
   private adminBiometricCurrentId: number;
@@ -224,6 +298,14 @@ export class MemStorage implements IStorage {
     this.messages = new Map();
     this.businessAnalytics = new Map();
     
+    // Media Management maps
+    this.businessMedia = new Map();
+    this.menuCategories = new Map();
+    this.menuItems = new Map();
+    this.menuItemDietaryTags = new Map();
+    this.pdfMenus = new Map();
+    this.mediaAnalytics = new Map();
+    
     // RBAC and System maps
     this.permissions = new Map();
     this.adminBiometrics = new Map();
@@ -247,6 +329,14 @@ export class MemStorage implements IStorage {
     this.paymentCurrentId = 1;
     this.messageCurrentId = 1;
     this.businessAnalyticCurrentId = 1;
+    
+    // Media Management IDs
+    this.businessMediaCurrentId = 1;
+    this.menuCategoryCurrentId = 1;
+    this.menuItemCurrentId = 1;
+    this.menuItemDietaryTagCurrentId = 1;
+    this.pdfMenuCurrentId = 1;
+    this.mediaAnalyticsCurrentId = 1;
     
     // RBAC and System IDs
     this.permissionCurrentId = 1;
@@ -1166,6 +1256,100 @@ export class MemStorage implements IStorage {
       orderCount,
       monthlyData: summaries.sort((a, b) => a.month - b.month)
     };
+  }
+  
+  // Business Media Gallery methods
+  async getBusinessMedia(id: number): Promise<BusinessMedia | undefined> {
+    return this.businessMedia.get(id);
+  }
+
+  async getBusinessMediaByBusiness(businessId: number): Promise<BusinessMedia[]> {
+    return Array.from(this.businessMedia.values())
+      .filter(media => media.businessId === businessId)
+      .sort((a, b) => (a.displayOrder || 999) - (b.displayOrder || 999));
+  }
+
+  async getBusinessMediaCount(businessId: number): Promise<number> {
+    return Array.from(this.businessMedia.values())
+      .filter(media => media.businessId === businessId)
+      .length;
+  }
+
+  async createBusinessMedia(media: InsertBusinessMedia): Promise<BusinessMedia> {
+    const id = this.businessMediaCurrentId++;
+    const now = new Date();
+    
+    // Check if media limit exceeded (max 20 images per business)
+    const mediaCount = await this.getBusinessMediaCount(media.businessId);
+    if (mediaCount >= 20) {
+      throw new Error(`Media limit exceeded for business: ${media.businessId}. Maximum 20 images allowed.`);
+    }
+    
+    const newMedia: BusinessMedia = {
+      ...media,
+      id,
+      createdAt: now,
+      updatedAt: now,
+      status: 'PENDING',
+      displayOrder: media.displayOrder || 999
+    };
+    
+    this.businessMedia.set(id, newMedia);
+    return newMedia;
+  }
+
+  async updateBusinessMedia(id: number, data: Partial<InsertBusinessMedia>): Promise<BusinessMedia> {
+    const media = await this.getBusinessMedia(id);
+    if (!media) throw new Error(`Business media not found: ${id}`);
+    
+    const updatedMedia: BusinessMedia = {
+      ...media,
+      ...data,
+      updatedAt: new Date()
+    };
+    
+    this.businessMedia.set(id, updatedMedia);
+    return updatedMedia;
+  }
+
+  async updateBusinessMediaStatus(id: number, status: string): Promise<BusinessMedia> {
+    const media = await this.getBusinessMedia(id);
+    if (!media) throw new Error(`Business media not found: ${id}`);
+    
+    const updatedMedia: BusinessMedia = {
+      ...media,
+      status: status as any, // type assertion to handle the string to enum conversion
+      updatedAt: new Date()
+    };
+    
+    this.businessMedia.set(id, updatedMedia);
+    return updatedMedia;
+  }
+
+  async updateBusinessMediaOrder(mediaIds: number[], businessId: number): Promise<void> {
+    // Validate all media belongs to the business
+    for (const id of mediaIds) {
+      const media = await this.getBusinessMedia(id);
+      if (!media) throw new Error(`Business media not found: ${id}`);
+      if (media.businessId !== businessId) throw new Error(`Media ${id} does not belong to business ${businessId}`);
+    }
+    
+    // Update display order based on the array index
+    mediaIds.forEach((id, index) => {
+      const media = this.businessMedia.get(id);
+      if (media) {
+        this.businessMedia.set(id, {
+          ...media,
+          displayOrder: index,
+          updatedAt: new Date()
+        });
+      }
+    });
+  }
+
+  async deleteBusinessMedia(id: number): Promise<void> {
+    if (!this.businessMedia.has(id)) throw new Error(`Business media not found: ${id}`);
+    this.businessMedia.delete(id);
   }
 }
 
