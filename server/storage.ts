@@ -9,11 +9,22 @@ import {
   favorites, Favorite, InsertFavorite,
   notificationSubscriptions, NotificationSubscription, InsertNotificationSubscription,
   notificationPreferences, NotificationPreference, InsertNotificationPreference,
+  // User profile system types
+  paymentMethods, PaymentMethod, InsertPaymentMethod,
+  addresses, Address, InsertAddress,
+  savedEvents, SavedEvent, InsertSavedEvent,
+  shoppingCartItems, ShoppingCartItem, InsertShoppingCartItem,
+  userSessions, UserSession, InsertUserSession,
+  securityAuditLogs, SecurityAuditLog, InsertSecurityAuditLog, 
+  userFiles, UserFile, InsertUserFile,
+  accountDeletionRequests, AccountDeletionRequest, InsertAccountDeletionRequest,
+  // Message system types
+  conversations, Conversation, InsertConversation,
+  messages, Message, InsertMessage,
   // inBonairePro types
   businessAccounts, BusinessAccount, InsertBusinessAccount,
   orders, Order, InsertOrder,
   payments, Payment, InsertPayment,
-  messages, Message, InsertMessage,
   businessAnalytics, BusinessAnalytic, InsertBusinessAnalytic,
   // Media Management types
   businessMedia, BusinessMedia, InsertBusinessMedia,
@@ -92,6 +103,68 @@ export interface IStorage {
   updateNotificationPreferences(userId: number, preferences: Partial<Omit<InsertNotificationPreference, 'userId'>>): Promise<NotificationPreference>;
   getUsersSubscribedToDeals(): Promise<{ userId: number; endpoint: string; p256dh: string; auth: string; }[]>;
   getUsersSubscribedToEvents(): Promise<{ userId: number; endpoint: string; p256dh: string; auth: string; }[]>;
+  
+  // User Profile Methods - Payment Methods
+  getPaymentMethod(id: number): Promise<PaymentMethod | undefined>;
+  getPaymentMethodsByUser(userId: number): Promise<PaymentMethod[]>;
+  getDefaultPaymentMethod(userId: number): Promise<PaymentMethod | undefined>;
+  createPaymentMethod(paymentMethod: InsertPaymentMethod): Promise<PaymentMethod>;
+  updatePaymentMethod(id: number, data: Partial<InsertPaymentMethod>): Promise<PaymentMethod>;
+  setDefaultPaymentMethod(id: number, userId: number): Promise<void>;
+  deletePaymentMethod(id: number): Promise<void>;
+  
+  // User Profile Methods - Addresses
+  getAddress(id: number): Promise<Address | undefined>;
+  getAddressesByUser(userId: number): Promise<Address[]>;
+  getDefaultAddress(userId: number): Promise<Address | undefined>;
+  createAddress(address: InsertAddress): Promise<Address>;
+  updateAddress(id: number, data: Partial<InsertAddress>): Promise<Address>;
+  setDefaultAddress(id: number, userId: number): Promise<void>;
+  deleteAddress(id: number): Promise<void>;
+  
+  // User Profile Methods - Saved Events
+  getSavedEvent(id: number): Promise<SavedEvent | undefined>;
+  getSavedEventsByUser(userId: number): Promise<SavedEvent[]>;
+  createSavedEvent(savedEvent: InsertSavedEvent): Promise<SavedEvent>;
+  updateSavedEvent(id: number, data: Partial<InsertSavedEvent>): Promise<SavedEvent>;
+  deleteSavedEvent(id: number): Promise<void>;
+  
+  // User Profile Methods - Shopping Cart
+  getShoppingCartItems(userId: number): Promise<ShoppingCartItem[]>;
+  getShoppingCartItemsByBusiness(userId: number, businessId: number): Promise<ShoppingCartItem[]>;
+  getShoppingCartItem(id: number): Promise<ShoppingCartItem | undefined>;
+  addToCart(cartItem: InsertShoppingCartItem): Promise<ShoppingCartItem>;
+  updateCartItemQuantity(id: number, quantity: number): Promise<ShoppingCartItem>;
+  removeFromCart(id: number): Promise<void>;
+  clearUserCart(userId: number): Promise<void>;
+  
+  // User Authentication & Security Methods
+  createUserSession(session: InsertUserSession): Promise<UserSession>;
+  getUserSessionByToken(token: string): Promise<UserSession | undefined>;
+  getUserActiveSessions(userId: number): Promise<UserSession[]>;
+  updateUserSession(id: number, data: Partial<InsertUserSession>): Promise<UserSession>;
+  revokeUserSession(id: number): Promise<void>;
+  revokeAllUserSessions(userId: number): Promise<void>;
+  
+  logSecurityEvent(log: InsertSecurityAuditLog): Promise<SecurityAuditLog>;
+  getSecurityAuditLogs(userId: number, limit?: number): Promise<SecurityAuditLog[]>;
+  
+  verifyUserEmail(userId: number): Promise<User>;
+  regenerateVerificationToken(userId: number): Promise<string | null>;
+  verifyUserByToken(token: string): Promise<User | null>;
+  
+  // User Profile Methods - Files
+  getUserFile(id: number): Promise<UserFile | undefined>;
+  getUserFiles(userId: number): Promise<UserFile[]>;
+  createUserFile(file: InsertUserFile): Promise<UserFile>;
+  updateUserFile(id: number, data: Partial<InsertUserFile>): Promise<UserFile>;
+  deleteUserFile(id: number): Promise<void>;
+  
+  // Account Deletion Process
+  requestAccountDeletion(request: InsertAccountDeletionRequest): Promise<AccountDeletionRequest>;
+  getAccountDeletionRequest(userId: number): Promise<AccountDeletionRequest | undefined>;
+  cancelAccountDeletionRequest(userId: number): Promise<void>;
+  completeAccountDeletion(userId: number): Promise<void>;
   
   // Business Account methods (inBonairePro)
   getBusinessAccount(id: number): Promise<BusinessAccount | undefined>;
@@ -226,6 +299,16 @@ export class MemStorage implements IStorage {
   private favorites: Map<number, Favorite>;
   private notificationSubscriptions: Map<number, NotificationSubscription>;
   private notificationPreferences: Map<number, NotificationPreference>;
+  // User Profile and Messaging System tables
+  private paymentMethods: Map<number, PaymentMethod>;
+  private addresses: Map<number, Address>;
+  private savedEvents: Map<number, SavedEvent>;
+  private shoppingCartItems: Map<number, ShoppingCartItem>;
+  private userSessions: Map<number, UserSession>;
+  private securityAuditLogs: Map<number, SecurityAuditLog>;
+  private userFiles: Map<number, UserFile>;
+  private accountDeletionRequests: Map<number, AccountDeletionRequest>;
+  private conversations: Map<number, Conversation>;
   // inBonairePro tables
   private businessAccounts: Map<number, BusinessAccount>;
   private orders: Map<number, Order>;
@@ -256,6 +339,16 @@ export class MemStorage implements IStorage {
   private favoriteCurrentId: number;
   private notificationSubscriptionCurrentId: number;
   private notificationPreferenceCurrentId: number;
+  // User Profile and Messaging System IDs
+  private paymentMethodCurrentId: number;
+  private addressCurrentId: number;
+  private savedEventCurrentId: number;
+  private shoppingCartItemCurrentId: number;
+  private userSessionCurrentId: number;
+  private securityAuditLogCurrentId: number;
+  private userFileCurrentId: number;
+  private accountDeletionRequestCurrentId: number;
+  private conversationCurrentId: number;
   // inBonairePro IDs
   private businessAccountCurrentId: number;
   private orderCurrentId: number;
@@ -291,6 +384,17 @@ export class MemStorage implements IStorage {
     this.notificationSubscriptions = new Map();
     this.notificationPreferences = new Map();
     
+    // User Profile and Messaging System maps
+    this.paymentMethods = new Map();
+    this.addresses = new Map();
+    this.savedEvents = new Map();
+    this.shoppingCartItems = new Map();
+    this.userSessions = new Map();
+    this.securityAuditLogs = new Map();
+    this.userFiles = new Map();
+    this.accountDeletionRequests = new Map();
+    this.conversations = new Map();
+    
     // inBonairePro maps
     this.businessAccounts = new Map();
     this.orders = new Map();
@@ -322,6 +426,17 @@ export class MemStorage implements IStorage {
     this.favoriteCurrentId = 1;
     this.notificationSubscriptionCurrentId = 1;
     this.notificationPreferenceCurrentId = 1;
+    
+    // User Profile and Messaging System IDs
+    this.paymentMethodCurrentId = 1;
+    this.addressCurrentId = 1;
+    this.savedEventCurrentId = 1;
+    this.shoppingCartItemCurrentId = 1;
+    this.userSessionCurrentId = 1;
+    this.securityAuditLogCurrentId = 1;
+    this.userFileCurrentId = 1;
+    this.accountDeletionRequestCurrentId = 1;
+    this.conversationCurrentId = 1;
     
     // inBonairePro IDs
     this.businessAccountCurrentId = 1;
@@ -758,6 +873,176 @@ export class MemStorage implements IStorage {
     return subscriptions.filter((sub): sub is { userId: number; endpoint: string; p256dh: string; auth: string; } => 
       sub !== null
     );
+  }
+  
+  // User Profile Methods - Payment Methods
+  async getPaymentMethod(id: number): Promise<PaymentMethod | undefined> {
+    return this.paymentMethods.get(id);
+  }
+
+  async getPaymentMethodsByUser(userId: number): Promise<PaymentMethod[]> {
+    return Array.from(this.paymentMethods.values())
+      .filter(method => method.userId === userId);
+  }
+
+  async getDefaultPaymentMethod(userId: number): Promise<PaymentMethod | undefined> {
+    return Array.from(this.paymentMethods.values())
+      .find(method => method.userId === userId && method.isDefault);
+  }
+
+  async createPaymentMethod(paymentMethod: InsertPaymentMethod): Promise<PaymentMethod> {
+    const id = this.paymentMethodCurrentId++;
+    const now = new Date();
+    const newPaymentMethod: PaymentMethod = {
+      ...paymentMethod,
+      id,
+      createdAt: now,
+      updatedAt: now
+    };
+
+    // If this is the first payment method for the user, make it default
+    const existingMethods = await this.getPaymentMethodsByUser(paymentMethod.userId);
+    if (existingMethods.length === 0) {
+      newPaymentMethod.isDefault = true;
+    }
+    
+    this.paymentMethods.set(id, newPaymentMethod);
+    return newPaymentMethod;
+  }
+
+  async updatePaymentMethod(id: number, data: Partial<InsertPaymentMethod>): Promise<PaymentMethod> {
+    const paymentMethod = await this.getPaymentMethod(id);
+    if (!paymentMethod) throw new Error(`Payment method not found: ${id}`);
+    
+    const updatedPaymentMethod: PaymentMethod = {
+      ...paymentMethod,
+      ...data,
+      updatedAt: new Date()
+    };
+    this.paymentMethods.set(id, updatedPaymentMethod);
+    return updatedPaymentMethod;
+  }
+
+  async setDefaultPaymentMethod(id: number, userId: number): Promise<void> {
+    // Reset all payment methods for this user
+    const userPaymentMethods = await this.getPaymentMethodsByUser(userId);
+    for (const method of userPaymentMethods) {
+      if (method.isDefault) {
+        const updated = { ...method, isDefault: false, updatedAt: new Date() };
+        this.paymentMethods.set(method.id, updated);
+      }
+    }
+    
+    // Set the selected one as default
+    const paymentMethod = await this.getPaymentMethod(id);
+    if (!paymentMethod) throw new Error(`Payment method not found: ${id}`);
+    
+    const updatedPaymentMethod: PaymentMethod = {
+      ...paymentMethod,
+      isDefault: true,
+      updatedAt: new Date()
+    };
+    this.paymentMethods.set(id, updatedPaymentMethod);
+  }
+
+  async deletePaymentMethod(id: number): Promise<void> {
+    const paymentMethod = await this.getPaymentMethod(id);
+    if (!paymentMethod) throw new Error(`Payment method not found: ${id}`);
+    
+    this.paymentMethods.delete(id);
+    
+    // If this was the default payment method, set another one as default if available
+    if (paymentMethod.isDefault) {
+      const userPaymentMethods = await this.getPaymentMethodsByUser(paymentMethod.userId);
+      if (userPaymentMethods.length > 0) {
+        await this.setDefaultPaymentMethod(userPaymentMethods[0].id, paymentMethod.userId);
+      }
+    }
+  }
+  
+  // User Profile Methods - Addresses
+  async getAddress(id: number): Promise<Address | undefined> {
+    return this.addresses.get(id);
+  }
+
+  async getAddressesByUser(userId: number): Promise<Address[]> {
+    return Array.from(this.addresses.values())
+      .filter(address => address.userId === userId);
+  }
+
+  async getDefaultAddress(userId: number): Promise<Address | undefined> {
+    return Array.from(this.addresses.values())
+      .find(address => address.userId === userId && address.isDefault);
+  }
+
+  async createAddress(address: InsertAddress): Promise<Address> {
+    const id = this.addressCurrentId++;
+    const now = new Date();
+    const newAddress: Address = {
+      ...address,
+      id,
+      createdAt: now,
+      updatedAt: now
+    };
+
+    // If this is the first address for the user, make it default
+    const existingAddresses = await this.getAddressesByUser(address.userId);
+    if (existingAddresses.length === 0) {
+      newAddress.isDefault = true;
+    }
+    
+    this.addresses.set(id, newAddress);
+    return newAddress;
+  }
+
+  async updateAddress(id: number, data: Partial<InsertAddress>): Promise<Address> {
+    const address = await this.getAddress(id);
+    if (!address) throw new Error(`Address not found: ${id}`);
+    
+    const updatedAddress: Address = {
+      ...address,
+      ...data,
+      updatedAt: new Date()
+    };
+    this.addresses.set(id, updatedAddress);
+    return updatedAddress;
+  }
+
+  async setDefaultAddress(id: number, userId: number): Promise<void> {
+    // Reset all addresses for this user
+    const userAddresses = await this.getAddressesByUser(userId);
+    for (const addr of userAddresses) {
+      if (addr.isDefault) {
+        const updated = { ...addr, isDefault: false, updatedAt: new Date() };
+        this.addresses.set(addr.id, updated);
+      }
+    }
+    
+    // Set the selected one as default
+    const address = await this.getAddress(id);
+    if (!address) throw new Error(`Address not found: ${id}`);
+    
+    const updatedAddress: Address = {
+      ...address,
+      isDefault: true,
+      updatedAt: new Date()
+    };
+    this.addresses.set(id, updatedAddress);
+  }
+
+  async deleteAddress(id: number): Promise<void> {
+    const address = await this.getAddress(id);
+    if (!address) throw new Error(`Address not found: ${id}`);
+    
+    this.addresses.delete(id);
+    
+    // If this was the default address, set another one as default if available
+    if (address.isDefault) {
+      const userAddresses = await this.getAddressesByUser(address.userId);
+      if (userAddresses.length > 0) {
+        await this.setDefaultAddress(userAddresses[0].id, address.userId);
+      }
+    }
   }
   
   // Business Account methods (inBonairePro)
