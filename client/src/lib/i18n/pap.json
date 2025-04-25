@@ -1,0 +1,110 @@
+{
+  "common": {
+    "appName": "inBonaire",
+    "loading": "Kargando...",
+    "search": "Buska",
+    "viewAll": "Mira Tur",
+    "seeMore": "Mira Mas",
+    "cancel": "Kansela",
+    "save": "Warda",
+    "edit": "Edita",
+    "delete": "Elimina",
+    "back": "Bai Bèk",
+    "close": "Sera",
+    "confirm": "Konfirma",
+    "submit": "Manda"
+  },
+  "navigation": {
+    "home": "Inisio",
+    "events": "Eventonan",
+    "food": "Kuminda",
+    "shopping": "Kompras",
+    "services": "Servisionan",
+    "favorites": "Favoritonan",
+    "profile": "Perfil",
+    "dashboard": "Panel",
+    "orders": "Pedidonan",
+    "analytics": "Análisis",
+    "messages": "Mensahenan",
+    "settings": "Konfiguración"
+  },
+  "auth": {
+    "login": "Drenta",
+    "signup": "Registra",
+    "logout": "Sali",
+    "email": "Email",
+    "password": "Password",
+    "confirmPassword": "Konfirma Password",
+    "forgotPassword": "Bo a lubidá bo password?",
+    "noAccount": "Bo no tin un kuenta?",
+    "haveAccount": "Bo tin un kuenta kaba?",
+    "accountType": "Tipo di Kuenta",
+    "regular": "Kuenta Regular",
+    "business": "Kuenta di Negoshi"
+  },
+  "home": {
+    "welcome": "Bon Biní na Bonaire",
+    "featuredBusinesses": "Negoshinan Destacá",
+    "upcomingEvents": "Próksimo Eventonan",
+    "latestDeals": "Último Ofertonan",
+    "exploreCategories": "Eksplora Kategorianan"
+  },
+  "food": {
+    "restaurants": "Restaurantnan",
+    "bars": "Barnan",
+    "cafes": "Kafènan",
+    "priceRange": "Rango di Preis",
+    "cuisine": "Tipo di Kuminda",
+    "vegan": "Vegano",
+    "reservations": "Reservashonnan"
+  },
+  "events": {
+    "upcoming": "Próksimo Eventonan",
+    "today": "Awe",
+    "thisWeek": "E Siman Aki",
+    "thisMonth": "E Luna Aki",
+    "free": "Grátis",
+    "paid": "Di Pago",
+    "date": "Fecha",
+    "time": "Ora",
+    "location": "Lugá"
+  },
+  "business": {
+    "hours": "Oranan di Trabou",
+    "contact": "Kontakto",
+    "website": "Website",
+    "address": "Direkshon",
+    "about": "Tokante",
+    "reviews": "Reseñanan",
+    "photos": "Fotonan",
+    "menu": "Menú",
+    "products": "Produktonan",
+    "services": "Servisionan",
+    "setup": "Konfigurashon di Negoshi",
+    "profile": "Perfil di Negoshi",
+    "basicInfo": "Informashon Básiko",
+    "businessHours": "Oranan di Trabou",
+    "payment": "Métodonan di Pago",
+    "orderSettings": "Konfigurashon di Pedido",
+    "pendingOrders": "Pedidonan Pendiente",
+    "activeOrders": "Pedidonan Aktivo",
+    "completedOrders": "Pedidonan Kompletá",
+    "cancelledOrders": "Pedidonan Kanselá"
+  },
+  "profile": {
+    "personalInfo": "Informashon Personal",
+    "notifications": "Notifikashonnan",
+    "preferences": "Preferensianan",
+    "language": "Idioma",
+    "appearance": "Aparensia",
+    "accountSettings": "Konfigurashon di Kuenta",
+    "help": "Ayudo i Soporte"
+  },
+  "languages": {
+    "english": "Inglés",
+    "dutch": "Hulandes",
+    "spanish": "Spaño",
+    "papiamentu": "Papiamentu",
+    "selectLanguage": "Skohe Idioma"
+  }
+}

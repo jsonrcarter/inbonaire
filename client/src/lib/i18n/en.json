@@ -1,0 +1,110 @@
+{
+  "common": {
+    "appName": "inBonaire",
+    "loading": "Loading...",
+    "search": "Search",
+    "viewAll": "View All",
+    "seeMore": "See More",
+    "cancel": "Cancel",
+    "save": "Save",
+    "edit": "Edit",
+    "delete": "Delete",
+    "back": "Back",
+    "close": "Close",
+    "confirm": "Confirm",
+    "submit": "Submit"
+  },
+  "navigation": {
+    "home": "Home",
+    "events": "Events",
+    "food": "Food",
+    "shopping": "Shopping",
+    "services": "Services",
+    "favorites": "Favorites",
+    "profile": "Profile",
+    "dashboard": "Dashboard",
+    "orders": "Orders",
+    "analytics": "Analytics",
+    "messages": "Messages",
+    "settings": "Settings"
+  },
+  "auth": {
+    "login": "Log In",
+    "signup": "Sign Up",
+    "logout": "Log Out",
+    "email": "Email",
+    "password": "Password",
+    "confirmPassword": "Confirm Password",
+    "forgotPassword": "Forgot Password?",
+    "noAccount": "Don't have an account?",
+    "haveAccount": "Already have an account?",
+    "accountType": "Account Type",
+    "regular": "Regular Account",
+    "business": "Business Account"
+  },
+  "home": {
+    "welcome": "Welcome to Bonaire",
+    "featuredBusinesses": "Featured Businesses",
+    "upcomingEvents": "Upcoming Events",
+    "latestDeals": "Latest Deals",
+    "exploreCategories": "Explore Categories"
+  },
+  "food": {
+    "restaurants": "Restaurants",
+    "bars": "Bars",
+    "cafes": "Cafes",
+    "priceRange": "Price Range",
+    "cuisine": "Cuisine",
+    "vegan": "Vegan",
+    "reservations": "Reservations"
+  },
+  "events": {
+    "upcoming": "Upcoming Events",
+    "today": "Today",
+    "thisWeek": "This Week",
+    "thisMonth": "This Month",
+    "free": "Free",
+    "paid": "Paid",
+    "date": "Date",
+    "time": "Time",
+    "location": "Location"
+  },
+  "business": {
+    "hours": "Business Hours",
+    "contact": "Contact",
+    "website": "Website",
+    "address": "Address",
+    "about": "About",
+    "reviews": "Reviews",
+    "photos": "Photos",
+    "menu": "Menu",
+    "products": "Products",
+    "services": "Services",
+    "setup": "Business Setup",
+    "profile": "Business Profile",
+    "basicInfo": "Basic Information",
+    "businessHours": "Business Hours",
+    "payment": "Payment Methods",
+    "orderSettings": "Order Settings",
+    "pendingOrders": "Pending Orders",
+    "activeOrders": "Active Orders",
+    "completedOrders": "Completed Orders",
+    "cancelledOrders": "Cancelled Orders"
+  },
+  "profile": {
+    "personalInfo": "Personal Information",
+    "notifications": "Notifications",
+    "preferences": "Preferences",
+    "language": "Language",
+    "appearance": "Appearance",
+    "accountSettings": "Account Settings",
+    "help": "Help & Support"
+  },
+  "languages": {
+    "english": "English",
+    "dutch": "Dutch",
+    "spanish": "Spanish",
+    "papiamentu": "Papiamentu",
+    "selectLanguage": "Select Language"
+  }
+}

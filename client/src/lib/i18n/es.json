@@ -1,0 +1,110 @@
+{
+  "common": {
+    "appName": "inBonaire",
+    "loading": "Cargando...",
+    "search": "Buscar",
+    "viewAll": "Ver Todo",
+    "seeMore": "Ver Más",
+    "cancel": "Cancelar",
+    "save": "Guardar",
+    "edit": "Editar",
+    "delete": "Eliminar",
+    "back": "Atrás",
+    "close": "Cerrar",
+    "confirm": "Confirmar",
+    "submit": "Enviar"
+  },
+  "navigation": {
+    "home": "Inicio",
+    "events": "Eventos",
+    "food": "Comida",
+    "shopping": "Compras",
+    "services": "Servicios",
+    "favorites": "Favoritos",
+    "profile": "Perfil",
+    "dashboard": "Panel",
+    "orders": "Pedidos",
+    "analytics": "Analíticas",
+    "messages": "Mensajes",
+    "settings": "Configuración"
+  },
+  "auth": {
+    "login": "Iniciar Sesión",
+    "signup": "Registrarse",
+    "logout": "Cerrar Sesión",
+    "email": "Correo Electrónico",
+    "password": "Contraseña",
+    "confirmPassword": "Confirmar Contraseña",
+    "forgotPassword": "¿Olvidó su Contraseña?",
+    "noAccount": "¿No tiene cuenta?",
+    "haveAccount": "¿Ya tiene cuenta?",
+    "accountType": "Tipo de Cuenta",
+    "regular": "Cuenta Regular",
+    "business": "Cuenta de Negocio"
+  },
+  "home": {
+    "welcome": "Bienvenido a Bonaire",
+    "featuredBusinesses": "Negocios Destacados",
+    "upcomingEvents": "Próximos Eventos",
+    "latestDeals": "Últimas Ofertas",
+    "exploreCategories": "Explorar Categorías"
+  },
+  "food": {
+    "restaurants": "Restaurantes",
+    "bars": "Bares",
+    "cafes": "Cafeterías",
+    "priceRange": "Rango de Precios",
+    "cuisine": "Cocina",
+    "vegan": "Vegano",
+    "reservations": "Reservas"
+  },
+  "events": {
+    "upcoming": "Próximos Eventos",
+    "today": "Hoy",
+    "thisWeek": "Esta Semana",
+    "thisMonth": "Este Mes",
+    "free": "Gratis",
+    "paid": "De Pago",
+    "date": "Fecha",
+    "time": "Hora",
+    "location": "Ubicación"
+  },
+  "business": {
+    "hours": "Horario Comercial",
+    "contact": "Contacto",
+    "website": "Sitio Web",
+    "address": "Dirección",
+    "about": "Acerca de",
+    "reviews": "Reseñas",
+    "photos": "Fotos",
+    "menu": "Menú",
+    "products": "Productos",
+    "services": "Servicios",
+    "setup": "Configuración de Negocio",
+    "profile": "Perfil de Negocio",
+    "basicInfo": "Información Básica",
+    "businessHours": "Horario Comercial",
+    "payment": "Métodos de Pago",
+    "orderSettings": "Configuración de Pedidos",
+    "pendingOrders": "Pedidos Pendientes",
+    "activeOrders": "Pedidos Activos",
+    "completedOrders": "Pedidos Completados",
+    "cancelledOrders": "Pedidos Cancelados"
+  },
+  "profile": {
+    "personalInfo": "Información Personal",
+    "notifications": "Notificaciones",
+    "preferences": "Preferencias",
+    "language": "Idioma",
+    "appearance": "Apariencia",
+    "accountSettings": "Configuración de la Cuenta",
+    "help": "Ayuda y Soporte"
+  },
+  "languages": {
+    "english": "Inglés",
+    "dutch": "Holandés",
+    "spanish": "Español",
+    "papiamentu": "Papiamento",
+    "selectLanguage": "Seleccionar Idioma"
+  }
+}

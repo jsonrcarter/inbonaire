@@ -3,6 +3,7 @@ import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { AuthProvider } from "@/hooks/use-auth";
+import { LanguageProvider } from "@/hooks/use-language";
 import { ProtectedRoute } from "@/lib/protected-route";
 import { BusinessRoute } from "@/lib/business-route";
 import HomePage from "@/pages/home-page";
@@ -20,6 +21,7 @@ import BusinessSetupPage from "@/pages/business-setup-page";
 import BusinessOrdersPage from "@/pages/business-orders-page";
 import BusinessAnalyticsPage from "@/pages/business-analytics-page";
 import BusinessMessagesPage from "@/pages/business-messages-page";
+import LanguageSettingsPage from "@/pages/language-settings-page";
 import NotFound from "@/pages/not-found";
 import { BottomNavigation } from "@/components/bottom-navigation";
 
@@ -35,6 +37,7 @@ function Router() {
       <ProtectedRoute path="/favorites" component={FavoritesPage} />
       <ProtectedRoute path="/profile" component={ProfilePage} />
       <ProtectedRoute path="/notification-settings" component={NotificationSettingsPage} />
+      <ProtectedRoute path="/language-settings" component={LanguageSettingsPage} />
       <Route path="/search" component={SearchPage} />
       
       {/* Business Routes */}
@@ -55,9 +58,11 @@ function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
-        <Router />
-        <BottomNavigation />
-        <Toaster />
+        <LanguageProvider>
+          <Router />
+          <BottomNavigation />
+          <Toaster />
+        </LanguageProvider>
       </AuthProvider>
     </QueryClientProvider>
   );

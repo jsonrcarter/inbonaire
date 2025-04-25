@@ -3,7 +3,9 @@ import { InbonaireLogo } from "@/lib/inbonaire-logo";
 import { Search, Heart, User, ArrowLeft } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import { useAuth } from "@/hooks/use-auth";
+import { useLanguage } from "@/hooks/use-language";
 import { Input } from "@/components/ui/input";
+import { LanguageSelector } from "@/components/language-selector";
 
 interface AppHeaderProps {
   showBackButton?: boolean;
@@ -20,6 +22,7 @@ export function AppHeader({
 }: AppHeaderProps) {
   const [location] = useLocation();
   const { user } = useAuth();
+  const { t } = useLanguage();
   const [searchValue, setSearchValue] = useState("");
   const [isScrolled, setIsScrolled] = useState(false);
   
@@ -55,22 +58,26 @@ export function AppHeader({
           ) : (
             <Link href="/" className="flex items-center">
                 <InbonaireLogo size="lg" />
-                <h1 className="ml-2 text-xl font-bold text-primary">InBonaire</h1>
+                <h1 className="ml-2 text-xl font-bold text-primary">{t('common.appName')}</h1>
             </Link>
           )}
           {title && <h1 className="ml-2 text-lg font-semibold">{title}</h1>}
         </div>
         
         <div className="flex items-center">
-          <Link href="/search" className="p-2 mr-2 text-gray-600 hover:text-primary" aria-label="Search">
+          <div className="mr-2">
+            <LanguageSelector variant="minimal" />
+          </div>
+        
+          <Link href="/search" className="p-2 mr-2 text-gray-600 hover:text-primary" aria-label={t('common.search')}>
               <Search className="h-5 w-5" />
           </Link>
           
-          <Link href={user ? "/favorites" : "/auth"} className="p-2 mr-2 text-gray-600 hover:text-primary" aria-label="Favorites">
+          <Link href={user ? "/favorites" : "/auth"} className="p-2 mr-2 text-gray-600 hover:text-primary" aria-label={t('navigation.favorites')}>
               <Heart className="h-5 w-5" />
           </Link>
           
-          <Link href={user ? "/profile" : "/auth"} className="bg-primary text-white rounded-full h-8 w-8 flex items-center justify-center hover:bg-primary/90">
+          <Link href={user ? "/profile" : "/auth"} className="bg-primary text-white rounded-full h-8 w-8 flex items-center justify-center hover:bg-primary/90" aria-label={t('navigation.profile')}>
               <User className="h-4 w-4" />
           </Link>
         </div>
@@ -81,7 +88,7 @@ export function AppHeader({
           <div className="relative max-w-xs mx-auto">
             <Input
               type="search"
-              placeholder="Search..."
+              placeholder={t('common.search') + '...'}
               className="w-full rounded-full pl-10 text-sm"
               value={searchValue}
               onChange={handleSearchChange}

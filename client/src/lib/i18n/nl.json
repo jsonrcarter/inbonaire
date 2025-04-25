@@ -1,0 +1,110 @@
+{
+  "common": {
+    "appName": "inBonaire",
+    "loading": "Laden...",
+    "search": "Zoeken",
+    "viewAll": "Bekijk Alles",
+    "seeMore": "Meer Zien",
+    "cancel": "Annuleren",
+    "save": "Opslaan",
+    "edit": "Bewerken",
+    "delete": "Verwijderen",
+    "back": "Terug",
+    "close": "Sluiten",
+    "confirm": "Bevestigen",
+    "submit": "Verzenden"
+  },
+  "navigation": {
+    "home": "Home",
+    "events": "Evenementen",
+    "food": "Eten",
+    "shopping": "Winkelen",
+    "services": "Diensten",
+    "favorites": "Favorieten",
+    "profile": "Profiel",
+    "dashboard": "Dashboard",
+    "orders": "Bestellingen",
+    "analytics": "Analyses",
+    "messages": "Berichten",
+    "settings": "Instellingen"
+  },
+  "auth": {
+    "login": "Inloggen",
+    "signup": "Registreren",
+    "logout": "Uitloggen",
+    "email": "E-mail",
+    "password": "Wachtwoord",
+    "confirmPassword": "Bevestig Wachtwoord",
+    "forgotPassword": "Wachtwoord Vergeten?",
+    "noAccount": "Nog geen account?",
+    "haveAccount": "Heb je al een account?",
+    "accountType": "Account Type",
+    "regular": "Normaal Account",
+    "business": "Zakelijk Account"
+  },
+  "home": {
+    "welcome": "Welkom op Bonaire",
+    "featuredBusinesses": "Uitgelichte Bedrijven",
+    "upcomingEvents": "Aankomende Evenementen",
+    "latestDeals": "Laatste Aanbiedingen",
+    "exploreCategories": "Verken Categorieën"
+  },
+  "food": {
+    "restaurants": "Restaurants",
+    "bars": "Bars",
+    "cafes": "Cafés",
+    "priceRange": "Prijsklasse",
+    "cuisine": "Keuken",
+    "vegan": "Veganistisch",
+    "reservations": "Reserveringen"
+  },
+  "events": {
+    "upcoming": "Aankomende Evenementen",
+    "today": "Vandaag",
+    "thisWeek": "Deze Week",
+    "thisMonth": "Deze Maand",
+    "free": "Gratis",
+    "paid": "Betaald",
+    "date": "Datum",
+    "time": "Tijd",
+    "location": "Locatie"
+  },
+  "business": {
+    "hours": "Openingstijden",
+    "contact": "Contact",
+    "website": "Website",
+    "address": "Adres",
+    "about": "Over",
+    "reviews": "Beoordelingen",
+    "photos": "Foto's",
+    "menu": "Menu",
+    "products": "Producten",
+    "services": "Diensten",
+    "setup": "Bedrijfsconfiguratie",
+    "profile": "Bedrijfsprofiel",
+    "basicInfo": "Basisinformatie",
+    "businessHours": "Openingstijden",
+    "payment": "Betaalmethoden",
+    "orderSettings": "Bestelsinstellingen",
+    "pendingOrders": "Openstaande Bestellingen",
+    "activeOrders": "Actieve Bestellingen",
+    "completedOrders": "Voltooide Bestellingen",
+    "cancelledOrders": "Geannuleerde Bestellingen"
+  },
+  "profile": {
+    "personalInfo": "Persoonlijke Informatie",
+    "notifications": "Notificaties",
+    "preferences": "Voorkeuren",
+    "language": "Taal",
+    "appearance": "Uiterlijk",
+    "accountSettings": "Account Instellingen",
+    "help": "Hulp & Ondersteuning"
+  },
+  "languages": {
+    "english": "Engels",
+    "dutch": "Nederlands",
+    "spanish": "Spaans",
+    "papiamentu": "Papiaments",
+    "selectLanguage": "Selecteer Taal"
+  }
+}
