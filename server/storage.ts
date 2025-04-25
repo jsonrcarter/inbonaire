@@ -34,7 +34,7 @@ import createMemoryStore from "memorystore";
 const MemoryStore = createMemoryStore(session);
 
 export interface IStorage {
-  sessionStore: session.SessionStore;
+  sessionStore: any; // MemoryStore instance
 
   // User methods
   getUser(id: number): Promise<User | undefined>;
@@ -244,7 +244,7 @@ export class MemStorage implements IStorage {
   private adminBiometrics: Map<number, AdminBiometric>;
   private systemHealth: Map<number, SystemHealth>;
   private financialSummaries: Map<number, FinancialSummary>;
-  sessionStore: session.SessionStore;
+  sessionStore: any; // MemoryStore instance
 
   private userCurrentId: number;
   private businessCurrentId: number;
@@ -1350,6 +1350,507 @@ export class MemStorage implements IStorage {
   async deleteBusinessMedia(id: number): Promise<void> {
     if (!this.businessMedia.has(id)) throw new Error(`Business media not found: ${id}`);
     this.businessMedia.delete(id);
+  }
+  
+  // Menu Category methods
+  async getMenuCategory(id: number): Promise<MenuCategory | undefined> {
+    return this.menuCategories.get(id);
+  }
+
+  async getMenuCategoriesByBusiness(businessId: number): Promise<MenuCategory[]> {
+    return Array.from(this.menuCategories.values())
+      .filter(category => category.businessId === businessId)
+      .sort((a, b) => (a.displayOrder || 999) - (b.displayOrder || 999));
+  }
+
+  async createMenuCategory(category: InsertMenuCategory): Promise<MenuCategory> {
+    const id = this.menuCategoryCurrentId++;
+    const now = new Date();
+    
+    const newCategory: MenuCategory = {
+      ...category,
+      id,
+      createdAt: now,
+      updatedAt: now,
+      displayOrder: category.displayOrder || 999
+    };
+    
+    this.menuCategories.set(id, newCategory);
+    return newCategory;
+  }
+
+  async updateMenuCategory(id: number, data: Partial<InsertMenuCategory>): Promise<MenuCategory> {
+    const category = await this.getMenuCategory(id);
+    if (!category) throw new Error(`Menu category not found: ${id}`);
+    
+    const updatedCategory: MenuCategory = {
+      ...category,
+      ...data,
+      updatedAt: new Date()
+    };
+    
+    this.menuCategories.set(id, updatedCategory);
+    return updatedCategory;
+  }
+
+  async updateMenuCategoryOrder(categoryIds: number[], businessId: number): Promise<void> {
+    // Validate all categories belong to the business
+    for (const id of categoryIds) {
+      const category = await this.getMenuCategory(id);
+      if (!category) throw new Error(`Menu category not found: ${id}`);
+      if (category.businessId !== businessId) throw new Error(`Category ${id} does not belong to business ${businessId}`);
+    }
+    
+    // Update display order based on the array index
+    categoryIds.forEach((id, index) => {
+      const category = this.menuCategories.get(id);
+      if (category) {
+        this.menuCategories.set(id, {
+          ...category,
+          displayOrder: index,
+          updatedAt: new Date()
+        });
+      }
+    });
+  }
+
+  async deleteMenuCategory(id: number): Promise<void> {
+    if (!this.menuCategories.has(id)) throw new Error(`Menu category not found: ${id}`);
+    
+    // Check if there are menu items linked to this category
+    const hasItems = Array.from(this.menuItems.values()).some(item => item.categoryId === id);
+    if (hasItems) {
+      throw new Error(`Cannot delete category with existing menu items. Delete items first.`);
+    }
+    
+    this.menuCategories.delete(id);
+  }
+  
+  // Menu Item methods
+  async getMenuItem(id: number): Promise<MenuItem | undefined> {
+    return this.menuItems.get(id);
+  }
+
+  async getMenuItemsByCategory(categoryId: number): Promise<MenuItem[]> {
+    return Array.from(this.menuItems.values())
+      .filter(item => item.categoryId === categoryId)
+      .sort((a, b) => (a.displayOrder || 999) - (b.displayOrder || 999));
+  }
+
+  async getMenuItemsByBusiness(businessId: number): Promise<MenuItem[]> {
+    return Array.from(this.menuItems.values())
+      .filter(item => item.businessId === businessId)
+      .sort((a, b) => {
+        // First sort by category order
+        const categoryA = this.menuCategories.get(a.categoryId);
+        const categoryB = this.menuCategories.get(b.categoryId);
+        
+        const catOrderA = categoryA?.displayOrder || 999;
+        const catOrderB = categoryB?.displayOrder || 999;
+        
+        if (catOrderA !== catOrderB) {
+          return catOrderA - catOrderB;
+        }
+        
+        // Then by item order within category
+        return (a.displayOrder || 999) - (b.displayOrder || 999);
+      });
+  }
+
+  async getAvailableMenuItemsByBusiness(businessId: number): Promise<MenuItem[]> {
+    return (await this.getMenuItemsByBusiness(businessId))
+      .filter(item => item.isAvailable);
+  }
+
+  async createMenuItem(item: InsertMenuItem): Promise<MenuItem> {
+    const id = this.menuItemCurrentId++;
+    const now = new Date();
+    
+    // Validate category exists and belongs to the business
+    const category = await this.getMenuCategory(item.categoryId);
+    if (!category) throw new Error(`Menu category not found: ${item.categoryId}`);
+    if (category.businessId !== item.businessId) {
+      throw new Error(`Menu category belongs to a different business`);
+    }
+    
+    const newItem: MenuItem = {
+      ...item,
+      id,
+      createdAt: now,
+      updatedAt: now,
+      isAvailable: item.isAvailable ?? true,
+      displayOrder: item.displayOrder || 999
+    };
+    
+    this.menuItems.set(id, newItem);
+    return newItem;
+  }
+
+  async updateMenuItem(id: number, data: Partial<InsertMenuItem>): Promise<MenuItem> {
+    const item = await this.getMenuItem(id);
+    if (!item) throw new Error(`Menu item not found: ${id}`);
+    
+    // Validate category if it's changing
+    if (data.categoryId && data.categoryId !== item.categoryId) {
+      const category = await this.getMenuCategory(data.categoryId);
+      if (!category) throw new Error(`Menu category not found: ${data.categoryId}`);
+      if (category.businessId !== item.businessId) {
+        throw new Error(`Menu category belongs to a different business`);
+      }
+    }
+    
+    const updatedItem: MenuItem = {
+      ...item,
+      ...data,
+      updatedAt: new Date()
+    };
+    
+    this.menuItems.set(id, updatedItem);
+    return updatedItem;
+  }
+
+  async updateMenuItemAvailability(id: number, isAvailable: boolean): Promise<MenuItem> {
+    const item = await this.getMenuItem(id);
+    if (!item) throw new Error(`Menu item not found: ${id}`);
+    
+    const updatedItem: MenuItem = {
+      ...item,
+      isAvailable,
+      updatedAt: new Date()
+    };
+    
+    this.menuItems.set(id, updatedItem);
+    return updatedItem;
+  }
+
+  async updateMenuItemOrder(itemIds: number[], categoryId: number): Promise<void> {
+    // Validate all items belong to the category
+    for (const id of itemIds) {
+      const item = await this.getMenuItem(id);
+      if (!item) throw new Error(`Menu item not found: ${id}`);
+      if (item.categoryId !== categoryId) throw new Error(`Item ${id} does not belong to category ${categoryId}`);
+    }
+    
+    // Update display order based on the array index
+    itemIds.forEach((id, index) => {
+      const item = this.menuItems.get(id);
+      if (item) {
+        this.menuItems.set(id, {
+          ...item,
+          displayOrder: index,
+          updatedAt: new Date()
+        });
+      }
+    });
+  }
+
+  async deleteMenuItem(id: number): Promise<void> {
+    if (!this.menuItems.has(id)) throw new Error(`Menu item not found: ${id}`);
+    
+    // Delete any associated dietary tags
+    Array.from(this.menuItemDietaryTags.values())
+      .filter(tag => tag.menuItemId === id)
+      .forEach(tag => this.menuItemDietaryTags.delete(tag.id));
+    
+    this.menuItems.delete(id);
+  }
+  
+  // Menu Item Dietary Tag methods
+  async getMenuItemDietaryTags(menuItemId: number): Promise<MenuItemDietaryTag[]> {
+    return Array.from(this.menuItemDietaryTags.values())
+      .filter(tag => tag.menuItemId === menuItemId);
+  }
+
+  async createMenuItemDietaryTag(tag: InsertMenuItemDietaryTag): Promise<MenuItemDietaryTag> {
+    const id = this.menuItemDietaryTagCurrentId++;
+    const now = new Date();
+    
+    // Validate menu item exists
+    const item = await this.getMenuItem(tag.menuItemId);
+    if (!item) throw new Error(`Menu item not found: ${tag.menuItemId}`);
+    
+    // Check if tag already exists
+    const existingTag = Array.from(this.menuItemDietaryTags.values()).find(
+      t => t.menuItemId === tag.menuItemId && t.tag === tag.tag
+    );
+    
+    if (existingTag) {
+      return existingTag; // Return existing tag instead of creating duplicate
+    }
+    
+    const newTag: MenuItemDietaryTag = {
+      ...tag,
+      id,
+      createdAt: now
+    };
+    
+    this.menuItemDietaryTags.set(id, newTag);
+    return newTag;
+  }
+
+  async deleteMenuItemDietaryTag(menuItemId: number, tag: string): Promise<void> {
+    const dietaryTag = Array.from(this.menuItemDietaryTags.entries()).find(
+      ([_, t]) => t.menuItemId === menuItemId && t.tag === tag
+    );
+    
+    if (dietaryTag) {
+      this.menuItemDietaryTags.delete(dietaryTag[0]);
+    }
+  }
+  
+  // PDF Menu methods
+  async getPdfMenu(id: number): Promise<PdfMenu | undefined> {
+    return this.pdfMenus.get(id);
+  }
+
+  async getPdfMenusByBusiness(businessId: number): Promise<PdfMenu[]> {
+    return Array.from(this.pdfMenus.values())
+      .filter(menu => menu.businessId === businessId)
+      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+  }
+
+  async getActivePdfMenu(businessId: number): Promise<PdfMenu | undefined> {
+    return Array.from(this.pdfMenus.values())
+      .filter(menu => menu.businessId === businessId && menu.isActive)
+      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())[0];
+  }
+
+  async createPdfMenu(menu: InsertPdfMenu): Promise<PdfMenu> {
+    const id = this.pdfMenuCurrentId++;
+    const now = new Date();
+    
+    // If setting this menu as active, deactivate all other menus
+    if (menu.isActive) {
+      await this.deactivateAllPdfMenus(menu.businessId);
+    }
+    
+    const newMenu: PdfMenu = {
+      ...menu,
+      id,
+      createdAt: now,
+      updatedAt: now,
+      downloads: 0,
+      status: 'PENDING',
+      scanStatus: null
+    };
+    
+    this.pdfMenus.set(id, newMenu);
+    return newMenu;
+  }
+
+  async updatePdfMenu(id: number, data: Partial<InsertPdfMenu>): Promise<PdfMenu> {
+    const menu = await this.getPdfMenu(id);
+    if (!menu) throw new Error(`PDF menu not found: ${id}`);
+    
+    // If setting this menu as active, deactivate all other menus
+    if (data.isActive && !menu.isActive) {
+      await this.deactivateAllPdfMenus(menu.businessId);
+    }
+    
+    const updatedMenu: PdfMenu = {
+      ...menu,
+      ...data,
+      updatedAt: new Date()
+    };
+    
+    this.pdfMenus.set(id, updatedMenu);
+    return updatedMenu;
+  }
+
+  async setActivePdfMenu(id: number, businessId: number): Promise<void> {
+    const menu = await this.getPdfMenu(id);
+    if (!menu) throw new Error(`PDF menu not found: ${id}`);
+    
+    if (menu.businessId !== businessId) {
+      throw new Error(`PDF menu ${id} does not belong to business ${businessId}`);
+    }
+    
+    // Deactivate all other menus
+    await this.deactivateAllPdfMenus(businessId);
+    
+    // Set this menu as active
+    this.pdfMenus.set(id, {
+      ...menu,
+      isActive: true,
+      updatedAt: new Date()
+    });
+  }
+
+  private async deactivateAllPdfMenus(businessId: number): Promise<void> {
+    const activeMenus = Array.from(this.pdfMenus.values())
+      .filter(menu => menu.businessId === businessId && menu.isActive);
+      
+    for (const menu of activeMenus) {
+      this.pdfMenus.set(menu.id, {
+        ...menu,
+        isActive: false,
+        updatedAt: new Date()
+      });
+    }
+  }
+
+  async updatePdfMenuStatus(id: number, status: string): Promise<PdfMenu> {
+    const menu = await this.getPdfMenu(id);
+    if (!menu) throw new Error(`PDF menu not found: ${id}`);
+    
+    const updatedMenu: PdfMenu = {
+      ...menu,
+      status: status as any, // type assertion to handle the string to enum conversion
+      updatedAt: new Date()
+    };
+    
+    this.pdfMenus.set(id, updatedMenu);
+    return updatedMenu;
+  }
+
+  async updatePdfMenuScanStatus(id: number, scanStatus: string): Promise<PdfMenu> {
+    const menu = await this.getPdfMenu(id);
+    if (!menu) throw new Error(`PDF menu not found: ${id}`);
+    
+    const updatedMenu: PdfMenu = {
+      ...menu,
+      scanStatus,
+      updatedAt: new Date()
+    };
+    
+    this.pdfMenus.set(id, updatedMenu);
+    return updatedMenu;
+  }
+
+  async incrementPdfDownloads(id: number): Promise<void> {
+    const menu = await this.getPdfMenu(id);
+    if (!menu) throw new Error(`PDF menu not found: ${id}`);
+    
+    const updatedMenu: PdfMenu = {
+      ...menu,
+      downloads: (menu.downloads || 0) + 1,
+      updatedAt: new Date()
+    };
+    
+    this.pdfMenus.set(id, updatedMenu);
+    
+    // Also record analytics for this download
+    await this.logMediaInteraction(id, 'PDF', 'DOWNLOAD');
+  }
+
+  async deletePdfMenu(id: number): Promise<void> {
+    if (!this.pdfMenus.has(id)) throw new Error(`PDF menu not found: ${id}`);
+    this.pdfMenus.delete(id);
+  }
+  
+  // Media Analytics methods
+  private async logMediaInteraction(mediaId: number, mediaType: string, action: string): Promise<void> {
+    const id = this.mediaAnalyticsCurrentId++;
+    const now = new Date();
+    
+    const analytic: MediaAnalytic = {
+      id,
+      mediaId,
+      mediaType: mediaType as any,
+      action,
+      timestamp: now
+    };
+    
+    this.mediaAnalytics.set(id, analytic);
+  }
+  
+  async getMediaAnalytics(mediaId: number): Promise<MediaAnalytic[]> {
+    return Array.from(this.mediaAnalytics.values())
+      .filter(analytic => analytic.mediaId === mediaId && analytic.mediaType === 'IMAGE')
+      .sort((a, b) => b.timestamp.getTime() - a.timestamp.getTime());
+  }
+  
+  async getPdfAnalytics(pdfId: number): Promise<MediaAnalytic[]> {
+    return Array.from(this.mediaAnalytics.values())
+      .filter(analytic => analytic.mediaId === pdfId && analytic.mediaType === 'PDF')
+      .sort((a, b) => b.timestamp.getTime() - a.timestamp.getTime());
+  }
+  
+  async incrementMediaViews(mediaId: number): Promise<void> {
+    // Check if media exists
+    const media = await this.getBusinessMedia(mediaId);
+    if (!media) throw new Error(`Business media not found: ${mediaId}`);
+    
+    // Log the view interaction
+    await this.logMediaInteraction(mediaId, 'IMAGE', 'VIEW');
+  }
+  
+  async incrementMediaDownloads(mediaId: number): Promise<void> {
+    // Check if media exists
+    const media = await this.getBusinessMedia(mediaId);
+    if (!media) throw new Error(`Business media not found: ${mediaId}`);
+    
+    // Log the download interaction
+    await this.logMediaInteraction(mediaId, 'IMAGE', 'DOWNLOAD');
+  }
+  
+  async incrementMediaShares(mediaId: number): Promise<void> {
+    // Check if media exists
+    const media = await this.getBusinessMedia(mediaId);
+    if (!media) throw new Error(`Business media not found: ${mediaId}`);
+    
+    // Log the share interaction
+    await this.logMediaInteraction(mediaId, 'IMAGE', 'SHARE');
+  }
+  
+  async incrementPdfViews(pdfId: number): Promise<void> {
+    // Check if PDF exists
+    const pdf = await this.getPdfMenu(pdfId);
+    if (!pdf) throw new Error(`PDF menu not found: ${pdfId}`);
+    
+    // Log the view interaction
+    await this.logMediaInteraction(pdfId, 'PDF', 'VIEW');
+  }
+  
+  async getBusinessMediaAnalytics(businessId: number): Promise<any[]> {
+    // Get all media for this business
+    const images = await this.getBusinessMediaByBusiness(businessId);
+    const pdfMenus = await this.getPdfMenusByBusiness(businessId);
+    
+    // Gather all media IDs
+    const mediaIds = [
+      ...images.map(img => ({ id: img.id, type: 'IMAGE' })),
+      ...pdfMenus.map(pdf => ({ id: pdf.id, type: 'PDF' }))
+    ];
+    
+    // Get analytics for each media item
+    const analytics = [];
+    
+    for (const { id, type } of mediaIds) {
+      // Count views, shares, and other interactions
+      const mediaActions = Array.from(this.mediaAnalytics.values())
+        .filter(a => a.mediaId === id && a.mediaType === type);
+      
+      const views = mediaActions.filter(a => a.action === 'VIEW').length;
+      const downloads = mediaActions.filter(a => a.action === 'DOWNLOAD').length;
+      const shares = mediaActions.filter(a => a.action === 'SHARE').length;
+      
+      // Get the media item details
+      let mediaItem;
+      let title = '';
+      
+      if (type === 'IMAGE') {
+        mediaItem = await this.getBusinessMedia(id);
+        title = mediaItem?.title || `Image ${id}`;
+      } else if (type === 'PDF') {
+        mediaItem = await this.getPdfMenu(id);
+        title = mediaItem?.title || `PDF Menu ${id}`;
+      }
+      
+      analytics.push({
+        id,
+        type,
+        title,
+        views,
+        downloads,
+        shares,
+        totalInteractions: views + downloads + shares,
+        createdAt: mediaItem?.createdAt
+      });
+    }
+    
+    // Sort by total interactions (descending)
+    return analytics.sort((a, b) => b.totalInteractions - a.totalInteractions);
   }
 }
 
