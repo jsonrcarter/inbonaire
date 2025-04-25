@@ -28,8 +28,10 @@ export interface IStorage {
   getUser(id: number): Promise<User | undefined>;
   getUserByUsername(username: string): Promise<User | undefined>;
   getUserByEmail(email: string): Promise<User | undefined>;
+  getUsers(role?: string, limit?: number): Promise<User[]>;
   createUser(user: InsertUser): Promise<User>;
   updateUser(id: number, data: Partial<Omit<InsertUser, 'email' | 'username'>>): Promise<User>;
+  deleteUser(id: number): Promise<void>;
 
   // Business methods
   getBusiness(id: number): Promise<Business | undefined>;
@@ -113,9 +115,38 @@ export interface IStorage {
   
   // Business Analytics methods (inBonairePro)
   getBusinessAnalytics(businessId: number, startDate: Date, endDate: Date): Promise<BusinessAnalytic[]>;
+  getBusinessAnalyticsByCategory(businessId: number): Promise<any>;
   getBusinessAnalyticsSummary(businessId: number): Promise<BusinessAnalytic | undefined>;
   createBusinessAnalytics(analytics: InsertBusinessAnalytic): Promise<BusinessAnalytic>;
   updateBusinessAnalytics(id: number, data: Partial<InsertBusinessAnalytic>): Promise<BusinessAnalytic>;
+  
+  // RBAC Permission methods
+  getPermission(id: number): Promise<Permission | undefined>;
+  getPermissionsByRole(role: string): Promise<Permission[]>;
+  getAllPermissions(): Promise<Permission[]>;
+  createPermission(permission: InsertPermission): Promise<Permission>;
+  updatePermission(id: number, data: Partial<InsertPermission>): Promise<Permission>;
+  deletePermission(id: number): Promise<void>;
+  
+  // Admin Biometric methods
+  getAdminBiometric(id: number): Promise<AdminBiometric | undefined>;
+  getAdminBiometricByUserId(userId: number): Promise<AdminBiometric | undefined>;
+  createAdminBiometric(biometric: InsertAdminBiometric): Promise<AdminBiometric>;
+  updateAdminBiometric(id: number, data: Partial<InsertAdminBiometric>): Promise<AdminBiometric>;
+  verifyBiometric(userId: number, fingerprintHash: string): Promise<boolean>;
+  
+  // System Health methods
+  getSystemHealth(limit?: number): Promise<SystemHealth[]>;
+  createSystemHealthMetric(metric: InsertSystemHealth): Promise<SystemHealth>;
+  getLatestSystemHealth(): Promise<SystemHealth | undefined>;
+  
+  // Financial Summary methods
+  getFinancialSummary(id: number): Promise<FinancialSummary | undefined>;
+  getFinancialSummaryByMonth(month: number, year: number): Promise<FinancialSummary | undefined>;
+  getFinancialSummaries(limit?: number): Promise<FinancialSummary[]>;
+  createFinancialSummary(summary: InsertFinancialSummary): Promise<FinancialSummary>;
+  updateFinancialSummary(id: number, data: Partial<InsertFinancialSummary>): Promise<FinancialSummary>;
+  getAnnualFinancialSummary(year: number): Promise<any>;
 }
 
 export class MemStorage implements IStorage {

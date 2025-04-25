@@ -4,7 +4,7 @@ import { z } from "zod";
 
 // User schema
 export const authProviderEnum = pgEnum('auth_provider', ['LOCAL', 'GOOGLE', 'FACEBOOK']);
-export const userRoleEnum = pgEnum('user_role', ['CUSTOMER', 'BUSINESS', 'ADMIN']);
+export const userRoleEnum = pgEnum('user_role', ['CUSTOMER', 'BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN']);
 
 export const users = pgTable("users", {
   id: serial("id").primaryKey(),
@@ -317,11 +317,106 @@ export const businessAnalytics = pgTable("business_analytics", {
   customerCount: integer("customer_count").default(0),
   avgOrderValue: decimal("avg_order_value", { precision: 10, scale: 2 }),
   topSellingItems: json("top_selling_items"), // Array of top items
+  categoryPerformance: json("category_performance"), // Performance by category
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
 
 export const insertBusinessAnalyticsSchema = createInsertSchema(businessAnalytics).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+// Permission types enum
+export const permissionTypeEnum = pgEnum('permission_type', [
+  'READ',
+  'WRITE',
+  'DELETE',
+  'MANAGE'
+]);
+
+// Resource types enum
+export const resourceTypeEnum = pgEnum('resource_type', [
+  'USER',
+  'BUSINESS',
+  'ORDER',
+  'PAYMENT',
+  'ANALYTICS',
+  'CONTENT',
+  'ADMIN',
+  'SYSTEM'
+]);
+
+// Permissions schema
+export const permissions = pgTable("permissions", {
+  id: serial("id").primaryKey(),
+  role: userRoleEnum("role").notNull(),
+  resourceType: resourceTypeEnum("resource_type").notNull(),
+  permissionType: permissionTypeEnum("permission_type").notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertPermissionSchema = createInsertSchema(permissions).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+// Admin biometric data schema
+export const adminBiometrics = pgTable("admin_biometrics", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().unique(),
+  fingerprintHash: text("fingerprint_hash"),
+  faceIdHash: text("face_id_hash"),
+  lastVerified: timestamp("last_verified"),
+  isEnabled: boolean("is_enabled").default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertAdminBiometricSchema = createInsertSchema(adminBiometrics).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+// System health metrics
+export const systemHealth = pgTable("system_health", {
+  id: serial("id").primaryKey(),
+  timestamp: timestamp("timestamp").defaultNow(),
+  cpuUsage: decimal("cpu_usage", { precision: 5, scale: 2 }),
+  memoryUsage: decimal("memory_usage", { precision: 5, scale: 2 }),
+  activeUsers: integer("active_users"),
+  responseTime: integer("response_time"), // in ms
+  errorRate: decimal("error_rate", { precision: 5, scale: 2 }),
+  dbConnections: integer("db_connections"),
+  apiRequests: integer("api_requests"),
+  status: text("status").default('healthy'), // healthy, warning, critical
+});
+
+export const insertSystemHealthSchema = createInsertSchema(systemHealth).omit({
+  id: true,
+  timestamp: true,
+});
+
+// Monthly financial summaries
+export const financialSummaries = pgTable("financial_summaries", {
+  id: serial("id").primaryKey(),
+  month: integer("month").notNull(),
+  year: integer("year").notNull(),
+  totalRevenue: decimal("total_revenue", { precision: 12, scale: 2 }).default('0'),
+  totalFees: decimal("total_fees", { precision: 12, scale: 2 }).default('0'),
+  totalMerchantPayouts: decimal("total_merchant_payouts", { precision: 12, scale: 2 }).default('0'),
+  pendingPayouts: decimal("pending_payouts", { precision: 12, scale: 2 }).default('0'),
+  orderCount: integer("order_count").default(0),
+  averageOrderValue: decimal("average_order_value", { precision: 10, scale: 2 }),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertFinancialSummarySchema = createInsertSchema(financialSummaries).omit({
   id: true,
   createdAt: true,
   updatedAt: true,
@@ -372,3 +467,15 @@ export type InsertMessage = z.infer<typeof insertMessageSchema>;
 
 export type BusinessAnalytic = typeof businessAnalytics.$inferSelect;
 export type InsertBusinessAnalytic = z.infer<typeof insertBusinessAnalyticsSchema>;
+
+export type Permission = typeof permissions.$inferSelect;
+export type InsertPermission = z.infer<typeof insertPermissionSchema>;
+
+export type AdminBiometric = typeof adminBiometrics.$inferSelect;
+export type InsertAdminBiometric = z.infer<typeof insertAdminBiometricSchema>;
+
+export type SystemHealth = typeof systemHealth.$inferSelect;
+export type InsertSystemHealth = z.infer<typeof insertSystemHealthSchema>;
+
+export type FinancialSummary = typeof financialSummaries.$inferSelect;
+export type InsertFinancialSummary = z.infer<typeof insertFinancialSummarySchema>;
