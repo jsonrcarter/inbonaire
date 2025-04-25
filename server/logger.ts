@@ -1,6 +1,7 @@
 import winston from 'winston';
 import path from 'path';
 import fs from 'fs';
+import { Request, Response, NextFunction } from 'express';
 
 // Create logs directory if it doesn't exist
 const logsDir = path.join(process.cwd(), 'logs');
@@ -64,7 +65,7 @@ export const logger = winston.createLogger({
 });
 
 // Create HTTP request logger
-export const httpLogger = (req, res, next) => {
+export const httpLogger = (req: Request, res: Response, next: NextFunction) => {
   // Log HTTP requests
   const { method, url, ip } = req;
   const userAgent = req.get('user-agent') || '';

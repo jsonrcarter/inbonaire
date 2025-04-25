@@ -1,6 +1,14 @@
 import { Request, Response, NextFunction } from "express";
 import { storage } from "./storage";
-import { logger } from "./logger";
+import { logger, logSecurityEvent } from "./logger";
+import express from "express";
+
+// Extend express session
+declare module "express-session" {
+  interface SessionData {
+    userId: number;
+  }
+}
 
 // User roles (must match the schema.ts userRoleEnum)
 type UserRole = 'CUSTOMER' | 'BUSINESS' | 'MANAGER' | 'ADMIN' | 'SUPERADMIN';
@@ -84,7 +92,7 @@ export async function hasPermission(
   try {
     // Get user first
     const user = await storage.getUser(userId);
-    if (!user) {
+    if (!user || !user.role) {
       return false;
     }
 
@@ -102,7 +110,8 @@ export async function hasPermission(
     }
 
     // Check inherited permissions through role hierarchy
-    const inheritedRoles = roleHierarchy[user.role] || [];
+    const userRole = user.role as string;
+    const inheritedRoles = roleHierarchy[userRole] || [];
     for (const inheritedRole of inheritedRoles) {
       const inheritedPermissions = await storage.getPermissionsByRole(inheritedRole);
       const hasInheritedPermission = inheritedPermissions.some(p => 
@@ -116,8 +125,8 @@ export async function hasPermission(
     }
 
     // Check default permissions if no database permissions found
-    const rolePermissions = defaultPermissions[user.role] || {};
-    const resourcePermissions = rolePermissions[resourceType] || [];
+    const rolePermissions = defaultPermissions[userRole as keyof typeof defaultPermissions] || {};
+    const resourcePermissions = rolePermissions[resourceType as keyof typeof rolePermissions] || [];
     
     return resourcePermissions.includes(permissionType);
   } catch (error) {

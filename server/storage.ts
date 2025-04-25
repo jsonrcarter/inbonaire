@@ -953,6 +953,213 @@ export class MemStorage implements IStorage {
     this.businessAnalytics.set(id, updatedAnalytic);
     return updatedAnalytic;
   }
+  
+  async getBusinessAnalyticsByCategory(businessId: number): Promise<any> {
+    const analytics = Array.from(this.businessAnalytics.values())
+      .filter(a => a.businessId === businessId)
+      .sort((a, b) => b.date.getTime() - a.date.getTime())[0];
+    
+    return analytics?.categoryPerformance || {};
+  }
+  
+  // RBAC Permission methods
+  async getPermission(id: number): Promise<Permission | undefined> {
+    return this.permissions.get(id);
+  }
+  
+  async getPermissionsByRole(role: string): Promise<Permission[]> {
+    return Array.from(this.permissions.values())
+      .filter(permission => permission.role === role);
+  }
+  
+  async getAllPermissions(): Promise<Permission[]> {
+    return Array.from(this.permissions.values());
+  }
+  
+  async createPermission(permission: InsertPermission): Promise<Permission> {
+    const id = this.permissionCurrentId++;
+    const now = new Date();
+    const newPermission: Permission = {
+      ...permission,
+      id,
+      createdAt: now,
+      updatedAt: now
+    };
+    this.permissions.set(id, newPermission);
+    return newPermission;
+  }
+  
+  async updatePermission(id: number, data: Partial<InsertPermission>): Promise<Permission> {
+    const permission = this.permissions.get(id);
+    if (!permission) throw new Error(`Permission not found: ${id}`);
+    
+    const updatedPermission: Permission = {
+      ...permission,
+      ...data,
+      updatedAt: new Date()
+    };
+    this.permissions.set(id, updatedPermission);
+    return updatedPermission;
+  }
+  
+  async deletePermission(id: number): Promise<void> {
+    if (!this.permissions.has(id)) {
+      throw new Error(`Permission not found: ${id}`);
+    }
+    this.permissions.delete(id);
+  }
+  
+  // Admin Biometric methods
+  async getAdminBiometric(id: number): Promise<AdminBiometric | undefined> {
+    return this.adminBiometrics.get(id);
+  }
+  
+  async getAdminBiometricByUserId(userId: number): Promise<AdminBiometric | undefined> {
+    return Array.from(this.adminBiometrics.values())
+      .find(biometric => biometric.userId === userId);
+  }
+  
+  async createAdminBiometric(biometric: InsertAdminBiometric): Promise<AdminBiometric> {
+    const id = this.adminBiometricCurrentId++;
+    const now = new Date();
+    const newBiometric: AdminBiometric = {
+      ...biometric,
+      id,
+      createdAt: now,
+      updatedAt: now,
+      lastVerified: biometric.lastVerified || now
+    };
+    this.adminBiometrics.set(id, newBiometric);
+    return newBiometric;
+  }
+  
+  async updateAdminBiometric(id: number, data: Partial<InsertAdminBiometric>): Promise<AdminBiometric> {
+    const biometric = this.adminBiometrics.get(id);
+    if (!biometric) throw new Error(`Admin biometric not found: ${id}`);
+    
+    const updatedBiometric: AdminBiometric = {
+      ...biometric,
+      ...data,
+      updatedAt: new Date()
+    };
+    this.adminBiometrics.set(id, updatedBiometric);
+    return updatedBiometric;
+  }
+  
+  async verifyBiometric(userId: number, fingerprintHash: string): Promise<boolean> {
+    const biometric = await this.getAdminBiometricByUserId(userId);
+    if (!biometric) return false;
+    if (!biometric.isEnabled) return false;
+    
+    const isMatch = biometric.fingerprintHash === fingerprintHash;
+    if (isMatch) {
+      // Update last verified timestamp
+      await this.updateAdminBiometric(biometric.id, {
+        lastVerified: new Date()
+      });
+    }
+    
+    return isMatch;
+  }
+  
+  // System Health methods
+  async getSystemHealth(limit: number = 24): Promise<SystemHealth[]> {
+    return Array.from(this.systemHealth.values())
+      .sort((a, b) => b.timestamp.getTime() - a.timestamp.getTime())
+      .slice(0, limit);
+  }
+  
+  async createSystemHealthMetric(metric: InsertSystemHealth): Promise<SystemHealth> {
+    const id = this.systemHealthCurrentId++;
+    const now = new Date();
+    const newMetric: SystemHealth = {
+      ...metric,
+      id,
+      timestamp: now
+    };
+    this.systemHealth.set(id, newMetric);
+    return newMetric;
+  }
+  
+  async getLatestSystemHealth(): Promise<SystemHealth | undefined> {
+    return Array.from(this.systemHealth.values())
+      .sort((a, b) => b.timestamp.getTime() - a.timestamp.getTime())[0];
+  }
+  
+  // Financial Summary methods
+  async getFinancialSummary(id: number): Promise<FinancialSummary | undefined> {
+    return this.financialSummaries.get(id);
+  }
+  
+  async getFinancialSummaryByMonth(month: number, year: number): Promise<FinancialSummary | undefined> {
+    return Array.from(this.financialSummaries.values())
+      .find(summary => summary.month === month && summary.year === year);
+  }
+  
+  async getFinancialSummaries(limit: number = 12): Promise<FinancialSummary[]> {
+    return Array.from(this.financialSummaries.values())
+      .sort((a, b) => {
+        if (a.year !== b.year) return b.year - a.year;
+        return b.month - a.month;
+      })
+      .slice(0, limit);
+  }
+  
+  async createFinancialSummary(summary: InsertFinancialSummary): Promise<FinancialSummary> {
+    const id = this.financialSummaryCurrentId++;
+    const now = new Date();
+    const newSummary: FinancialSummary = {
+      ...summary,
+      id,
+      createdAt: now,
+      updatedAt: now
+    };
+    this.financialSummaries.set(id, newSummary);
+    return newSummary;
+  }
+  
+  async updateFinancialSummary(id: number, data: Partial<InsertFinancialSummary>): Promise<FinancialSummary> {
+    const summary = this.financialSummaries.get(id);
+    if (!summary) throw new Error(`Financial summary not found: ${id}`);
+    
+    const updatedSummary: FinancialSummary = {
+      ...summary,
+      ...data,
+      updatedAt: new Date()
+    };
+    this.financialSummaries.set(id, updatedSummary);
+    return updatedSummary;
+  }
+  
+  async getAnnualFinancialSummary(year: number): Promise<any> {
+    const summaries = Array.from(this.financialSummaries.values())
+      .filter(summary => summary.year === year);
+    
+    if (summaries.length === 0) {
+      return {
+        year,
+        totalRevenue: 0,
+        totalFees: 0,
+        totalMerchantPayouts: 0,
+        orderCount: 0,
+        monthlyData: []
+      };
+    }
+    
+    const totalRevenue = summaries.reduce((sum, s) => sum + Number(s.totalRevenue), 0);
+    const totalFees = summaries.reduce((sum, s) => sum + Number(s.totalFees), 0);
+    const totalMerchantPayouts = summaries.reduce((sum, s) => sum + Number(s.totalMerchantPayouts), 0);
+    const orderCount = summaries.reduce((sum, s) => sum + Number(s.orderCount), 0);
+    
+    return {
+      year,
+      totalRevenue,
+      totalFees,
+      totalMerchantPayouts,
+      orderCount,
+      monthlyData: summaries.sort((a, b) => a.month - b.month)
+    };
+  }
 }
 
 export const storage = new MemStorage();
