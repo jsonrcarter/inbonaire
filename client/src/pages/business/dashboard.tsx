@@ -1,204 +1,188 @@
-import { useState, useEffect } from "react";
-import { useLocation } from "wouter";
-import { useQuery } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
+import { useLanguage } from "@/hooks/use-language";
+import { useFirebaseAuth } from "@/hooks/use-firebase-auth";
+import { useToast } from "@/hooks/use-toast";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Spinner } from "@/components/ui/spinner";
-import { useToast } from "@/hooks/use-toast";
-import { useLanguage } from "@/hooks/use-language";
-import { signOutUser, getCurrentUserIdToken, isAuthenticated } from "@/lib/firebase";
+import { signOut } from "firebase/auth";
+import { auth } from "@/lib/firebase";
+import { useLocation } from "wouter";
 
 export default function BusinessDashboard() {
-  const [, navigate] = useLocation();
-  const { toast } = useToast();
   const { t } = useLanguage();
+  const { toast } = useToast();
+  const { currentUser, isLoading } = useFirebaseAuth();
+  const [, setLocation] = useLocation();
+  const [orders, setOrders] = useState([]);
+  const [analytics, setAnalytics] = useState(null);
+  const [activeTab, setActiveTab] = useState("orders");
 
-  // Check if user is authenticated
+  // Redirect if not authenticated
   useEffect(() => {
-    if (!isAuthenticated()) {
-      navigate("/business/auth");
+    if (!isLoading && !currentUser) {
+      setLocation("/business/auth");
     }
-  }, [navigate]);
-
-  // Fetch business account data
-  const { data: businessAccount, isLoading, error } = useQuery({
-    queryKey: ["/api/business/account"],
-    queryFn: async () => {
-      const idToken = await getCurrentUserIdToken();
-      if (!idToken) throw new Error("Not authenticated");
-      
-      const response = await fetch("/api/business/account", {
-        headers: {
-          "Authorization": `Bearer ${idToken}`
-        }
-      });
-      
-      if (!response.ok) {
-        throw new Error("Failed to fetch business account");
-      }
-      
-      return response.json();
-    },
-    retry: 1,
-    enabled: isAuthenticated()
-  });
+  }, [currentUser, isLoading, setLocation]);
 
   // Handle sign out
   const handleSignOut = async () => {
     try {
-      await signOutUser();
+      await signOut(auth);
       toast({
-        title: t("business.dashboard.signedOut"),
-        description: t("business.dashboard.signedOutMessage"),
+        title: t('success'),
+        description: t('business.dashboard.signedOut'),
       });
-      navigate("/business/auth");
-    } catch (err) {
-      console.error("Sign out error:", err);
+      setLocation("/business/auth");
+    } catch (error) {
+      console.error(error);
       toast({
-        variant: "destructive",
-        title: t("business.dashboard.error"),
-        description: t("business.dashboard.signOutError"),
+        title: t('error'),
+        description: t('business.dashboard.signOutFailed'),
+        variant: "destructive"
       });
     }
   };
 
+  // Loading state
   if (isLoading) {
     return (
-      <div className="flex justify-center items-center min-h-screen">
-        <Spinner size="lg" />
+      <div className="container mx-auto p-4 flex justify-center items-center h-screen">
+        <div className="text-center">
+          <div className="animate-spin h-8 w-8 border-4 border-primary border-t-transparent rounded-full mx-auto mb-4"></div>
+          <p>{t('business.dashboard.loading')}</p>
+        </div>
       </div>
     );
   }
 
-  if (error) {
-    return (
-      <div className="container mx-auto p-4">
-        <Card>
-          <CardHeader>
-            <CardTitle>{t("business.dashboard.error")}</CardTitle>
-            <CardDescription>{t("business.dashboard.errorLoading")}</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <p className="text-red-500">{error instanceof Error ? error.message : t("business.dashboard.unknownError")}</p>
-            <Button onClick={() => navigate("/business/auth")} className="mt-4">
-              {t("business.dashboard.backToLogin")}
-            </Button>
-          </CardContent>
-        </Card>
-      </div>
-    );
-  }
-
+  // Main dashboard content
   return (
-    <div className="container mx-auto p-4">
-      <div className="flex justify-between items-center mb-6">
-        <h1 className="text-3xl font-bold">{t("business.dashboard.title")}</h1>
+    <div className="container mx-auto p-4 mb-20">
+      <div className="flex justify-between items-center mb-8">
+        <div>
+          <h1 className="text-3xl font-bold">{t('business.dashboard.title')}</h1>
+          <p className="text-muted-foreground">
+            {t('business.dashboard.welcome')}, {currentUser?.displayName || currentUser?.email}
+          </p>
+        </div>
         <Button variant="outline" onClick={handleSignOut}>
-          {t("business.dashboard.signOut")}
+          {t('business.dashboard.signOut')}
         </Button>
       </div>
 
-      <Tabs defaultValue="overview" className="w-full">
-        <TabsList className="mb-6">
-          <TabsTrigger value="overview">{t("business.dashboard.overview")}</TabsTrigger>
-          <TabsTrigger value="orders">{t("business.dashboard.orders")}</TabsTrigger>
-          <TabsTrigger value="analytics">{t("business.dashboard.analytics")}</TabsTrigger>
-          <TabsTrigger value="settings">{t("business.dashboard.settings")}</TabsTrigger>
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-xl">{t('business.dashboard.totalOrders')}</CardTitle>
+            <CardDescription>{t('business.dashboard.todayStats')}</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <p className="text-3xl font-bold">0</p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-xl">{t('business.dashboard.revenue')}</CardTitle>
+            <CardDescription>{t('business.dashboard.todayStats')}</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <p className="text-3xl font-bold">$0.00</p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-xl">{t('business.dashboard.customers')}</CardTitle>
+            <CardDescription>{t('business.dashboard.todayStats')}</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <p className="text-3xl font-bold">0</p>
+          </CardContent>
+        </Card>
+      </div>
+
+      <Tabs defaultValue="orders" className="w-full" onValueChange={setActiveTab}>
+        <TabsList className="grid w-full grid-cols-3">
+          <TabsTrigger value="orders">{t('business.dashboard.tabs.orders')}</TabsTrigger>
+          <TabsTrigger value="analytics">{t('business.dashboard.tabs.analytics')}</TabsTrigger>
+          <TabsTrigger value="profile">{t('business.dashboard.tabs.profile')}</TabsTrigger>
         </TabsList>
         
-        <TabsContent value="overview">
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            <Card>
-              <CardHeader>
-                <CardTitle>{t("business.dashboard.recentOrders")}</CardTitle>
-                <CardDescription>{t("business.dashboard.last24Hours")}</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <p className="text-4xl font-bold">
-                  {businessAccount?.recentOrdersCount || 0}
-                </p>
-              </CardContent>
-            </Card>
-            
-            <Card>
-              <CardHeader>
-                <CardTitle>{t("business.dashboard.revenue")}</CardTitle>
-                <CardDescription>{t("business.dashboard.thisMonth")}</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <p className="text-4xl font-bold">
-                  ${businessAccount?.monthlyRevenue || "0.00"}
-                </p>
-              </CardContent>
-            </Card>
-            
-            <Card>
-              <CardHeader>
-                <CardTitle>{t("business.dashboard.unreadMessages")}</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <p className="text-4xl font-bold">
-                  {businessAccount?.unreadMessagesCount || 0}
-                </p>
-              </CardContent>
-            </Card>
-          </div>
-        </TabsContent>
-        
-        <TabsContent value="orders">
+        <TabsContent value="orders" className="mt-6">
           <Card>
             <CardHeader>
-              <CardTitle>{t("business.dashboard.ordersManagement")}</CardTitle>
-              <CardDescription>{t("business.dashboard.ordersDescription")}</CardDescription>
+              <CardTitle>{t('business.dashboard.recentOrders')}</CardTitle>
+              <CardDescription>
+                {t('business.dashboard.recentOrdersDescription')}
+              </CardDescription>
             </CardHeader>
             <CardContent>
-              <p className="text-muted-foreground">
-                {t("business.dashboard.noOrders")}
-              </p>
+              {orders && orders.length > 0 ? (
+                <div className="rounded-md border">
+                  <div className="bg-muted px-4 py-2 grid grid-cols-5 font-medium">
+                    <div>{t('business.dashboard.orderNumber')}</div>
+                    <div>{t('business.dashboard.customer')}</div>
+                    <div>{t('business.dashboard.date')}</div>
+                    <div>{t('business.dashboard.status')}</div>
+                    <div>{t('business.dashboard.total')}</div>
+                  </div>
+                  {/* Order rows would go here */}
+                </div>
+              ) : (
+                <div className="text-center py-8 text-muted-foreground">
+                  <p>{t('business.dashboard.noOrders')}</p>
+                  <Button variant="outline" className="mt-4">
+                    {t('business.dashboard.refreshData')}
+                  </Button>
+                </div>
+              )}
             </CardContent>
           </Card>
         </TabsContent>
         
-        <TabsContent value="analytics">
+        <TabsContent value="analytics" className="mt-6">
           <Card>
             <CardHeader>
-              <CardTitle>{t("business.dashboard.analyticsTitle")}</CardTitle>
-              <CardDescription>{t("business.dashboard.analyticsDescription")}</CardDescription>
+              <CardTitle>{t('business.dashboard.analytics')}</CardTitle>
+              <CardDescription>
+                {t('business.dashboard.analyticsDescription')}
+              </CardDescription>
             </CardHeader>
-            <CardContent>
-              <p className="text-muted-foreground">
-                {t("business.dashboard.analyticsPlaceholder")}
-              </p>
+            <CardContent className="h-[300px] flex items-center justify-center">
+              <p className="text-muted-foreground">{t('business.dashboard.comingSoon')}</p>
             </CardContent>
           </Card>
         </TabsContent>
         
-        <TabsContent value="settings">
+        <TabsContent value="profile" className="mt-6">
           <Card>
             <CardHeader>
-              <CardTitle>{t("business.dashboard.settingsTitle")}</CardTitle>
-              <CardDescription>{t("business.dashboard.settingsDescription")}</CardDescription>
+              <CardTitle>{t('business.dashboard.businessProfile')}</CardTitle>
+              <CardDescription>
+                {t('business.dashboard.businessProfileDescription')}
+              </CardDescription>
             </CardHeader>
             <CardContent>
               <div className="space-y-4">
                 <div>
-                  <h3 className="font-medium">{t("business.dashboard.businessName")}</h3>
-                  <p>{businessAccount?.businessName || t("business.dashboard.notSet")}</p>
+                  <h3 className="font-medium mb-2">{t('business.dashboard.businessContact')}</h3>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <p className="text-sm font-medium text-muted-foreground">
+                        {t('business.dashboard.email')}
+                      </p>
+                      <p>{currentUser?.email || '-'}</p>
+                    </div>
+                    <div className="space-y-2">
+                      <p className="text-sm font-medium text-muted-foreground">
+                        {t('business.dashboard.phone')}
+                      </p>
+                      <p>-</p>
+                    </div>
+                  </div>
                 </div>
-                
-                <div>
-                  <h3 className="font-medium">{t("business.dashboard.email")}</h3>
-                  <p>{businessAccount?.email || t("business.dashboard.notSet")}</p>
-                </div>
-                
-                <div>
-                  <h3 className="font-medium">{t("business.dashboard.subscription")}</h3>
-                  <p>{businessAccount?.subscriptionPlan || t("business.dashboard.freePlan")}</p>
-                </div>
-                
                 <Button variant="outline">
-                  {t("business.dashboard.editProfile")}
+                  {t('business.dashboard.editProfile')}
                 </Button>
               </div>
             </CardContent>

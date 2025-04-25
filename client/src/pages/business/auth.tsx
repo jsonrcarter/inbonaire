@@ -1,38 +1,36 @@
-import { useEffect } from "react";
-import { useLocation } from "wouter";
-import { BusinessAuth } from "@/components/business/auth/business-auth";
-import { isAuthenticated } from "@/lib/firebase";
+import { BusinessAuthForm } from "@/components/business/auth/business-auth";
 import { useLanguage } from "@/hooks/use-language";
 
-export default function BusinessAuthPage() {
-  const [, navigate] = useLocation();
+export default function BusinessAuth() {
   const { t } = useLanguage();
-
-  // Redirect to dashboard if already logged in
-  useEffect(() => {
-    if (isAuthenticated()) {
-      navigate("/business/dashboard");
-    }
-  }, [navigate]);
-
+  
   return (
-    <div className="container mx-auto px-4 py-12">
+    <div className="container p-4 mx-auto mb-20">
       <div className="text-center mb-8">
-        <h1 className="text-3xl font-bold mb-2">{t("business.authPage.title")}</h1>
-        <p className="text-muted-foreground max-w-md mx-auto">
-          {t("business.authPage.subtitle")}
+        <h1 className="text-3xl font-bold">{t('business.auth.pageTitle')}</h1>
+        <p className="mt-2 text-muted-foreground">
+          {t('business.auth.pageDescription')}
         </p>
       </div>
       
-      <BusinessAuth />
+      <BusinessAuthForm />
       
-      <div className="mt-8 text-center">
-        <p className="text-sm text-muted-foreground">
-          {t("business.authPage.consumerAccountPrompt")}{" "}
-          <a href="/login" className="text-primary hover:underline">
-            {t("business.authPage.loginHere")}
-          </a>
-        </p>
+      <div className="mt-12 text-center">
+        <h2 className="text-xl font-semibold mb-4">{t('business.auth.benefitsTitle')}</h2>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <div className="p-4 border rounded-lg shadow-sm">
+            <h3 className="font-medium text-lg mb-2">{t('business.auth.benefit1Title')}</h3>
+            <p className="text-sm text-muted-foreground">{t('business.auth.benefit1Description')}</p>
+          </div>
+          <div className="p-4 border rounded-lg shadow-sm">
+            <h3 className="font-medium text-lg mb-2">{t('business.auth.benefit2Title')}</h3>
+            <p className="text-sm text-muted-foreground">{t('business.auth.benefit2Description')}</p>
+          </div>
+          <div className="p-4 border rounded-lg shadow-sm">
+            <h3 className="font-medium text-lg mb-2">{t('business.auth.benefit3Title')}</h3>
+            <p className="text-sm text-muted-foreground">{t('business.auth.benefit3Description')}</p>
+          </div>
+        </div>
       </div>
     </div>
   );
