@@ -23,6 +23,9 @@ import BusinessAnalyticsPage from "@/pages/business-analytics-page";
 import BusinessMessagesPage from "@/pages/business-messages-page";
 import LanguageSettingsPage from "@/pages/language-settings-page";
 import NotFound from "@/pages/not-found";
+// New Firebase-integrated business pages
+import BusinessAuth from "@/pages/business/auth";
+import BusinessDashboard from "@/pages/business/dashboard";
 import { BottomNavigation } from "@/components/bottom-navigation";
 
 function Router() {
@@ -40,7 +43,7 @@ function Router() {
       <ProtectedRoute path="/language-settings" component={LanguageSettingsPage} />
       <Route path="/search" component={SearchPage} />
       
-      {/* Business Routes */}
+      {/* Legacy Business Routes */}
       <BusinessRoute path="/business-dashboard" component={BusinessDashboardPage} />
       <BusinessRoute path="/business-setup" component={BusinessSetupPage} />
       <BusinessRoute path="/business-orders" component={BusinessOrdersPage} />
@@ -48,6 +51,10 @@ function Router() {
       <BusinessRoute path="/business-messages" component={BusinessMessagesPage} />
       <BusinessRoute path="/business-settings" component={BusinessSetupPage} /> {/* Reusing setup page for settings */}
       <BusinessRoute path="/business-profile-edit" component={BusinessSetupPage} />
+      
+      {/* New Firebase-integrated Business Routes */}
+      <Route path="/business/auth" component={BusinessAuth} />
+      <Route path="/business/dashboard" component={BusinessDashboard} />
       
       <Route component={NotFound} />
     </Switch>
