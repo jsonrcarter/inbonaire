@@ -1,7 +1,9 @@
-import { UserRole } from "@shared/schema";
 import { Request, Response, NextFunction } from "express";
 import { storage } from "./storage";
 import { logger } from "./logger";
+
+// User roles (must match the schema.ts userRoleEnum)
+type UserRole = 'CUSTOMER' | 'BUSINESS' | 'MANAGER' | 'ADMIN' | 'SUPERADMIN';
 
 // Define role hierarchy (higher roles inherit permissions from lower roles)
 const roleHierarchy: Record<string, UserRole[]> = {

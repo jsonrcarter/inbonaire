@@ -14,7 +14,12 @@ import {
   orders, Order, InsertOrder,
   payments, Payment, InsertPayment,
   messages, Message, InsertMessage,
-  businessAnalytics, BusinessAnalytic, InsertBusinessAnalytic
+  businessAnalytics, BusinessAnalytic, InsertBusinessAnalytic,
+  // RBAC and System types
+  permissions, Permission, InsertPermission,
+  adminBiometrics, AdminBiometric, InsertAdminBiometric,
+  systemHealth, SystemHealth, InsertSystemHealth,
+  financialSummaries, FinancialSummary, InsertFinancialSummary
 } from "@shared/schema";
 import session from "express-session";
 import createMemoryStore from "memorystore";
@@ -166,6 +171,11 @@ export class MemStorage implements IStorage {
   private payments: Map<number, Payment>;
   private messages: Map<number, Message>;
   private businessAnalytics: Map<number, BusinessAnalytic>;
+  // RBAC and System tables
+  private permissions: Map<number, Permission>;
+  private adminBiometrics: Map<number, AdminBiometric>;
+  private systemHealth: Map<number, SystemHealth>;
+  private financialSummaries: Map<number, FinancialSummary>;
   sessionStore: session.SessionStore;
 
   private userCurrentId: number;
@@ -184,6 +194,11 @@ export class MemStorage implements IStorage {
   private paymentCurrentId: number;
   private messageCurrentId: number;
   private businessAnalyticCurrentId: number;
+  // RBAC and System IDs
+  private permissionCurrentId: number;
+  private adminBiometricCurrentId: number;
+  private systemHealthCurrentId: number;
+  private financialSummaryCurrentId: number;
 
   constructor() {
     this.sessionStore = new MemoryStore({
@@ -208,6 +223,12 @@ export class MemStorage implements IStorage {
     this.messages = new Map();
     this.businessAnalytics = new Map();
     
+    // RBAC and System maps
+    this.permissions = new Map();
+    this.adminBiometrics = new Map();
+    this.systemHealth = new Map();
+    this.financialSummaries = new Map();
+    
     this.userCurrentId = 1;
     this.businessCurrentId = 1;
     this.businessCategoryCurrentId = 1;
@@ -225,6 +246,12 @@ export class MemStorage implements IStorage {
     this.paymentCurrentId = 1;
     this.messageCurrentId = 1;
     this.businessAnalyticCurrentId = 1;
+    
+    // RBAC and System IDs
+    this.permissionCurrentId = 1;
+    this.adminBiometricCurrentId = 1;
+    this.systemHealthCurrentId = 1;
+    this.financialSummaryCurrentId = 1;
 
     // Sample initialization with default data will happen in routes.ts
   }
@@ -244,6 +271,24 @@ export class MemStorage implements IStorage {
     return Array.from(this.users.values()).find(
       (user) => user.email === email,
     );
+  }
+  
+  async getUsers(role?: string, limit: number = 50): Promise<User[]> {
+    let users = Array.from(this.users.values());
+    
+    if (role) {
+      users = users.filter(user => user.role === role);
+    }
+    
+    return users.slice(0, limit);
+  }
+  
+  async deleteUser(id: number): Promise<void> {
+    if (!this.users.has(id)) {
+      throw new Error(`User not found: ${id}`);
+    }
+    
+    this.users.delete(id);
   }
 
   async createUser(insertUser: InsertUser): Promise<User> {
