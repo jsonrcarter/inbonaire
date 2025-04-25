@@ -1,0 +1,133 @@
+Design a comprehensive user profile and messaging system with the following features:
+
+1. Account Creation & Security
+Email verification system:
+
+Mandatory email confirmation via verification link/code during signup
+
+Grace period (24h) to verify before account suspension
+
+Resend verification email option
+
+Profile photo upload:
+
+Max 8MB (validate JPG/PNG/WebP formats)
+
+Auto-crop to 1:1 aspect ratio
+
+Cloud storage with CDN caching
+
+2. Profile Dashboard
+Primary Sections:
+
+Favorites: Saved restaurants/products/services
+
+Saved Events & Calendar: Sync with device calendar
+
+Orders: Active/past transactions with status tracking
+
+Shopping Cart: Persistent across sessions
+
+Sub-Tabs:
+
+Tab 1: History
+
+Pending orders (real-time updates)
+
+Purchase history with filters (date/price/category)
+
+Receipt download/email option
+
+Tab 2: Settings
+
+Language selection (sync with app-wide language)
+
+Notification preferences:
+
+Message alerts
+
+Favorites updates
+
+Order status changes
+
+Payment Hub:
+
+Add/remove payment methods (tokenized storage)
+
+Transaction history
+
+Default payment selector
+
+Address book (geocoded validation)
+
+Account Controls:
+
+Logout (global session termination)
+
+Delete account (requires email re-authentication)
+
+3. Messaging System
+New Tab: Messages
+
+Direct chat features:
+
+Search/users can message any app user by email/username
+
+Typing indicators and read receipts
+
+File/image sharing (max 5MB, validated formats)
+
+Notifications:
+
+Badge counter on Messages tab icon
+
+Popup toast for new messages (disabled when tab active)
+
+Optional push notifications
+
+Organization:
+
+Conversation search/filter
+
+Starred messages
+
+Archive old chats
+
+4. Technical Requirements
+Security:
+
+End-to-end message encryption
+
+Rate-limited login attempts
+
+Session expiration after 30m inactivity
+
+Performance:
+
+Lazy-load message history
+
+Compress profile photos to WebP
+
+Paginate order history
+
+Compliance:
+
+GDPR-compliant data deletion
+
+Message retention policy (90 days)
+
+Key Priorities:
+
+Unified dashboard for user control
+
+Seamless transitions between profile sections
+
+Real-time updates for messages/notifications
+
+Accessibility:
+
+Keyboard navigation
+
+Screen reader labels
+
+High-contrast mode
