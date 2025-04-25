@@ -8,6 +8,7 @@ import { LanguageProvider } from "@/hooks/use-language";
 import { FirebaseAuthProvider } from "@/hooks/use-firebase-auth";
 import { ProtectedRoute } from "@/lib/protected-route";
 import { BusinessRoute } from "@/lib/business-route";
+import { FirebaseBusinessRoute } from "@/lib/firebase-business-route";
 import HomePage from "@/pages/home-page";
 import EventsPage from "@/pages/events-page";
 import ShoppingPage from "@/pages/shopping-page";
@@ -57,7 +58,7 @@ const Router: React.FC = () => {
       
       {/* New Firebase-integrated Business Routes */}
       <Route path="/business/auth" component={BusinessAuth} />
-      <Route path="/business/dashboard" component={BusinessDashboard} />
+      <FirebaseBusinessRoute path="/business/dashboard" component={BusinessDashboard} />
       
       <Route component={NotFound} />
     </Switch>
@@ -66,15 +67,21 @@ const Router: React.FC = () => {
 
 // Application providers wrapper component
 const AppProviders: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  // Organize providers with the most global/least dependent ones first
   return (
     <QueryClientProvider client={queryClient}>
-      <AuthProvider>
-        <LanguageProvider>
+      <LanguageProvider>
+        {/* 
+          Split these auth providers to avoid conflicts
+          Regular app auth is managed by AuthProvider
+          Business-specific auth is managed by FirebaseAuthProvider
+        */}
+        <AuthProvider>
           <FirebaseAuthProvider>
             {children}
           </FirebaseAuthProvider>
-        </LanguageProvider>
-      </AuthProvider>
+        </AuthProvider>
+      </LanguageProvider>
     </QueryClientProvider>
   );
 };
