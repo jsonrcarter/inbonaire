@@ -6,6 +6,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { useLanguage } from "@/hooks/use-language";
 import { Input } from "@/components/ui/input";
 import { LanguageSelector } from "@/components/language-selector";
+import { WebSocketStatus } from "@/components/websocket-status";
 
 interface AppHeaderProps {
   showBackButton?: boolean;
@@ -65,6 +66,8 @@ export function AppHeader({
         </div>
         
         <div className="flex items-center">
+          {/* WebSocketStatus component temporarily disabled */}
+          
           <Link href="/search" className="p-2 mr-2 text-gray-600 hover:text-primary" aria-label={t('common.search')}>
               <Search className="h-5 w-5" />
           </Link>

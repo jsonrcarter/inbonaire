@@ -10,6 +10,14 @@ import { initializeFirebase, verifyFirebaseToken } from "./firebase";
 import { logger, logSystemHealth, logSecurityEvent } from "./logger";
 import { WebSocketServer } from 'ws';
 import WebSocket from 'ws';
+import Stripe from 'stripe';
+
+// Initialize Stripe with the secret key
+if (!process.env.STRIPE_SECRET_KEY) {
+  throw new Error('Missing required environment variable: STRIPE_SECRET_KEY');
+}
+
+const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
 
 // Seed the database with initial data
 async function seedDatabase() {
@@ -1042,6 +1050,109 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       logger.error("Business authentication error:", error);
       res.status(500).json({ message: "Authentication failed" });
+    }
+  });
+
+  // Stripe payment intent creation endpoint
+  app.post('/api/create-payment-intent', async (req, res) => {
+    try {
+      const { amount, currency = 'usd', description } = req.body;
+      
+      if (!amount || amount <= 0) {
+        return res.status(400).json({ error: 'Invalid amount specified' });
+      }
+      
+      // Amount should be in cents
+      const amountInCents = Math.round(parseFloat(amount) * 100);
+      
+      // Create a PaymentIntent with the specified amount
+      const paymentIntent = await stripe.paymentIntents.create({
+        amount: amountInCents,
+        currency: currency,
+        description: description || 'inBonaire payment',
+        // Optional: capture method, customer ID, etc.
+        metadata: {
+          integration_check: 'inbonaire_payment'
+        }
+      });
+      
+      // Send the client secret to the client
+      res.json({ 
+        clientSecret: paymentIntent.client_secret,
+        id: paymentIntent.id
+      });
+    } catch (error) {
+      logger.error('Error creating payment intent:', error);
+      res.status(500).json({ 
+        error: 'Failed to create payment intent',
+        message: error.message 
+      });
+    }
+  });
+  
+  // Stripe business subscription creation endpoint
+  app.post('/api/create-subscription', async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ error: 'Authentication required' });
+    }
+    
+    try {
+      const { planId, businessId } = req.body;
+      
+      if (!planId) {
+        return res.status(400).json({ error: 'Plan ID is required' });
+      }
+      
+      if (!businessId) {
+        return res.status(400).json({ error: 'Business ID is required' });
+      }
+      
+      // Get the user
+      const user = await storage.getUser(req.user.id);
+      
+      if (!user) {
+        return res.status(404).json({ error: 'User not found' });
+      }
+      
+      // Create or get a customer
+      let customerId = user.stripeCustomerId;
+      
+      if (!customerId) {
+        const customer = await stripe.customers.create({
+          email: user.email,
+          name: user.fullName || user.username,
+          metadata: {
+            userId: user.id.toString(),
+            businessId: businessId.toString()
+          }
+        });
+        
+        customerId = customer.id;
+        
+        // Update user with customer ID
+        await storage.updateUser(user.id, { stripeCustomerId: customerId });
+      }
+      
+      // Create the subscription
+      const subscription = await stripe.subscriptions.create({
+        customer: customerId,
+        items: [{ price: planId }],
+        payment_behavior: 'default_incomplete',
+        expand: ['latest_invoice.payment_intent'],
+      });
+      
+      // Return the subscription and client secret
+      res.json({ 
+        subscriptionId: subscription.id,
+        clientSecret: subscription.latest_invoice.payment_intent.client_secret,
+        status: subscription.status
+      });
+    } catch (error) {
+      logger.error('Error creating subscription:', error);
+      res.status(500).json({ 
+        error: 'Failed to create subscription',
+        message: error.message 
+      });
     }
   });
 

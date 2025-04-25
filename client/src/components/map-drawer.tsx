@@ -1,10 +1,11 @@
 import React, { useCallback, useState, useEffect } from 'react';
 import { GoogleMap, Marker, InfoWindow } from '@react-google-maps/api';
-import { Search, MapPin, Compass, Navigation, X } from 'lucide-react';
+import { Search, MapPin, Compass, Navigation, X, AlertTriangle } from 'lucide-react';
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle, DrawerClose } from '@/components/ui/drawer';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ScrollArea } from '@/components/ui/scroll-area';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 
 const mapContainerStyle = {
   width: '100%',
@@ -147,6 +148,9 @@ export function MapDrawer({
     }
   }, [map, markersToShow, mapLoaded]);
   
+  // Check if the Google Maps API is available
+  const isMapsAPIAvailable = typeof google !== 'undefined' && google.maps;
+
   return (
     <Drawer open={isOpen} onOpenChange={(open) => !open && onClose()}>
       <DrawerContent className={isFullscreen ? "h-[calc(100vh-2rem)]" : "h-[50vh]"}>
@@ -192,7 +196,44 @@ export function MapDrawer({
           
           {/* Map container */}
           <div className="h-full w-full">
-            {mapLoaded ? (
+            {!isMapsAPIAvailable ? (
+              <div className="h-full flex flex-col items-center justify-center p-6">
+                <Alert variant="destructive" className="mb-4">
+                  <AlertTriangle className="h-4 w-4 mr-2" />
+                  <AlertTitle>Map Unavailable</AlertTitle>
+                  <AlertDescription>
+                    Google Maps API key is required for interactive maps. 
+                    Using location list view instead.
+                  </AlertDescription>
+                </Alert>
+                
+                <div className="w-full">
+                  <h3 className="text-md font-medium mb-2">Locations</h3>
+                  <ScrollArea className="h-[calc(100vh-15rem)]">
+                    <div className="space-y-3 pr-4">
+                      {markersToShow.map((location) => (
+                        <div 
+                          key={location.id} 
+                          className="border rounded-lg p-3 cursor-pointer hover:bg-accent"
+                          onClick={() => handleMarkerClick(location)}
+                        >
+                          <h4 className="font-medium">{location.name}</h4>
+                          {location.categories && location.categories.length > 0 && (
+                            <div className="flex flex-wrap gap-1 my-1">
+                              {location.categories.map((category, i) => (
+                                <span key={i} className="text-xs bg-muted rounded-full px-2 py-0.5">
+                                  {category}
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </ScrollArea>
+                </div>
+              </div>
+            ) : mapLoaded ? (
               <GoogleMap
                 mapContainerStyle={mapContainerStyle}
                 center={defaultCenter}
@@ -252,25 +293,27 @@ export function MapDrawer({
             )}
           </div>
           
-          {/* Map controls */}
-          <div className="absolute bottom-4 right-4 flex flex-col space-y-2">
-            <Button 
-              variant="default" 
-              size="sm" 
-              className="rounded-full shadow-lg"
-              onClick={handleSearchThisArea}
-            >
-              <Search className="h-4 w-4 mr-1" /> Search This Area
-            </Button>
-            <Button 
-              variant="default" 
-              size="icon" 
-              className="rounded-full shadow-lg"
-              onClick={handleFindMyLocation}
-            >
-              <MapPin className="h-4 w-4" />
-            </Button>
-          </div>
+          {/* Map controls - Only show if Maps API is available */}
+          {isMapsAPIAvailable && (
+            <div className="absolute bottom-4 right-4 flex flex-col space-y-2">
+              <Button 
+                variant="default" 
+                size="sm" 
+                className="rounded-full shadow-lg"
+                onClick={handleSearchThisArea}
+              >
+                <Search className="h-4 w-4 mr-1" /> Search This Area
+              </Button>
+              <Button 
+                variant="default" 
+                size="icon" 
+                className="rounded-full shadow-lg"
+                onClick={handleFindMyLocation}
+              >
+                <MapPin className="h-4 w-4" />
+              </Button>
+            </div>
+          )}
         </div>
       </DrawerContent>
     </Drawer>

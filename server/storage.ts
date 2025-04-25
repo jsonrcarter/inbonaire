@@ -56,6 +56,16 @@ export interface IStorage {
   createUser(user: InsertUser): Promise<User>;
   updateUser(id: number, data: Partial<Omit<InsertUser, 'email' | 'username'>>): Promise<User>;
   deleteUser(id: number): Promise<void>;
+  
+  // Stripe integration methods
+  updateStripeCustomerId(userId: number, stripeCustomerId: string): Promise<User>;
+  updateUserStripeInfo(userId: number, data: {
+    stripeCustomerId?: string;
+    stripeSubscriptionId?: string;
+    stripeSubscriptionStatus?: string;
+    stripeSubscriptionPlan?: string;
+    stripeSubscriptionPeriodEnd?: Date;
+  }): Promise<User>;
 
   // Business methods
   getBusiness(id: number): Promise<Business | undefined>;
@@ -524,6 +534,37 @@ export class MemStorage implements IStorage {
       ...data
     };
     this.users.set(id, updatedUser);
+    return updatedUser;
+  }
+
+  // Stripe integration methods
+  async updateStripeCustomerId(userId: number, stripeCustomerId: string): Promise<User> {
+    const user = await this.getUser(userId);
+    if (!user) throw new Error(`User not found: ${userId}`);
+    
+    const updatedUser: User = {
+      ...user,
+      stripeCustomerId
+    };
+    this.users.set(userId, updatedUser);
+    return updatedUser;
+  }
+  
+  async updateUserStripeInfo(userId: number, data: { 
+    stripeCustomerId?: string;
+    stripeSubscriptionId?: string;
+    stripeSubscriptionStatus?: string;
+    stripeSubscriptionPlan?: string;
+    stripeSubscriptionPeriodEnd?: Date;
+  }): Promise<User> {
+    const user = await this.getUser(userId);
+    if (!user) throw new Error(`User not found: ${userId}`);
+    
+    const updatedUser: User = {
+      ...user,
+      ...data
+    };
+    this.users.set(userId, updatedUser);
     return updatedUser;
   }
 

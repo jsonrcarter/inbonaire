@@ -32,6 +32,11 @@ import NotFound from "@/pages/not-found";
 // New Firebase-integrated business pages
 import BusinessAuth from "@/pages/business/auth";
 import BusinessDashboard from "@/pages/business/dashboard";
+// New payment pages
+import CheckoutPage from "@/pages/checkout-page";
+import PaymentSuccessPage from "@/pages/payment-success-page";
+import BusinessSubscriptionPage from "@/pages/business-subscription-page";
+import SubscriptionSuccessPage from "@/pages/subscription-success-page";
 import { BottomNavigation } from "@/components/bottom-navigation";
 
 // Application routing component
@@ -51,6 +56,12 @@ const Router: React.FC = () => {
       <ProtectedRoute path="/language-settings" component={LanguageSettingsPage} />
       <ProtectedRoute path="/theme-settings" component={ThemeSettingsPage} />
       <Route path="/search" component={SearchPage} />
+      
+      {/* Payment and Checkout routes */}
+      <ProtectedRoute path="/checkout" component={CheckoutPage} />
+      <ProtectedRoute path="/payment-success" component={PaymentSuccessPage} />
+      <ProtectedRoute path="/business-subscription" component={BusinessSubscriptionPage} />
+      <ProtectedRoute path="/subscription-success" component={SubscriptionSuccessPage} />
       
       {/* Legacy Business Routes */}
       <BusinessRoute path="/business-dashboard" component={BusinessDashboardPage} />
@@ -81,6 +92,8 @@ const AppProviders: React.FC<{ children: React.ReactNode }> = ({ children }) => 
             Split these auth providers to avoid conflicts
             Regular app auth is managed by AuthProvider
             Business-specific auth is managed by FirebaseAuthProvider
+            
+            WebSocketProvider is disabled while troubleshooting blank screen issue
           */}
           <AuthProvider>
             <FirebaseAuthProvider>
