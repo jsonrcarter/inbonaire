@@ -2,10 +2,12 @@ import { Link, useRoute } from "wouter";
 import { cn } from "@/lib/utils";
 import { Utensils, Calendar, ShoppingBag, Bell, Store, BarChart2, ShoppingCart, MessageSquare } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
+import { useLanguage } from "@/hooks/use-language";
 import { useBusinessAccount } from "@/hooks/use-business-account";
 
 export function BottomNavigation() {
   const { user } = useAuth();
+  const { t } = useLanguage(); 
   const { hasBusinessAccount } = useBusinessAccount();
   const isBusinessUser = user?.role === "BUSINESS";
   

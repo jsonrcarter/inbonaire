@@ -1,13 +1,15 @@
 import { useAuth } from "@/hooks/use-auth";
+import { useLanguage } from "@/hooks/use-language";
 import { AppHeader } from "@/components/app-header";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { Settings, LogOut, Heart, Calendar, Clock, Info, Bell } from "lucide-react";
+import { Settings, LogOut, Heart, Calendar, Clock, Info, Bell, Globe } from "lucide-react";
 import { useLocation } from "wouter";
 
 export default function ProfilePage() {
   const { user, logoutMutation } = useAuth();
+  const { t } = useLanguage();
   const [, navigate] = useLocation();
   
   const handleLogout = () => {
@@ -25,7 +27,7 @@ export default function ProfilePage() {
   
   return (
     <div className="min-h-screen bg-gray-50 pb-20">
-      <AppHeader title="My Profile" showSearch={false} showBackButton={true} />
+      <AppHeader title={t('navigation.profile')} showSearch={false} showBackButton={true} />
       
       <div className="container mx-auto px-4 pb-20">
         <div className="mt-6 text-center">
@@ -41,14 +43,14 @@ export default function ProfilePage() {
         <div className="mt-8 space-y-4">
           <Card>
             <CardHeader className="pb-2">
-              <CardTitle className="text-lg">Account</CardTitle>
+              <CardTitle className="text-lg">{t('profile.accountSettings')}</CardTitle>
             </CardHeader>
             <CardContent className="pb-2">
               <div className="space-y-4">
                 <div className="flex items-center justify-between cursor-pointer" onClick={() => navigate("/favorites")}>
                   <div className="flex items-center">
                     <Heart className="h-5 w-5 mr-3 text-muted-foreground" />
-                    <span>My Favorites</span>
+                    <span>{t('navigation.favorites')}</span>
                   </div>
                   <span className="text-muted-foreground">→</span>
                 </div>
@@ -56,7 +58,7 @@ export default function ProfilePage() {
                 <div className="flex items-center justify-between cursor-pointer">
                   <div className="flex items-center">
                     <Clock className="h-5 w-5 mr-3 text-muted-foreground" />
-                    <span>Recent Activity</span>
+                    <span>{t('profile.personalInfo')}</span>
                   </div>
                   <span className="text-muted-foreground">→</span>
                 </div>
@@ -64,7 +66,7 @@ export default function ProfilePage() {
                 <div className="flex items-center justify-between cursor-pointer">
                   <div className="flex items-center">
                     <Calendar className="h-5 w-5 mr-3 text-muted-foreground" />
-                    <span>Saved Events</span>
+                    <span>{t('events.upcoming')}</span>
                   </div>
                   <span className="text-muted-foreground">→</span>
                 </div>
@@ -74,22 +76,30 @@ export default function ProfilePage() {
           
           <Card>
             <CardHeader className="pb-2">
-              <CardTitle className="text-lg">Settings</CardTitle>
+              <CardTitle className="text-lg">{t('navigation.settings')}</CardTitle>
             </CardHeader>
             <CardContent className="pb-2">
               <div className="space-y-4">
                 <div className="flex items-center justify-between cursor-pointer" onClick={() => navigate("/notification-settings")}>
                   <div className="flex items-center">
                     <Bell className="h-5 w-5 mr-3 text-muted-foreground" />
-                    <span>Notification Settings</span>
+                    <span>{t('profile.notifications')}</span>
                   </div>
                   <span className="text-muted-foreground">→</span>
                 </div>
 
+                <div className="flex items-center justify-between cursor-pointer" onClick={() => navigate("/language-settings")}>
+                  <div className="flex items-center">
+                    <Globe className="h-5 w-5 mr-3 text-muted-foreground" />
+                    <span>{t('profile.language')}</span>
+                  </div>
+                  <span className="text-muted-foreground">→</span>
+                </div>
+                
                 <div className="flex items-center justify-between cursor-pointer">
                   <div className="flex items-center">
                     <Settings className="h-5 w-5 mr-3 text-muted-foreground" />
-                    <span>Preferences</span>
+                    <span>{t('profile.preferences')}</span>
                   </div>
                   <span className="text-muted-foreground">→</span>
                 </div>
@@ -97,7 +107,7 @@ export default function ProfilePage() {
                 <div className="flex items-center justify-between cursor-pointer">
                   <div className="flex items-center">
                     <Info className="h-5 w-5 mr-3 text-muted-foreground" />
-                    <span>About InBonaire</span>
+                    <span>{t('profile.help')}</span>
                   </div>
                   <span className="text-muted-foreground">→</span>
                 </div>
@@ -112,7 +122,7 @@ export default function ProfilePage() {
             disabled={logoutMutation.isPending}
           >
             <LogOut className="h-4 w-4 mr-2" />
-            {logoutMutation.isPending ? "Logging out..." : "Log Out"}
+            {logoutMutation.isPending ? t('common.loading') : t('auth.logout')}
           </Button>
         </div>
       </div>
