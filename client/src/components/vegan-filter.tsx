@@ -1,11 +1,7 @@
+import { Leaf } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { Leaf, Info } from "lucide-react";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { QuestionMarkCircledIcon } from "@radix-ui/react-icons";
 
 interface VeganFilterProps {
   isActive: boolean;
@@ -13,43 +9,53 @@ interface VeganFilterProps {
   className?: string;
 }
 
-export function VeganFilter({ 
-  isActive, 
-  onClick,
-  className
-}: VeganFilterProps) {
+export function VeganFilter({ isActive, onClick, className }: VeganFilterProps) {
   return (
-    <TooltipProvider>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <button
-            type="button"
-            className={cn(
-              "flex items-center gap-1.5 rounded-full px-4 py-1.5 text-sm font-medium border transition-colors shadow-sm",
-              isActive
-                ? "bg-green-600 text-white hover:bg-green-700 border-green-600"
-                : "bg-white text-green-700 hover:bg-green-50 border-green-400",
-              className
-            )}
-            onClick={onClick}
-          >
-            <Leaf className="h-4 w-4" />
-            <span>Vegan</span>
-            {isActive && <span className="ml-1 text-xs bg-white text-green-700 px-1.5 py-0.5 rounded-full">ON</span>}
-          </button>
-        </TooltipTrigger>
-        <TooltipContent className="max-w-xs">
-          <div className="space-y-2 p-1">
-            <div className="flex items-center gap-2">
-              <Info className="h-4 w-4 text-green-500" />
-              <p className="font-medium">What counts as vegan?</p>
+    <div className={className}>
+      <button
+        type="button"
+        onClick={onClick}
+        className={cn(
+          "flex items-center space-x-2 px-3 py-1.5 rounded-full text-sm border transition-colors",
+          isActive
+            ? "bg-green-100 border-green-500 text-green-800 hover:bg-green-200"
+            : "bg-gray-50 border-gray-300 text-gray-700 hover:bg-gray-100 dark:bg-gray-800 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-700"
+        )}
+      >
+        <Leaf className={cn("h-4 w-4", isActive ? "text-green-600" : "text-gray-500 dark:text-gray-400")} />
+        <span>Vegan Filter</span>
+        {isActive && (
+          <span className="flex items-center justify-center bg-green-500 text-white text-xs rounded-full h-4 w-4">
+            ✓
+          </span>
+        )}
+      </button>
+      
+      <TooltipProvider>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <button 
+              type="button" 
+              className="ml-1 text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300"
+            >
+              <QuestionMarkCircledIcon className="h-4 w-4" />
+            </button>
+          </TooltipTrigger>
+          <TooltipContent className="max-w-xs">
+            <div>
+              <p className="font-medium mb-1">What counts as vegan?</p>
+              <ul className="text-xs list-disc pl-4 space-y-1">
+                <li>Vegan-certified restaurants</li>
+                <li>Restaurants with dedicated vegan options</li>
+                <li>Eateries that identify as vegan-friendly</li>
+              </ul>
+              <p className="text-xs mt-2">
+                Vegan badges are displayed on certified restaurants.
+              </p>
             </div>
-            <p className="text-xs text-muted-foreground">
-              Only restaurants and items certified as vegan with no animal products or byproducts. Businesses must mark items as vegan-friendly in their menu settings.
-            </p>
-          </div>
-        </TooltipContent>
-      </Tooltip>
-    </TooltipProvider>
+          </TooltipContent>
+        </Tooltip>
+      </TooltipProvider>
+    </div>
   );
 }

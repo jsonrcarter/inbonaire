@@ -8,6 +8,8 @@ import { getVapidPublicKey, sendNewDealNotification, sendNewEventNotification } 
 import { initializePermissions } from "./rbac";
 import { initializeFirebase, verifyFirebaseToken } from "./firebase";
 import { logger, logSystemHealth, logSecurityEvent } from "./logger";
+import { WebSocketServer } from 'ws';
+import WebSocket from 'ws';
 
 // Seed the database with initial data
 async function seedDatabase() {
@@ -1044,6 +1046,41 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   const httpServer = createServer(app);
+
+  // Add WebSocket server on a distinct path to avoid conflicting with Vite's HMR
+  const wss = new WebSocketServer({ server: httpServer, path: '/ws' });
+
+  wss.on('connection', (ws: WebSocket) => {
+    console.log('Client connected to WebSocket');
+    
+    // Send a welcome message
+    if (ws.readyState === WebSocket.OPEN) {
+      ws.send(JSON.stringify({ type: 'connected', message: 'Connected to inBonaire WebSocket server' }));
+    }
+    
+    // Handle messages from client
+    ws.on('message', (message: Buffer) => {
+      try {
+        const data = JSON.parse(message.toString());
+        console.log('Received message:', data);
+        
+        // Here you would handle different message types
+        // For example: real-time notifications, chat messages, etc.
+        
+        // Echo the message back (just for testing)
+        if (ws.readyState === WebSocket.OPEN) {
+          ws.send(JSON.stringify({ type: 'echo', data }));
+        }
+      } catch (error) {
+        console.error('Error processing WebSocket message:', error);
+      }
+    });
+    
+    // Handle disconnection
+    ws.on('close', () => {
+      console.log('Client disconnected from WebSocket');
+    });
+  });
 
   return httpServer;
 }

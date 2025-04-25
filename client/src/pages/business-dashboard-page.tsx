@@ -23,7 +23,7 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { insertBusinessFeaturedPostSchema, promotionTypeEnum } from "@shared/schema";
 import { useToast } from "@/hooks/use-toast";
-import { Store, ShoppingCart, BarChart2, MessageSquare, Settings, ChevronRight, Clock, Image, Trash2, DollarSign, Users, CalendarClock, AlertTriangle, MessageCircle, CircleCheck, Plus, CreditCard, Banknote, ImagePlus, EyeOff, CheckCircle2, DragDropIcon, Calendar, Pencil, X, ArrowUpRight, Megaphone, Star } from "lucide-react";
+import { Store, ShoppingCart, BarChart2, MessageSquare, Settings, ChevronRight, Clock, Image, Trash2, DollarSign, Users, CalendarClock, AlertTriangle, MessageCircle, CircleCheck, Plus, CreditCard, Banknote, ImagePlus, EyeOff, CheckCircle2, Calendar, Pencil, X, ArrowUpRight, Megaphone, Star, GripVertical } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 
 // Featured post form schema
@@ -592,7 +592,7 @@ export default function BusinessDashboardPage() {
                 </div>
                 
                 <Alert>
-                  <DragDropIcon className="h-4 w-4" />
+                  <GripVertical className="h-4 w-4" />
                   <AlertTitle>Custom Promotion Posts</AlertTitle>
                   <AlertDescription>
                     Create up to 3 featured posts to highlight promotions or announcements. These will appear on your public business profile.
