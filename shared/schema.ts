@@ -1,4 +1,4 @@
-import { pgTable, text, serial, integer, boolean, timestamp, pgEnum, json, decimal } from "drizzle-orm/pg-core";
+import { pgTable, text, serial, integer, boolean, timestamp, pgEnum, json, decimal, uniqueIndex } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
@@ -328,6 +328,36 @@ export const insertBusinessAnalyticsSchema = createInsertSchema(businessAnalytic
   updatedAt: true,
 });
 
+// Media type enum for image formats
+export const mediaTypeEnum = pgEnum('media_type', [
+  'JPEG',
+  'PNG',
+  'GIF',
+  'WEBP',
+  'PDF'
+]);
+
+// Media status enum for moderation workflow
+export const mediaStatusEnum = pgEnum('media_status', [
+  'PENDING',
+  'APPROVED',
+  'REJECTED'
+]);
+
+// Menu item dietary tags enum
+export const dietaryTagEnum = pgEnum('dietary_tag', [
+  'VEGAN',
+  'VEGETARIAN',
+  'GLUTEN_FREE',
+  'DAIRY_FREE',
+  'NUT_FREE',
+  'HALAL',
+  'KOSHER',
+  'SPICY',
+  'ORGANIC',
+  'LOCAL'
+]);
+
 // Permission types enum
 export const permissionTypeEnum = pgEnum('permission_type', [
   'READ',
@@ -345,7 +375,8 @@ export const resourceTypeEnum = pgEnum('resource_type', [
   'ANALYTICS',
   'CONTENT',
   'ADMIN',
-  'SYSTEM'
+  'SYSTEM',
+  'MEDIA'
 ]);
 
 // Permissions schema
@@ -422,6 +453,143 @@ export const insertFinancialSummarySchema = createInsertSchema(financialSummarie
   updatedAt: true,
 });
 
+// Business Media Gallery schema
+export const businessMedia = pgTable("business_media", {
+  id: serial("id").primaryKey(),
+  businessId: integer("business_id").notNull(),
+  fileName: text("file_name").notNull(),
+  originalPath: text("original_path").notNull(),
+  processedPath: text("processed_path").notNull(),
+  thumbnailPath: text("thumbnail_path"),
+  mediaType: mediaTypeEnum("media_type").notNull(),
+  width: integer("width").notNull(),
+  height: integer("height").notNull(),
+  sizeInBytes: integer("size_in_bytes").notNull(),
+  isAnimated: boolean("is_animated").default(false),
+  status: mediaStatusEnum("status").default('PENDING'),
+  displayOrder: integer("display_order").default(999),
+  title: text("title"),
+  description: text("description"),
+  scanStatus: text("scan_status"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+}, (table) => {
+  return {
+    // Ensure a business can't have more than 20 images
+    businessMediaCount: uniqueIndex("business_media_count_idx").on(table.businessId)
+  };
+});
+
+export const insertBusinessMediaSchema = createInsertSchema(businessMedia).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+  status: true,
+  scanStatus: true,
+});
+
+// Menu Category schema
+export const menuCategories = pgTable("menu_categories", {
+  id: serial("id").primaryKey(),
+  businessId: integer("business_id").notNull(),
+  name: text("name").notNull(),
+  description: text("description"),
+  displayOrder: integer("display_order").default(999),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertMenuCategorySchema = createInsertSchema(menuCategories).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+// Menu Item schema
+export const menuItems = pgTable("menu_items", {
+  id: serial("id").primaryKey(),
+  categoryId: integer("category_id").notNull(),
+  businessId: integer("business_id").notNull(),
+  name: text("name").notNull(),
+  description: text("description"),
+  price: decimal("price", { precision: 10, scale: 2 }).notNull(),
+  imageId: integer("image_id"), // Reference to business_media
+  isAvailable: boolean("is_available").default(true),
+  displayOrder: integer("display_order").default(999),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertMenuItemSchema = createInsertSchema(menuItems).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+// Menu Item Dietary Tags (M:N relationship)
+export const menuItemDietaryTags = pgTable("menu_item_dietary_tags", {
+  id: serial("id").primaryKey(),
+  menuItemId: integer("menu_item_id").notNull(),
+  tag: dietaryTagEnum("tag").notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertMenuItemDietaryTagSchema = createInsertSchema(menuItemDietaryTags).omit({
+  id: true,
+  createdAt: true,
+});
+
+// PDF Menus schema
+export const pdfMenus = pgTable("pdf_menus", {
+  id: serial("id").primaryKey(),
+  businessId: integer("business_id").notNull(),
+  fileName: text("file_name").notNull(),
+  filePath: text("file_path").notNull(),
+  thumbnailPath: text("thumbnail_path"),
+  pageCount: integer("page_count"),
+  sizeInBytes: integer("size_in_bytes").notNull(),
+  version: integer("version").default(1),
+  isActive: boolean("is_active").default(true),
+  title: text("title"),
+  scanStatus: text("scan_status"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertPdfMenuSchema = createInsertSchema(pdfMenus).omit({
+  id: true,
+  pageCount: true,
+  version: true,
+  scanStatus: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+// Media Analytics
+export const mediaAnalytics = pgTable("media_analytics", {
+  id: serial("id").primaryKey(),
+  mediaId: integer("media_id"),
+  pdfId: integer("pdf_id"),
+  viewCount: integer("view_count").default(0),
+  clickCount: integer("click_count").default(0),
+  downloadCount: integer("download_count").default(0),
+  shareCount: integer("share_count").default(0),
+  lastViewed: timestamp("last_viewed"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertMediaAnalyticsSchema = createInsertSchema(mediaAnalytics).omit({
+  id: true,
+  viewCount: true,
+  clickCount: true,
+  downloadCount: true,
+  shareCount: true,
+  lastViewed: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
 // Type exports
 export type User = typeof users.$inferSelect;
 export type InsertUser = z.infer<typeof insertUserSchema>;
@@ -479,3 +647,21 @@ export type InsertSystemHealth = z.infer<typeof insertSystemHealthSchema>;
 
 export type FinancialSummary = typeof financialSummaries.$inferSelect;
 export type InsertFinancialSummary = z.infer<typeof insertFinancialSummarySchema>;
+
+export type BusinessMedia = typeof businessMedia.$inferSelect;
+export type InsertBusinessMedia = z.infer<typeof insertBusinessMediaSchema>;
+
+export type MenuCategory = typeof menuCategories.$inferSelect;
+export type InsertMenuCategory = z.infer<typeof insertMenuCategorySchema>;
+
+export type MenuItem = typeof menuItems.$inferSelect;
+export type InsertMenuItem = z.infer<typeof insertMenuItemSchema>;
+
+export type MenuItemDietaryTag = typeof menuItemDietaryTags.$inferSelect;
+export type InsertMenuItemDietaryTag = z.infer<typeof insertMenuItemDietaryTagSchema>;
+
+export type PdfMenu = typeof pdfMenus.$inferSelect;
+export type InsertPdfMenu = z.infer<typeof insertPdfMenuSchema>;
+
+export type MediaAnalytic = typeof mediaAnalytics.$inferSelect;
+export type InsertMediaAnalytic = z.infer<typeof insertMediaAnalyticsSchema>;
