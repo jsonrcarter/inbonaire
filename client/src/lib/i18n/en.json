@@ -103,6 +103,8 @@
       "forgotPassword": "Forgot Password?",
       "orContinueWith": "or continue with",
       "createAccount": "Create Account",
+      "signIn": "Sign In",
+      "signUp": "Sign Up",
       "allFieldsRequired": "All fields are required",
       "signInSuccess": "Successfully signed in!",
       "signInFailed": "Sign in failed. Please check your credentials.",

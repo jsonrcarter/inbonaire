@@ -62,19 +62,27 @@ function Router() {
   );
 }
 
-function App() {
+function AppProviders({ children }: { children: React.ReactNode }) {
   return (
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
-        <FirebaseAuthProvider>
-          <LanguageProvider>
-            <Router />
-            <BottomNavigation />
-            <Toaster />
-          </LanguageProvider>
-        </FirebaseAuthProvider>
+        <LanguageProvider>
+          {children}
+        </LanguageProvider>
       </AuthProvider>
     </QueryClientProvider>
+  );
+}
+
+function App() {
+  return (
+    <AppProviders>
+      <FirebaseAuthProvider>
+        <Router />
+        <BottomNavigation />
+        <Toaster />
+      </FirebaseAuthProvider>
+    </AppProviders>
   );
 }
 
