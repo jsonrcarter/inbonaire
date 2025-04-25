@@ -44,20 +44,57 @@ export const insertUserSchema = createInsertSchema(users).pick({
 
 // Business Categories
 export const businessCategoryEnum = pgEnum('business_category', [
+  // Restaurant categories
   'LOCAL_CUISINE', 
   'DINING', 
   'SOUL_FOOD', 
   'FAST_FOOD', 
   'INTERNATIONAL',
-  'DIVE_SHOPS',
-  'SPA_WELLNESS',
-  'CAR_RENTAL',
-  'TOUR_GUIDES',
+  'VEGAN',
+  
+  // Shop categories
   'CLOTHING',
   'SOUVENIRS',
   'GROCERIES',
   'ART',
-  'JEWELRY'
+  'JEWELRY',
+  'PRODUCTS',
+  'SERVICES',
+  'OTHER',
+  
+  // Spa & Wellness categories
+  'SPA_WELLNESS',
+  'MASSAGE',
+  'YOGA',
+  'BEAUTY',
+  'FITNESS',
+  'DIVE_SHOPS',
+  'TOUR_GUIDES',
+  
+  // Rental categories
+  'RENTAL',
+  'EQUIPMENT_RENTAL',
+  'EVENT_SPACE',
+  'COMMERCIAL_GEAR',
+  'CAR_RENTAL',
+  
+  // Repair categories
+  'REPAIR',
+  'MECHANICS',
+  'CONTRACTORS',
+  'ELECTRICIANS',
+  'PLUMBING',
+  'ELECTRONICS',
+  
+  // Other service categories
+  'OTHER_SERVICES',
+  'TAILORING',
+  'CHILDCARE',
+  'PETCARE',
+  'PHOTOGRAPHY',
+  'HOME_DECOR',
+  'CLEANING',
+  'DIGITAL'
 ]);
 
 // Price Range Enum
@@ -65,6 +102,9 @@ export const priceRangeEnum = pgEnum('price_range', ['LOW', 'MEDIUM', 'HIGH']);
 
 // Business Types Enum
 export const businessTypeEnum = pgEnum('business_type', ['RESTAURANT', 'SHOP', 'SERVICE']);
+
+// Verification status enum
+export const verificationStatusEnum = pgEnum('verification_status', ['PENDING', 'VERIFIED', 'REJECTED']);
 
 // Business schema
 export const businesses = pgTable("businesses", {
@@ -82,6 +122,13 @@ export const businesses = pgTable("businesses", {
   businessType: businessTypeEnum("business_type").notNull(),
   isPremium: boolean("is_premium").default(false),
   createdAt: timestamp("created_at").defaultNow(),
+  // New fields
+  mainCategory: text("main_category"), // SPA_WELLNESS, RENTAL, REPAIR, OTHER_SERVICES
+  verificationStatus: verificationStatusEnum("verification_status").default('PENDING'),
+  verifiedAt: timestamp("verified_at"),
+  safetyCertified: boolean("safety_certified").default(false),
+  safetyExpiresAt: timestamp("safety_expires_at"),
+  responseTime: text("response_time"), // "Within 1 hour", "Same day", etc.
 });
 
 export const insertBusinessSchema = createInsertSchema(businesses).omit({
