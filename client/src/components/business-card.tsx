@@ -2,13 +2,15 @@ import { InbonaireRating } from "./inbonaire-rating";
 import { PremiumBadge } from "./ui/premium-badge";
 import { PriceRangeBadge } from "./price-range-badge";
 import { SocialShare } from "./social-share";
-import { Heart } from "lucide-react";
+import { Heart, Menu } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useLocation } from "wouter";
 import { useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useAuth } from "@/hooks/use-auth";
 import { useToast } from "@/hooks/use-toast";
+import { Button } from "@/components/ui/button";
+import { formatCategory } from "@/lib/utils/constants";
 
 interface BusinessCardProps {
   business: {
@@ -21,11 +23,13 @@ interface BusinessCardProps {
     reviewCount: number;
     categories: string[];
     isFavorite: boolean;
+    businessType?: string;
   };
   className?: string;
+  onFavoriteToggle?: (businessId: number, isFavorite: boolean) => void;
 }
 
-export function BusinessCard({ business, className }: BusinessCardProps) {
+export function BusinessCard({ business, className, onFavoriteToggle }: BusinessCardProps) {
   const [, navigate] = useLocation();
   const { user } = useAuth();
   const { toast } = useToast();
@@ -44,6 +48,11 @@ export function BusinessCard({ business, className }: BusinessCardProps) {
       // Invalidate all business related queries to refresh the UI
       queryClient.invalidateQueries({ queryKey: ["/api/businesses"] });
       queryClient.invalidateQueries({ queryKey: ["/api/favorites"] });
+      
+      // Call the parent component's handler if provided
+      if (onFavoriteToggle) {
+        onFavoriteToggle(business.id, !business.isFavorite);
+      }
     },
     onError: (error: Error) => {
       toast({
@@ -58,13 +67,23 @@ export function BusinessCard({ business, className }: BusinessCardProps) {
     e.stopPropagation();
     toggleFavorite.mutate();
   };
+  
+  const handleViewMenu = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    navigate(`/business/${business.id}#menu`);
+  };
+  
+  // Determine if this is a restaurant for showing menu button
+  const isRestaurant = business.businessType === 'RESTAURANT' || 
+                      (business.categories && business.categories.some(cat => 
+                        cat.includes('FOOD') || cat.includes('RESTAURANT') || 
+                        cat.includes('DINING') || cat.includes('CUISINE')));
 
   return (
     <div 
-      className={cn("rounded-lg overflow-hidden shadow-md bg-white cursor-pointer", className)} 
-      onClick={() => navigate(`/business/${business.id}`)}
+      className={cn("rounded-lg overflow-hidden shadow-md bg-white", className)} 
     >
-      <div className="relative">
+      <div className="relative cursor-pointer" onClick={() => navigate(`/business/${business.id}`)}>
         <img 
           src={business.imageUrl} 
           alt={business.name}
@@ -101,12 +120,12 @@ export function BusinessCard({ business, className }: BusinessCardProps) {
       </div>
       
       <div className="p-3">
-        <div className="flex items-start justify-between">
+        <div className="flex items-start justify-between cursor-pointer" onClick={() => navigate(`/business/${business.id}`)}>
           <h3 className="font-medium text-gray-900">{business.name}</h3>
           <PriceRangeBadge priceRange={business.priceRange} />
         </div>
         
-        <div className="mt-1 mb-1.5">
+        <div className="mt-1 mb-1.5 cursor-pointer" onClick={() => navigate(`/business/${business.id}`)}>
           <InbonaireRating 
             rating={Math.round(business.avgRating)} 
             showCount={true} 
@@ -114,15 +133,34 @@ export function BusinessCard({ business, className }: BusinessCardProps) {
           />
         </div>
         
-        <div className="flex flex-wrap gap-1">
+        <div className="flex flex-wrap gap-1 mb-2 cursor-pointer" onClick={() => navigate(`/business/${business.id}`)}>
           {business.categories.slice(0, 2).map((category, i) => (
             <span key={i} className="text-xs bg-gray-100 rounded-full px-2 py-0.5">
-              {category.replace(/_/g, ' ').toLowerCase()
-                .split(' ')
-                .map(word => word.charAt(0).toUpperCase() + word.slice(1))
-                .join(' ')}
+              {formatCategory(category)}
             </span>
           ))}
+        </div>
+        
+        <div className="flex space-x-2 mt-2 pt-2 border-t border-gray-100">
+          <Button
+            variant="default"
+            size="sm"
+            className="flex-1 h-8 text-xs"
+            onClick={() => navigate(`/business/${business.id}`)}
+          >
+            View Details
+          </Button>
+          
+          {isRestaurant && (
+            <Button
+              variant="outline"
+              size="sm"
+              className="flex-1 h-8 text-xs"
+              onClick={handleViewMenu}
+            >
+              <Menu className="h-3 w-3 mr-1" /> View Menu
+            </Button>
+          )}
         </div>
       </div>
     </div>

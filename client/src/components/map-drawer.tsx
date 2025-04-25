@@ -209,7 +209,7 @@ export function MapDrawer({
                     onClick={() => handleMarkerClick(location)}
                     icon={{
                       url: '/map-pin.svg',
-                      scaledSize: new google.maps.Size(30, 30)
+                      scaledSize: map ? new google.maps.Size(30, 30) : undefined
                     }}
                   />
                 ))}
@@ -222,7 +222,7 @@ export function MapDrawer({
                   >
                     <div className="p-1 max-w-[200px]">
                       <h4 className="font-medium text-sm">{selectedMarker.name}</h4>
-                      {selectedMarker.categories && (
+                      {selectedMarker.categories && selectedMarker.categories.length > 0 && (
                         <div className="flex flex-wrap gap-1 my-1">
                           {selectedMarker.categories.slice(0, 2).map((category, i) => (
                             <span key={i} className="text-[10px] bg-gray-100 rounded-full px-1.5 py-0.5">

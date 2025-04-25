@@ -1,7 +1,8 @@
 import React from 'react';
 import { LoadScript } from '@react-google-maps/api';
 
-const libraries: ("places" | "drawing" | "geometry" | "localContext" | "visualization")[] = ['places'];
+// Define the libraries we're using
+const libraries = ['places']; // Just use a simple array
 
 interface GoogleMapsProviderProps {
   children: React.ReactNode;
@@ -14,7 +15,7 @@ export function GoogleMapsProvider({ children }: GoogleMapsProviderProps) {
   return (
     <LoadScript
       googleMapsApiKey={apiKey}
-      libraries={libraries}
+      libraries={libraries as any} // Use type assertion
       loadingElement={<div className="h-full w-full bg-gray-100 animate-pulse" />}
     >
       {children}
