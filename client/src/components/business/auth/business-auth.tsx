@@ -45,16 +45,20 @@ export function BusinessAuth() {
   // Function to authenticate with our server
   async function authenticateWithServer(idToken: string) {
     try {
-      const response = await apiRequest("/api/auth/business", {
+      // Use fetch directly since apiRequest may have different parameter expectations
+      const response = await fetch("/api/auth/business", {
         method: "POST",
-        body: JSON.stringify({ idToken }),
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ idToken })
       });
       
       if (response.ok) {
         const data = await response.json();
         toast({
           title: t("business.auth.success"),
-          description: t("business.auth.welcomeMessage", { name: data.user.fullName || data.user.username }),
+          description: t("business.auth.welcomeMessage").replace('{name}', data.user.fullName || data.user.username),
         });
         
         // Redirect to business dashboard

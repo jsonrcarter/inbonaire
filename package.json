@@ -66,6 +66,7 @@
     "express-fingerprint": "^1.2.2",
     "express-formidable": "^1.2.0",
     "express-session": "^1.18.1",
+    "firebase": "^11.6.1",
     "firebase-admin": "^13.3.0",
     "framer-motion": "^11.13.1",
     "input-otp": "^1.2.4",

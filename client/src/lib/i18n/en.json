@@ -89,7 +89,67 @@
     "pendingOrders": "Pending Orders",
     "activeOrders": "Active Orders",
     "completedOrders": "Completed Orders",
-    "cancelledOrders": "Cancelled Orders"
+    "cancelledOrders": "Cancelled Orders",
+    
+    "auth": {
+      "title": "Business Login",
+      "description": "Sign in to manage your business on inBonaire",
+      "error": "Authentication failed",
+      "googleError": "Google sign-in failed",
+      "facebookError": "Facebook sign-in failed",
+      "serverError": "Server authentication failed",
+      "success": "Authentication successful",
+      "welcomeMessage": "Welcome back, {name}",
+      "signIn": "Sign In",
+      "signUp": "Sign Up",
+      "continueWithGoogle": "Continue with Google",
+      "continueWithFacebook": "Continue with Facebook",
+      "signUpWithGoogle": "Sign up with Google",
+      "signUpWithFacebook": "Sign up with Facebook",
+      "signUpDescription": "Create a new business account to manage your presence on inBonaire",
+      "termsNotice": "By signing in, you agree to our Terms of Service and Privacy Policy"
+    },
+    
+    "authPage": {
+      "title": "inBonaire Business Portal",
+      "subtitle": "Manage your business, track orders, and grow your presence in Bonaire",
+      "consumerAccountPrompt": "Looking for a consumer account?",
+      "loginHere": "Login here"
+    },
+    
+    "dashboard": {
+      "title": "Business Dashboard",
+      "signedOut": "Signed Out",
+      "signedOutMessage": "You have been successfully signed out",
+      "error": "Error",
+      "errorLoading": "There was an error loading your business data",
+      "unknownError": "An unknown error occurred",
+      "backToLogin": "Back to Login",
+      "signOut": "Sign Out",
+      "overview": "Overview",
+      "orders": "Orders",
+      "analytics": "Analytics",
+      "settings": "Settings",
+      "recentOrders": "Recent Orders",
+      "last24Hours": "Last 24 Hours",
+      "revenue": "Revenue",
+      "thisMonth": "This Month",
+      "unreadMessages": "Unread Messages",
+      "ordersManagement": "Orders Management",
+      "ordersDescription": "View and manage your customer orders",
+      "noOrders": "No orders to display at this time",
+      "analyticsTitle": "Business Analytics",
+      "analyticsDescription": "Track your business performance metrics",
+      "analyticsPlaceholder": "Analytics data will appear here",
+      "settingsTitle": "Business Settings",
+      "settingsDescription": "Manage your business profile and settings",
+      "businessName": "Business Name",
+      "email": "Email",
+      "subscription": "Subscription Plan",
+      "freePlan": "Free Plan",
+      "editProfile": "Edit Profile",
+      "notSet": "Not set"
+    }
   },
   "profile": {
     "personalInfo": "Personal Information",
