@@ -39,7 +39,7 @@ export function BottomNavigation() {
               isBusinessDashboardActive ? "text-primary" : "text-muted-foreground"
             )}>
               <Store className="text-lg mb-1 h-5 w-5" />
-              <span className="text-xs">Dashboard</span>
+              <span className="text-xs">{t('navigation.dashboard')}</span>
             </a>
           </Link>
           
@@ -49,7 +49,7 @@ export function BottomNavigation() {
               isBusinessOrdersActive ? "text-primary" : "text-muted-foreground"
             )}>
               <ShoppingCart className="text-lg mb-1 h-5 w-5" />
-              <span className="text-xs">Orders</span>
+              <span className="text-xs">{t('navigation.orders')}</span>
             </a>
           </Link>
           
@@ -59,7 +59,7 @@ export function BottomNavigation() {
               isBusinessAnalyticsActive ? "text-primary" : "text-muted-foreground"
             )}>
               <BarChart2 className="text-lg mb-1 h-5 w-5" />
-              <span className="text-xs">Analytics</span>
+              <span className="text-xs">{t('navigation.analytics')}</span>
             </a>
           </Link>
           
@@ -69,7 +69,7 @@ export function BottomNavigation() {
               isBusinessMessagesActive ? "text-primary" : "text-muted-foreground"
             )}>
               <MessageSquare className="text-lg mb-1 h-5 w-5" />
-              <span className="text-xs">Messages</span>
+              <span className="text-xs">{t('navigation.messages')}</span>
             </a>
           </Link>
         </div>
@@ -87,7 +87,7 @@ export function BottomNavigation() {
             isHomeActive ? "text-primary" : "text-muted-foreground"
           )}>
             <Utensils className="text-lg mb-1 h-5 w-5" />
-            <span className="text-xs">Food</span>
+            <span className="text-xs">{t('navigation.food')}</span>
           </a>
         </Link>
         
@@ -97,7 +97,7 @@ export function BottomNavigation() {
             isEventsActive ? "text-primary" : "text-muted-foreground"
           )}>
             <Calendar className="text-lg mb-1 h-5 w-5" />
-            <span className="text-xs">Events</span>
+            <span className="text-xs">{t('navigation.events')}</span>
           </a>
         </Link>
         
@@ -107,7 +107,7 @@ export function BottomNavigation() {
             isShoppingActive ? "text-primary" : "text-muted-foreground"
           )}>
             <ShoppingBag className="text-lg mb-1 h-5 w-5" />
-            <span className="text-xs">Shopping</span>
+            <span className="text-xs">{t('navigation.shopping')}</span>
           </a>
         </Link>
         
@@ -117,7 +117,7 @@ export function BottomNavigation() {
             isServicesActive ? "text-primary" : "text-muted-foreground"
           )}>
             <Bell className="text-lg mb-1 h-5 w-5" />
-            <span className="text-xs">Services</span>
+            <span className="text-xs">{t('navigation.services')}</span>
           </a>
         </Link>
       </div>
