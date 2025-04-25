@@ -250,13 +250,17 @@ export async function initializePermissions() {
         for (const permissionType of permissions) {
           await storage.createPermission({
             role: role as UserRole,
-            resourceType: resourceType as any,
-            permissionType: permissionType as any
+            resourceType: resourceType,
+            permissionType: permissionType,
+            description: `${role} permission to ${permissionType} ${resourceType}`,
+            createdAt: new Date(),
+            updatedAt: new Date()
           });
         }
       }
     }
     
+    logSecurityEvent('Default permissions initialized successfully');
     logger.info('Default permissions initialized successfully');
   } catch (error) {
     logger.error('Failed to initialize permissions:', error);
