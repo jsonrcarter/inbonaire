@@ -365,6 +365,11 @@ export const businessAccounts = pgTable("business_accounts", {
   minOrderAmount: decimal("min_order_amount", { precision: 10, scale: 2 }),
   subscriptionTier: text("subscription_tier").default('basic'), // 'basic' or 'premium'
   subscriptionExpiresAt: timestamp("subscription_expires_at"),
+  paymentMethod: text("payment_method"), // bank or paypal
+  paypalEmail: text("paypal_email"),
+  lastSessionActivity: timestamp("last_session_activity"),
+  twoFactorEnabled: boolean("two_factor_enabled").default(false),
+  marketingBudget: decimal("marketing_budget", { precision: 10, scale: 2 }),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
@@ -674,6 +679,58 @@ export const businessMedia = pgTable("business_media", {
   };
 });
 
+// Promotion type enum
+export const promotionTypeEnum = pgEnum('promotion_type', [
+  'DAILY_SPECIAL', // $5.50 for 1 day
+  'WEEKLY_SPECIAL', // $17.50 for 7 days
+  'PAID_PROMOTION' // $40.00 for 1 month
+]);
+
+// Business Featured Posts schema
+export const businessFeaturedPosts = pgTable("business_featured_posts", {
+  id: serial("id").primaryKey(),
+  businessId: integer("business_id").notNull(),
+  title: text("title").notNull(),
+  description: text("description"),
+  imageUrl: text("image_url").notNull(),
+  linkUrl: text("link_url"),
+  displayOrder: integer("display_order").default(1),
+  isActive: boolean("is_active").default(true),
+  expiryDate: timestamp("expiry_date"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertBusinessFeaturedPostSchema = createInsertSchema(businessFeaturedPosts).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+// Business Promotions schema
+export const businessPromotions = pgTable("business_promotions", {
+  id: serial("id").primaryKey(),
+  businessId: integer("business_id").notNull(),
+  title: text("title").notNull(),
+  description: text("description"),
+  imageUrl: text("image_url"),
+  type: promotionTypeEnum("type").notNull(),
+  startDate: timestamp("start_date").notNull(),
+  endDate: timestamp("end_date").notNull(),
+  amount: decimal("amount", { precision: 10, scale: 2 }).notNull(),
+  status: text("status").default("PENDING"), // PENDING, ACTIVE, COMPLETED, CANCELLED
+  targetLocation: text("target_location"), // e.g., "Shopping tab", "Events tab"
+  paymentId: integer("payment_id"), // Reference to stripe payment
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertBusinessPromotionSchema = createInsertSchema(businessPromotions).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
 export const insertBusinessMediaSchema = createInsertSchema(businessMedia).omit({
   id: true,
   createdAt: true,
@@ -930,6 +987,12 @@ export type InsertPdfMenu = z.infer<typeof insertPdfMenuSchema>;
 
 export type MediaAnalytic = typeof mediaAnalytics.$inferSelect;
 export type InsertMediaAnalytic = z.infer<typeof insertMediaAnalyticsSchema>;
+
+export type BusinessFeaturedPost = typeof businessFeaturedPosts.$inferSelect;
+export type InsertBusinessFeaturedPost = z.infer<typeof insertBusinessFeaturedPostSchema>;
+
+export type BusinessPromotion = typeof businessPromotions.$inferSelect;
+export type InsertBusinessPromotion = z.infer<typeof insertBusinessPromotionSchema>;
 
 // New types for user profile and messaging system
 export type Conversation = typeof conversations.$inferSelect;
