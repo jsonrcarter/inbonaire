@@ -65,10 +65,6 @@ export function AppHeader({
         </div>
         
         <div className="flex items-center">
-          <div className="mr-2">
-            <LanguageSelector variant="minimal" />
-          </div>
-        
           <Link href="/search" className="p-2 mr-2 text-gray-600 hover:text-primary" aria-label={t('common.search')}>
               <Search className="h-5 w-5" />
           </Link>

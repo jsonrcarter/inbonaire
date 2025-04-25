@@ -1045,6 +1045,613 @@ export class MemStorage implements IStorage {
     }
   }
   
+  // User Profile Methods - Saved Events
+  async getSavedEvent(id: number): Promise<SavedEvent | undefined> {
+    return this.savedEvents.get(id);
+  }
+
+  async getSavedEventsByUser(userId: number): Promise<SavedEvent[]> {
+    return Array.from(this.savedEvents.values())
+      .filter(savedEvent => savedEvent.userId === userId);
+  }
+
+  async createSavedEvent(savedEvent: InsertSavedEvent): Promise<SavedEvent> {
+    const id = this.savedEventCurrentId++;
+    const now = new Date();
+    const newSavedEvent: SavedEvent = {
+      ...savedEvent,
+      id,
+      createdAt: now,
+      updatedAt: now
+    };
+    
+    this.savedEvents.set(id, newSavedEvent);
+    return newSavedEvent;
+  }
+
+  async updateSavedEvent(id: number, data: Partial<InsertSavedEvent>): Promise<SavedEvent> {
+    const savedEvent = await this.getSavedEvent(id);
+    if (!savedEvent) throw new Error(`Saved event not found: ${id}`);
+    
+    const updatedSavedEvent: SavedEvent = {
+      ...savedEvent,
+      ...data,
+      updatedAt: new Date()
+    };
+    this.savedEvents.set(id, updatedSavedEvent);
+    return updatedSavedEvent;
+  }
+
+  async deleteSavedEvent(id: number): Promise<void> {
+    if (!this.savedEvents.has(id)) throw new Error(`Saved event not found: ${id}`);
+    this.savedEvents.delete(id);
+  }
+  
+  // User Profile Methods - Shopping Cart
+  async getShoppingCartItems(userId: number): Promise<ShoppingCartItem[]> {
+    return Array.from(this.shoppingCartItems.values())
+      .filter(item => item.userId === userId);
+  }
+
+  async getShoppingCartItemsByBusiness(userId: number, businessId: number): Promise<ShoppingCartItem[]> {
+    return Array.from(this.shoppingCartItems.values())
+      .filter(item => item.userId === userId && item.businessId === businessId);
+  }
+
+  async getShoppingCartItem(id: number): Promise<ShoppingCartItem | undefined> {
+    return this.shoppingCartItems.get(id);
+  }
+
+  async addToCart(cartItem: InsertShoppingCartItem): Promise<ShoppingCartItem> {
+    // Check if the same item is already in cart, if so, update quantity
+    const existingItems = await this.getShoppingCartItems(cartItem.userId);
+    const existingItem = existingItems.find(
+      item => item.menuItemId === cartItem.menuItemId && 
+              item.businessId === cartItem.businessId &&
+              JSON.stringify(item.modifiers || {}) === JSON.stringify(cartItem.modifiers || {})
+    );
+    
+    if (existingItem) {
+      return this.updateCartItemQuantity(existingItem.id, existingItem.quantity + cartItem.quantity);
+    }
+    
+    const id = this.shoppingCartItemCurrentId++;
+    const now = new Date();
+    const newCartItem: ShoppingCartItem = {
+      ...cartItem,
+      id,
+      addedAt: now,
+      updatedAt: now
+    };
+    
+    this.shoppingCartItems.set(id, newCartItem);
+    return newCartItem;
+  }
+
+  async updateCartItemQuantity(id: number, quantity: number): Promise<ShoppingCartItem> {
+    const cartItem = await this.getShoppingCartItem(id);
+    if (!cartItem) throw new Error(`Shopping cart item not found: ${id}`);
+    
+    if (quantity <= 0) {
+      await this.removeFromCart(id);
+      throw new Error('Item removed from cart due to quantity <= 0');
+    }
+    
+    const updatedCartItem: ShoppingCartItem = {
+      ...cartItem,
+      quantity,
+      updatedAt: new Date()
+    };
+    this.shoppingCartItems.set(id, updatedCartItem);
+    return updatedCartItem;
+  }
+
+  async removeFromCart(id: number): Promise<void> {
+    if (!this.shoppingCartItems.has(id)) throw new Error(`Shopping cart item not found: ${id}`);
+    this.shoppingCartItems.delete(id);
+  }
+
+  async clearUserCart(userId: number): Promise<void> {
+    const userCartItems = await this.getShoppingCartItems(userId);
+    for (const item of userCartItems) {
+      this.shoppingCartItems.delete(item.id);
+    }
+  }
+  
+  // User Authentication & Security Methods
+  async createUserSession(session: InsertUserSession): Promise<UserSession> {
+    const id = this.userSessionCurrentId++;
+    const now = new Date();
+    const newSession: UserSession = {
+      ...session,
+      id,
+      createdAt: now,
+      lastActive: now
+    };
+    
+    this.userSessions.set(id, newSession);
+    return newSession;
+  }
+
+  async getUserSessionByToken(token: string): Promise<UserSession | undefined> {
+    return Array.from(this.userSessions.values())
+      .find(session => 
+        session.token === token && 
+        !session.isRevoked && 
+        new Date(session.expiresAt) > new Date()
+      );
+  }
+
+  async getUserActiveSessions(userId: number): Promise<UserSession[]> {
+    const now = new Date();
+    return Array.from(this.userSessions.values())
+      .filter(session => 
+        session.userId === userId && 
+        !session.isRevoked &&
+        new Date(session.expiresAt) > now
+      )
+      .sort((a, b) => new Date(b.lastActive).getTime() - new Date(a.lastActive).getTime());
+  }
+
+  async updateUserSession(id: number, data: Partial<InsertUserSession>): Promise<UserSession> {
+    const session = this.userSessions.get(id);
+    if (!session) throw new Error(`User session not found: ${id}`);
+    
+    const updatedSession: UserSession = {
+      ...session,
+      ...data,
+      lastActive: new Date()
+    };
+    this.userSessions.set(id, updatedSession);
+    return updatedSession;
+  }
+
+  async revokeUserSession(id: number): Promise<void> {
+    const session = this.userSessions.get(id);
+    if (!session) throw new Error(`User session not found: ${id}`);
+    
+    const updatedSession: UserSession = {
+      ...session,
+      isRevoked: true
+    };
+    this.userSessions.set(id, updatedSession);
+  }
+
+  async revokeAllUserSessions(userId: number): Promise<void> {
+    const userSessions = await this.getUserActiveSessions(userId);
+    for (const session of userSessions) {
+      await this.revokeUserSession(session.id);
+    }
+  }
+  
+  async logSecurityEvent(log: InsertSecurityAuditLog): Promise<SecurityAuditLog> {
+    const id = this.securityAuditLogCurrentId++;
+    const now = new Date();
+    const newLog: SecurityAuditLog = {
+      ...log,
+      id,
+      timestamp: now
+    };
+    
+    this.securityAuditLogs.set(id, newLog);
+    return newLog;
+  }
+
+  async getSecurityAuditLogs(userId: number, limit: number = 50): Promise<SecurityAuditLog[]> {
+    return Array.from(this.securityAuditLogs.values())
+      .filter(log => log.userId === userId)
+      .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())
+      .slice(0, limit);
+  }
+  
+  async verifyUserEmail(userId: number): Promise<User> {
+    const user = await this.getUser(userId);
+    if (!user) throw new Error(`User not found: ${id}`);
+    
+    const updatedUser: User = {
+      ...user,
+      emailVerified: true,
+      verificationToken: null,
+      verificationTokenExpiry: null
+    };
+    this.users.set(userId, updatedUser);
+    return updatedUser;
+  }
+
+  async regenerateVerificationToken(userId: number): Promise<string | null> {
+    const user = await this.getUser(userId);
+    if (!user) throw new Error(`User not found: ${id}`);
+    
+    // Generate a verification token (in a real app, this would be more secure)
+    const token = Math.random().toString(36).substring(2, 15);
+    const expiry = new Date();
+    expiry.setHours(expiry.getHours() + 24); // 24 hour expiry
+    
+    const updatedUser: User = {
+      ...user,
+      verificationToken: token,
+      verificationTokenExpiry: expiry
+    };
+    this.users.set(userId, updatedUser);
+    return token;
+  }
+
+  async verifyUserByToken(token: string): Promise<User | null> {
+    const user = Array.from(this.users.values())
+      .find(u => 
+        u.verificationToken === token && 
+        u.verificationTokenExpiry && 
+        new Date(u.verificationTokenExpiry) > new Date()
+      );
+    
+    if (!user) return null;
+    
+    const updatedUser: User = {
+      ...user,
+      emailVerified: true,
+      verificationToken: null,
+      verificationTokenExpiry: null
+    };
+    this.users.set(user.id, updatedUser);
+    return updatedUser;
+  }
+  
+  // User Profile Methods - Files
+  async getUserFile(id: number): Promise<UserFile | undefined> {
+    return this.userFiles.get(id);
+  }
+
+  async getUserFiles(userId: number): Promise<UserFile[]> {
+    return Array.from(this.userFiles.values())
+      .filter(file => file.userId === userId)
+      .sort((a, b) => new Date(b.uploadedAt).getTime() - new Date(a.uploadedAt).getTime());
+  }
+
+  async createUserFile(file: InsertUserFile): Promise<UserFile> {
+    const id = this.userFileCurrentId++;
+    const now = new Date();
+    const newFile: UserFile = {
+      ...file,
+      id,
+      uploadedAt: now
+    };
+    
+    this.userFiles.set(id, newFile);
+    return newFile;
+  }
+
+  async updateUserFile(id: number, data: Partial<InsertUserFile>): Promise<UserFile> {
+    const file = await this.getUserFile(id);
+    if (!file) throw new Error(`User file not found: ${id}`);
+    
+    const updatedFile: UserFile = {
+      ...file,
+      ...data
+    };
+    this.userFiles.set(id, updatedFile);
+    return updatedFile;
+  }
+
+  async deleteUserFile(id: number): Promise<void> {
+    if (!this.userFiles.has(id)) throw new Error(`User file not found: ${id}`);
+    this.userFiles.delete(id);
+  }
+  
+  // Account Deletion Process
+  async requestAccountDeletion(request: InsertAccountDeletionRequest): Promise<AccountDeletionRequest> {
+    const existingRequest = await this.getAccountDeletionRequest(request.userId);
+    if (existingRequest) {
+      throw new Error(`Deletion request already exists for user ${request.userId}`);
+    }
+    
+    const id = this.accountDeletionRequestCurrentId++;
+    const now = new Date();
+    
+    // Set scheduled deletion for 30 days from now
+    const scheduledDate = new Date();
+    scheduledDate.setDate(scheduledDate.getDate() + 30);
+    
+    const newRequest: AccountDeletionRequest = {
+      ...request,
+      id,
+      requestedAt: now,
+      scheduledForDeletion: scheduledDate,
+      completedAt: null
+    };
+    
+    this.accountDeletionRequests.set(id, newRequest);
+    return newRequest;
+  }
+
+  async getAccountDeletionRequest(userId: number): Promise<AccountDeletionRequest | undefined> {
+    return Array.from(this.accountDeletionRequests.values())
+      .find(req => req.userId === userId && req.status !== "CANCELLED" && req.status !== "COMPLETED");
+  }
+
+  async cancelAccountDeletionRequest(userId: number): Promise<void> {
+    const request = await this.getAccountDeletionRequest(userId);
+    if (!request) throw new Error(`No active deletion request found for user ${userId}`);
+    
+    const updatedRequest: AccountDeletionRequest = {
+      ...request,
+      status: "CANCELLED"
+    };
+    this.accountDeletionRequests.set(request.id, updatedRequest);
+  }
+
+  async completeAccountDeletion(userId: number): Promise<void> {
+    const request = await this.getAccountDeletionRequest(userId);
+    if (!request) throw new Error(`No active deletion request found for user ${userId}`);
+    
+    // Mark the request as completed
+    const updatedRequest: AccountDeletionRequest = {
+      ...request,
+      status: "COMPLETED",
+      completedAt: new Date()
+    };
+    this.accountDeletionRequests.set(request.id, updatedRequest);
+    
+    // Delete the user account
+    await this.deleteUser(userId);
+  }
+  
+  // Messaging System - Conversations
+  async getConversation(id: number): Promise<Conversation | undefined> {
+    return this.conversations.get(id);
+  }
+  
+  async getConversationByUsers(user1Id: number, user2Id: number): Promise<Conversation | undefined> {
+    return Array.from(this.conversations.values())
+      .find(conv => 
+        (conv.user1Id === user1Id && conv.user2Id === user2Id) || 
+        (conv.user1Id === user2Id && conv.user2Id === user1Id)
+      );
+  }
+  
+  async getUserConversations(userId: number): Promise<Conversation[]> {
+    return Array.from(this.conversations.values())
+      .filter(conv => conv.user1Id === userId || conv.user2Id === userId)
+      .sort((a, b) => new Date(b.lastMessageAt).getTime() - new Date(a.lastMessageAt).getTime());
+  }
+  
+  async createConversation(conversation: InsertConversation): Promise<Conversation> {
+    // Check if conversation already exists between these users
+    const existingConv = await this.getConversationByUsers(
+      conversation.user1Id, 
+      conversation.user2Id
+    );
+    
+    if (existingConv) {
+      return existingConv;
+    }
+    
+    const id = this.conversationCurrentId++;
+    const now = new Date();
+    const newConversation: Conversation = {
+      ...conversation,
+      id,
+      lastMessageAt: now,
+      createdAt: now,
+      updatedAt: now,
+      user1UnreadCount: 0,
+      user2UnreadCount: 0
+    };
+    
+    this.conversations.set(id, newConversation);
+    return newConversation;
+  }
+  
+  async updateConversation(id: number, data: Partial<Omit<InsertConversation, 'user1Id' | 'user2Id'>>): Promise<Conversation> {
+    const conversation = await this.getConversation(id);
+    if (!conversation) throw new Error(`Conversation not found: ${id}`);
+    
+    const updatedConversation: Conversation = {
+      ...conversation,
+      ...data,
+      updatedAt: new Date()
+    };
+    this.conversations.set(id, updatedConversation);
+    return updatedConversation;
+  }
+  
+  async updateConversationLastMessage(id: number, messageId: number): Promise<Conversation> {
+    const conversation = await this.getConversation(id);
+    if (!conversation) throw new Error(`Conversation not found: ${id}`);
+    
+    const now = new Date();
+    const updatedConversation: Conversation = {
+      ...conversation,
+      lastMessageId: messageId,
+      lastMessageAt: now,
+      updatedAt: now
+    };
+    this.conversations.set(id, updatedConversation);
+    return updatedConversation;
+  }
+  
+  async incrementUnreadCount(conversationId: number, userId: number): Promise<Conversation> {
+    const conversation = await this.getConversation(conversationId);
+    if (!conversation) throw new Error(`Conversation not found: ${conversationId}`);
+    
+    let updatedConversation: Conversation;
+    
+    if (conversation.user1Id === userId) {
+      updatedConversation = {
+        ...conversation,
+        user1UnreadCount: conversation.user1UnreadCount + 1,
+        updatedAt: new Date()
+      };
+    } else if (conversation.user2Id === userId) {
+      updatedConversation = {
+        ...conversation,
+        user2UnreadCount: conversation.user2UnreadCount + 1,
+        updatedAt: new Date()
+      };
+    } else {
+      throw new Error(`User ${userId} is not part of conversation ${conversationId}`);
+    }
+    
+    this.conversations.set(conversationId, updatedConversation);
+    return updatedConversation;
+  }
+  
+  async resetUnreadCount(conversationId: number, userId: number): Promise<Conversation> {
+    const conversation = await this.getConversation(conversationId);
+    if (!conversation) throw new Error(`Conversation not found: ${conversationId}`);
+    
+    let updatedConversation: Conversation;
+    
+    if (conversation.user1Id === userId) {
+      updatedConversation = {
+        ...conversation,
+        user1UnreadCount: 0,
+        updatedAt: new Date()
+      };
+    } else if (conversation.user2Id === userId) {
+      updatedConversation = {
+        ...conversation,
+        user2UnreadCount: 0,
+        updatedAt: new Date()
+      };
+    } else {
+      throw new Error(`User ${userId} is not part of conversation ${conversationId}`);
+    }
+    
+    this.conversations.set(conversationId, updatedConversation);
+    return updatedConversation;
+  }
+  
+  async getUnreadConversationCount(userId: number): Promise<number> {
+    const conversations = await this.getUserConversations(userId);
+    
+    return conversations.reduce((count, conv) => {
+      if (conv.user1Id === userId && conv.user1UnreadCount > 0) {
+        return count + 1;
+      } else if (conv.user2Id === userId && conv.user2UnreadCount > 0) {
+        return count + 1;
+      }
+      return count;
+    }, 0);
+  }
+  
+  // Enhanced Message methods
+  async createMessage(message: InsertMessage): Promise<Message> {
+    const id = this.messageCurrentId++;
+    const now = new Date();
+    const newMessage: Message = {
+      ...message,
+      id,
+      createdAt: now,
+      updatedAt: now
+    };
+    
+    this.messages.set(id, newMessage);
+    
+    // Find or create conversation between sender and recipient
+    let conversation = await this.getConversationByUsers(
+      message.senderId, 
+      message.recipientId
+    );
+    
+    if (!conversation) {
+      conversation = await this.createConversation({
+        user1Id: message.senderId,
+        user2Id: message.recipientId
+      });
+    }
+    
+    // Update conversation with last message
+    await this.updateConversationLastMessage(conversation.id, id);
+    
+    // Increment unread count for recipient
+    await this.incrementUnreadCount(conversation.id, message.recipientId);
+    
+    return newMessage;
+  }
+  
+  async getConversationMessages(conversationId: number, limit: number = 50): Promise<Message[]> {
+    const conversation = await this.getConversation(conversationId);
+    if (!conversation) throw new Error(`Conversation not found: ${conversationId}`);
+    
+    const { user1Id, user2Id } = conversation;
+    
+    return Array.from(this.messages.values())
+      .filter(msg => 
+        (msg.senderId === user1Id && msg.recipientId === user2Id) ||
+        (msg.senderId === user2Id && msg.recipientId === user1Id)
+      )
+      .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime())
+      .slice(-limit);
+  }
+  
+  async markConversationAsRead(conversationId: number, userId: number): Promise<void> {
+    const conversation = await this.getConversation(conversationId);
+    if (!conversation) throw new Error(`Conversation not found: ${conversationId}`);
+    
+    // Reset unread count
+    await this.resetUnreadCount(conversationId, userId);
+    
+    // Mark all messages as read
+    const messages = await this.getConversationMessages(conversationId);
+    for (const message of messages) {
+      if (message.recipientId === userId && !message.isRead) {
+        await this.markMessageAsRead(message.id);
+      }
+    }
+  }
+  
+  async pinConversation(conversationId: number): Promise<Conversation> {
+    const conversation = await this.getConversation(conversationId);
+    if (!conversation) throw new Error(`Conversation not found: ${conversationId}`);
+    
+    const updatedConversation: Conversation = {
+      ...conversation,
+      isPinned: true,
+      updatedAt: new Date()
+    };
+    this.conversations.set(conversationId, updatedConversation);
+    return updatedConversation;
+  }
+  
+  async unpinConversation(conversationId: number): Promise<Conversation> {
+    const conversation = await this.getConversation(conversationId);
+    if (!conversation) throw new Error(`Conversation not found: ${conversationId}`);
+    
+    const updatedConversation: Conversation = {
+      ...conversation,
+      isPinned: false,
+      updatedAt: new Date()
+    };
+    this.conversations.set(conversationId, updatedConversation);
+    return updatedConversation;
+  }
+  
+  async archiveConversation(conversationId: number): Promise<Conversation> {
+    const conversation = await this.getConversation(conversationId);
+    if (!conversation) throw new Error(`Conversation not found: ${conversationId}`);
+    
+    const updatedConversation: Conversation = {
+      ...conversation,
+      isArchived: true,
+      updatedAt: new Date()
+    };
+    this.conversations.set(conversationId, updatedConversation);
+    return updatedConversation;
+  }
+  
+  async unarchiveConversation(conversationId: number): Promise<Conversation> {
+    const conversation = await this.getConversation(conversationId);
+    if (!conversation) throw new Error(`Conversation not found: ${conversationId}`);
+    
+    const updatedConversation: Conversation = {
+      ...conversation,
+      isArchived: false,
+      updatedAt: new Date()
+    };
+    this.conversations.set(conversationId, updatedConversation);
+    return updatedConversation;
+  }
+  
   // Business Account methods (inBonairePro)
   async getBusinessAccount(id: number): Promise<BusinessAccount | undefined> {
     return this.businessAccounts.get(id);
