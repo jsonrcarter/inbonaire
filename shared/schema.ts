@@ -13,10 +13,20 @@ export const users = pgTable("users", {
   password: text("password"),
   fullName: text("full_name"),
   profilePicture: text("profile_picture"),
+  profilePictureType: text("profile_picture_type"), // Store image format (jpg, png, webp)
   authProvider: authProviderEnum("auth_provider").default('LOCAL'),
   authProviderId: text("auth_provider_id"),
   role: userRoleEnum("role").default('CUSTOMER'),
+  emailVerified: boolean("email_verified").default(false),
+  verificationToken: text("verification_token"),
+  verificationTokenExpiry: timestamp("verification_token_expiry"),
+  lastLogin: timestamp("last_login"),
+  lastActive: timestamp("last_active"),
+  failedLoginAttempts: integer("failed_login_attempts").default(0),
+  lockedUntil: timestamp("locked_until"),
+  preferredLanguage: text("preferred_language").default('en'),
   createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
 });
 
 export const insertUserSchema = createInsertSchema(users).pick({
@@ -25,9 +35,11 @@ export const insertUserSchema = createInsertSchema(users).pick({
   password: true,
   fullName: true,
   profilePicture: true,
+  profilePictureType: true,
   authProvider: true,
   authProviderId: true,
   role: true,
+  preferredLanguage: true,
 });
 
 // Business Categories
@@ -190,6 +202,11 @@ export const notificationPreferences = pgTable("notification_preferences", {
   deals: boolean("deals").default(true),
   events: boolean("events").default(true),
   nearbyOffers: boolean("nearby_offers").default(false),
+  messages: boolean("messages").default(true),
+  favoriteUpdates: boolean("favorite_updates").default(true),
+  orderStatus: boolean("order_status").default(true),
+  pushEnabled: boolean("push_enabled").default(true),
+  emailEnabled: boolean("email_enabled").default(true),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
@@ -197,6 +214,93 @@ export const notificationPreferences = pgTable("notification_preferences", {
 export const insertNotificationPreferencesSchema = createInsertSchema(notificationPreferences).omit({
   id: true,
   createdAt: true,
+  updatedAt: true,
+});
+
+// User payment methods
+export const paymentMethods = pgTable("payment_methods", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull(),
+  nickname: text("nickname"), // E.g., "Work Visa", "Personal Mastercard"
+  cardType: text("card_type"), // VISA, MASTERCARD, etc.
+  last4: text("last4"), // Last 4 digits of card number
+  expiryMonth: text("expiry_month"),
+  expiryYear: text("expiry_year"),
+  cardholderName: text("cardholder_name"),
+  billingAddress: json("billing_address"), // JSON object with address details
+  isDefault: boolean("is_default").default(false),
+  tokenizedData: text("tokenized_data"), // Tokenized card data for secure storage
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertPaymentMethodSchema = createInsertSchema(paymentMethods).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+// User addresses schema
+export const addresses = pgTable("addresses", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull(),
+  nickname: text("nickname"), // E.g., "Home", "Work"
+  addressLine1: text("address_line1").notNull(),
+  addressLine2: text("address_line2"),
+  city: text("city").notNull(),
+  postalCode: text("postal_code"),
+  state: text("state"),
+  country: text("country").notNull(),
+  isDefault: boolean("is_default").default(false),
+  latitude: text("latitude"),
+  longitude: text("longitude"),
+  instructions: text("instructions"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertAddressSchema = createInsertSchema(addresses).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+// User saved events schema (calendar integration)
+export const savedEvents = pgTable("saved_events", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull(),
+  eventId: integer("event_id").notNull(),
+  reminderEnabled: boolean("reminder_enabled").default(false),
+  reminderTime: timestamp("reminder_time"),
+  isAddedToCalendar: boolean("is_added_to_calendar").default(false),
+  calendarId: text("calendar_id"), // External calendar ID if synced
+  notes: text("notes"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertSavedEventSchema = createInsertSchema(savedEvents).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+// User shopping cart
+export const shoppingCartItems = pgTable("shopping_cart_items", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull(),
+  businessId: integer("business_id").notNull(),
+  menuItemId: integer("menu_item_id").notNull(),
+  quantity: integer("quantity").default(1).notNull(),
+  specialInstructions: text("special_instructions"),
+  modifiers: json("modifiers"), // JSON array of selected options
+  addedAt: timestamp("added_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertShoppingCartItemSchema = createInsertSchema(shoppingCartItems).omit({
+  id: true,
+  addedAt: true,
   updatedAt: true,
 });
 
@@ -290,20 +394,63 @@ export const insertPaymentSchema = createInsertSchema(payments).omit({
   updatedAt: true,
 });
 
-// Messages schema for business-customer chat
+// Message type enum
+export const messageTypeEnum = pgEnum('message_type', [
+  'TEXT',
+  'IMAGE',
+  'FILE',
+  'SYSTEM',
+  'LOCATION'
+]);
+
+// Messages schema for user-to-user chat
 export const messages = pgTable("messages", {
   id: serial("id").primaryKey(),
   senderId: integer("sender_id").notNull(),
   recipientId: integer("recipient_id").notNull(),
   orderId: integer("order_id"),
   content: text("content").notNull(),
+  messageType: messageTypeEnum("message_type").default('TEXT'),
+  fileUrl: text("file_url"),
+  fileSize: integer("file_size"),
+  fileType: text("file_type"),
   isRead: boolean("is_read").default(false),
+  isDeleted: boolean("is_deleted").default(false),
+  isStarred: boolean("is_starred").default(false),
+  deliveryStatus: text("delivery_status").default('SENT'), // SENT, DELIVERED, FAILED
+  metadata: json("metadata"), // For additional data like location coordinates, typing indicators
   createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
 });
 
 export const insertMessageSchema = createInsertSchema(messages).omit({
   id: true,
   createdAt: true,
+  updatedAt: true,
+});
+
+// Conversations schema to track and organize chats
+export const conversations = pgTable("conversations", {
+  id: serial("id").primaryKey(),
+  user1Id: integer("user1_id").notNull(),
+  user2Id: integer("user2_id").notNull(),
+  lastMessageId: integer("last_message_id"),
+  lastMessageAt: timestamp("last_message_at").defaultNow(),
+  isPinned: boolean("is_pinned").default(false),
+  isArchived: boolean("is_archived").default(false),
+  isHidden: boolean("is_hidden").default(false),
+  user1UnreadCount: integer("user1_unread_count").default(0),
+  user2UnreadCount: integer("user2_unread_count").default(0),
+  encryption: json("encryption"), // For end-to-end encryption keys
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertConversationSchema = createInsertSchema(conversations).omit({
+  id: true,
+  lastMessageAt: true,
+  createdAt: true,
+  updatedAt: true,
 });
 
 // Business analytics
@@ -590,6 +737,77 @@ export const insertMediaAnalyticsSchema = createInsertSchema(mediaAnalytics).omi
   updatedAt: true,
 });
 
+// User sessions for tracking and managing login sessions
+export const userSessions = pgTable("user_sessions", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull(),
+  token: text("token").notNull().unique(),
+  ipAddress: text("ip_address"),
+  userAgent: text("user_agent"),
+  deviceInfo: json("device_info"),
+  expiresAt: timestamp("expires_at").notNull(),
+  lastActive: timestamp("last_active").defaultNow(),
+  isRevoked: boolean("is_revoked").default(false),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertUserSessionSchema = createInsertSchema(userSessions).omit({
+  id: true,
+  createdAt: true,
+});
+
+// Security audit logs for compliance and monitoring
+export const securityAuditLogs = pgTable("security_audit_logs", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id"),
+  action: text("action").notNull(), // LOGIN, LOGOUT, PROFILE_UPDATE, PASSWORD_CHANGE, etc.
+  ipAddress: text("ip_address"),
+  userAgent: text("user_agent"),
+  details: json("details"),
+  timestamp: timestamp("timestamp").defaultNow(),
+});
+
+export const insertSecurityAuditLogSchema = createInsertSchema(securityAuditLogs).omit({
+  id: true,
+  timestamp: true,
+});
+
+// User files for storing uploaded content
+export const userFiles = pgTable("user_files", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull(),
+  filename: text("filename").notNull(),
+  originalName: text("original_name").notNull(),
+  mimeType: text("mime_type").notNull(),
+  size: integer("size").notNull(), // in bytes
+  path: text("path").notNull(),
+  isPublic: boolean("is_public").default(false),
+  metadata: json("metadata"),
+  uploadedAt: timestamp("uploaded_at").defaultNow(),
+});
+
+export const insertUserFileSchema = createInsertSchema(userFiles).omit({
+  id: true,
+  uploadedAt: true,
+});
+
+// Account deletion requests
+export const accountDeletionRequests = pgTable("account_deletion_requests", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().unique(),
+  reason: text("reason"),
+  status: text("status").default("PENDING"), // PENDING, PROCESSING, COMPLETED, CANCELLED
+  requestedAt: timestamp("requested_at").defaultNow(),
+  scheduledForDeletion: timestamp("scheduled_for_deletion"),
+  completedAt: timestamp("completed_at"),
+});
+
+export const insertAccountDeletionRequestSchema = createInsertSchema(accountDeletionRequests).omit({
+  id: true,
+  requestedAt: true,
+  completedAt: true,
+});
+
 // Type exports
 export type User = typeof users.$inferSelect;
 export type InsertUser = z.infer<typeof insertUserSchema>;
@@ -665,3 +883,31 @@ export type InsertPdfMenu = z.infer<typeof insertPdfMenuSchema>;
 
 export type MediaAnalytic = typeof mediaAnalytics.$inferSelect;
 export type InsertMediaAnalytic = z.infer<typeof insertMediaAnalyticsSchema>;
+
+// New types for user profile and messaging system
+export type Conversation = typeof conversations.$inferSelect;
+export type InsertConversation = z.infer<typeof insertConversationSchema>;
+
+export type PaymentMethod = typeof paymentMethods.$inferSelect;
+export type InsertPaymentMethod = z.infer<typeof insertPaymentMethodSchema>;
+
+export type Address = typeof addresses.$inferSelect;
+export type InsertAddress = z.infer<typeof insertAddressSchema>;
+
+export type SavedEvent = typeof savedEvents.$inferSelect;
+export type InsertSavedEvent = z.infer<typeof insertSavedEventSchema>;
+
+export type ShoppingCartItem = typeof shoppingCartItems.$inferSelect;
+export type InsertShoppingCartItem = z.infer<typeof insertShoppingCartItemSchema>;
+
+export type UserSession = typeof userSessions.$inferSelect;
+export type InsertUserSession = z.infer<typeof insertUserSessionSchema>;
+
+export type SecurityAuditLog = typeof securityAuditLogs.$inferSelect;
+export type InsertSecurityAuditLog = z.infer<typeof insertSecurityAuditLogSchema>;
+
+export type UserFile = typeof userFiles.$inferSelect;
+export type InsertUserFile = z.infer<typeof insertUserFileSchema>;
+
+export type AccountDeletionRequest = typeof accountDeletionRequests.$inferSelect;
+export type InsertAccountDeletionRequest = z.infer<typeof insertAccountDeletionRequestSchema>;
