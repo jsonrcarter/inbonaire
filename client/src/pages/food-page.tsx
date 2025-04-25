@@ -79,12 +79,20 @@ export default function FoodPage() {
       return false;
     }
     
-    // Filter vegan options (for demonstration, we'll use a simple check if name or description contains "vegan")
+    // Enhanced vegan filter
     if (veganFilterActive) {
-      const hasVeganOptions = 
+      // Check if restaurant is vegan-certified or has vegan options
+      const isVeganCertified = restaurant.isVeganCertified === true;
+      const hasVeganOptions = restaurant.hasVeganOptions === true;
+      
+      // Also check for vegan tags or keywords in name/description as fallback
+      const containsVeganKeywords = 
         (restaurant.name && restaurant.name.toLowerCase().includes("vegan")) || 
-        (restaurant.description && restaurant.description.toLowerCase().includes("vegan"));
-      if (!hasVeganOptions) {
+        (restaurant.description && restaurant.description.toLowerCase().includes("vegan")) ||
+        (restaurant.tags && Array.isArray(restaurant.tags) && restaurant.tags.includes("vegan"));
+        
+      // Only show vegan-certified or restaurants with vegan options
+      if (!(isVeganCertified || hasVeganOptions || containsVeganKeywords)) {
         return false;
       }
     }

@@ -5,6 +5,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { AuthProvider } from "@/hooks/use-auth";
 import { LanguageProvider } from "@/hooks/use-language";
+import { ThemeProvider } from "@/hooks/use-theme";
 import { FirebaseAuthProvider } from "@/hooks/use-firebase-auth";
 import { ProtectedRoute } from "@/lib/protected-route";
 import { BusinessRoute } from "@/lib/business-route";
@@ -20,6 +21,7 @@ import FavoritesPage from "@/pages/favorites-page";
 import ProfilePage from "@/pages/profile-page";
 import SearchPage from "@/pages/search-page";
 import NotificationSettingsPage from "@/pages/notification-settings-page";
+import ThemeSettingsPage from "@/pages/theme-settings-page";
 import BusinessDashboardPage from "@/pages/business-dashboard-page";
 import BusinessSetupPage from "@/pages/business-setup-page";
 import BusinessOrdersPage from "@/pages/business-orders-page";
@@ -47,6 +49,7 @@ const Router: React.FC = () => {
       <ProtectedRoute path="/profile" component={ProfilePage} />
       <ProtectedRoute path="/notification-settings" component={NotificationSettingsPage} />
       <ProtectedRoute path="/language-settings" component={LanguageSettingsPage} />
+      <ProtectedRoute path="/theme-settings" component={ThemeSettingsPage} />
       <Route path="/search" component={SearchPage} />
       
       {/* Legacy Business Routes */}
@@ -72,18 +75,20 @@ const AppProviders: React.FC<{ children: React.ReactNode }> = ({ children }) => 
   // Organize providers with the most global/least dependent ones first
   return (
     <QueryClientProvider client={queryClient}>
-      <LanguageProvider>
-        {/* 
-          Split these auth providers to avoid conflicts
-          Regular app auth is managed by AuthProvider
-          Business-specific auth is managed by FirebaseAuthProvider
-        */}
-        <AuthProvider>
-          <FirebaseAuthProvider>
-            {children}
-          </FirebaseAuthProvider>
-        </AuthProvider>
-      </LanguageProvider>
+      <ThemeProvider>
+        <LanguageProvider>
+          {/* 
+            Split these auth providers to avoid conflicts
+            Regular app auth is managed by AuthProvider
+            Business-specific auth is managed by FirebaseAuthProvider
+          */}
+          <AuthProvider>
+            <FirebaseAuthProvider>
+              {children}
+            </FirebaseAuthProvider>
+          </AuthProvider>
+        </LanguageProvider>
+      </ThemeProvider>
     </QueryClientProvider>
   );
 };

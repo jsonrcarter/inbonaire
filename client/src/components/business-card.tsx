@@ -1,5 +1,6 @@
 import { InbonaireRating } from "./inbonaire-rating";
 import { PremiumBadge } from "./ui/premium-badge";
+import { VeganBadge } from "./ui/vegan-badge";
 import { PriceRangeBadge } from "./price-range-badge";
 import { SocialShare } from "./social-share";
 import { Heart, Menu } from "lucide-react";
@@ -11,6 +12,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
 import { formatCategory } from "@/lib/utils/constants";
+import { useTheme } from "@/hooks/use-theme";
 
 interface BusinessCardProps {
   business: {
@@ -24,6 +26,9 @@ interface BusinessCardProps {
     categories: string[];
     isFavorite: boolean;
     businessType?: string;
+    isVeganCertified?: boolean;
+    hasVeganOptions?: boolean;
+    tags?: string[];
   };
   className?: string;
   onFavoriteToggle?: (businessId: number, isFavorite: boolean) => void;
@@ -33,6 +38,7 @@ export function BusinessCard({ business, className, onFavoriteToggle }: Business
   const [, navigate] = useLocation();
   const { user } = useAuth();
   const { toast } = useToast();
+  const { theme } = useTheme();
   
   const toggleFavorite = useMutation({
     mutationFn: async () => {
@@ -79,9 +85,19 @@ export function BusinessCard({ business, className, onFavoriteToggle }: Business
                         cat.includes('FOOD') || cat.includes('RESTAURANT') || 
                         cat.includes('DINING') || cat.includes('CUISINE')));
 
+  // Determine if this business is vegan
+  const isVegan = business.isVeganCertified === true || business.hasVeganOptions === true ||
+                  (business.tags && business.tags.includes('vegan')) ||
+                  business.name?.toLowerCase().includes('vegan') || 
+                  business.categories?.some(cat => cat.toLowerCase().includes('vegan'));
+
   return (
     <div 
-      className={cn("rounded-lg overflow-hidden shadow-md bg-white", className)} 
+      className={cn(
+        "rounded-lg overflow-hidden shadow-md transition-colors duration-300", 
+        theme === 'dark' ? 'bg-gray-900 text-white' : 'bg-white',
+        className
+      )} 
     >
       <div className="relative cursor-pointer" onClick={() => navigate(`/business/${business.id}`)}>
         <img 
@@ -112,16 +128,15 @@ export function BusinessCard({ business, className, onFavoriteToggle }: Business
           </div>
         </div>
         
-        {business.isPremium && (
-          <div className="absolute bottom-2 left-2">
-            <PremiumBadge />
-          </div>
-        )}
+        <div className="absolute bottom-2 left-2 flex space-x-2">
+          {business.isPremium && <PremiumBadge />}
+          {isVegan && <VeganBadge size="sm" />}
+        </div>
       </div>
       
       <div className="p-3">
         <div className="flex items-start justify-between cursor-pointer" onClick={() => navigate(`/business/${business.id}`)}>
-          <h3 className="font-medium text-gray-900">{business.name}</h3>
+          <h3 className={cn("font-medium", theme === 'dark' ? 'text-white' : 'text-gray-900')}>{business.name}</h3>
           <PriceRangeBadge priceRange={business.priceRange} />
         </div>
         
@@ -135,13 +150,19 @@ export function BusinessCard({ business, className, onFavoriteToggle }: Business
         
         <div className="flex flex-wrap gap-1 mb-2 cursor-pointer" onClick={() => navigate(`/business/${business.id}`)}>
           {business.categories.slice(0, 2).map((category, i) => (
-            <span key={i} className="text-xs bg-gray-100 rounded-full px-2 py-0.5">
+            <span 
+              key={i} 
+              className={cn(
+                "text-xs rounded-full px-2 py-0.5",
+                theme === 'dark' ? 'bg-gray-800' : 'bg-gray-100'
+              )}
+            >
               {formatCategory(category)}
             </span>
           ))}
         </div>
         
-        <div className="flex space-x-2 mt-2 pt-2 border-t border-gray-100">
+        <div className="flex space-x-2 mt-2 pt-2 border-t border-gray-100 dark:border-gray-800">
           <Button
             variant="default"
             size="sm"
