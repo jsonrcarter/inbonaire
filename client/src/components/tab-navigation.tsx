@@ -4,6 +4,7 @@ import { Utensils, Calendar, ShoppingBag, Bell } from "lucide-react";
 
 export function TabNavigation() {
   const [isHomeActive] = useRoute("/");
+  const [isFoodActive] = useRoute("/food");
   const [isEventsActive] = useRoute("/events");
   const [isShoppingActive] = useRoute("/shopping");
   const [isServicesActive] = useRoute("/services");
@@ -11,10 +12,10 @@ export function TabNavigation() {
   return (
     <nav className="sticky top-[106px] z-40 bg-white shadow-sm">
       <div className="flex justify-between items-center border-b">
-        <Link href="/">
+        <Link href="/food">
           <a className={cn(
             "flex-1 py-3 px-4 text-center text-sm font-medium",
-            isHomeActive ? "text-primary border-b-3 border-primary" : "text-muted-foreground"
+            (isHomeActive || isFoodActive) ? "text-primary border-b-3 border-primary" : "text-muted-foreground"
           )}>
             <Utensils className="inline-block mr-1 h-4 w-4" />
             Food

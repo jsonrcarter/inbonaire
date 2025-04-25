@@ -10,6 +10,7 @@ import { ProtectedRoute } from "@/lib/protected-route";
 import { BusinessRoute } from "@/lib/business-route";
 import { FirebaseBusinessRoute } from "@/lib/firebase-business-route";
 import HomePage from "@/pages/home-page";
+import FoodPage from "@/pages/food-page";
 import EventsPage from "@/pages/events-page";
 import ShoppingPage from "@/pages/shopping-page";
 import ServicesPage from "@/pages/services-page";
@@ -36,6 +37,7 @@ const Router: React.FC = () => {
   return (
     <Switch>
       <Route path="/" component={HomePage} />
+      <Route path="/food" component={FoodPage} />
       <Route path="/events" component={EventsPage} />
       <Route path="/shopping" component={ShoppingPage} />
       <Route path="/services" component={ServicesPage} />
