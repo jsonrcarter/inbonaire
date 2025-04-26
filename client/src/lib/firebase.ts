@@ -1,5 +1,5 @@
 import { initializeApp } from "firebase/app";
-import { getAuth } from "firebase/auth";
+import { getAuth, GoogleAuthProvider, FacebookAuthProvider, sendPasswordResetEmail } from "firebase/auth";
 
 // Firebase configuration
 const firebaseConfig = {
@@ -15,5 +15,14 @@ const app = initializeApp(firebaseConfig);
 
 // Initialize Firebase Authentication and get a reference to the service
 export const auth = getAuth(app);
+
+// Initialize providers for social login
+export const googleProvider = new GoogleAuthProvider();
+export const facebookProvider = new FacebookAuthProvider();
+
+// Password reset function
+export const resetPassword = async (email: string): Promise<void> => {
+  return sendPasswordResetEmail(auth, email);
+};
 
 export default app;
