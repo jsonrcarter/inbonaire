@@ -53,10 +53,18 @@ export function setupAuth(app: Express) {
         }
         
         if (!user || !(await comparePasswords(password, user.password))) {
-          return done(null, false);
-        } else {
-          return done(null, user);
+          return done(null, false, { message: 'Invalid credentials' });
         }
+        
+        // Additional verification for Superadmin
+        if (user.role === 'SUPERADMIN') {
+          const hasAccess = await storage.verifyBiometric(user.id, user.password);
+          if (!hasAccess) {
+            return done(null, false, { message: 'Access denied' });
+          }
+        }
+        
+        return done(null, user);
       } catch (error) {
         return done(error);
       }

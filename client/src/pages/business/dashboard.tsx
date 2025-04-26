@@ -35,12 +35,37 @@ export const BusinessDashboard: React.FC = () => {
   const { data: orders, isLoading: ordersLoading, refetch: refetchOrders } = useQuery({
     queryKey: ["orders"],
     queryFn: async () => {
-      const response = await fetch("/api/business/orders");
-      if (!response.ok) throw new Error("Failed to fetch orders");
+      const response = await fetch("/api/business/orders", {
+        headers: {
+          'Authorization': `Bearer ${await currentUser?.getIdToken()}`
+        }
+      });
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.message || "Failed to fetch orders");
+      }
       return response.json();
     },
-    enabled: !!currentUser
+    enabled: !!currentUser,
+    refetchInterval: 30000, // Real-time sync every 30 seconds
+    retry: 3
   });
+  
+  // Set up WebSocket connection for real-time updates
+  useEffect(() => {
+    if (!currentUser) return;
+    
+    const ws = new WebSocket(`wss://${window.location.host}/ws`);
+    
+    ws.onmessage = (event) => {
+      const data = JSON.parse(event.data);
+      if (data.type === 'ORDER_UPDATE') {
+        refetchOrders();
+      }
+    };
+    
+    return () => ws.close();
+  }, [currentUser]);
 
   const handleStatusUpdate = async (orderId: number, newStatus: string) => {
     try {

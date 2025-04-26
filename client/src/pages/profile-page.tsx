@@ -41,11 +41,32 @@ export default function ProfilePage() {
       
       <div className="container mx-auto px-4 pb-20">
         <div className="mt-6 text-center">
-          <Avatar className="h-24 w-24 mx-auto mb-4 ring-2 ring-primary">
-            <AvatarFallback className="bg-primary text-white text-2xl">
-              {getAvatarText()}
-            </AvatarFallback>
-          </Avatar>
+          <div className="relative">
+            <Avatar className="h-24 w-24 mx-auto mb-4 ring-2 ring-primary">
+              {user?.profilePicture ? (
+                <img src={user.profilePicture} alt={user.fullName || user.username} />
+              ) : (
+                <AvatarFallback className="bg-primary text-white text-2xl">
+                  {getAvatarText()}
+                </AvatarFallback>
+              )}
+            </Avatar>
+            <Button 
+              variant="outline" 
+              size="sm"
+              className="absolute bottom-4 right-1/2 translate-x-12"
+              onClick={() => document.getElementById('photo-upload').click()}
+            >
+              <Camera className="h-4 w-4" />
+            </Button>
+            <input 
+              id="photo-upload" 
+              type="file" 
+              className="hidden" 
+              accept="image/*"
+              onChange={handlePhotoUpload}
+            />
+          </div>
           <h2 className="text-xl font-bold">{user?.fullName || user?.username}</h2>
           <p className={cn("text-sm", theme === 'dark' ? "text-gray-400" : "text-muted-foreground")}>
             {user?.email}
