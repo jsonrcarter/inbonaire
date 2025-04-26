@@ -22,7 +22,8 @@ import {
   Clock, 
   MoreVertical,
   Check,
-  ShoppingBag 
+  ShoppingBag,
+  MessageSquarePlus
 } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -58,7 +59,7 @@ export default function BusinessMessagesPage() {
   const [selectedConversation, setSelectedConversation] = useState<Conversation | null>(null);
   const [message, setMessage] = useState("");
   const messageEndRef = useRef<HTMLDivElement>(null);
-  
+
   // Redirect if user is not authenticated or not a business account
   useEffect(() => {
     if (!user) {
@@ -67,14 +68,14 @@ export default function BusinessMessagesPage() {
       navigate("/");
     }
   }, [user, navigate]);
-  
+
   // Scroll to bottom of messages on load and when messages change
   useEffect(() => {
     if (messageEndRef.current) {
       messageEndRef.current.scrollIntoView({ behavior: "smooth" });
     }
   }, [selectedConversation]);
-  
+
   // Fetch conversations
   const { data: conversations = [], isLoading, error } = useQuery({
     queryKey: ["/api/business/conversations"],
@@ -166,16 +167,16 @@ export default function BusinessMessagesPage() {
     },
     enabled: !!hasBusinessAccount && !!user,
   });
-  
+
   // Filter conversations
   const filteredConversations = conversations.filter(convo => 
     convo.customerName.toLowerCase().includes(searchQuery.toLowerCase())
   );
-  
+
   // Handle sending a new message
   const handleSendMessage = () => {
     if (!message.trim() || !selectedConversation) return;
-    
+
     // In production, this would send a message to the API
     // For now, just update the UI
     const newMessage: Message = {
@@ -185,23 +186,23 @@ export default function BusinessMessagesPage() {
       timestamp: new Date(),
       isRead: false,
     };
-    
+
     setSelectedConversation({
       ...selectedConversation,
       lastMessage: message,
       lastMessageDate: new Date(),
       messages: [...selectedConversation.messages, newMessage]
     });
-    
+
     // Clear the input
     setMessage("");
-    
+
     // Scroll to bottom
     setTimeout(() => {
       messageEndRef.current?.scrollIntoView({ behavior: "smooth" });
     }, 100);
   };
-  
+
   // Loading state
   if (businessLoading) {
     return (
@@ -214,7 +215,7 @@ export default function BusinessMessagesPage() {
       </div>
     );
   }
-  
+
   // Business account setup required
   if (!hasBusinessAccount) {
     return (
@@ -237,15 +238,22 @@ export default function BusinessMessagesPage() {
       </div>
     );
   }
-  
+
   return (
     <div className="min-h-screen bg-gray-50 pb-16">
       <AppHeader title="Messages" showBackButton showSearch={false} />
-      
+
       <div className="flex h-[calc(100vh-120px)]">
         {/* Conversations List */}
         <div className={`w-full ${selectedConversation ? 'hidden md:block md:w-1/3 md:border-r' : ''} bg-white`}>
-          <div className="p-3 border-b">
+          <div className="p-3 border-b space-y-3">
+            <Button 
+              className="w-full flex items-center gap-2" 
+              onClick={() => setSelectedConversation(null)}
+            >
+              <MessageSquarePlus className="h-4 w-4" />
+              New Message
+            </Button>
             <div className="relative">
               <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
               <Input
@@ -257,7 +265,7 @@ export default function BusinessMessagesPage() {
               />
             </div>
           </div>
-          
+
           <ScrollArea className="h-[calc(100vh-175px)]">
             {isLoading ? (
               <div className="p-4 space-y-3">
@@ -277,7 +285,7 @@ export default function BusinessMessagesPage() {
                       <Avatar className="h-10 w-10">
                         <AvatarFallback>{conversation.customerName.charAt(0)}</AvatarFallback>
                       </Avatar>
-                      
+
                       <div className="ml-3 flex-1 overflow-hidden">
                         <div className="flex justify-between">
                           <span className="font-medium">{conversation.customerName}</span>
@@ -285,7 +293,7 @@ export default function BusinessMessagesPage() {
                             {formatDistanceToNow(new Date(conversation.lastMessageDate), { addSuffix: true })}
                           </span>
                         </div>
-                        
+
                         <div className="flex items-center">
                           {conversation.orderId && (
                             <Badge variant="outline" className="mr-2 px-1">
@@ -298,7 +306,7 @@ export default function BusinessMessagesPage() {
                           </p>
                         </div>
                       </div>
-                      
+
                       {conversation.unread && (
                         <span className="bg-primary h-2.5 w-2.5 rounded-full ml-1 mt-2"></span>
                       )}
@@ -313,7 +321,7 @@ export default function BusinessMessagesPage() {
             )}
           </ScrollArea>
         </div>
-        
+
         {/* Selected Conversation */}
         {selectedConversation ? (
           <div className="w-full md:w-2/3 flex flex-col bg-white">
@@ -327,11 +335,11 @@ export default function BusinessMessagesPage() {
                     <path d="m15 18-6-6 6-6" />
                   </svg>
                 </button>
-                
+
                 <Avatar className="h-9 w-9">
                   <AvatarFallback>{selectedConversation.customerName.charAt(0)}</AvatarFallback>
                 </Avatar>
-                
+
                 <div className="ml-3">
                   <p className="font-medium">{selectedConversation.customerName}</p>
                   {selectedConversation.orderId && (
@@ -342,17 +350,17 @@ export default function BusinessMessagesPage() {
                   )}
                 </div>
               </div>
-              
+
               <Button variant="ghost" size="icon">
                 <MoreVertical className="h-5 w-5" />
               </Button>
             </div>
-            
+
             <ScrollArea className="flex-1 p-4">
               <div className="space-y-4">
                 {selectedConversation.messages.map((msg, idx) => {
                   const isCurrentUser = msg.senderId === user?.id;
-                  
+
                   return (
                     <div key={msg.id} className={`flex ${isCurrentUser ? 'justify-end' : 'justify-start'}`}>
                       <div className={`max-w-[75%] rounded-lg p-3 ${isCurrentUser ? 'bg-primary text-primary-foreground' : 'bg-gray-100'}`}>
@@ -370,7 +378,7 @@ export default function BusinessMessagesPage() {
                 <div ref={messageEndRef} />
               </div>
             </ScrollArea>
-            
+
             <div className="p-3 border-t">
               <form 
                 className="flex items-center gap-2"
