@@ -1,20 +1,71 @@
+
 import * as React from "react";
+import { useQuery } from "@tanstack/react-query";
 import { useLanguage } from "@/hooks/use-language";
 import { useFirebaseAuth } from "@/hooks/use-firebase-auth";
 import { useToast } from "@/hooks/use-toast";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Badge } from "@/components/ui/badge";
 import { useLocation } from "wouter";
+import { formatCurrency } from "@/lib/utils/formatting";
+import { format } from "date-fns";
+
+interface Order {
+  id: number;
+  customerName: string;
+  total: number;
+  status: string;
+  createdAt: string;
+  items: Array<{
+    name: string;
+    quantity: number;
+    price: number;
+  }>;
+}
 
 export const BusinessDashboard: React.FC = () => {
   const { t } = useLanguage();
   const { toast } = useToast();
-  const { currentUser, isLoading, logout } = useFirebaseAuth();
+  const { currentUser, isLoading } = useFirebaseAuth();
   const [, setLocation] = useLocation();
-  const [orders, setOrders] = React.useState([]);
-  const [analytics, setAnalytics] = React.useState(null);
   const [activeTab, setActiveTab] = React.useState("orders");
+
+  const { data: orders, isLoading: ordersLoading, refetch: refetchOrders } = useQuery({
+    queryKey: ["orders"],
+    queryFn: async () => {
+      const response = await fetch("/api/business/orders");
+      if (!response.ok) throw new Error("Failed to fetch orders");
+      return response.json();
+    },
+    enabled: !!currentUser
+  });
+
+  const handleStatusUpdate = async (orderId: number, newStatus: string) => {
+    try {
+      const response = await fetch(`/api/business/orders/${orderId}/status`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: newStatus })
+      });
+
+      if (!response.ok) throw new Error("Failed to update order status");
+
+      toast({
+        title: t("business.dashboard.statusUpdated"),
+        description: t("business.dashboard.orderStatusChangeSuccess"),
+      });
+
+      refetchOrders();
+    } catch (error) {
+      toast({
+        title: t("business.dashboard.error"),
+        description: t("business.dashboard.orderStatusChangeFailed"),
+        variant: "destructive"
+      });
+    }
+  };
 
   // Redirect if not authenticated
   React.useEffect(() => {
@@ -23,83 +74,21 @@ export const BusinessDashboard: React.FC = () => {
     }
   }, [currentUser, isLoading, setLocation]);
 
-  // Handle sign out
-  const handleSignOut = async () => {
-    try {
-      // Use the logout function from the useFirebaseAuth hook
-      await logout();
-      toast({
-        title: t('success'),
-        description: t('business.dashboard.signedOut'),
-      });
-      setLocation("/business/auth");
-    } catch (error) {
-      console.error(error);
-      toast({
-        title: t('error'),
-        description: t('business.dashboard.signOutFailed'),
-        variant: "destructive"
-      });
-    }
+  const getStatusBadge = (status: string) => {
+    const variants: Record<string, string> = {
+      PENDING: "warning",
+      CONFIRMED: "default",
+      PREPARING: "primary",
+      READY: "success",
+      COMPLETED: "secondary",
+      CANCELLED: "destructive"
+    };
+
+    return <Badge variant={variants[status] || "default"}>{status}</Badge>;
   };
 
-  // Loading state
-  if (isLoading) {
-    return (
-      <div className="container mx-auto p-4 flex justify-center items-center h-screen">
-        <div className="text-center">
-          <div className="animate-spin h-8 w-8 border-4 border-primary border-t-transparent rounded-full mx-auto mb-4"></div>
-          <p>{t('business.dashboard.loading')}</p>
-        </div>
-      </div>
-    );
-  }
-
-  // Main dashboard content
   return (
-    <div className="container mx-auto p-4 mb-20">
-      <div className="flex justify-between items-center mb-8">
-        <div>
-          <h1 className="text-3xl font-bold">{t('business.dashboard.title')}</h1>
-          <p className="text-muted-foreground">
-            {t('business.dashboard.welcome')}, {currentUser?.displayName || currentUser?.email}
-          </p>
-        </div>
-        <Button variant="outline" onClick={handleSignOut}>
-          {t('business.dashboard.signOut')}
-        </Button>
-      </div>
-
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-xl">{t('business.dashboard.totalOrders')}</CardTitle>
-            <CardDescription>{t('business.dashboard.todayStats')}</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <p className="text-3xl font-bold">0</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-xl">{t('business.dashboard.revenue')}</CardTitle>
-            <CardDescription>{t('business.dashboard.todayStats')}</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <p className="text-3xl font-bold">$0.00</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-xl">{t('business.dashboard.customers')}</CardTitle>
-            <CardDescription>{t('business.dashboard.todayStats')}</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <p className="text-3xl font-bold">0</p>
-          </CardContent>
-        </Card>
-      </div>
-
+    <div className="p-4 space-y-4">
       <Tabs defaultValue="orders" className="w-full" onValueChange={setActiveTab}>
         <TabsList className="grid w-full grid-cols-3">
           <TabsTrigger value="orders">{t('business.dashboard.tabs.orders')}</TabsTrigger>
@@ -116,21 +105,87 @@ export const BusinessDashboard: React.FC = () => {
               </CardDescription>
             </CardHeader>
             <CardContent>
-              {orders && orders.length > 0 ? (
-                <div className="rounded-md border">
-                  <div className="bg-muted px-4 py-2 grid grid-cols-5 font-medium">
-                    <div>{t('business.dashboard.orderNumber')}</div>
-                    <div>{t('business.dashboard.customer')}</div>
-                    <div>{t('business.dashboard.date')}</div>
-                    <div>{t('business.dashboard.status')}</div>
-                    <div>{t('business.dashboard.total')}</div>
-                  </div>
-                  {/* Order rows would go here */}
+              {ordersLoading ? (
+                <div className="text-center py-8">
+                  <p>{t('business.dashboard.loading')}</p>
+                </div>
+              ) : orders && orders.length > 0 ? (
+                <div className="space-y-4">
+                  {orders.map((order: Order) => (
+                    <Card key={order.id} className="p-4">
+                      <div className="flex justify-between items-start mb-4">
+                        <div>
+                          <h3 className="font-medium">Order #{order.id}</h3>
+                          <p className="text-sm text-muted-foreground">
+                            {format(new Date(order.createdAt), "PPp")}
+                          </p>
+                        </div>
+                        {getStatusBadge(order.status)}
+                      </div>
+                      
+                      <div className="space-y-2 mb-4">
+                        <p><strong>Customer:</strong> {order.customerName}</p>
+                        <p><strong>Total:</strong> {formatCurrency(order.total)}</p>
+                      </div>
+
+                      <div className="space-y-2 mb-4">
+                        {order.items.map((item, idx) => (
+                          <div key={idx} className="flex justify-between text-sm">
+                            <span>{item.quantity}x {item.name}</span>
+                            <span>{formatCurrency(item.price * item.quantity)}</span>
+                          </div>
+                        ))}
+                      </div>
+
+                      <div className="flex gap-2 justify-end">
+                        {order.status === "PENDING" && (
+                          <>
+                            <Button
+                              variant="outline"
+                              onClick={() => handleStatusUpdate(order.id, "CANCELLED")}
+                            >
+                              {t('business.dashboard.reject')}
+                            </Button>
+                            <Button
+                              onClick={() => handleStatusUpdate(order.id, "CONFIRMED")}
+                            >
+                              {t('business.dashboard.accept')}
+                            </Button>
+                          </>
+                        )}
+                        {order.status === "CONFIRMED" && (
+                          <Button
+                            onClick={() => handleStatusUpdate(order.id, "PREPARING")}
+                          >
+                            {t('business.dashboard.startPreparing')}
+                          </Button>
+                        )}
+                        {order.status === "PREPARING" && (
+                          <Button
+                            onClick={() => handleStatusUpdate(order.id, "READY")}
+                          >
+                            {t('business.dashboard.markReady')}
+                          </Button>
+                        )}
+                        {order.status === "READY" && (
+                          <Button
+                            onClick={() => handleStatusUpdate(order.id, "COMPLETED")}
+                          >
+                            {t('business.dashboard.complete')}
+                          </Button>
+                        )}
+                      </div>
+                    </Card>
+                  ))}
                 </div>
               ) : (
                 <div className="text-center py-8 text-muted-foreground">
                   <p>{t('business.dashboard.noOrders')}</p>
-                  <Button variant="outline" className="mt-4">
+                  <Button 
+                    variant="outline" 
+                    className="mt-4"
+                    onClick={() => refetchOrders()}
+                  >
                     {t('business.dashboard.refreshData')}
                   </Button>
                 </div>
@@ -147,8 +202,8 @@ export const BusinessDashboard: React.FC = () => {
                 {t('business.dashboard.analyticsDescription')}
               </CardDescription>
             </CardHeader>
-            <CardContent className="h-[300px] flex items-center justify-center">
-              <p className="text-muted-foreground">{t('business.dashboard.comingSoon')}</p>
+            <CardContent>
+              {/* Analytics content will be implemented separately */}
             </CardContent>
           </Card>
         </TabsContent>
@@ -162,34 +217,13 @@ export const BusinessDashboard: React.FC = () => {
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <div className="space-y-4">
-                <div>
-                  <h3 className="font-medium mb-2">{t('business.dashboard.businessContact')}</h3>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div className="space-y-2">
-                      <p className="text-sm font-medium text-muted-foreground">
-                        {t('business.dashboard.email')}
-                      </p>
-                      <p>{currentUser?.email || '-'}</p>
-                    </div>
-                    <div className="space-y-2">
-                      <p className="text-sm font-medium text-muted-foreground">
-                        {t('business.dashboard.phone')}
-                      </p>
-                      <p>-</p>
-                    </div>
-                  </div>
-                </div>
-                <Button variant="outline">
-                  {t('business.dashboard.editProfile')}
-                </Button>
-              </div>
+              {/* Profile content will be implemented separately */}
             </CardContent>
           </Card>
         </TabsContent>
       </Tabs>
     </div>
   );
-}
+};
 
 export default BusinessDashboard;
