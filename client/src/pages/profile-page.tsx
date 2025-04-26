@@ -1,17 +1,19 @@
+
 import { useAuth } from "@/hooks/use-auth";
 import { useLanguage } from "@/hooks/use-language";
 import { useTheme } from "@/hooks/use-theme";
 import { AppHeader } from "@/components/app-header";
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Settings, LogOut, Heart, Calendar, Clock, Info, Bell, Globe, Moon, Sun } from "lucide-react";
 import { useLocation } from "wouter";
+import { cn } from "@/lib/utils";
 
 export default function ProfilePage() {
   const { user, logoutMutation } = useAuth();
   const { t } = useLanguage();
-  const { theme } = useTheme();
+  const { theme, toggleTheme } = useTheme();
   const [, navigate] = useLocation();
   
   const handleLogout = () => {
@@ -19,7 +21,6 @@ export default function ProfilePage() {
     navigate("/");
   };
   
-  // Create avatar fallback from user's name or username
   const getAvatarText = () => {
     if (user?.fullName) {
       return user.fullName.split(' ').map(n => n[0]).join('').toUpperCase();
@@ -28,115 +29,104 @@ export default function ProfilePage() {
   };
   
   return (
-    <div className="min-h-screen bg-background transition-colors duration-300 pb-20">
-      <AppHeader title={t('navigation.profile')} showSearch={false} showBackButton={true} />
+    <div className={cn(
+      "min-h-screen transition-colors duration-300",
+      theme === 'dark' ? "bg-black text-white" : "bg-background text-foreground"
+    )}>
+      <AppHeader 
+        title={t('navigation.profile')} 
+        showSearch={false} 
+        showBackButton={true}
+      />
       
       <div className="container mx-auto px-4 pb-20">
         <div className="mt-6 text-center">
-          <Avatar className="h-24 w-24 mx-auto mb-4">
+          <Avatar className="h-24 w-24 mx-auto mb-4 ring-2 ring-primary">
             <AvatarFallback className="bg-primary text-white text-2xl">
               {getAvatarText()}
             </AvatarFallback>
           </Avatar>
           <h2 className="text-xl font-bold">{user?.fullName || user?.username}</h2>
-          <p className="text-muted-foreground">{user?.email}</p>
+          <p className={cn("text-sm", theme === 'dark' ? "text-gray-400" : "text-muted-foreground")}>
+            {user?.email}
+          </p>
         </div>
         
         <div className="mt-8 space-y-4">
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-lg">{t('profile.accountSettings')}</CardTitle>
-            </CardHeader>
-            <CardContent className="pb-2">
+          <Card className={cn(
+            "overflow-hidden",
+            theme === 'dark' ? "bg-gray-900 border-gray-800" : "bg-card"
+          )}>
+            <div className="p-4">
+              <h3 className="text-lg font-semibold mb-4">{t('profile.accountSettings')}</h3>
               <div className="space-y-4">
-                <div className="flex items-center justify-between cursor-pointer" onClick={() => navigate("/favorites")}>
+                <Button
+                  variant="ghost"
+                  className="w-full justify-between text-left h-12"
+                  onClick={() => navigate("/favorites")}
+                >
                   <div className="flex items-center">
-                    <Heart className="h-5 w-5 mr-3 text-muted-foreground" />
+                    <Heart className="h-5 w-5 mr-3 text-primary" />
                     <span>{t('navigation.favorites')}</span>
                   </div>
-                  <span className="text-muted-foreground">→</span>
-                </div>
-                
-                <div className="flex items-center justify-between cursor-pointer">
-                  <div className="flex items-center">
-                    <Clock className="h-5 w-5 mr-3 text-muted-foreground" />
-                    <span>{t('profile.personalInfo')}</span>
-                  </div>
-                  <span className="text-muted-foreground">→</span>
-                </div>
-                
-                <div className="flex items-center justify-between cursor-pointer">
-                  <div className="flex items-center">
-                    <Calendar className="h-5 w-5 mr-3 text-muted-foreground" />
-                    <span>{t('events.upcoming')}</span>
-                  </div>
-                  <span className="text-muted-foreground">→</span>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-          
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-lg">{t('navigation.settings')}</CardTitle>
-            </CardHeader>
-            <CardContent className="pb-2">
-              <div className="space-y-4">
-                <div className="flex items-center justify-between cursor-pointer" onClick={() => navigate("/notification-settings")}>
-                  <div className="flex items-center">
-                    <Bell className="h-5 w-5 mr-3 text-muted-foreground" />
-                    <span>{t('profile.notifications')}</span>
-                  </div>
-                  <span className="text-muted-foreground">→</span>
-                </div>
+                  <span className="text-primary">→</span>
+                </Button>
 
-                <div className="flex items-center justify-between cursor-pointer" onClick={() => navigate("/language-settings")}>
-                  <div className="flex items-center">
-                    <Globe className="h-5 w-5 mr-3 text-muted-foreground" />
-                    <span>{t('profile.language')}</span>
-                  </div>
-                  <span className="text-muted-foreground">→</span>
-                </div>
-                
-                <div className="flex items-center justify-between cursor-pointer" onClick={() => navigate("/theme-settings")}>
+                <Button
+                  variant="ghost"
+                  className="w-full justify-between text-left h-12"
+                  onClick={() => navigate("/theme-settings")}
+                >
                   <div className="flex items-center">
                     {theme === 'dark' ? (
                       <Moon className="h-5 w-5 mr-3 text-orange-500" />
                     ) : (
-                      <Sun className="h-5 w-5 mr-3 text-muted-foreground" />
+                      <Sun className="h-5 w-5 mr-3 text-primary" />
                     )}
                     <span>Lights-Off</span>
-                    {theme === 'dark' && <span className="ml-2 text-xs bg-orange-500 text-white px-1.5 py-0.5 rounded-full">ON</span>}
+                    {theme === 'dark' && (
+                      <span className="ml-2 text-xs bg-orange-500 text-white px-1.5 py-0.5 rounded-full">
+                        ON
+                      </span>
+                    )}
                   </div>
-                  <span className="text-muted-foreground">→</span>
-                </div>
-                
-                <div className="flex items-center justify-between cursor-pointer">
+                  <span className="text-primary">→</span>
+                </Button>
+
+                <Button
+                  variant="ghost"
+                  className="w-full justify-between text-left h-12"
+                  onClick={() => navigate("/language-settings")}
+                >
                   <div className="flex items-center">
-                    <Settings className="h-5 w-5 mr-3 text-muted-foreground" />
-                    <span>{t('profile.preferences')}</span>
+                    <Globe className="h-5 w-5 mr-3 text-primary" />
+                    <span>{t('profile.language')}</span>
                   </div>
-                  <span className="text-muted-foreground">→</span>
-                </div>
-                
-                <div className="flex items-center justify-between cursor-pointer">
+                  <span className="text-primary">→</span>
+                </Button>
+
+                <Button
+                  variant="ghost"
+                  className="w-full justify-between text-left h-12"
+                  onClick={() => navigate("/notification-settings")}
+                >
                   <div className="flex items-center">
-                    <Info className="h-5 w-5 mr-3 text-muted-foreground" />
-                    <span>{t('profile.help')}</span>
+                    <Bell className="h-5 w-5 mr-3 text-primary" />
+                    <span>{t('profile.notifications')}</span>
                   </div>
-                  <span className="text-muted-foreground">→</span>
-                </div>
+                  <span className="text-primary">→</span>
+                </Button>
               </div>
-            </CardContent>
+            </div>
           </Card>
-          
+
           <Button 
             variant="destructive" 
-            className="w-full mt-6" 
+            className="w-full h-12" 
             onClick={handleLogout}
             disabled={logoutMutation.isPending}
           >
-            <LogOut className="h-4 w-4 mr-2" />
+            <LogOut className="h-5 w-5 mr-2" />
             {logoutMutation.isPending ? t('common.loading') : t('auth.logout')}
           </Button>
         </div>
