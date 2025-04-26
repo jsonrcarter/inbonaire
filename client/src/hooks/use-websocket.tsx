@@ -51,7 +51,9 @@ export const WebSocketProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
       // Create the WebSocket URL using the current host and protocol
       const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-      const wsUrl = `${protocol}//${window.location.host}/ws`;
+      // Ensure we're connecting to the correct port (5000) where our server is running
+      const host = window.location.host.includes(':') ? window.location.host : `${window.location.hostname}:5000`;
+      const wsUrl = `${protocol}//${host}/ws`;
       
       console.log(`Attempting WebSocket connection (${connectionAttempts + 1}/${maxReconnectAttempts}):`, wsUrl);
       

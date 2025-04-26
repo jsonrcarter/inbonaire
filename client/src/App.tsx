@@ -6,6 +6,8 @@ import { Toaster } from "@/components/ui/toaster";
 import { AuthProvider } from "@/hooks/use-auth";
 import { LanguageProvider } from "@/hooks/use-language";
 import { ThemeProvider } from "@/hooks/use-theme";
+// Temporarily disabled for troubleshooting
+// import { WebSocketProvider } from "@/hooks/use-websocket";
 import { FirebaseAuthProvider } from "@/hooks/use-firebase-auth";
 import { ProtectedRoute } from "@/lib/protected-route";
 import { BusinessRoute } from "@/lib/business-route";
@@ -93,7 +95,7 @@ const AppProviders: React.FC<{ children: React.ReactNode }> = ({ children }) => 
             Regular app auth is managed by AuthProvider
             Business-specific auth is managed by FirebaseAuthProvider
             
-            WebSocketProvider is disabled while troubleshooting blank screen issue
+            WebSocketProvider is temporarily disabled for troubleshooting
           */}
           <AuthProvider>
             <FirebaseAuthProvider>
