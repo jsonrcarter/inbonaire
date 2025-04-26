@@ -230,8 +230,58 @@ export function requireManager(req: Request, res: Response, next: NextFunction) 
 }
 
 /**
- * Initialize default permissions in the database
+ * Middleware to check if a user has one of the specified roles
+ * This is more flexible than the individual role middlewares
  */
+export function rbacMiddleware(allowedRoles: UserRole[]) {
+  return async (req: Request, res: Response, next: NextFunction) => {
+    if (!req.session.userId) {
+      return res.status(401).json({ error: 'Authentication required' });
+    }
+
+    try {
+      const user = await storage.getUser(req.session.userId);
+      
+      if (!user) {
+        return res.status(401).json({ error: 'User not found' });
+      }
+      
+      // Check if user role is in the allowed roles
+      if (user.role && allowedRoles.includes(user.role as UserRole)) {
+        return next();
+      }
+
+      // Check inherited roles through hierarchy
+      if (user.role) {
+        const userRole = user.role as UserRole;
+        for (const allowedRole of allowedRoles) {
+          if (roleHierarchy[userRole]?.includes(allowedRole)) {
+            return next();
+          }
+        }
+      }
+      
+      logger.warn(`RBAC access denied: User ${req.session.userId} with role ${user.role} attempted to access a resource restricted to ${allowedRoles.join(', ')}`);
+      return res.status(403).json({ error: 'Permission denied' });
+    } catch (error) {
+      logger.error('RBAC check failed:', error);
+      return res.status(500).json({ error: 'Internal server error' });
+    }
+  };
+}
+
+/**
+ * Authentication middleware for all protected routes
+ * This simply ensures the user is logged in before proceeding
+ */
+export function authMiddleware(req: Request, res: Response, next: NextFunction) {
+  if (!req.session.userId) {
+    return res.status(401).json({ error: 'Authentication required' });
+  }
+  
+  next();
+}
+
 export async function initializePermissions() {
   logger.info('Initializing RBAC permissions');
   

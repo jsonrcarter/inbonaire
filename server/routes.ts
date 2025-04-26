@@ -5,7 +5,7 @@ import { setupAuth } from "./auth";
 import { format, addDays, subDays, addHours } from "date-fns";
 import { BusinessCategory, InsertReview } from "@shared/schema";
 import { getVapidPublicKey, sendNewDealNotification, sendNewEventNotification } from "./push-notifications";
-import { initializePermissions } from "./rbac";
+import { initializePermissions, authMiddleware, rbacMiddleware } from "./rbac";
 import { initializeFirebase, verifyFirebaseToken } from "./firebase";
 import { logger, logSystemHealth, logSecurityEvent } from "./logger";
 import { WebSocketServer } from 'ws';
@@ -1153,6 +1153,227 @@ export async function registerRoutes(app: Express): Promise<Server> {
         error: 'Failed to create subscription',
         message: error.message 
       });
+    }
+  });
+
+  // Superadmin Analytics API Routes
+  app.get('/api/superadmin/analytics/platform', authMiddleware, rbacMiddleware(['SUPERADMIN']), async (req, res) => {
+    try {
+      const { startDate, endDate } = req.query;
+      
+      if (!startDate || !endDate) {
+        // If no date range specified, return latest analytics
+        const latestAnalytics = await storage.getLatestPlatformAnalytics();
+        return res.json(latestAnalytics || { message: 'No analytics data available' });
+      }
+      
+      const start = new Date(startDate as string);
+      const end = new Date(endDate as string);
+      
+      if (isNaN(start.getTime()) || isNaN(end.getTime())) {
+        return res.status(400).json({ error: 'Invalid date format' });
+      }
+      
+      const analytics = await storage.getPlatformAnalytics(start, end);
+      res.json(analytics);
+    } catch (error) {
+      logger.error('Error fetching platform analytics:', error);
+      res.status(500).json({ error: 'Failed to fetch platform analytics' });
+    }
+  });
+  
+  app.get('/api/superadmin/analytics/bestsellers', authMiddleware, rbacMiddleware(['SUPERADMIN']), async (req, res) => {
+    try {
+      const { startDate, endDate } = req.query;
+      
+      if (!startDate || !endDate) {
+        return res.status(400).json({ error: 'Start and end dates are required' });
+      }
+      
+      const start = new Date(startDate as string);
+      const end = new Date(endDate as string);
+      
+      if (isNaN(start.getTime()) || isNaN(end.getTime())) {
+        return res.status(400).json({ error: 'Invalid date format' });
+      }
+      
+      const report = await storage.getBestsellersReport(start, end);
+      res.json(report);
+    } catch (error) {
+      logger.error('Error generating bestsellers report:', error);
+      res.status(500).json({ error: 'Failed to generate bestsellers report' });
+    }
+  });
+  
+  app.get('/api/superadmin/analytics/trending', authMiddleware, rbacMiddleware(['SUPERADMIN']), async (req, res) => {
+    try {
+      const { limit } = req.query;
+      const itemLimit = limit ? parseInt(limit as string) : 20;
+      
+      if (isNaN(itemLimit) || itemLimit < 1) {
+        return res.status(400).json({ error: 'Invalid limit parameter' });
+      }
+      
+      const report = await storage.getTrendingProductsReport(itemLimit);
+      res.json(report);
+    } catch (error) {
+      logger.error('Error generating trending products report:', error);
+      res.status(500).json({ error: 'Failed to generate trending products report' });
+    }
+  });
+  
+  app.get('/api/superadmin/analytics/merchant-performance', authMiddleware, rbacMiddleware(['SUPERADMIN']), async (req, res) => {
+    try {
+      const { startDate, endDate, limit } = req.query;
+      
+      if (!startDate || !endDate) {
+        return res.status(400).json({ error: 'Start and end dates are required' });
+      }
+      
+      const start = new Date(startDate as string);
+      const end = new Date(endDate as string);
+      const merchantLimit = limit ? parseInt(limit as string) : 20;
+      
+      if (isNaN(start.getTime()) || isNaN(end.getTime())) {
+        return res.status(400).json({ error: 'Invalid date format' });
+      }
+      
+      if (isNaN(merchantLimit) || merchantLimit < 1) {
+        return res.status(400).json({ error: 'Invalid limit parameter' });
+      }
+      
+      const report = await storage.getMerchantPerformanceReport(start, end, merchantLimit);
+      res.json(report);
+    } catch (error) {
+      logger.error('Error generating merchant performance report:', error);
+      res.status(500).json({ error: 'Failed to generate merchant performance report' });
+    }
+  });
+  
+  app.get('/api/superadmin/analytics/payment', authMiddleware, rbacMiddleware(['SUPERADMIN']), async (req, res) => {
+    try {
+      const { startDate, endDate } = req.query;
+      
+      if (!startDate || !endDate) {
+        // If no date range specified, return latest analytics
+        const latestAnalytics = await storage.getLatestPaymentAnalytics();
+        return res.json(latestAnalytics || { message: 'No payment analytics data available' });
+      }
+      
+      const start = new Date(startDate as string);
+      const end = new Date(endDate as string);
+      
+      if (isNaN(start.getTime()) || isNaN(end.getTime())) {
+        return res.status(400).json({ error: 'Invalid date format' });
+      }
+      
+      const analytics = await storage.getPaymentAnalytics(start, end);
+      res.json(analytics);
+    } catch (error) {
+      logger.error('Error fetching payment analytics:', error);
+      res.status(500).json({ error: 'Failed to fetch payment analytics' });
+    }
+  });
+  
+  app.get('/api/superadmin/analytics/payment-methods', authMiddleware, rbacMiddleware(['SUPERADMIN']), async (req, res) => {
+    try {
+      const report = await storage.getPaymentMethodBreakdown();
+      res.json(report);
+    } catch (error) {
+      logger.error('Error generating payment method breakdown:', error);
+      res.status(500).json({ error: 'Failed to generate payment method breakdown' });
+    }
+  });
+  
+  app.get('/api/superadmin/analytics/subscription-revenue', authMiddleware, rbacMiddleware(['SUPERADMIN']), async (req, res) => {
+    try {
+      const { year } = req.query;
+      
+      if (!year) {
+        return res.status(400).json({ error: 'Year parameter is required' });
+      }
+      
+      const yearValue = parseInt(year as string);
+      
+      if (isNaN(yearValue)) {
+        return res.status(400).json({ error: 'Invalid year format' });
+      }
+      
+      const report = await storage.getSubscriptionRevenue(yearValue);
+      res.json(report);
+    } catch (error) {
+      logger.error('Error generating subscription revenue report:', error);
+      res.status(500).json({ error: 'Failed to generate subscription revenue report' });
+    }
+  });
+  
+  app.get('/api/superadmin/analytics/transactions', authMiddleware, rbacMiddleware(['SUPERADMIN']), async (req, res) => {
+    try {
+      const { startDate, endDate } = req.query;
+      
+      if (!startDate || !endDate) {
+        return res.status(400).json({ error: 'Start and end dates are required' });
+      }
+      
+      const start = new Date(startDate as string);
+      const end = new Date(endDate as string);
+      
+      if (isNaN(start.getTime()) || isNaN(end.getTime())) {
+        return res.status(400).json({ error: 'Invalid date format' });
+      }
+      
+      const report = await storage.getTransactionReport(start, end);
+      res.json(report);
+    } catch (error) {
+      logger.error('Error generating transaction report:', error);
+      res.status(500).json({ error: 'Failed to generate transaction report' });
+    }
+  });
+  
+  app.get('/api/superadmin/analytics/disputes', authMiddleware, rbacMiddleware(['SUPERADMIN']), async (req, res) => {
+    try {
+      const { startDate, endDate } = req.query;
+      
+      if (!startDate || !endDate) {
+        return res.status(400).json({ error: 'Start and end dates are required' });
+      }
+      
+      const start = new Date(startDate as string);
+      const end = new Date(endDate as string);
+      
+      if (isNaN(start.getTime()) || isNaN(end.getTime())) {
+        return res.status(400).json({ error: 'Invalid date format' });
+      }
+      
+      const report = await storage.getDisputeReport(start, end);
+      res.json(report);
+    } catch (error) {
+      logger.error('Error generating dispute report:', error);
+      res.status(500).json({ error: 'Failed to generate dispute report' });
+    }
+  });
+
+  // POST endpoint to create platform analytics entry
+  app.post('/api/superadmin/analytics/platform', authMiddleware, rbacMiddleware(['SUPERADMIN']), async (req, res) => {
+    try {
+      const analytics = req.body;
+      const createdAnalytics = await storage.createPlatformAnalytics(analytics);
+      res.status(201).json(createdAnalytics);
+    } catch (error) {
+      logger.error('Error creating platform analytics:', error);
+      res.status(500).json({ error: 'Failed to create platform analytics' });
+    }
+  });
+  
+  // POST endpoint to create payment analytics entry
+  app.post('/api/superadmin/analytics/payment', authMiddleware, rbacMiddleware(['SUPERADMIN']), async (req, res) => {
+    try {
+      const analytics = req.body;
+      const createdAnalytics = await storage.createPaymentAnalytics(analytics);
+      res.status(201).json(createdAnalytics);
+    } catch (error) {
+      logger.error('Error creating payment analytics:', error);
+      res.status(500).json({ error: 'Failed to create payment analytics' });
     }
   });
 

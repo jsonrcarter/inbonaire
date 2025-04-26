@@ -37,7 +37,10 @@ import {
   permissions, Permission, InsertPermission,
   adminBiometrics, AdminBiometric, InsertAdminBiometric,
   systemHealth, SystemHealth, InsertSystemHealth,
-  financialSummaries, FinancialSummary, InsertFinancialSummary
+  financialSummaries, FinancialSummary, InsertFinancialSummary,
+  // Superadmin analytics and financial tracking
+  platformAnalytics, PlatformAnalytic, InsertPlatformAnalytic,
+  paymentAnalytics, PaymentAnalytic, InsertPaymentAnalytic
 } from "@shared/schema";
 import session from "express-session";
 import createMemoryStore from "memorystore";
@@ -244,6 +247,25 @@ export interface IStorage {
   updateFinancialSummary(id: number, data: Partial<InsertFinancialSummary>): Promise<FinancialSummary>;
   getAnnualFinancialSummary(year: number): Promise<any>;
   
+  // Superadmin Analytics methods
+  getPlatformAnalytics(startDate: Date, endDate: Date): Promise<PlatformAnalytic[]>;
+  getLatestPlatformAnalytics(): Promise<PlatformAnalytic | undefined>;
+  createPlatformAnalytics(analytics: InsertPlatformAnalytic): Promise<PlatformAnalytic>;
+  updatePlatformAnalytics(id: number, data: Partial<InsertPlatformAnalytic>): Promise<PlatformAnalytic>;
+  getBestsellersReport(startDate: Date, endDate: Date): Promise<any>;
+  getTrendingProductsReport(limit?: number): Promise<any>;
+  getMerchantPerformanceReport(startDate: Date, endDate: Date, limit?: number): Promise<any>;
+  
+  // Superadmin Payment Analytics methods
+  getPaymentAnalytics(startDate: Date, endDate: Date): Promise<PaymentAnalytic[]>;
+  getLatestPaymentAnalytics(): Promise<PaymentAnalytic | undefined>;
+  createPaymentAnalytics(analytics: InsertPaymentAnalytic): Promise<PaymentAnalytic>;
+  updatePaymentAnalytics(id: number, data: Partial<InsertPaymentAnalytic>): Promise<PaymentAnalytic>;
+  getPaymentMethodBreakdown(): Promise<any>;
+  getSubscriptionRevenue(year: number): Promise<any>;
+  getTransactionReport(startDate: Date, endDate: Date): Promise<any>;
+  getDisputeReport(startDate: Date, endDate: Date): Promise<any>;
+  
   // Business Media Gallery methods
   getBusinessMedia(id: number): Promise<BusinessMedia | undefined>;
   getBusinessMediaByBusiness(businessId: number): Promise<BusinessMedia[]>;
@@ -337,6 +359,9 @@ export class MemStorage implements IStorage {
   private adminBiometrics: Map<number, AdminBiometric>;
   private systemHealth: Map<number, SystemHealth>;
   private financialSummaries: Map<number, FinancialSummary>;
+  // Superadmin analytics and financial tracking
+  private platformAnalytics: Map<number, PlatformAnalytic>;
+  private paymentAnalytics: Map<number, PaymentAnalytic>;
   sessionStore: any; // MemoryStore instance
 
   private userCurrentId: number;
@@ -377,6 +402,9 @@ export class MemStorage implements IStorage {
   private adminBiometricCurrentId: number;
   private systemHealthCurrentId: number;
   private financialSummaryCurrentId: number;
+  // Superadmin analytics and financial tracking IDs
+  private platformAnalyticCurrentId: number;
+  private paymentAnalyticCurrentId: number;
 
   constructor() {
     this.sessionStore = new MemoryStore({
@@ -425,6 +453,9 @@ export class MemStorage implements IStorage {
     this.adminBiometrics = new Map();
     this.systemHealth = new Map();
     this.financialSummaries = new Map();
+    // Superadmin analytics and financial tracking maps
+    this.platformAnalytics = new Map();
+    this.paymentAnalytics = new Map();
     
     this.userCurrentId = 1;
     this.businessCurrentId = 1;
@@ -468,6 +499,9 @@ export class MemStorage implements IStorage {
     this.adminBiometricCurrentId = 1;
     this.systemHealthCurrentId = 1;
     this.financialSummaryCurrentId = 1;
+    // Superadmin analytics and financial tracking IDs
+    this.platformAnalyticCurrentId = 1;
+    this.paymentAnalyticCurrentId = 1;
 
     // Sample initialization with default data will happen in routes.ts
   }
@@ -2784,6 +2818,556 @@ export class MemStorage implements IStorage {
     
     // Sort by total interactions (descending)
     return analytics.sort((a, b) => b.totalInteractions - a.totalInteractions);
+  }
+  
+  // Superadmin Analytics Methods
+  async getPlatformAnalytics(startDate: Date, endDate: Date): Promise<PlatformAnalytic[]> {
+    return Array.from(this.platformAnalytics.values())
+      .filter(analytic => 
+        analytic.date >= startDate && 
+        analytic.date <= endDate
+      )
+      .sort((a, b) => a.date.getTime() - b.date.getTime());
+  }
+  
+  async getLatestPlatformAnalytics(): Promise<PlatformAnalytic | undefined> {
+    const analytics = Array.from(this.platformAnalytics.values());
+    if (analytics.length === 0) return undefined;
+    
+    return analytics.sort((a, b) => b.date.getTime() - a.date.getTime())[0];
+  }
+  
+  async createPlatformAnalytics(analytics: InsertPlatformAnalytic): Promise<PlatformAnalytic> {
+    const id = this.platformAnalyticCurrentId++;
+    const now = new Date();
+    
+    const newAnalytic: PlatformAnalytic = {
+      id,
+      ...analytics,
+      createdAt: now,
+      updatedAt: now
+    };
+    
+    this.platformAnalytics.set(id, newAnalytic);
+    return newAnalytic;
+  }
+  
+  async updatePlatformAnalytics(id: number, data: Partial<InsertPlatformAnalytic>): Promise<PlatformAnalytic> {
+    const analytic = this.platformAnalytics.get(id);
+    if (!analytic) throw new Error(`Platform analytic not found: ${id}`);
+    
+    const updatedAnalytic: PlatformAnalytic = {
+      ...analytic,
+      ...data,
+      updatedAt: new Date()
+    };
+    
+    this.platformAnalytics.set(id, updatedAnalytic);
+    return updatedAnalytic;
+  }
+  
+  async getBestsellersReport(startDate: Date, endDate: Date): Promise<any> {
+    // Collect order items during the date range to determine bestsellers
+    const orders = Array.from(this.orders.values())
+      .filter(order => 
+        order.createdAt >= startDate && 
+        order.createdAt <= endDate &&
+        order.status === 'COMPLETED'
+      );
+    
+    // Track bestsellers
+    const productCounts = new Map<number, { count: number, revenue: number, name: string, businessId: number }>();
+    
+    // Process all orders
+    for (const order of orders) {
+      if (order.items) {
+        for (const item of order.items) {
+          const menuItem = await this.getMenuItem(item.menuItemId);
+          if (menuItem) {
+            // Count total sales per product
+            const current = productCounts.get(item.menuItemId) || { 
+              count: 0, 
+              revenue: 0, 
+              name: menuItem.name,
+              businessId: menuItem.businessId
+            };
+            
+            current.count += item.quantity;
+            current.revenue += item.price * item.quantity;
+            productCounts.set(item.menuItemId, current);
+          }
+        }
+      }
+    }
+    
+    // Convert to array and sort by count (highest first)
+    const bestsellers = Array.from(productCounts.entries())
+      .map(([id, data]) => ({
+        id,
+        name: data.name,
+        businessId: data.businessId,
+        totalSold: data.count,
+        totalRevenue: data.revenue
+      }))
+      .sort((a, b) => b.totalSold - a.totalSold);
+    
+    return {
+      startDate,
+      endDate,
+      bestsellers,
+      totalOrders: orders.length
+    };
+  }
+  
+  async getTrendingProductsReport(limit: number = 20): Promise<any> {
+    // Calculate trending products based on recent order growth
+    const now = new Date();
+    const oneWeekAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+    const twoWeeksAgo = new Date(now.getTime() - 14 * 24 * 60 * 60 * 1000);
+    
+    // Get orders from last week
+    const lastWeekOrders = Array.from(this.orders.values())
+      .filter(order => 
+        order.createdAt >= oneWeekAgo && 
+        order.createdAt <= now &&
+        order.status === 'COMPLETED'
+      );
+    
+    // Get orders from the week before
+    const previousWeekOrders = Array.from(this.orders.values())
+      .filter(order => 
+        order.createdAt >= twoWeeksAgo && 
+        order.createdAt < oneWeekAgo &&
+        order.status === 'COMPLETED'
+      );
+    
+    // Count product sales for both periods
+    const lastWeekCounts = new Map<number, number>();
+    const previousWeekCounts = new Map<number, number>();
+    const productInfo = new Map<number, { name: string, businessId: number }>();
+    
+    // Process last week orders
+    for (const order of lastWeekOrders) {
+      if (order.items) {
+        for (const item of order.items) {
+          const menuItem = await this.getMenuItem(item.menuItemId);
+          if (menuItem) {
+            lastWeekCounts.set(
+              item.menuItemId, 
+              (lastWeekCounts.get(item.menuItemId) || 0) + item.quantity
+            );
+            
+            if (!productInfo.has(item.menuItemId)) {
+              productInfo.set(item.menuItemId, {
+                name: menuItem.name,
+                businessId: menuItem.businessId
+              });
+            }
+          }
+        }
+      }
+    }
+    
+    // Process previous week orders
+    for (const order of previousWeekOrders) {
+      if (order.items) {
+        for (const item of order.items) {
+          const menuItem = await this.getMenuItem(item.menuItemId);
+          if (menuItem) {
+            previousWeekCounts.set(
+              item.menuItemId, 
+              (previousWeekCounts.get(item.menuItemId) || 0) + item.quantity
+            );
+            
+            if (!productInfo.has(item.menuItemId)) {
+              productInfo.set(item.menuItemId, {
+                name: menuItem.name,
+                businessId: menuItem.businessId
+              });
+            }
+          }
+        }
+      }
+    }
+    
+    // Calculate trending score (growth rate)
+    const trendingProducts = Array.from(lastWeekCounts.entries())
+      .map(([id, lastWeekCount]) => {
+        const previousWeekCount = previousWeekCounts.get(id) || 0;
+        const growthRate = previousWeekCount > 0 
+          ? (lastWeekCount - previousWeekCount) / previousWeekCount 
+          : lastWeekCount > 0 ? 1 : 0; // New products get 100% growth rate
+        
+        const info = productInfo.get(id) || { name: 'Unknown', businessId: 0 };
+        
+        return {
+          id,
+          name: info.name,
+          businessId: info.businessId,
+          lastWeekSales: lastWeekCount,
+          previousWeekSales: previousWeekCount,
+          growthRate: growthRate,
+          growthPercentage: Math.round(growthRate * 100)
+        };
+      })
+      .sort((a, b) => b.growthRate - a.growthRate)
+      .slice(0, limit);
+    
+    return {
+      period: {
+        current: { start: oneWeekAgo, end: now },
+        previous: { start: twoWeeksAgo, end: oneWeekAgo }
+      },
+      trendingProducts
+    };
+  }
+  
+  async getMerchantPerformanceReport(startDate: Date, endDate: Date, limit: number = 20): Promise<any> {
+    // Get all businesses
+    const businesses = Array.from(this.businesses.values());
+    
+    // Get completed orders in date range
+    const orders = Array.from(this.orders.values())
+      .filter(order => 
+        order.createdAt >= startDate && 
+        order.createdAt <= endDate &&
+        order.status === 'COMPLETED'
+      );
+    
+    // Get payments in date range
+    const payments = Array.from(this.payments.values())
+      .filter(payment => 
+        payment.createdAt >= startDate && 
+        payment.createdAt <= endDate &&
+        payment.status === 'COMPLETED'
+      );
+    
+    // Calculate performance metrics for each business
+    const merchantPerformance = businesses.map(business => {
+      // Get orders for this business
+      const businessOrders = orders.filter(order => order.businessId === business.id);
+      
+      // Get payments for this business
+      const businessPayments = payments.filter(payment => 
+        // Find orders with this business ID
+        businessOrders.find(order => order.id === payment.orderId) !== undefined
+      );
+      
+      // Calculate performance metrics
+      const totalOrders = businessOrders.length;
+      const totalRevenue = businessPayments.reduce((sum, payment) => sum + parseFloat(payment.amount as string), 0);
+      const platformFees = businessPayments.reduce((sum, payment) => sum + parseFloat(payment.fee as string), 0);
+      const merchantEarnings = totalRevenue - platformFees;
+      
+      // Get reviews for this business in this period
+      const businessReviews = Array.from(this.reviews.values())
+        .filter(review => 
+          review.businessId === business.id &&
+          review.createdAt >= startDate &&
+          review.createdAt <= endDate
+        );
+      
+      const reviewCount = businessReviews.length;
+      const avgRating = reviewCount > 0 
+        ? businessReviews.reduce((sum, review) => sum + review.rating, 0) / reviewCount 
+        : 0;
+      
+      return {
+        id: business.id,
+        name: business.name,
+        type: business.businessType,
+        totalOrders,
+        totalRevenue,
+        platformFees,
+        merchantEarnings,
+        avgOrderValue: totalOrders > 0 ? totalRevenue / totalOrders : 0,
+        reviewCount,
+        avgRating
+      };
+    })
+    .filter(merchant => merchant.totalOrders > 0) // Only include merchants with orders
+    .sort((a, b) => b.totalRevenue - a.totalRevenue)
+    .slice(0, limit);
+    
+    return {
+      period: { start: startDate, end: endDate },
+      merchantPerformance,
+      totalMerchants: merchantPerformance.length,
+      totalRevenue: merchantPerformance.reduce((sum, merchant) => sum + merchant.totalRevenue, 0),
+      totalPlatformFees: merchantPerformance.reduce((sum, merchant) => sum + merchant.platformFees, 0)
+    };
+  }
+  
+  // Superadmin Payment Analytics Methods
+  async getPaymentAnalytics(startDate: Date, endDate: Date): Promise<PaymentAnalytic[]> {
+    return Array.from(this.paymentAnalytics.values())
+      .filter(analytic => 
+        analytic.date >= startDate && 
+        analytic.date <= endDate
+      )
+      .sort((a, b) => a.date.getTime() - b.date.getTime());
+  }
+  
+  async getLatestPaymentAnalytics(): Promise<PaymentAnalytic | undefined> {
+    const analytics = Array.from(this.paymentAnalytics.values());
+    if (analytics.length === 0) return undefined;
+    
+    return analytics.sort((a, b) => b.date.getTime() - a.date.getTime())[0];
+  }
+  
+  async createPaymentAnalytics(analytics: InsertPaymentAnalytic): Promise<PaymentAnalytic> {
+    const id = this.paymentAnalyticCurrentId++;
+    const now = new Date();
+    
+    const newAnalytic: PaymentAnalytic = {
+      id,
+      ...analytics,
+      createdAt: now,
+      updatedAt: now
+    };
+    
+    this.paymentAnalytics.set(id, newAnalytic);
+    return newAnalytic;
+  }
+  
+  async updatePaymentAnalytics(id: number, data: Partial<InsertPaymentAnalytic>): Promise<PaymentAnalytic> {
+    const analytic = this.paymentAnalytics.get(id);
+    if (!analytic) throw new Error(`Payment analytic not found: ${id}`);
+    
+    const updatedAnalytic: PaymentAnalytic = {
+      ...analytic,
+      ...data,
+      updatedAt: new Date()
+    };
+    
+    this.paymentAnalytics.set(id, updatedAnalytic);
+    return updatedAnalytic;
+  }
+  
+  async getPaymentMethodBreakdown(): Promise<any> {
+    // Get all payments
+    const payments = Array.from(this.payments.values())
+      .filter(payment => payment.status === 'COMPLETED');
+    
+    // Calculate payment method breakdown
+    const methodCounts = {
+      creditCard: 0,
+      debitCard: 0,
+      wallet: 0,
+      mobilePayment: 0,
+      bankTransfer: 0,
+      other: 0
+    };
+    
+    const methodAmounts = {
+      creditCard: 0,
+      debitCard: 0,
+      wallet: 0,
+      mobilePayment: 0,
+      bankTransfer: 0,
+      other: 0
+    };
+    
+    for (const payment of payments) {
+      const amount = parseFloat(payment.amount as string);
+      
+      switch (payment.paymentMethod) {
+        case 'CREDIT_CARD':
+          methodCounts.creditCard++;
+          methodAmounts.creditCard += amount;
+          break;
+        case 'DEBIT_CARD':
+          methodCounts.debitCard++;
+          methodAmounts.debitCard += amount;
+          break;
+        case 'WALLET':
+          methodCounts.wallet++;
+          methodAmounts.wallet += amount;
+          break;
+        case 'MOBILE_PAYMENT':
+          methodCounts.mobilePayment++;
+          methodAmounts.mobilePayment += amount;
+          break;
+        case 'BANK_TRANSFER':
+          methodCounts.bankTransfer++;
+          methodAmounts.bankTransfer += amount;
+          break;
+        default:
+          methodCounts.other++;
+          methodAmounts.other += amount;
+      }
+    }
+    
+    const totalCount = Object.values(methodCounts).reduce((sum, count) => sum + count, 0);
+    const totalAmount = Object.values(methodAmounts).reduce((sum, amount) => sum + amount, 0);
+    
+    // Calculate percentages
+    const result = {
+      byCount: {},
+      byAmount: {},
+      totalCount,
+      totalAmount
+    };
+    
+    if (totalCount > 0) {
+      result.byCount = {
+        creditCard: { count: methodCounts.creditCard, percentage: (methodCounts.creditCard / totalCount * 100).toFixed(2) },
+        debitCard: { count: methodCounts.debitCard, percentage: (methodCounts.debitCard / totalCount * 100).toFixed(2) },
+        wallet: { count: methodCounts.wallet, percentage: (methodCounts.wallet / totalCount * 100).toFixed(2) },
+        mobilePayment: { count: methodCounts.mobilePayment, percentage: (methodCounts.mobilePayment / totalCount * 100).toFixed(2) },
+        bankTransfer: { count: methodCounts.bankTransfer, percentage: (methodCounts.bankTransfer / totalCount * 100).toFixed(2) },
+        other: { count: methodCounts.other, percentage: (methodCounts.other / totalCount * 100).toFixed(2) }
+      };
+    }
+    
+    if (totalAmount > 0) {
+      result.byAmount = {
+        creditCard: { amount: methodAmounts.creditCard, percentage: (methodAmounts.creditCard / totalAmount * 100).toFixed(2) },
+        debitCard: { amount: methodAmounts.debitCard, percentage: (methodAmounts.debitCard / totalAmount * 100).toFixed(2) },
+        wallet: { amount: methodAmounts.wallet, percentage: (methodAmounts.wallet / totalAmount * 100).toFixed(2) },
+        mobilePayment: { amount: methodAmounts.mobilePayment, percentage: (methodAmounts.mobilePayment / totalAmount * 100).toFixed(2) },
+        bankTransfer: { amount: methodAmounts.bankTransfer, percentage: (methodAmounts.bankTransfer / totalAmount * 100).toFixed(2) },
+        other: { amount: methodAmounts.other, percentage: (methodAmounts.other / totalAmount * 100).toFixed(2) }
+      };
+    }
+    
+    return result;
+  }
+  
+  async getSubscriptionRevenue(year: number): Promise<any> {
+    // Get all users with subscription data
+    const users = Array.from(this.users.values())
+      .filter(user => user.stripeSubscriptionId !== null && user.stripeSubscriptionId !== undefined);
+    
+    // Get all subscription payments in the specified year
+    const startDate = new Date(year, 0, 1); // January 1st of the specified year
+    const endDate = new Date(year + 1, 0, 1); // January 1st of the next year
+    
+    // Payments with subscription type
+    const subscriptionPayments = Array.from(this.payments.values())
+      .filter(payment => 
+        payment.createdAt >= startDate &&
+        payment.createdAt < endDate &&
+        payment.paymentType === 'SUBSCRIPTION' &&
+        payment.status === 'COMPLETED'
+      );
+    
+    // Group payments by month
+    const monthlyRevenue = Array(12).fill(0);
+    const monthlyCount = Array(12).fill(0);
+    
+    for (const payment of subscriptionPayments) {
+      const month = payment.createdAt.getMonth();
+      monthlyRevenue[month] += parseFloat(payment.amount as string);
+      monthlyCount[month]++;
+    }
+    
+    // Format the monthly data
+    const monthlyData = monthlyRevenue.map((revenue, index) => ({
+      month: index + 1,
+      monthName: new Date(year, index, 1).toLocaleString('default', { month: 'long' }),
+      revenue,
+      count: monthlyCount[index],
+      avgSubscriptionValue: monthlyCount[index] > 0 ? revenue / monthlyCount[index] : 0
+    }));
+    
+    return {
+      year,
+      monthlyData,
+      totalRevenue: monthlyRevenue.reduce((sum, revenue) => sum + revenue, 0),
+      totalSubscriptions: monthlyCount.reduce((sum, count) => sum + count, 0),
+      activeSubscribers: users.length
+    };
+  }
+  
+  async getTransactionReport(startDate: Date, endDate: Date): Promise<any> {
+    // Get payments in date range
+    const payments = Array.from(this.payments.values())
+      .filter(payment => 
+        payment.createdAt >= startDate && 
+        payment.createdAt <= endDate
+      );
+    
+    // Categorize payments
+    const completed = payments.filter(payment => payment.status === 'COMPLETED');
+    const pending = payments.filter(payment => payment.status === 'PENDING');
+    const failed = payments.filter(payment => payment.status === 'FAILED');
+    const refunded = payments.filter(payment => payment.status === 'REFUNDED');
+    
+    // Calculate totals
+    const totalCompleted = completed.reduce((sum, payment) => sum + parseFloat(payment.amount as string), 0);
+    const totalPending = pending.reduce((sum, payment) => sum + parseFloat(payment.amount as string), 0);
+    const totalFailed = failed.reduce((sum, payment) => sum + parseFloat(payment.amount as string), 0);
+    const totalRefunded = refunded.reduce((sum, payment) => sum + parseFloat(payment.amount as string), 0);
+    
+    const platformFees = completed.reduce((sum, payment) => sum + parseFloat(payment.fee as string), 0);
+    const netRevenue = totalCompleted - totalRefunded;
+    
+    // Calculate daily transaction data
+    const dailyData = [];
+    let currentDate = new Date(startDate);
+    
+    while (currentDate <= endDate) {
+      const dayStart = new Date(currentDate);
+      const dayEnd = new Date(currentDate);
+      dayEnd.setDate(dayEnd.getDate() + 1);
+      
+      const dayPayments = payments.filter(payment => 
+        payment.createdAt >= dayStart && 
+        payment.createdAt < dayEnd
+      );
+      
+      const dayCompleted = dayPayments
+        .filter(payment => payment.status === 'COMPLETED')
+        .reduce((sum, payment) => sum + parseFloat(payment.amount as string), 0);
+      
+      dailyData.push({
+        date: new Date(currentDate),
+        totalTransactions: dayPayments.length,
+        completedAmount: dayCompleted,
+        failedCount: dayPayments.filter(payment => payment.status === 'FAILED').length
+      });
+      
+      // Move to next day
+      currentDate.setDate(currentDate.getDate() + 1);
+    }
+    
+    return {
+      period: { start: startDate, end: endDate },
+      transactionCounts: {
+        total: payments.length,
+        completed: completed.length,
+        pending: pending.length,
+        failed: failed.length,
+        refunded: refunded.length
+      },
+      amounts: {
+        totalProcessed: totalCompleted + totalPending,
+        totalCompleted,
+        totalPending,
+        totalFailed,
+        totalRefunded,
+        platformFees,
+        netRevenue
+      },
+      successRate: payments.length > 0 ? completed.length / payments.length * 100 : 0,
+      failureRate: payments.length > 0 ? failed.length / payments.length * 100 : 0,
+      dailyData
+    };
+  }
+  
+  async getDisputeReport(startDate: Date, endDate: Date): Promise<any> {
+    // In a real implementation, this would track payment disputes
+    // For this implementation, we'll return a placeholder report
+    return {
+      period: { start: startDate, end: endDate },
+      totalDisputes: 0,
+      resolvedDisputes: 0,
+      disputeRate: 0,
+      amountDisputed: 0,
+      amountRefunded: 0,
+      disputes: []
+    };
   }
 }
 

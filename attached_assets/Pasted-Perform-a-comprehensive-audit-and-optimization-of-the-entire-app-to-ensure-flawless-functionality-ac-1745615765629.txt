@@ -1,0 +1,108 @@
+Perform a comprehensive audit and optimization of the entire app to ensure flawless functionality across all user roles and interfaces:
+
+1. System-Wide Validation
+Functional Testing:
+
+Verify all buttons, links, forms, and navigation work in:
+
+Super Admin accounts (analytics/financial dashboards)
+
+Business accounts (Orders tab, promotions, menu updates)
+
+Customer accounts (cart, messaging, preferences)
+
+Stress-test high-traffic features (checkout, chat, image uploads)
+
+Performance Optimization:
+
+Reduce loading times for media-heavy pages (gallery, menus)
+
+Fix memory leaks and UI lag
+
+Compress assets without quality loss
+
+2. Dark Mode Polishing
+Ensure header/footer and all UI elements (icons, text, borders) switch to:
+
+Background: Black (#000000)
+
+Accents: Orange (#FFA500) and Red (#FF0000)
+
+Verify consistency in:
+
+Business dashboard charts
+
+Customer order history
+
+Messages interface
+
+3. Critical Fixes
+Business Account Orders Tab:
+
+Ensure real-time order sync between customers and merchants
+
+Fix status update delays (e.g., "Preparing" → "Ready")
+
+Optimize bulk order processing
+
+Language System:
+
+Full translation of all text (buttons, errors, menus)
+
+Sync language changes across:
+
+UI elements
+
+Notifications
+
+Database content (product descriptions, FAQs)
+
+Fix date/currency formatting per locale
+
+Profile Preferences:
+
+Repair broken toggles (dark mode, notifications)
+
+Ensure saved preferences persist after logout
+
+Optimize settings page responsiveness
+
+4. Security & Compliance
+Penetration Testing:
+
+Validate Superadmin access controls
+
+Test payment/data transmission encryption
+
+Fix role-based access leaks
+
+Audit:
+
+Log all admin actions (with timestamps and IPs)
+
+Purge test/debug accounts
+
+5. Post-Fix Validation
+User Testing Phases:
+
+Internal QA (Superadmin + dev team)
+
+Beta group (business + customer accounts)
+
+Public stress test (high concurrent users)
+
+Performance Benchmarks:
+
+Sub-2s page loads (incl. image-heavy views)
+
+Zero crashes under 1,000+ active sessions
+
+Key Priorities:
+
+Eliminate UI/UX inconsistencies across roles
+
+Guarantee data integrity during language/theme changes
+
+Achieve seamless real-time interactions (orders, chat)
+
+Ensure GDPR/accessibility compliance (WCAG 2.1)

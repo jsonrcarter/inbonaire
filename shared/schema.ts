@@ -436,7 +436,7 @@ export const payments = pgTable("payments", {
   id: serial("id").primaryKey(),
   orderId: integer("order_id").notNull().unique(),
   amount: decimal("amount", { precision: 10, scale: 2 }).notNull(),
-  platformFee: decimal("platform_fee", { precision: 10, scale: 2 }).notNull(),
+  platformFee: decimal("platform_fee", { precision: 10, scale: 2 }).notNull().default('3.50'), // Default $3.50 fee per transaction
   merchantAmount: decimal("merchant_amount", { precision: 10, scale: 2 }).notNull(),
   paymentMethod: text("payment_method").notNull(),
   transactionId: text("transaction_id"),
@@ -444,6 +444,12 @@ export const payments = pgTable("payments", {
   payoutDate: timestamp("payout_date"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
+  // Fields for admin financial tracking
+  isDisputed: boolean("is_disputed").default(false),
+  disputeReason: text("dispute_reason"),
+  disputeStatus: text("dispute_status"),
+  disputeResolvedAt: timestamp("dispute_resolved_at"),
+  taxDocumentGenerated: boolean("tax_document_generated").default(false),
 });
 
 export const insertPaymentSchema = createInsertSchema(payments).omit({
@@ -525,6 +531,36 @@ export const businessAnalytics = pgTable("business_analytics", {
   categoryPerformance: json("category_performance"), // Performance by category
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Platform analytics for superadmin dashboard
+export const platformAnalytics = pgTable("platform_analytics", {
+  id: serial("id").primaryKey(),
+  date: timestamp("date").notNull(),
+  totalBusinesses: integer("total_businesses").default(0),
+  activeBusinesses: integer("active_businesses").default(0),
+  totalCustomers: integer("total_customers").default(0),
+  activeCustomers: integer("active_customers").default(0),
+  newSignups: integer("new_signups").default(0),
+  totalOrders: integer("total_orders").default(0),
+  totalRevenue: decimal("total_revenue", { precision: 12, scale: 2 }).default('0'),
+  platformFees: decimal("platform_fees", { precision: 12, scale: 2 }).default('0'),
+  totalSessions: integer("total_sessions").default(0),
+  avgSessionDuration: integer("avg_session_duration").default(0), // in seconds
+  bestsellingCategories: json("bestselling_categories"), // Performance by category
+  topMerchants: json("top_merchants"), // Top performing merchants
+  trendingProducts: json("trending_products"), // Trending products across platform
+  marketingEffectiveness: json("marketing_effectiveness"), // Data on marketing campaigns
+  deviceStats: json("device_stats"), // Mobile vs desktop usage
+  regionPerformance: json("region_performance"), // Performance by geographic region
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertPlatformAnalyticsSchema = createInsertSchema(platformAnalytics).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
 });
 
 export const insertBusinessAnalyticsSchema = createInsertSchema(businessAnalytics).omit({
@@ -648,8 +684,52 @@ export const financialSummaries = pgTable("financial_summaries", {
   pendingPayouts: decimal("pending_payouts", { precision: 12, scale: 2 }).default('0'),
   orderCount: integer("order_count").default(0),
   averageOrderValue: decimal("average_order_value", { precision: 10, scale: 2 }),
+  // Advanced financial metrics for Superadmin
+  subscriptionRevenue: decimal("subscription_revenue", { precision: 12, scale: 2 }).default('0'),
+  promotionRevenue: decimal("promotion_revenue", { precision: 12, scale: 2 }).default('0'),
+  perOrderFees: decimal("per_order_fees", { precision: 12, scale: 2 }).default('0'),
+  refundAmount: decimal("refund_amount", { precision: 12, scale: 2 }).default('0'),
+  taxesCollected: decimal("taxes_collected", { precision: 12, scale: 2 }).default('0'),
+  processingFees: decimal("processing_fees", { precision: 12, scale: 2 }).default('0'),
+  avgMerchantPayout: decimal("avg_merchant_payout", { precision: 10, scale: 2 }),
+  payoutCount: integer("payout_count").default(0),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Payment analytics for detailed payment tracking
+export const paymentAnalytics = pgTable("payment_analytics", {
+  id: serial("id").primaryKey(),
+  date: timestamp("date").notNull(),
+  totalTransactions: integer("total_transactions").default(0),
+  successfulTransactions: integer("successful_transactions").default(0),
+  failedTransactions: integer("failed_transactions").default(0),
+  totalAmount: decimal("total_amount", { precision: 12, scale: 2 }).default('0'),
+  averageTransactionValue: decimal("average_transaction_value", { precision: 10, scale: 2 }),
+  creditCardCount: integer("credit_card_count").default(0),
+  debitCardCount: integer("debit_card_count").default(0),
+  walletCount: integer("wallet_count").default(0),
+  otherMethodCount: integer("other_method_count").default(0),
+  mobilePaymentCount: integer("mobile_payment_count").default(0),
+  desktopPaymentCount: integer("desktop_payment_count").default(0),
+  subscriptionPayments: decimal("subscription_payments", { precision: 12, scale: 2 }).default('0'),
+  oneTimePayments: decimal("one_time_payments", { precision: 12, scale: 2 }).default('0'),
+  refundCount: integer("refund_count").default(0),
+  refundAmount: decimal("refund_amount", { precision: 12, scale: 2 }).default('0'),
+  disputeCount: integer("dispute_count").default(0),
+  disputeAmount: decimal("dispute_amount", { precision: 12, scale: 2 }).default('0'),
+  paymentMethodBreakdown: json("payment_method_breakdown"),
+  countryBreakdown: json("country_breakdown"),
+  conversionRate: decimal("conversion_rate", { precision: 5, scale: 2 }),
+  abandonedCartValue: decimal("abandoned_cart_value", { precision: 12, scale: 2 }).default('0'),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertPaymentAnalyticsSchema = createInsertSchema(paymentAnalytics).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
 });
 
 export const insertFinancialSummarySchema = createInsertSchema(financialSummaries).omit({
@@ -1027,3 +1107,9 @@ export type InsertUserFile = z.infer<typeof insertUserFileSchema>;
 
 export type AccountDeletionRequest = typeof accountDeletionRequests.$inferSelect;
 export type InsertAccountDeletionRequest = z.infer<typeof insertAccountDeletionRequestSchema>;
+
+export type PlatformAnalytic = typeof platformAnalytics.$inferSelect;
+export type InsertPlatformAnalytic = z.infer<typeof insertPlatformAnalyticsSchema>;
+
+export type PaymentAnalytic = typeof paymentAnalytics.$inferSelect;
+export type InsertPaymentAnalytic = z.infer<typeof insertPaymentAnalyticsSchema>;
