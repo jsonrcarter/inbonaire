@@ -37,6 +37,7 @@ import {
   Save, EyeIcon, MoreVertical 
 } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
+import { BusinessManagementTabs } from "@/components/business/management-tabs";
 
 // Featured post form schema
 const featuredPostSchema = z.object({
@@ -693,22 +694,8 @@ export default function BusinessDashboardPage() {
               
               {/* Business Management Tab */}
               <TabsContent value="business-management" className="space-y-4">
-                <Tabs
-                  defaultValue="details"
-                  value={activeBusinessManagementTab}
-                  onValueChange={setActiveBusinessManagementTab}
-                  className="w-full"
-                >
-                  <TabsList className="grid grid-cols-3 mb-4">
-                    <TabsTrigger value="details">Details</TabsTrigger>
-                    <TabsTrigger value="front-page">Front Page</TabsTrigger>
-                    <TabsTrigger value="advertising">Advertising</TabsTrigger>
-                  </TabsList>
-                  
-                  {/* Details Tab */}
-                  <TabsContent value="details" className="space-y-4">
-                    <div className="flex items-center justify-between">
-                      <h2 className="text-lg font-medium">Business Details</h2>
+                {/* Using the externalized component for better code organization */}
+                <BusinessManagementTabs business={business} />
                       <Button 
                         size="sm" 
                         variant="outline"
