@@ -13,6 +13,7 @@
   "dependencies": {
     "@adminjs/express": "^6.1.1",
     "@aws-sdk/client-cognito-identity-provider": "^3.796.0",
+    "@google-cloud/storage": "^7.16.0",
     "@hookform/resolvers": "^3.9.1",
     "@jridgewell/trace-mapping": "^0.3.25",
     "@neondatabase/serverless": "^0.10.4",
@@ -68,7 +69,7 @@
     "express-formidable": "^1.2.0",
     "express-session": "^1.18.1",
     "firebase": "^11.6.1",
-    "firebase-admin": "^13.3.0",
+    "firebase-admin": "^13.4.0",
     "framer-motion": "^11.13.1",
     "input-otp": "^1.2.4",
     "lucide-react": "^0.453.0",

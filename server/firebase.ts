@@ -1,8 +1,12 @@
 import { initializeApp, cert } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
+import { getStorage } from 'firebase-admin/storage';
+import { getFirestore } from 'firebase-admin/firestore';
 import { logger, logSecurityEvent } from './logger';
 
 let firebaseInitialized = false;
+let storage: any;
+let db: any;
 
 /**
  * Initialize Firebase Admin SDK
@@ -25,9 +29,15 @@ export function initializeFirebase() {
       projectId: process.env.VITE_FIREBASE_PROJECT_ID,
     });
 
+    storage = getStorage(app);
+    db = getFirestore(app);
+    
     firebaseInitialized = true;
     logger.info('Firebase Admin SDK initialized successfully');
     logSecurityEvent('Firebase Admin SDK initialized', { projectId: process.env.VITE_FIREBASE_PROJECT_ID });
+    
+    // Export storage and firestore instances
+    export { storage, db };
   } catch (error) {
     logger.error('Failed to initialize Firebase Admin SDK:', error);
   }
