@@ -103,7 +103,8 @@ export const BusinessDashboard: React.FC = () => {
     return () => ws.close();
   }, [currentUser]);
 
-  const handleStatusUpdate = async (orderId: number, newStatus: string) => {
+  // This function is already defined above
+  const handleOrderStatusUpdate = async (orderId: number, newStatus: string) => {
     try {
       const response = await fetch(`/api/business/orders/${orderId}/status`, {
         method: "PUT",
@@ -203,12 +204,12 @@ export const BusinessDashboard: React.FC = () => {
                           <>
                             <Button
                               variant="outline"
-                              onClick={() => handleStatusUpdate(order.id, "CANCELLED")}
+                              onClick={() => handleOrderStatusUpdate(order.id, "CANCELLED")}
                             >
                               {t('business.dashboard.reject')}
                             </Button>
                             <Button
-                              onClick={() => handleStatusUpdate(order.id, "CONFIRMED")}
+                              onClick={() => handleOrderStatusUpdate(order.id, "CONFIRMED")}
                             >
                               {t('business.dashboard.accept')}
                             </Button>
@@ -216,7 +217,7 @@ export const BusinessDashboard: React.FC = () => {
                         )}
                         {order.status === "CONFIRMED" && (
                           <Button
-                            onClick={() => handleStatusUpdate(order.id, "PREPARING")}
+                            onClick={() => handleOrderStatusUpdate(order.id, "PREPARING")}
                           >
                             {t('business.dashboard.startPreparing')}
                           </Button>

@@ -146,6 +146,7 @@ export default function BusinessDashboardPage() {
   const [activeTab, setActiveTab] = useState("public-profile");
   const [activeProfileTab, setActiveProfileTab] = useState("featured-posts");
   const [activeDashboardTab, setActiveDashboardTab] = useState("orders");
+  const [activeBusinessManagementTab, setActiveBusinessManagementTab] = useState("details");
   const [menuItemDialogOpen, setMenuItemDialogOpen] = useState(false);
   const [editingMenuItem, setEditingMenuItem] = useState(null);
   
