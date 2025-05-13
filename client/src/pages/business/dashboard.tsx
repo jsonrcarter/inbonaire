@@ -224,14 +224,14 @@ export const BusinessDashboard: React.FC = () => {
                         )}
                         {order.status === "PREPARING" && (
                           <Button
-                            onClick={() => handleStatusUpdate(order.id, "READY")}
+                            onClick={() => handleOrderStatusUpdate(order.id, "READY")}
                           >
                             {t('business.dashboard.markReady')}
                           </Button>
                         )}
                         {order.status === "READY" && (
                           <Button
-                            onClick={() => handleStatusUpdate(order.id, "COMPLETED")}
+                            onClick={() => handleOrderStatusUpdate(order.id, "COMPLETED")}
                           >
                             {t('business.dashboard.complete')}
                           </Button>
