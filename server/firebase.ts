@@ -36,11 +36,13 @@ export function initializeFirebase() {
     logger.info('Firebase Admin SDK initialized successfully');
     logSecurityEvent('Firebase Admin SDK initialized', { projectId: process.env.VITE_FIREBASE_PROJECT_ID });
     
-    // Export storage and firestore instances
-    export { storage, db };
-  } catch (error) {
+    } catch (error) {
     logger.error('Failed to initialize Firebase Admin SDK:', error);
   }
+}
+
+// Export storage and firestore instances
+export { storage, db };
 }
 
 /**
