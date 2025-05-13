@@ -137,11 +137,11 @@ export function AdBanner() {
       return () => clearInterval(intervalId);
     }
   }, [emblaApi]);
-  
+
   const scrollPrev = useCallback(() => {
     if (emblaApi) emblaApi.scrollPrev();
   }, [emblaApi]);
-  
+
   const scrollNext = useCallback(() => {
     if (emblaApi) emblaApi.scrollNext();
   }, [emblaApi]);
@@ -153,7 +153,7 @@ export function AdBanner() {
           Sponsored
         </div>
       </div>
-      
+
       <div className="overflow-hidden" ref={emblaRef}>
         <div className="flex">
           {currentAds.map((ad) => (
@@ -167,7 +167,7 @@ export function AdBanner() {
                   backgroundImage: `url(${ad.imageUrl})`
                 }}
               />
-              
+
               <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent flex flex-col justify-end p-4">
                 <h3 className="text-xl sm:text-2xl font-bold text-white mb-1">
                   {ad.title}
@@ -188,7 +188,7 @@ export function AdBanner() {
           ))}
         </div>
       </div>
-      
+
       <Button 
         size="icon" 
         variant="ghost" 
@@ -197,7 +197,7 @@ export function AdBanner() {
       >
         <ArrowLeft />
       </Button>
-      
+
       <Button 
         size="icon" 
         variant="ghost" 
@@ -206,48 +206,6 @@ export function AdBanner() {
       >
         <ArrowRight />
       </Button>
-    </div>
-  );
-}
-
-export function AdvertiseHere() {
-  return (
-    <div className="bg-white rounded-lg shadow-md p-6 mt-8 mb-20">
-      <div className="text-center">
-        <h3 className="text-xl font-bold mb-2">Advertise Your Business</h3>
-        <p className="text-muted-foreground mb-4">
-          Reach thousands of locals and tourists browsing InBonaire daily
-        </p>
-        
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
-          <div className="border rounded-md p-4">
-            <h4 className="font-medium mb-1">Standard Banner</h4>
-            <p className="text-sm text-muted-foreground mb-2">Perfect for small businesses</p>
-            <p className="text-primary font-bold">$50/month</p>
-          </div>
-          
-          <div className="border rounded-md p-4 bg-primary/5 border-primary/20">
-            <div className="absolute -mt-6 right-0 left-0 mx-auto w-max">
-              <span className="bg-primary text-white text-xs px-2 py-0.5 rounded-full">
-                Popular
-              </span>
-            </div>
-            <h4 className="font-medium mb-1">Premium Listing</h4>
-            <p className="text-sm text-muted-foreground mb-2">Featured placement + banner</p>
-            <p className="text-primary font-bold">$150/month</p>
-          </div>
-          
-          <div className="border rounded-md p-4">
-            <h4 className="font-medium mb-1">Carousel Ad</h4>
-            <p className="text-sm text-muted-foreground mb-2">Top visibility with full carousel</p>
-            <p className="text-primary font-bold">$300/month</p>
-          </div>
-        </div>
-        
-        <Button className="w-full sm:w-auto">
-          Contact Us for Advertising
-        </Button>
-      </div>
     </div>
   );
 }
