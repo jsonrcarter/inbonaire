@@ -146,6 +146,19 @@ export default function BusinessDashboardPage() {
   const [activeTab, setActiveTab] = useState("public-profile");
   const [activeProfileTab, setActiveProfileTab] = useState("featured-posts");
   const [activeDashboardTab, setActiveDashboardTab] = useState("orders");
+  const [menuItemDialogOpen, setMenuItemDialogOpen] = useState(false);
+  const [editingMenuItem, setEditingMenuItem] = useState(null);
+  
+  // Form for menu items
+  const menuItemForm = useForm({
+    defaultValues: {
+      name: "",
+      description: "",
+      price: "",
+      categoryId: "",
+      isAvailable: true
+    }
+  });
   const [featuredPostDialogOpen, setFeaturedPostDialogOpen] = useState(false);
   const [editingPost, setEditingPost] = useState(null);
   

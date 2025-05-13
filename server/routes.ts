@@ -603,7 +603,80 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
   
-  app.post("/api/business/setup", async (req, res) => {
+  // Menu item management endpoints
+app.post("/api/business/menu-items", async (req, res) => {
+  if (!req.isAuthenticated()) return res.sendStatus(401);
+  
+  try {
+    const userId = req.user.id;
+    const businessAccount = await storage.getBusinessAccountByUserId(userId);
+    
+    if (!businessAccount) {
+      return res.status(404).json({ message: "Business account not found" });
+    }
+    
+    const menuItem = await storage.createMenuItem({
+      ...req.body,
+      businessId: businessAccount.businessId
+    });
+    
+    res.status(201).json(menuItem);
+  } catch (error) {
+    console.error("Error creating menu item:", error);
+    res.status(500).json({ message: "Failed to create menu item" });
+  }
+});
+
+app.put("/api/business/menu-items/:id", async (req, res) => {
+  if (!req.isAuthenticated()) return res.sendStatus(401);
+  
+  try {
+    const menuItem = await storage.updateMenuItem(parseInt(req.params.id), req.body);
+    res.json(menuItem);
+  } catch (error) {
+    console.error("Error updating menu item:", error);
+    res.status(500).json({ message: "Failed to update menu item" });
+  }
+});
+
+app.delete("/api/business/menu-items/:id", async (req, res) => {
+  if (!req.isAuthenticated()) return res.sendStatus(401);
+  
+  try {
+    await storage.deleteMenuItem(parseInt(req.params.id));
+    res.json({ success: true });
+  } catch (error) {
+    console.error("Error deleting menu item:", error);
+    res.status(500).json({ message: "Failed to delete menu item" });
+  }
+});
+
+app.post("/api/business/settings/delivery", async (req, res) => {
+  if (!req.isAuthenticated()) return res.sendStatus(401);
+  
+  try {
+    const userId = req.user.id;
+    const { acceptsOrders, deliveryAvailable } = req.body;
+    
+    const businessAccount = await storage.getBusinessAccountByUserId(userId);
+    if (!businessAccount) {
+      return res.status(404).json({ message: "Business account not found" });
+    }
+    
+    // Update delivery settings
+    const updatedAccount = await storage.updateBusinessAccount(businessAccount.id, {
+      acceptsOrders,
+      deliveryAvailable
+    });
+    
+    res.json(updatedAccount);
+  } catch (error) {
+    console.error("Error updating delivery settings:", error);
+    res.status(500).json({ message: "Failed to update delivery settings" });
+  }
+});
+
+app.post("/api/business/setup", async (req, res) => {
     if (!req.isAuthenticated()) return res.sendStatus(401);
     
     try {
