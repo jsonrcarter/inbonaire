@@ -32,7 +32,7 @@ export const BusinessDashboard: React.FC = () => {
   const [, setLocation] = useLocation();
   const [activeTab, setActiveTab] = React.useState("orders");
 
-  const { data: orders, isLoading: ordersLoading, refetch: refetchOrders } = useQuery({
+  const { data: orders, isLoading: ordersLoading, error: ordersError, refetch: refetchOrders } = useQuery({
     queryKey: ["orders"],
     queryFn: async () => {
       const response = await fetch("/api/business/orders", {
@@ -47,9 +47,45 @@ export const BusinessDashboard: React.FC = () => {
       return response.json();
     },
     enabled: !!currentUser,
-    refetchInterval: 30000, // Real-time sync every 30 seconds
-    retry: 3
+    refetchInterval: 30000,
+    retry: 3,
+    onError: (error) => {
+      toast({
+        title: "Error fetching orders",
+        description: error.message,
+        variant: "destructive"
+      });
+    }
   });
+
+  const handleStatusUpdate = async (orderId: number, newStatus: string) => {
+    try {
+      const response = await fetch(`/api/business/orders/${orderId}/status`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${await currentUser?.getIdToken()}`
+        },
+        body: JSON.stringify({ status: newStatus })
+      });
+
+      if (!response.ok) {
+        throw new Error('Failed to update order status');
+      }
+
+      refetchOrders();
+      toast({
+        title: "Order Updated",
+        description: `Order #${orderId} status changed to ${newStatus}`,
+      });
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "Failed to update order status",
+        variant: "destructive"
+      });
+    }
+  };
   
   // Set up WebSocket connection for real-time updates
   useEffect(() => {
