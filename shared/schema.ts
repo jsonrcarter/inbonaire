@@ -45,6 +45,8 @@ export const insertUserSchema = createInsertSchema(users).pick({
   authProvider: true,
   authProviderId: true,
   role: true,
+  emailVerified: true,
+  twoFactorEnabled: true,
   preferredLanguage: true,
 });
 

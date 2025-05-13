@@ -1,7 +1,7 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { setupAuth } from "./auth";
+import { setupAuth, hashPassword } from "./auth";
 import { format, addDays, subDays, addHours } from "date-fns";
 import { BusinessCategory, InsertReview } from "@shared/schema";
 import { getVapidPublicKey, sendNewDealNotification, sendNewEventNotification } from "./push-notifications";
@@ -499,8 +499,20 @@ async function seedDatabase() {
       ticketLink: "https://bonairedivefestival.example.com"
     });
 
-    // Seed reviews
-    // Create a test user for reviews
+    // Seed users
+    // Create superadmin user
+    const superadminPassword = await hashPassword("Bonaireishome01");
+    await storage.createUser({
+      username: "MasterJ-son",
+      email: "j-soncarter@hotmail.com",
+      password: superadminPassword,
+      fullName: "Jason Carter",
+      role: "SUPERADMIN",
+      emailVerified: true,
+      twoFactorEnabled: true
+    });
+
+    // Create test users for reviews
     const testUser = await storage.createUser({
       username: "reviewer1",
       email: "maria@example.com",
