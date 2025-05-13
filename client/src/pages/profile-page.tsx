@@ -64,7 +64,27 @@ export default function ProfilePage() {
               type="file" 
               className="hidden" 
               accept="image/*"
-              onChange={handlePhotoUpload}
+              onChange={async (e) => {
+                const file = e.target.files?.[0];
+                if (!file) return;
+                
+                const formData = new FormData();
+                formData.append('profilePicture', file);
+                
+                try {
+                  const response = await fetch('/api/user/profile-picture', {
+                    method: 'POST',
+                    credentials: 'include',
+                    body: formData
+                  });
+                  
+                  if (response.ok) {
+                    window.location.reload();
+                  }
+                } catch (error) {
+                  console.error('Error uploading profile picture:', error);
+                }
+              }}
             />
           </div>
           <h2 className="text-xl font-bold">{user?.fullName || user?.username}</h2>
