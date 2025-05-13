@@ -1,12 +1,21 @@
 import { useEffect, useState } from "react";
 import { InbonaireLogo } from "@/lib/inbonaire-logo";
-import { Search, Heart, User, ArrowLeft } from "lucide-react";
+import { Search, Heart, User, ArrowLeft, Home, Utensils, ShoppingBag, MessagesSquare, Bell } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import { useAuth } from "@/hooks/use-auth";
 import { useLanguage } from "@/hooks/use-language";
 import { Input } from "@/components/ui/input";
 import { LanguageSelector } from "@/components/language-selector";
 import { WebSocketStatus } from "@/components/websocket-status";
+import {
+  NavigationMenu,
+  NavigationMenuContent,
+  NavigationMenuItem,
+  NavigationMenuLink,
+  NavigationMenuList,
+  NavigationMenuTrigger,
+} from "@/components/ui/navigation-menu";
+import { cn } from "@/lib/utils";
 
 interface AppHeaderProps {
   showBackButton?: boolean;
@@ -83,8 +92,78 @@ export function AppHeader({
       </div>
       
       {showSearch && (
-        <div className="px-4 py-2 bg-white border-t">
-          <div className="relative max-w-xs mx-auto">
+        <div className="px-4 py-2 bg-white border-t dark:bg-gray-900">
+          <div className="flex items-center gap-2 max-w-xl mx-auto">
+            <NavigationMenu>
+              <NavigationMenuList>
+                <NavigationMenuItem>
+                  <NavigationMenuTrigger className="h-9">Browse</NavigationMenuTrigger>
+                  <NavigationMenuContent>
+                    <ul className="grid w-[400px] gap-3 p-4 md:w-[500px] md:grid-cols-2 lg:w-[600px]">
+                      <li className="row-span-3">
+                        <Link href="/">
+                          <NavigationMenuLink className={cn(
+                            "flex h-full w-full select-none flex-col justify-end rounded-md bg-gradient-to-b from-muted/50 to-muted p-6 no-underline outline-none focus:shadow-md",
+                            location === "/" && "from-primary/50 to-primary"
+                          )}>
+                            <Home className="h-6 w-6 mb-2" />
+                            <div className="mb-2 text-lg font-medium">Home</div>
+                          </NavigationMenuLink>
+                        </Link>
+                      </li>
+                      <li>
+                        <Link href="/food">
+                          <NavigationMenuLink className={cn(
+                            "block select-none space-y-1 rounded-md p-3 leading-none no-underline outline-none transition-colors hover:bg-accent hover:text-accent-foreground focus:bg-accent focus:text-accent-foreground",
+                            location === "/food" && "bg-accent"
+                          )}>
+                            <div className="flex items-center gap-2">
+                              <Utensils className="h-4 w-4" />
+                              <div className="text-sm font-medium">Food</div>
+                            </div>
+                            <p className="line-clamp-2 text-sm leading-snug text-muted-foreground">
+                              Restaurants, Cafes, Categories
+                            </p>
+                          </NavigationMenuLink>
+                        </Link>
+                      </li>
+                      <li>
+                        <Link href="/shopping">
+                          <NavigationMenuLink className={cn(
+                            "block select-none space-y-1 rounded-md p-3 leading-none no-underline outline-none transition-colors hover:bg-accent hover:text-accent-foreground focus:bg-accent focus:text-accent-foreground",
+                            location === "/shopping" && "bg-accent"
+                          )}>
+                            <div className="flex items-center gap-2">
+                              <ShoppingBag className="h-4 w-4" />
+                              <div className="text-sm font-medium">Shopping</div>
+                            </div>
+                            <p className="line-clamp-2 text-sm leading-snug text-muted-foreground">
+                              Rentals, Products, Local Stores
+                            </p>
+                          </NavigationMenuLink>
+                        </Link>
+                      </li>
+                      <li>
+                        <Link href="/services">
+                          <NavigationMenuLink className={cn(
+                            "block select-none space-y-1 rounded-md p-3 leading-none no-underline outline-none transition-colors hover:bg-accent hover:text-accent-foreground focus:bg-accent focus:text-accent-foreground",
+                            location === "/services" && "bg-accent"
+                          )}>
+                            <div className="flex items-center gap-2">
+                              <Bell className="h-4 w-4" />
+                              <div className="text-sm font-medium">Services</div>
+                            </div>
+                            <p className="line-clamp-2 text-sm leading-snug text-muted-foreground">
+                              Local Services & Providers
+                            </p>
+                          </NavigationMenuLink>
+                        </Link>
+                      </li>
+                    </ul>
+                  </NavigationMenuContent>
+                </NavigationMenuItem>
+              </NavigationMenuList>
+            </NavigationMenu>
             <Input
               type="search"
               placeholder={t('common.search') + '...'}
