@@ -141,15 +141,34 @@ export default function ProfilePage() {
             </div>
           </Card>
 
-          <Button 
-            variant="destructive" 
-            className="w-full h-12" 
-            onClick={handleLogout}
-            disabled={logoutMutation.isPending}
-          >
-            <LogOut className="h-5 w-5 mr-2" />
-            {logoutMutation.isPending ? t('common.loading') : t('auth.logout')}
-          </Button>
+          <div className="space-y-4">
+            <Button 
+              variant="destructive" 
+              className="w-full h-12" 
+              onClick={handleLogout}
+              disabled={logoutMutation.isPending}
+            >
+              <LogOut className="h-5 w-5 mr-2" />
+              {logoutMutation.isPending ? t('common.loading') : t('auth.logout')}
+            </Button>
+            
+            <Button
+              variant="outline"
+              className="w-full h-12 text-destructive border-destructive"
+              onClick={() => {
+                if (window.confirm('Are you sure you want to delete your account? This action cannot be undone.')) {
+                  fetch('/api/account/delete', {
+                    method: 'POST',
+                    credentials: 'include'
+                  }).then(() => {
+                    handleLogout();
+                  });
+                }
+              }}
+            >
+              Delete Account
+            </Button>
+          </div>
         </div>
       </div>
     </div>

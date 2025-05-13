@@ -1334,6 +1334,33 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ error: 'Invalid date format' });
       }
       
+
+app.post("/api/account/delete", async (req, res) => {
+  if (!req.isAuthenticated()) {
+    return res.status(401).json({ message: "You must be logged in to delete your account" });
+  }
+  
+  try {
+    // Create deletion request
+    await storage.requestAccountDeletion({
+      userId: req.user.id,
+      status: "PENDING",
+      reason: "User requested deletion"
+    });
+    
+    // Log out the user
+    req.logout((err) => {
+      if (err) {
+        console.error("Error logging out during account deletion:", err);
+      }
+      res.status(200).json({ message: "Account deletion process initiated" });
+    });
+  } catch (error) {
+    console.error("Error initiating account deletion:", error);
+    res.status(500).json({ message: "Failed to initiate account deletion" });
+  }
+});
+
       const report = await storage.getTransactionReport(start, end);
       res.json(report);
     } catch (error) {
