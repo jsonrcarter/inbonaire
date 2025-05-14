@@ -104,6 +104,40 @@ export const BusinessDashboard: React.FC = () => {
   }, [currentUser]);
 
   // This function is already defined above
+  const handlePromotionSubmit = async (data: any) => {
+    try {
+      const formData = new FormData();
+      formData.append('title', data.title);
+      formData.append('description', data.description);
+      if (data.image?.[0]) {
+        formData.append('image', data.image[0]);
+      }
+
+      const response = await fetch('/api/business/promotions', {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${await currentUser?.getIdToken()}`
+        },
+        body: formData
+      });
+
+      if (!response.ok) {
+        throw new Error('Failed to create promotion');
+      }
+
+      toast({
+        title: "Success",
+        description: "Promotion created successfully",
+      });
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "Failed to create promotion",
+        variant: "destructive"
+      });
+    }
+  };
+
   const handleOrderStatusUpdate = async (orderId: number, newStatus: string) => {
     try {
       const response = await fetch(`/api/business/orders/${orderId}/status`, {
