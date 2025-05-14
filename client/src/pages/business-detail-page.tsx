@@ -13,6 +13,7 @@ import { ReviewCard } from "@/components/review-card";
 import { ReviewForm } from "@/components/review-form";
 import { BusinessHours } from "@/components/business-hours";
 import { SocialShare } from "@/components/social-share";
+import { OneTapActions } from "@/components/one-tap-actions";
 import { formatCategory } from "@/lib/utils/constants";
 
 export default function BusinessDetailPage() {
@@ -102,8 +103,8 @@ export default function BusinessDetailPage() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 pb-8">
-      <div className="fixed inset-0 bg-white z-50 overflow-y-auto">
+    <div className="min-h-screen bg-gray-50 pb-20">
+      <div className="fixed inset-0 bg-white z-40 overflow-y-auto">
         <div className="relative">
           <img 
             src={business.imageUrl} 
@@ -173,9 +174,18 @@ export default function BusinessDetailPage() {
                 <p className="text-xs text-muted-foreground">Location</p>
                 <p className="text-sm font-medium">{business.address}</p>
               </div>
-              <Button size="icon" variant="default">
-                <Navigation className="h-4 w-4" />
-              </Button>
+              {business.latitude && business.longitude && (
+                <Button 
+                  size="icon" 
+                  variant="default"
+                  onClick={() => {
+                    const mapsUrl = `https://www.google.com/maps/dir/?api=1&destination=${business.latitude},${business.longitude}&destination_place_id=${business.name}`;
+                    window.open(mapsUrl, '_blank');
+                  }}
+                >
+                  <Navigation className="h-4 w-4" />
+                </Button>
+              )}
             </div>
           )}
           
@@ -206,7 +216,14 @@ export default function BusinessDetailPage() {
                 <p className="text-sm font-medium">{business.phone}</p>
               </div>
               <div className="flex space-x-2">
-                <Button size="icon" variant="default">
+                <Button 
+                  size="icon" 
+                  variant="default"
+                  onClick={() => {
+                    const formattedPhone = business.phone!.replace(/\s+/g, '');
+                    window.location.href = `tel:${formattedPhone}`;
+                  }}
+                >
                   <Phone className="h-4 w-4" />
                 </Button>
                 {business.website && (
@@ -318,6 +335,9 @@ export default function BusinessDetailPage() {
             )}
           </div>
         </div>
+        
+        {/* Add the OneTapActions component */}
+        <OneTapActions business={business} />
       </div>
     </div>
   );
