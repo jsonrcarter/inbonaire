@@ -359,7 +359,7 @@ export function BusinessStoryHighlights({
                           {collections && collections.length > 0 ? (
                             <>
                               <p className="px-2 py-1 text-xs text-muted-foreground">Add to collection:</p>
-                              {collections.map((collection) => (
+                              {collections.map((collection: Collection) => (
                                 <DropdownMenuItem 
                                   key={collection.id}
                                   onClick={() => handleAddToCollection(collection.id)}
@@ -410,7 +410,7 @@ export function BusinessStoryHighlights({
         <TabsContent value="collections" className="space-y-4">
           {collections && collections.length > 0 ? (
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
-              {collections.map((collection) => (
+              {collections.map((collection: Collection) => (
                 <div 
                   key={collection.id} 
                   className="rounded-lg overflow-hidden border border-muted cursor-pointer hover:border-primary transition-colors"
