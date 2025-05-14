@@ -543,10 +543,117 @@ export default function BusinessDashboardPage() {
               <TabsContent value="paid-features" className="space-y-4">
                 <div className="flex items-center justify-between">
                   <h2 className="text-lg font-medium">Active Paid Features</h2>
-                  <Button size="sm">
-                    <Plus className="h-4 w-4 mr-2" />
-                    Add New
-                  </Button>
+                  <Dialog>
+                    <DialogTrigger asChild>
+                      <Button size="sm">
+                        <Plus className="h-4 w-4 mr-2" />
+                        Add New
+                      </Button>
+                    </DialogTrigger>
+                    <DialogContent>
+                      <DialogHeader>
+                        <DialogTitle>Create New Promotion</DialogTitle>
+                        <DialogDescription>
+                          Set up a new promotion to showcase your business.
+                        </DialogDescription>
+                      </DialogHeader>
+                      
+                      <div className="space-y-4 py-4">
+                        <div className="space-y-2">
+                          <Label htmlFor="promo-title">Promotion Title</Label>
+                          <Input id="promo-title" placeholder="Enter promotion title..." />
+                        </div>
+                        
+                        <div className="space-y-2">
+                          <Label htmlFor="promo-description">Description</Label>
+                          <Textarea 
+                            id="promo-description"
+                            placeholder="Enter promotion details..." 
+                            className="min-h-[100px]"
+                          />
+                        </div>
+                        
+                        <div className="space-y-2">
+                          <div className="flex items-center">
+                            <Label htmlFor="placement-location" className="mr-2">Placement Location</Label>
+                            <TooltipProvider>
+                              <Tooltip>
+                                <TooltipTrigger asChild>
+                                  <HelpCircle className="h-4 w-4 text-muted-foreground" />
+                                </TooltipTrigger>
+                                <TooltipContent>
+                                  <p>Choose where your promotion will appear in the app</p>
+                                </TooltipContent>
+                              </Tooltip>
+                            </TooltipProvider>
+                          </div>
+                          
+                          <Select>
+                            <SelectTrigger id="placement-location">
+                              <SelectValue placeholder="Select a location" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="shopping">Shopping</SelectItem>
+                              <SelectItem value="events">Events</SelectItem>
+                              <SelectItem value="services">Services</SelectItem>
+                              <SelectItem value="happy-hour">
+                                <div className="flex items-center">
+                                  <span>Happy Hour</span>
+                                  <TooltipProvider>
+                                    <Tooltip>
+                                      <TooltipTrigger asChild>
+                                        <HelpCircle className="h-4 w-4 ml-2 text-muted-foreground" />
+                                      </TooltipTrigger>
+                                      <TooltipContent>
+                                        <p>Happy Hour ads promote time-sensitive deals in the Events tab. 
+                                        Available only for food/drink businesses. Auto-expires after 24 hours.</p>
+                                      </TooltipContent>
+                                    </Tooltip>
+                                  </TooltipProvider>
+                                </div>
+                              </SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </div>
+                        
+                        <div className="space-y-2">
+                          <div className="flex items-center">
+                            <Label htmlFor="promotion-duration" className="mr-2">Duration</Label>
+                            <TooltipProvider>
+                              <Tooltip>
+                                <TooltipTrigger asChild>
+                                  <HelpCircle className="h-4 w-4 text-muted-foreground" />
+                                </TooltipTrigger>
+                                <TooltipContent>
+                                  <p>Happy Hour promotions auto-expire after 24 hours</p>
+                                </TooltipContent>
+                              </Tooltip>
+                            </TooltipProvider>
+                          </div>
+                          
+                          <Select defaultValue="daily">
+                            <SelectTrigger id="promotion-duration">
+                              <SelectValue placeholder="Select duration" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="daily">Daily Special ($5.50)</SelectItem>
+                              <SelectItem value="weekly">Weekly Special ($17.50)</SelectItem>
+                              <SelectItem value="monthly">Monthly Promotion ($40.00)</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </div>
+                        
+                        <div className="space-y-2">
+                          <Label htmlFor="promo-image">Promotion Image URL</Label>
+                          <Input id="promo-image" placeholder="Enter image URL..." />
+                        </div>
+                      </div>
+                      
+                      <DialogFooter>
+                        <Button type="submit">Create Promotion</Button>
+                      </DialogFooter>
+                    </DialogContent>
+                  </Dialog>
                 </div>
                 
                 <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
