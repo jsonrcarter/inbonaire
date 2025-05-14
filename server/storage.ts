@@ -50,6 +50,9 @@ const MemoryStore = createMemoryStore(session);
 export interface Storage {
   // Database reset method
   clearAllData(): Promise<void>;
+  
+  // File Upload
+  uploadFile(filePath: string, buffer: Buffer): Promise<string>;
 
   // User methods
   getUser(id: number): Promise<User | undefined>;
@@ -3455,6 +3458,17 @@ export class MemStorage implements Storage {
       amountRefunded: 0,
       disputes: []
     };
+  }
+
+  async uploadFile(filePath: string, buffer: Buffer): Promise<string> {
+    try {
+      // Using the cloud-storage implementation
+      const { uploadFile } = require('./cloud-storage');
+      return await uploadFile(filePath, buffer);
+    } catch (error: any) {
+      console.error(`Error in storage.uploadFile: ${error.message}`);
+      throw new Error(`File upload failed: ${error.message}`);
+    }
   }
 }
 
