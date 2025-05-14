@@ -496,6 +496,12 @@ export class MemStorage implements Storage {
     // Superadmin analytics and financial tracking maps
     this.platformAnalytics = new Map();
     this.paymentAnalytics = new Map();
+    
+    // Business Story maps
+    this.businessStories = new Map();
+    this.businessStoryCollections = new Map();
+    this.businessStoryCollectionItems = new Map();
+    this.businessStoryViews = new Map();
 
     this.userCurrentId = 1;
     this.businessCurrentId = 1;
@@ -542,6 +548,12 @@ export class MemStorage implements Storage {
     // Superadmin analytics and financial tracking IDs
     this.platformAnalyticCurrentId = 1;
     this.paymentAnalyticCurrentId = 1;
+    
+    // Business Story IDs
+    this.businessStoryCurrentId = 1;
+    this.businessStoryCollectionCurrentId = 1;
+    this.businessStoryCollectionItemCurrentId = 1;
+    this.businessStoryViewCurrentId = 1;
 
     // Sample initialization with default data will happen in routes.ts
   }
@@ -587,6 +599,10 @@ export class MemStorage implements Storage {
     this.financialSummaries = new Map();
     this.platformAnalytics = new Map();
     this.paymentAnalytics = new Map();
+    this.businessStories = new Map();
+    this.businessStoryCollections = new Map();
+    this.businessStoryCollectionItems = new Map();
+    this.businessStoryViews = new Map();
   
     // Reset all IDs
     this.userCurrentId = 1;
