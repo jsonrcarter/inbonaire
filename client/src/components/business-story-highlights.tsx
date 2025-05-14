@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useBusinessStories, type Story, type Collection } from '@/hooks/use-business-stories';
+import { useBusinessStories, type Story, type Collection, type CollectionWithStories } from '@/hooks/use-business-stories';
 import { BusinessStoryViewer } from './business-story-viewer';
 import { Button } from '@/components/ui/button';
 import {

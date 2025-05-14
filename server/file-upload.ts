@@ -32,20 +32,18 @@ export const fileUploadMiddleware = fileUpload({
 });
 
 // Helper to determine media type based on mimetype
-function getMediaTypeFromMime(mimeType: string): 'image' | 'video' | 'audio' | 'document' {
+function getMediaTypeFromMime(mimeType: string): 'image' | 'video' {
   if (mimeType.startsWith('image/')) {
     return 'image';
-  } else if (mimeType.startsWith('video/')) {
-    return 'video';
-  } else if (mimeType.startsWith('audio/')) {
-    return 'audio';
   } else {
-    return 'document';
+    // For now, we'll consider everything else as video since our story schema only supports image and video
+    // This simplifies implementation for the immediate feature
+    return 'video';
   }
 }
 
 // Process uploaded file and return the file path
-export async function processUploadedFile(req: Request): Promise<{ url: string, mediaType: string }> {
+export async function processUploadedFile(req: Request): Promise<{ url: string, mediaType: 'image' | 'video' }> {
   if (!req.files || Object.keys(req.files).length === 0) {
     throw new Error('No files were uploaded');
   }
