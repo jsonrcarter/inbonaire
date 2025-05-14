@@ -40,12 +40,7 @@ import {
   financialSummaries, FinancialSummary, InsertFinancialSummary,
   // Superadmin analytics and financial tracking
   platformAnalytics, PlatformAnalytic, InsertPlatformAnalytic,
-  paymentAnalytics, PaymentAnalytic, InsertPaymentAnalytic,
-  // Business Story types
-  businessStories, BusinessStory, InsertBusinessStory,
-  businessStoryCollections, BusinessStoryCollection, InsertBusinessStoryCollection,
-  businessStoryCollectionItems, BusinessStoryCollectionItem, InsertBusinessStoryCollectionItem,
-  businessStoryViews, BusinessStoryView, InsertBusinessStoryView
+  paymentAnalytics, PaymentAnalytic, InsertPaymentAnalytic
 } from "@shared/schema";
 import session from "express-session";
 import createMemoryStore from "memorystore";
@@ -63,30 +58,6 @@ export interface Storage {
   getUserByAuthProviderId(authProviderId: string): Promise<User | undefined>;
   getUsers(role?: string, limit?: number): Promise<User[]>;
   createUser(user: InsertUser): Promise<User>;
-  
-  // Business Story methods
-  getBusinessStories(businessId: number): Promise<BusinessStory[]>;
-  getBusinessStory(storyId: number): Promise<BusinessStory | undefined>;
-  createBusinessStory(story: InsertBusinessStory): Promise<BusinessStory>;
-  updateBusinessStory(storyId: number, story: Partial<InsertBusinessStory>): Promise<BusinessStory | undefined>;
-  deleteBusinessStory(storyId: number): Promise<boolean>;
-  updateBusinessStoryOrder(businessId: number, storyIds: number[]): Promise<boolean>;
-  incrementStoryViewCount(storyId: number): Promise<boolean>;
-  
-  // Business Story Collection methods
-  getBusinessStoryCollections(businessId: number): Promise<BusinessStoryCollection[]>;
-  getBusinessStoryCollection(collectionId: number): Promise<BusinessStoryCollection | undefined>;
-  createBusinessStoryCollection(collection: InsertBusinessStoryCollection): Promise<BusinessStoryCollection>;
-  updateBusinessStoryCollection(collectionId: number, collection: Partial<InsertBusinessStoryCollection>): Promise<BusinessStoryCollection | undefined>;
-  deleteBusinessStoryCollection(collectionId: number): Promise<boolean>;
-  
-  // Business Story Collection Item methods
-  addStoryToCollection(collectionId: number, storyId: number, displayOrder?: number): Promise<BusinessStoryCollectionItem>;
-  removeStoryFromCollection(collectionId: number, storyId: number): Promise<boolean>;
-  getStoriesInCollection(collectionId: number): Promise<BusinessStory[]>;
-  
-  // Business Story View tracking
-  recordStoryView(view: InsertBusinessStoryView): Promise<BusinessStoryView>;
   updateUser(id: number, data: Partial<Omit<InsertUser, 'email' | 'username'>>): Promise<User>;
   deleteUser(id: number): Promise<void>;
 
@@ -392,11 +363,6 @@ export class MemStorage implements Storage {
   // Superadmin analytics and financial tracking
   private platformAnalytics: Map<number, PlatformAnalytic>;
   private paymentAnalytics: Map<number, PaymentAnalytic>;
-  // Business Story tables
-  private businessStories: Map<number, BusinessStory>;
-  private businessStoryCollections: Map<number, BusinessStoryCollection>;
-  private businessStoryCollectionItems: Map<number, BusinessStoryCollectionItem>;
-  private businessStoryViews: Map<number, BusinessStoryView>;
   sessionStore: any; // MemoryStore instance
 
   private userCurrentId: number;
@@ -440,11 +406,6 @@ export class MemStorage implements Storage {
   // Superadmin analytics and financial tracking IDs
   private platformAnalyticCurrentId: number;
   private paymentAnalyticCurrentId: number;
-  // Business Story IDs
-  private businessStoryCurrentId: number;
-  private businessStoryCollectionCurrentId: number;
-  private businessStoryCollectionItemCurrentId: number;
-  private businessStoryViewCurrentId: number;
 
   constructor() {
     this.sessionStore = new MemoryStore({
@@ -496,12 +457,6 @@ export class MemStorage implements Storage {
     // Superadmin analytics and financial tracking maps
     this.platformAnalytics = new Map();
     this.paymentAnalytics = new Map();
-    
-    // Business Story maps
-    this.businessStories = new Map();
-    this.businessStoryCollections = new Map();
-    this.businessStoryCollectionItems = new Map();
-    this.businessStoryViews = new Map();
 
     this.userCurrentId = 1;
     this.businessCurrentId = 1;
@@ -548,12 +503,6 @@ export class MemStorage implements Storage {
     // Superadmin analytics and financial tracking IDs
     this.platformAnalyticCurrentId = 1;
     this.paymentAnalyticCurrentId = 1;
-    
-    // Business Story IDs
-    this.businessStoryCurrentId = 1;
-    this.businessStoryCollectionCurrentId = 1;
-    this.businessStoryCollectionItemCurrentId = 1;
-    this.businessStoryViewCurrentId = 1;
 
     // Sample initialization with default data will happen in routes.ts
   }
@@ -599,10 +548,6 @@ export class MemStorage implements Storage {
     this.financialSummaries = new Map();
     this.platformAnalytics = new Map();
     this.paymentAnalytics = new Map();
-    this.businessStories = new Map();
-    this.businessStoryCollections = new Map();
-    this.businessStoryCollectionItems = new Map();
-    this.businessStoryViews = new Map();
   
     // Reset all IDs
     this.userCurrentId = 1;
@@ -641,12 +586,6 @@ export class MemStorage implements Storage {
     this.financialSummaryCurrentId = 1;
     this.platformAnalyticCurrentId = 1;
     this.paymentAnalyticCurrentId = 1;
-    
-    // Business Story IDs
-    this.businessStoryCurrentId = 1;
-    this.businessStoryCollectionCurrentId = 1;
-    this.businessStoryCollectionItemCurrentId = 1;
-    this.businessStoryViewCurrentId = 1;
   
     // Restore the superadmin user
     if (superadmin) {
@@ -783,7 +722,9 @@ export class MemStorage implements Storage {
     return newBusiness;
   }
 
-  async updateBusiness(id: number, data: Partial<InsertBusiness>): Promise<Business> {
+  async updateBusiness(id: number, data: Partial<InsertBusiness>): Promise<Business>The `clearAllData` method is added to the `Storage` interface and implemented in the `MemStorage` class to clear all data while keeping only the superadmin account.
+<replit_final_file>
+{
     const business = await this.getBusiness(id);
     if (!business) throw new Error(`Business not found: ${id}`);
 
@@ -1877,50 +1818,7 @@ export class MemStorage implements Storage {
 
   // Business Account methods (inBonairePro)
   async getBusinessAccount(id: number): Promise<BusinessAccount | undefined> {
-    // Add mock business account
-    const mockAccount: BusinessAccount = {
-      id: 1,
-      userId: 1,
-      businessId: 1,
-      acceptsOrders: true,
-      deliveryAvailable: true,
-      deliveryRadius: "5.0",
-      minOrderAmount: "15.00",
-      bankName: "MCB Bank",
-      accountNumber: "****1234",
-      routingNumber: "****5678",
-      subscriptionTier: "premium",
-      subscriptionExpiresAt: new Date("2025-12-31"),
-      createdAt: new Date(),
-      updatedAt: new Date(),
-      balance: 2500.50,
-      customerCount: 150,
-      monthlyRevenue: 4800.75,
-      plan: "Premium"
-    };
-
-    this.businessAccounts.set(1, mockAccount);
     return this.businessAccounts.get(id);
-  }
-
-  async createBusiness(business: InsertBusiness): Promise<Business> {
-    // Add mock business
-    const mockBusiness: Business = {
-      id: 1,
-      name: "Island Flavors Restaurant",
-      description: "Authentic Caribbean cuisine with ocean views",
-      address: "Kaya Grandi 15, Kralendijk",
-      phone: "+599 123-4567",
-      website: "www.islandflavors.com",
-      email: "info@islandflavors.com",
-      imageUrl: "/images/restaurant.jpg",
-      businessType: "RESTAURANT",
-      isPremium: true,
-      createdAt: new Date()
-    };
-
-    this.businesses.set(1, mockBusiness);
-    return mockBusiness;
   }
 
   async getBusinessAccountByUserId(userId: number): Promise<BusinessAccount | undefined> {
@@ -3559,300 +3457,6 @@ export class MemStorage implements Storage {
       amountRefunded: 0,
       disputes: []
     };
-  }
-
-  // Business Story methods
-  async getBusinessStories(businessId: number): Promise<BusinessStory[]> {
-    const stories = Array.from(this.businessStories.values())
-      .filter(story => story.businessId === businessId)
-      .sort((a, b) => a.displayOrder - b.displayOrder);
-    return stories;
-  }
-
-  async getBusinessStory(storyId: number): Promise<BusinessStory | undefined> {
-    return this.businessStories.get(storyId);
-  }
-
-  async createBusinessStory(story: InsertBusinessStory): Promise<BusinessStory> {
-    const id = this.businessStoryCurrentId++;
-    const now = new Date();
-    
-    // Set displayOrder to the highest order + 1 if not provided
-    if (!story.displayOrder) {
-      const existingStories = await this.getBusinessStories(story.businessId);
-      const maxOrder = existingStories.length > 0 
-        ? Math.max(...existingStories.map(s => s.displayOrder)) 
-        : 0;
-      story.displayOrder = maxOrder + 1;
-    }
-    
-    const newStory: BusinessStory = {
-      id,
-      createdAt: now,
-      updatedAt: now,
-      viewCount: 0,
-      isActive: true,
-      ...story
-    };
-    
-    this.businessStories.set(id, newStory);
-    return newStory;
-  }
-
-  async updateBusinessStory(storyId: number, story: Partial<InsertBusinessStory>): Promise<BusinessStory | undefined> {
-    const existingStory = this.businessStories.get(storyId);
-    
-    if (!existingStory) {
-      return undefined;
-    }
-    
-    const updatedStory: BusinessStory = {
-      ...existingStory,
-      ...story,
-      updatedAt: new Date()
-    };
-    
-    this.businessStories.set(storyId, updatedStory);
-    return updatedStory;
-  }
-
-  async deleteBusinessStory(storyId: number): Promise<boolean> {
-    const exists = this.businessStories.has(storyId);
-    
-    if (exists) {
-      // Also delete any collection items containing this story
-      const collectionItems = Array.from(this.businessStoryCollectionItems.values())
-        .filter(item => item.storyId === storyId);
-        
-      for (const item of collectionItems) {
-        this.businessStoryCollectionItems.delete(item.id);
-      }
-      
-      // Delete the story
-      this.businessStories.delete(storyId);
-    }
-    
-    return exists;
-  }
-
-  async updateBusinessStoryOrder(businessId: number, storyIds: number[]): Promise<boolean> {
-    const stories = await this.getBusinessStories(businessId);
-    const storyMap = new Map(stories.map(story => [story.id, story]));
-    
-    // Verify that all story IDs belong to this business
-    for (const id of storyIds) {
-      if (!storyMap.has(id)) {
-        return false;
-      }
-    }
-    
-    // Update the display order of each story
-    storyIds.forEach((id, index) => {
-      const story = storyMap.get(id);
-      if (story) {
-        story.displayOrder = index + 1;
-        story.updatedAt = new Date();
-        this.businessStories.set(id, story);
-      }
-    });
-    
-    return true;
-  }
-
-  async incrementStoryViewCount(storyId: number): Promise<boolean> {
-    const story = this.businessStories.get(storyId);
-    
-    if (!story) {
-      return false;
-    }
-    
-    story.viewCount += 1;
-    this.businessStories.set(storyId, story);
-    return true;
-  }
-  
-  // Business Story Collection methods
-  async getBusinessStoryCollections(businessId: number): Promise<BusinessStoryCollection[]> {
-    return Array.from(this.businessStoryCollections.values())
-      .filter(collection => collection.businessId === businessId)
-      .sort((a, b) => a.displayOrder - b.displayOrder);
-  }
-
-  async getBusinessStoryCollection(collectionId: number): Promise<BusinessStoryCollection | undefined> {
-    return this.businessStoryCollections.get(collectionId);
-  }
-
-  async createBusinessStoryCollection(collection: InsertBusinessStoryCollection): Promise<BusinessStoryCollection> {
-    const id = this.businessStoryCollectionCurrentId++;
-    const now = new Date();
-    
-    // Set displayOrder to the highest order + 1 if not provided
-    if (!collection.displayOrder) {
-      const existingCollections = await this.getBusinessStoryCollections(collection.businessId);
-      const maxOrder = existingCollections.length > 0 
-        ? Math.max(...existingCollections.map(c => c.displayOrder)) 
-        : 0;
-      collection.displayOrder = maxOrder + 1;
-    }
-    
-    const newCollection: BusinessStoryCollection = {
-      id,
-      createdAt: now,
-      updatedAt: now,
-      storyCount: 0,
-      isActive: true,
-      ...collection
-    };
-    
-    this.businessStoryCollections.set(id, newCollection);
-    return newCollection;
-  }
-
-  async updateBusinessStoryCollection(collectionId: number, collection: Partial<InsertBusinessStoryCollection>): Promise<BusinessStoryCollection | undefined> {
-    const existingCollection = this.businessStoryCollections.get(collectionId);
-    
-    if (!existingCollection) {
-      return undefined;
-    }
-    
-    const updatedCollection: BusinessStoryCollection = {
-      ...existingCollection,
-      ...collection,
-      updatedAt: new Date()
-    };
-    
-    this.businessStoryCollections.set(collectionId, updatedCollection);
-    return updatedCollection;
-  }
-
-  async deleteBusinessStoryCollection(collectionId: number): Promise<boolean> {
-    const exists = this.businessStoryCollections.has(collectionId);
-    
-    if (exists) {
-      // Delete all collection items first
-      const collectionItems = Array.from(this.businessStoryCollectionItems.values())
-        .filter(item => item.collectionId === collectionId);
-        
-      for (const item of collectionItems) {
-        this.businessStoryCollectionItems.delete(item.id);
-      }
-      
-      // Delete the collection
-      this.businessStoryCollections.delete(collectionId);
-    }
-    
-    return exists;
-  }
-  
-  // Business Story Collection Item methods
-  async addStoryToCollection(collectionId: number, storyId: number, displayOrder?: number): Promise<BusinessStoryCollectionItem> {
-    // Check if collection and story exist
-    const collection = this.businessStoryCollections.get(collectionId);
-    const story = this.businessStories.get(storyId);
-    
-    if (!collection || !story) {
-      throw new Error('Collection or story not found');
-    }
-    
-    // Check if story already exists in collection
-    const existingItems = Array.from(this.businessStoryCollectionItems.values())
-      .filter(item => item.collectionId === collectionId);
-      
-    const existingItem = existingItems.find(item => item.storyId === storyId);
-    if (existingItem) {
-      return existingItem;
-    }
-    
-    // Determine display order
-    let newDisplayOrder = displayOrder;
-    if (!newDisplayOrder) {
-      newDisplayOrder = existingItems.length > 0 
-        ? Math.max(...existingItems.map(item => item.displayOrder)) + 1 
-        : 1;
-    }
-    
-    // Create new collection item
-    const id = this.businessStoryCollectionItemCurrentId++;
-    const now = new Date();
-    
-    const newItem: BusinessStoryCollectionItem = {
-      id,
-      collectionId,
-      storyId,
-      displayOrder: newDisplayOrder,
-      createdAt: now,
-      updatedAt: now
-    };
-    
-    this.businessStoryCollectionItems.set(id, newItem);
-    
-    // Update the story count in the collection
-    collection.storyCount = existingItems.length + 1;
-    collection.updatedAt = now;
-    this.businessStoryCollections.set(collectionId, collection);
-    
-    return newItem;
-  }
-
-  async removeStoryFromCollection(collectionId: number, storyId: number): Promise<boolean> {
-    // Find the collection item
-    const item = Array.from(this.businessStoryCollectionItems.values())
-      .find(item => item.collectionId === collectionId && item.storyId === storyId);
-      
-    if (!item) {
-      return false;
-    }
-    
-    // Remove the item
-    this.businessStoryCollectionItems.delete(item.id);
-    
-    // Update the collection
-    const collection = this.businessStoryCollections.get(collectionId);
-    if (collection) {
-      collection.storyCount = Math.max(0, collection.storyCount - 1);
-      collection.updatedAt = new Date();
-      this.businessStoryCollections.set(collectionId, collection);
-    }
-    
-    return true;
-  }
-
-  async getStoriesInCollection(collectionId: number): Promise<BusinessStory[]> {
-    // Get all collection items for this collection
-    const collectionItems = Array.from(this.businessStoryCollectionItems.values())
-      .filter(item => item.collectionId === collectionId)
-      .sort((a, b) => a.displayOrder - b.displayOrder);
-      
-    // Get the stories
-    const stories: BusinessStory[] = [];
-    
-    for (const item of collectionItems) {
-      const story = this.businessStories.get(item.storyId);
-      if (story) {
-        stories.push(story);
-      }
-    }
-    
-    return stories;
-  }
-  
-  // Business Story View tracking
-  async recordStoryView(view: InsertBusinessStoryView): Promise<BusinessStoryView> {
-    const id = this.businessStoryViewCurrentId++;
-    const now = new Date();
-    
-    const newView: BusinessStoryView = {
-      id,
-      createdAt: now,
-      ...view
-    };
-    
-    this.businessStoryViews.set(id, newView);
-    
-    // Increment the view count on the story
-    await this.incrementStoryViewCount(view.storyId);
-    
-    return newView;
   }
 }
 

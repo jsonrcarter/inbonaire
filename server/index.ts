@@ -63,8 +63,10 @@ app.use((req, res, next) => {
     console.log("Using static file serving");
   }
 
-  // Configure port for both development and production
-  const PORT = process.env.PORT || 3000;
+  // ALWAYS serve the app on port 5000
+  // this serves both the API and the client.
+  // It is the only port that is not firewalled.
+  const PORT = process.env.PORT || 5000;
   const httpServer = createServer(app);
 
   // Proper error handling for the server
@@ -75,12 +77,14 @@ app.use((req, res, next) => {
         httpServer.close();
         httpServer.listen(PORT, '0.0.0.0');
       }, 1000);
-    } else {
-      console.error('Server error:', error);
     }
   });
 
-  httpServer.listen(PORT, '0.0.0.0', () => {
-    log(`Server running in ${app.get('env')} mode on port ${PORT}`);
+  httpServer.listen({
+    port: PORT,
+    host: "0.0.0.0",
+    reusePort: true,
+  }, () => {
+    log(`serving on port ${PORT}`);
   });
 })();
