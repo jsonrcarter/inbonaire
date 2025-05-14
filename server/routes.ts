@@ -8,6 +8,9 @@ import { logger } from "./logger";
 import { WebSocketServer } from 'ws';
 import WebSocket from 'ws';
 import Stripe from 'stripe';
+import path from 'path';
+import fs from 'fs';
+import { fileUploadMiddleware, ensureUploadDirectories, processUploadedFile } from "./file-upload";
 
 // Initialize Stripe with the secret key
 if (!process.env.STRIPE_SECRET_KEY) {
