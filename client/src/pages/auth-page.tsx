@@ -1,7 +1,7 @@
 import { useEffect, useState, useRef } from "react";
 import { useAuth } from "@/hooks/use-auth";
 import { useLocation } from "wouter";
-import { FlamingoLogo } from "@/lib/flamingo-logo";
+import { InbonaireLogo } from "@/lib/inbonaire-logo";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
@@ -171,8 +171,8 @@ export default function AuthPage() {
     <div className="min-h-screen bg-gray-50 flex flex-col lg:flex-row">
       <div className="lg:w-1/2 p-8 flex flex-col justify-center">
         <div className="flex items-center justify-center mb-6 group" ref={logoRef}>
-          <FlamingoLogo className="h-12 w-12 text-amber-500 transition-transform duration-300 group-hover:scale-110" />
-          <h1 className="ml-2 text-2xl font-bold text-primary relative">
+          <InbonaireLogo size="lg" className="transition-transform duration-300 group-hover:scale-110" />
+          <h1 className="ml-3 text-3xl font-bold text-primary relative">
             <span className="relative inline-block">
               InBonaire
               <span className="absolute -bottom-2 left-0 w-0 h-1 bg-primary rounded-full transition-all duration-500 group-hover:animate-underline-grow"></span>
