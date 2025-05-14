@@ -14,6 +14,7 @@ import { ReviewForm } from "@/components/review-form";
 import { BusinessHours } from "@/components/business-hours";
 import { SocialShare } from "@/components/social-share";
 import { OneTapActions } from "@/components/one-tap-actions";
+import { BusinessStoryHighlights } from "@/components/business-story-highlights";
 import { formatCategory } from "@/lib/utils/constants";
 
 export default function BusinessDetailPage() {
@@ -241,6 +242,14 @@ export default function BusinessDetailPage() {
               <p className="text-sm text-gray-700">{business.description}</p>
             </div>
           )}
+          
+          {/* Business Story Highlights */}
+          <div className="mb-6">
+            <BusinessStoryHighlights 
+              businessId={parseInt(id)} 
+              isBusinessOwner={user && (user.id === business.ownerId || user.role === "ADMIN" || user.role === "SUPERADMIN")}
+            />
+          </div>
           
           {/* Menu section - would be conditionally rendered for restaurants */}
           {business.businessType === 'RESTAURANT' && (
