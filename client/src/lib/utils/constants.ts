@@ -45,7 +45,6 @@ export const SPA_WELLNESS_CATEGORIES = [
   { id: "YOGA", label: "Yoga" },
   { id: "BEAUTY", label: "Beauty Treatments" },
   { id: "FITNESS", label: "Fitness" },
-  { id: "DIVE_SHOPS", label: "Dive Shops" },
   { id: "TOUR_GUIDES", label: "Tour Guides" }
 ];
 
