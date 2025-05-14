@@ -774,6 +774,9 @@ export const promotionTypeEnum = pgEnum('promotion_type', [
   'PAID_PROMOTION' // $40.00 for 1 month
 ]);
 
+// Media type enum for story highlights
+export const storyMediaTypeEnum = pgEnum('story_media_type', ['image', 'video']);
+
 // Business Featured Posts schema
 export const businessFeaturedPosts = pgTable("business_featured_posts", {
   id: serial("id").primaryKey(),
@@ -983,6 +986,82 @@ export const insertUserFileSchema = createInsertSchema(userFiles).omit({
   uploadedAt: true,
 });
 
+// Business Story Highlights
+export const businessStories = pgTable("business_stories", {
+  id: serial("id").primaryKey(),
+  businessId: integer("business_id").notNull(),
+  mediaUrl: text("media_url").notNull(),
+  mediaType: storyMediaTypeEnum("media_type").notNull(),
+  caption: text("caption"),
+  displayOrder: integer("display_order").default(1),
+  isActive: boolean("is_active").default(true),
+  expiresAt: timestamp("expires_at"), // Optional expiration for temporary stories
+  viewCount: integer("view_count").default(0),
+  thumbnailUrl: text("thumbnail_url"), // For video thumbnails
+  width: integer("width").default(0),
+  height: integer("height").default(0),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertBusinessStorySchema = createInsertSchema(businessStories).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+  viewCount: true,
+});
+
+// Business Story Collections (for categorizing stories)
+export const businessStoryCollections = pgTable("business_story_collections", {
+  id: serial("id").primaryKey(),
+  businessId: integer("business_id").notNull(),
+  name: text("name").notNull(),
+  coverImageUrl: text("cover_image_url"),
+  description: text("description"),
+  displayOrder: integer("display_order").default(1),
+  isActive: boolean("is_active").default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertBusinessStoryCollectionSchema = createInsertSchema(businessStoryCollections).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+// Link between stories and collections (M:N)
+export const businessStoryCollectionItems = pgTable("business_story_collection_items", {
+  id: serial("id").primaryKey(),
+  collectionId: integer("collection_id").notNull(),
+  storyId: integer("story_id").notNull(),
+  displayOrder: integer("display_order").default(1),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertBusinessStoryCollectionItemSchema = createInsertSchema(businessStoryCollectionItems).omit({
+  id: true,
+  createdAt: true,
+});
+
+// Story Views (track who viewed which stories)
+export const businessStoryViews = pgTable("business_story_views", {
+  id: serial("id").primaryKey(),
+  storyId: integer("story_id").notNull(),
+  userId: integer("user_id"), // Optional - users can view stories without being logged in
+  viewedAt: timestamp("viewed_at").defaultNow(),
+  completedViewing: boolean("completed_viewing").default(false),
+  viewDuration: integer("view_duration"), // In seconds
+  viewSource: text("view_source"), // Where the story was viewed from
+  ipAddress: text("ip_address"),
+  userAgent: text("user_agent"),
+});
+
+export const insertBusinessStoryViewSchema = createInsertSchema(businessStoryViews).omit({
+  id: true,
+  viewedAt: true,
+});
+
 // Account deletion requests
 export const accountDeletionRequests = pgTable("account_deletion_requests", {
   id: serial("id").primaryKey(),
@@ -1115,3 +1194,15 @@ export type InsertPlatformAnalytic = z.infer<typeof insertPlatformAnalyticsSchem
 
 export type PaymentAnalytic = typeof paymentAnalytics.$inferSelect;
 export type InsertPaymentAnalytic = z.infer<typeof insertPaymentAnalyticsSchema>;
+
+export type BusinessStory = typeof businessStories.$inferSelect;
+export type InsertBusinessStory = z.infer<typeof insertBusinessStorySchema>;
+
+export type BusinessStoryCollection = typeof businessStoryCollections.$inferSelect;
+export type InsertBusinessStoryCollection = z.infer<typeof insertBusinessStoryCollectionSchema>;
+
+export type BusinessStoryCollectionItem = typeof businessStoryCollectionItems.$inferSelect;
+export type InsertBusinessStoryCollectionItem = z.infer<typeof insertBusinessStoryCollectionItemSchema>;
+
+export type BusinessStoryView = typeof businessStoryViews.$inferSelect;
+export type InsertBusinessStoryView = z.infer<typeof insertBusinessStoryViewSchema>;
