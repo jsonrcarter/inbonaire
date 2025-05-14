@@ -19,14 +19,25 @@ if (!process.env.STRIPE_SECRET_KEY) {
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
 
-// Seed the database with initial data
+// Seed the database with only superadmin
 async function seedDatabase() {
   try {
-    // Seed restaurant businesses
-    const oceanViewRestaurant = await storage.createBusiness({
-      name: "Ocean View Restaurant",
-      description: "A waterfront restaurant offering fresh seafood and spectacular views.",
-      address: "Kaya Grandi 19, Kralendijk",
+    // Clear existing data
+    await storage.clearAllData();
+    
+    // Create only superadmin user
+    const superadminPassword = await hashPassword("Bonaireishome01");
+    await storage.createUser({
+      username: "MasterJ-son",
+      email: "j-soncarter@hotmail.com",
+      password: superadminPassword,
+      fullName: "Jason Carter",
+      role: "SUPERADMIN",
+      emailVerified: true,
+      twoFactorEnabled: true
+    });
+    
+    console.log("Database reset successfully - only superadmin account remains");
       phone: "+599 717-1234",
       website: "https://oceanview.example.com",
       email: "info@oceanview.example.com",
