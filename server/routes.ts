@@ -327,25 +327,7 @@ async function seedDatabase() {
       category: "DIVE_SHOPS"
     });
 
-    const islandWellnessSpa = await storage.createBusiness({
-      name: "Island Wellness Spa",
-      description: "Luxurious spa offering massages, facials, and body treatments.",
-      address: "Kaya Gob. N. Debrot 80, Kralendijk",
-      phone: "+599 717-2345",
-      website: "https://islandwellness.example.com",
-      email: "relax@islandwellness.example.com",
-      imageUrl: "https://images.unsplash.com/photo-1544161515-4ab6ce6db874",
-      latitude: "12.1505",
-      longitude: "-68.2795",
-      priceRange: "HIGH",
-      businessType: "SERVICE",
-      isPremium: false
-    });
-
-    await storage.createBusinessCategory({
-      businessId: islandWellnessSpa.id,
-      category: "SPA_WELLNESS"
-    });
+    // Island Wellness Spa already created above
 
     const abCarRental = await storage.createBusiness({
       name: "AB Car Rental",
@@ -536,17 +518,7 @@ async function seedDatabase() {
     });
 
     // Seed users
-    // Create superadmin user
-    const adminPass = await hashPassword("Bonaireishome01");
-    await storage.createUser({
-      username: "MasterJ-son",
-      email: "j-soncarter@hotmail.com",
-      password: adminPass,
-      fullName: "Jason Carter",
-      role: "SUPERADMIN",
-      emailVerified: true,
-      twoFactorEnabled: true
-    });
+    // Superadmin user already created above
 
     // Create test users for reviews
     const testUser = await storage.createUser({
