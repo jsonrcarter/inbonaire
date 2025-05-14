@@ -53,45 +53,6 @@ async function seedDatabase() {
       isPremium: true
     });
 
-    // Create mock service business
-    const islandWellnessSpa = await storage.createBusiness({
-      name: "Island Wellness Spa",
-      description: "Luxurious spa offering massages, facials, and body treatments",
-      address: "Kaya Gob. N. Debrot 80, Kralendijk",
-      phone: "+599 717-2345",
-      website: "https://islandwellness.example.com",
-      email: "relax@islandwellness.example.com",
-      imageUrl: "https://images.unsplash.com/photo-1544161515-4ab6ce6db874",
-      latitude: "12.1505",
-      longitude: "-68.2795",
-      priceRange: "HIGH",
-      businessType: "SERVICE",
-      isPremium: false
-    });
-
-    // Add categories
-    await storage.createBusinessCategory({
-      businessId: oceanViewRestaurant.id,
-      category: "LOCAL_CUISINE"
-    });
-
-    await storage.createBusinessCategory({
-      businessId: islandWellnessSpa.id,
-      category: "SPA_WELLNESS"
-    });
-
-    console.log("Database seeded successfully - superadmin account and mock businesses created");
-      phone: "+599 717-1234",
-      website: "https://oceanview.example.com",
-      email: "info@oceanview.example.com",
-      imageUrl: "https://images.unsplash.com/photo-1555396273-367ea4eb4db5",
-      latitude: "12.1490",
-      longitude: "-68.2775",
-      priceRange: "MEDIUM",
-      businessType: "RESTAURANT",
-      isPremium: true
-    });
-
     await storage.createBusinessCategory({
       businessId: oceanViewRestaurant.id,
       category: "LOCAL_CUISINE"
@@ -112,6 +73,27 @@ async function seedDatabase() {
         isClosed: i === 1 // Closed on Mondays
       });
     }
+
+    // Create mock service business
+    const islandWellnessSpa = await storage.createBusiness({
+      name: "Island Wellness Spa",
+      description: "Luxurious spa offering massages, facials, and body treatments",
+      address: "Kaya Gob. N. Debrot 80, Kralendijk",
+      phone: "+599 717-2345",
+      website: "https://islandwellness.example.com",
+      email: "relax@islandwellness.example.com",
+      imageUrl: "https://images.unsplash.com/photo-1544161515-4ab6ce6db874",
+      latitude: "12.1505",
+      longitude: "-68.2795",
+      priceRange: "HIGH",
+      businessType: "SERVICE",
+      isPremium: false
+    });
+
+    await storage.createBusinessCategory({
+      businessId: islandWellnessSpa.id,
+      category: "SPA_WELLNESS"
+    });
 
     const islandCafe = await storage.createBusiness({
       name: "Green Island Cafe",
