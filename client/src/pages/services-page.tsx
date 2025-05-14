@@ -144,7 +144,7 @@ export default function ServicesPage() {
           <Tabs defaultValue="ALL_SERVICES" value={activeTab} onValueChange={handleTabChange} className="w-full mb-4">
             <TabsList className="grid grid-cols-5 mb-4">
               <TabsTrigger value="ALL_SERVICES">All</TabsTrigger>
-              <TabsTrigger value="SPA_WELLNESS">Wellness</TabsTrigger>
+              <TabsTrigger value="SPA_WELLNESS">Spa & Wellness</TabsTrigger>
               <TabsTrigger value="RENTAL">Rental</TabsTrigger>
               <TabsTrigger value="REPAIR">Repair</TabsTrigger>
               <TabsTrigger value="OTHER_SERVICES">Other</TabsTrigger>
