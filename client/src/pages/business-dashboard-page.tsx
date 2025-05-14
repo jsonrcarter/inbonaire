@@ -34,10 +34,25 @@ import {
   Clock, Image, Trash2, DollarSign, Users, CalendarClock, AlertTriangle, AlertCircle,
   MessageCircle, CircleCheck, Plus, CreditCard, Banknote, ImagePlus, EyeOff, 
   CheckCircle2, Calendar, Pencil, X, ArrowUpRight, Megaphone, Star, GripVertical,
-  MoreVertical
+  MoreVertical, HelpCircle
 } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { BusinessManagementTabs } from "@/components/business/management-tabs";
+import { 
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectLabel,
+  SelectTrigger,
+  SelectValue
+} from "@/components/ui/select";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 
 // Featured post form schema
 const featuredPostSchema = z.object({
@@ -62,6 +77,11 @@ export default function BusinessDashboardPage() {
   const [activeBusinessManagementTab, setActiveBusinessManagementTab] = useState("details");
   const [menuItemDialogOpen, setMenuItemDialogOpen] = useState(false);
   const [editingMenuItem, setEditingMenuItem] = useState(null);
+  
+  // Promotion form state
+  const [placementLocation, setPlacementLocation] = useState<string>("");
+  const [promotionDuration, setPromotionDuration] = useState<string>("daily");
+  const [isHappyHourDisabled, setIsHappyHourDisabled] = useState(false);
 
   // Set up inactivity timer for dashboard tab
   const [inactivityTimer, setInactivityTimer] = useState(null);
