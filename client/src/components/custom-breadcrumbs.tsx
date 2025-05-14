@@ -18,11 +18,9 @@ export function CustomBreadcrumbs({ items, className }: CustomBreadcrumbsProps) 
     <nav aria-label="Breadcrumb" className={cn("flex items-center text-sm text-muted-foreground", className)}>
       <ol className="flex items-center space-x-1">
         <li>
-          <Link href="/">
-            <a className="flex items-center hover:text-primary">
-              <Home className="h-3.5 w-3.5" />
-              <span className="sr-only">Home</span>
-            </a>
+          <Link href="/" className="flex items-center hover:text-primary">
+            <Home className="h-3.5 w-3.5" />
+            <span className="sr-only">Home</span>
           </Link>
         </li>
         
@@ -30,10 +28,8 @@ export function CustomBreadcrumbs({ items, className }: CustomBreadcrumbsProps) 
           <li key={index} className="flex items-center">
             <ChevronRight className="h-3.5 w-3.5 mx-1" />
             {item.href ? (
-              <Link href={item.href}>
-                <a className="hover:text-primary">
-                  {item.label}
-                </a>
+              <Link href={item.href} className="hover:text-primary">
+                {item.label}
               </Link>
             ) : (
               <span className="font-medium text-foreground">{item.label}</span>

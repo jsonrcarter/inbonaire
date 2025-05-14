@@ -509,7 +509,7 @@ export class MemStorage implements Storage {
 
   async clearAllData(): Promise<void> {
     // Store the superadmin user, if it exists
-    let superadmin: User | undefined = Array.from(this.users.values()).find(user => user.role === 'superadmin');
+    let superadmin: User | undefined = Array.from(this.users.values()).find(user => user.role === 'SUPERADMIN');
   
     // Clear all maps
     this.users = new Map();
