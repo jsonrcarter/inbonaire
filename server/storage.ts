@@ -723,8 +723,6 @@ export class MemStorage implements Storage {
   }
 
   async updateBusiness(id: number, data: Partial<InsertBusiness>): Promise<Business> {
-<replit_final_file>
-{
     const business = await this.getBusiness(id);
     if (!business) throw new Error(`Business not found: ${id}`);
 

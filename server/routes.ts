@@ -91,7 +91,7 @@ async function seedDatabase() {
     });
 
     await storage.createBusinessCategory({
-      businessId: islandWellnessSpa.id,
+      businessId: wellnessSpa.id,
       category: "SPA_WELLNESS"
     });
 
