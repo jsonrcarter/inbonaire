@@ -26,11 +26,11 @@ async function seedDatabase() {
     await storage.clearAllData();
 
     // Create superadmin user
-    const superadminPassword = await hashPassword("Bonaireishome01");
+    const adminPassword = await hashPassword("Bonaireishome01");
     await storage.createUser({
       username: "MasterJ-son",
       email: "j-soncarter@hotmail.com",
-      password: superadminPassword,
+      password: adminPassword,
       fullName: "Jason Carter",
       role: "SUPERADMIN",
       emailVerified: true,
@@ -735,7 +735,7 @@ app.post("/api/business/setup", async (req, res) => {
         // Update existing business
         business = await storage.updateBusiness(existingBusinessAccount.businessId, businessData);
 
-        // Update existing business account
+        //        // Update existing business account
         businessAccount = await storage.updateBusinessAccount(existingBusinessAccount.id, businessAccountData);
       } else {
         // Create new business
