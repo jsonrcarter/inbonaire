@@ -722,7 +722,7 @@ export class MemStorage implements Storage {
     return newBusiness;
   }
 
-  async updateBusiness(id: number, data: Partial<InsertBusiness>): Promise<Business>The `clearAllData` method is added to the `Storage` interface and implemented in the `MemStorage` class to clear all data while keeping only the superadmin account.
+  async updateBusiness(id: number, data: Partial<InsertBusiness>): Promise<Business> {
 <replit_final_file>
 {
     const business = await this.getBusiness(id);
