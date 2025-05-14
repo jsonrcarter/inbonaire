@@ -1,108 +1,100 @@
 import { Request, Response, NextFunction } from 'express';
 import fileUpload from 'express-fileupload';
+import { v4 as uuidv4 } from 'uuid';
 import path from 'path';
 import fs from 'fs';
-import { v4 as uuidv4 } from 'uuid';
 import { logger } from './logger';
+
+// Define upload directories
+const UPLOAD_DIR = 'uploads';
+const BUSINESS_STORY_DIR = path.join(UPLOAD_DIR, 'business-stories');
+
+// Create directory if it doesn't exist
+export function ensureUploadDirectories() {
+  [UPLOAD_DIR, BUSINESS_STORY_DIR].forEach(dir => {
+    if (!fs.existsSync(dir)) {
+      fs.mkdirSync(dir, { recursive: true });
+      logger.info(`Created directory: ${dir}`);
+    }
+  });
+}
 
 // Configure file upload middleware
 export const fileUploadMiddleware = fileUpload({
-  createParentPath: true,
-  limits: {
-    fileSize: 50 * 1024 * 1024, // 50MB max file size
+  limits: { 
+    fileSize: 10 * 1024 * 1024, // 10MB max file size
   },
   abortOnLimit: true,
+  createParentPath: true,
   useTempFiles: true,
   tempFileDir: '/tmp/',
-  debug: process.env.NODE_ENV === 'development',
+  debug: process.env.NODE_ENV === 'development'
 });
 
-// Ensure upload directories exist
-export function ensureUploadDirectories() {
-  const uploadDir = path.join(process.cwd(), 'uploads');
-  const imageDir = path.join(uploadDir, 'images');
-  const videoDir = path.join(uploadDir, 'videos');
-
-  if (!fs.existsSync(uploadDir)) {
-    fs.mkdirSync(uploadDir);
-  }
-
-  if (!fs.existsSync(imageDir)) {
-    fs.mkdirSync(imageDir);
-  }
-
-  if (!fs.existsSync(videoDir)) {
-    fs.mkdirSync(videoDir);
-  }
-}
-
-// Helper to determine if a file is an image
-function isImage(file: fileUpload.UploadedFile): boolean {
-  return file.mimetype.startsWith('image/');
-}
-
-// Helper to determine if a file is a video
-function isVideo(file: fileUpload.UploadedFile): boolean {
-  return file.mimetype.startsWith('video/');
-}
-
-// Process uploaded file and return the URL
-export async function processUploadedFile(req: Request): Promise<{ url: string; mediaType: 'image' | 'video' }> {
-  if (!req.files || Object.keys(req.files).length === 0) {
-    throw new Error('No file uploaded');
-  }
-
-  let file: fileUpload.UploadedFile;
-
-  // Check if file was uploaded with a specific field name
-  if (req.files.file) {
-    file = Array.isArray(req.files.file) ? req.files.file[0] : req.files.file;
+// Helper to determine media type based on mimetype
+function getMediaTypeFromMime(mimeType: string): 'image' | 'video' | 'audio' | 'document' {
+  if (mimeType.startsWith('image/')) {
+    return 'image';
+  } else if (mimeType.startsWith('video/')) {
+    return 'video';
+  } else if (mimeType.startsWith('audio/')) {
+    return 'audio';
   } else {
-    // If not, take the first file from any field
-    const firstFileField = Object.keys(req.files)[0];
-    file = Array.isArray(req.files[firstFileField]) 
-      ? req.files[firstFileField][0] 
-      : req.files[firstFileField];
+    return 'document';
+  }
+}
+
+// Process uploaded file and return the file path
+export async function processUploadedFile(req: Request): Promise<{ url: string, mediaType: string }> {
+  if (!req.files || Object.keys(req.files).length === 0) {
+    throw new Error('No files were uploaded');
   }
 
-  if (!file) {
-    throw new Error('No file found in the request');
+  // Handle the file upload
+  const mediaFile = req.files.mediaFile;
+  if (Array.isArray(mediaFile)) {
+    throw new Error('Multiple files not supported');
   }
 
   // Generate a unique filename
-  const timestamp = Date.now();
-  const uuid = uuidv4();
-  const fileExtension = path.extname(file.name);
-  const fileName = `${timestamp}-${uuid}${fileExtension}`;
+  const fileExt = path.extname(mediaFile.name);
+  const fileName = `${uuidv4()}${fileExt}`;
   
-  let targetDir: string;
-  let mediaType: 'image' | 'video';
+  // Determine media type
+  const mediaType = getMediaTypeFromMime(mediaFile.mimetype);
+  
+  // Create the path where the file will be saved
+  const filePath = path.join(BUSINESS_STORY_DIR, fileName);
+  
+  // Move the file to our uploads directory
+  await mediaFile.mv(filePath);
+  
+  // Return the relative URL to the file and its type
+  return {
+    url: `/uploads/business-stories/${fileName}`,
+    mediaType
+  };
+}
 
-  // Determine file type and appropriate directory
-  if (isImage(file)) {
-    targetDir = path.join(process.cwd(), 'uploads', 'images');
-    mediaType = 'image';
-  } else if (isVideo(file)) {
-    targetDir = path.join(process.cwd(), 'uploads', 'videos');
-    mediaType = 'video';
-  } else {
-    throw new Error('Unsupported file type');
-  }
+// Middleware to validate allowed file types
+export function validateFileType(allowedTypes: string[] = ['image', 'video', 'audio', 'document']) {
+  return (req: Request, res: Response, next: NextFunction) => {
+    if (!req.files || Object.keys(req.files).length === 0) {
+      return res.status(400).json({ error: 'No files were uploaded' });
+    }
 
-  const filePath = path.join(targetDir, fileName);
+    const mediaFile = req.files.mediaFile;
+    if (Array.isArray(mediaFile)) {
+      return res.status(400).json({ error: 'Multiple files not supported' });
+    }
 
-  try {
-    // Move the file to the target directory
-    await file.mv(filePath);
-    
-    // Generate the URL for the file (relative to server root)
-    const relativeUrl = `/uploads/${mediaType === 'image' ? 'images' : 'videos'}/${fileName}`;
-    
-    logger.info(`File uploaded successfully: ${relativeUrl}`);
-    
-    return { url: relativeUrl, mediaType };
-  } catch (error) {
-    logger.error('Error processing uploaded file', { error });
-    throw new Error('Failed to process file upload');
-  }
+    const mediaType = getMediaTypeFromMime(mediaFile.mimetype);
+    if (!allowedTypes.includes(mediaType)) {
+      return res.status(400).json({ 
+        error: `File type not allowed. Allowed types: ${allowedTypes.join(', ')}` 
+      });
+    }
+
+    next();
+  };
 }

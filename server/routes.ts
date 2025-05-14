@@ -1,4 +1,4 @@
-import type { Express } from "express";
+import express, { type Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { setupAuth, hashPassword } from "./auth";
@@ -139,7 +139,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
   
   // Create a new story
-  app.post("/api/businesses/:businessId/stories", async (req, res) => {
+  app.post("/api/businesses/:businessId/stories", fileUploadMiddleware, async (req, res) => {
     try {
       if (!req.isAuthenticated()) {
         return res.status(401).json({ error: "Unauthorized" });
@@ -152,12 +152,35 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       // TODO: Add validation to ensure user is authorized to add stories for this business
       
-      const newStory = await storage.createBusinessStory({
-        businessId,
-        ...req.body
-      });
+      // Process the uploaded file
+      if (!req.files || Object.keys(req.files).length === 0) {
+        return res.status(400).json({ error: "No file uploaded" });
+      }
       
-      res.status(201).json(newStory);
+      try {
+        // Process the file upload
+        const { url: mediaUrl, mediaType } = await processUploadedFile(req);
+        
+        // Create the story with the file URL
+        const caption = req.body.caption || null;
+        const displayOrder = req.body.displayOrder ? parseInt(req.body.displayOrder) : null;
+        
+        const newStory = await storage.createBusinessStory({
+          businessId,
+          mediaUrl,
+          mediaType,
+          caption,
+          displayOrder,
+          isActive: true,
+          expiresAt: null // Doesn't expire by default
+        });
+        
+        res.status(201).json(newStory);
+      } catch (uploadError) {
+        logger.error("Error processing file upload", { error: uploadError });
+        return res.status(400).json({ error: "Failed to process file upload" });
+      }
+      
     } catch (error) {
       logger.error("Error creating story", { error });
       res.status(500).json({ error: "Failed to create story" });
@@ -280,7 +303,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         userId,
         ipAddress: req.ip,
         userAgent: req.get("User-Agent") || null,
-        viewedAt: new Date()
+        completedViewing: true,
+        viewDuration: null, // We don't track view duration in this basic implementation
+        viewSource: 'app'
       });
       
       res.sendStatus(200);
