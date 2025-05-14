@@ -40,7 +40,12 @@ import {
   financialSummaries, FinancialSummary, InsertFinancialSummary,
   // Superadmin analytics and financial tracking
   platformAnalytics, PlatformAnalytic, InsertPlatformAnalytic,
-  paymentAnalytics, PaymentAnalytic, InsertPaymentAnalytic
+  paymentAnalytics, PaymentAnalytic, InsertPaymentAnalytic,
+  // Business Story types
+  businessStories, BusinessStory, InsertBusinessStory,
+  businessStoryCollections, BusinessStoryCollection, InsertBusinessStoryCollection,
+  businessStoryCollectionItems, BusinessStoryCollectionItem, InsertBusinessStoryCollectionItem,
+  businessStoryViews, BusinessStoryView, InsertBusinessStoryView
 } from "@shared/schema";
 import session from "express-session";
 import createMemoryStore from "memorystore";
@@ -58,6 +63,30 @@ export interface Storage {
   getUserByAuthProviderId(authProviderId: string): Promise<User | undefined>;
   getUsers(role?: string, limit?: number): Promise<User[]>;
   createUser(user: InsertUser): Promise<User>;
+  
+  // Business Story methods
+  getBusinessStories(businessId: number): Promise<BusinessStory[]>;
+  getBusinessStory(storyId: number): Promise<BusinessStory | undefined>;
+  createBusinessStory(story: InsertBusinessStory): Promise<BusinessStory>;
+  updateBusinessStory(storyId: number, story: Partial<InsertBusinessStory>): Promise<BusinessStory | undefined>;
+  deleteBusinessStory(storyId: number): Promise<boolean>;
+  updateBusinessStoryOrder(businessId: number, storyIds: number[]): Promise<boolean>;
+  incrementStoryViewCount(storyId: number): Promise<boolean>;
+  
+  // Business Story Collection methods
+  getBusinessStoryCollections(businessId: number): Promise<BusinessStoryCollection[]>;
+  getBusinessStoryCollection(collectionId: number): Promise<BusinessStoryCollection | undefined>;
+  createBusinessStoryCollection(collection: InsertBusinessStoryCollection): Promise<BusinessStoryCollection>;
+  updateBusinessStoryCollection(collectionId: number, collection: Partial<InsertBusinessStoryCollection>): Promise<BusinessStoryCollection | undefined>;
+  deleteBusinessStoryCollection(collectionId: number): Promise<boolean>;
+  
+  // Business Story Collection Item methods
+  addStoryToCollection(collectionId: number, storyId: number, displayOrder?: number): Promise<BusinessStoryCollectionItem>;
+  removeStoryFromCollection(collectionId: number, storyId: number): Promise<boolean>;
+  getStoriesInCollection(collectionId: number): Promise<BusinessStory[]>;
+  
+  // Business Story View tracking
+  recordStoryView(view: InsertBusinessStoryView): Promise<BusinessStoryView>;
   updateUser(id: number, data: Partial<Omit<InsertUser, 'email' | 'username'>>): Promise<User>;
   deleteUser(id: number): Promise<void>;
 
@@ -363,6 +392,11 @@ export class MemStorage implements Storage {
   // Superadmin analytics and financial tracking
   private platformAnalytics: Map<number, PlatformAnalytic>;
   private paymentAnalytics: Map<number, PaymentAnalytic>;
+  // Business Story tables
+  private businessStories: Map<number, BusinessStory>;
+  private businessStoryCollections: Map<number, BusinessStoryCollection>;
+  private businessStoryCollectionItems: Map<number, BusinessStoryCollectionItem>;
+  private businessStoryViews: Map<number, BusinessStoryView>;
   sessionStore: any; // MemoryStore instance
 
   private userCurrentId: number;
@@ -406,6 +440,11 @@ export class MemStorage implements Storage {
   // Superadmin analytics and financial tracking IDs
   private platformAnalyticCurrentId: number;
   private paymentAnalyticCurrentId: number;
+  // Business Story IDs
+  private businessStoryCurrentId: number;
+  private businessStoryCollectionCurrentId: number;
+  private businessStoryCollectionItemCurrentId: number;
+  private businessStoryViewCurrentId: number;
 
   constructor() {
     this.sessionStore = new MemoryStore({
