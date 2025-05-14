@@ -608,7 +608,16 @@ export default function BusinessDashboardPage() {
                             </TooltipProvider>
                           </div>
                           
-                          <Select>
+                          <Select 
+                            value={placementLocation} 
+                            onValueChange={(value) => {
+                              setPlacementLocation(value);
+                              // If Happy Hour is selected, force the duration to daily
+                              if (value === "happy-hour") {
+                                setPromotionDuration("daily");
+                              }
+                            }}
+                          >
                             <SelectTrigger id="placement-location">
                               <SelectValue placeholder="Select a location" />
                             </SelectTrigger>
@@ -616,7 +625,14 @@ export default function BusinessDashboardPage() {
                               <SelectItem value="shopping">Shopping</SelectItem>
                               <SelectItem value="events">Events</SelectItem>
                               <SelectItem value="services">Services</SelectItem>
-                              <SelectItem value="happy-hour">
+                              <SelectItem 
+                                value="happy-hour"
+                                disabled={!(business?.businessType === "RESTAURANT" || 
+                                           business?.mainCategory === "LOCAL_CUISINE" ||
+                                           business?.mainCategory === "DINING" ||
+                                           business?.mainCategory === "SOUL_FOOD" ||
+                                           business?.mainCategory === "FAST_FOOD")}
+                              >
                                 <div className="flex items-center">
                                   <span>Happy Hour</span>
                                   <TooltipProvider>
@@ -651,14 +667,28 @@ export default function BusinessDashboardPage() {
                             </TooltipProvider>
                           </div>
                           
-                          <Select defaultValue="daily">
+                          <Select 
+                            value={placementLocation === "happy-hour" ? "daily" : promotionDuration}
+                            onValueChange={(value) => setPromotionDuration(value)}
+                            disabled={placementLocation === "happy-hour"}
+                          >
                             <SelectTrigger id="promotion-duration">
                               <SelectValue placeholder="Select duration" />
                             </SelectTrigger>
                             <SelectContent>
                               <SelectItem value="daily">Daily Special ($5.50)</SelectItem>
-                              <SelectItem value="weekly">Weekly Special ($17.50)</SelectItem>
-                              <SelectItem value="monthly">Monthly Promotion ($40.00)</SelectItem>
+                              <SelectItem 
+                                value="weekly" 
+                                disabled={placementLocation === "happy-hour"}
+                              >
+                                Weekly Special ($17.50)
+                              </SelectItem>
+                              <SelectItem 
+                                value="monthly" 
+                                disabled={placementLocation === "happy-hour"}
+                              >
+                                Monthly Promotion ($40.00)
+                              </SelectItem>
                             </SelectContent>
                           </Select>
                         </div>
@@ -670,7 +700,24 @@ export default function BusinessDashboardPage() {
                       </div>
                       
                       <DialogFooter>
-                        <Button type="submit">Create Promotion</Button>
+                        <Button 
+                          type="submit" 
+                          onClick={() => {
+                            // Show success message
+                            toast({
+                              title: "Promotion created",
+                              description: placementLocation === "happy-hour" 
+                                ? "Your Happy Hour promotion will appear in the Events tab and will auto-expire after 24 hours"
+                                : "Your promotion has been created successfully",
+                            });
+                            
+                            // Clear form data
+                            setPlacementLocation("");
+                            setPromotionDuration("daily");
+                          }}
+                        >
+                          Create Promotion
+                        </Button>
                       </DialogFooter>
                     </DialogContent>
                   </Dialog>
