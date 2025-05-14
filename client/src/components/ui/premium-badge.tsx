@@ -4,9 +4,18 @@ import { Crown } from "lucide-react";
 interface PremiumBadgeProps {
   className?: string;
   size?: 'sm' | 'md';
+  business?: {
+    stripeSubscriptionStatus?: string;
+    stripeSubscriptionPlan?: string;
+  };
 }
 
-export function PremiumBadge({ className, size = 'md' }: PremiumBadgeProps) {
+export function PremiumBadge({ className, size = 'md', business }: PremiumBadgeProps) {
+  if (business && (!business.stripeSubscriptionStatus || 
+      business.stripeSubscriptionStatus !== 'active' || 
+      business.stripeSubscriptionPlan !== 'premium')) {
+    return null;
+  }
   return (
     <div 
       className={cn(

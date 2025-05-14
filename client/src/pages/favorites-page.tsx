@@ -7,6 +7,17 @@ import { useLocation } from "wouter";
 
 export default function FavoritesPage() {
   const [, navigate] = useLocation();
+  const [showReelsModal, setShowReelsModal] = useState(false);
+  
+  // Fetch favorite business reels
+  const { data: favoriteReels = [] } = useQuery({
+    queryKey: ["/api/favorites/reels"],
+    queryFn: async () => {
+      const res = await fetch("/api/favorites/reels");
+      if (!res.ok) throw new Error("Failed to fetch favorite reels");
+      return res.json();
+    }
+  });
   
   // Fetch favorites
   const { data: favorites = [], isLoading } = useQuery({
@@ -26,6 +37,24 @@ export default function FavoritesPage() {
         <div className="mt-4">
           <h2 className="text-xl font-bold mb-4">Saved Places</h2>
           
+          {favoriteReels.length > 0 && (
+            <div className="mb-8">
+              <div className="flex justify-between items-center mb-4">
+                <h2 className="text-xl font-bold">Reels</h2>
+                <Button variant="outline" onClick={() => setShowReelsModal(true)}>
+                  Watch All
+                </Button>
+              </div>
+              <div className="grid grid-cols-3 gap-4 mb-6">
+                {favoriteReels.slice(0, 3).map((reel) => (
+                  <div key={reel.id} className="aspect-[9/16] rounded-lg overflow-hidden">
+                    <BusinessReel media={[reel]} />
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
           {isLoading ? (
             <div className="flex justify-center py-12">
               <Loader2 className="h-8 w-8 animate-spin text-primary" />

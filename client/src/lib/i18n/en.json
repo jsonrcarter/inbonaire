@@ -90,7 +90,7 @@
     "activeOrders": "Active Orders",
     "completedOrders": "Completed Orders",
     "cancelledOrders": "Cancelled Orders",
-    
+
     "auth": {
       "title": "Business Login",
       "subtitle": "Sign in to manage your business on inBonaire",
@@ -122,7 +122,7 @@
       "benefit3Title": "Business Analytics",
       "benefit3Description": "Access insights and analytics to grow your business"
     },
-    
+
     "dashboard": {
       "title": "Business Dashboard",
       "welcome": "Welcome",
@@ -174,5 +174,6 @@
     "spanish": "Spanish",
     "papiamentu": "Papiamentu",
     "selectLanguage": "Select Language"
-  }
+  },
+  "SPA_WELLNESS": "Wellness"
 }
