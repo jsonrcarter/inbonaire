@@ -1877,7 +1877,50 @@ export class MemStorage implements Storage {
 
   // Business Account methods (inBonairePro)
   async getBusinessAccount(id: number): Promise<BusinessAccount | undefined> {
+    // Add mock business account
+    const mockAccount: BusinessAccount = {
+      id: 1,
+      userId: 1,
+      businessId: 1,
+      acceptsOrders: true,
+      deliveryAvailable: true,
+      deliveryRadius: "5.0",
+      minOrderAmount: "15.00",
+      bankName: "MCB Bank",
+      accountNumber: "****1234",
+      routingNumber: "****5678",
+      subscriptionTier: "premium",
+      subscriptionExpiresAt: new Date("2025-12-31"),
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      balance: 2500.50,
+      customerCount: 150,
+      monthlyRevenue: 4800.75,
+      plan: "Premium"
+    };
+
+    this.businessAccounts.set(1, mockAccount);
     return this.businessAccounts.get(id);
+  }
+
+  async createBusiness(business: InsertBusiness): Promise<Business> {
+    // Add mock business
+    const mockBusiness: Business = {
+      id: 1,
+      name: "Island Flavors Restaurant",
+      description: "Authentic Caribbean cuisine with ocean views",
+      address: "Kaya Grandi 15, Kralendijk",
+      phone: "+599 123-4567",
+      website: "www.islandflavors.com",
+      email: "info@islandflavors.com",
+      imageUrl: "/images/restaurant.jpg",
+      businessType: "RESTAURANT",
+      isPremium: true,
+      createdAt: new Date()
+    };
+
+    this.businesses.set(1, mockBusiness);
+    return mockBusiness;
   }
 
   async getBusinessAccountByUserId(userId: number): Promise<BusinessAccount | undefined> {
