@@ -75,7 +75,7 @@ async function seedDatabase() {
     }
 
     // Create mock service business
-    const islandWellnessSpa = await storage.createBusiness({
+    const wellnessSpa = await storage.createBusiness({
       name: "Island Wellness Spa",
       description: "Luxurious spa offering massages, facials, and body treatments",
       address: "Kaya Gob. N. Debrot 80, Kralendijk",
@@ -537,11 +537,11 @@ async function seedDatabase() {
 
     // Seed users
     // Create superadmin user
-    const superadminPassword = await hashPassword("Bonaireishome01");
+    const adminPass = await hashPassword("Bonaireishome01");
     await storage.createUser({
       username: "MasterJ-son",
       email: "j-soncarter@hotmail.com",
-      password: superadminPassword,
+      password: adminPass,
       fullName: "Jason Carter",
       role: "SUPERADMIN",
       emailVerified: true,
