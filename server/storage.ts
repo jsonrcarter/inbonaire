@@ -641,6 +641,12 @@ export class MemStorage implements Storage {
     this.financialSummaryCurrentId = 1;
     this.platformAnalyticCurrentId = 1;
     this.paymentAnalyticCurrentId = 1;
+    
+    // Business Story IDs
+    this.businessStoryCurrentId = 1;
+    this.businessStoryCollectionCurrentId = 1;
+    this.businessStoryCollectionItemCurrentId = 1;
+    this.businessStoryViewCurrentId = 1;
   
     // Restore the superadmin user
     if (superadmin) {
@@ -3510,6 +3516,300 @@ export class MemStorage implements Storage {
       amountRefunded: 0,
       disputes: []
     };
+  }
+
+  // Business Story methods
+  async getBusinessStories(businessId: number): Promise<BusinessStory[]> {
+    const stories = Array.from(this.businessStories.values())
+      .filter(story => story.businessId === businessId)
+      .sort((a, b) => a.displayOrder - b.displayOrder);
+    return stories;
+  }
+
+  async getBusinessStory(storyId: number): Promise<BusinessStory | undefined> {
+    return this.businessStories.get(storyId);
+  }
+
+  async createBusinessStory(story: InsertBusinessStory): Promise<BusinessStory> {
+    const id = this.businessStoryCurrentId++;
+    const now = new Date();
+    
+    // Set displayOrder to the highest order + 1 if not provided
+    if (!story.displayOrder) {
+      const existingStories = await this.getBusinessStories(story.businessId);
+      const maxOrder = existingStories.length > 0 
+        ? Math.max(...existingStories.map(s => s.displayOrder)) 
+        : 0;
+      story.displayOrder = maxOrder + 1;
+    }
+    
+    const newStory: BusinessStory = {
+      id,
+      createdAt: now,
+      updatedAt: now,
+      viewCount: 0,
+      isActive: true,
+      ...story
+    };
+    
+    this.businessStories.set(id, newStory);
+    return newStory;
+  }
+
+  async updateBusinessStory(storyId: number, story: Partial<InsertBusinessStory>): Promise<BusinessStory | undefined> {
+    const existingStory = this.businessStories.get(storyId);
+    
+    if (!existingStory) {
+      return undefined;
+    }
+    
+    const updatedStory: BusinessStory = {
+      ...existingStory,
+      ...story,
+      updatedAt: new Date()
+    };
+    
+    this.businessStories.set(storyId, updatedStory);
+    return updatedStory;
+  }
+
+  async deleteBusinessStory(storyId: number): Promise<boolean> {
+    const exists = this.businessStories.has(storyId);
+    
+    if (exists) {
+      // Also delete any collection items containing this story
+      const collectionItems = Array.from(this.businessStoryCollectionItems.values())
+        .filter(item => item.storyId === storyId);
+        
+      for (const item of collectionItems) {
+        this.businessStoryCollectionItems.delete(item.id);
+      }
+      
+      // Delete the story
+      this.businessStories.delete(storyId);
+    }
+    
+    return exists;
+  }
+
+  async updateBusinessStoryOrder(businessId: number, storyIds: number[]): Promise<boolean> {
+    const stories = await this.getBusinessStories(businessId);
+    const storyMap = new Map(stories.map(story => [story.id, story]));
+    
+    // Verify that all story IDs belong to this business
+    for (const id of storyIds) {
+      if (!storyMap.has(id)) {
+        return false;
+      }
+    }
+    
+    // Update the display order of each story
+    storyIds.forEach((id, index) => {
+      const story = storyMap.get(id);
+      if (story) {
+        story.displayOrder = index + 1;
+        story.updatedAt = new Date();
+        this.businessStories.set(id, story);
+      }
+    });
+    
+    return true;
+  }
+
+  async incrementStoryViewCount(storyId: number): Promise<boolean> {
+    const story = this.businessStories.get(storyId);
+    
+    if (!story) {
+      return false;
+    }
+    
+    story.viewCount += 1;
+    this.businessStories.set(storyId, story);
+    return true;
+  }
+  
+  // Business Story Collection methods
+  async getBusinessStoryCollections(businessId: number): Promise<BusinessStoryCollection[]> {
+    return Array.from(this.businessStoryCollections.values())
+      .filter(collection => collection.businessId === businessId)
+      .sort((a, b) => a.displayOrder - b.displayOrder);
+  }
+
+  async getBusinessStoryCollection(collectionId: number): Promise<BusinessStoryCollection | undefined> {
+    return this.businessStoryCollections.get(collectionId);
+  }
+
+  async createBusinessStoryCollection(collection: InsertBusinessStoryCollection): Promise<BusinessStoryCollection> {
+    const id = this.businessStoryCollectionCurrentId++;
+    const now = new Date();
+    
+    // Set displayOrder to the highest order + 1 if not provided
+    if (!collection.displayOrder) {
+      const existingCollections = await this.getBusinessStoryCollections(collection.businessId);
+      const maxOrder = existingCollections.length > 0 
+        ? Math.max(...existingCollections.map(c => c.displayOrder)) 
+        : 0;
+      collection.displayOrder = maxOrder + 1;
+    }
+    
+    const newCollection: BusinessStoryCollection = {
+      id,
+      createdAt: now,
+      updatedAt: now,
+      storyCount: 0,
+      isActive: true,
+      ...collection
+    };
+    
+    this.businessStoryCollections.set(id, newCollection);
+    return newCollection;
+  }
+
+  async updateBusinessStoryCollection(collectionId: number, collection: Partial<InsertBusinessStoryCollection>): Promise<BusinessStoryCollection | undefined> {
+    const existingCollection = this.businessStoryCollections.get(collectionId);
+    
+    if (!existingCollection) {
+      return undefined;
+    }
+    
+    const updatedCollection: BusinessStoryCollection = {
+      ...existingCollection,
+      ...collection,
+      updatedAt: new Date()
+    };
+    
+    this.businessStoryCollections.set(collectionId, updatedCollection);
+    return updatedCollection;
+  }
+
+  async deleteBusinessStoryCollection(collectionId: number): Promise<boolean> {
+    const exists = this.businessStoryCollections.has(collectionId);
+    
+    if (exists) {
+      // Delete all collection items first
+      const collectionItems = Array.from(this.businessStoryCollectionItems.values())
+        .filter(item => item.collectionId === collectionId);
+        
+      for (const item of collectionItems) {
+        this.businessStoryCollectionItems.delete(item.id);
+      }
+      
+      // Delete the collection
+      this.businessStoryCollections.delete(collectionId);
+    }
+    
+    return exists;
+  }
+  
+  // Business Story Collection Item methods
+  async addStoryToCollection(collectionId: number, storyId: number, displayOrder?: number): Promise<BusinessStoryCollectionItem> {
+    // Check if collection and story exist
+    const collection = this.businessStoryCollections.get(collectionId);
+    const story = this.businessStories.get(storyId);
+    
+    if (!collection || !story) {
+      throw new Error('Collection or story not found');
+    }
+    
+    // Check if story already exists in collection
+    const existingItems = Array.from(this.businessStoryCollectionItems.values())
+      .filter(item => item.collectionId === collectionId);
+      
+    const existingItem = existingItems.find(item => item.storyId === storyId);
+    if (existingItem) {
+      return existingItem;
+    }
+    
+    // Determine display order
+    let newDisplayOrder = displayOrder;
+    if (!newDisplayOrder) {
+      newDisplayOrder = existingItems.length > 0 
+        ? Math.max(...existingItems.map(item => item.displayOrder)) + 1 
+        : 1;
+    }
+    
+    // Create new collection item
+    const id = this.businessStoryCollectionItemCurrentId++;
+    const now = new Date();
+    
+    const newItem: BusinessStoryCollectionItem = {
+      id,
+      collectionId,
+      storyId,
+      displayOrder: newDisplayOrder,
+      createdAt: now,
+      updatedAt: now
+    };
+    
+    this.businessStoryCollectionItems.set(id, newItem);
+    
+    // Update the story count in the collection
+    collection.storyCount = existingItems.length + 1;
+    collection.updatedAt = now;
+    this.businessStoryCollections.set(collectionId, collection);
+    
+    return newItem;
+  }
+
+  async removeStoryFromCollection(collectionId: number, storyId: number): Promise<boolean> {
+    // Find the collection item
+    const item = Array.from(this.businessStoryCollectionItems.values())
+      .find(item => item.collectionId === collectionId && item.storyId === storyId);
+      
+    if (!item) {
+      return false;
+    }
+    
+    // Remove the item
+    this.businessStoryCollectionItems.delete(item.id);
+    
+    // Update the collection
+    const collection = this.businessStoryCollections.get(collectionId);
+    if (collection) {
+      collection.storyCount = Math.max(0, collection.storyCount - 1);
+      collection.updatedAt = new Date();
+      this.businessStoryCollections.set(collectionId, collection);
+    }
+    
+    return true;
+  }
+
+  async getStoriesInCollection(collectionId: number): Promise<BusinessStory[]> {
+    // Get all collection items for this collection
+    const collectionItems = Array.from(this.businessStoryCollectionItems.values())
+      .filter(item => item.collectionId === collectionId)
+      .sort((a, b) => a.displayOrder - b.displayOrder);
+      
+    // Get the stories
+    const stories: BusinessStory[] = [];
+    
+    for (const item of collectionItems) {
+      const story = this.businessStories.get(item.storyId);
+      if (story) {
+        stories.push(story);
+      }
+    }
+    
+    return stories;
+  }
+  
+  // Business Story View tracking
+  async recordStoryView(view: InsertBusinessStoryView): Promise<BusinessStoryView> {
+    const id = this.businessStoryViewCurrentId++;
+    const now = new Date();
+    
+    const newView: BusinessStoryView = {
+      id,
+      createdAt: now,
+      ...view
+    };
+    
+    this.businessStoryViews.set(id, newView);
+    
+    // Increment the view count on the story
+    await this.incrementStoryViewCount(view.storyId);
+    
+    return newView;
   }
 }
 

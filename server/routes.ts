@@ -98,6 +98,372 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Business Story endpoints
+  // Get all stories for a business
+  app.get("/api/businesses/:businessId/stories", async (req, res) => {
+    try {
+      const businessId = parseInt(req.params.businessId);
+      if (isNaN(businessId)) {
+        return res.status(400).json({ error: "Invalid business ID" });
+      }
+      
+      const stories = await storage.getBusinessStories(businessId);
+      res.json(stories);
+    } catch (error) {
+      logger.error("Error fetching business stories", { error });
+      res.status(500).json({ error: "Failed to fetch business stories" });
+    }
+  });
+  
+  // Get a specific story
+  app.get("/api/stories/:storyId", async (req, res) => {
+    try {
+      const storyId = parseInt(req.params.storyId);
+      if (isNaN(storyId)) {
+        return res.status(400).json({ error: "Invalid story ID" });
+      }
+      
+      const story = await storage.getBusinessStory(storyId);
+      if (!story) {
+        return res.status(404).json({ error: "Story not found" });
+      }
+      
+      res.json(story);
+    } catch (error) {
+      logger.error("Error fetching story", { error });
+      res.status(500).json({ error: "Failed to fetch story" });
+    }
+  });
+  
+  // Create a new story
+  app.post("/api/businesses/:businessId/stories", async (req, res) => {
+    try {
+      if (!req.isAuthenticated()) {
+        return res.status(401).json({ error: "Unauthorized" });
+      }
+      
+      const businessId = parseInt(req.params.businessId);
+      if (isNaN(businessId)) {
+        return res.status(400).json({ error: "Invalid business ID" });
+      }
+      
+      // TODO: Add validation to ensure user is authorized to add stories for this business
+      
+      const newStory = await storage.createBusinessStory({
+        businessId,
+        ...req.body
+      });
+      
+      res.status(201).json(newStory);
+    } catch (error) {
+      logger.error("Error creating story", { error });
+      res.status(500).json({ error: "Failed to create story" });
+    }
+  });
+  
+  // Update a story
+  app.patch("/api/stories/:storyId", async (req, res) => {
+    try {
+      if (!req.isAuthenticated()) {
+        return res.status(401).json({ error: "Unauthorized" });
+      }
+      
+      const storyId = parseInt(req.params.storyId);
+      if (isNaN(storyId)) {
+        return res.status(400).json({ error: "Invalid story ID" });
+      }
+      
+      // Get the story to check ownership
+      const story = await storage.getBusinessStory(storyId);
+      if (!story) {
+        return res.status(404).json({ error: "Story not found" });
+      }
+      
+      // TODO: Add validation to ensure user is authorized to update this story
+      
+      const updatedStory = await storage.updateBusinessStory(storyId, req.body);
+      if (!updatedStory) {
+        return res.status(404).json({ error: "Story not found" });
+      }
+      
+      res.json(updatedStory);
+    } catch (error) {
+      logger.error("Error updating story", { error });
+      res.status(500).json({ error: "Failed to update story" });
+    }
+  });
+  
+  // Delete a story
+  app.delete("/api/stories/:storyId", async (req, res) => {
+    try {
+      if (!req.isAuthenticated()) {
+        return res.status(401).json({ error: "Unauthorized" });
+      }
+      
+      const storyId = parseInt(req.params.storyId);
+      if (isNaN(storyId)) {
+        return res.status(400).json({ error: "Invalid story ID" });
+      }
+      
+      // Get the story to check ownership
+      const story = await storage.getBusinessStory(storyId);
+      if (!story) {
+        return res.status(404).json({ error: "Story not found" });
+      }
+      
+      // TODO: Add validation to ensure user is authorized to delete this story
+      
+      const deleted = await storage.deleteBusinessStory(storyId);
+      if (!deleted) {
+        return res.status(404).json({ error: "Story not found" });
+      }
+      
+      res.sendStatus(204);
+    } catch (error) {
+      logger.error("Error deleting story", { error });
+      res.status(500).json({ error: "Failed to delete story" });
+    }
+  });
+  
+  // Update story order
+  app.post("/api/businesses/:businessId/stories/reorder", async (req, res) => {
+    try {
+      if (!req.isAuthenticated()) {
+        return res.status(401).json({ error: "Unauthorized" });
+      }
+      
+      const businessId = parseInt(req.params.businessId);
+      if (isNaN(businessId)) {
+        return res.status(400).json({ error: "Invalid business ID" });
+      }
+      
+      if (!req.body.storyIds || !Array.isArray(req.body.storyIds)) {
+        return res.status(400).json({ error: "Invalid story IDs array" });
+      }
+      
+      // TODO: Add validation to ensure user is authorized to reorder stories for this business
+      
+      const success = await storage.updateBusinessStoryOrder(businessId, req.body.storyIds);
+      if (!success) {
+        return res.status(400).json({ error: "Failed to reorder stories" });
+      }
+      
+      res.sendStatus(200);
+    } catch (error) {
+      logger.error("Error reordering stories", { error });
+      res.status(500).json({ error: "Failed to reorder stories" });
+    }
+  });
+  
+  // Record a story view
+  app.post("/api/stories/:storyId/view", async (req, res) => {
+    try {
+      const storyId = parseInt(req.params.storyId);
+      if (isNaN(storyId)) {
+        return res.status(400).json({ error: "Invalid story ID" });
+      }
+      
+      // Get the user ID if authenticated, otherwise use null
+      const userId = req.isAuthenticated() ? req.user.id : null;
+      
+      const story = await storage.getBusinessStory(storyId);
+      if (!story) {
+        return res.status(404).json({ error: "Story not found" });
+      }
+      
+      // Record the view
+      await storage.recordStoryView({
+        storyId,
+        userId,
+        ipAddress: req.ip,
+        userAgent: req.get("User-Agent") || null,
+        viewedAt: new Date()
+      });
+      
+      res.sendStatus(200);
+    } catch (error) {
+      logger.error("Error recording story view", { error });
+      res.status(500).json({ error: "Failed to record story view" });
+    }
+  });
+  
+  // Business Story Collection endpoints
+  // Get all collections for a business
+  app.get("/api/businesses/:businessId/collections", async (req, res) => {
+    try {
+      const businessId = parseInt(req.params.businessId);
+      if (isNaN(businessId)) {
+        return res.status(400).json({ error: "Invalid business ID" });
+      }
+      
+      const collections = await storage.getBusinessStoryCollections(businessId);
+      res.json(collections);
+    } catch (error) {
+      logger.error("Error fetching story collections", { error });
+      res.status(500).json({ error: "Failed to fetch story collections" });
+    }
+  });
+  
+  // Get stories in a collection
+  app.get("/api/collections/:collectionId/stories", async (req, res) => {
+    try {
+      const collectionId = parseInt(req.params.collectionId);
+      if (isNaN(collectionId)) {
+        return res.status(400).json({ error: "Invalid collection ID" });
+      }
+      
+      const stories = await storage.getStoriesInCollection(collectionId);
+      res.json(stories);
+    } catch (error) {
+      logger.error("Error fetching stories in collection", { error });
+      res.status(500).json({ error: "Failed to fetch stories in collection" });
+    }
+  });
+  
+  // Create a collection
+  app.post("/api/businesses/:businessId/collections", async (req, res) => {
+    try {
+      if (!req.isAuthenticated()) {
+        return res.status(401).json({ error: "Unauthorized" });
+      }
+      
+      const businessId = parseInt(req.params.businessId);
+      if (isNaN(businessId)) {
+        return res.status(400).json({ error: "Invalid business ID" });
+      }
+      
+      // TODO: Add validation to ensure user is authorized to add collections for this business
+      
+      const newCollection = await storage.createBusinessStoryCollection({
+        businessId,
+        ...req.body
+      });
+      
+      res.status(201).json(newCollection);
+    } catch (error) {
+      logger.error("Error creating collection", { error });
+      res.status(500).json({ error: "Failed to create collection" });
+    }
+  });
+  
+  // Update a collection
+  app.patch("/api/collections/:collectionId", async (req, res) => {
+    try {
+      if (!req.isAuthenticated()) {
+        return res.status(401).json({ error: "Unauthorized" });
+      }
+      
+      const collectionId = parseInt(req.params.collectionId);
+      if (isNaN(collectionId)) {
+        return res.status(400).json({ error: "Invalid collection ID" });
+      }
+      
+      // Get the collection to check ownership
+      const collection = await storage.getBusinessStoryCollection(collectionId);
+      if (!collection) {
+        return res.status(404).json({ error: "Collection not found" });
+      }
+      
+      // TODO: Add validation to ensure user is authorized to update this collection
+      
+      const updatedCollection = await storage.updateBusinessStoryCollection(collectionId, req.body);
+      if (!updatedCollection) {
+        return res.status(404).json({ error: "Collection not found" });
+      }
+      
+      res.json(updatedCollection);
+    } catch (error) {
+      logger.error("Error updating collection", { error });
+      res.status(500).json({ error: "Failed to update collection" });
+    }
+  });
+  
+  // Delete a collection
+  app.delete("/api/collections/:collectionId", async (req, res) => {
+    try {
+      if (!req.isAuthenticated()) {
+        return res.status(401).json({ error: "Unauthorized" });
+      }
+      
+      const collectionId = parseInt(req.params.collectionId);
+      if (isNaN(collectionId)) {
+        return res.status(400).json({ error: "Invalid collection ID" });
+      }
+      
+      // Get the collection to check ownership
+      const collection = await storage.getBusinessStoryCollection(collectionId);
+      if (!collection) {
+        return res.status(404).json({ error: "Collection not found" });
+      }
+      
+      // TODO: Add validation to ensure user is authorized to delete this collection
+      
+      const deleted = await storage.deleteBusinessStoryCollection(collectionId);
+      if (!deleted) {
+        return res.status(404).json({ error: "Collection not found" });
+      }
+      
+      res.sendStatus(204);
+    } catch (error) {
+      logger.error("Error deleting collection", { error });
+      res.status(500).json({ error: "Failed to delete collection" });
+    }
+  });
+  
+  // Add story to collection
+  app.post("/api/collections/:collectionId/stories/:storyId", async (req, res) => {
+    try {
+      if (!req.isAuthenticated()) {
+        return res.status(401).json({ error: "Unauthorized" });
+      }
+      
+      const collectionId = parseInt(req.params.collectionId);
+      const storyId = parseInt(req.params.storyId);
+      
+      if (isNaN(collectionId) || isNaN(storyId)) {
+        return res.status(400).json({ error: "Invalid collection or story ID" });
+      }
+      
+      // TODO: Add validation to ensure user is authorized to update this collection
+      
+      const displayOrder = req.body.displayOrder ? parseInt(req.body.displayOrder) : undefined;
+      
+      const collectionItem = await storage.addStoryToCollection(collectionId, storyId, displayOrder);
+      res.status(201).json(collectionItem);
+    } catch (error) {
+      logger.error("Error adding story to collection", { error });
+      res.status(500).json({ error: "Failed to add story to collection" });
+    }
+  });
+  
+  // Remove story from collection
+  app.delete("/api/collections/:collectionId/stories/:storyId", async (req, res) => {
+    try {
+      if (!req.isAuthenticated()) {
+        return res.status(401).json({ error: "Unauthorized" });
+      }
+      
+      const collectionId = parseInt(req.params.collectionId);
+      const storyId = parseInt(req.params.storyId);
+      
+      if (isNaN(collectionId) || isNaN(storyId)) {
+        return res.status(400).json({ error: "Invalid collection or story ID" });
+      }
+      
+      // TODO: Add validation to ensure user is authorized to update this collection
+      
+      const removed = await storage.removeStoryFromCollection(collectionId, storyId);
+      if (!removed) {
+        return res.status(404).json({ error: "Story not found in collection" });
+      }
+      
+      res.sendStatus(204);
+    } catch (error) {
+      logger.error("Error removing story from collection", { error });
+      res.status(500).json({ error: "Failed to remove story from collection" });
+    }
+  });
+
   // Stripe webhook
   app.post("/api/webhook/stripe", async (req, res) => {
     try {
