@@ -24,7 +24,7 @@ async function seedDatabase() {
   try {
     // Clear existing data
     await storage.clearAllData();
-    
+
     // Create superadmin user
     const superadminPassword = await hashPassword("Bonaireishome01");
     await storage.createUser({
@@ -212,7 +212,7 @@ async function seedDatabase() {
       businessType: "RESTAURANT",
       isPremium: false
     });
-    
+
     const veganOasis = await storage.createBusiness({
       name: "Vegan Oasis",
       description: "100% plant-based restaurant with fresh locally-sourced ingredients and creative vegan dishes.",
@@ -232,12 +232,12 @@ async function seedDatabase() {
       businessId: saltAndPepper.id,
       category: "FAST_FOOD"
     });
-    
+
     await storage.createBusinessCategory({
       businessId: veganOasis.id,
       category: "INTERNATIONAL"
     });
-    
+
     await storage.createBusinessCategory({
       businessId: veganOasis.id,
       category: "DINING"
@@ -432,7 +432,7 @@ async function seedDatabase() {
       discount: "BOGO",
       validUntil: addDays(new Date(), 60) // 60 days from now
     });
-    
+
     await storage.createDeal({
       businessId: veganOasis.id,
       title: "Vegan Tasting Menu",
@@ -479,7 +479,7 @@ async function seedDatabase() {
       organizer: "Bonaire Sailing Association",
       ticketLink: "https://bonairesailing.example.com"
     });
-    
+
     // Happy Hour Events
     await storage.createEvent({
       title: "Karel's Beach Bar Happy Hour",
@@ -516,7 +516,7 @@ async function seedDatabase() {
       organizer: "Captain Don's Habitat",
       ticketLink: null
     });
-    
+
     await storage.createEvent({
       title: "Taste of Bonaire Festival",
       description: "Experience the diverse culinary delights of Bonaire with local restaurants showcasing their signature dishes, live music, and cultural performances.",
@@ -629,24 +629,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Business routes
   app.get("/api/user/business", async (req, res) => {
     if (!req.isAuthenticated()) return res.sendStatus(401);
-    
+
     try {
       const userId = req.user.id;
-      
+
       // Get business account
       const businessAccount = await storage.getBusinessAccountByUserId(userId);
-      
+
       if (!businessAccount) {
         return res.status(404).json({ message: "Business account not found" });
       }
-      
+
       // Get business information
       const business = await storage.getBusiness(businessAccount.businessId);
-      
+
       if (!business) {
         return res.status(404).json({ message: "Business not found" });
       }
-      
+
       res.status(200).json({
         business,
         businessAccount
@@ -656,24 +656,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.status(500).json({ message: "Error fetching business account" });
     }
   });
-  
+
   // Menu item management endpoints
 app.post("/api/business/menu-items", async (req, res) => {
   if (!req.isAuthenticated()) return res.sendStatus(401);
-  
+
   try {
     const userId = req.user.id;
     const businessAccount = await storage.getBusinessAccountByUserId(userId);
-    
+
     if (!businessAccount) {
       return res.status(404).json({ message: "Business account not found" });
     }
-    
+
     const menuItem = await storage.createMenuItem({
       ...req.body,
       businessId: businessAccount.businessId
     });
-    
+
     res.status(201).json(menuItem);
   } catch (error) {
     console.error("Error creating menu item:", error);
@@ -683,7 +683,7 @@ app.post("/api/business/menu-items", async (req, res) => {
 
 app.put("/api/business/menu-items/:id", async (req, res) => {
   if (!req.isAuthenticated()) return res.sendStatus(401);
-  
+
   try {
     const menuItem = await storage.updateMenuItem(parseInt(req.params.id), req.body);
     res.json(menuItem);
@@ -695,7 +695,7 @@ app.put("/api/business/menu-items/:id", async (req, res) => {
 
 app.delete("/api/business/menu-items/:id", async (req, res) => {
   if (!req.isAuthenticated()) return res.sendStatus(401);
-  
+
   try {
     await storage.deleteMenuItem(parseInt(req.params.id));
     res.json({ success: true });
@@ -707,22 +707,22 @@ app.delete("/api/business/menu-items/:id", async (req, res) => {
 
 app.post("/api/business/settings/delivery", async (req, res) => {
   if (!req.isAuthenticated()) return res.sendStatus(401);
-  
+
   try {
     const userId = req.user.id;
     const { acceptsOrders, deliveryAvailable } = req.body;
-    
+
     const businessAccount = await storage.getBusinessAccountByUserId(userId);
     if (!businessAccount) {
       return res.status(404).json({ message: "Business account not found" });
     }
-    
+
     // Update delivery settings
     const updatedAccount = await storage.updateBusinessAccount(businessAccount.id, {
       acceptsOrders,
       deliveryAvailable
     });
-    
+
     res.json(updatedAccount);
   } catch (error) {
     console.error("Error updating delivery settings:", error);
@@ -732,33 +732,33 @@ app.post("/api/business/settings/delivery", async (req, res) => {
 
 app.post("/api/business/setup", async (req, res) => {
     if (!req.isAuthenticated()) return res.sendStatus(401);
-    
+
     try {
       const userId = req.user.id;
-      
+
       // Check if user is a business account
       if (req.user.role !== 'BUSINESS') {
         return res.status(403).json({ message: "Only business accounts can access this endpoint" });
       }
-      
+
       const { business: businessData, businessAccount: businessAccountData } = req.body;
-      
+
       // Check if user already has a business account
       const existingBusinessAccount = await storage.getBusinessAccountByUserId(userId);
-      
+
       let business;
       let businessAccount;
-      
+
       if (existingBusinessAccount) {
         // Update existing business
         business = await storage.updateBusiness(existingBusinessAccount.businessId, businessData);
-        
+
         // Update existing business account
         businessAccount = await storage.updateBusinessAccount(existingBusinessAccount.id, businessAccountData);
       } else {
         // Create new business
         business = await storage.createBusiness(businessData);
-        
+
         // Create new business account
         businessAccount = await storage.createBusinessAccount({
           userId,
@@ -766,7 +766,7 @@ app.post("/api/business/setup", async (req, res) => {
           ...businessAccountData
         });
       }
-      
+
       res.status(200).json({
         business,
         businessAccount
@@ -806,19 +806,19 @@ app.post("/api/business/setup", async (req, res) => {
       const businesses = type 
         ? await storage.getBusinessesByType(type)
         : [];
-      
+
       // Enhance businesses with categories and average rating
       const enhancedBusinesses = await Promise.all(businesses.map(async (business) => {
         const categories = await storage.getBusinessCategories(business.id);
         const avgRating = await storage.getBusinessAvgRating(business.id);
         const reviewCount = (await storage.getReviewsByBusiness(business.id)).length;
-        
+
         // Add favorite status if user is logged in
         let isFavorite = false;
         if (req.isAuthenticated()) {
           isFavorite = await storage.checkFavorite(req.user.id, business.id);
         }
-        
+
         return {
           ...business,
           categories: categories.map(c => c.category),
@@ -827,7 +827,7 @@ app.post("/api/business/setup", async (req, res) => {
           isFavorite
         };
       }));
-      
+
       res.json(enhancedBusinesses);
     } catch (error) {
       console.error("Error fetching businesses:", error);
@@ -839,23 +839,23 @@ app.post("/api/business/setup", async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       const business = await storage.getBusiness(id);
-      
+
       if (!business) {
         return res.status(404).json({ message: "Business not found" });
       }
-      
+
       const categories = await storage.getBusinessCategories(id);
       const hours = await storage.getBusinessHours(id);
       const reviews = await storage.getReviewsByBusiness(id);
       const avgRating = await storage.getBusinessAvgRating(id);
       const deals = await storage.getDealsByBusiness(id);
-      
+
       // Add favorite status if user is logged in
       let isFavorite = false;
       if (req.isAuthenticated()) {
         isFavorite = await storage.checkFavorite(req.user.id, id);
       }
-      
+
       const businessDetails = {
         ...business,
         categories: categories.map(c => c.category),
@@ -877,7 +877,7 @@ app.post("/api/business/setup", async (req, res) => {
         deals,
         isFavorite
       };
-      
+
       res.json(businessDetails);
     } catch (error) {
       console.error("Error fetching business details:", error);
@@ -889,7 +889,7 @@ app.post("/api/business/setup", async (req, res) => {
   app.get("/api/deals", async (req, res) => {
     try {
       const deals = await storage.getDeals();
-      
+
       // Enhance deals with business info
       const enhancedDeals = await Promise.all(deals.map(async (deal) => {
         const business = await storage.getBusiness(deal.businessId);
@@ -902,7 +902,7 @@ app.post("/api/business/setup", async (req, res) => {
           } : null
         };
       }));
-      
+
       res.json(enhancedDeals);
     } catch (error) {
       console.error("Error fetching deals:", error);
@@ -915,12 +915,12 @@ app.post("/api/business/setup", async (req, res) => {
     try {
       const category = req.query.category as string;
       const events = await storage.getEvents();
-      
+
       // Filter events by category if specified
       const filteredEvents = category
         ? events.filter(event => event.category === category)
         : events;
-      
+
       res.json(filteredEvents);
     } catch (error) {
       console.error("Error fetching events:", error);
@@ -933,7 +933,7 @@ app.post("/api/business/setup", async (req, res) => {
     if (!req.isAuthenticated()) {
       return res.status(401).json({ message: "You must be logged in to post a review" });
     }
-    
+
     try {
       const reviewData: InsertReview = {
         businessId: req.body.businessId,
@@ -941,9 +941,9 @@ app.post("/api/business/setup", async (req, res) => {
         rating: req.body.rating,
         comment: req.body.comment
       };
-      
+
       const newReview = await storage.createReview(reviewData);
-      
+
       // Get user info to send back with the review
       const user = await storage.getUser(newReview.userId);
       const enhancedReview = {
@@ -955,7 +955,7 @@ app.post("/api/business/setup", async (req, res) => {
           initials: user.fullName ? user.fullName.split(' ').map(n => n[0]).join('') : user.username.substring(0, 2).toUpperCase()
         } : null
       };
-      
+
       res.status(201).json(enhancedReview);
     } catch (error) {
       console.error("Error creating review:", error);
@@ -968,16 +968,16 @@ app.post("/api/business/setup", async (req, res) => {
     if (!req.isAuthenticated()) {
       return res.status(401).json({ message: "You must be logged in to view favorites" });
     }
-    
+
     try {
       const favoriteBusinesses = await storage.getFavoriteBusinessesByUser(req.user.id);
-      
+
       // Enhance businesses with additional info
       const enhancedFavorites = await Promise.all(favoriteBusinesses.map(async (business) => {
         const categories = await storage.getBusinessCategories(business.id);
         const avgRating = await storage.getBusinessAvgRating(business.id);
         const reviewCount = (await storage.getReviewsByBusiness(business.id)).length;
-        
+
         return {
           ...business,
           categories: categories.map(c => c.category),
@@ -986,7 +986,7 @@ app.post("/api/business/setup", async (req, res) => {
           isFavorite: true
         };
       }));
-      
+
       res.json(enhancedFavorites);
     } catch (error) {
       console.error("Error fetching favorites:", error);
@@ -998,27 +998,27 @@ app.post("/api/business/setup", async (req, res) => {
     if (!req.isAuthenticated()) {
       return res.status(401).json({ message: "You must be logged in to add favorites" });
     }
-    
+
     try {
       const { businessId } = req.body;
-      
+
       // Check if business exists
       const business = await storage.getBusiness(parseInt(businessId));
       if (!business) {
         return res.status(404).json({ message: "Business not found" });
       }
-      
+
       // Check if already favorited
       const isAlreadyFavorite = await storage.checkFavorite(req.user.id, business.id);
       if (isAlreadyFavorite) {
         return res.status(400).json({ message: "Business already in favorites" });
       }
-      
+
       const newFavorite = await storage.createFavorite({
         userId: req.user.id,
         businessId: business.id
       });
-      
+
       res.status(201).json({ success: true, favorite: newFavorite });
     } catch (error) {
       console.error("Error adding favorite:", error);
@@ -1030,12 +1030,12 @@ app.post("/api/business/setup", async (req, res) => {
     if (!req.isAuthenticated()) {
       return res.status(401).json({ message: "You must be logged in to remove favorites" });
     }
-    
+
     try {
       const businessId = parseInt(req.params.businessId);
-      
+
       await storage.deleteFavorite(req.user.id, businessId);
-      
+
       res.json({ success: true });
     } catch (error) {
       console.error("Error removing favorite:", error);
@@ -1048,17 +1048,17 @@ app.post("/api/business/setup", async (req, res) => {
     if (!req.isAuthenticated()) {
       return res.status(401).json({ message: "You must be logged in to manage notifications" });
     }
-    
+
     try {
       const { endpoint, expirationTime, keys } = req.body;
-      
+
       if (!endpoint || !keys || !keys.p256dh || !keys.auth) {
         return res.status(400).json({ message: "Invalid subscription data" });
       }
-      
+
       // Delete existing subscription if it exists
       await storage.deleteNotificationSubscription(req.user.id);
-      
+
       // Create new subscription
       const subscription = await storage.createNotificationSubscription({
         userId: req.user.id,
@@ -1067,22 +1067,22 @@ app.post("/api/business/setup", async (req, res) => {
         p256dh: keys.p256dh,
         auth: keys.auth
       });
-      
+
       // Ensure user has notification preferences
       await storage.updateNotificationPreferences(req.user.id, {});
-      
+
       res.status(201).json({ success: true, subscription });
     } catch (error) {
       console.error("Error saving notification subscription:", error);
       res.status(500).json({ message: "Failed to save notification subscription" });
     }
   });
-  
+
   app.delete("/api/notifications/subscription", async (req, res) => {
     if (!req.isAuthenticated()) {
       return res.status(401).json({ message: "You must be logged in to manage notifications" });
     }
-    
+
     try {
       await storage.deleteNotificationSubscription(req.user.id);
       res.json({ success: true });
@@ -1091,74 +1091,74 @@ app.post("/api/business/setup", async (req, res) => {
       res.status(500).json({ message: "Failed to remove notification subscription" });
     }
   });
-  
+
   app.get("/api/notifications/preferences", async (req, res) => {
     if (!req.isAuthenticated()) {
       return res.status(401).json({ message: "You must be logged in to view notification preferences" });
     }
-    
+
     try {
       const preferences = await storage.getNotificationPreferences(req.user.id);
-      
+
       // If no preferences exist yet, create default ones
       if (!preferences) {
         const newPreferences = await storage.updateNotificationPreferences(req.user.id, {});
         return res.json(newPreferences);
       }
-      
+
       res.json(preferences);
     } catch (error) {
       console.error("Error fetching notification preferences:", error);
       res.status(500).json({ message: "Failed to fetch notification preferences" });
     }
   });
-  
+
   app.put("/api/notifications/preferences", async (req, res) => {
     if (!req.isAuthenticated()) {
       return res.status(401).json({ message: "You must be logged in to update notification preferences" });
     }
-    
+
     try {
       const { deals, events, nearbyOffers } = req.body;
-      
+
       // Validate preferences
       const validPreferences: Partial<{ deals: boolean, events: boolean, nearbyOffers: boolean }> = {};
       if (typeof deals === 'boolean') validPreferences.deals = deals;
       if (typeof events === 'boolean') validPreferences.events = events;
       if (typeof nearbyOffers === 'boolean') validPreferences.nearbyOffers = nearbyOffers;
-      
+
       const updatedPreferences = await storage.updateNotificationPreferences(req.user.id, validPreferences);
-      
+
       res.json(updatedPreferences);
     } catch (error) {
       console.error("Error updating notification preferences:", error);
       res.status(500).json({ message: "Failed to update notification preferences" });
     }
   });
-  
+
   // Get the VAPID public key for push notification subscription
   app.get("/api/notifications/vapid-public-key", (req, res) => {
     res.json({ publicKey: getVapidPublicKey() });
   });
-  
+
   // Business account routes
   app.post("/api/business-auth/verify", async (req, res) => {
     try {
       const { idToken } = req.body;
-      
+
       if (!idToken) {
         return res.status(400).json({ message: "ID token is required" });
       }
-      
+
       const decodedToken = await verifyFirebaseToken(idToken);
-      
+
       if (!decodedToken) {
         return res.status(401).json({ message: "Invalid ID token" });
       }
-      
+
       // Find or create user
       let user = await storage.getUserByAuthProviderId(decodedToken.uid);
-      
+
       if (!user) {
         // Create new user with BUSINESS role
         user = await storage.createUser({
@@ -1170,13 +1170,13 @@ app.post("/api/business/setup", async (req, res) => {
           authProviderId: decodedToken.uid,
           role: "BUSINESS"
         });
-        
+
         logger.info(`New business user created: ${user.id} (${user.email})`);
       }
-      
+
       // Log the user in
       req.session.userId = user.id;
-      
+
       res.json({ 
         user: {
           id: user.id,
@@ -1196,14 +1196,14 @@ app.post("/api/business/setup", async (req, res) => {
   app.post('/api/create-payment-intent', async (req, res) => {
     try {
       const { amount, currency = 'usd', description } = req.body;
-      
+
       if (!amount || amount <= 0) {
         return res.status(400).json({ error: 'Invalid amount specified' });
       }
-      
+
       // Amount should be in cents
       const amountInCents = Math.round(parseFloat(amount) * 100);
-      
+
       // Create a PaymentIntent with the specified amount
       const paymentIntent = await stripe.paymentIntents.create({
         amount: amountInCents,
@@ -1214,7 +1214,7 @@ app.post("/api/business/setup", async (req, res) => {
           integration_check: 'inbonaire_payment'
         }
       });
-      
+
       // Send the client secret to the client
       res.json({ 
         clientSecret: paymentIntent.client_secret,
@@ -1228,34 +1228,34 @@ app.post("/api/business/setup", async (req, res) => {
       });
     }
   });
-  
+
   // Stripe business subscription creation endpoint
   app.post('/api/create-subscription', async (req, res) => {
     if (!req.isAuthenticated()) {
       return res.status(401).json({ error: 'Authentication required' });
     }
-    
+
     try {
       const { planId, businessId } = req.body;
-      
+
       if (!planId) {
         return res.status(400).json({ error: 'Plan ID is required' });
       }
-      
+
       if (!businessId) {
         return res.status(400).json({ error: 'Business ID is required' });
       }
-      
+
       // Get the user
       const user = await storage.getUser(req.user.id);
-      
+
       if (!user) {
         return res.status(404).json({ error: 'User not found' });
       }
-      
+
       // Create or get a customer
       let customerId = user.stripeCustomerId;
-      
+
       if (!customerId) {
         const customer = await stripe.customers.create({
           email: user.email,
@@ -1265,13 +1265,13 @@ app.post("/api/business/setup", async (req, res) => {
             businessId: businessId.toString()
           }
         });
-        
+
         customerId = customer.id;
-        
+
         // Update user with customer ID
         await storage.updateUser(user.id, { stripeCustomerId: customerId });
       }
-      
+
       // Create the subscription
       const subscription = await stripe.subscriptions.create({
         customer: customerId,
@@ -1279,7 +1279,7 @@ app.post("/api/business/setup", async (req, res) => {
         payment_behavior: 'default_incomplete',
         expand: ['latest_invoice.payment_intent'],
       });
-      
+
       // Return the subscription and client secret
       res.json({ 
         subscriptionId: subscription.id,
@@ -1299,20 +1299,20 @@ app.post("/api/business/setup", async (req, res) => {
   app.get('/api/superadmin/analytics/platform', authMiddleware, rbacMiddleware(['SUPERADMIN']), async (req, res) => {
     try {
       const { startDate, endDate } = req.query;
-      
+
       if (!startDate || !endDate) {
         // If no date range specified, return latest analytics
         const latestAnalytics = await storage.getLatestPlatformAnalytics();
         return res.json(latestAnalytics || { message: 'No analytics data available' });
       }
-      
+
       const start = new Date(startDate as string);
       const end = new Date(endDate as string);
-      
+
       if (isNaN(start.getTime()) || isNaN(end.getTime())) {
         return res.status(400).json({ error: 'Invalid date format' });
       }
-      
+
       const analytics = await storage.getPlatformAnalytics(start, end);
       res.json(analytics);
     } catch (error) {
@@ -1320,22 +1320,22 @@ app.post("/api/business/setup", async (req, res) => {
       res.status(500).json({ error: 'Failed to fetch platform analytics' });
     }
   });
-  
+
   app.get('/api/superadmin/analytics/bestsellers', authMiddleware, rbacMiddleware(['SUPERADMIN']), async (req, res) => {
     try {
       const { startDate, endDate } = req.query;
-      
+
       if (!startDate || !endDate) {
         return res.status(400).json({ error: 'Start and end dates are required' });
       }
-      
+
       const start = new Date(startDate as string);
       const end = new Date(endDate as string);
-      
+
       if (isNaN(start.getTime()) || isNaN(end.getTime())) {
         return res.status(400).json({ error: 'Invalid date format' });
       }
-      
+
       const report = await storage.getBestsellersReport(start, end);
       res.json(report);
     } catch (error) {
@@ -1343,16 +1343,16 @@ app.post("/api/business/setup", async (req, res) => {
       res.status(500).json({ error: 'Failed to generate bestsellers report' });
     }
   });
-  
+
   app.get('/api/superadmin/analytics/trending', authMiddleware, rbacMiddleware(['SUPERADMIN']), async (req, res) => {
     try {
       const { limit } = req.query;
       const itemLimit = limit ? parseInt(limit as string) : 20;
-      
+
       if (isNaN(itemLimit) || itemLimit < 1) {
         return res.status(400).json({ error: 'Invalid limit parameter' });
       }
-      
+
       const report = await storage.getTrendingProductsReport(itemLimit);
       res.json(report);
     } catch (error) {
@@ -1360,27 +1360,27 @@ app.post("/api/business/setup", async (req, res) => {
       res.status(500).json({ error: 'Failed to generate trending products report' });
     }
   });
-  
+
   app.get('/api/superadmin/analytics/merchant-performance', authMiddleware, rbacMiddleware(['SUPERADMIN']), async (req, res) => {
     try {
       const { startDate, endDate, limit } = req.query;
-      
+
       if (!startDate || !endDate) {
         return res.status(400).json({ error: 'Start and end dates are required' });
       }
-      
+
       const start = new Date(startDate as string);
       const end = new Date(endDate as string);
       const merchantLimit = limit ? parseInt(limit as string) : 20;
-      
+
       if (isNaN(start.getTime()) || isNaN(end.getTime())) {
         return res.status(400).json({ error: 'Invalid date format' });
       }
-      
+
       if (isNaN(merchantLimit) || merchantLimit < 1) {
         return res.status(400).json({ error: 'Invalid limit parameter' });
       }
-      
+
       const report = await storage.getMerchantPerformanceReport(start, end, merchantLimit);
       res.json(report);
     } catch (error) {
@@ -1388,24 +1388,24 @@ app.post("/api/business/setup", async (req, res) => {
       res.status(500).json({ error: 'Failed to generate merchant performance report' });
     }
   });
-  
+
   app.get('/api/superadmin/analytics/payment', authMiddleware, rbacMiddleware(['SUPERADMIN']), async (req, res) => {
     try {
       const { startDate, endDate } = req.query;
-      
+
       if (!startDate || !endDate) {
         // If no date range specified, return latest analytics
         const latestAnalytics = await storage.getLatestPaymentAnalytics();
         return res.json(latestAnalytics || { message: 'No payment analytics data available' });
       }
-      
+
       const start = new Date(startDate as string);
       const end = new Date(endDate as string);
-      
+
       if (isNaN(start.getTime()) || isNaN(end.getTime())) {
         return res.status(400).json({ error: 'Invalid date format' });
       }
-      
+
       const analytics = await storage.getPaymentAnalytics(start, end);
       res.json(analytics);
     } catch (error) {
@@ -1413,7 +1413,7 @@ app.post("/api/business/setup", async (req, res) => {
       res.status(500).json({ error: 'Failed to fetch payment analytics' });
     }
   });
-  
+
   app.get('/api/superadmin/analytics/payment-methods', authMiddleware, rbacMiddleware(['SUPERADMIN']), async (req, res) => {
     try {
       const report = await storage.getPaymentMethodBreakdown();
@@ -1423,21 +1423,21 @@ app.post("/api/business/setup", async (req, res) => {
       res.status(500).json({ error: 'Failed to generate payment method breakdown' });
     }
   });
-  
+
   app.get('/api/superadmin/analytics/subscription-revenue', authMiddleware, rbacMiddleware(['SUPERADMIN']), async (req, res) => {
     try {
       const { year } = req.query;
-      
+
       if (!year) {
         return res.status(400).json({ error: 'Year parameter is required' });
       }
-      
+
       const yearValue = parseInt(year as string);
-      
+
       if (isNaN(yearValue)) {
         return res.status(400).json({ error: 'Invalid year format' });
       }
-      
+
       const report = await storage.getSubscriptionRevenue(yearValue);
       res.json(report);
     } catch (error) {
@@ -1445,28 +1445,28 @@ app.post("/api/business/setup", async (req, res) => {
       res.status(500).json({ error: 'Failed to generate subscription revenue report' });
     }
   });
-  
+
   app.get('/api/superadmin/analytics/transactions', authMiddleware, rbacMiddleware(['SUPERADMIN']), async (req, res) => {
     try {
       const { startDate, endDate } = req.query;
-      
+
       if (!startDate || !endDate) {
         return res.status(400).json({ error: 'Start and end dates are required' });
       }
-      
+
       const start = new Date(startDate as string);
       const end = new Date(endDate as string);
-      
+
       if (isNaN(start.getTime()) || isNaN(end.getTime())) {
         return res.status(400).json({ error: 'Invalid date format' });
       }
-      
+
 
 app.post("/api/account/delete", async (req, res) => {
   if (!req.isAuthenticated()) {
     return res.status(401).json({ message: "You must be logged in to delete your account" });
   }
-  
+
   try {
     // Create deletion request
     await storage.requestAccountDeletion({
@@ -1474,7 +1474,7 @@ app.post("/api/account/delete", async (req, res) => {
       status: "PENDING",
       reason: "User requested deletion"
     });
-    
+
     // Log out the user
     req.logout((err) => {
       if (err) {
@@ -1505,10 +1505,10 @@ app.post("/api/user/profile-picture", async (req, res) => {
 
     const file = req.files.profilePicture;
     const fileName = `profile-pictures/${req.user.id}-${Date.now()}.${file.name.split('.').pop()}`;
-    
+
     // Upload to storage
     const url = await storage.uploadFile(fileName, file.data);
-    
+
     // Update user profile with new picture URL
     await storage.updateUser(req.user.id, {
       profilePicture: url
@@ -1524,22 +1524,22 @@ app.post("/api/user/profile-picture", async (req, res) => {
       res.status(500).json({ error: 'Failed to generate transaction report' });
     }
   });
-  
+
   app.get('/api/superadmin/analytics/disputes', authMiddleware, rbacMiddleware(['SUPERADMIN']), async (req, res) => {
     try {
       const { startDate, endDate } = req.query;
-      
+
       if (!startDate || !endDate) {
         return res.status(400).json({ error: 'Start and end dates are required' });
       }
-      
+
       const start = new Date(startDate as string);
       const end = new Date(endDate as string);
-      
+
       if (isNaN(start.getTime()) || isNaN(end.getTime())) {
         return res.status(400).json({ error: 'Invalid date format' });
       }
-      
+
       const report = await storage.getDisputeReport(start, end);
       res.json(report);
     } catch (error) {
@@ -1559,7 +1559,7 @@ app.post("/api/user/profile-picture", async (req, res) => {
       res.status(500).json({ error: 'Failed to create platform analytics' });
     }
   });
-  
+
   // POST endpoint to create payment analytics entry
   app.post('/api/superadmin/analytics/payment', authMiddleware, rbacMiddleware(['SUPERADMIN']), async (req, res) => {
     try {
@@ -1579,21 +1579,21 @@ app.post("/api/user/profile-picture", async (req, res) => {
 
   wss.on('connection', (ws: WebSocket) => {
     console.log('Client connected to WebSocket');
-    
+
     // Send a welcome message
     if (ws.readyState === WebSocket.OPEN) {
       ws.send(JSON.stringify({ type: 'connected', message: 'Connected to inBonaire WebSocket server' }));
     }
-    
+
     // Handle messages from client
     ws.on('message', (message: Buffer) => {
       try {
         const data = JSON.parse(message.toString());
         console.log('Received message:', data);
-        
+
         // Here you would handle different message types
         // For example: real-time notifications, chat messages, etc.
-        
+
         // Echo the message back (just for testing)
         if (ws.readyState === WebSocket.OPEN) {
           ws.send(JSON.stringify({ type: 'echo', data }));
@@ -1602,7 +1602,7 @@ app.post("/api/user/profile-picture", async (req, res) => {
         console.error('Error processing WebSocket message:', error);
       }
     });
-    
+
     // Handle disconnection
     ws.on('close', () => {
       console.log('Client disconnected from WebSocket');
