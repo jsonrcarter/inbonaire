@@ -4,6 +4,7 @@
 
 @layer base {
   :root {
+    /* Light mode variables */
     --background: 0 0% 100%;
     --foreground: 0 0% 3.9%;
 
@@ -13,10 +14,10 @@
     --popover: 0 0% 100%;
     --popover-foreground: 0 0% 3.9%;
 
-    --primary: 39 100% 50%;
+    --primary: 39 100% 50%;  /* Orange (#FFA500) */
     --primary-foreground: 0 0% 98%;
 
-    --secondary: 0 100% 50%;
+    --secondary: 0 100% 50%;  /* Red (#FF0000) */
     --secondary-foreground: 0 0% 98%;
 
     --muted: 0 0% 96.1%;
@@ -36,7 +37,8 @@
   }
 
   .dark {
-    --background: 0 0% 0%;
+    /* Dark mode variables */
+    --background: 0 0% 0%;  /* Black (#000000) */
     --foreground: 0 0% 98%;
 
     --card: 0 0% 3.9%;
@@ -45,10 +47,10 @@
     --popover: 0 0% 3.9%;
     --popover-foreground: 0 0% 98%;
 
-    --primary: 39 100% 50%;
+    --primary: 39 100% 50%;  /* Orange (#FFA500) */
     --primary-foreground: 0 0% 98%;
 
-    --secondary: 0 100% 50%;
+    --secondary: 0 100% 50%;  /* Red (#FF0000) */
     --secondary-foreground: 0 0% 98%;
 
     --muted: 0 0% 14.9%;
