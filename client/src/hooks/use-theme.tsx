@@ -1,3 +1,4 @@
+
 import React, { createContext, useContext, useEffect, useState } from 'react';
 
 type Theme = 'light' | 'dark';
@@ -15,29 +16,27 @@ const ThemeContext = createContext<ThemeContextType>({
 });
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  // Get initial theme from localStorage or default to light
-  const [theme, setTheme] = useState<Theme>(() => {
-    // Attempt to get from localStorage
+  const [theme, setThemeState] = useState<Theme>(() => {
     const savedTheme = localStorage.getItem('inbonaire-theme') as Theme | null;
-    return savedTheme || 'light';
+    const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+    return (savedTheme || (prefersDark ? 'dark' : 'light'));
   });
 
-  // Toggle between light and dark mode
-  const toggleTheme = () => {
-    setTheme(prevTheme => prevTheme === 'light' ? 'dark' : 'light');
+  const setTheme = (newTheme: Theme) => {
+    setThemeState(newTheme);
+    localStorage.setItem('inbonaire-theme', newTheme);
   };
 
-  // Update the document class and localStorage when theme changes
+  const toggleTheme = () => {
+    setTheme(theme === 'light' ? 'dark' : 'light');
+  };
+
   useEffect(() => {
-    // Update the document class
     if (theme === 'dark') {
       document.documentElement.classList.add('dark');
     } else {
       document.documentElement.classList.remove('dark');
     }
-
-    // Save to localStorage
-    localStorage.setItem('inbonaire-theme', theme);
   }, [theme]);
 
   return (
