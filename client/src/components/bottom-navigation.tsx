@@ -31,12 +31,12 @@ export function BottomNavigation() {
   // Show business navigation for business users
   if (isBusinessUser && hasBusinessAccount) {
     return (
-      <nav className="fixed bottom-0 left-0 right-0 bg-white shadow-lg border-t z-40">
+      <nav className="fixed bottom-0 left-0 right-0 bg-white dark:bg-gray-900 dark:border-gray-800 shadow-lg border-t z-40">
         <div className="flex justify-around">
           <Link href="/business-dashboard">
             <a className={cn(
               "p-2 flex flex-col items-center justify-center w-1/4 pt-2 pb-1",
-              isBusinessDashboardActive ? "text-primary" : "text-muted-foreground"
+              isBusinessDashboardActive ? "text-primary" : "text-muted-foreground dark:text-gray-400"
             )}>
               <Store className="text-lg mb-1 h-5 w-5" />
               <span className="text-xs">{t('navigation.dashboard')}</span>
@@ -46,7 +46,7 @@ export function BottomNavigation() {
           <Link href="/business-orders">
             <a className={cn(
               "p-2 flex flex-col items-center justify-center w-1/4 pt-2 pb-1",
-              isBusinessOrdersActive ? "text-primary" : "text-muted-foreground"
+              isBusinessOrdersActive ? "text-primary" : "text-muted-foreground dark:text-gray-400"
             )}>
               <ShoppingCart className="text-lg mb-1 h-5 w-5" />
               <span className="text-xs">{t('navigation.orders')}</span>
@@ -56,7 +56,7 @@ export function BottomNavigation() {
           <Link href="/business-analytics">
             <a className={cn(
               "p-2 flex flex-col items-center justify-center w-1/4 pt-2 pb-1",
-              isBusinessAnalyticsActive ? "text-primary" : "text-muted-foreground"
+              isBusinessAnalyticsActive ? "text-primary" : "text-muted-foreground dark:text-gray-400"
             )}>
               <BarChart2 className="text-lg mb-1 h-5 w-5" />
               <span className="text-xs">{t('navigation.analytics')}</span>
@@ -66,7 +66,7 @@ export function BottomNavigation() {
           <Link href="/business-messages">
             <a className={cn(
               "p-2 flex flex-col items-center justify-center w-1/4 pt-2 pb-1",
-              isBusinessMessagesActive ? "text-primary" : "text-muted-foreground"
+              isBusinessMessagesActive ? "text-primary" : "text-muted-foreground dark:text-gray-400"
             )}>
               <MessageSquare className="text-lg mb-1 h-5 w-5" />
               <span className="text-xs">{t('navigation.messages')}</span>
@@ -79,12 +79,12 @@ export function BottomNavigation() {
   
   // Default consumer navigation
   return (
-    <nav className="fixed bottom-0 left-0 right-0 bg-white shadow-lg border-t z-40">
+    <nav className="fixed bottom-0 left-0 right-0 bg-white dark:bg-gray-900 dark:border-gray-800 shadow-lg border-t z-40">
       <div className="flex justify-around">
         <Link href="/">
           <a className={cn(
             "p-2 flex flex-col items-center justify-center w-1/4 pt-2 pb-1",
-            isHomeActive ? "text-primary" : "text-muted-foreground"
+            isHomeActive ? "text-primary" : "text-muted-foreground dark:text-gray-400"
           )}>
             <Utensils className="text-lg mb-1 h-5 w-5" />
             <span className="text-xs">{t('navigation.food')}</span>
@@ -94,7 +94,7 @@ export function BottomNavigation() {
         <Link href="/events">
           <a className={cn(
             "p-2 flex flex-col items-center justify-center w-1/4 pt-2 pb-1",
-            isEventsActive ? "text-primary" : "text-muted-foreground"
+            isEventsActive ? "text-primary" : "text-muted-foreground dark:text-gray-400"
           )}>
             <Calendar className="text-lg mb-1 h-5 w-5" />
             <span className="text-xs">{t('navigation.events')}</span>
@@ -104,7 +104,7 @@ export function BottomNavigation() {
         <Link href="/shopping">
           <a className={cn(
             "p-2 flex flex-col items-center justify-center w-1/4 pt-2 pb-1",
-            isShoppingActive ? "text-primary" : "text-muted-foreground"
+            isShoppingActive ? "text-primary" : "text-muted-foreground dark:text-gray-400"
           )}>
             <ShoppingBag className="text-lg mb-1 h-5 w-5" />
             <span className="text-xs">{t('navigation.shopping')}</span>
@@ -114,7 +114,7 @@ export function BottomNavigation() {
         <Link href="/services">
           <a className={cn(
             "p-2 flex flex-col items-center justify-center w-1/4 pt-2 pb-1",
-            isServicesActive ? "text-primary" : "text-muted-foreground"
+            isServicesActive ? "text-primary" : "text-muted-foreground dark:text-gray-400"
           )}>
             <Bell className="text-lg mb-1 h-5 w-5" />
             <span className="text-xs">{t('navigation.services')}</span>

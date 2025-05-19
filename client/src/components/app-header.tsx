@@ -7,6 +7,7 @@ import { useLanguage } from "@/hooks/use-language";
 import { Input } from "@/components/ui/input";
 import { LanguageSelector } from "@/components/language-selector";
 import { WebSocketStatus } from "@/components/websocket-status";
+import { ThemeToggle } from "@/components/theme-toggle";
 import {
   NavigationMenu,
   NavigationMenuContent,
@@ -54,16 +55,16 @@ export function AppHeader({
   };
   
   return (
-    <header className={`sticky top-0 z-50 bg-white ${isScrolled ? 'shadow-md' : ''}`}>
+    <header className={`sticky top-0 z-50 bg-white dark:bg-gray-900 dark:border-b dark:border-gray-800 ${isScrolled ? 'shadow-md dark:shadow-none' : ''}`}>
       <div className="container mx-auto px-4 py-3 flex items-center justify-between">
         <div className="flex items-center">
           {showBackButton ? (
             <button
               onClick={() => window.history.back()}
-              className="mr-2 p-2 rounded-full hover:bg-gray-100"
+              className="mr-2 p-2 rounded-full hover:bg-gray-100 dark:hover:bg-gray-800"
               aria-label="Go back"
             >
-              <ArrowLeft className="h-5 w-5 text-gray-600" />
+              <ArrowLeft className="h-5 w-5 text-gray-600 dark:text-gray-300" />
             </button>
           ) : (
             <Link href="/" className="flex items-center">
@@ -71,17 +72,19 @@ export function AppHeader({
                 <h1 className="ml-2 text-xl font-bold text-primary">{t('common.appName')}</h1>
             </Link>
           )}
-          {title && <h1 className="ml-2 text-lg font-semibold">{title}</h1>}
+          {title && <h1 className="ml-2 text-lg font-semibold dark:text-white">{title}</h1>}
         </div>
         
         <div className="flex items-center">
           {/* WebSocketStatus component temporarily disabled */}
           
-          <Link href="/search" className="p-2 mr-2 text-gray-600 hover:text-primary" aria-label={t('common.search')}>
+          <ThemeToggle />
+          
+          <Link href="/search" className="p-2 mr-2 text-gray-600 hover:text-primary dark:text-gray-300 dark:hover:text-orange-500" aria-label={t('common.search')}>
               <Search className="h-5 w-5" />
           </Link>
           
-          <Link href={user ? "/favorites" : "/auth"} className="p-2 mr-2 text-gray-600 hover:text-primary" aria-label={t('navigation.favorites')}>
+          <Link href={user ? "/favorites" : "/auth"} className="p-2 mr-2 text-gray-600 hover:text-primary dark:text-gray-300 dark:hover:text-orange-500" aria-label={t('navigation.favorites')}>
               <Heart className="h-5 w-5" />
           </Link>
           
@@ -92,36 +95,36 @@ export function AppHeader({
       </div>
       
       {showSearch && (
-        <div className="px-4 py-2 bg-white border-t dark:bg-gray-900">
+        <div className="px-4 py-2 bg-white dark:bg-gray-900 border-t dark:border-gray-800">
           <div className="flex items-center gap-2 max-w-xl mx-auto">
             <NavigationMenu>
               <NavigationMenuList>
                 <NavigationMenuItem>
-                  <NavigationMenuTrigger className="h-9">Browse</NavigationMenuTrigger>
+                  <NavigationMenuTrigger className="h-9 dark:text-white dark:bg-gray-800 dark:hover:bg-gray-700">Browse</NavigationMenuTrigger>
                   <NavigationMenuContent>
-                    <ul className="grid w-[400px] gap-3 p-4 md:w-[500px] md:grid-cols-2 lg:w-[600px]">
+                    <ul className="grid w-[400px] gap-3 p-4 md:w-[500px] md:grid-cols-2 lg:w-[600px] dark:bg-gray-900">
                       <li className="row-span-3">
                         <Link href="/">
                           <NavigationMenuLink className={cn(
-                            "flex h-full w-full select-none flex-col justify-end rounded-md bg-gradient-to-b from-muted/50 to-muted p-6 no-underline outline-none focus:shadow-md",
-                            location === "/" && "from-primary/50 to-primary"
+                            "flex h-full w-full select-none flex-col justify-end rounded-md bg-gradient-to-b from-muted/50 to-muted p-6 no-underline outline-none focus:shadow-md dark:from-gray-800/50 dark:to-gray-800",
+                            location === "/" && "from-primary/50 to-primary dark:from-orange-700/50 dark:to-orange-700"
                           )}>
-                            <Home className="h-6 w-6 mb-2" />
-                            <div className="mb-2 text-lg font-medium">Home</div>
+                            <Home className="h-6 w-6 mb-2 dark:text-white" />
+                            <div className="mb-2 text-lg font-medium dark:text-white">Home</div>
                           </NavigationMenuLink>
                         </Link>
                       </li>
                       <li>
                         <Link href="/food">
                           <NavigationMenuLink className={cn(
-                            "block select-none space-y-1 rounded-md p-3 leading-none no-underline outline-none transition-colors hover:bg-accent hover:text-accent-foreground focus:bg-accent focus:text-accent-foreground",
-                            location === "/food" && "bg-accent"
+                            "block select-none space-y-1 rounded-md p-3 leading-none no-underline outline-none transition-colors hover:bg-accent hover:text-accent-foreground focus:bg-accent focus:text-accent-foreground dark:hover:bg-gray-700 dark:text-white",
+                            location === "/food" && "bg-accent dark:bg-gray-700"
                           )}>
                             <div className="flex items-center gap-2">
                               <Utensils className="h-4 w-4" />
                               <div className="text-sm font-medium">Food</div>
                             </div>
-                            <p className="line-clamp-2 text-sm leading-snug text-muted-foreground">
+                            <p className="line-clamp-2 text-sm leading-snug text-muted-foreground dark:text-gray-400">
                               Restaurants, Cafes, Categories
                             </p>
                           </NavigationMenuLink>
@@ -130,14 +133,14 @@ export function AppHeader({
                       <li>
                         <Link href="/shopping">
                           <NavigationMenuLink className={cn(
-                            "block select-none space-y-1 rounded-md p-3 leading-none no-underline outline-none transition-colors hover:bg-accent hover:text-accent-foreground focus:bg-accent focus:text-accent-foreground",
-                            location === "/shopping" && "bg-accent"
+                            "block select-none space-y-1 rounded-md p-3 leading-none no-underline outline-none transition-colors hover:bg-accent hover:text-accent-foreground focus:bg-accent focus:text-accent-foreground dark:hover:bg-gray-700 dark:text-white",
+                            location === "/shopping" && "bg-accent dark:bg-gray-700"
                           )}>
                             <div className="flex items-center gap-2">
                               <ShoppingBag className="h-4 w-4" />
                               <div className="text-sm font-medium">Shopping</div>
                             </div>
-                            <p className="line-clamp-2 text-sm leading-snug text-muted-foreground">
+                            <p className="line-clamp-2 text-sm leading-snug text-muted-foreground dark:text-gray-400">
                               Rentals, Products, Local Stores
                             </p>
                           </NavigationMenuLink>
@@ -146,14 +149,14 @@ export function AppHeader({
                       <li>
                         <Link href="/services">
                           <NavigationMenuLink className={cn(
-                            "block select-none space-y-1 rounded-md p-3 leading-none no-underline outline-none transition-colors hover:bg-accent hover:text-accent-foreground focus:bg-accent focus:text-accent-foreground",
-                            location === "/services" && "bg-accent"
+                            "block select-none space-y-1 rounded-md p-3 leading-none no-underline outline-none transition-colors hover:bg-accent hover:text-accent-foreground focus:bg-accent focus:text-accent-foreground dark:hover:bg-gray-700 dark:text-white",
+                            location === "/services" && "bg-accent dark:bg-gray-700"
                           )}>
                             <div className="flex items-center gap-2">
                               <Bell className="h-4 w-4" />
                               <div className="text-sm font-medium">Services</div>
                             </div>
-                            <p className="line-clamp-2 text-sm leading-snug text-muted-foreground">
+                            <p className="line-clamp-2 text-sm leading-snug text-muted-foreground dark:text-gray-400">
                               Local Services & Providers
                             </p>
                           </NavigationMenuLink>
@@ -164,14 +167,16 @@ export function AppHeader({
                 </NavigationMenuItem>
               </NavigationMenuList>
             </NavigationMenu>
-            <Input
-              type="search"
-              placeholder={t('common.search') + '...'}
-              className="w-full rounded-full pl-10 text-sm"
-              value={searchValue}
-              onChange={handleSearchChange}
-            />
-            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+            <div className="relative w-full">
+              <Input
+                type="search"
+                placeholder={t('common.search') + '...'}
+                className="w-full rounded-full pl-10 text-sm dark:bg-gray-800 dark:border-gray-700 dark:text-white dark:placeholder-gray-400"
+                value={searchValue}
+                onChange={handleSearchChange}
+              />
+              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground dark:text-gray-400" />
+            </div>
           </div>
         </div>
       )}
