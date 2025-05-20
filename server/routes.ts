@@ -11,6 +11,7 @@ import { logger, logSystemHealth, logSecurityEvent } from "./logger";
 import { WebSocketServer } from 'ws';
 import WebSocket from 'ws';
 import Stripe from 'stripe';
+import * as inventoryController from './controllers/inventory-controller';
 
 // Initialize Stripe with the secret key
 if (!process.env.STRIPE_SECRET_KEY) {
@@ -1525,6 +1526,70 @@ app.post("/api/user/profile-picture", async (req, res) => {
       res.status(500).json({ error: 'Failed to create payment analytics' });
     }
   });
+  
+  // ===== Inventory Management API Routes =====
+  // Get all inventory items for a business
+  app.get('/api/business/:businessId/inventory', 
+    authMiddleware, 
+    rbacMiddleware(['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN']), 
+    inventoryController.getInventoryItems
+  );
+  
+  // Get inventory item details
+  app.get('/api/business/:businessId/inventory/:itemId', 
+    authMiddleware, 
+    rbacMiddleware(['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN']), 
+    inventoryController.getInventoryItem
+  );
+  
+  // Create new inventory item
+  app.post('/api/business/:businessId/inventory', 
+    authMiddleware, 
+    rbacMiddleware(['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN']), 
+    inventoryController.createInventoryItem
+  );
+  
+  // Update inventory item
+  app.put('/api/business/:businessId/inventory/:itemId', 
+    authMiddleware, 
+    rbacMiddleware(['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN']), 
+    inventoryController.updateInventoryItem
+  );
+  
+  // Delete inventory item
+  app.delete('/api/business/:businessId/inventory/:itemId', 
+    authMiddleware, 
+    rbacMiddleware(['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN']), 
+    inventoryController.deleteInventoryItem
+  );
+  
+  // Get inventory transactions for an item
+  app.get('/api/business/:businessId/inventory/:itemId/transactions', 
+    authMiddleware, 
+    rbacMiddleware(['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN']), 
+    inventoryController.getInventoryTransactions
+  );
+  
+  // Create inventory transaction (restock, consumption, etc)
+  app.post('/api/business/:businessId/inventory/transactions', 
+    authMiddleware, 
+    rbacMiddleware(['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN']), 
+    inventoryController.createInventoryTransaction
+  );
+  
+  // Get low stock items
+  app.get('/api/business/:businessId/inventory/low-stock', 
+    authMiddleware, 
+    rbacMiddleware(['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN']), 
+    inventoryController.getLowStockItems
+  );
+  
+  // Get inventory statistics
+  app.get('/api/business/:businessId/inventory/stats', 
+    authMiddleware, 
+    rbacMiddleware(['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN']), 
+    inventoryController.getInventoryStats
+  );
 
   const httpServer = createServer(app);
 

@@ -325,6 +325,15 @@ export interface Storage {
   incrementPdfViews(pdfId: number): Promise<void>;
   incrementPdfDownloads(pdfId: number): Promise<void>;
   getBusinessMediaAnalytics(businessId: number): Promise<any[]>;
+  
+  // Inventory Management methods
+  getInventoryItems(businessId: number): Promise<InventoryItem[]>;
+  getInventoryItem(businessId: number, itemId: number): Promise<InventoryItem | undefined>;
+  createInventoryItem(item: InsertInventoryItem): Promise<InventoryItem>;
+  updateInventoryItem(itemId: number, data: Partial<InsertInventoryItem>): Promise<InventoryItem>;
+  deleteInventoryItem(businessId: number, itemId: number): Promise<boolean>;
+  getInventoryTransactions(businessId: number, itemId: number): Promise<InventoryTransaction[]>;
+  createInventoryTransaction(transaction: InsertInventoryTransaction): Promise<InventoryTransaction>;
 }
 
 export class MemStorage implements Storage {
