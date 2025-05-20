@@ -1,21 +1,16 @@
 
 import * as React from 'react';
 import { useAuth } from "@/hooks/use-auth";
-import { useLanguage } from "@/hooks/use-language";
-import { useTheme } from "@/hooks/use-theme";
 import { AppHeader } from "@/components/app-header";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { LogOut, Heart, Bell, Globe, Camera, User } from "lucide-react";
 import { useLocation } from "wouter";
-import { cn } from "@/lib/utils";
 import { Skeleton } from "@/components/ui/skeleton";
 
 export default function ProfilePage() {
   const { user, logoutMutation, isLoading } = useAuth();
-  const { t } = useLanguage();
-  const { theme } = useTheme();
   const [, navigate] = useLocation();
   
   const handleLogout = () => {
@@ -23,7 +18,7 @@ export default function ProfilePage() {
     navigate("/");
   };
   
-  const getAvatarText = () => {
+  const getInitials = () => {
     if (user?.fullName) {
       return user.fullName.split(' ').map(n => n[0]).join('').toUpperCase();
     }
@@ -33,14 +28,14 @@ export default function ProfilePage() {
   // Loading state
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-background text-foreground">
+      <div className="min-h-screen">
         <AppHeader 
           title="Profile" 
           showSearch={false} 
           showBackButton={true}
         />
         
-        <div className="container mx-auto px-4 pb-20">
+        <div className="container px-4 pb-20">
           <div className="mt-6 text-center">
             <Skeleton className="h-24 w-24 rounded-full mx-auto mb-4" />
             <Skeleton className="h-6 w-32 mx-auto mb-2" />
@@ -48,14 +43,16 @@ export default function ProfilePage() {
           </div>
           
           <div className="mt-8 space-y-4">
-            <div className="bg-card rounded-lg shadow p-4">
-              <Skeleton className="h-6 w-40 mb-4" />
-              <div className="space-y-4">
-                <Skeleton className="h-12 w-full rounded" />
-                <Skeleton className="h-12 w-full rounded" />
-                <Skeleton className="h-12 w-full rounded" />
+            <Card>
+              <div className="p-4">
+                <Skeleton className="h-6 w-40 mb-4" />
+                <div className="space-y-4">
+                  <Skeleton className="h-12 w-full rounded" />
+                  <Skeleton className="h-12 w-full rounded" />
+                  <Skeleton className="h-12 w-full rounded" />
+                </div>
               </div>
-            </div>
+            </Card>
             
             <div className="space-y-4 mt-4">
               <Skeleton className="h-12 w-full rounded" />
@@ -70,14 +67,14 @@ export default function ProfilePage() {
   // Not logged in state
   if (!user) {
     return (
-      <div className="min-h-screen bg-background text-foreground">
+      <div className="min-h-screen">
         <AppHeader 
           title="Profile" 
           showSearch={false} 
           showBackButton={true}
         />
         
-        <div className="container mx-auto px-4 pb-20 flex flex-col items-center justify-center">
+        <div className="container px-4 pb-20 flex flex-col items-center justify-center">
           <div className="mt-10 text-center max-w-md mx-auto">
             <Avatar className="h-24 w-24 mx-auto mb-6 bg-muted">
               <User className="h-12 w-12 text-muted-foreground" />
@@ -112,29 +109,29 @@ export default function ProfilePage() {
   
   // Logged in state
   return (
-    <div className="min-h-screen bg-background text-foreground">
+    <div className="min-h-screen">
       <AppHeader 
         title="Profile" 
         showSearch={false} 
         showBackButton={true}
       />
       
-      <div className="container mx-auto px-4 pb-20">
+      <div className="container px-4 pb-20">
         <div className="mt-6 text-center">
-          <div className="relative">
+          <div className="relative inline-block">
             <Avatar className="h-24 w-24 mx-auto mb-4 ring-2 ring-primary">
               {user?.profilePicture ? (
                 <AvatarImage src={user.profilePicture} alt={user.fullName || user.username} />
               ) : (
                 <AvatarFallback className="bg-primary text-white text-2xl">
-                  {getAvatarText()}
+                  {getInitials()}
                 </AvatarFallback>
               )}
             </Avatar>
             <Button 
               variant="outline" 
               size="sm"
-              className="absolute bottom-4 right-1/2 translate-x-12"
+              className="absolute bottom-4 right-0"
               onClick={() => {
                 const element = document.getElementById('photo-upload');
                 if (element) element.click();
@@ -171,16 +168,18 @@ export default function ProfilePage() {
             />
           </div>
           <h2 className="text-xl font-bold">{user?.fullName || user?.username}</h2>
-          <p className="text-sm text-muted-foreground">
-            {user?.email}
-          </p>
+          {user?.email && (
+            <p className="text-sm text-muted-foreground">
+              {user.email}
+            </p>
+          )}
         </div>
         
         <div className="mt-8 space-y-4">
           <Card>
             <div className="p-4">
               <h3 className="text-lg font-semibold mb-4">Account Settings</h3>
-              <div className="space-y-4">
+              <div className="space-y-2">
                 <Button
                   variant="ghost"
                   className="w-full justify-between text-left h-12"
@@ -229,23 +228,6 @@ export default function ProfilePage() {
             >
               <LogOut className="h-5 w-5 mr-2" />
               {logoutMutation.isPending ? "Loading..." : "Logout"}
-            </Button>
-            
-            <Button
-              variant="outline"
-              className="w-full h-12 text-destructive border-destructive"
-              onClick={() => {
-                if (window.confirm('Are you sure you want to delete your account? This action cannot be undone.')) {
-                  fetch('/api/account/delete', {
-                    method: 'POST',
-                    credentials: 'include'
-                  }).then(() => {
-                    handleLogout();
-                  });
-                }
-              }}
-            >
-              Delete Account
             </Button>
           </div>
         </div>
