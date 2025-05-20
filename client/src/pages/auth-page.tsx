@@ -168,18 +168,18 @@ export default function AuthPage() {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-gray-900 flex flex-col lg:flex-row">
+    <div className="min-h-screen bg-white dark:bg-gray-900 flex flex-col lg:flex-row">
       <div className="lg:w-1/2 p-8 flex flex-col justify-center">
         <div className="flex flex-col items-center justify-center mb-8 group" ref={logoRef}>
           <img 
             src={inBonaireLogo} 
             alt="inBonaire Logo" 
-            className="h-28 w-28 transition-transform duration-300 group-hover:scale-110" 
+            className="h-32 w-32 transition-transform duration-300 group-hover:scale-110" 
           />
-          <h1 className="mt-4 text-2xl font-bold text-primary relative">
+          <h1 className="mt-4 text-2xl font-bold text-amber-500 relative">
             <span className="relative inline-block">
               inBonaire
-              <span className="absolute -bottom-2 left-0 w-0 h-1 bg-primary rounded-full transition-all duration-500 group-hover:animate-underline-grow"></span>
+              <span className="absolute -bottom-2 left-0 w-0 h-1 bg-amber-500 rounded-full transition-all duration-500 group-hover:animate-underline-grow"></span>
             </span>
           </h1>
         </div>
@@ -190,9 +190,9 @@ export default function AuthPage() {
           onValueChange={(v) => setActiveTab(v as "login" | "register")}
           className="w-full max-w-md mx-auto"
         >
-          <TabsList className="grid w-full grid-cols-2 mb-6">
-            <TabsTrigger value="login">Login</TabsTrigger>
-            <TabsTrigger value="register">Register</TabsTrigger>
+          <TabsList className="grid w-full grid-cols-2 mb-6 bg-gray-100 dark:bg-gray-800">
+            <TabsTrigger value="login" className="data-[state=active]:bg-white dark:data-[state=active]:bg-gray-700">Login</TabsTrigger>
+            <TabsTrigger value="register" className="data-[state=active]:bg-white dark:data-[state=active]:bg-gray-700">Register</TabsTrigger>
           </TabsList>
 
           <TabsContent value="login">

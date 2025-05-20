@@ -11,7 +11,7 @@ export function SocialLoginButton({ provider, onClick, children }: SocialLoginBu
   return (
     <Button
       variant="outline"
-      className="bg-white hover:bg-gray-50 transition-all hover:scale-105 active:scale-95 group relative overflow-hidden"
+      className="bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700 text-foreground dark:text-white transition-all hover:scale-105 active:scale-95 group relative overflow-hidden"
       type="button"
       onClick={onClick}
     >
