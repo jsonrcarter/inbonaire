@@ -280,11 +280,11 @@ const BusinessInventoryPage = () => {
   // Process and filter inventory items
   const processedItems = inventoryItems
     ? inventoryItems
-        .filter(item => 
+        .filter((item: InventoryItem) => 
           item.name.toLowerCase().includes(searchQuery.toLowerCase()) && 
           (filterCategory ? item.category === filterCategory : true)
         )
-        .sort((a, b) => {
+        .sort((a: InventoryItem, b: InventoryItem) => {
           if (sortBy === 'name') {
             return sortDirection === 'asc' 
               ? a.name.localeCompare(b.name) 
