@@ -1,32 +1,87 @@
 <!DOCTYPE html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1" />
-    <meta name="theme-color" content="#FF9500" />
-    <meta name="description" content="Discover and support local businesses in Bonaire" />
-    <title>InBonaire - Local Marketplace</title>
-    <link rel="manifest" href="/manifest.json" />
-    <link rel="icon" href="/images/icon-192x192.svg" />
-    <link rel="apple-touch-icon" href="/images/icon-192x192.svg" />
-    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&family=Poppins:wght@500;600;700&display=swap" rel="stylesheet">
-  </head>
-  <body>
-    <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
-    <!-- This script injects a replit badge into the page, please feel free to remove this line -->
-    <script type="text/javascript" src="https://replit.com/public/js/replit-badge-v3.js"></script>
-    <script>
-      if ('serviceWorker' in navigator) {
-        window.addEventListener('load', function() {
-          navigator.serviceWorker.register('/service-worker.js')
-            .then(function(registration) {
-              console.log('ServiceWorker registration successful with scope: ', registration.scope);
-            }, function(err) {
-              console.log('ServiceWorker registration failed: ', err);
-            });
-        });
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>inBonaire - Your Gateway to Bonaire</title>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      margin: 0;
+      padding: 0;
+      background-color: #f8f9fa;
+      color: #333;
+    }
+    
+    #root {
+      min-height: 100vh;
+    }
+    
+    .fallback-container {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 100vh;
+      text-align: center;
+      padding: 0 20px;
+    }
+    
+    .fallback-logo {
+      font-size: 32px;
+      font-weight: bold;
+      margin-bottom: 20px;
+      color: #FFA500;
+    }
+    
+    .fallback-spinner {
+      width: 50px;
+      height: 50px;
+      border: 5px solid #f3f3f3;
+      border-top: 5px solid #FFA500;
+      border-radius: 50%;
+      animation: spin 1s linear infinite;
+      margin: 20px 0;
+    }
+    
+    @keyframes spin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+    
+    .dark-mode {
+      background-color: #121212;
+      color: #f8f9fa;
+    }
+    
+    @media (prefers-color-scheme: dark) {
+      body:not(.light-mode) {
+        background-color: #121212;
+        color: #f8f9fa;
       }
-    </script>
-  </body>
+    }
+  </style>
+</head>
+<body>
+  <div id="root">
+    <div class="fallback-container">
+      <div class="fallback-logo">inBonaire</div>
+      <h2>Loading your application...</h2>
+      <div class="fallback-spinner"></div>
+      <p>Connecting to Bonaire's local businesses and services</p>
+    </div>
+  </div>
+  <script type="module" src="/src/main.tsx"></script>
+  <script>
+    // This ensures we always see something while the app loads
+    window.addEventListener('DOMContentLoaded', (event) => {
+      setTimeout(() => {
+        const root = document.getElementById('root');
+        if (root && root.children.length === 1 && root.firstChild.classList.contains('fallback-container')) {
+          console.log('Application taking longer than expected to load');
+        }
+      }, 5000);
+    });
+  </script>
+</body>
 </html>
