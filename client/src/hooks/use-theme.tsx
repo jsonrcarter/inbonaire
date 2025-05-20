@@ -49,8 +49,9 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     setThemeState(prevTheme => prevTheme === 'light' ? 'dark' : 'light');
   };
 
+  // Return a loading placeholder instead of null to prevent blank screen
   if (!mounted) {
-    return null;
+    return <>{children}</>;
   }
 
   return (
