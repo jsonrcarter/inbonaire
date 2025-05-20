@@ -15,7 +15,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 export default function ProfilePage() {
   const { user, logoutMutation, isLoading } = useAuth();
   const { t } = useLanguage();
-  const { theme, toggleTheme } = useTheme();
+  const { theme } = useTheme();
   const [, navigate] = useLocation();
   
   const handleLogout = () => {
@@ -30,15 +30,12 @@ export default function ProfilePage() {
     return user?.username?.substring(0, 2).toUpperCase() || 'U';
   };
   
-  // Show loading state
+  // Loading state
   if (isLoading) {
     return (
-      <div className={cn(
-        "min-h-screen transition-colors duration-300",
-        theme === 'dark' ? "bg-black text-white" : "bg-background text-foreground"
-      )}>
+      <div className="min-h-screen bg-background text-foreground">
         <AppHeader 
-          title={t('navigation.profile')} 
+          title="Profile" 
           showSearch={false} 
           showBackButton={true}
         />
@@ -51,16 +48,14 @@ export default function ProfilePage() {
           </div>
           
           <div className="mt-8 space-y-4">
-            <Card className="overflow-hidden">
-              <div className="p-4">
-                <Skeleton className="h-6 w-40 mb-4" />
-                <div className="space-y-4">
-                  {[1, 2, 3, 4].map((i) => (
-                    <Skeleton key={i} className="h-12 w-full rounded" />
-                  ))}
-                </div>
+            <div className="bg-card rounded-lg shadow p-4">
+              <Skeleton className="h-6 w-40 mb-4" />
+              <div className="space-y-4">
+                <Skeleton className="h-12 w-full rounded" />
+                <Skeleton className="h-12 w-full rounded" />
+                <Skeleton className="h-12 w-full rounded" />
               </div>
-            </Card>
+            </div>
             
             <div className="space-y-4 mt-4">
               <Skeleton className="h-12 w-full rounded" />
@@ -75,12 +70,9 @@ export default function ProfilePage() {
   // Not logged in state
   if (!user) {
     return (
-      <div className={cn(
-        "min-h-screen transition-colors duration-300",
-        theme === 'dark' ? "bg-black text-white" : "bg-background text-foreground"
-      )}>
+      <div className="min-h-screen bg-background text-foreground">
         <AppHeader 
-          title={t('navigation.profile')} 
+          title="Profile" 
           showSearch={false} 
           showBackButton={true}
         />
@@ -120,12 +112,9 @@ export default function ProfilePage() {
   
   // Logged in state
   return (
-    <div className={cn(
-      "min-h-screen transition-colors duration-300",
-      theme === 'dark' ? "bg-black text-white" : "bg-background text-foreground"
-    )}>
+    <div className="min-h-screen bg-background text-foreground">
       <AppHeader 
-        title={t('navigation.profile')} 
+        title="Profile" 
         showSearch={false} 
         showBackButton={true}
       />
@@ -182,18 +171,15 @@ export default function ProfilePage() {
             />
           </div>
           <h2 className="text-xl font-bold">{user?.fullName || user?.username}</h2>
-          <p className={cn("text-sm", theme === 'dark' ? "text-gray-400" : "text-muted-foreground")}>
+          <p className="text-sm text-muted-foreground">
             {user?.email}
           </p>
         </div>
         
         <div className="mt-8 space-y-4">
-          <Card className={cn(
-            "overflow-hidden",
-            theme === 'dark' ? "bg-gray-900 border-gray-800" : "bg-card"
-          )}>
+          <Card>
             <div className="p-4">
-              <h3 className="text-lg font-semibold mb-4">{t('profile.accountSettings')}</h3>
+              <h3 className="text-lg font-semibold mb-4">Account Settings</h3>
               <div className="space-y-4">
                 <Button
                   variant="ghost"
@@ -202,12 +188,10 @@ export default function ProfilePage() {
                 >
                   <div className="flex items-center">
                     <Heart className="h-5 w-5 mr-3 text-primary" />
-                    <span>{t('navigation.favorites')}</span>
+                    <span>Favorites</span>
                   </div>
                   <span className="text-primary">→</span>
                 </Button>
-
-                {/* Theme settings button removed as requested */}
 
                 <Button
                   variant="ghost"
@@ -216,7 +200,7 @@ export default function ProfilePage() {
                 >
                   <div className="flex items-center">
                     <Globe className="h-5 w-5 mr-3 text-primary" />
-                    <span>{t('profile.language')}</span>
+                    <span>Language</span>
                   </div>
                   <span className="text-primary">→</span>
                 </Button>
@@ -228,7 +212,7 @@ export default function ProfilePage() {
                 >
                   <div className="flex items-center">
                     <Bell className="h-5 w-5 mr-3 text-primary" />
-                    <span>{t('profile.notifications')}</span>
+                    <span>Notifications</span>
                   </div>
                   <span className="text-primary">→</span>
                 </Button>
@@ -244,7 +228,7 @@ export default function ProfilePage() {
               disabled={logoutMutation.isPending}
             >
               <LogOut className="h-5 w-5 mr-2" />
-              {logoutMutation.isPending ? t('common.loading') : t('auth.logout')}
+              {logoutMutation.isPending ? "Loading..." : "Logout"}
             </Button>
             
             <Button
