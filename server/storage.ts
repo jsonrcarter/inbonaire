@@ -378,7 +378,6 @@ export class MemStorage implements Storage {
   // Superadmin analytics and financial tracking
   private platformAnalytics: Map<number, PlatformAnalytic>;
   private paymentAnalytics: Map<number, PaymentAnalytic>;
-  // Inventory management
   private inventoryItems: Map<number, InventoryItem>;
   private inventoryTransactions: Map<number, InventoryTransaction>;
   sessionStore: any; // MemoryStore instance
@@ -424,6 +423,9 @@ export class MemStorage implements Storage {
   // Superadmin analytics and financial tracking IDs
   private platformAnalyticCurrentId: number;
   private paymentAnalyticCurrentId: number;
+  // Inventory management IDs
+  private inventoryItemCurrentId: number;
+  private inventoryTransactionCurrentId: number;
 
   constructor() {
     this.sessionStore = new MemoryStore({
