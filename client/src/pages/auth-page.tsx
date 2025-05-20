@@ -1,7 +1,6 @@
 import { useEffect, useState, useRef } from "react";
 import { useAuth } from "@/hooks/use-auth";
 import { useLocation } from "wouter";
-import { FlamingoLogo } from "@/lib/flamingo-logo";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
@@ -34,6 +33,7 @@ import { auth, resetPassword, googleProvider, facebookProvider } from "@/lib/fir
 import { signInWithPopup } from "firebase/auth";
 import { useToast } from "@/hooks/use-toast";
 import { motion, AnimatePresence } from "framer-motion";
+import inBonaireLogo from "@assets/inBonaire-logo.png";
 
 const loginSchema = z.object({
   username: z.string().min(1, "Username is required"),
@@ -168,13 +168,17 @@ export default function AuthPage() {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50 flex flex-col lg:flex-row">
+    <div className="min-h-screen bg-gray-50 dark:bg-gray-900 flex flex-col lg:flex-row">
       <div className="lg:w-1/2 p-8 flex flex-col justify-center">
-        <div className="flex items-center justify-center mb-6 group" ref={logoRef}>
-          <FlamingoLogo className="h-12 w-12 text-amber-500 transition-transform duration-300 group-hover:scale-110" />
-          <h1 className="ml-2 text-2xl font-bold text-primary relative">
+        <div className="flex flex-col items-center justify-center mb-8 group" ref={logoRef}>
+          <img 
+            src={inBonaireLogo} 
+            alt="inBonaire Logo" 
+            className="h-28 w-28 transition-transform duration-300 group-hover:scale-110" 
+          />
+          <h1 className="mt-4 text-2xl font-bold text-primary relative">
             <span className="relative inline-block">
-              InBonaire
+              inBonaire
               <span className="absolute -bottom-2 left-0 w-0 h-1 bg-primary rounded-full transition-all duration-500 group-hover:animate-underline-grow"></span>
             </span>
           </h1>
