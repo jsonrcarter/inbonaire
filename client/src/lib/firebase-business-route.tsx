@@ -29,8 +29,18 @@ export function FirebaseBusinessRoute({ component: Component, ...rest }: Firebas
         
         // If not authenticated, redirect to business login
         if (!currentUser) {
-          navigate("/business/auth");
-          return null;
+          // Use a more reliable redirection approach instead of returning null
+          React.useEffect(() => {
+            navigate("/business/auth");
+          }, []);
+          
+          return (
+            <div className="container mx-auto p-4 flex justify-center items-center h-screen">
+              <div className="text-center">
+                <p>Redirecting to login...</p>
+              </div>
+            </div>
+          );
         }
         
         // If authenticated with Firebase, render the component
