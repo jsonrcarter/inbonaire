@@ -32,7 +32,7 @@ import {
 } from "@/components/ui/sheet";
 import { useQueryClient, useQuery, useMutation } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
-import { InventoryItem } from "@/types";
+import { InventoryItem } from "@/types/inventory";
 import { 
   Package, 
   Search, 

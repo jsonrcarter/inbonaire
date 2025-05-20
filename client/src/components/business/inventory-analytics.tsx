@@ -38,16 +38,11 @@ import {
   ArrowRight
 } from "lucide-react";
 
-// Define interface using what's needed from InventoryItem
-interface InventoryItemAnalytics {
-  id: number;
-  name: string;
-  category: string;
-  currentStock: number;
-  minStockThreshold: number;
-  supplier?: string;
-  lastRestockDate: string;
-}
+import { InventoryItem } from "@/types/inventory";
+
+// Interface for inventory analytics, used in this component
+interface InventoryItemAnalytics extends Pick<InventoryItem, 
+  'id' | 'name' | 'category' | 'currentStock' | 'minStockThreshold' | 'supplier' | 'lastRestockDate'> {}
 
 interface InventoryAnalyticsProps {
   inventoryItems: InventoryItemAnalytics[];
