@@ -3537,9 +3537,24 @@ export class MemStorage implements Storage {
     const now = new Date();
     const newItem: InventoryItem = {
       id,
+      name: item.name,
+      businessId: item.businessId,
       createdAt: now,
       updatedAt: now,
-      ...item
+      category: item.category || null,
+      currentStock: item.currentStock || 0,
+      minStockThreshold: item.minStockThreshold || 0,
+      restockAmount: item.restockAmount || 0,
+      costPerUnit: item.costPerUnit || "0.00",
+      supplier: item.supplier || null,
+      description: item.description || null,
+      barcode: item.barcode || null,
+      sku: item.sku || null,
+      expirationDate: item.expirationDate || null,
+      storageLocation: item.storageLocation || null,
+      imageUrl: item.imageUrl || null,
+      notes: item.notes || null,
+      lastRestockDate: null
     };
     this.inventoryItems.set(id, newItem);
     return newItem;
@@ -3580,8 +3595,15 @@ export class MemStorage implements Storage {
     const now = new Date();
     const newTransaction: InventoryTransaction = {
       id,
-      createdAt: now,
-      ...transaction
+      businessId: transaction.businessId,
+      itemId: transaction.itemId,
+      quantity: transaction.quantity,
+      transactionType: transaction.transactionType,
+      notes: transaction.notes || null,
+      transactionDate: transaction.transactionDate || null,
+      performedBy: transaction.performedBy || null,
+      reference: transaction.reference || null,
+      createdAt: now
     };
     
     this.inventoryTransactions.set(id, newTransaction);
