@@ -95,7 +95,7 @@ export function BusinessCard({ business, className, onFavoriteToggle }: Business
     <div 
       className={cn(
         "rounded-lg overflow-hidden shadow-md transition-colors duration-300", 
-        theme === 'dark' ? 'bg-gray-900 text-white' : 'bg-white',
+        theme === 'dark' ? 'bg-gray-900 text-white' : 'bg-white text-gray-900',
         className
       )} 
     >
