@@ -49,10 +49,22 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     setThemeState(prevTheme => prevTheme === 'light' ? 'dark' : 'light');
   };
 
-  // Return a loading placeholder instead of null to prevent blank screen
-  if (!mounted) {
-    return <>{children}</>;
-  }
+  // Return children immediately but apply theme after mount
+  useEffect(() => {
+    if (mounted) {
+      const root = document.documentElement;
+      if (theme === 'dark') {
+        root.classList.add('dark');
+      } else {
+        root.classList.remove('dark');
+      }
+      localStorage.setItem('inbonaire-theme', theme);
+    }
+  }, [mounted, theme]);
+
+  return <ThemeContext.Provider value={{ theme, toggleTheme, setTheme }}>
+    {children}
+  </ThemeContext.Provider>;
 
   return (
     <ThemeContext.Provider value={{ theme, toggleTheme, setTheme }}>
