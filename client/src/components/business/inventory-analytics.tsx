@@ -312,6 +312,15 @@ export const InventoryAnalytics = ({
               </div>
               <p className="text-sm text-muted-foreground mt-2">
                 This chart shows the daily consumption rate for your top {topConsumedItems.length} items.
+                {transactions && transactions.length > 0 ? (
+                  <span className="ml-1 text-green-500 font-medium">
+                    Based on real transaction data.
+                  </span>
+                ) : (
+                  <span className="ml-1 italic">
+                    Using estimates based on current stock levels. Add transactions for more accurate data.
+                  </span>
+                )}
               </p>
             </div>
           </TabsContent>
