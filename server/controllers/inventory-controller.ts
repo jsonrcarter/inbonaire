@@ -15,7 +15,7 @@ const inventoryItemSchema = z.object({
   sku: z.string().optional().nullable(),
   barcode: z.string().optional().nullable(),
   imageUrl: z.string().optional().nullable(),
-  price: z.number().optional().nullable(),
+  price: z.string().optional().nullable(),
   notes: z.string().optional().nullable(),
   lastRestockDate: z.date().optional().nullable()
 });
@@ -239,7 +239,7 @@ export const createInventoryTransaction = async (req: Request, res: Response): P
     if (
       (transactionData.transactionType === 'CONSUMPTION' || 
        transactionData.transactionType === 'WASTE') && 
-      item.currentStock < transactionData.quantity
+      (item.currentStock ?? 0) < transactionData.quantity
     ) {
       res.status(400).json({ 
         error: 'Insufficient stock',
@@ -279,7 +279,7 @@ export const getLowStockItems = async (req: Request, res: Response): Promise<voi
     
     // Filter items below their threshold
     const lowStockItems = allItems.filter(item => 
-      item.currentStock <= item.minStockThreshold
+      (item.currentStock ?? 0) <= (item.minStockThreshold ?? 5)
     );
     
     res.status(200).json(lowStockItems);
@@ -304,14 +304,19 @@ export const getInventoryStats = async (req: Request, res: Response): Promise<vo
     const items = await storage.getInventoryItems(businessId);
     
     const totalItems = items.length;
-    const totalValue = items.reduce((sum, item) => 
-      sum + (item.price ? item.price * item.currentStock : 0), 0);
+    const totalValue = items.reduce((sum, item) => {
+      const price = item.price ? parseFloat(item.price) : 0;
+      const stock = item.currentStock ?? 0;
+      return sum + (price * stock);
+    }, 0);
     const lowStockItems = items.filter(item => 
-      item.currentStock <= item.minStockThreshold).length;
+      (item.currentStock ?? 0) <= (item.minStockThreshold ?? 5)).length;
     const outOfStockItems = items.filter(item => 
-      item.currentStock === 0).length;
+      (item.currentStock ?? 0) === 0).length;
     const itemsByCategory = items.reduce((acc, item) => {
-      acc[item.category] = (acc[item.category] || 0) + 1;
+      // Make sure we have a valid string category
+      const categoryStr = typeof item.category === 'string' ? item.category : 'OTHER';
+      acc[categoryStr] = (acc[categoryStr] || 0) + 1;
       return acc;
     }, {} as Record<string, number>);
     
