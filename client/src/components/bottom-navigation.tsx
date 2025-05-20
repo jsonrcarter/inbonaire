@@ -36,7 +36,7 @@ export function BottomNavigation() {
         <div className="flex justify-around">
           <Link href="/business-dashboard">
             <a className={cn(
-              "p-2 flex flex-col items-center justify-center w-1/4 pt-2 pb-1",
+              "p-2 flex flex-col items-center justify-center w-1/5 pt-2 pb-1",
               isBusinessDashboardActive ? "text-primary" : "text-muted-foreground dark:text-gray-400"
             )}>
               <Store className="text-lg mb-1 h-5 w-5" />
@@ -46,7 +46,7 @@ export function BottomNavigation() {
           
           <Link href="/business-orders">
             <a className={cn(
-              "p-2 flex flex-col items-center justify-center w-1/4 pt-2 pb-1",
+              "p-2 flex flex-col items-center justify-center w-1/5 pt-2 pb-1",
               isBusinessOrdersActive ? "text-primary" : "text-muted-foreground dark:text-gray-400"
             )}>
               <ShoppingCart className="text-lg mb-1 h-5 w-5" />
@@ -54,9 +54,19 @@ export function BottomNavigation() {
             </a>
           </Link>
           
+          <Link href="/business-inventory">
+            <a className={cn(
+              "p-2 flex flex-col items-center justify-center w-1/5 pt-2 pb-1",
+              isBusinessInventoryActive ? "text-primary" : "text-muted-foreground dark:text-gray-400"
+            )}>
+              <Package className="text-lg mb-1 h-5 w-5" />
+              <span className="text-xs">Inventory</span>
+            </a>
+          </Link>
+          
           <Link href="/business-analytics">
             <a className={cn(
-              "p-2 flex flex-col items-center justify-center w-1/4 pt-2 pb-1",
+              "p-2 flex flex-col items-center justify-center w-1/5 pt-2 pb-1",
               isBusinessAnalyticsActive ? "text-primary" : "text-muted-foreground dark:text-gray-400"
             )}>
               <BarChart2 className="text-lg mb-1 h-5 w-5" />
@@ -66,7 +76,7 @@ export function BottomNavigation() {
           
           <Link href="/business-messages">
             <a className={cn(
-              "p-2 flex flex-col items-center justify-center w-1/4 pt-2 pb-1",
+              "p-2 flex flex-col items-center justify-center w-1/5 pt-2 pb-1",
               isBusinessMessagesActive ? "text-primary" : "text-muted-foreground dark:text-gray-400"
             )}>
               <MessageSquare className="text-lg mb-1 h-5 w-5" />

@@ -40,7 +40,10 @@ import {
   financialSummaries, FinancialSummary, InsertFinancialSummary,
   // Superadmin analytics and financial tracking
   platformAnalytics, PlatformAnalytic, InsertPlatformAnalytic,
-  paymentAnalytics, PaymentAnalytic, InsertPaymentAnalytic
+  paymentAnalytics, PaymentAnalytic, InsertPaymentAnalytic,
+  // Inventory management
+  inventoryItems, InventoryItem, InsertInventoryItem,
+  inventoryTransactions, InventoryTransaction, InsertInventoryTransaction
 } from "@shared/schema";
 import session from "express-session";
 import createMemoryStore from "memorystore";
