@@ -16,6 +16,18 @@ export default function ProfilePage() {
   const { theme, toggleTheme } = useTheme();
   const [, navigate] = useLocation();
   
+  // If not logged in, redirect to auth page
+  React.useEffect(() => {
+    if (!user) {
+      // Show temporary message before redirecting
+      const timer = setTimeout(() => {
+        navigate('/auth');
+      }, 1500);
+      
+      return () => clearTimeout(timer);
+    }
+  }, [user, navigate]);
+  
   const handleLogout = () => {
     logoutMutation.mutate();
     navigate("/");
@@ -25,7 +37,7 @@ export default function ProfilePage() {
     if (user?.fullName) {
       return user.fullName.split(' ').map(n => n[0]).join('').toUpperCase();
     }
-    return user?.username.substring(0, 2).toUpperCase() || 'U';
+    return user?.username?.substring(0, 2).toUpperCase() || 'U';
   };
   
   return (
