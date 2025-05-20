@@ -117,12 +117,16 @@ const STATUS_COLORS = {
   critical: '#FF8042'
 };
 
-export const InventoryAnalytics = ({ inventoryItems }: InventoryAnalyticsProps) => {
+export const InventoryAnalytics = ({ 
+  inventoryItems, 
+  transactions = [], 
+  isLoadingTransactions = false 
+}: InventoryAnalyticsProps) => {
   const [timeframe, setTimeframe] = useState("week");
   const [activeTab, setActiveTab] = useState("consumption");
   
-  // Generate analytics data
-  const topConsumedItems = generateConsumptionData(inventoryItems);
+  // Generate analytics data from real transactions when available
+  const topConsumedItems = processConsumptionData(inventoryItems, transactions);
   
   // Create data for pie chart (inventory health)
   const inventoryHealthData = [
@@ -143,21 +147,48 @@ export const InventoryAnalytics = ({ inventoryItems }: InventoryAnalyticsProps) 
     }
   ];
   
-  // Mock consumption rate data over time
+  // Generate consumption rate data over time from real transactions when available
   const generateConsumptionRateData = () => {
     const days = timeframe === 'week' 
       ? ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
       : Array.from({ length: 30 }, (_, i) => `Day ${i+1}`);
     
-    return days.map(day => {
-      const data: any = { name: day };
-      topConsumedItems.forEach(item => {
-        const base = item.weeklyUsage / (timeframe === 'week' ? 7 : 30);
-        // Add some random variance
-        data[item.name] = Math.max(0, base + (Math.random() - 0.5) * base);
+    // If we have transactions, try to use them for more accurate data
+    if (transactions && transactions.length > 0) {
+      return days.map(day => {
+        const data: any = { name: day };
+        topConsumedItems.forEach(item => {
+          // Filter transactions for this item and day
+          const dayIndex = days.indexOf(day);
+          const now = new Date();
+          const targetDate = new Date();
+          targetDate.setDate(now.getDate() - (timeframe === 'week' ? 6 - dayIndex : 29 - dayIndex));
+          
+          // Get transactions for this date
+          const dayTransactions = transactions.filter(t => {
+            if (t.itemId !== item.id || t.transactionType !== 'CONSUMPTION') return false;
+            const transDate = new Date(t.transactionDate);
+            return transDate.toDateString() === targetDate.toDateString();
+          });
+          
+          // Calculate consumption for this day
+          const dayConsumption = dayTransactions.reduce((sum, t) => sum + t.quantity, 0);
+          data[item.name] = dayConsumption || 0;
+        });
+        return data;
       });
-      return data;
-    });
+    } else {
+      // Fallback to mock data if no transactions available
+      return days.map(day => {
+        const data: any = { name: day };
+        topConsumedItems.forEach(item => {
+          const base = item.weeklyUsage / (timeframe === 'week' ? 7 : 30);
+          // Add some random variance
+          data[item.name] = Math.max(0, base + (Math.random() - 0.5) * base);
+        });
+        return data;
+      });
+    }
   };
   
   const consumptionRateData = generateConsumptionRateData();
@@ -185,6 +216,12 @@ export const InventoryAnalytics = ({ inventoryItems }: InventoryAnalyticsProps) 
         <CardTitle className="flex items-center gap-2">
           <BarChart3 className="h-5 w-5 text-primary" />
           Inventory Analytics
+          {isLoadingTransactions && (
+            <span className="ml-2 text-sm font-normal text-muted-foreground flex items-center">
+              <span className="h-3 w-3 rounded-full border-2 border-r-transparent border-primary animate-spin ml-1 mr-2"></span>
+              Loading transaction data...
+            </span>
+          )}
         </CardTitle>
         <CardDescription>
           Track consumption trends, monitor stock levels, and get insights about your inventory

@@ -195,6 +195,19 @@ const BusinessInventoryPage = () => {
     enabled: !!business?.id,
   });
   
+  // Fetch inventory transactions for analytics
+  const {
+    data: inventoryTransactions,
+    isLoading: isTransactionsLoading
+  } = useQuery({
+    queryKey: ['/api/business/inventory/transactions', business?.id],
+    queryFn: async () => {
+      const res = await apiRequest('GET', `/api/business/${business?.id}/inventory/transactions`);
+      return await res.json();
+    },
+    enabled: !!business?.id,
+  });
+  
   // Add item mutation
   const addItemMutation = useMutation({
     mutationFn: async (newItem: Omit<InventoryItem, 'id'>) => {
@@ -632,7 +645,11 @@ const BusinessInventoryPage = () => {
         
         {/* Analytics Section */}
         {inventoryItems && inventoryItems.length > 0 && (
-          <InventoryAnalytics inventoryItems={inventoryItems} />
+          <InventoryAnalytics 
+            inventoryItems={inventoryItems}
+            transactions={inventoryTransactions}
+            isLoadingTransactions={isTransactionsLoading}
+          />
         )}
       </main>
       
