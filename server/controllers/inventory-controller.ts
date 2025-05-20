@@ -8,15 +8,16 @@ import { logger } from '../logger';
 const inventoryItemSchema = z.object({
   businessId: z.number(),
   name: z.string().min(1, "Name is required"),
-  category: z.string().min(1, "Category is required"),
-  currentStock: z.number().int().optional(),
-  minStockThreshold: z.number().int().optional(),
-  supplier: z.string().optional(),
-  sku: z.string().optional(),
-  barcode: z.string().optional(),
-  imageUrl: z.string().optional(),
-  price: z.number().optional(),
-  notes: z.string().optional()
+  category: z.enum(['COFFEE', 'BEVERAGES', 'FOOD', 'MERCHANDISE', 'CLEANING', 'OFFICE', 'INGREDIENTS', 'EQUIPMENT', 'PACKAGING', 'OTHER']).optional().default('OTHER'),
+  currentStock: z.number().int().optional().default(0),
+  minStockThreshold: z.number().int().optional().default(5),
+  supplier: z.string().optional().nullable(),
+  sku: z.string().optional().nullable(),
+  barcode: z.string().optional().nullable(),
+  imageUrl: z.string().optional().nullable(),
+  price: z.number().optional().nullable(),
+  notes: z.string().optional().nullable(),
+  lastRestockDate: z.date().optional().nullable()
 });
 
 // Validate inventory transaction input
