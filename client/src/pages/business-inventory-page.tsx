@@ -308,7 +308,7 @@ const BusinessInventoryPage = () => {
     
   // Count low stock items
   const lowStockCount = inventoryItems?.filter(
-    item => item.currentStock < item.minStockThreshold
+    (item: InventoryItem) => item.currentStock < item.minStockThreshold
   ).length || 0;
   
   // Handle form submission
@@ -403,7 +403,8 @@ const BusinessInventoryPage = () => {
                 <p className="text-sm text-muted-foreground">Recent Restocks</p>
                 <h3 className="text-2xl font-bold">
                   {inventoryItems?.filter(
-                    item => new Date(item.lastRestockDate).getTime() > 
+                    (item: InventoryItem) => item.lastRestockDate && 
+                      new Date(item.lastRestockDate).getTime() > 
                       new Date().getTime() - 7 * 24 * 60 * 60 * 1000
                   ).length || 0}
                 </h3>
@@ -548,7 +549,7 @@ const BusinessInventoryPage = () => {
               </Button>
             </div>
           ) : (
-            processedItems.map((item) => (
+            processedItems.map((item: InventoryItem) => (
               <Card key={item.id} className="overflow-hidden">
                 <div className={cn(
                   "h-2 w-full",
