@@ -1115,3 +1115,67 @@ export type InsertPlatformAnalytic = z.infer<typeof insertPlatformAnalyticsSchem
 
 export type PaymentAnalytic = typeof paymentAnalytics.$inferSelect;
 export type InsertPaymentAnalytic = z.infer<typeof insertPaymentAnalyticsSchema>;
+
+// Inventory category enum
+export const inventoryCategoryEnum = pgEnum('inventory_category', [
+  'COFFEE',
+  'BEVERAGES',
+  'FOOD',
+  'MERCHANDISE',
+  'CLEANING',
+  'OFFICE',
+  'INGREDIENTS',
+  'EQUIPMENT',
+  'PACKAGING',
+  'OTHER'
+]);
+
+// Inventory items schema
+export const inventoryItems = pgTable("inventory_items", {
+  id: serial("id").primaryKey(),
+  businessId: integer("business_id").notNull(),
+  name: text("name").notNull(),
+  category: inventoryCategoryEnum("category").default('OTHER'),
+  currentStock: integer("current_stock").default(0),
+  minStockThreshold: integer("min_stock_threshold").default(5),
+  supplier: text("supplier"),
+  sku: text("sku"),
+  barcode: text("barcode"),
+  imageUrl: text("image_url"),
+  lastRestockDate: timestamp("last_restock_date"),
+  price: decimal("price", { precision: 10, scale: 2 }),
+  notes: text("notes"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertInventoryItemSchema = createInsertSchema(inventoryItems).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+// Inventory transactions for tracking stock changes
+export const inventoryTransactions = pgTable("inventory_transactions", {
+  id: serial("id").primaryKey(),
+  itemId: integer("item_id").notNull(),
+  businessId: integer("business_id").notNull(),
+  quantity: integer("quantity").notNull(), // Positive for restock, negative for consumption
+  transactionType: text("transaction_type").notNull(), // RESTOCK, CONSUMPTION, ADJUSTMENT, WASTE
+  transactionDate: timestamp("transaction_date").defaultNow(),
+  performedBy: integer("performed_by"), // User ID who performed the action
+  notes: text("notes"),
+  reference: text("reference"), // Purchase order, invoice number, etc.
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertInventoryTransactionSchema = createInsertSchema(inventoryTransactions).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InventoryItem = typeof inventoryItems.$inferSelect;
+export type InsertInventoryItem = z.infer<typeof insertInventoryItemSchema>;
+
+export type InventoryTransaction = typeof inventoryTransactions.$inferSelect;
+export type InsertInventoryTransaction = z.infer<typeof insertInventoryTransactionSchema>;
