@@ -4,35 +4,42 @@ import App from "./App";
 import EmergencyFallback from "./EmergencyFallback";
 import "./index.css";
 
+// Basic error boundary class component
+class ErrorBoundary extends React.Component<
+  { children: React.ReactNode },
+  { hasError: boolean; error: Error | null }
+> {
+  constructor(props: { children: React.ReactNode }) {
+    super(props);
+    this.state = { hasError: false, error: null };
+  }
+
+  static getDerivedStateFromError(error: Error) {
+    // Update state so the next render will show the fallback UI
+    return { hasError: true, error };
+  }
+
+  componentDidCatch(error: Error, errorInfo: React.ErrorInfo) {
+    // Log the error to console
+    console.error("Fatal application error:", error, errorInfo);
+  }
+
+  render() {
+    if (this.state.hasError) {
+      // Show emergency fallback on error
+      return <EmergencyFallback />;
+    }
+
+    return this.props.children;
+  }
+}
+
 const rootElement = document.getElementById("root");
 if (!rootElement) throw new Error("Failed to find the root element");
 
-try {
-  // Wrap the App with error boundary fallback
-  const AppWithFallback = () => {
-    const [hasError, setHasError] = React.useState(false);
-    
-    React.useEffect(() => {
-      // Set a timeout to show at least something if App doesn't render quickly
-      const timer = setTimeout(() => {
-        const appContent = document.querySelector('#root > *');
-        if (!appContent || appContent.children.length === 0) {
-          setHasError(true);
-        }
-      }, 2000);
-      
-      return () => clearTimeout(timer);
-    }, []);
-    
-    if (hasError) {
-      return <EmergencyFallback />;
-    }
-    
-    return <App />;
-  };
-  
-  createRoot(rootElement).render(<AppWithFallback />);
-} catch (error) {
-  console.error("Failed to render the application:", error);
-  createRoot(rootElement).render(<EmergencyFallback />);
-}
+// Directly render the app with our error boundary
+createRoot(rootElement).render(
+  <ErrorBoundary>
+    <App />
+  </ErrorBoundary>
+);
