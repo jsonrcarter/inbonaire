@@ -29,6 +29,7 @@ import BusinessSetupPage from "@/pages/business-setup-page";
 import BusinessOrdersPage from "@/pages/business-orders-page";
 import BusinessAnalyticsPage from "@/pages/business-analytics-page";
 import BusinessMessagesPage from "@/pages/business-messages-page";
+import BusinessInventoryPage from "@/pages/business-inventory-page";
 import LanguageSettingsPage from "@/pages/language-settings-page";
 import NotFound from "@/pages/not-found";
 // New Firebase-integrated business pages
@@ -71,6 +72,7 @@ const Router: React.FC = () => {
       <BusinessRoute path="/business-orders" component={BusinessOrdersPage} />
       <BusinessRoute path="/business-analytics" component={BusinessAnalyticsPage} />
       <BusinessRoute path="/business-messages" component={BusinessMessagesPage} />
+      <BusinessRoute path="/business-inventory" component={BusinessInventoryPage} />
       <BusinessRoute path="/business-settings" component={BusinessSetupPage} /> {/* Reusing setup page for settings */}
       <BusinessRoute path="/business-profile-edit" component={BusinessSetupPage} />
       

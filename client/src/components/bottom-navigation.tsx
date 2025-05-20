@@ -1,6 +1,6 @@
 import { Link, useRoute } from "wouter";
 import { cn } from "@/lib/utils";
-import { Utensils, Calendar, ShoppingBag, Bell, Store, BarChart2, ShoppingCart, MessageSquare } from "lucide-react";
+import { Utensils, Calendar, ShoppingBag, Bell, Store, BarChart2, ShoppingCart, MessageSquare, Package } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { useLanguage } from "@/hooks/use-language";
 import { useBusinessAccount } from "@/hooks/use-business-account";
@@ -22,6 +22,7 @@ export function BottomNavigation() {
   const [isBusinessOrdersActive] = useRoute("/business-orders");
   const [isBusinessAnalyticsActive] = useRoute("/business-analytics");
   const [isBusinessMessagesActive] = useRoute("/business-messages");
+  const [isBusinessInventoryActive] = useRoute("/business-inventory");
   
   // Don't show bottom navigation on certain pages
   const [isAuthActive] = useRoute("/auth");
