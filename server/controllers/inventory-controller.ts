@@ -1,336 +1,328 @@
-import { Request, Response } from "express";
-import { db } from "../db";
-import { 
-  inventoryItems, 
-  inventoryTransactions, 
-  insertInventoryItemSchema,
-  insertInventoryTransactionSchema
-} from "../../shared/schema";
-import { eq, and, desc } from "drizzle-orm";
-import { ZodError } from "zod";
-import { logger } from "../logger";
+import { Request, Response } from 'express';
+import { storage } from '../storage';
+import { InsertInventoryItem, InsertInventoryTransaction } from '@shared/schema';
+import { z } from 'zod';
+import { logger } from '../logger';
+
+// Validate inventory item input
+const inventoryItemSchema = z.object({
+  businessId: z.number(),
+  name: z.string().min(1, "Name is required"),
+  category: z.string().min(1, "Category is required"),
+  currentStock: z.number().int().optional(),
+  minStockThreshold: z.number().int().optional(),
+  supplier: z.string().optional(),
+  sku: z.string().optional(),
+  barcode: z.string().optional(),
+  imageUrl: z.string().optional(),
+  price: z.number().optional(),
+  notes: z.string().optional()
+});
+
+// Validate inventory transaction input
+const inventoryTransactionSchema = z.object({
+  itemId: z.number(),
+  businessId: z.number(),
+  quantity: z.number().int().min(1, "Quantity must be at least 1"),
+  transactionType: z.enum(['RESTOCK', 'CONSUMPTION', 'ADJUSTMENT', 'WASTE']),
+  notes: z.string().optional(),
+  reference: z.string().optional()
+});
 
 /**
  * Get all inventory items for a business
  */
-export const getInventoryItems = async (req: Request, res: Response) => {
+export const getInventoryItems = async (req: Request, res: Response): Promise<void> => {
   try {
-    const businessId = parseInt(req.params.businessId);
+    const businessId = Number(req.params.businessId);
     
     if (isNaN(businessId)) {
-      return res.status(400).json({ error: "Invalid business ID" });
+      res.status(400).json({ error: 'Invalid business ID' });
+      return;
     }
     
-    const items = await db.select().from(inventoryItems)
-      .where(eq(inventoryItems.businessId, businessId))
-      .orderBy(desc(inventoryItems.updatedAt));
-    
-    return res.status(200).json(items);
+    const items = await storage.getInventoryItems(businessId);
+    res.status(200).json(items);
   } catch (error) {
-    logger.error("Error fetching inventory items:", error);
-    return res.status(500).json({ error: "Failed to fetch inventory items" });
+    logger.error('Error fetching inventory items:', error);
+    res.status(500).json({ error: 'Failed to fetch inventory items' });
   }
 };
 
 /**
- * Get a specific inventory item by ID
+ * Get a specific inventory item
  */
-export const getInventoryItem = async (req: Request, res: Response) => {
+export const getInventoryItem = async (req: Request, res: Response): Promise<void> => {
   try {
-    const businessId = parseInt(req.params.businessId);
-    const itemId = parseInt(req.params.itemId);
+    const businessId = Number(req.params.businessId);
+    const itemId = Number(req.params.itemId);
     
     if (isNaN(businessId) || isNaN(itemId)) {
-      return res.status(400).json({ error: "Invalid ID parameter" });
+      res.status(400).json({ error: 'Invalid ID parameters' });
+      return;
     }
     
-    const [item] = await db.select().from(inventoryItems)
-      .where(
-        and(
-          eq(inventoryItems.id, itemId),
-          eq(inventoryItems.businessId, businessId)
-        )
-      );
+    const item = await storage.getInventoryItem(businessId, itemId);
     
     if (!item) {
-      return res.status(404).json({ error: "Inventory item not found" });
+      res.status(404).json({ error: 'Inventory item not found' });
+      return;
     }
     
-    return res.status(200).json(item);
+    res.status(200).json(item);
   } catch (error) {
-    logger.error("Error fetching inventory item:", error);
-    return res.status(500).json({ error: "Failed to fetch inventory item" });
+    logger.error('Error fetching inventory item:', error);
+    res.status(500).json({ error: 'Failed to fetch inventory item' });
   }
 };
 
 /**
  * Create a new inventory item
  */
-export const createInventoryItem = async (req: Request, res: Response) => {
+export const createInventoryItem = async (req: Request, res: Response): Promise<void> => {
   try {
-    const businessId = parseInt(req.params.businessId);
+    const validationResult = inventoryItemSchema.safeParse(req.body);
     
-    if (isNaN(businessId)) {
-      return res.status(400).json({ error: "Invalid business ID" });
+    if (!validationResult.success) {
+      res.status(400).json({ errors: validationResult.error.format() });
+      return;
     }
     
-    // Validate request body
-    const validatedData = insertInventoryItemSchema.parse({
-      ...req.body,
-      businessId
-    });
+    const itemData: InsertInventoryItem = validationResult.data;
     
-    // Insert into database
-    const [newItem] = await db.insert(inventoryItems)
-      .values(validatedData)
-      .returning();
+    // Make sure the business exists
+    const business = await storage.getBusiness(itemData.businessId);
+    if (!business) {
+      res.status(404).json({ error: 'Business not found' });
+      return;
+    }
     
-    logger.info(`Inventory item created: ${newItem.id}`);
-    return res.status(201).json(newItem);
+    const newItem = await storage.createInventoryItem(itemData);
+    
+    // Log the event
+    logger.info(`New inventory item created: ${newItem.name} for business ID ${newItem.businessId}`);
+    
+    res.status(201).json(newItem);
   } catch (error) {
-    if (error instanceof ZodError) {
-      return res.status(400).json({ 
-        error: "Validation failed", 
-        details: error.errors 
-      });
-    }
-    
-    logger.error("Error creating inventory item:", error);
-    return res.status(500).json({ error: "Failed to create inventory item" });
+    logger.error('Error creating inventory item:', error);
+    res.status(500).json({ error: 'Failed to create inventory item' });
   }
 };
 
 /**
- * Update an existing inventory item
+ * Update an inventory item
  */
-export const updateInventoryItem = async (req: Request, res: Response) => {
+export const updateInventoryItem = async (req: Request, res: Response): Promise<void> => {
   try {
-    const businessId = parseInt(req.params.businessId);
-    const itemId = parseInt(req.params.itemId);
+    const itemId = Number(req.params.itemId);
+    const businessId = Number(req.params.businessId);
     
-    if (isNaN(businessId) || isNaN(itemId)) {
-      return res.status(400).json({ error: "Invalid ID parameter" });
+    if (isNaN(itemId) || isNaN(businessId)) {
+      res.status(400).json({ error: 'Invalid ID parameters' });
+      return;
     }
     
-    // Verify item exists and belongs to this business
-    const [existingItem] = await db.select().from(inventoryItems)
-      .where(
-        and(
-          eq(inventoryItems.id, itemId),
-          eq(inventoryItems.businessId, businessId)
-        )
-      );
-    
+    // Get the existing item
+    const existingItem = await storage.getInventoryItem(businessId, itemId);
     if (!existingItem) {
-      return res.status(404).json({ error: "Inventory item not found" });
+      res.status(404).json({ error: 'Inventory item not found' });
+      return;
     }
     
-    // Check if stock is being updated, to potentially create a transaction
-    const oldStock = existingItem.currentStock;
-    const newStock = req.body.currentStock !== undefined 
-      ? parseInt(req.body.currentStock) 
-      : oldStock;
+    // Validate the updated data
+    const validationResult = inventoryItemSchema.partial().safeParse(req.body);
+    if (!validationResult.success) {
+      res.status(400).json({ errors: validationResult.error.format() });
+      return;
+    }
     
-    // Validate update data
-    const validatedData = insertInventoryItemSchema.partial().parse({
-      ...req.body,
-      businessId
-    });
+    const updateData = validationResult.data;
+    
+    // Track stock changes for potential transaction creation
+    const oldStock = existingItem.currentStock;
+    const newStock = updateData.currentStock;
     
     // Update the item
-    const [updatedItem] = await db.update(inventoryItems)
-      .set({
-        ...validatedData,
-        updatedAt: new Date()
-      })
-      .where(
-        and(
-          eq(inventoryItems.id, itemId),
-          eq(inventoryItems.businessId, businessId)
-        )
-      )
-      .returning();
+    const updatedItem = await storage.updateInventoryItem(itemId, updateData);
     
-    // If stock changed, create a transaction record
-    if (newStock !== oldStock && req.user?.id) {
-      const stockChange = newStock - oldStock;
-      const transactionType = stockChange > 0 ? 'RESTOCK' : 'CONSUMPTION';
-      
-      await db.insert(inventoryTransactions).values({
-        itemId,
-        businessId,
-        quantity: Math.abs(stockChange),
-        transactionType,
-        performedBy: req.user.id,
-        notes: req.body.transactionNotes || `Stock ${stockChange > 0 ? 'increased' : 'decreased'} from ${oldStock} to ${newStock}`
+    // If stock increased, create a restock transaction
+    if (newStock && oldStock && newStock > oldStock) {
+      const stockDifference = newStock - oldStock;
+      await storage.createInventoryTransaction({
+        itemId: itemId,
+        businessId: businessId,
+        quantity: stockDifference,
+        transactionType: 'RESTOCK',
+        notes: 'Automatic restock transaction from inventory update',
+        performedBy: req.user?.id // Get from authenticated user if available
       });
-      
-      logger.info(`Inventory transaction recorded for item ${itemId}: ${stockChange}`);
     }
     
-    logger.info(`Inventory item updated: ${itemId}`);
-    return res.status(200).json(updatedItem);
+    res.status(200).json(updatedItem);
   } catch (error) {
-    if (error instanceof ZodError) {
-      return res.status(400).json({ 
-        error: "Validation failed", 
-        details: error.errors 
-      });
-    }
-    
-    logger.error("Error updating inventory item:", error);
-    return res.status(500).json({ error: "Failed to update inventory item" });
+    logger.error('Error updating inventory item:', error);
+    res.status(500).json({ error: 'Failed to update inventory item' });
   }
 };
 
 /**
  * Delete an inventory item
  */
-export const deleteInventoryItem = async (req: Request, res: Response) => {
+export const deleteInventoryItem = async (req: Request, res: Response): Promise<void> => {
   try {
-    const businessId = parseInt(req.params.businessId);
-    const itemId = parseInt(req.params.itemId);
+    const itemId = Number(req.params.itemId);
+    const businessId = Number(req.params.businessId);
     
-    if (isNaN(businessId) || isNaN(itemId)) {
-      return res.status(400).json({ error: "Invalid ID parameter" });
+    if (isNaN(itemId) || isNaN(businessId)) {
+      res.status(400).json({ error: 'Invalid ID parameters' });
+      return;
     }
     
-    // Verify item exists and belongs to this business
-    const [existingItem] = await db.select().from(inventoryItems)
-      .where(
-        and(
-          eq(inventoryItems.id, itemId),
-          eq(inventoryItems.businessId, businessId)
-        )
-      );
+    const success = await storage.deleteInventoryItem(businessId, itemId);
     
-    if (!existingItem) {
-      return res.status(404).json({ error: "Inventory item not found" });
+    if (!success) {
+      res.status(404).json({ error: 'Inventory item not found' });
+      return;
     }
     
-    // Delete the item
-    await db.delete(inventoryItems)
-      .where(
-        and(
-          eq(inventoryItems.id, itemId),
-          eq(inventoryItems.businessId, businessId)
-        )
-      );
-    
-    logger.info(`Inventory item deleted: ${itemId}`);
-    return res.status(200).json({ success: true, message: "Inventory item deleted successfully" });
+    res.status(204).send();
   } catch (error) {
-    logger.error("Error deleting inventory item:", error);
-    return res.status(500).json({ error: "Failed to delete inventory item" });
+    logger.error('Error deleting inventory item:', error);
+    res.status(500).json({ error: 'Failed to delete inventory item' });
   }
 };
 
 /**
  * Get inventory transactions for an item
  */
-export const getInventoryTransactions = async (req: Request, res: Response) => {
+export const getInventoryTransactions = async (req: Request, res: Response): Promise<void> => {
   try {
-    const businessId = parseInt(req.params.businessId);
-    const itemId = parseInt(req.params.itemId);
+    const itemId = Number(req.params.itemId);
+    const businessId = Number(req.params.businessId);
     
-    if (isNaN(businessId) || isNaN(itemId)) {
-      return res.status(400).json({ error: "Invalid ID parameter" });
+    if (isNaN(itemId) || isNaN(businessId)) {
+      res.status(400).json({ error: 'Invalid ID parameters' });
+      return;
     }
     
-    const transactions = await db.select().from(inventoryTransactions)
-      .where(
-        and(
-          eq(inventoryTransactions.itemId, itemId),
-          eq(inventoryTransactions.businessId, businessId)
-        )
-      )
-      .orderBy(desc(inventoryTransactions.transactionDate));
-    
-    return res.status(200).json(transactions);
+    const transactions = await storage.getInventoryTransactions(businessId, itemId);
+    res.status(200).json(transactions);
   } catch (error) {
-    logger.error("Error fetching inventory transactions:", error);
-    return res.status(500).json({ error: "Failed to fetch inventory transactions" });
+    logger.error('Error fetching inventory transactions:', error);
+    res.status(500).json({ error: 'Failed to fetch inventory transactions' });
   }
 };
 
 /**
- * Create an inventory transaction (manual adjustment, restock, consumption)
+ * Create a new inventory transaction
  */
-export const createInventoryTransaction = async (req: Request, res: Response) => {
+export const createInventoryTransaction = async (req: Request, res: Response): Promise<void> => {
   try {
-    const businessId = parseInt(req.params.businessId);
-    const itemId = parseInt(req.params.itemId);
+    const validationResult = inventoryTransactionSchema.safeParse(req.body);
     
-    if (isNaN(businessId) || isNaN(itemId)) {
-      return res.status(400).json({ error: "Invalid ID parameter" });
+    if (!validationResult.success) {
+      res.status(400).json({ errors: validationResult.error.format() });
+      return;
     }
     
-    // Verify item exists
-    const [item] = await db.select().from(inventoryItems)
-      .where(
-        and(
-          eq(inventoryItems.id, itemId),
-          eq(inventoryItems.businessId, businessId)
-        )
-      );
+    const transactionData: InsertInventoryTransaction = validationResult.data;
     
+    // Check if the item exists
+    const item = await storage.getInventoryItem(transactionData.businessId, transactionData.itemId);
     if (!item) {
-      return res.status(404).json({ error: "Inventory item not found" });
+      res.status(404).json({ error: 'Inventory item not found' });
+      return;
     }
     
-    // Validate transaction data
-    const validatedData = insertInventoryTransactionSchema.parse({
-      ...req.body,
-      itemId,
-      businessId,
-      performedBy: req.user?.id
-    });
-    
-    // Update item stock based on transaction type
-    let stockChange = validatedData.quantity;
-    if (validatedData.transactionType === "CONSUMPTION" || 
-        validatedData.transactionType === "WASTE") {
-      stockChange = -stockChange;
+    // For consumption or waste, ensure there's enough stock
+    if (
+      (transactionData.transactionType === 'CONSUMPTION' || 
+       transactionData.transactionType === 'WASTE') && 
+      item.currentStock < transactionData.quantity
+    ) {
+      res.status(400).json({ 
+        error: 'Insufficient stock',
+        currentStock: item.currentStock,
+        requestedQuantity: transactionData.quantity
+      });
+      return;
     }
     
-    const newStock = Math.max(0, item.currentStock + stockChange);
+    // Add user info if authenticated
+    if (req.user?.id) {
+      transactionData.performedBy = req.user.id;
+    }
     
-    // Begin transaction
-    const [transaction, updatedItem] = await db.transaction(async (tx) => {
-      // Insert transaction record
-      const [newTransaction] = await tx.insert(inventoryTransactions)
-        .values(validatedData)
-        .returning();
-      
-      // Update item stock
-      const [updated] = await tx.update(inventoryItems)
-        .set({ 
-          currentStock: newStock,
-          lastRestockDate: validatedData.transactionType === "RESTOCK" 
-            ? new Date() 
-            : item.lastRestockDate,
-          updatedAt: new Date()
-        })
-        .where(eq(inventoryItems.id, itemId))
-        .returning();
-      
-      return [newTransaction, updated];
-    });
+    const newTransaction = await storage.createInventoryTransaction(transactionData);
     
-    logger.info(`Inventory transaction created: ${transaction.id}`);
-    return res.status(201).json({
-      transaction,
-      item: updatedItem
+    res.status(201).json(newTransaction);
+  } catch (error) {
+    logger.error('Error creating inventory transaction:', error);
+    res.status(500).json({ error: 'Failed to create inventory transaction' });
+  }
+};
+
+/**
+ * Get low stock items
+ */
+export const getLowStockItems = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const businessId = Number(req.params.businessId);
+    
+    if (isNaN(businessId)) {
+      res.status(400).json({ error: 'Invalid business ID' });
+      return;
+    }
+    
+    const allItems = await storage.getInventoryItems(businessId);
+    
+    // Filter items below their threshold
+    const lowStockItems = allItems.filter(item => 
+      item.currentStock <= item.minStockThreshold
+    );
+    
+    res.status(200).json(lowStockItems);
+  } catch (error) {
+    logger.error('Error fetching low stock items:', error);
+    res.status(500).json({ error: 'Failed to fetch low stock items' });
+  }
+};
+
+/**
+ * Get inventory stats for a business
+ */
+export const getInventoryStats = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const businessId = Number(req.params.businessId);
+    
+    if (isNaN(businessId)) {
+      res.status(400).json({ error: 'Invalid business ID' });
+      return;
+    }
+    
+    const items = await storage.getInventoryItems(businessId);
+    
+    const totalItems = items.length;
+    const totalValue = items.reduce((sum, item) => 
+      sum + (item.price ? item.price * item.currentStock : 0), 0);
+    const lowStockItems = items.filter(item => 
+      item.currentStock <= item.minStockThreshold).length;
+    const outOfStockItems = items.filter(item => 
+      item.currentStock === 0).length;
+    const itemsByCategory = items.reduce((acc, item) => {
+      acc[item.category] = (acc[item.category] || 0) + 1;
+      return acc;
+    }, {} as Record<string, number>);
+    
+    res.status(200).json({
+      totalItems,
+      totalValue,
+      lowStockItems,
+      outOfStockItems,
+      itemsByCategory
     });
   } catch (error) {
-    if (error instanceof ZodError) {
-      return res.status(400).json({ 
-        error: "Validation failed", 
-        details: error.errors 
-      });
-    }
-    
-    logger.error("Error creating inventory transaction:", error);
-    return res.status(500).json({ error: "Failed to create inventory transaction" });
+    logger.error('Error calculating inventory statistics:', error);
+    res.status(500).json({ error: 'Failed to calculate inventory statistics' });
   }
 };
