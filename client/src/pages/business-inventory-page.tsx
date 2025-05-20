@@ -189,12 +189,8 @@ const BusinessInventoryPage = () => {
   } = useQuery({
     queryKey: ['/api/business/inventory', business?.id],
     queryFn: async () => {
-      // TODO: Uncomment when backend is ready
-      // const res = await apiRequest('GET', `/api/business/${business?.id}/inventory`);
-      // return await res.json();
-      
-      // Using mock data for initial development
-      return mockInventoryItems;
+      const res = await apiRequest('GET', `/api/business/${business?.id}/inventory`);
+      return await res.json();
     },
     enabled: !!business?.id,
   });
@@ -202,15 +198,8 @@ const BusinessInventoryPage = () => {
   // Add item mutation
   const addItemMutation = useMutation({
     mutationFn: async (newItem: Omit<InventoryItem, 'id'>) => {
-      // TODO: Uncomment when backend is ready
-      // const res = await apiRequest('POST', `/api/business/${business?.id}/inventory`, newItem);
-      // return await res.json();
-      
-      // Mock success for now
-      return { 
-        ...newItem, 
-        id: Math.floor(Math.random() * 1000) + 10
-      };
+      const res = await apiRequest('POST', `/api/business/${business?.id}/inventory`, newItem);
+      return await res.json();
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/business/inventory', business?.id] });
@@ -232,12 +221,8 @@ const BusinessInventoryPage = () => {
   // Update item mutation
   const updateItemMutation = useMutation({
     mutationFn: async (updatedItem: InventoryItem) => {
-      // TODO: Uncomment when backend is ready
-      // const res = await apiRequest('PUT', `/api/business/${business?.id}/inventory/${updatedItem.id}`, updatedItem);
-      // return await res.json();
-      
-      // Mock success for now
-      return updatedItem;
+      const res = await apiRequest('PUT', `/api/business/${business?.id}/inventory/${updatedItem.id}`, updatedItem);
+      return await res.json();
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/business/inventory', business?.id] });
@@ -260,10 +245,7 @@ const BusinessInventoryPage = () => {
   // Delete item mutation
   const deleteItemMutation = useMutation({
     mutationFn: async (itemId: number) => {
-      // TODO: Uncomment when backend is ready
-      // await apiRequest('DELETE', `/api/business/${business?.id}/inventory/${itemId}`);
-      
-      // Mock success for now
+      await apiRequest('DELETE', `/api/business/${business?.id}/inventory/${itemId}`);
       return { success: true };
     },
     onSuccess: () => {

@@ -46,28 +46,67 @@ interface InventoryItemAnalytics extends Pick<InventoryItem,
 
 interface InventoryAnalyticsProps {
   inventoryItems: InventoryItemAnalytics[];
+  transactions?: any[];
+  isLoadingTransactions?: boolean;
 }
 
-// Mock consumption data for demonstration
-const generateConsumptionData = (items: InventoryItemAnalytics[]) => {
-  // Take up to 5 items
-  const selectedItems = items.slice(0, 5);
+// Process consumption data from real transactions
+const processConsumptionData = (items: InventoryItemAnalytics[], transactions: any[] = []) => {
+  // Take up to 5 items with the most transactions
+  const itemsWithTransactions = items
+    .map(item => {
+      // Filter transactions for this item
+      const itemTransactions = transactions.filter(t => 
+        t.itemId === item.id && 
+        t.transactionType === 'CONSUMPTION'
+      );
+      
+      // Calculate weekly usage from transactions or estimate from current stock
+      const weeklyUsage = itemTransactions.length > 0 
+        ? itemTransactions.reduce((sum, t) => sum + t.quantity, 0)
+        : Math.floor(item.currentStock * 0.2); // Fallback estimate based on current stock
+      
+      // Calculate percent change (if we have enough data)
+      const lastWeekUsage = itemTransactions
+        .filter(t => {
+          const date = new Date(t.transactionDate);
+          const now = new Date();
+          const oneWeekAgo = new Date();
+          oneWeekAgo.setDate(now.getDate() - 7);
+          return date >= oneWeekAgo;
+        })
+        .reduce((sum, t) => sum + t.quantity, 0);
+        
+      const twoWeeksAgoUsage = itemTransactions
+        .filter(t => {
+          const date = new Date(t.transactionDate);
+          const now = new Date();
+          const oneWeekAgo = new Date();
+          const twoWeeksAgo = new Date();
+          oneWeekAgo.setDate(now.getDate() - 7);
+          twoWeeksAgo.setDate(now.getDate() - 14);
+          return date >= twoWeeksAgo && date < oneWeekAgo;
+        })
+        .reduce((sum, t) => sum + t.quantity, 0);
+      
+      let percentChange = 0;
+      if (twoWeeksAgoUsage > 0) {
+        percentChange = Math.round(((lastWeekUsage - twoWeeksAgoUsage) / twoWeeksAgoUsage) * 100);
+      }
+      
+      return {
+        id: item.id,
+        name: item.name,
+        category: item.category,
+        weeklyUsage,
+        percentChange,
+        transactionCount: itemTransactions.length
+      };
+    })
+    .sort((a, b) => b.transactionCount - a.transactionCount)
+    .slice(0, 5);
   
-  // Create mock weekly consumption data
-  return selectedItems.map(item => {
-    // Random consumption between 10% and 60% of current stock
-    const weeklyUsage = Math.floor(item.currentStock * (Math.random() * 0.5 + 0.1));
-    const trend = Math.random() > 0.5 ? 1 : -1;
-    const percentChange = Math.floor(Math.random() * 20) * trend;
-    
-    return {
-      id: item.id,
-      name: item.name,
-      category: item.category,
-      weeklyUsage,
-      percentChange
-    };
-  });
+  return itemsWithTransactions;
 };
 
 // Colors for the charts
