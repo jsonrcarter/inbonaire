@@ -5,8 +5,8 @@ import { useTheme } from "@/hooks/use-theme";
 import { AppHeader } from "@/components/app-header";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { Settings, LogOut, Heart, Calendar, Clock, Info, Bell, Globe, Moon, Sun } from "lucide-react";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Settings, LogOut, Heart, Calendar, Clock, Info, Bell, Globe, Moon, Sun, Camera } from "lucide-react";
 import { useLocation } from "wouter";
 import { cn } from "@/lib/utils";
 
@@ -44,7 +44,7 @@ export default function ProfilePage() {
           <div className="relative">
             <Avatar className="h-24 w-24 mx-auto mb-4 ring-2 ring-primary">
               {user?.profilePicture ? (
-                <img src={user.profilePicture} alt={user.fullName || user.username} />
+                <AvatarImage src={user.profilePicture} alt={user.fullName || user.username} />
               ) : (
                 <AvatarFallback className="bg-primary text-white text-2xl">
                   {getAvatarText()}
