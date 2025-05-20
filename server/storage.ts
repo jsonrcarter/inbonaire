@@ -3493,6 +3493,106 @@ export class MemStorage implements Storage {
       throw new Error(`File upload failed: ${error.message}`);
     }
   }
+
+  // Inventory Management Methods
+  async getInventoryItems(businessId: number): Promise<InventoryItem[]> {
+    return Array.from(this.inventoryItems.values()).filter(
+      (item) => item.businessId === businessId
+    );
+  }
+
+  async getInventoryItem(businessId: number, itemId: number): Promise<InventoryItem | undefined> {
+    const item = this.inventoryItems.get(itemId);
+    if (item && item.businessId === businessId) {
+      return item;
+    }
+    return undefined;
+  }
+
+  async createInventoryItem(item: InsertInventoryItem): Promise<InventoryItem> {
+    const id = this.inventoryItemCurrentId++;
+    const now = new Date();
+    const newItem: InventoryItem = {
+      id,
+      createdAt: now,
+      updatedAt: now,
+      ...item
+    };
+    this.inventoryItems.set(id, newItem);
+    return newItem;
+  }
+
+  async updateInventoryItem(itemId: number, data: Partial<InsertInventoryItem>): Promise<InventoryItem> {
+    const item = this.inventoryItems.get(itemId);
+    if (!item) {
+      throw new Error(`Inventory item with ID ${itemId} not found`);
+    }
+
+    const updatedItem: InventoryItem = {
+      ...item,
+      ...data,
+      updatedAt: new Date()
+    };
+    
+    this.inventoryItems.set(itemId, updatedItem);
+    return updatedItem;
+  }
+
+  async deleteInventoryItem(businessId: number, itemId: number): Promise<boolean> {
+    const item = this.inventoryItems.get(itemId);
+    if (!item || item.businessId !== businessId) {
+      return false;
+    }
+    return this.inventoryItems.delete(itemId);
+  }
+
+  async getInventoryTransactions(businessId: number, itemId: number): Promise<InventoryTransaction[]> {
+    return Array.from(this.inventoryTransactions.values()).filter(
+      (transaction) => transaction.itemId === itemId && transaction.businessId === businessId
+    );
+  }
+
+  async createInventoryTransaction(transaction: InsertInventoryTransaction): Promise<InventoryTransaction> {
+    const id = this.inventoryTransactionCurrentId++;
+    const now = new Date();
+    const newTransaction: InventoryTransaction = {
+      id,
+      createdAt: now,
+      ...transaction
+    };
+    
+    this.inventoryTransactions.set(id, newTransaction);
+    
+    // Update the item's current stock based on the transaction type
+    const item = this.inventoryItems.get(transaction.itemId);
+    if (item) {
+      const currentStock = item.currentStock || 0;
+      let newStock = currentStock;
+      
+      switch (transaction.transactionType) {
+        case 'RESTOCK':
+          newStock = currentStock + transaction.quantity;
+          // Update the last restock date
+          this.updateInventoryItem(item.id, { 
+            currentStock: newStock,
+            lastRestockDate: now
+          });
+          break;
+        case 'CONSUMPTION':
+        case 'WASTE':
+          newStock = Math.max(0, currentStock - transaction.quantity);
+          this.updateInventoryItem(item.id, { currentStock: newStock });
+          break;
+        case 'ADJUSTMENT':
+          // For adjustment, the quantity could be positive or negative
+          newStock = Math.max(0, currentStock + transaction.quantity);
+          this.updateInventoryItem(item.id, { currentStock: newStock });
+          break;
+      }
+    }
+    
+    return newTransaction;
+  }
 }
 
 export const storage = new MemStorage();
