@@ -7,7 +7,7 @@ import { AppHeader } from "@/components/app-header";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Settings, LogOut, Heart, Calendar, Clock, Info, Bell, Globe, Moon, Sun, Camera, User } from "lucide-react";
+import { LogOut, Heart, Bell, Globe, Camera, User } from "lucide-react";
 import { useLocation } from "wouter";
 import { cn } from "@/lib/utils";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -111,24 +111,6 @@ export default function ProfilePage() {
               >
                 Try Demo Account
               </Button>
-              
-              <div className="pt-4">
-                <Button 
-                  variant="ghost"
-                  className="w-full justify-between text-left h-12 bg-muted/30"
-                  onClick={() => toggleTheme()}
-                >
-                  <div className="flex items-center">
-                    {theme === 'dark' ? (
-                      <Moon className="h-5 w-5 mr-3 text-orange-500" />
-                    ) : (
-                      <Sun className="h-5 w-5 mr-3 text-primary" />
-                    )}
-                    <span>Toggle Dark Mode</span>
-                  </div>
-                  <span>{theme === 'dark' ? 'ON' : 'OFF'}</span>
-                </Button>
-              </div>
             </div>
           </div>
         </div>
@@ -225,26 +207,7 @@ export default function ProfilePage() {
                   <span className="text-primary">→</span>
                 </Button>
 
-                <Button
-                  variant="ghost"
-                  className="w-full justify-between text-left h-12"
-                  onClick={() => navigate("/theme-settings")}
-                >
-                  <div className="flex items-center">
-                    {theme === 'dark' ? (
-                      <Moon className="h-5 w-5 mr-3 text-orange-500" />
-                    ) : (
-                      <Sun className="h-5 w-5 mr-3 text-primary" />
-                    )}
-                    <span>Lights-Off</span>
-                    {theme === 'dark' && (
-                      <span className="ml-2 text-xs bg-orange-500 text-white px-1.5 py-0.5 rounded-full">
-                        ON
-                      </span>
-                    )}
-                  </div>
-                  <span className="text-primary">→</span>
-                </Button>
+                {/* Theme settings button removed as requested */}
 
                 <Button
                   variant="ghost"
