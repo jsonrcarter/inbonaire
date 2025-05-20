@@ -378,6 +378,9 @@ export class MemStorage implements Storage {
   // Superadmin analytics and financial tracking
   private platformAnalytics: Map<number, PlatformAnalytic>;
   private paymentAnalytics: Map<number, PaymentAnalytic>;
+  // Inventory management
+  private inventoryItems: Map<number, InventoryItem>;
+  private inventoryTransactions: Map<number, InventoryTransaction>;
   sessionStore: any; // MemoryStore instance
 
   private userCurrentId: number;
@@ -472,6 +475,10 @@ export class MemStorage implements Storage {
     // Superadmin analytics and financial tracking maps
     this.platformAnalytics = new Map();
     this.paymentAnalytics = new Map();
+    
+    // Inventory management maps
+    this.inventoryItems = new Map();
+    this.inventoryTransactions = new Map();
 
     this.userCurrentId = 1;
     this.businessCurrentId = 1;
@@ -518,6 +525,10 @@ export class MemStorage implements Storage {
     // Superadmin analytics and financial tracking IDs
     this.platformAnalyticCurrentId = 1;
     this.paymentAnalyticCurrentId = 1;
+    
+    // Inventory management IDs
+    this.inventoryItemCurrentId = 1;
+    this.inventoryTransactionCurrentId = 1;
 
     // Sample initialization with default data will happen in routes.ts
   }
