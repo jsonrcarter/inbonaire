@@ -87,9 +87,14 @@ const mockInventoryItems: InventoryItem[] = [
     currentStock: 8,
     minStockThreshold: 10,
     supplier: "BeanCo",
-    imageUrl: "",
+    imageUrl: null,
     price: 12.99,
-    lastRestockDate: new Date().toISOString(),
+    lastRestockDate: new Date(),
+    sku: null,
+    barcode: null,
+    notes: null,
+    createdAt: new Date(),
+    updatedAt: new Date()
   },
   {
     id: 2,
@@ -99,9 +104,14 @@ const mockInventoryItems: InventoryItem[] = [
     currentStock: 25,
     minStockThreshold: 10,
     supplier: "DairyFree Inc.",
-    imageUrl: "",
+    imageUrl: null,
     price: 4.99,
-    lastRestockDate: new Date().toISOString(),
+    lastRestockDate: new Date(),
+    sku: null,
+    barcode: null,
+    notes: null,
+    createdAt: new Date(),
+    updatedAt: new Date()
   },
   {
     id: 3,
@@ -111,9 +121,14 @@ const mockInventoryItems: InventoryItem[] = [
     currentStock: 8,
     minStockThreshold: 10,
     supplier: "Flavor Systems",
-    imageUrl: "",
+    imageUrl: null,
     price: 9.50,
-    lastRestockDate: new Date().toISOString(),
+    lastRestockDate: new Date(),
+    sku: null,
+    barcode: null,
+    notes: null,
+    createdAt: new Date(),
+    updatedAt: new Date()
   },
   {
     id: 4,
@@ -123,9 +138,14 @@ const mockInventoryItems: InventoryItem[] = [
     currentStock: 200,
     minStockThreshold: 50,
     supplier: "PackRight",
-    imageUrl: "",
+    imageUrl: null,
     price: 0.15,
-    lastRestockDate: new Date().toISOString(),
+    lastRestockDate: new Date(),
+    sku: null,
+    barcode: null,
+    notes: null,
+    createdAt: new Date(),
+    updatedAt: new Date()
   },
   {
     id: 5,
@@ -135,9 +155,14 @@ const mockInventoryItems: InventoryItem[] = [
     currentStock: 45,
     minStockThreshold: 20,
     supplier: "BrewSupply",
-    imageUrl: "",
+    imageUrl: null,
     price: 6.75,
-    lastRestockDate: new Date().toISOString(),
+    lastRestockDate: new Date(),
+    sku: null,
+    barcode: null,
+    notes: null,
+    createdAt: new Date(),
+    updatedAt: new Date()
   }
 ];
 

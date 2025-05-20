@@ -5,13 +5,15 @@ export interface InventoryItem {
   category: string;
   currentStock: number;
   minStockThreshold: number;
-  supplier?: string;
-  sku?: string;
-  barcode?: string;
-  imageUrl?: string;
-  lastRestockDate: string;
-  price?: number;
-  notes?: string;
+  supplier: string | null;
+  sku: string | null;
+  barcode: string | null;
+  imageUrl: string | null;
+  lastRestockDate: Date | null;
+  price: number | null;
+  notes: string | null;
+  createdAt: Date | null;
+  updatedAt: Date | null;
 }
 
 export interface InventoryTransaction {
@@ -20,8 +22,9 @@ export interface InventoryTransaction {
   businessId: number;
   quantity: number;
   transactionType: string; // RESTOCK, CONSUMPTION, ADJUSTMENT, WASTE
-  transactionDate: string;
-  performedBy?: number;
-  notes?: string;
-  reference?: string;
+  transactionDate: Date;
+  performedBy: number | null;
+  notes: string | null;
+  reference: string | null;
+  createdAt: Date | null;
 }
