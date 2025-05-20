@@ -668,7 +668,28 @@ export class MemStorage implements Storage {
     const user: User = { 
       ...insertUser, 
       id, 
-      createdAt: now 
+      createdAt: now,
+      authProvider: insertUser.authProvider || 'LOCAL',
+      password: insertUser.password || null,
+      fullName: insertUser.fullName || null,
+      profilePicture: insertUser.profilePicture || null,
+      profilePictureType: insertUser.profilePictureType || null,
+      authProviderId: insertUser.authProviderId || null,
+      role: insertUser.role || 'CUSTOMER',
+      emailVerified: insertUser.emailVerified || false,
+      lastLogin: null,
+      lastActive: null,
+      failedLoginAttempts: 0,
+      lockedUntil: null,
+      preferredLanguage: insertUser.preferredLanguage || 'en',
+      stripeCustomerId: null,
+      stripeSubscriptionId: null,
+      stripeSubscriptionStatus: null,
+      stripeSubscriptionPlan: null,
+      stripeSubscriptionPeriodEnd: null,
+      verificationToken: null,
+      verificationTokenExpiry: null,
+      updatedAt: now
     };
     this.users.set(id, user);
     return user;
