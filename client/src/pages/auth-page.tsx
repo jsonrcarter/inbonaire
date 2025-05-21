@@ -33,7 +33,7 @@ import { auth, resetPassword, googleProvider, facebookProvider } from "@/lib/fir
 import { signInWithPopup } from "firebase/auth";
 import { useToast } from "@/hooks/use-toast";
 import { motion, AnimatePresence } from "framer-motion";
-import inBonaireLogo from "@assets/inBonaire-logo.png";
+import inBonaireLogo from "../assets/inbonaire-logo.png";
 
 const loginSchema = z.object({
   username: z.string().min(1, "Username is required"),

@@ -40,6 +40,11 @@ export function BusinessCard({ business, className, onFavoriteToggle }: Business
   const { toast } = useToast();
   const { theme } = useTheme();
   
+  // Force the component to re-render when theme changes
+  useEffect(() => {
+    // This empty effect depends on theme to trigger re-renders
+  }, [theme]);
+  
   const toggleFavorite = useMutation({
     mutationFn: async () => {
       if (!user) throw new Error("You must be logged in to save favorites");
