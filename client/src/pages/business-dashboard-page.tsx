@@ -33,6 +33,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { AppHeader } from "@/components/app-header";
 import { CRPTabContent } from "@/components/business/crp-tab-content";
+import { InventoryTabContent } from "@/components/business/inventory-tab-content";
 import { 
   Dialog,
   DialogContent,
@@ -152,9 +153,10 @@ export default function BusinessDashboardPage() {
         </div>
 
         <Tabs defaultValue="overview" value={activeTab} onValueChange={setActiveTab}>
-          <TabsList className="grid w-full grid-cols-4">
+          <TabsList className="grid w-full grid-cols-5">
             <TabsTrigger value="overview">Overview</TabsTrigger>
             <TabsTrigger value="orders">Orders</TabsTrigger>
+            <TabsTrigger value="inventory">Inventory</TabsTrigger>
             <TabsTrigger value="analytics">Analytics</TabsTrigger>
             <TabsTrigger value="crp">CRP</TabsTrigger>
           </TabsList>
@@ -226,6 +228,10 @@ export default function BusinessDashboardPage() {
                 {/* Analytics content will be implemented separately */}
               </CardContent>
             </Card>
+          </TabsContent>
+
+          <TabsContent value="inventory">
+            <InventoryTabContent businessAccount={businessAccount || {}} />
           </TabsContent>
 
           <TabsContent value="crp">

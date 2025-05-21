@@ -1,0 +1,997 @@
+import React, { useState } from 'react';
+import { Helmet } from 'react-helmet-async';
+import { useQuery } from '@tanstack/react-query';
+import { BarcodeScanner, BarcodeData } from '@/components/barcode-scanner';
+import { PasscodeDialog } from '@/components/passcode-dialog';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
+import { Separator } from '@/components/ui/separator';
+import { toast } from '@/hooks/use-toast';
+import { Icon } from '@/components/custom-icons';
+import { Input } from '@/components/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Badge } from '@/components/ui/badge';
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
+import { z } from 'zod';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, LineChart, Line, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
+
+// Mock inventory items
+const mockInventoryItems = [
+  { 
+    id: 1, 
+    name: 'Espresso Beans', 
+    barcode: '8410005011010', 
+    quantity: 3, 
+    unit: 'bags', 
+    category: 'Coffee',
+    supplier: 'BeanCo',
+    reorderPoint: 10,
+    imageUrl: null,
+    lastRestocked: new Date('2023-04-10'),
+    consumptionRate: 15, // units per week 
+    trend: 'up',
+    price: 9.99,
+    daysToStockout: 2, // days until stockout at current consumption rate
+  },
+  { 
+    id: 2, 
+    name: 'Oat Milk', 
+    barcode: '8076809523738', 
+    quantity: 6, 
+    unit: 'cartons', 
+    category: 'Beverages',
+    supplier: 'DairyFree Inc.',
+    reorderPoint: 10,
+    imageUrl: null,
+    lastRestocked: new Date('2023-04-15'),
+    consumptionRate: 12,
+    trend: 'down',
+    price: 3.99,
+    daysToStockout: 4
+  },
+  { 
+    id: 3, 
+    name: 'Red Wine - Cabernet', 
+    barcode: '3760204540098', 
+    quantity: 5, 
+    unit: 'bottles', 
+    category: 'Alcohol',
+    supplier: 'Wine Valley',
+    reorderPoint: 12,
+    imageUrl: null,
+    lastRestocked: new Date('2023-04-05'),
+    consumptionRate: 7,
+    trend: 'stable',
+    price: 18.99,
+    daysToStockout: 5
+  },
+  { 
+    id: 4, 
+    name: 'Vanilla Syrup', 
+    barcode: '8076800195057', 
+    quantity: 4, 
+    unit: 'bottles', 
+    category: 'Syrups',
+    supplier: 'SweetCo',
+    reorderPoint: 10,
+    imageUrl: null,
+    lastRestocked: new Date('2023-04-01'),
+    consumptionRate: 5,
+    trend: 'up',
+    price: 7.99,
+    daysToStockout: 6
+  },
+  { 
+    id: 5, 
+    name: 'Bread Flour', 
+    barcode: '0016000275836', 
+    quantity: 2, 
+    unit: 'bags', 
+    category: 'Baking',
+    supplier: 'Flour Mills',
+    reorderPoint: 8,
+    imageUrl: null,
+    lastRestocked: new Date('2023-04-12'),
+    consumptionRate: 6,
+    trend: 'down',
+    price: 4.99,
+    daysToStockout: 2
+  },
+  { 
+    id: 6, 
+    name: 'Coffee Beans - Decaf', 
+    barcode: '0311646126333', 
+    quantity: 20, 
+    unit: 'bags', 
+    category: 'Coffee',
+    supplier: 'BeanCo',
+    reorderPoint: 10,
+    imageUrl: null,
+    lastRestocked: new Date('2023-04-08'),
+    consumptionRate: 3,
+    trend: 'stable',
+    price: 10.99
+  },
+];
+
+// Item form schema
+const itemSchema = z.object({
+  name: z.string().min(2, "Name must be at least 2 characters"),
+  category: z.string().min(1, "Category is required"),
+  quantity: z.coerce.number().min(0, "Quantity can't be negative"),
+  unit: z.string().min(1, "Unit is required"),
+  supplier: z.string().optional(),
+  barcode: z.string().optional(),
+  reorderPoint: z.coerce.number().min(0).optional(),
+  price: z.coerce.number().min(0).optional(),
+});
+
+export default function InventoryEnhancedTab() {
+  const [searchQuery, setSearchQuery] = useState('');
+  const [sortOrder, setSortOrder] = useState('name-asc');
+  const [categoryFilter, setCategoryFilter] = useState('all');
+  const [openScanner, setOpenScanner] = useState(false);
+  const [scannedItems, setScannedItems] = useState<BarcodeData[]>([]);
+  const [selectedItem, setSelectedItem] = useState<any | null>(null);
+  const [showItemDetails, setShowItemDetails] = useState(false);
+  const [showAddItemDialog, setShowAddItemDialog] = useState(false);
+  const [showPasscodeDialog, setShowPasscodeDialog] = useState(false);
+  const [pendingAction, setPendingAction] = useState<'manual' | 'scan' | null>(null);
+  const [addItemMethod, setAddItemMethod] = useState<'manual' | 'scan'>('manual');
+
+  // Forms for adding items
+  const addItemForm = useForm<z.infer<typeof itemSchema>>({
+    resolver: zodResolver(itemSchema),
+    defaultValues: {
+      name: '',
+      category: '',
+      quantity: 0,
+      unit: '',
+      supplier: '',
+      barcode: '',
+      reorderPoint: 0,
+      price: 0,
+    },
+  });
+
+  // Mock query for inventory items
+  const { data: inventoryItems, isLoading } = useQuery({
+    queryKey: ['/api/inventory'],
+    queryFn: async () => {
+      // For demo purposes, we'll return mock data
+      return mockInventoryItems;
+    },
+    enabled: true,
+  });
+
+  const handleScan = (data: BarcodeData) => {
+    // Add to scanned items history
+    setScannedItems(prev => [data, ...prev]);
+
+    // Find matching inventory item
+    if (inventoryItems) {
+      const matchedItem = inventoryItems.find(item => item.barcode === data.code);
+
+      if (matchedItem) {
+        // If in "add item" mode, pre-fill the form
+        if (addItemMethod === 'scan' && showAddItemDialog) {
+          addItemForm.setValue('name', matchedItem.name);
+          addItemForm.setValue('category', matchedItem.category);
+          addItemForm.setValue('quantity', matchedItem.quantity);
+          addItemForm.setValue('unit', matchedItem.unit);
+          addItemForm.setValue('supplier', matchedItem.supplier || '');
+          addItemForm.setValue('barcode', matchedItem.barcode || '');
+          addItemForm.setValue('reorderPoint', matchedItem.reorderPoint || 0);
+          addItemForm.setValue('price', matchedItem.price || 0);
+
+          toast({
+            title: "Item Found",
+            description: `${matchedItem.name} details loaded into form`,
+            variant: "default"
+          });
+        } else {
+          // Regular scan mode
+          setSelectedItem(matchedItem);
+          setShowItemDetails(true);
+          toast({
+            title: "Item Found",
+            description: `${matchedItem.name} was found in inventory`,
+            variant: "default"
+          });
+        }
+      } else {
+        // Item not found
+        if (addItemMethod === 'scan' && showAddItemDialog) {
+          // Pre-fill just the barcode in add item form
+          addItemForm.setValue('barcode', data.code);
+          toast({
+            title: "New Item",
+            description: `Barcode ${data.code} not found. Please complete item details.`,
+            variant: "default"
+          });
+        } else {
+          toast({
+            title: "Item Not Found",
+            description: `No inventory item matched barcode: ${data.code}`,
+            variant: "destructive"
+          });
+        }
+      }
+    }
+
+    // Only close scanner if not in add item mode
+    if (!(addItemMethod === 'scan' && showAddItemDialog)) {
+      setOpenScanner(false);
+    }
+  };
+
+  const handleScanError = (error: string) => {
+    toast({
+      title: "Scanner Error",
+      description: error,
+      variant: "destructive"
+    });
+  };
+
+  const formatTimestamp = (date: Date) => {
+    return new Intl.DateTimeFormat('en-US', {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+    }).format(date);
+  };
+
+  // For adding a new item
+  const onAddItem = (values: z.infer<typeof itemSchema>) => {
+    console.log("Adding new item:", values);
+    toast({
+      title: "Item Added",
+      description: `${values.name} has been added to inventory`,
+      variant: "default"
+    });
+    setShowAddItemDialog(false);
+    addItemForm.reset();
+  };
+
+  // Handle showing passcode dialog before add item dialog
+  const handleShowAddItemDialog = (method: 'manual' | 'scan') => {
+    setPendingAction(method);
+    setShowPasscodeDialog(true);
+  };
+
+  // Called after successful passcode verification
+  const handlePasscodeSuccess = () => {
+    const method = pendingAction;
+    if (method) {
+      setAddItemMethod(method);
+      setShowAddItemDialog(true);
+
+      // If scan method, open scanner right away
+      if (method === 'scan') {
+        setOpenScanner(true);
+      }
+
+      // Reset pending action
+      setPendingAction(null);
+    }
+  };
+
+  // Filter and sort inventory items
+  const filteredItems = inventoryItems
+    ? inventoryItems.filter(item => {
+        // Make search more robust by handling null values and ensuring case-insensitive matching
+        const query = searchQuery.trim().toLowerCase();
+        
+        const matchesSearch = 
+          query === '' || 
+          item.name.toLowerCase().includes(query) ||
+          (item.barcode && item.barcode.toLowerCase().includes(query)) ||
+          item.category.toLowerCase().includes(query) ||
+          (item.supplier && item.supplier.toLowerCase().includes(query));
+
+        const matchesCategory = categoryFilter === 'all' || item.category === categoryFilter;
+
+        return matchesSearch && matchesCategory;
+      })
+    : [];
+
+  // Sort the filtered items
+  const sortedItems = [...filteredItems].sort((a, b) => {
+    switch (sortOrder) {
+      case 'name-asc':
+        return a.name.localeCompare(b.name);
+      case 'name-desc':
+        return b.name.localeCompare(a.name);
+      case 'quantity-asc':
+        return a.quantity - b.quantity;
+      case 'quantity-desc':
+        return b.quantity - a.quantity;
+      case 'category-asc':
+        return a.category.localeCompare(b.category);
+      case 'category-desc':
+        return b.category.localeCompare(a.category);
+      default:
+        return 0;
+    }
+  });
+
+  // Get unique categories from inventory
+  const categories = inventoryItems
+    ? ['all', ...inventoryItems.map(item => item.category).filter((v, i, a) => a.indexOf(v) === i)]
+    : ['all'];
+
+  // Get low stock items
+  const lowStockItems = inventoryItems
+    ? inventoryItems.filter(item => item.quantity <= item.reorderPoint)
+    : [];
+
+  // Categorized items count
+  const categoryCounts = inventoryItems
+    ? inventoryItems.reduce((acc, item) => {
+        acc[item.category] = (acc[item.category] || 0) + 1;
+        return acc;
+      }, {} as Record<string, number>)
+    : {};
+
+  // Prepare category distribution data for pie chart
+  const categoryDistributionData = Object.entries(categoryCounts).map(([name, value]) => ({
+    name,
+    value
+  }));
+
+  // Colors for pie chart
+  const COLORS = ['#8884d8', '#82ca9d', '#ffc658', '#ff8042', '#0088FE', '#00C49F'];
+
+  return (
+    <div className="space-y-6">
+      <Helmet>
+        <title>Inventory | InBonaire Teams</title>
+      </Helmet>
+
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+        <div>
+          <h1 className="text-2xl font-semibold text-gray-900 dark:text-white">Inventory Management</h1>
+          <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
+            Track, scan and manage inventory items
+          </p>
+        </div>
+        <div className="flex gap-2">
+          <Button variant="outline" onClick={() => setOpenScanner(true)}>
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="mr-2">
+              <path d="M3 10V6a2 2 0 0 1 2-2h3m7 6v4a2 2 0 0 1-2 2h-3m3-10h4a2 2 0 0 1 2 2v3m-7 5h-4a2 2 0 0 1-2-2v-3m2-2h14m-14 6h14"/>
+            </svg>
+            Scan
+          </Button>
+          <Button onClick={() => handleShowAddItemDialog('manual')}>
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="mr-2">
+              <path d="M12 5v14M5 12h14"/>
+            </svg>
+            Add Item
+          </Button>
+        </div>
+      </div>
+
+      {/* Quick Stats Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
+        <Card>
+          <CardContent className="p-4">
+            <div className="flex flex-col">
+              <p className="text-sm font-medium text-gray-500 dark:text-gray-400">Total Items</p>
+              <div className="mt-1 flex items-baseline">
+                <p className="text-2xl font-semibold">{inventoryItems?.length || 0}</p>
+                <p className="ml-2 text-sm text-gray-500 dark:text-gray-400">items</p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="bg-yellow-50 dark:bg-yellow-900/20 border-yellow-100 dark:border-yellow-800">
+          <CardContent className="p-4">
+            <div className="flex flex-col">
+              <p className="text-sm font-medium text-yellow-700 dark:text-yellow-400">Low Stock</p>
+              <div className="mt-1 flex items-baseline">
+                <p className="text-2xl font-semibold text-yellow-700 dark:text-yellow-400">{lowStockItems.length}</p>
+                <p className="ml-2 text-sm text-yellow-600 dark:text-yellow-500">items</p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardContent className="p-4">
+            <div className="flex flex-col">
+              <p className="text-sm font-medium text-gray-500 dark:text-gray-400">Categories</p>
+              <div className="mt-1 flex items-baseline">
+                <p className="text-2xl font-semibold">{Object.keys(categoryCounts).length}</p>
+                <p className="ml-2 text-sm text-gray-500 dark:text-gray-400">types</p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardContent className="p-4">
+            <div className="flex flex-col">
+              <p className="text-sm font-medium text-gray-500 dark:text-gray-400">Recent Scan</p>
+              <div className="mt-1">
+                {scannedItems.length > 0 ? (
+                  <p className="text-sm font-medium truncate">{scannedItems[0].code}</p>
+                ) : (
+                  <p className="text-sm text-gray-500 dark:text-gray-400">No recent scans</p>
+                )}
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Analytics Section (Moved to the top) */}
+      <div className="space-y-6 mt-6">
+        <h2 className="text-xl font-semibold mb-4">Inventory Analytics</h2>
+      
+        {/* Analytics Graph and Cards */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          {/* Consumption Graph Card */}
+          <Card className="col-span-1 lg:col-span-2">
+            <CardHeader>
+              <CardTitle>Inventory Overview</CardTitle>
+              <CardDescription>Days until stockout based on consumption rates</CardDescription>
+            </CardHeader>
+            <CardContent className="h-[300px]">
+              {inventoryItems && (
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart
+                    data={[...inventoryItems].sort((a, b) => (a.daysToStockout || 999) - (b.daysToStockout || 999))}
+                    margin={{ top: 20, right: 30, left: 20, bottom: 60 }}
+                  >
+                    <CartesianGrid strokeDasharray="3 3" />
+                    <XAxis 
+                      dataKey="name" 
+                      angle={-45} 
+                      textAnchor="end"
+                      height={70}
+                      tick={{ fontSize: 12 }}
+                    />
+                    <YAxis yAxisId="left" orientation="left" stroke="#8884d8" label={{ value: 'Current Stock', angle: -90, position: 'insideLeft' }} />
+                    <YAxis yAxisId="right" orientation="right" stroke="#82ca9d" label={{ value: 'Days Until Empty', angle: 90, position: 'insideRight' }} />
+                    <Tooltip formatter={(value, name) => {
+                      if (name === "Days Until Stockout") {
+                        return [`${value} days`, name];
+                      }
+                      return [value, name];
+                    }} />
+                    <Legend />
+                    <Bar yAxisId="left" dataKey="quantity" name="Current Stock" fill="#8884d8" />
+                    <Bar yAxisId="right" dataKey="daysToStockout" name="Days Until Stockout" fill="#ff8042" />
+                  </BarChart>
+                </ResponsiveContainer>
+              )}
+            </CardContent>
+          </Card>
+        
+          {/* Most Consumed Items */}
+          <Card>
+            <CardHeader>
+              <CardTitle>Most Consumed Items</CardTitle>
+              <CardDescription>Items with highest consumption rate per week</CardDescription>
+            </CardHeader>
+            <CardContent>
+              {inventoryItems && (
+                <div className="space-y-4">
+                  {[...inventoryItems]
+                    .sort((a, b) => b.consumptionRate - a.consumptionRate)
+                    .slice(0, 5)
+                    .map((item, index) => (
+                      <div key={item.id} className="flex items-center justify-between">
+                        <div className="flex items-center">
+                          <span className="text-gray-500 dark:text-gray-400 w-6">{index + 1}.</span>
+                          <span className="font-medium">{item.name}</span>
+                        </div>
+                        <div className="flex items-center">
+                          <span className="text-gray-500 dark:text-gray-400 mr-2">{item.consumptionRate}</span>
+                          <span className="text-xs text-gray-400 dark:text-gray-500">{item.unit}/week</span>
+                        </div>
+                      </div>
+                    ))}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* Low Stock Alert */}
+          <Card>
+            <CardHeader>
+              <CardTitle>Low Stock Alert</CardTitle>
+              <CardDescription>Items that need to be reordered soon</CardDescription>
+            </CardHeader>
+            <CardContent>
+              {inventoryItems && (
+                <div className="space-y-4">
+                  {inventoryItems
+                    .filter(item => item.quantity <= item.reorderPoint)
+                    .sort((a, b) => (a.quantity / a.reorderPoint) - (b.quantity / b.reorderPoint))
+                    .slice(0, 5)
+                    .map((item) => (
+                      <div key={item.id} className="flex items-center justify-between">
+                        <div className="flex items-center">
+                          <div className="mr-2">
+                            {item.quantity <= item.reorderPoint * 0.5 ? (
+                              <Badge variant="destructive">Critical</Badge>
+                            ) : (
+                              <Badge variant="outline" className="bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-300 border-yellow-300 dark:border-yellow-700">
+                                Low
+                              </Badge>
+                            )}
+                          </div>
+                          <span className="font-medium">{item.name}</span>
+                        </div>
+                        <div className="text-right">
+                          <div className="font-medium">{item.quantity} {item.unit}</div>
+                          <div className="text-xs text-gray-500">Reorder at {item.reorderPoint}</div>
+                        </div>
+                      </div>
+                    ))}
+                  {inventoryItems.filter(item => item.quantity <= item.reorderPoint).length === 0 && (
+                    <div className="text-center py-6 text-gray-500 dark:text-gray-400">
+                      No low stock items at the moment
+                    </div>
+                  )}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* Category Distribution Pie Chart */}
+          <Card>
+            <CardHeader>
+              <CardTitle>Category Distribution</CardTitle>
+              <CardDescription>Breakdown of inventory by category</CardDescription>
+            </CardHeader>
+            <CardContent className="h-[280px]">
+              {inventoryItems && (
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart>
+                    <Pie
+                      data={categoryDistributionData}
+                      cx="50%"
+                      cy="50%"
+                      labelLine={false}
+                      label={({ name, percent }) => `${name}: ${percent ? (percent * 100).toFixed(0) : 0}%`}
+                      outerRadius={70}
+                      fill="#8884d8"
+                      dataKey="value"
+                    >
+                      {categoryDistributionData.map((entry, index) => (
+                        <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                      ))}
+                    </Pie>
+                    <Tooltip formatter={(value) => [`${value} items`]} />
+                    <Legend layout="vertical" verticalAlign="middle" align="right" wrapperStyle={{fontSize: '12px', paddingLeft: '10px'}} />
+                  </PieChart>
+                </ResponsiveContainer>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+
+      {/* Search and Filter Controls */}
+      <div className="mt-8">
+        <h2 className="text-xl font-semibold mb-4">Inventory Items</h2>
+        <div className="flex flex-col md:flex-row gap-4 mb-4">
+          <div className="relative flex-1">
+            <Input
+              type="text"
+              placeholder="Search by name, category, or barcode..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="pl-10"
+            />
+            <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-gray-400">
+                <circle cx="11" cy="11" r="8"/>
+                <path d="m21 21-4.3-4.3"/>
+              </svg>
+            </div>
+          </div>
+
+          <div className="flex gap-2">
+            <Select value={categoryFilter} onValueChange={setCategoryFilter}>
+              <SelectTrigger className="w-[180px]">
+                <SelectValue placeholder="Category" />
+              </SelectTrigger>
+              <SelectContent>
+                {categories.map((category) => (
+                  <SelectItem key={category} value={category}>
+                    {category === 'all' ? 'All Categories' : category}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+
+            <Select value={sortOrder} onValueChange={setSortOrder}>
+              <SelectTrigger className="w-[180px]">
+                <SelectValue placeholder="Sort by" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="name-asc">Name (A-Z)</SelectItem>
+                <SelectItem value="name-desc">Name (Z-A)</SelectItem>
+                <SelectItem value="quantity-asc">Quantity (Low-High)</SelectItem>
+                <SelectItem value="quantity-desc">Quantity (High-Low)</SelectItem>
+                <SelectItem value="category-asc">Category (A-Z)</SelectItem>
+                <SelectItem value="category-desc">Category (Z-A)</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
+
+        {/* Inventory Items List */}
+        {isLoading ? (
+          <div className="flex justify-center items-center py-12">
+            <div className="animate-spin w-8 h-8 border-4 border-primary border-t-transparent rounded-full"></div>
+            <span className="ml-2">Loading inventory...</span>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {sortedItems.length > 0 ? (
+              sortedItems.map((item) => (
+                <Card 
+                  key={item.id} 
+                  className={`overflow-hidden border-l-4 ${
+                    item.quantity === 0 ? 'border-red-500 dark:border-red-700' : 
+                    item.quantity <= item.reorderPoint * 0.25 ? 'border-red-500 dark:border-red-700' : 
+                    item.quantity <= item.reorderPoint ? 'border-orange-500 dark:border-orange-700' : 
+                    item.quantity <= item.reorderPoint * 1.5 ? 'border-blue-500 dark:border-blue-700' : 
+                    'border-green-500 dark:border-green-700'
+                  }`}
+                >
+                  <CardHeader className="pb-2">
+                    <div className="flex justify-between items-start">
+                      <CardTitle className="text-lg">{item.name}</CardTitle>
+                      <Badge variant={
+                        item.quantity === 0 ? 'destructive' :
+                        item.quantity <= item.reorderPoint * 0.5 ? 'destructive' : 
+                        item.quantity <= item.reorderPoint ? 'outline' : 
+                        'secondary'
+                      } className={
+                        item.quantity <= item.reorderPoint && item.quantity > item.reorderPoint * 0.5 
+                          ? 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-300' 
+                          : ''
+                      }>
+                        {item.quantity} {item.unit}
+                      </Badge>
+                    </div>
+                    <CardDescription className="flex justify-between">
+                      <span>{item.category}</span>
+                      <span className={`text-xs font-medium ${
+                        item.quantity === 0 ? 'text-red-600 dark:text-red-400' : 
+                        item.quantity <= item.reorderPoint * 0.25 ? 'text-red-600 dark:text-red-400' : 
+                        item.quantity <= item.reorderPoint ? 'text-orange-600 dark:text-orange-400' : 
+                        item.quantity <= item.reorderPoint * 1.5 ? 'text-blue-600 dark:text-blue-400' : 
+                        'text-green-600 dark:text-green-400'
+                      }`}>
+                        {item.quantity === 0 ? 'Out of Stock' : 
+                         item.quantity <= item.reorderPoint * 0.25 ? 'Critical' : 
+                         item.quantity <= item.reorderPoint ? 'Low Stock' : 
+                         item.quantity <= item.reorderPoint * 1.5 ? 'Normal' : 
+                         'Well Stocked'}
+                      </span>
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent className="pb-2">
+                    <div className="grid grid-cols-2 gap-1 text-sm">
+                      <div className="text-gray-500 dark:text-gray-400">Barcode:</div>
+                      <div className="font-mono">{item.barcode || 'N/A'}</div>
+                      
+                      <div className="text-gray-500 dark:text-gray-400">Supplier:</div>
+                      <div>{item.supplier || 'N/A'}</div>
+                      
+                      <div className="text-gray-500 dark:text-gray-400">Price:</div>
+                      <div>${item.price ? item.price.toFixed(2) : '0.00'}</div>
+                      
+                      <div className="text-gray-500 dark:text-gray-400">Days Until Empty:</div>
+                      <div>{item.daysToStockout || 'N/A'}</div>
+                    </div>
+                  </CardContent>
+                  <CardFooter className="pt-0 flex gap-2">
+                    <Button 
+                      variant="ghost" 
+                      size="sm" 
+                      className="flex-1"
+                      onClick={() => {
+                        setSelectedItem(item);
+                        setShowItemDetails(true);
+                      }}
+                    >
+                      Details
+                    </Button>
+                    <Button 
+                      variant="outline" 
+                      size="sm" 
+                      className="flex-1"
+                      onClick={() => {
+                        setPendingAction('manual');
+                        setShowPasscodeDialog(true);
+                        // Will update item after passcode
+                      }}
+                    >
+                      Update
+                    </Button>
+                  </CardFooter>
+                </Card>
+              ))
+            ) : (
+              <div className="col-span-full text-center py-12 text-gray-500 dark:text-gray-400">
+                No inventory items found matching your search criteria.
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* Scanner Dialog */}
+      <Dialog open={openScanner} onOpenChange={setOpenScanner}>
+        <DialogContent className="max-w-md max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Scan Barcode</DialogTitle>
+          <DialogDescription>
+            Position the barcode in front of the camera
+          </DialogDescription>
+          </DialogHeader>
+          <div className="flex flex-col items-center">
+            <BarcodeScanner 
+              onScan={handleScan}
+              onError={handleScanError}
+              onClose={() => setOpenScanner(false)}
+            />
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Item Details Dialog */}
+      <Dialog open={showItemDetails} onOpenChange={setShowItemDetails}>
+        <DialogContent className="max-w-md max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>{selectedItem?.name}</DialogTitle>
+            <DialogDescription>
+              Inventory item details
+            </DialogDescription>
+          </DialogHeader>
+          
+          {selectedItem && (
+            <div className="space-y-4">
+              <div className="grid grid-cols-2 gap-y-2">
+                <div className="font-medium text-gray-500 dark:text-gray-400">Category:</div>
+                <div>{selectedItem.category}</div>
+                
+                <div className="font-medium text-gray-500 dark:text-gray-400">Quantity:</div>
+                <div>{selectedItem.quantity} {selectedItem.unit}</div>
+                
+                <div className="font-medium text-gray-500 dark:text-gray-400">Barcode:</div>
+                <div className="font-mono text-sm">{selectedItem.barcode || 'N/A'}</div>
+                
+                <div className="font-medium text-gray-500 dark:text-gray-400">Supplier:</div>
+                <div>{selectedItem.supplier || 'N/A'}</div>
+                
+                <div className="font-medium text-gray-500 dark:text-gray-400">Reorder Point:</div>
+                <div>{selectedItem.reorderPoint} {selectedItem.unit}</div>
+                
+                <div className="font-medium text-gray-500 dark:text-gray-400">Price:</div>
+                <div>${selectedItem.price ? selectedItem.price.toFixed(2) : '0.00'}</div>
+                
+                <div className="font-medium text-gray-500 dark:text-gray-400">Last Restocked:</div>
+                <div>{formatTimestamp(selectedItem.lastRestocked)}</div>
+                
+                <div className="font-medium text-gray-500 dark:text-gray-400">Consumption Rate:</div>
+                <div>{selectedItem.consumptionRate} {selectedItem.unit}/week</div>
+                
+                <div className="font-medium text-gray-500 dark:text-gray-400">Trend:</div>
+                <div className="flex items-center">
+                  {selectedItem.trend === 'up' ? (
+                    <>
+                      <span className="text-green-500">↑</span>
+                      <span className="ml-1">Increasing</span>
+                    </>
+                  ) : selectedItem.trend === 'down' ? (
+                    <>
+                      <span className="text-red-500">↓</span>
+                      <span className="ml-1">Decreasing</span>
+                    </>
+                  ) : (
+                    <>
+                      <span className="text-blue-500">→</span>
+                      <span className="ml-1">Stable</span>
+                    </>
+                  )}
+                </div>
+              </div>
+              
+              <Separator />
+              
+              <div className="flex gap-2 justify-end">
+                <Button variant="outline" onClick={() => setShowItemDetails(false)}>
+                  Close
+                </Button>
+                <Button onClick={() => {
+                  // Show passcode before editing
+                  setSelectedItem(selectedItem);
+                  setPendingAction('manual');
+                  setShowPasscodeDialog(true);
+                  setShowItemDetails(false);
+                }}>
+                  Edit Item
+                </Button>
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Add/Edit Item Dialog */}
+      <Dialog open={showAddItemDialog} onOpenChange={setShowAddItemDialog}>
+        <DialogContent className="max-w-md max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>
+              {addItemMethod === 'scan' 
+                ? 'Scan to Add Item' 
+                : 'Add Inventory Item'
+              }
+            </DialogTitle>
+            <DialogDescription>
+              {addItemMethod === 'scan' 
+                ? "Scan a barcode or enter details manually" 
+                : "Enter the details for the new inventory item"}
+            </DialogDescription>
+          </DialogHeader>
+
+          <Tabs defaultValue="details" className="w-full">
+            <TabsList className="grid w-full grid-cols-2">
+              <TabsTrigger value="details">Item Details</TabsTrigger>
+              <TabsTrigger value="advanced">Advanced</TabsTrigger>
+            </TabsList>
+
+            <Form {...addItemForm}>
+              <form onSubmit={addItemForm.handleSubmit(onAddItem)} className="space-y-4 py-4">
+                <TabsContent value="details" className="space-y-4">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <FormField
+                      control={addItemForm.control}
+                      name="name"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Name</FormLabel>
+                          <FormControl>
+                            <Input placeholder="Enter item name" {...field} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={addItemForm.control}
+                      name="category"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Category</FormLabel>
+                          <FormControl>
+                            <Input placeholder="e.g. Beverages" {...field} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={addItemForm.control}
+                      name="quantity"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Quantity</FormLabel>
+                          <FormControl>
+                            <Input type="number" min="0" placeholder="0" {...field} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={addItemForm.control}
+                      name="unit"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Unit</FormLabel>
+                          <FormControl>
+                            <Input placeholder="e.g. bottles, bags" {...field} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  </div>
+                </TabsContent>
+
+                <TabsContent value="advanced" className="space-y-4">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <FormField
+                      control={addItemForm.control}
+                      name="reorderPoint"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Reorder Point</FormLabel>
+                          <FormControl>
+                            <Input type="number" min="0" placeholder="0" {...field} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={addItemForm.control}
+                      name="price"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Price</FormLabel>
+                          <FormControl>
+                            <Input type="number" min="0" step="0.01" placeholder="0.00" {...field} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={addItemForm.control}
+                      name="supplier"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Supplier</FormLabel>
+                          <FormControl>
+                            <Input placeholder="Supplier name" {...field} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={addItemForm.control}
+                      name="barcode"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Barcode</FormLabel>
+                          <FormControl>
+                            <Input placeholder="Barcode" {...field} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  </div>
+                </TabsContent>
+
+                <div className="flex justify-between pt-4">
+                  <Button type="button" variant="outline" onClick={() => setShowAddItemDialog(false)}>
+                    Cancel
+                  </Button>
+                  <Button type="submit">Save Item</Button>
+                </div>
+              </form>
+            </Form>
+          </Tabs>
+        </DialogContent>
+      </Dialog>
+
+      {/* Passcode Dialog */}
+      <PasscodeDialog
+        open={showPasscodeDialog}
+        onClose={() => setShowPasscodeDialog(false)}
+        onSuccess={handlePasscodeSuccess}
+        title="Enter Passcode"
+        description="Please enter your 6-digit passcode to continue"
+        passcodeLength={6}
+        correctPasscode="123456" // Demo only, would be authenticated properly in real app
+      />
+    </div>
+  );
+}
