@@ -13,6 +13,7 @@ import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
 import { formatCategory } from "@/lib/utils/constants";
 import { useTheme } from "@/hooks/use-theme";
+import { useEffect } from "react";
 
 interface BusinessCardProps {
   business: {
