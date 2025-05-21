@@ -1,0 +1,104 @@
+Implement a customizable Customer Relationship Program (CRP) feature in InBonaire Teams, accessible only to admins via a 6-digit passcode. Enable businesses to design loyalty programs, promotions, and customer engagement tools while ensuring secure, role-based access.
+
+Core Features
+Admin Security Layer:
+
+6-Digit Passcode Requirement:
+
+Admins must enter a unique 6-digit code to access CRP Settings.
+
+After entry, "Edit Mode" activates for 30 minutes before reverting to "View Mode."
+
+Role-Based Access: Only users with "Admin" permissions can request/edit CRP settings.
+
+Customizable Loyalty Programs:
+
+Program Templates:
+
+Choose from pre-built models (Points, Tiers, Punch Cards) or create custom rules.
+
+Examples:
+
+Coffee Shop: "1 point per $1 spent → 50 points = free pastry."
+
+Fine Dining: "Gold Tier unlocks VIP reservations."
+
+Branding Tools:
+
+Upload logos, set colors, and customize reward emails/SMS templates.
+
+Targeted Promotions & Segmentation:
+
+Rule Engine:
+
+Drag-and-drop logic to create customer groups (e.g., "Frequent Lunch Buyers").
+
+Design automated campaigns (e.g., "Birthday month = 20% off").
+
+Passcode-Protected Edits:
+
+Adjust rewards, expiry dates, or eligibility criteria only after passcode entry.
+
+Customer Data Integration:
+
+Sync with INBONAIRE main app:
+
+Purchase history, preferences, and feedback.
+
+Custom Fields:
+
+Admins add unique fields (e.g., "Anniversary Date," "Dietary Restrictions").
+
+Analytics & Reporting:
+
+View program performance (redemption rates, ROI) in real time.
+
+Export data as CSV/PDF (requires passcode to download sensitive reports).
+
+Admin Workflow Example
+Access CRP Settings:
+
+Navigate to *Dashboard → CRP → Enter 6-Digit Passcode*.
+
+Edit Loyalty Rules:
+
+Change points-to-cash ratio (e.g., 100 points = $10).
+
+Set tier thresholds (e.g., Silver = $500 spent/year).
+
+Launch Promotion:
+
+Create a "Weekend Special" SMS campaign for "High-Spending" customers.
+
+Exit Edit Mode:
+
+Changes auto-save; system locks after 30 minutes.
+
+UI/UX Requirements
+Visual Indicators:
+
+"Edit Mode Active" banner (countdown timer for 30 minutes).
+
+Lock icon 🔒 on settings until passcode is entered.
+
+Audit Logs:
+
+Track all CRP changes (admin name, timestamp, action).
+
+Mobile Optimization:
+
+Responsive forms for rule-building and previews.
+
+Testing Scenarios
+Unauthorized Access Test: Non-admin users attempt to edit CRP → Blocked.
+
+Passcode Security: Enter wrong code 3x → Lock access for 15 minutes.
+
+Edit Mode Timeout: Confirm settings auto-lock after 30 minutes.
+
+Integration
+Sync with POS: Auto-apply rewards at checkout (e.g., redeem points).
+
+Link to Inventory: Alert admins if reward items are low stock.
+
+Main App Sync: Customers see loyalty points/tiers in INBONAIRE.

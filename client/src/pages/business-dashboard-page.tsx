@@ -8,14 +8,48 @@ import {
   CardContent, 
   CardDescription, 
   CardHeader, 
-  CardTitle 
+  CardTitle, 
+  CardFooter
 } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Store, Settings } from "lucide-react";
+import { 
+  Store, 
+  Settings, 
+  Lock, 
+  Unlock, 
+  Clock, 
+  Heart, 
+  Award, 
+  Star, 
+  Clock3, 
+  ShieldCheck,
+  Save,
+  Edit,
+  Eye
+} from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { AppHeader } from "@/components/app-header";
+import { CRPTabContent } from "@/components/business/crp-tab-content";
+import { 
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+  DialogFooter,
+} from "@/components/ui/dialog";
+import {
+  RadioGroup,
+  RadioGroupItem,
+} from "@/components/ui/radio-group";
+import { Label } from "@/components/ui/label";
+import { Progress } from "@/components/ui/progress";
+import { Separator } from "@/components/ui/separator";
+import { Switch } from "@/components/ui/switch";
 
 export default function BusinessDashboardPage() {
   const [, navigate] = useLocation();
@@ -118,10 +152,11 @@ export default function BusinessDashboardPage() {
         </div>
 
         <Tabs defaultValue="overview" value={activeTab} onValueChange={setActiveTab}>
-          <TabsList className="grid w-full grid-cols-3">
+          <TabsList className="grid w-full grid-cols-4">
             <TabsTrigger value="overview">Overview</TabsTrigger>
             <TabsTrigger value="orders">Orders</TabsTrigger>
             <TabsTrigger value="analytics">Analytics</TabsTrigger>
+            <TabsTrigger value="crp">CRP</TabsTrigger>
           </TabsList>
 
           <TabsContent value="overview" className="space-y-4">
@@ -191,6 +226,10 @@ export default function BusinessDashboardPage() {
                 {/* Analytics content will be implemented separately */}
               </CardContent>
             </Card>
+          </TabsContent>
+
+          <TabsContent value="crp">
+            <CRPTabContent businessAccount={businessAccount} />
           </TabsContent>
         </Tabs>
       </div>
