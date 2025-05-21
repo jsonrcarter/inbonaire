@@ -1,230 +1,50 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { useToast } from "@/hooks/use-toast";
+import React from 'react';
 import {
   Card,
   CardContent,
   CardDescription,
   CardHeader,
-  CardTitle,
-  CardFooter
+  CardTitle
 } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  DialogFooter,
-} from "@/components/ui/dialog";
-import {
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger
-} from "@/components/ui/tabs";
-import {
-  RadioGroup,
-  RadioGroupItem,
-} from "@/components/ui/radio-group";
-import { Label } from "@/components/ui/label";
-import { Badge } from "@/components/ui/badge";
-import { Switch } from "@/components/ui/switch";
-import { Progress } from "@/components/ui/progress";
-import { Separator } from "@/components/ui/separator";
-import {
-  Lock,
-  Unlock,
-  Clock,
-  Heart,
-  Award,
-  Star,
-  ShieldCheck,
-  Save,
-  Edit,
-  Eye,
-  Users,
-  Gift,
-  Calendar,
-  Check,
-  AlertTriangle
-} from "lucide-react";
-import { cn } from "@/lib/utils";
-
-// Mock passcode for demonstration (in real implementation, this would be authenticated securely)
-const ADMIN_PASSCODE = "123456";
+import { Lock } from "lucide-react";
 
 interface CRPTabContentProps {
   businessAccount: any;
 }
 
 export function CRPTabContent({ businessAccount }: CRPTabContentProps) {
-  const { toast } = useToast();
-  const [isPasscodeDialogOpen, setIsPasscodeDialogOpen] = useState(false);
-  const [isEditMode, setIsEditMode] = useState(false);
-  const [passcode, setPasscode] = useState('');
-  const [passcodeError, setPasscodeError] = useState('');
-  const [passcodeAttempts, setPasscodeAttempts] = useState(0);
-  const [isLocked, setIsLocked] = useState(false);
-  const [lockTimer, setLockTimer] = useState(0);
-  const [editModeTimer, setEditModeTimer] = useState(0);
-  const [activeTab, setActiveTab] = useState('loyalty');
-  const [loyaltyType, setLoyaltyType] = useState('points');
-  const timerRef = useRef<NodeJS.Timeout | null>(null);
-  const editTimerRef = useRef<NodeJS.Timeout | null>(null);
-
-  // Mock loyalty program data
-  const [loyaltyProgram, setLoyaltyProgram] = useState({
-    enabled: false,
-    name: "InBonaire Rewards",
-    type: "points",
-    pointsPerDollar: 10,
-    redemptionRate: 100, // 100 points = $10
-    expiryDays: 365,
-    tiers: [
-      { name: "Bronze", threshold: 0, benefits: "Basic rewards" },
-      { name: "Silver", threshold: 500, benefits: "5% bonus points, Free delivery" },
-      { name: "Gold", threshold: 1000, benefits: "10% bonus points, Priority service" },
-    ],
-    punchCardItems: 10,
-    punchCardReward: "Free item",
-    customFields: [
-      { name: "Birthday", type: "date" },
-      { name: "Favorite Dish", type: "text" }
-    ],
-    promotions: [
-      { name: "Birthday Special", rule: "During birthday month", reward: "20% off" },
-      { name: "Welcome Bonus", rule: "First visit", reward: "100 points" }
-    ]
-  });
-
-  // Handle passcode verification
-  const verifyPasscode = () => {
-    if (isLocked) {
-      toast({
-        title: "Access Locked",
-        description: `Please try again in ${Math.ceil(lockTimer / 60)} minutes.`,
-        variant: "destructive"
-      });
-      return;
-    }
-
-    if (passcode === ADMIN_PASSCODE) {
-      setIsPasscodeDialogOpen(false);
-      setIsEditMode(true);
-      setPasscodeAttempts(0);
-      setPasscodeError('');
-      // Start the 30-minute edit mode timer
-      startEditModeTimer();
-      toast({
-        title: "Edit Mode Activated",
-        description: "You can now make changes to the CRP settings for 30 minutes.",
-      });
-    } else {
-      setPasscodeError('Invalid passcode. Please try again.');
-      setPasscodeAttempts(prev => prev + 1);
-      
-      if (passcodeAttempts + 1 >= 3) {
-        setIsLocked(true);
-        // Lock for 15 minutes (900 seconds)
-        setLockTimer(900);
-        startLockTimer();
-        toast({
-          title: "Access Locked",
-          description: "Too many failed attempts. Access locked for 15 minutes.",
-          variant: "destructive"
-        });
-      }
-    }
-    setPasscode('');
-  };
-
-  // Start the lock timer
-  const startLockTimer = () => {
-    if (timerRef.current) {
-      clearInterval(timerRef.current);
-    }
-
-    timerRef.current = setInterval(() => {
-      setLockTimer(prev => {
-        if (prev <= 1) {
-          if (timerRef.current) clearInterval(timerRef.current);
-          setIsLocked(false);
-          return 0;
-        }
-        return prev - 1;
-      });
-    }, 1000);
-  };
-
-  // Start the edit mode timer
-  const startEditModeTimer = () => {
-    // 30 minutes in seconds
-    setEditModeTimer(30 * 60);
-
-    if (editTimerRef.current) {
-      clearInterval(editTimerRef.current);
-    }
-
-    editTimerRef.current = setInterval(() => {
-      setEditModeTimer(prev => {
-        if (prev <= 1) {
-          if (editTimerRef.current) clearInterval(editTimerRef.current);
-          setIsEditMode(false);
-          toast({
-            title: "Edit Mode Expired",
-            description: "The edit session has ended. Settings have been saved.",
-          });
-          return 0;
-        }
-        return prev - 1;
-      });
-    }, 1000);
-  };
-
-  // Format timer for display
-  const formatTime = (seconds: number) => {
-    const mins = Math.floor(seconds / 60);
-    const secs = seconds % 60;
-    return `${mins}:${secs < 10 ? '0' : ''}${secs}`;
-  };
-
-  // Clean up timers when component unmounts
-  useEffect(() => {
-    return () => {
-      if (timerRef.current) clearInterval(timerRef.current);
-      if (editTimerRef.current) clearInterval(editTimerRef.current);
-    };
-  }, []);
-
-  // Handle form input changes
-  const handleInputChange = (field: string, value: any) => {
-    if (!isEditMode) return;
-
-    setLoyaltyProgram(prev => ({
-      ...prev,
-      [field]: value
-    }));
-  };
-
-  // Save changes and exit edit mode
-  const saveChanges = () => {
-    if (editTimerRef.current) clearInterval(editTimerRef.current);
-    setIsEditMode(false);
-    setEditModeTimer(0);
-    
-    // In a real implementation, you would save to database here
-    toast({
-      title: "Changes Saved",
-      description: "Your CRP settings have been updated successfully."
-    });
-    
-    // Log the action for audit trail
-    console.log("CRP settings updated by admin", new Date().toISOString());
-  };
-
   return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Customer Relationship Program (CRP)</CardTitle>
+        <CardDescription>
+          Manage your loyalty programs, promotions, and customer engagement tools
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <div className="text-center p-6 border rounded-lg bg-muted/30">
+          <Lock className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
+          <h3 className="text-lg font-medium">Passcode Protected</h3>
+          <p className="text-sm text-muted-foreground mb-4">
+            This feature requires admin authentication with a 6-digit passcode
+          </p>
+          <Button>Enter Passcode</Button>
+        </div>
+        
+        <div className="bg-amber-50 dark:bg-amber-900/20 p-4 rounded-lg border border-amber-200 dark:border-amber-800">
+          <h3 className="text-sm font-medium text-amber-800 dark:text-amber-400 mb-2">CRP Features Include:</h3>
+          <ul className="text-sm space-y-2 text-amber-700 dark:text-amber-300">
+            <li>• Points-based loyalty programs with customizable rewards</li>
+            <li>• Customer tier systems with special benefits</li>
+            <li>• Punch card systems for repeat customers</li>
+            <li>• Targeted promotions based on customer segments</li>
+            <li>• Customer data collection and segmentation</li>
+          </ul>
+        </div>
+      </CardContent>
+    </Card>
+  );
     <>
       <Card className="mb-4">
         <CardHeader className="flex flex-row items-center justify-between">
