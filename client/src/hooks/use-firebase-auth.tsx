@@ -5,7 +5,7 @@ import {
   signOut,
   getIdToken 
 } from 'firebase/auth';
-import { auth } from '@/lib/firebase';
+import { auth, isFirebaseConfigured } from '@/lib/firebase';
 
 // Context type
 type FirebaseAuthContextType = {
@@ -35,6 +35,12 @@ export function FirebaseAuthProvider({ children }: { children: React.ReactNode }
 
   // Listen for auth state changes when the component mounts
   React.useEffect(() => {
+    if (!isFirebaseConfigured || !auth) {
+      console.log("Firebase not configured, skipping auth listener");
+      setIsLoading(false);
+      return;
+    }
+
     console.log("Setting up Firebase auth listener");
     const unsubscribe = onAuthStateChanged(auth, (user) => {
       console.log("Firebase auth state changed", user ? "User authenticated" : "No user");
@@ -55,7 +61,7 @@ export function FirebaseAuthProvider({ children }: { children: React.ReactNode }
   // Get the current user's ID token - memoized with useCallback
   const getToken = React.useCallback(async (): Promise<string | null> => {
     try {
-      if (!currentUser) return null;
+      if (!currentUser || !auth || !isFirebaseConfigured) return null;
       return await getIdToken(currentUser);
     } catch (error) {
       console.error("Error getting ID token:", error);
@@ -66,6 +72,7 @@ export function FirebaseAuthProvider({ children }: { children: React.ReactNode }
   // Log out the current user - memoized with useCallback
   const logout = React.useCallback(async (): Promise<void> => {
     try {
+      if (!auth || !isFirebaseConfigured) return;
       await signOut(auth);
     } catch (error) {
       console.error("Error signing out:", error);
