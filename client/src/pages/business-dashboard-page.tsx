@@ -33,7 +33,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { AppHeader } from "@/components/app-header";
 import { CRPTabContent } from "@/components/business/crp-tab-content";
-import { InventoryTabContent } from "@/components/business/inventory-tab-content";
+import { InventorySimple } from "@/components/business/inventory-simple";
 import { 
   Dialog,
   DialogContent,
@@ -231,7 +231,7 @@ export default function BusinessDashboardPage() {
           </TabsContent>
 
           <TabsContent value="inventory">
-            <InventoryTabContent businessAccount={businessAccount || {}} />
+            <InventorySimple businessAccount={businessAccount || {}} />
           </TabsContent>
 
           <TabsContent value="crp">
