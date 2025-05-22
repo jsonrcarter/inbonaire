@@ -94,7 +94,7 @@ export default function LanguageSettingsPage() {
                   <Info className="h-4 w-4 mr-2" />
                   <p>{t("languages.appSupportInfo", "All application content will be displayed in your selected language when available.")}</p>
                 </div>
-                <Alert variant="outline" className="mt-4 w-full">
+                <Alert className="mt-4 w-full border bg-background">
                   <AlertCircle className="h-4 w-4" />
                   <AlertTitle>{t("languages.missingTranslationTitle", "Translation Notice")}</AlertTitle>
                   <AlertDescription>

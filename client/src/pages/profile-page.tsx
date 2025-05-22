@@ -28,7 +28,7 @@ export default function ProfilePage() {
   // Loading state
   if (isLoading) {
     return (
-      <div className="min-h-screen">
+      <div className="min-h-screen bg-background">
         <AppHeader 
           title="Profile" 
           showSearch={false} 
@@ -67,7 +67,7 @@ export default function ProfilePage() {
   // Not logged in state
   if (!user) {
     return (
-      <div className="min-h-screen">
+      <div className="min-h-screen bg-background">
         <AppHeader 
           title="Profile" 
           showSearch={false} 
@@ -80,7 +80,7 @@ export default function ProfilePage() {
               <User className="h-12 w-12 text-muted-foreground" />
             </Avatar>
             
-            <h2 className="text-2xl font-bold mb-2">Sign in to inBonaire</h2>
+            <h2 className="text-2xl font-bold mb-2 text-foreground">Sign in to inBonaire</h2>
             <p className="text-muted-foreground mb-8">
               Create an account or sign in to access your profile, favorites, and personalized settings.
             </p>
@@ -109,7 +109,7 @@ export default function ProfilePage() {
   
   // Logged in state
   return (
-    <div className="min-h-screen">
+    <div className="min-h-screen bg-background">
       <AppHeader 
         title="Profile" 
         showSearch={false} 
@@ -123,7 +123,7 @@ export default function ProfilePage() {
               {user?.profilePicture ? (
                 <AvatarImage src={user.profilePicture} alt={user.fullName || user.username} />
               ) : (
-                <AvatarFallback className="bg-primary text-white text-2xl">
+                <AvatarFallback className="bg-primary text-primary-foreground text-2xl">
                   {getInitials()}
                 </AvatarFallback>
               )}
@@ -131,7 +131,7 @@ export default function ProfilePage() {
             <Button 
               variant="outline" 
               size="sm"
-              className="absolute bottom-4 right-0"
+              className="absolute bottom-4 right-0 bg-background"
               onClick={() => {
                 const element = document.getElementById('photo-upload');
                 if (element) element.click();
