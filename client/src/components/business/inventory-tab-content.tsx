@@ -725,7 +725,7 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
 
       {/* Barcode Scanner Dialog */}
       <Dialog open={openScanner} onOpenChange={setOpenScanner}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="sm:max-w-md bg-background">
           <DialogHeader>
             <DialogTitle>Scan Barcode</DialogTitle>
             <DialogDescription>
