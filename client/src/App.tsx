@@ -6,6 +6,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { AuthProvider } from "@/hooks/use-auth";
 import { LanguageProvider } from "@/hooks/use-language";
 import { ThemeProvider } from "@/hooks/use-theme";
+import { TranslationDebugger } from "@/components/translation-debugger";
 import { FirebaseAuthProvider } from "@/hooks/use-firebase-auth";
 import { ProtectedRoute } from "@/lib/protected-route";
 import { BusinessRoute } from "@/lib/business-route";
@@ -128,6 +129,7 @@ const App: React.FC = () => {
         <Router />
         <BottomNavigation />
         <Toaster />
+        <TranslationDebugger />
       </AppProviders>
     );
   } catch (err) {

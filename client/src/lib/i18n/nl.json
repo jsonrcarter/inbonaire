@@ -89,7 +89,151 @@
     "pendingOrders": "Openstaande Bestellingen",
     "activeOrders": "Actieve Bestellingen",
     "completedOrders": "Voltooide Bestellingen",
-    "cancelledOrders": "Geannuleerde Bestellingen"
+    "cancelledOrders": "Geannuleerde Bestellingen",
+    "inventory": {
+      "title": "Voorraadbeheer",
+      "description": "Volg en beheer uw productvoorraad",
+      "overview": "Voorraadoverzicht",
+      "stats": {
+        "total": "Totaal Artikelen",
+        "categories": "Categorieën",
+        "lowStock": "Lage Voorraad"
+      },
+      "actions": {
+        "add": "Artikel Toevoegen",
+        "edit": "Artikel Bewerken",
+        "delete": "Artikel Verwijderen",
+        "scan": "Barcode Scannen",
+        "export": "Voorraad Exporteren",
+        "import": "Voorraad Importeren"
+      },
+      "fields": {
+        "name": "Productnaam",
+        "sku": "Artikelnummer",
+        "barcode": "Barcode",
+        "category": "Categorie",
+        "price": "Prijs",
+        "cost": "Kosten",
+        "quantity": "Hoeveelheid",
+        "minQuantity": "Minimale Hoeveelheid",
+        "unit": "Eenheid",
+        "supplier": "Leverancier",
+        "description": "Beschrijving",
+        "notes": "Notities",
+        "lastUpdated": "Laatst Bijgewerkt"
+      },
+      "status": {
+        "inStock": "Op Voorraad",
+        "lowStock": "Lage Voorraad",
+        "outOfStock": "Niet op Voorraad"
+      },
+      "alerts": {
+        "lowStock": "Waarschuwing lage voorraad",
+        "itemAdded": "Artikel succesvol toegevoegd",
+        "itemUpdated": "Artikel succesvol bijgewerkt",
+        "itemDeleted": "Artikel succesvol verwijderd",
+        "scanSuccess": "Barcode succesvol gescand",
+        "scanFailed": "Barcode scannen mislukt. Probeer het opnieuw."
+      },
+      "analytics": {
+        "title": "Voorraadanalyse",
+        "valueByCategory": "Waarde per Categorie",
+        "stockLevels": "Voorraadniveaus",
+        "topProducts": "Topproducten",
+        "stockTrends": "Voorraadtrends"
+      },
+      "scanner": {
+        "title": "Barcodescanner",
+        "instructions": "Plaats de barcode in het midden van het camerabeeld",
+        "startScanning": "Start Scannen",
+        "stopScanning": "Stop Scannen",
+        "manualEntry": "Handmatige Invoer"
+      },
+      "passcode": {
+        "title": "Voer Toegangscode In",
+        "instructions": "Voer uw 6-cijferige toegangscode in voor toegang tot voorraadbeheer",
+        "submit": "Verzenden",
+        "incorrect": "Onjuiste toegangscode. Probeer het opnieuw.",
+        "locked": "Te veel onjuiste pogingen. Probeer het later opnieuw."
+      }
+    },
+    "crp": {
+      "title": "Klantrelatieprogramma",
+      "description": "Beheer uw klantloyaliteits- en beloningsprogramma",
+      "passcode": {
+        "title": "Voer Toegangscode In",
+        "instructions": "Voer uw 6-cijferige toegangscode in voor toegang tot het CRP",
+        "submit": "Verzenden",
+        "incorrect": "Onjuiste toegangscode. Probeer het opnieuw.",
+        "locked": "Te veel onjuiste pogingen. Probeer het later opnieuw."
+      },
+      "overview": {
+        "title": "Programma Overzicht",
+        "activeCustomers": "Actieve Klanten",
+        "totalPoints": "Totaal Uitgegeven Punten",
+        "redemptions": "Totaal Ingewisseld"
+      },
+      "programs": {
+        "title": "Loyaliteitsprogramma's",
+        "points": "Puntenprogramma",
+        "visits": "Bezoekprogramma",
+        "tier": "Niveauprogramma",
+        "create": "Programma Aanmaken",
+        "edit": "Programma Bewerken",
+        "delete": "Programma Verwijderen"
+      },
+      "rewards": {
+        "title": "Beloningen",
+        "create": "Beloning Aanmaken",
+        "edit": "Beloning Bewerken",
+        "delete": "Beloning Verwijderen",
+        "pointsRequired": "Vereiste Punten",
+        "visitsRequired": "Vereiste Bezoeken",
+        "tierRequired": "Vereist Niveau",
+        "description": "Beschrijving",
+        "validFrom": "Geldig Vanaf",
+        "validTo": "Geldig Tot"
+      },
+      "customers": {
+        "title": "Programmaleden",
+        "search": "Zoek Leden",
+        "name": "Naam",
+        "points": "Punten",
+        "visits": "Bezoeken",
+        "tier": "Niveau",
+        "joinDate": "Datum Aanmelding",
+        "lastVisit": "Laatste Bezoek",
+        "addPoints": "Punten Toevoegen",
+        "deductPoints": "Punten Aftrekken",
+        "recordVisit": "Bezoek Registreren",
+        "upgradeManually": "Niveau Handmatig Upgraden"
+      },
+      "settings": {
+        "title": "Programma-instellingen",
+        "programName": "Programmanaam",
+        "programType": "Programmatype",
+        "pointsExpiration": "Puntenvervaldatum",
+        "visitsExpiration": "Bezoekenvervaldatum",
+        "tierRequirements": "Niveauvereisten",
+        "earnRules": "Verdienregels",
+        "pointsPerPurchase": "Punten Per Aankoop",
+        "pointsPerDollar": "Punten Per Dollar",
+        "visitsTracking": "Bezoekregistratiemethode",
+        "manualOnly": "Alleen Handmatig",
+        "purchaseBased": "Gebaseerd op Aankopen",
+        "checkInBased": "Gebaseerd op Inchecken"
+      },
+      "reports": {
+        "title": "Programmarapporten",
+        "memberActivity": "Ledenactiviteit",
+        "rewardRedemptions": "Beloningsverzilveringen",
+        "pointsIssued": "Uitgegeven Punten",
+        "visitsRecorded": "Geregistreerde Bezoeken",
+        "tierDistribution": "Niveauverdeling",
+        "timeframe": "Tijdsbestek",
+        "export": "Rapport Exporteren"
+      }
+    },
   },
   "profile": {
     "personalInfo": "Persoonlijke Informatie",

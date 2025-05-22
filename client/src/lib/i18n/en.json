@@ -90,6 +90,150 @@
     "activeOrders": "Active Orders",
     "completedOrders": "Completed Orders",
     "cancelledOrders": "Cancelled Orders",
+    "inventory": {
+      "title": "Inventory Management",
+      "description": "Track and manage your product inventory",
+      "overview": "Inventory Overview",
+      "stats": {
+        "total": "Total Items",
+        "categories": "Categories",
+        "lowStock": "Low Stock"
+      },
+      "actions": {
+        "add": "Add Item",
+        "edit": "Edit Item",
+        "delete": "Delete Item",
+        "scan": "Scan Barcode",
+        "export": "Export Inventory",
+        "import": "Import Inventory"
+      },
+      "fields": {
+        "name": "Product Name",
+        "sku": "SKU",
+        "barcode": "Barcode",
+        "category": "Category",
+        "price": "Price",
+        "cost": "Cost",
+        "quantity": "Quantity",
+        "minQuantity": "Minimum Quantity",
+        "unit": "Unit",
+        "supplier": "Supplier",
+        "description": "Description",
+        "notes": "Notes",
+        "lastUpdated": "Last Updated"
+      },
+      "status": {
+        "inStock": "In Stock",
+        "lowStock": "Low Stock",
+        "outOfStock": "Out of Stock"
+      },
+      "alerts": {
+        "lowStock": "Low stock alert",
+        "itemAdded": "Item added successfully",
+        "itemUpdated": "Item updated successfully",
+        "itemDeleted": "Item deleted successfully",
+        "scanSuccess": "Barcode scanned successfully",
+        "scanFailed": "Failed to scan barcode. Please try again."
+      },
+      "analytics": {
+        "title": "Inventory Analytics",
+        "valueByCategory": "Value by Category",
+        "stockLevels": "Stock Levels",
+        "topProducts": "Top Products",
+        "stockTrends": "Stock Trends"
+      },
+      "scanner": {
+        "title": "Barcode Scanner",
+        "instructions": "Position the barcode in the center of the camera view",
+        "startScanning": "Start Scanning",
+        "stopScanning": "Stop Scanning",
+        "manualEntry": "Manual Entry"
+      },
+      "passcode": {
+        "title": "Enter Passcode",
+        "instructions": "Please enter your 6-digit passcode to access inventory management",
+        "submit": "Submit",
+        "incorrect": "Incorrect passcode. Please try again.",
+        "locked": "Too many incorrect attempts. Please try again later."
+      }
+    },
+    "crp": {
+      "title": "Customer Relationship Program",
+      "description": "Manage your customer loyalty and rewards program",
+      "passcode": {
+        "title": "Enter Passcode",
+        "instructions": "Please enter your 6-digit passcode to access the CRP",
+        "submit": "Submit",
+        "incorrect": "Incorrect passcode. Please try again.",
+        "locked": "Too many incorrect attempts. Please try again later."
+      },
+      "overview": {
+        "title": "Program Overview",
+        "activeCustomers": "Active Customers",
+        "totalPoints": "Total Points Issued",
+        "redemptions": "Total Redemptions"
+      },
+      "programs": {
+        "title": "Loyalty Programs",
+        "points": "Points Program",
+        "visits": "Visit Program",
+        "tier": "Tier Program",
+        "create": "Create Program",
+        "edit": "Edit Program",
+        "delete": "Delete Program"
+      },
+      "rewards": {
+        "title": "Rewards",
+        "create": "Create Reward",
+        "edit": "Edit Reward",
+        "delete": "Delete Reward",
+        "pointsRequired": "Points Required",
+        "visitsRequired": "Visits Required",
+        "tierRequired": "Tier Required",
+        "description": "Description",
+        "validFrom": "Valid From",
+        "validTo": "Valid To"
+      },
+      "customers": {
+        "title": "Program Members",
+        "search": "Search Members",
+        "name": "Name",
+        "points": "Points",
+        "visits": "Visits",
+        "tier": "Tier",
+        "joinDate": "Join Date",
+        "lastVisit": "Last Visit",
+        "addPoints": "Add Points",
+        "deductPoints": "Deduct Points",
+        "recordVisit": "Record Visit",
+        "upgradeManually": "Upgrade Tier Manually"
+      },
+      "settings": {
+        "title": "Program Settings",
+        "programName": "Program Name",
+        "programType": "Program Type",
+        "pointsExpiration": "Points Expiration",
+        "visitsExpiration": "Visits Expiration",
+        "tierRequirements": "Tier Requirements",
+        "earnRules": "Earning Rules",
+        "pointsPerPurchase": "Points Per Purchase",
+        "pointsPerDollar": "Points Per Dollar",
+        "visitsTracking": "Visits Tracking Method",
+        "manualOnly": "Manual Only",
+        "purchaseBased": "Purchase Based",
+        "checkInBased": "Check-in Based"
+      },
+      "reports": {
+        "title": "Program Reports",
+        "memberActivity": "Member Activity",
+        "rewardRedemptions": "Reward Redemptions",
+        "pointsIssued": "Points Issued",
+        "visitsRecorded": "Visits Recorded",
+        "tierDistribution": "Tier Distribution",
+        "timeframe": "Timeframe",
+        "export": "Export Report"
+      }
+    },
 
     "auth": {
       "title": "Business Login",
