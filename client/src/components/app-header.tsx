@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { InbonaireLogo } from "@/lib/inbonaire-logo";
-import { Search, Heart, User, ArrowLeft, Home, Utensils, ShoppingBag, MessagesSquare, Bell } from "lucide-react";
+import { Search, Heart, User, ArrowLeft, Home, Utensils, ShoppingBag, MessagesSquare, Bell, Sun, Moon } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import { useAuth } from "@/hooks/use-auth";
 import { useLanguage } from "@/hooks/use-language";
