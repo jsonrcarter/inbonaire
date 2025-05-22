@@ -742,7 +742,7 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
 
       {/* Item Details Dialog */}
       <Dialog open={showItemDetails} onOpenChange={setShowItemDetails}>
-        <DialogContent className="sm:max-w-lg">
+        <DialogContent className="sm:max-w-lg bg-background">
           <DialogHeader>
             <DialogTitle>Item Details</DialogTitle>
           </DialogHeader>
@@ -803,7 +803,7 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
 
       {/* Add Item Dialog */}
       <Dialog open={showAddItemDialog} onOpenChange={setShowAddItemDialog}>
-        <DialogContent className="sm:max-w-lg">
+        <DialogContent className="sm:max-w-lg bg-background">
           <DialogHeader>
             <DialogTitle>Add Inventory Item</DialogTitle>
             <DialogDescription>
