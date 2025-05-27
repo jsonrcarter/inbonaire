@@ -1,44 +1,17 @@
 import { useQuery } from "@tanstack/react-query";
 import { AppHeader } from "@/components/app-header";
 import { BusinessCard } from "@/components/business-card";
-import { CategoryFilters } from "@/components/category-filters";
-import { DietaryFilters } from "@/components/dietary-filters";
-import { DealCard } from "@/components/deal-card";
-import { SwipeContainer } from "@/components/swipe-container";
-import { useState, useCallback, useMemo } from "react";
-import { Map, Navigation } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { GoogleMapsProvider } from "@/components/google-maps-provider";
-import { MapDrawer, Location } from "@/components/map-drawer";
-import { FullScreenMap } from "@/components/full-screen-map";
-import { CustomBreadcrumbs } from "@/components/custom-breadcrumbs";
+import { useState } from "react";
 
 export default function FoodPage() {
-  const [selectedCategory, setSelectedCategory] = useState("ALL");
   const [searchQuery, setSearchQuery] = useState("");
-  const [veganFilterActive, setVeganFilterActive] = useState(false);
-  const [glutenFreeFilterActive, setGlutenFreeFilterActive] = useState(false);
-  const [healthyChoiceFilterActive, setHealthyChoiceFilterActive] = useState(false);
-  const [isMapDrawerOpen, setIsMapDrawerOpen] = useState(false);
-  const [isFullMapOpen, setIsFullMapOpen] = useState(false);
-  const [selectedBusinessId, setSelectedBusinessId] = useState<number | null>(null);
   
   // Fetch restaurants
-  const { data: restaurants = [], isLoading: restaurantsLoading } = useQuery({
+  const { data: restaurants = [], isLoading } = useQuery({
     queryKey: ["/api/businesses", { type: "RESTAURANT" }], 
     queryFn: async () => {
       const res = await fetch("/api/businesses?type=RESTAURANT");
       if (!res.ok) throw new Error("Failed to fetch restaurants");
-      return res.json();
-    }
-  });
-  
-  // Fetch deals
-  const { data: deals = [], isLoading: dealsLoading } = useQuery({
-    queryKey: ["/api/deals"],
-    queryFn: async () => {
-      const res = await fetch("/api/deals");
-      if (!res.ok) throw new Error("Failed to fetch deals");
       return res.json();
     }
   });

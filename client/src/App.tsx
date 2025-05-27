@@ -16,7 +16,7 @@ import { Loader2 } from "lucide-react";
 
 // Core pages - loaded immediately for fast navigation
 import HomePage from "@/pages/home-page";
-import FoodPage from "@/pages/food-page-simple";
+import FoodPage from "@/pages/food-page-working";
 import AuthPage from "@/pages/auth-page";
 import NotFound from "@/pages/not-found";
 import NewspaperDemo from '@/pages/newspaper-demo';
