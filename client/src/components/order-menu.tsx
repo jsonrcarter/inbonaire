@@ -1,38 +1,35 @@
 import React, { useState, useEffect } from 'react';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Badge } from '@/components/ui/badge';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Textarea } from '@/components/ui/textarea';
-import { Separator } from '@/components/ui/separator';
-import { ScrollArea } from '@/components/ui/scroll-area';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { apiRequest } from '@/lib/queryClient';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
+import { useAuth } from '@/hooks/use-auth';
+import { apiRequest } from '@/lib/queryClient';
 import { 
+  ShoppingCart, 
   Plus, 
   Minus, 
-  ShoppingCart, 
-  Users, 
   Clock, 
   MapPin, 
-  AlertCircle,
-  Check,
+  Store, 
+  Truck, 
+  UtensilsCrossed,
+  Users,
   Share2,
-  Phone,
-  Car,
-  Utensils,
-  Gift,
-  Star,
-  Info
+  CheckCircle,
+  AlertTriangle,
+  Star
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { formatDistanceToNow } from 'date-fns';
 
 interface OrderMenuProps {
   businessId: number;
-  onClose: () => void;
+  businessName: string;
 }
 
 interface MenuItem {
@@ -40,592 +37,544 @@ interface MenuItem {
   name: string;
   description: string;
   price: string;
-  category: string;
-  imageUrl?: string;
   isAvailable: boolean;
-  status: 'AVAILABLE' | 'OUT_OF_STOCK' | 'LIMITED';
-  preparationTime: number;
-  allergens?: string[];
-  customizations?: any[];
+  categoryId: number;
+  imageId?: number;
+  businessId: number;
 }
 
 interface CartItem extends MenuItem {
   quantity: number;
-  customizations?: any;
   specialInstructions?: string;
 }
 
-interface BusinessServiceSettings {
+interface BusinessSettings {
   pickupEnabled: boolean;
   deliveryEnabled: boolean;
   dineInEnabled: boolean;
-  deliveryRadius: number;
-  minOrderAmount: string;
-  deliveryFee: string;
-  freeDeliveryThreshold?: string;
-  maxDeliveryTime: number;
-  maxPickupTime: number;
+  deliveryRadius?: number;
+  estimatedPickupTime?: number;
+  estimatedDeliveryTime?: number;
+  minimumOrderAmount?: string;
   acceptingOrders: boolean;
-  groupOrdersEnabled: boolean;
-  maxGroupOrderSize: number;
 }
 
-export default function OrderMenu({ businessId, onClose }: OrderMenuProps) {
+export function OrderMenu({ businessId, businessName }: OrderMenuProps) {
   const [cart, setCart] = useState<CartItem[]>([]);
-  const [serviceType, setServiceType] = useState<'PICKUP' | 'DELIVERY' | 'DINE_IN'>('PICKUP');
-  const [specialInstructions, setSpecialInstructions] = useState('');
+  const [serviceType, setServiceType] = useState<string>('');
   const [deliveryAddress, setDeliveryAddress] = useState('');
-  const [isGroupOrder, setIsGroupOrder] = useState(false);
-  const [selectedCategory, setSelectedCategory] = useState('ALL');
-  const [searchQuery, setSearchQuery] = useState('');
+  const [specialInstructions, setSpecialInstructions] = useState('');
+  const [showGroupOrder, setShowGroupOrder] = useState(false);
   
+  const { user } = useAuth();
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
-  // Fetch menu items
+  // Real-time business settings
+  const { data: businessSettings, isLoading: settingsLoading } = useQuery({
+    queryKey: ['/api/business-settings', businessId],
+    queryFn: async () => {
+      const res = await apiRequest('GET', `/api/businesses/${businessId}/order-settings`);
+      return res.json();
+    },
+    refetchInterval: 30000 // Refresh every 30 seconds for real-time updates
+  });
+
+  // Menu items
   const { data: menuItems = [], isLoading: menuLoading } = useQuery({
     queryKey: ['/api/menu-items', businessId],
-    queryFn: () => apiRequest('GET', `/api/menu-items?businessId=${businessId}`).then(res => res.json()),
+    queryFn: async () => {
+      const res = await apiRequest('GET', `/api/businesses/${businessId}/menu-items`);
+      return res.json();
+    }
   });
 
-  // Fetch business service settings
-  const { data: serviceSettings, isLoading: settingsLoading } = useQuery({
-    queryKey: ['/api/business-service-settings', businessId],
-    queryFn: () => apiRequest('GET', `/api/business-service-settings/${businessId}`).then(res => res.json()),
-  });
+  // WebSocket for real-time updates
+  useEffect(() => {
+    const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
+    const wsUrl = `${protocol}//${window.location.host}/ws`;
+    const socket = new WebSocket(wsUrl);
 
-  // Fetch business info
-  const { data: business } = useQuery({
-    queryKey: ['/api/businesses', businessId],
-    queryFn: () => apiRequest('GET', `/api/businesses/${businessId}`).then(res => res.json()),
-  });
+    socket.onmessage = (event) => {
+      const data = JSON.parse(event.data);
+      
+      if (data.type === 'BUSINESS_SETTINGS_UPDATED' && data.businessId === businessId) {
+        queryClient.invalidateQueries({ queryKey: ['/api/business-settings', businessId] });
+        
+        // Show notification if service becomes unavailable
+        if (!data.settings.acceptingOrders) {
+          toast({
+            title: "Orders Temporarily Unavailable",
+            description: `${businessName} is not currently accepting orders`,
+            variant: "destructive"
+          });
+        }
+      }
+    };
 
-  // Create order mutation
-  const createOrderMutation = useMutation({
+    return () => socket.close();
+  }, [businessId, businessName, queryClient, toast]);
+
+  // Calculate totals
+  const subtotal = cart.reduce((total, item) => total + (parseFloat(item.price) * item.quantity), 0);
+  const deliveryFee = serviceType === 'delivery' ? 2.50 : 0;
+  const total = subtotal + deliveryFee;
+
+  // Add to cart
+  const addToCart = (menuItem: MenuItem) => {
+    if (!menuItem.isAvailable) {
+      toast({
+        title: "Item Unavailable",
+        description: "This item is currently out of stock",
+        variant: "destructive"
+      });
+      return;
+    }
+
+    setCart(prev => {
+      const existingItem = prev.find(item => item.id === menuItem.id);
+      if (existingItem) {
+        return prev.map(item =>
+          item.id === menuItem.id
+            ? { ...item, quantity: item.quantity + 1 }
+            : item
+        );
+      }
+      return [...prev, { ...menuItem, quantity: 1 }];
+    });
+
+    toast({
+      title: "Added to Cart",
+      description: `${menuItem.name} added to your order`
+    });
+  };
+
+  // Update quantity
+  const updateQuantity = (itemId: number, newQuantity: number) => {
+    if (newQuantity <= 0) {
+      setCart(prev => prev.filter(item => item.id !== itemId));
+      return;
+    }
+    
+    setCart(prev =>
+      prev.map(item =>
+        item.id === itemId
+          ? { ...item, quantity: newQuantity }
+          : item
+      )
+    );
+  };
+
+  // Submit order mutation
+  const submitOrderMutation = useMutation({
     mutationFn: async (orderData: any) => {
       const res = await apiRequest('POST', '/api/orders', orderData);
       return res.json();
     },
-    onSuccess: (data) => {
+    onSuccess: (order) => {
       toast({
         title: "Order Placed Successfully!",
-        description: `Order #${data.orderNumber} has been submitted to ${business?.name}`,
+        description: `Your order #${order.orderNumber} has been sent to ${businessName}`,
+        duration: 5000
       });
-      queryClient.invalidateQueries({ queryKey: ['/api/orders'] });
       setCart([]);
-      onClose();
+      setServiceType('');
+      setDeliveryAddress('');
+      setSpecialInstructions('');
     },
     onError: (error: any) => {
       toast({
         title: "Order Failed",
-        description: error.message || "Unable to place order. Please try again.",
-        variant: "destructive",
+        description: error.message || "Unable to place your order. Please try again.",
+        variant: "destructive"
       });
-    },
+    }
   });
 
-  // Filter menu items
-  const filteredMenuItems = React.useMemo(() => {
-    let filtered = menuItems;
-    
-    if (selectedCategory !== 'ALL') {
-      filtered = filtered.filter((item: MenuItem) => item.category === selectedCategory);
-    }
-    
-    if (searchQuery.trim()) {
-      filtered = filtered.filter((item: MenuItem) => 
-        item.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        item.description?.toLowerCase().includes(searchQuery.toLowerCase())
-      );
-    }
-    
-    return filtered;
-  }, [menuItems, selectedCategory, searchQuery]);
-
-  // Get unique categories
-  const categories = React.useMemo(() => {
-    const cats = ['ALL', ...new Set(menuItems.map((item: MenuItem) => item.category))];
-    return cats.filter(Boolean);
-  }, [menuItems]);
-
-  // Add item to cart
-  const addToCart = (item: MenuItem, customizations?: any) => {
-    const existingItem = cart.find(cartItem => 
-      cartItem.id === item.id && 
-      JSON.stringify(cartItem.customizations) === JSON.stringify(customizations)
-    );
-
-    if (existingItem) {
-      setCart(cart.map(cartItem => 
-        cartItem === existingItem 
-          ? { ...cartItem, quantity: cartItem.quantity + 1 }
-          : cartItem
-      ));
-    } else {
-      setCart([...cart, { ...item, quantity: 1, customizations }]);
+  // Handle order submission
+  const handleSubmitOrder = () => {
+    if (!user) {
+      toast({
+        title: "Login Required",
+        description: "Please log in to place an order",
+        variant: "destructive"
+      });
+      return;
     }
 
-    toast({
-      title: "Added to Cart",
-      description: `${item.name} has been added to your cart`,
-    });
-  };
-
-  // Update cart item quantity
-  const updateQuantity = (cartItem: CartItem, newQuantity: number) => {
-    if (newQuantity <= 0) {
-      setCart(cart.filter(item => item !== cartItem));
-    } else {
-      setCart(cart.map(item => 
-        item === cartItem 
-          ? { ...item, quantity: newQuantity }
-          : item
-      ));
-    }
-  };
-
-  // Calculate totals
-  const subtotal = cart.reduce((sum, item) => sum + (parseFloat(item.price) * item.quantity), 0);
-  const deliveryFee = serviceType === 'DELIVERY' ? parseFloat(serviceSettings?.deliveryFee || '0') : 0;
-  const freeDeliveryThreshold = parseFloat(serviceSettings?.freeDeliveryThreshold || '0');
-  const actualDeliveryFee = subtotal >= freeDeliveryThreshold ? 0 : deliveryFee;
-  const total = subtotal + actualDeliveryFee;
-
-  // Check if service type is available
-  const getServiceAvailability = () => {
-    if (!serviceSettings) return { pickup: true, delivery: false, dineIn: false };
-    
-    return {
-      pickup: serviceSettings.pickupEnabled && serviceSettings.acceptingOrders,
-      delivery: serviceSettings.deliveryEnabled && serviceSettings.acceptingOrders,
-      dineIn: serviceSettings.dineInEnabled && serviceSettings.acceptingOrders,
-    };
-  };
-
-  const serviceAvailability = getServiceAvailability();
-
-  // Handle checkout
-  const handleCheckout = () => {
     if (cart.length === 0) {
       toast({
-        title: "Cart is Empty",
-        description: "Please add items to your cart before placing an order",
-        variant: "destructive",
+        title: "Empty Cart",
+        description: "Please add items to your cart before ordering",
+        variant: "destructive"
       });
       return;
     }
 
-    if (subtotal < parseFloat(serviceSettings?.minOrderAmount || '0')) {
+    if (!serviceType) {
       toast({
-        title: "Minimum Order Not Met",
-        description: `Minimum order amount is $${serviceSettings?.minOrderAmount}`,
-        variant: "destructive",
+        title: "Service Type Required",
+        description: "Please select pickup, delivery, or dine-in",
+        variant: "destructive"
       });
       return;
     }
 
-    if (serviceType === 'DELIVERY' && !deliveryAddress.trim()) {
+    if (serviceType === 'delivery' && !deliveryAddress.trim()) {
       toast({
         title: "Delivery Address Required",
-        description: "Please enter your delivery address",
-        variant: "destructive",
+        description: "Please provide a delivery address",
+        variant: "destructive"
       });
       return;
     }
 
     const orderData = {
       businessId,
-      serviceType,
       items: cart.map(item => ({
         menuItemId: item.id,
         quantity: item.quantity,
-        unitPrice: item.price,
-        totalPrice: (parseFloat(item.price) * item.quantity).toFixed(2),
-        customizations: item.customizations,
-        specialInstructions: item.specialInstructions,
+        price: item.price,
+        name: item.name
       })),
+      serviceType: serviceType.toUpperCase(),
+      specialInstructions: specialInstructions || null,
+      deliveryAddress: serviceType === 'delivery' ? deliveryAddress : null,
       subtotal: subtotal.toFixed(2),
-      deliveryFee: actualDeliveryFee.toFixed(2),
-      totalAmount: total.toFixed(2),
-      specialInstructions,
-      deliveryAddress: serviceType === 'DELIVERY' ? { address: deliveryAddress } : null,
-      isGroupOrder,
-      maxGroupSize: isGroupOrder ? serviceSettings?.maxGroupOrderSize || 10 : 1,
+      deliveryFee: deliveryFee.toFixed(2),
+      totalAmount: total.toFixed(2)
     };
 
-    createOrderMutation.mutate(orderData);
+    submitOrderMutation.mutate(orderData);
   };
 
-  // Handle service type change
-  const handleServiceTypeChange = (newServiceType: 'PICKUP' | 'DELIVERY' | 'DINE_IN') => {
-    const availability = getServiceAvailability();
+  // Generate shareable group order link
+  const generateGroupOrderLink = () => {
+    const groupToken = `GROUP-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+    const shareUrl = `${window.location.origin}/join-order/${groupToken}`;
     
-    if (newServiceType === 'PICKUP' && !availability.pickup) {
-      toast({
-        title: "Pickup Unavailable",
-        description: "Pickup service is currently disabled",
-        variant: "destructive",
+    if (navigator.share) {
+      navigator.share({
+        title: `Join my group order at ${businessName}`,
+        text: `I'm starting a group order! Join me and add your items.`,
+        url: shareUrl
       });
-      return;
-    }
-    
-    if (newServiceType === 'DELIVERY' && !availability.delivery) {
+    } else {
+      navigator.clipboard.writeText(shareUrl);
       toast({
-        title: "Delivery Unavailable", 
-        description: "Delivery service is currently disabled",
-        variant: "destructive",
+        title: "Group Order Link Copied",
+        description: "Share this link with friends to let them add to your order"
       });
-      return;
-    }
-    
-    if (newServiceType === 'DINE_IN' && !availability.dineIn) {
-      toast({
-        title: "Dine-In Unavailable",
-        description: "Dine-in service is currently disabled", 
-        variant: "destructive",
-      });
-      return;
-    }
-
-    setServiceType(newServiceType);
-  };
-
-  const getStatusBadge = (status: string) => {
-    switch (status) {
-      case 'AVAILABLE':
-        return <Badge variant="default" className="bg-green-100 text-green-800">Available</Badge>;
-      case 'LIMITED':
-        return <Badge variant="secondary" className="bg-yellow-100 text-yellow-800">Limited</Badge>;
-      case 'OUT_OF_STOCK':
-        return <Badge variant="destructive">Out of Stock</Badge>;
-      default:
-        return null;
     }
   };
 
-  const getServiceTypeIcon = (type: string) => {
+  const getServiceIcon = (type: string) => {
     switch (type) {
-      case 'PICKUP': return <Car className="h-4 w-4" />;
-      case 'DELIVERY': return <MapPin className="h-4 w-4" />;
-      case 'DINE_IN': return <Utensils className="h-4 w-4" />;
+      case 'pickup': return <Store className="h-4 w-4" />;
+      case 'delivery': return <Truck className="h-4 w-4" />;
+      case 'dine-in': return <UtensilsCrossed className="h-4 w-4" />;
       default: return null;
     }
   };
 
   if (menuLoading || settingsLoading) {
     return (
-      <div className="flex items-center justify-center min-h-[400px]">
-        <div className="animate-spin w-8 h-8 border-4 border-primary border-t-transparent rounded-full" />
+      <div className="flex justify-center py-8">
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
       </div>
     );
   }
 
+  // Check if business is accepting orders
+  if (!businessSettings?.acceptingOrders) {
+    return (
+      <Card className="max-w-md mx-auto">
+        <CardContent className="text-center py-8">
+          <AlertTriangle className="h-12 w-12 text-yellow-500 mx-auto mb-4" />
+          <h3 className="text-lg font-semibold mb-2">Orders Currently Unavailable</h3>
+          <p className="text-muted-foreground">
+            {businessName} is not accepting orders at this time. Please check back later.
+          </p>
+        </CardContent>
+      </Card>
+    );
+  }
+
   return (
-    <div className="max-w-4xl mx-auto p-4 space-y-6">
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold">{business?.name}</h1>
-          <p className="text-muted-foreground">Order Online</p>
-        </div>
-        <Button variant="outline" onClick={onClose}>
-          Close
-        </Button>
-      </div>
-
-      {/* Service Type Selection */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Utensils className="h-5 w-5" />
-            Service Type
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <button
-              onClick={() => handleServiceTypeChange('PICKUP')}
-              disabled={!serviceAvailability.pickup}
-              className={cn(
-                "p-4 border rounded-lg flex flex-col items-center gap-2 transition-colors",
-                serviceType === 'PICKUP' 
-                  ? "border-primary bg-primary/5" 
-                  : "border-muted",
-                !serviceAvailability.pickup && "opacity-50 cursor-not-allowed"
-              )}
-            >
-              <Car className="h-6 w-6" />
-              <span className="font-medium">Pickup</span>
-              {serviceSettings?.maxPickupTime && (
-                <span className="text-xs text-muted-foreground">
-                  ~{serviceSettings.maxPickupTime} min
-                </span>
-              )}
-            </button>
-
-            <button
-              onClick={() => handleServiceTypeChange('DELIVERY')}
-              disabled={!serviceAvailability.delivery}
-              className={cn(
-                "p-4 border rounded-lg flex flex-col items-center gap-2 transition-colors",
-                serviceType === 'DELIVERY' 
-                  ? "border-primary bg-primary/5" 
-                  : "border-muted",
-                !serviceAvailability.delivery && "opacity-50 cursor-not-allowed"
-              )}
-            >
-              <MapPin className="h-6 w-6" />
-              <span className="font-medium">Delivery</span>
-              {serviceSettings?.maxDeliveryTime && (
-                <span className="text-xs text-muted-foreground">
-                  ~{serviceSettings.maxDeliveryTime} min
-                </span>
-              )}
-              {serviceSettings?.deliveryFee && parseFloat(serviceSettings.deliveryFee) > 0 && (
-                <span className="text-xs text-muted-foreground">
-                  ${serviceSettings.deliveryFee} fee
-                </span>
-              )}
-            </button>
-
-            <button
-              onClick={() => handleServiceTypeChange('DINE_IN')}
-              disabled={!serviceAvailability.dineIn}
-              className={cn(
-                "p-4 border rounded-lg flex flex-col items-center gap-2 transition-colors",
-                serviceType === 'DINE_IN' 
-                  ? "border-primary bg-primary/5" 
-                  : "border-muted",
-                !serviceAvailability.dineIn && "opacity-50 cursor-not-allowed"
-              )}
-            >
-              <Utensils className="h-6 w-6" />
-              <span className="font-medium">Dine-In</span>
-              <span className="text-xs text-muted-foreground">
-                Reserve table
-              </span>
-            </button>
+    <div className="space-y-6">
+      {/* Business Status */}
+      <Card className="bg-green-50 border-green-200">
+        <CardContent className="p-4">
+          <div className="flex items-center gap-2">
+            <CheckCircle className="h-5 w-5 text-green-600" />
+            <span className="font-medium text-green-800">
+              {businessName} is accepting orders
+            </span>
           </div>
-
-          {serviceType === 'DELIVERY' && (
-            <div className="mt-4 space-y-2">
-              <label className="text-sm font-medium">Delivery Address</label>
-              <Input
-                placeholder="Enter your delivery address..."
-                value={deliveryAddress}
-                onChange={(e) => setDeliveryAddress(e.target.value)}
-              />
-              {serviceSettings?.freeDeliveryThreshold && (
-                <p className="text-xs text-muted-foreground">
-                  Free delivery on orders over ${serviceSettings.freeDeliveryThreshold}
-                </p>
-              )}
-            </div>
-          )}
         </CardContent>
       </Card>
 
-      {/* Group Order Option */}
-      {serviceSettings?.groupOrdersEnabled && (
-        <Card>
-          <CardContent className="pt-6">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <Users className="h-5 w-5" />
-                <div>
-                  <p className="font-medium">Invite Friends to Order</p>
-                  <p className="text-sm text-muted-foreground">
-                    Start a group order and invite up to {serviceSettings.maxGroupOrderSize} friends
-                  </p>
-                </div>
-              </div>
-              <Button
-                variant={isGroupOrder ? "default" : "outline"}
-                onClick={() => setIsGroupOrder(!isGroupOrder)}
-              >
-                {isGroupOrder ? "Group Order Active" : "Start Group Order"}
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-      )}
+      <Tabs defaultValue="menu" className="w-full">
+        <TabsList className="grid w-full grid-cols-2">
+          <TabsTrigger value="menu">Menu</TabsTrigger>
+          <TabsTrigger value="cart" className="relative">
+            Cart
+            {cart.length > 0 && (
+              <Badge variant="destructive" className="ml-2 h-5 w-5 p-0 text-xs">
+                {cart.length}
+              </Badge>
+            )}
+          </TabsTrigger>
+        </TabsList>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Menu Section */}
-        <div className="lg:col-span-2 space-y-4">
-          {/* Search and Filter */}
-          <div className="flex flex-col sm:flex-row gap-4">
-            <Input
-              placeholder="Search menu items..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="flex-1"
-            />
-            <Select value={selectedCategory} onValueChange={setSelectedCategory}>
-              <SelectTrigger className="w-full sm:w-48">
-                <SelectValue placeholder="Category" />
-              </SelectTrigger>
-              <SelectContent>
-                {categories.map((category) => (
-                  <SelectItem key={category} value={category}>
-                    {category === 'ALL' ? 'All Categories' : category}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          {/* Menu Items */}
-          <div className="space-y-4">
-            {filteredMenuItems.map((item: MenuItem) => (
-              <Card key={item.id}>
+        <TabsContent value="menu" className="space-y-4">
+          <div className="grid gap-4">
+            {menuItems.map((item: MenuItem) => (
+              <Card key={item.id} className={cn(
+                "transition-all hover:shadow-md",
+                !item.isAvailable && "opacity-60"
+              )}>
                 <CardContent className="p-4">
-                  <div className="flex justify-between items-start gap-4">
+                  <div className="flex justify-between items-start">
                     <div className="flex-1">
-                      <div className="flex items-center gap-2 mb-2">
-                        <h3 className="font-medium">{item.name}</h3>
-                        {getStatusBadge(item.status)}
+                      <div className="flex items-center gap-2 mb-1">
+                        <h4 className="font-medium">{item.name}</h4>
+                        {!item.isAvailable && (
+                          <Badge variant="secondary" className="text-xs">
+                            Out of Stock
+                          </Badge>
+                        )}
                       </div>
                       <p className="text-sm text-muted-foreground mb-2">
                         {item.description}
                       </p>
-                      <div className="flex items-center gap-4 text-sm text-muted-foreground">
-                        <span className="font-medium text-foreground">
+                      <div className="flex items-center gap-2">
+                        <span className="text-lg font-semibold text-primary">
                           ${item.price}
                         </span>
-                        {item.preparationTime && (
-                          <div className="flex items-center gap-1">
-                            <Clock className="h-3 w-3" />
-                            <span>{item.preparationTime} min</span>
-                          </div>
-                        )}
-                      </div>
-                      {item.allergens && item.allergens.length > 0 && (
-                        <div className="mt-2">
-                          <p className="text-xs text-muted-foreground">
-                            Allergens: {item.allergens.join(', ')}
-                          </p>
+                        <div className="flex items-center gap-1">
+                          <Star className="h-3 w-3 fill-yellow-400 text-yellow-400" />
+                          <span className="text-xs text-muted-foreground">4.5</span>
                         </div>
-                      )}
+                      </div>
                     </div>
                     <Button
                       onClick={() => addToCart(item)}
-                      disabled={!item.isAvailable || item.status === 'OUT_OF_STOCK'}
+                      disabled={!item.isAvailable}
                       size="sm"
+                      className="ml-4"
                     >
-                      <Plus className="h-4 w-4 mr-1" />
-                      Add
+                      <Plus className="h-4 w-4" />
                     </Button>
                   </div>
                 </CardContent>
               </Card>
             ))}
           </div>
-        </div>
+        </TabsContent>
 
-        {/* Cart Section */}
-        <div className="space-y-4">
-          <Card className="sticky top-4">
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <ShoppingCart className="h-5 w-5" />
-                Your Order ({cart.reduce((sum, item) => sum + item.quantity, 0)})
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              {cart.length === 0 ? (
-                <p className="text-center text-muted-foreground py-8">
-                  Your cart is empty
+        <TabsContent value="cart" className="space-y-4">
+          {cart.length === 0 ? (
+            <Card>
+              <CardContent className="text-center py-8">
+                <ShoppingCart className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
+                <h3 className="text-lg font-semibold mb-2">Your cart is empty</h3>
+                <p className="text-muted-foreground">
+                  Add items from the menu to get started
                 </p>
-              ) : (
-                <>
-                  <ScrollArea className="max-h-60">
-                    <div className="space-y-3">
-                      {cart.map((item, index) => (
-                        <div key={`${item.id}-${index}`} className="flex justify-between items-center">
-                          <div className="flex-1">
-                            <p className="font-medium text-sm">{item.name}</p>
-                            <p className="text-xs text-muted-foreground">
-                              ${item.price} each
-                            </p>
-                          </div>
-                          <div className="flex items-center gap-2">
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={() => updateQuantity(item, item.quantity - 1)}
-                            >
-                              <Minus className="h-3 w-3" />
-                            </Button>
-                            <span className="w-8 text-center text-sm">
-                              {item.quantity}
-                            </span>
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={() => updateQuantity(item, item.quantity + 1)}
-                            >
-                              <Plus className="h-3 w-3" />
-                            </Button>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </ScrollArea>
-
-                  <Separator />
-
-                  <div className="space-y-2 text-sm">
-                    <div className="flex justify-between">
-                      <span>Subtotal</span>
-                      <span>${subtotal.toFixed(2)}</span>
-                    </div>
-                    {serviceType === 'DELIVERY' && (
-                      <div className="flex justify-between">
-                        <span>Delivery Fee</span>
-                        <span>${actualDeliveryFee.toFixed(2)}</span>
+              </CardContent>
+            </Card>
+          ) : (
+            <div className="space-y-4">
+              {/* Cart Items */}
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <ShoppingCart className="h-5 w-5" />
+                    Your Order ({cart.length} items)
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  {cart.map((item) => (
+                    <div key={item.id} className="flex items-center justify-between py-2">
+                      <div className="flex-1">
+                        <h4 className="font-medium">{item.name}</h4>
+                        <p className="text-sm text-muted-foreground">
+                          ${item.price} each
+                        </p>
                       </div>
-                    )}
-                    <Separator />
-                    <div className="flex justify-between font-medium">
-                      <span>Total</span>
-                      <span>${total.toFixed(2)}</span>
+                      <div className="flex items-center gap-2">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => updateQuantity(item.id, item.quantity - 1)}
+                        >
+                          <Minus className="h-3 w-3" />
+                        </Button>
+                        <span className="w-8 text-center">{item.quantity}</span>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => updateQuantity(item.id, item.quantity + 1)}
+                        >
+                          <Plus className="h-3 w-3" />
+                        </Button>
+                        <span className="w-16 text-right font-medium">
+                          ${(parseFloat(item.price) * item.quantity).toFixed(2)}
+                        </span>
+                      </div>
                     </div>
-                  </div>
+                  ))}
+                </CardContent>
+              </Card>
 
-                  <div className="space-y-3">
-                    <Textarea
-                      placeholder="Special instructions (optional)"
-                      value={specialInstructions}
-                      onChange={(e) => setSpecialInstructions(e.target.value)}
-                      rows={2}
-                    />
-
-                    <Button
-                      onClick={handleCheckout}
-                      disabled={createOrderMutation.isPending}
-                      className="w-full"
-                    >
-                      {createOrderMutation.isPending ? (
-                        "Placing Order..."
-                      ) : (
-                        `Place Order • $${total.toFixed(2)}`
+              {/* Service Type Selection */}
+              <Card>
+                <CardHeader>
+                  <CardTitle>Service Type</CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <Select value={serviceType} onValueChange={setServiceType}>
+                    <SelectTrigger>
+                      <SelectValue placeholder="Select service type" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {businessSettings?.pickupEnabled && (
+                        <SelectItem value="pickup">
+                          <div className="flex items-center gap-2">
+                            <Store className="h-4 w-4" />
+                            <span>Pickup</span>
+                            <Badge variant="outline">
+                              ~{businessSettings.estimatedPickupTime || 15} min
+                            </Badge>
+                          </div>
+                        </SelectItem>
                       )}
-                    </Button>
+                      {businessSettings?.deliveryEnabled && (
+                        <SelectItem value="delivery">
+                          <div className="flex items-center gap-2">
+                            <Truck className="h-4 w-4" />
+                            <span>Delivery</span>
+                            <Badge variant="outline">
+                              ~{businessSettings.estimatedDeliveryTime || 30} min
+                            </Badge>
+                          </div>
+                        </SelectItem>
+                      )}
+                      {businessSettings?.dineInEnabled && (
+                        <SelectItem value="dine-in">
+                          <div className="flex items-center gap-2">
+                            <UtensilsCrossed className="h-4 w-4" />
+                            <span>Dine In</span>
+                          </div>
+                        </SelectItem>
+                      )}
+                    </SelectContent>
+                  </Select>
 
-                    {isGroupOrder && (
-                      <Button variant="outline" className="w-full">
-                        <Share2 className="h-4 w-4 mr-2" />
-                        Invite Friends
-                      </Button>
-                    )}
+                  {serviceType === 'delivery' && (
+                    <div className="space-y-2">
+                      <label className="text-sm font-medium">Delivery Address</label>
+                      <Input
+                        placeholder="Enter your delivery address"
+                        value={deliveryAddress}
+                        onChange={(e) => setDeliveryAddress(e.target.value)}
+                      />
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+
+              {/* Special Instructions */}
+              <Card>
+                <CardHeader>
+                  <CardTitle>Special Instructions</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <Textarea
+                    placeholder="Any special requests or dietary requirements..."
+                    value={specialInstructions}
+                    onChange={(e) => setSpecialInstructions(e.target.value)}
+                    rows={3}
+                  />
+                </CardContent>
+              </Card>
+
+              {/* Group Order Options */}
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <Users className="h-5 w-5" />
+                    Invite Friends
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <Button
+                    variant="outline"
+                    onClick={generateGroupOrderLink}
+                    className="w-full"
+                  >
+                    <Share2 className="h-4 w-4 mr-2" />
+                    Create Group Order Link
+                  </Button>
+                  <p className="text-xs text-muted-foreground mt-2">
+                    Share a link so friends can add their items to your order
+                  </p>
+                </CardContent>
+              </Card>
+
+              {/* Order Summary */}
+              <Card>
+                <CardContent className="p-4 space-y-2">
+                  <div className="flex justify-between text-sm">
+                    <span>Subtotal:</span>
+                    <span>${subtotal.toFixed(2)}</span>
                   </div>
-                </>
-              )}
-            </CardContent>
-          </Card>
-        </div>
-      </div>
+                  {serviceType === 'delivery' && (
+                    <div className="flex justify-between text-sm">
+                      <span>Delivery Fee:</span>
+                      <span>${deliveryFee.toFixed(2)}</span>
+                    </div>
+                  )}
+                  <div className="flex justify-between text-lg font-semibold pt-2 border-t">
+                    <span>Total:</span>
+                    <span>${total.toFixed(2)}</span>
+                  </div>
+
+                  {businessSettings?.minimumOrderAmount && 
+                   total < parseFloat(businessSettings.minimumOrderAmount) && (
+                    <div className="text-sm text-yellow-600 bg-yellow-50 p-2 rounded">
+                      Minimum order: ${businessSettings.minimumOrderAmount}
+                      (${(parseFloat(businessSettings.minimumOrderAmount) - total).toFixed(2)} more needed)
+                    </div>
+                  )}
+
+                  <Button
+                    onClick={handleSubmitOrder}
+                    disabled={submitOrderMutation.isPending || !serviceType}
+                    className="w-full mt-4"
+                    size="lg"
+                  >
+                    {submitOrderMutation.isPending ? (
+                      <>
+                        <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
+                        Placing Order...
+                      </>
+                    ) : (
+                      <>
+                        <ShoppingCart className="h-4 w-4 mr-2" />
+                        Place Order • ${total.toFixed(2)}
+                      </>
+                    )}
+                  </Button>
+                </CardContent>
+              </Card>
+            </div>
+          )}
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }
+
+export default OrderMenu;
