@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { AppHeader } from "@/components/app-header";
 import { BusinessCard } from "@/components/business-card";
 import { CategoryFilters } from "@/components/category-filters";
-import { DietaryFilters, BusinessContact } from "@/components/dietary-filters";
+import { DietaryFilters } from "@/components/dietary-filters";
 import { DealCard } from "@/components/deal-card";
 import { SwipeContainer } from "@/components/swipe-container";
 import { useState, useCallback, useMemo } from "react";

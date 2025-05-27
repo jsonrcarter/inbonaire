@@ -13,7 +13,7 @@ import { MapDrawer, Location } from "@/components/map-drawer";
 import { FullScreenMap } from "@/components/full-screen-map";
 import { CustomBreadcrumbs } from "@/components/custom-breadcrumbs";
 
-export default function FoodPageSimple() {
+export default function FoodPage() {
   const [selectedCategory, setSelectedCategory] = useState("ALL");
   const [searchQuery, setSearchQuery] = useState("");
   const [veganFilterActive, setVeganFilterActive] = useState(false);
