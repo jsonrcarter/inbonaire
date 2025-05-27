@@ -104,7 +104,7 @@ export default function FoodPage() {
   });
 
   return (
-    <div className="pb-20">
+    <div className="min-h-screen bg-background text-foreground pb-20">
       <AppHeader onSearch={setSearchQuery} />
       
       <main className="container mx-auto px-4 pb-20">

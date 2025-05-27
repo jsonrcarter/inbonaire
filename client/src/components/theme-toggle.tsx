@@ -15,8 +15,8 @@ export function ThemeToggle() {
       className="h-9 w-9 border border-input bg-background hover:bg-accent hover:text-accent-foreground"
       onClick={() => setTheme(isDark ? "light" : "dark")}
     >
-      <Sun className={`h-4 w-4 ${isDark ? 'hidden' : 'block'} text-amber-500`} />
-      <Moon className={`h-4 w-4 ${isDark ? 'block' : 'hidden'} text-indigo-400`} />
+      <Moon className={`h-4 w-4 ${isDark ? 'hidden' : 'block'} text-slate-600 dark:text-slate-400`} />
+      <Sun className={`h-4 w-4 ${isDark ? 'block' : 'hidden'} text-amber-500`} />
       <span className="sr-only">Toggle theme</span>
     </Button>
   );
