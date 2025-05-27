@@ -1226,8 +1226,170 @@ export const insertInventoryTransactionSchema = createInsertSchema(inventoryTran
   createdAt: true,
 });
 
+// Challenge status enum
+export const challengeStatusEnum = pgEnum('challenge_status', [
+  'ACTIVE',
+  'COMPLETED', 
+  'EXPIRED',
+  'DRAFT',
+  'PAUSED'
+]);
+
+// Challenge type enum
+export const challengeTypeEnum = pgEnum('challenge_type', [
+  'PHOTO_CONTEST',
+  'CHECK_IN',
+  'PURCHASE_GOAL',
+  'SOCIAL_SHARE',
+  'REVIEW_CHALLENGE',
+  'LOYALTY_POINTS',
+  'COMMUNITY_GOAL',
+  'TRIVIA',
+  'SCAVENGER_HUNT',
+  'REFERRAL'
+]);
+
+// Community Challenges schema
+export const communityChallenges = pgTable("community_challenges", {
+  id: serial("id").primaryKey(),
+  businessId: integer("business_id").notNull(),
+  title: text("title").notNull(),
+  description: text("description").notNull(),
+  type: challengeTypeEnum("type").notNull(),
+  status: challengeStatusEnum("status").default('DRAFT'),
+  imageUrl: text("image_url"),
+  startDate: timestamp("start_date").notNull(),
+  endDate: timestamp("end_date").notNull(),
+  maxParticipants: integer("max_participants"),
+  currentParticipants: integer("current_participants").default(0),
+  prizeDescription: text("prize_description"),
+  prizeValue: decimal("prize_value", { precision: 10, scale: 2 }),
+  rules: text("rules"),
+  requirements: json("requirements"), // Flexible requirements object
+  viewCount: integer("view_count").default(0),
+  shareCount: integer("share_count").default(0),
+  isSponsored: boolean("is_sponsored").default(false),
+  sponsorshipAmount: decimal("sponsorship_amount", { precision: 10, scale: 2 }),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertCommunityChallengeSchema = createInsertSchema(communityChallenges).omit({
+  id: true,
+  currentParticipants: true,
+  viewCount: true,
+  shareCount: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+// Challenge Participation schema
+export const challengeParticipations = pgTable("challenge_participations", {
+  id: serial("id").primaryKey(),
+  challengeId: integer("challenge_id").notNull(),
+  userId: integer("user_id").notNull(),
+  status: text("status").default('ACTIVE'), // ACTIVE, COMPLETED, WITHDRAWN
+  progressData: json("progress_data"), // Track progress metrics
+  submissionData: json("submission_data"), // User submissions (photos, text, etc.)
+  completedAt: timestamp("completed_at"),
+  score: integer("score").default(0),
+  rank: integer("rank"),
+  notes: text("notes"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+}, (table) => {
+  return {
+    // Ensure a user can only participate in a challenge once
+    uniqueParticipation: uniqueIndex("unique_challenge_participation").on(table.challengeId, table.userId)
+  };
+});
+
+export const insertChallengeParticipationSchema = createInsertSchema(challengeParticipations).omit({
+  id: true,
+  rank: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+// Challenge Comments schema
+export const challengeComments = pgTable("challenge_comments", {
+  id: serial("id").primaryKey(),
+  challengeId: integer("challenge_id").notNull(),
+  userId: integer("user_id").notNull(),
+  parentCommentId: integer("parent_comment_id"), // For nested replies
+  content: text("content").notNull(),
+  imageUrl: text("image_url"), // Optional image attachment
+  likeCount: integer("like_count").default(0),
+  isBusinessResponse: boolean("is_business_response").default(false),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertChallengeCommentSchema = createInsertSchema(challengeComments).omit({
+  id: true,
+  likeCount: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+// Challenge Likes schema
+export const challengeLikes = pgTable("challenge_likes", {
+  id: serial("id").primaryKey(),
+  challengeId: integer("challenge_id"),
+  commentId: integer("comment_id"),
+  userId: integer("user_id").notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+}, (table) => {
+  return {
+    // Ensure a user can only like a challenge or comment once
+    uniqueLike: uniqueIndex("unique_challenge_like").on(table.challengeId, table.commentId, table.userId)
+  };
+});
+
+export const insertChallengeLikeSchema = createInsertSchema(challengeLikes).omit({
+  id: true,
+  createdAt: true,
+});
+
+// Challenge Leaderboard schema
+export const challengeLeaderboards = pgTable("challenge_leaderboards", {
+  id: serial("id").primaryKey(),
+  challengeId: integer("challenge_id").notNull(),
+  userId: integer("user_id").notNull(),
+  score: integer("score").notNull(),
+  rank: integer("rank").notNull(),
+  achievementData: json("achievement_data"), // Detailed achievement information
+  lastUpdated: timestamp("last_updated").defaultNow(),
+}, (table) => {
+  return {
+    // Ensure unique ranking per challenge
+    uniqueRanking: uniqueIndex("unique_challenge_ranking").on(table.challengeId, table.userId)
+  };
+});
+
+export const insertChallengeLeaderboardSchema = createInsertSchema(challengeLeaderboards).omit({
+  id: true,
+  lastUpdated: true,
+});
+
 export type InventoryItem = typeof inventoryItems.$inferSelect;
 export type InsertInventoryItem = z.infer<typeof insertInventoryItemSchema>;
 
 export type InventoryTransaction = typeof inventoryTransactions.$inferSelect;
 export type InsertInventoryTransaction = z.infer<typeof insertInventoryTransactionSchema>;
+
+// Community Challenge Board types
+export type CommunityChallenge = typeof communityChallenges.$inferSelect;
+export type InsertCommunityChallenge = z.infer<typeof insertCommunityChallengeSchema>;
+
+export type ChallengeParticipation = typeof challengeParticipations.$inferSelect;
+export type InsertChallengeParticipation = z.infer<typeof insertChallengeParticipationSchema>;
+
+export type ChallengeComment = typeof challengeComments.$inferSelect;
+export type InsertChallengeComment = z.infer<typeof insertChallengeCommentSchema>;
+
+export type ChallengeLike = typeof challengeLikes.$inferSelect;
+export type InsertChallengeLike = z.infer<typeof insertChallengeLikeSchema>;
+
+export type ChallengeLeaderboard = typeof challengeLeaderboards.$inferSelect;
+export type InsertChallengeLeaderboard = z.infer<typeof insertChallengeLeaderboardSchema>;

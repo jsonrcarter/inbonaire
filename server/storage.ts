@@ -46,7 +46,13 @@ import {
   inventoryTransactions, InventoryTransaction, InsertInventoryTransaction,
   // Friend system
   friendships, InsertFriendship,
-  friendGifts, InsertFriendGift
+  friendGifts, InsertFriendGift,
+  // Community Challenge Board
+  communityChallenges, CommunityChallenge, InsertCommunityChallenge,
+  challengeParticipations, ChallengeParticipation, InsertChallengeParticipation,
+  challengeComments, ChallengeComment, InsertChallengeComment,
+  challengeLikes, ChallengeLike, InsertChallengeLike,
+  challengeLeaderboards, ChallengeLeaderboard, InsertChallengeLeaderboard
 } from "@shared/schema";
 import session from "express-session";
 import createMemoryStore from "memorystore";
@@ -337,6 +343,19 @@ export interface Storage {
   deleteInventoryItem(businessId: number, itemId: number): Promise<boolean>;
   getInventoryTransactions(businessId: number, itemId: number): Promise<InventoryTransaction[]>;
   createInventoryTransaction(transaction: InsertInventoryTransaction): Promise<InventoryTransaction>;
+
+  // Community Challenge Board methods
+  getChallenges(status?: string, type?: string): Promise<CommunityChallenge[]>;
+  getChallenge(id: number): Promise<CommunityChallenge | undefined>;
+  getChallengesByBusiness(businessId: number): Promise<CommunityChallenge[]>;
+  createChallenge(challenge: InsertCommunityChallenge): Promise<CommunityChallenge>;
+  updateChallenge(id: number, data: Partial<InsertCommunityChallenge>): Promise<CommunityChallenge>;
+  deleteChallenge(id: number): Promise<void>;
+  participateInChallenge(participation: InsertChallengeParticipation): Promise<ChallengeParticipation>;
+  getChallengeParticipation(challengeId: number, userId: number): Promise<ChallengeParticipation | undefined>;
+  getChallengeParticipants(challengeId: number): Promise<ChallengeParticipation[]>;
+  getUserChallengeParticipations(userId: number): Promise<ChallengeParticipation[]>;
+  updateChallengeParticipation(id: number, data: Partial<InsertChallengeParticipation>): Promise<ChallengeParticipation>;
 }
 
 export class MemStorage implements Storage {
