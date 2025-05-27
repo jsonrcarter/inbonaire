@@ -43,7 +43,10 @@ import {
   paymentAnalytics, PaymentAnalytic, InsertPaymentAnalytic,
   // Inventory management
   inventoryItems, InventoryItem, InsertInventoryItem,
-  inventoryTransactions, InventoryTransaction, InsertInventoryTransaction
+  inventoryTransactions, InventoryTransaction, InsertInventoryTransaction,
+  // Friend system
+  friendships, InsertFriendship,
+  friendGifts, InsertFriendGift
 } from "@shared/schema";
 import session from "express-session";
 import createMemoryStore from "memorystore";

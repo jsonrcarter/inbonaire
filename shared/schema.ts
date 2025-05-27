@@ -5,6 +5,7 @@ import { z } from "zod";
 // User schema
 export const authProviderEnum = pgEnum('auth_provider', ['LOCAL', 'GOOGLE', 'FACEBOOK']);
 export const userRoleEnum = pgEnum('user_role', ['CUSTOMER', 'BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN']);
+export const friendshipStatusEnum = pgEnum('friendship_status', ['PENDING', 'ACCEPTED', 'BLOCKED']);
 
 export const users = pgTable("users", {
   id: serial("id").primaryKey(),
@@ -737,6 +738,48 @@ export const insertFinancialSummarySchema = createInsertSchema(financialSummarie
   id: true,
   createdAt: true,
   updatedAt: true,
+});
+
+// Friend system schema
+export const friendships = pgTable("friendships", {
+  id: serial("id").primaryKey(),
+  requesterId: integer("requester_id").notNull(),
+  addresseeId: integer("addressee_id").notNull(),
+  status: friendshipStatusEnum("status").default('PENDING'),
+  requestedAt: timestamp("requested_at").defaultNow(),
+  acceptedAt: timestamp("accepted_at"),
+  blockedAt: timestamp("blocked_at"),
+  lastInteraction: timestamp("last_interaction"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+}, (table) => ({
+  uniqueFriendship: uniqueIndex("unique_friendship").on(table.requesterId, table.addresseeId),
+}));
+
+export const insertFriendshipSchema = createInsertSchema(friendships).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+// Friend gifts tracking
+export const friendGifts = pgTable("friend_gifts", {
+  id: serial("id").primaryKey(),
+  senderId: integer("sender_id").notNull(),
+  receiverId: integer("receiver_id").notNull(),
+  giftType: text("gift_type").notNull(), // e.g., 'voucher', 'discount', 'item'
+  giftValue: decimal("gift_value", { precision: 10, scale: 2 }),
+  giftDescription: text("gift_description"),
+  message: text("message"),
+  isRedeemed: boolean("is_redeemed").default(false),
+  redeemedAt: timestamp("redeemed_at"),
+  expiresAt: timestamp("expires_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertFriendGiftSchema = createInsertSchema(friendGifts).omit({
+  id: true,
+  createdAt: true,
 });
 
 // Business Media Gallery schema

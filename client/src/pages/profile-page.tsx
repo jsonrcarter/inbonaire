@@ -5,13 +5,17 @@ import { AppHeader } from "@/components/app-header";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { LogOut, Heart, Bell, Globe, Camera, User, MapPin } from "lucide-react";
+import { LogOut, Heart, Bell, Globe, Camera, User, MapPin, Users } from "lucide-react";
 import { useLocation } from "wouter";
 import { Skeleton } from "@/components/ui/skeleton";
+import { FriendList } from "@/components/friend-list";
+import { AddFriendDialog } from "@/components/add-friend-dialog";
+import { FriendRequests } from "@/components/friend-requests";
 
 export default function ProfilePage() {
   const { user, logoutMutation, isLoading } = useAuth();
   const [, navigate] = useLocation();
+  const [showAddFriendDialog, setShowAddFriendDialog] = React.useState(false);
   
   const handleLogout = () => {
     logoutMutation.mutate();
@@ -191,6 +195,11 @@ export default function ProfilePage() {
                   </div>
                   <span className="text-primary">→</span>
                 </Button>
+
+                {/* Friend List Dropdown - Private to user */}
+                <div className="w-full">
+                  <FriendList compact />
+                </div>
 
                 <Button
                   variant="ghost"
