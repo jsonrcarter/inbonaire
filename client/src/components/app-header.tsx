@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { InbonaireLogo } from "@/lib/inbonaire-logo";
-import { Search, Heart, User, ArrowLeft, Home, Utensils, ShoppingBag, MessagesSquare, Bell, Sun, Moon } from "lucide-react";
+import { Search, User, ArrowLeft, Home, Utensils, ShoppingBag, MessagesSquare, Bell, Sun, Moon } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import { useAuth } from "@/hooks/use-auth";
 import { useLanguage } from "@/hooks/use-language";
@@ -84,10 +84,6 @@ export function AppHeader({
           
           <Link href="/search" className="p-2 text-gray-600 hover:text-primary dark:text-gray-300 dark:hover:text-orange-500" aria-label={t('common.search')}>
               <Search className="h-5 w-5" />
-          </Link>
-          
-          <Link href={user ? "/favorites" : "/auth"} className="p-2 mr-2 text-gray-600 hover:text-primary dark:text-gray-300 dark:hover:text-orange-500" aria-label={t('navigation.favorites')}>
-              <Heart className="h-5 w-5" />
           </Link>
           
           <Link href={user ? "/profile" : "/auth"} className="bg-primary text-white rounded-full h-8 w-8 flex items-center justify-center hover:bg-primary/90" aria-label={t('navigation.profile')}>
