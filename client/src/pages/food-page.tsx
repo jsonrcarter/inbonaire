@@ -4,6 +4,7 @@ import { BusinessCard } from "@/components/business-card";
 import { CategoryFilters } from "@/components/category-filters";
 import { VeganFilter } from "@/components/vegan-filter";
 import { DealCard } from "@/components/deal-card";
+import { SwipeContainer } from "@/components/swipe-container";
 import { useState, useCallback, useMemo } from "react";
 import { Map, Navigation } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -130,8 +131,9 @@ export default function FoodPage() {
   
   return (
     <GoogleMapsProvider>
-      <div className="pb-20">
-        <AppHeader onSearch={setSearchQuery} />
+      <SwipeContainer>
+        <div className="pb-20">
+          <AppHeader onSearch={setSearchQuery} />
         
         <main className="container mx-auto px-4 pb-20">
           {/* Breadcrumbs */}
