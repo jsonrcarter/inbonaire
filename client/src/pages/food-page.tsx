@@ -8,12 +8,10 @@ import { SwipeContainer } from "@/components/swipe-container";
 import { useState, useCallback, useMemo } from "react";
 import { Map, Navigation } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { RESTAURANT_CATEGORIES } from "@/lib/utils/constants";
 import { GoogleMapsProvider } from "@/components/google-maps-provider";
 import { MapDrawer, Location } from "@/components/map-drawer";
 import { FullScreenMap } from "@/components/full-screen-map";
 import { CustomBreadcrumbs } from "@/components/custom-breadcrumbs";
-import { formatCategory } from "@/lib/utils/constants";
 
 export default function FoodPage() {
   const [selectedCategory, setSelectedCategory] = useState("ALL");
@@ -68,6 +66,24 @@ export default function FoodPage() {
     setSelectedBusinessId(businessId);
   }, []);
   
+  // Restaurant categories
+  const RESTAURANT_CATEGORIES = [
+    { id: "FINE_DINING", label: "Fine Dining" },
+    { id: "CASUAL", label: "Casual" },
+    { id: "FAST_FOOD", label: "Fast Food" },
+    { id: "SEAFOOD", label: "Seafood" },
+    { id: "INTERNATIONAL", label: "International" },
+    { id: "LOCAL", label: "Local Cuisine" },
+    { id: "CAFE", label: "Cafe" },
+    { id: "BAR", label: "Bar & Grill" }
+  ];
+
+  // Format category helper
+  const formatCategory = (cat: string) => {
+    const category = RESTAURANT_CATEGORIES.find(c => c.id === cat);
+    return category ? category.label : cat;
+  };
+
   // Filter restaurants based on search query, selected category, and vegan filter
   const filteredRestaurants = restaurants.filter((restaurant: any) => {
     // Filter by search query
@@ -75,9 +91,11 @@ export default function FoodPage() {
       return false;
     }
     
-    // Filter by category
-    if (selectedCategory !== "ALL" && !restaurant.categories.includes(selectedCategory)) {
-      return false;
+    // Filter by category - check if restaurant has categories array
+    if (selectedCategory !== "ALL" && restaurant.categories && Array.isArray(restaurant.categories)) {
+      if (!restaurant.categories.includes(selectedCategory)) {
+        return false;
+      }
     }
     
     // Enhanced vegan filter
