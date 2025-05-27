@@ -1,0 +1,71 @@
+Generate temporary fake data for development and testing purposes to simulate app functionality:
+
+1. Newspaper Tab Example Posts
+Create 12 mixed demo posts (format: JSON/placeholder data) including:
+
+3 User Posts:
+
+Text: "Loved the new seafood spot in Kralendijk! 🦞" + beach photo.
+
+Video: Sunset reel with caption "Perfect evening at Sorobon Beach!"
+
+Link: Shared article "Top 10 Local Bonaire Businesses to Support."
+
+3 Reviews:
+
+"⭐⭐⭐⭐⭐ Best massage ever!" (linked to "Bonaire Wellness Spa" page).
+
+"⭐⭐⭐ Decent pizza, but slow service" (linked to "Cas Italian Restaurant").
+
+"⭐⭐⭐⭐ Great snorkeling tour!" (linked to "AquaFun Adventures").
+
+3 Business Updates:
+
+"NEW MENU ITEM: Try our Lionfish Tacos! 🌮" (from "Caribbean Bites").
+
+"Now offering kayak rentals! 🚣♂️" (from "Sunset Watersports").
+
+"Holiday Special: 20% off all services!" (from "Tranquility Salon").
+
+2 Birthday Posts:
+
+Auto-generated: "Happy Birthday, Maria Hernandez! 🎉" (profile pic + gift/chat buttons).
+
+Auto-generated: "Celebrate Johan van der Meer today! 🎂"
+
+1 Local Suggestion:
+
+"NEW: 'Pika’s Corner' café opened downtown! ☕" (with distance: "0.8km away").
+
+2. Fake Friends List
+Add 8 example friends (temporary, non-GDPR data):
+
+Name: Carlos Martinez | ID: @carlos_ab | Status: Online | Profile Pic: Beach selfie.
+
+Name: Lena Pieters | ID: @lena_bq | Status: Offline | Profile Pic: Hiking photo.
+
+Name: Rajiv Kapoor | ID: @rajiv_abc | Status: Online | Profile Pic: Cooking at home.
+
+Name: Sofia Marquez | ID: @sofia_acu | Status: Offline | Profile Pic: Dog portrait.
+
+Name: Erik van Dijk | ID: @erik_nl | Status: Online | Profile Pic: Surfing shot.
+
+Name: Amina Ali | ID: @amina_bon | Status: Offline | Profile Pic: Art studio.
+
+Name: Diego Rojas | ID: @diego_cur | Status: Online | Profile Pic: Guitarist.
+
+Name: Nina Chen | ID: @nina_xyz | Status: Offline | Profile Pic: Sunset silhouette.
+
+3. Requirements
+Temporary Data:
+
+Clearly label as "Example" or "Demo" in the UI.
+
+Auto-delete after 7 days or upon app reset.
+
+UI Integration:
+
+Show fake posts/friends only in development/staging environments.
+
+Ensure they mimic real data structure for accurate testing.
+

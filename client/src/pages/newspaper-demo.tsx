@@ -41,76 +41,298 @@ export default function NewspaperDemo({ onBack }: NewspaperDemoProps) {
   const [activeFilter, setActiveFilter] = React.useState('all');
   const [searchQuery, setSearchQuery] = React.useState('');
 
-  // Demo posts data
+  // Demo posts data - Comprehensive test data for Newspaper tab
   const posts = [
+    // User Posts (3)
     {
       id: 1,
       type: 'user_post',
-      content: 'Just discovered this amazing local café! The coffee here is incredible ☕️',
-      mediaUrl: '/api/placeholder/400/300',
+      content: 'Loved the new seafood spot in Kralendijk! 🦞 The lionfish was absolutely incredible!',
+      mediaUrl: '🏖️', // Beach photo placeholder
       mediaType: 'image',
       createdAt: new Date(Date.now() - 2 * 60 * 60 * 1000),
       author: {
         id: 1,
-        username: 'sarah_explorer',
-        fullName: 'Sarah Johnson',
-        profilePicture: null
+        username: 'carlos_ab',
+        fullName: 'Carlos Martinez',
+        profilePicture: '🏖️' // Beach selfie
       },
       engagement: {
-        likes: 24,
-        comments: 8,
-        shares: 3,
+        likes: 34,
+        comments: 12,
+        shares: 6,
         isLiked: false,
         isBookmarked: false
       }
     },
     {
       id: 2,
-      type: 'birthday',
-      content: '',
+      type: 'user_post',
+      content: 'Perfect evening at Sorobon Beach! 🌅 The wind was perfect for kitesurfing today!',
+      mediaUrl: '🎥', // Sunset reel placeholder
+      mediaType: 'video',
       createdAt: new Date(Date.now() - 4 * 60 * 60 * 1000),
-      birthday: {
-        friendName: 'Maria Rodriguez',
-        friendId: 5,
-        profilePicture: null
+      author: {
+        id: 2,
+        username: 'erik_nl',
+        fullName: 'Erik van Dijk',
+        profilePicture: '🏄‍♂️' // Surfing shot
       },
       engagement: {
-        likes: 15,
-        comments: 12,
-        shares: 2,
+        likes: 67,
+        comments: 23,
+        shares: 15,
         isLiked: true,
         isBookmarked: false
       }
     },
     {
       id: 3,
-      type: 'review',
-      content: 'Amazing seafood restaurant with stunning ocean views. The grilled fish was perfectly cooked!',
+      type: 'user_post',
+      content: 'Check out this amazing article: "Top 10 Local Bonaire Businesses to Support" 📝 Great insights into our island community!',
+      mediaUrl: '🔗', // Shared link
+      mediaType: 'link',
       createdAt: new Date(Date.now() - 6 * 60 * 60 * 1000),
       author: {
         id: 3,
-        username: 'foodie_mike',
-        fullName: 'Mike Chen',
-        profilePicture: null
+        username: 'nina_xyz',
+        fullName: 'Nina Chen',
+        profilePicture: '🌅' // Sunset silhouette
+      },
+      engagement: {
+        likes: 28,
+        comments: 9,
+        shares: 12,
+        isLiked: false,
+        isBookmarked: true
+      }
+    },
+
+    // Reviews (3)
+    {
+      id: 4,
+      type: 'review',
+      content: 'Best massage ever! The deep tissue massage was exactly what I needed after all that diving.',
+      createdAt: new Date(Date.now() - 8 * 60 * 60 * 1000),
+      author: {
+        id: 4,
+        username: 'lena_bq',
+        fullName: 'Lena Pieters',
+        profilePicture: '🥾' // Hiking photo
       },
       business: {
-        id: 1,
-        name: 'Ocean View Restaurant',
-        imageUrl: null,
-        category: 'restaurant',
-        distance: 1.2
+        id: 2,
+        name: 'Bonaire Wellness Spa',
+        imageUrl: '🧘‍♀️',
+        category: 'service',
+        distance: 0.9
       },
       review: {
         rating: 5,
-        businessName: 'Ocean View Restaurant',
-        snippet: 'Amazing seafood restaurant with stunning ocean views...'
+        businessName: 'Bonaire Wellness Spa',
+        snippet: 'Best massage ever! The deep tissue massage was exactly what I needed...'
       },
       engagement: {
-        likes: 31,
+        likes: 41,
+        comments: 8,
+        shares: 4,
+        isLiked: true,
+        isBookmarked: false
+      }
+    },
+    {
+      id: 5,
+      type: 'review',
+      content: 'Decent pizza, but the service was quite slow tonight. The margherita was good though!',
+      createdAt: new Date(Date.now() - 12 * 60 * 60 * 1000),
+      author: {
+        id: 5,
+        username: 'rajiv_abc',
+        fullName: 'Rajiv Kapoor',
+        profilePicture: '👨‍🍳' // Cooking at home
+      },
+      business: {
+        id: 3,
+        name: 'Cas Italian Restaurant',
+        imageUrl: '🍕',
+        category: 'restaurant',
+        distance: 1.5
+      },
+      review: {
+        rating: 3,
+        businessName: 'Cas Italian Restaurant',
+        snippet: 'Decent pizza, but the service was quite slow tonight...'
+      },
+      engagement: {
+        likes: 18,
+        comments: 14,
+        shares: 2,
+        isLiked: false,
+        isBookmarked: false
+      }
+    },
+    {
+      id: 6,
+      type: 'review',
+      content: 'Great snorkeling tour! Saw so many tropical fish and even a sea turtle. Highly recommend for families!',
+      createdAt: new Date(Date.now() - 16 * 60 * 60 * 1000),
+      author: {
+        id: 6,
+        username: 'sofia_acu',
+        fullName: 'Sofia Marquez',
+        profilePicture: '🐕' // Dog portrait
+      },
+      business: {
+        id: 4,
+        name: 'AquaFun Adventures',
+        imageUrl: '🤿',
+        category: 'service',
+        distance: 2.1
+      },
+      review: {
+        rating: 4,
+        businessName: 'AquaFun Adventures',
+        snippet: 'Great snorkeling tour! Saw so many tropical fish and even a sea turtle...'
+      },
+      engagement: {
+        likes: 52,
+        comments: 19,
+        shares: 11,
+        isLiked: false,
+        isBookmarked: true
+      }
+    },
+
+    // Business Updates (3)
+    {
+      id: 7,
+      type: 'business_update',
+      content: 'NEW MENU ITEM: Try our famous Lionfish Tacos! 🌮 Fresh catch of the day, prepared with local spices. Available all week!',
+      mediaUrl: '🌮',
+      mediaType: 'image',
+      createdAt: new Date(Date.now() - 20 * 60 * 60 * 1000),
+      business: {
+        id: 5,
+        name: 'Caribbean Bites',
+        imageUrl: '🏝️',
+        category: 'restaurant',
+        distance: 0.7
+      },
+      engagement: {
+        likes: 89,
+        comments: 31,
+        shares: 24,
+        isLiked: true,
+        isBookmarked: false
+      }
+    },
+    {
+      id: 8,
+      type: 'business_update',
+      content: 'Now offering kayak rentals! 🚣‍♂️ Explore the mangroves at your own pace. Half-day and full-day options available.',
+      mediaUrl: '🛶',
+      mediaType: 'image',
+      createdAt: new Date(Date.now() - 24 * 60 * 60 * 1000),
+      business: {
+        id: 6,
+        name: 'Sunset Watersports',
+        imageUrl: '🌊',
+        category: 'service',
+        distance: 1.8
+      },
+      engagement: {
+        likes: 73,
+        comments: 25,
+        shares: 18,
+        isLiked: false,
+        isBookmarked: true
+      }
+    },
+    {
+      id: 9,
+      type: 'business_update',
+      content: 'Holiday Special: 20% off all services! 💇‍♀️ Book your appointment now through January. Perfect time for that fresh new look!',
+      mediaUrl: '✨',
+      mediaType: 'image',
+      createdAt: new Date(Date.now() - 30 * 60 * 60 * 1000),
+      business: {
+        id: 7,
+        name: 'Tranquility Salon',
+        imageUrl: '💅',
+        category: 'service',
+        distance: 1.2
+      },
+      engagement: {
+        likes: 45,
+        comments: 16,
+        shares: 8,
+        isLiked: false,
+        isBookmarked: false
+      }
+    },
+
+    // Birthday Posts (2)
+    {
+      id: 10,
+      type: 'birthday',
+      content: '',
+      createdAt: new Date(Date.now() - 6 * 60 * 60 * 1000),
+      birthday: {
+        friendName: 'Maria Hernandez',
+        friendId: 8,
+        profilePicture: '🎂'
+      },
+      engagement: {
+        likes: 127,
+        comments: 43,
+        shares: 12,
+        isLiked: true,
+        isBookmarked: false
+      }
+    },
+    {
+      id: 11,
+      type: 'birthday',
+      content: '',
+      createdAt: new Date(Date.now() - 14 * 60 * 60 * 1000),
+      birthday: {
+        friendName: 'Johan van der Meer',
+        friendId: 9,
+        profilePicture: '🎉'
+      },
+      engagement: {
+        likes: 94,
+        comments: 38,
+        shares: 7,
+        isLiked: false,
+        isBookmarked: false
+      }
+    },
+
+    // Local Suggestion (1)
+    {
+      id: 12,
+      type: 'suggestion',
+      content: 'Based on your recent café visits, you might love this new spot!',
+      createdAt: new Date(Date.now() - 10 * 60 * 60 * 1000),
+      business: {
+        id: 8,
+        name: "Pika's Corner",
+        imageUrl: '☕',
+        category: 'cafe',
+        distance: 0.8
+      },
+      suggestion: {
+        reason: 'NEW: Just opened downtown with amazing local coffee!',
+        tags: ['Coffee', 'Local', 'New', 'Downtown'],
+        isFollowing: false
+      },
+      engagement: {
+        likes: 23,
         comments: 7,
         shares: 5,
         isLiked: false,
-        isBookmarked: true
+        isBookmarked: false
       }
     }
   ];
