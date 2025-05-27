@@ -58,13 +58,15 @@ export function BusinessOrderSettings({ businessId }: BusinessOrderSettingsProps
     queryFn: async () => {
       const res = await apiRequest('GET', `/api/businesses/${businessId}/order-settings`);
       return res.json();
-    },
-    onSuccess: (data) => {
-      if (data) {
-        setSettings(data);
-      }
     }
   });
+
+  // Update settings when data is fetched
+  React.useEffect(() => {
+    if (currentSettings) {
+      setSettings(currentSettings);
+    }
+  }, [currentSettings]);
 
   // Update settings mutation
   const updateSettingsMutation = useMutation({
