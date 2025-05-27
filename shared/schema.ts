@@ -224,150 +224,7 @@ export const insertReviewSchema = createInsertSchema(reviews).omit({
   createdAt: true,
 });
 
-// Menu Items
-export const menuItemCategoryEnum = pgEnum('menu_item_category', ['APPETIZER', 'MAIN', 'DESSERT', 'BEVERAGE', 'SPECIAL', 'SIDE']);
-export const menuItemStatusEnum = pgEnum('menu_item_status', ['AVAILABLE', 'OUT_OF_STOCK', 'LIMITED']);
 
-export const menuItems = pgTable("menu_items", {
-  id: serial("id").primaryKey(),
-  businessId: integer("business_id").notNull(),
-  name: text("name").notNull(),
-  description: text("description"),
-  price: decimal("price", { precision: 10, scale: 2 }).notNull(),
-  category: menuItemCategoryEnum("category"),
-  imageUrl: text("image_url"),
-  isAvailable: boolean("is_available").default(true),
-  status: menuItemStatusEnum("status").default('AVAILABLE'),
-  preparationTime: integer("preparation_time"), // in minutes
-  allergens: json("allergens"), // JSON array of allergen strings
-  nutritionalInfo: json("nutritional_info"), // JSON object with nutritional data
-  customizations: json("customizations"), // JSON array of available customizations
-  createdAt: timestamp("created_at").defaultNow(),
-  updatedAt: timestamp("updated_at").defaultNow(),
-});
-
-export const insertMenuItemSchema = createInsertSchema(menuItems).omit({
-  id: true,
-  createdAt: true,
-  updatedAt: true,
-});
-
-// Orders
-export const orderStatusEnum = pgEnum('order_status', ['PENDING', 'CONFIRMED', 'PREPARING', 'READY', 'COMPLETED', 'CANCELLED']);
-export const serviceTypeEnum = pgEnum('service_type', ['PICKUP', 'DELIVERY', 'DINE_IN']);
-export const paymentStatusEnum = pgEnum('payment_status', ['PENDING', 'PAID', 'FAILED', 'REFUNDED']);
-
-export const orders = pgTable("orders", {
-  id: serial("id").primaryKey(),
-  userId: integer("user_id").notNull(),
-  businessId: integer("business_id").notNull(),
-  orderNumber: text("order_number").notNull().unique(),
-  status: orderStatusEnum("status").default('PENDING'),
-  serviceType: serviceTypeEnum("service_type").notNull(),
-  totalAmount: decimal("total_amount", { precision: 10, scale: 2 }).notNull(),
-  subtotal: decimal("subtotal", { precision: 10, scale: 2 }).notNull(),
-  taxAmount: decimal("tax_amount", { precision: 10, scale: 2 }).default('0'),
-  deliveryFee: decimal("delivery_fee", { precision: 10, scale: 2 }).default('0'),
-  tipAmount: decimal("tip_amount", { precision: 10, scale: 2 }).default('0'),
-  paymentStatus: paymentStatusEnum("payment_status").default('PENDING'),
-  paymentMethodId: integer("payment_method_id"),
-  specialInstructions: text("special_instructions"),
-  estimatedTime: integer("estimated_time"), // in minutes
-  scheduledFor: timestamp("scheduled_for"),
-  deliveryAddress: json("delivery_address"), // JSON object for delivery details
-  isGroupOrder: boolean("is_group_order").default(false),
-  groupOrderToken: text("group_order_token"), // For shareable group orders
-  maxGroupSize: integer("max_group_size").default(10),
-  createdAt: timestamp("created_at").defaultNow(),
-  updatedAt: timestamp("updated_at").defaultNow(),
-});
-
-export const insertOrderSchema = createInsertSchema(orders).omit({
-  id: true,
-  orderNumber: true,
-  createdAt: true,
-  updatedAt: true,
-});
-
-// Order Items
-export const orderItems = pgTable("order_items", {
-  id: serial("id").primaryKey(),
-  orderId: integer("order_id").notNull(),
-  menuItemId: integer("menu_item_id").notNull(),
-  quantity: integer("quantity").notNull(),
-  unitPrice: decimal("unit_price", { precision: 10, scale: 2 }).notNull(),
-  totalPrice: decimal("total_price", { precision: 10, scale: 2 }).notNull(),
-  customizations: json("customizations"), // JSON object with selected customizations
-  specialInstructions: text("special_instructions"),
-  createdAt: timestamp("created_at").defaultNow(),
-});
-
-export const insertOrderItemSchema = createInsertSchema(orderItems).omit({
-  id: true,
-  createdAt: true,
-});
-
-// Group Order Participants
-export const groupOrderParticipants = pgTable("group_order_participants", {
-  id: serial("id").primaryKey(),
-  orderId: integer("order_id").notNull(),
-  userId: integer("user_id").notNull(),
-  invitedBy: integer("invited_by").notNull(),
-  status: text("status").default('INVITED'), // INVITED, JOINED, DECLINED
-  joinedAt: timestamp("joined_at"),
-  subtotal: decimal("subtotal", { precision: 10, scale: 2 }).default('0'),
-  createdAt: timestamp("created_at").defaultNow(),
-});
-
-export const insertGroupOrderParticipantSchema = createInsertSchema(groupOrderParticipants).omit({
-  id: true,
-  createdAt: true,
-});
-
-// Business Service Settings
-export const businessServiceSettings = pgTable("business_service_settings", {
-  id: serial("id").primaryKey(),
-  businessId: integer("business_id").notNull().unique(),
-  pickupEnabled: boolean("pickup_enabled").default(true),
-  deliveryEnabled: boolean("delivery_enabled").default(false),
-  dineInEnabled: boolean("dine_in_enabled").default(false),
-  deliveryRadius: integer("delivery_radius").default(5), // in kilometers
-  minOrderAmount: decimal("min_order_amount", { precision: 10, scale: 2 }).default('0'),
-  deliveryFee: decimal("delivery_fee", { precision: 10, scale: 2 }).default('0'),
-  freeDeliveryThreshold: decimal("free_delivery_threshold", { precision: 10, scale: 2 }),
-  maxDeliveryTime: integer("max_delivery_time").default(60), // in minutes
-  maxPickupTime: integer("max_pickup_time").default(30), // in minutes
-  acceptingOrders: boolean("accepting_orders").default(true),
-  orderCutoffTime: text("order_cutoff_time"), // Time when orders stop for the day
-  groupOrdersEnabled: boolean("group_orders_enabled").default(true),
-  maxGroupOrderSize: integer("max_group_order_size").default(10),
-  autoAcceptOrders: boolean("auto_accept_orders").default(false),
-  createdAt: timestamp("created_at").defaultNow(),
-  updatedAt: timestamp("updated_at").defaultNow(),
-});
-
-export const insertBusinessServiceSettingsSchema = createInsertSchema(businessServiceSettings).omit({
-  id: true,
-  createdAt: true,
-  updatedAt: true,
-});
-
-// Order Status Updates (for tracking)
-export const orderStatusUpdates = pgTable("order_status_updates", {
-  id: serial("id").primaryKey(),
-  orderId: integer("order_id").notNull(),
-  status: orderStatusEnum("status").notNull(),
-  message: text("message"),
-  estimatedTime: integer("estimated_time"), // updated estimated time
-  updatedBy: integer("updated_by"), // user ID who made the update
-  notificationSent: boolean("notification_sent").default(false),
-  createdAt: timestamp("created_at").defaultNow(),
-});
-
-export const insertOrderStatusUpdateSchema = createInsertSchema(orderStatusUpdates).omit({
-  id: true,
-  createdAt: true,
-});
 
 // Favorites
 export const favorites = pgTable("favorites", {
@@ -536,10 +393,10 @@ export const insertBusinessAccountSchema = createInsertSchema(businessAccounts).
   updatedAt: true,
 });
 
-// Order status enum
-export const orderStatusEnum = pgEnum('order_status', [
+// Order status and service type enums for ordering system
+export const newOrderStatusEnum = pgEnum('new_order_status', [
   'PENDING',
-  'CONFIRMED',
+  'CONFIRMED', 
   'PREPARING',
   'READY',
   'COMPLETED',
@@ -547,36 +404,38 @@ export const orderStatusEnum = pgEnum('order_status', [
   'REJECTED'
 ]);
 
-// Payment status enum
-export const paymentStatusEnum = pgEnum('payment_status', [
-  'PENDING',
-  'COMPLETED',
-  'FAILED',
-  'REFUNDED'
-]);
+export const serviceTypeEnum = pgEnum('service_type', ['PICKUP', 'DELIVERY', 'DINE_IN']);
+export const newPaymentStatusEnum = pgEnum('new_payment_status', ['PENDING', 'PAID', 'FAILED', 'REFUNDED']);
 
-// Orders schema
-export const orders = pgTable("orders", {
+// Enhanced Orders schema for comprehensive ordering system
+export const newOrders = pgTable("new_orders", {
   id: serial("id").primaryKey(),
-  customerId: integer("customer_id").notNull(),
+  userId: integer("user_id").notNull(),
   businessId: integer("business_id").notNull(),
-  orderItems: json("order_items").notNull(), // Array of items with name, quantity, price
-  specialInstructions: text("special_instructions"),
+  orderNumber: text("order_number").notNull().unique(),
+  status: newOrderStatusEnum("status").default('PENDING'),
+  serviceType: serviceTypeEnum("service_type").notNull(),
+  totalAmount: decimal("total_amount", { precision: 10, scale: 2 }).notNull(),
   subtotal: decimal("subtotal", { precision: 10, scale: 2 }).notNull(),
-  tax: decimal("tax", { precision: 10, scale: 2 }).notNull(),
-  platformFee: decimal("platform_fee", { precision: 10, scale: 2 }).default('3.00'),
-  total: decimal("total", { precision: 10, scale: 2 }).notNull(),
-  status: orderStatusEnum("status").default('PENDING'),
-  paymentStatus: paymentStatusEnum("payment_status").default('PENDING'),
-  isDelivery: boolean("is_delivery").default(false),
-  deliveryAddress: text("delivery_address"),
-  requestedTime: timestamp("requested_time"),
+  taxAmount: decimal("tax_amount", { precision: 10, scale: 2 }).default('0'),
+  deliveryFee: decimal("delivery_fee", { precision: 10, scale: 2 }).default('0'),
+  tipAmount: decimal("tip_amount", { precision: 10, scale: 2 }).default('0'),
+  paymentStatus: newPaymentStatusEnum("payment_status").default('PENDING'),
+  paymentMethodId: integer("payment_method_id"),
+  specialInstructions: text("special_instructions"),
+  estimatedTime: integer("estimated_time"), // in minutes
+  scheduledFor: timestamp("scheduled_for"),
+  deliveryAddress: json("delivery_address"), // JSON object for delivery details
+  isGroupOrder: boolean("is_group_order").default(false),
+  groupOrderToken: text("group_order_token"), // For shareable group orders
+  maxGroupSize: integer("max_group_size").default(10),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
 
-export const insertOrderSchema = createInsertSchema(orders).omit({
+export const insertNewOrderSchema = createInsertSchema(newOrders).omit({
   id: true,
+  orderNumber: true,
   createdAt: true,
   updatedAt: true,
 });

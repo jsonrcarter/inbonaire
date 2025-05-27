@@ -1,0 +1,1228 @@
+import { pgTable, text, serial, integer, boolean, timestamp, pgEnum, json, decimal, uniqueIndex } from "drizzle-orm/pg-core";
+import { createInsertSchema } from "drizzle-zod";
+import { z } from "zod";
+
+// User schema
+export const authProviderEnum = pgEnum('auth_provider', ['LOCAL', 'GOOGLE', 'FACEBOOK']);
+export const userRoleEnum = pgEnum('user_role', ['CUSTOMER', 'BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN']);
+export const friendshipStatusEnum = pgEnum('friendship_status', ['PENDING', 'ACCEPTED', 'BLOCKED']);
+
+export const users = pgTable("users", {
+  id: serial("id").primaryKey(),
+  username: text("username").notNull().unique(),
+  email: text("email").notNull().unique(),
+  password: text("password"),
+  fullName: text("full_name"),
+  profilePicture: text("profile_picture"),
+  profilePictureType: text("profile_picture_type"), // Store image format (jpg, png, webp)
+  authProvider: authProviderEnum("auth_provider").default('LOCAL'),
+  authProviderId: text("auth_provider_id"),
+  role: userRoleEnum("role").default('CUSTOMER'),
+  emailVerified: boolean("email_verified").default(false),
+  verificationToken: text("verification_token"),
+  verificationTokenExpiry: timestamp("verification_token_expiry"),
+  lastLogin: timestamp("last_login"),
+  lastActive: timestamp("last_active"),
+  failedLoginAttempts: integer("failed_login_attempts").default(0),
+  lockedUntil: timestamp("locked_until"),
+  preferredLanguage: text("preferred_language").default('en'),
+  // Privacy settings for friend interactions
+  shareFavorites: boolean("share_favorites").default(true),
+  allowGiftsFromFriends: boolean("allow_gifts_from_friends").default(true),
+  // Stripe integration fields
+  stripeCustomerId: text("stripe_customer_id"),
+  stripeSubscriptionId: text("stripe_subscription_id"),
+  stripeSubscriptionStatus: text("stripe_subscription_status"),
+  stripeSubscriptionPlan: text("stripe_subscription_plan"),
+  stripeSubscriptionPeriodEnd: timestamp("stripe_subscription_period_end"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertUserSchema = createInsertSchema(users).pick({
+  username: true,
+  email: true,
+  password: true,
+  fullName: true,
+  profilePicture: true,
+  profilePictureType: true,
+  authProvider: true,
+  authProviderId: true,
+  role: true,
+  emailVerified: true,
+  preferredLanguage: true,
+});
+
+// Business Categories
+export const businessCategoryEnum = pgEnum('business_category', [
+  // Restaurant categories
+  'LOCAL_CUISINE', 
+  'DINING', 
+  'SOUL_FOOD', 
+  'FAST_FOOD', 
+  'INTERNATIONAL',
+  'VEGAN',
+  
+  // Shop categories
+  'CLOTHING',
+  'SOUVENIRS',
+  'GROCERIES',
+  'ART',
+  'JEWELRY',
+  'PRODUCTS',
+  'SERVICES',
+  'OTHER',
+  
+  // Spa & Wellness categories
+  'SPA_WELLNESS',
+  'MASSAGE',
+  'YOGA',
+  'BEAUTY',
+  'FITNESS',
+  'DIVE_SHOPS',
+  'TOUR_GUIDES',
+  
+  // Rental categories
+  'RENTAL',
+  'EQUIPMENT_RENTAL',
+  'EVENT_SPACE',
+  'COMMERCIAL_GEAR',
+  'CAR_RENTAL',
+  
+  // Repair categories
+  'REPAIR',
+  'MECHANICS',
+  'CONTRACTORS',
+  'ELECTRICIANS',
+  'PLUMBING',
+  'ELECTRONICS',
+  
+  // Other service categories
+  'OTHER_SERVICES',
+  'TAILORING',
+  'CHILDCARE',
+  'PETCARE',
+  'PHOTOGRAPHY',
+  'HOME_DECOR',
+  'CLEANING',
+  'DIGITAL'
+]);
+
+// Price Range Enum
+export const priceRangeEnum = pgEnum('price_range', ['LOW', 'MEDIUM', 'HIGH']);
+
+// Business Types Enum
+export const businessTypeEnum = pgEnum('business_type', ['RESTAURANT', 'SHOP', 'SERVICE']);
+
+// Verification status enum
+export const verificationStatusEnum = pgEnum('verification_status', ['PENDING', 'VERIFIED', 'REJECTED']);
+
+// Business schema
+export const businesses = pgTable("businesses", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull(),
+  description: text("description"),
+  address: text("address"),
+  phone: text("phone"),
+  website: text("website"),
+  email: text("email"),
+  imageUrl: text("image_url"),
+  latitude: text("latitude"),
+  longitude: text("longitude"),
+  priceRange: priceRangeEnum("price_range"),
+  businessType: businessTypeEnum("business_type").notNull(),
+  isPremium: boolean("is_premium").default(false),
+  createdAt: timestamp("created_at").defaultNow(),
+  // New fields
+  mainCategory: text("main_category"), // SPA_WELLNESS, RENTAL, REPAIR, OTHER_SERVICES
+  verificationStatus: verificationStatusEnum("verification_status").default('PENDING'),
+  verifiedAt: timestamp("verified_at"),
+  safetyCertified: boolean("safety_certified").default(false),
+  safetyExpiresAt: timestamp("safety_expires_at"),
+  responseTime: text("response_time"), // "Within 1 hour", "Same day", etc.
+});
+
+export const insertBusinessSchema = createInsertSchema(businesses).omit({
+  id: true,
+  createdAt: true,
+});
+
+// Business Categories M:N relationship
+export const businessCategories = pgTable("business_categories", {
+  id: serial("id").primaryKey(),
+  businessId: integer("business_id").notNull(),
+  category: businessCategoryEnum("category").notNull(),
+});
+
+export const insertBusinessCategorySchema = createInsertSchema(businessCategories).omit({
+  id: true,
+});
+
+// Business Hours
+export const businessHours = pgTable("business_hours", {
+  id: serial("id").primaryKey(),
+  businessId: integer("business_id").notNull(),
+  dayOfWeek: integer("day_of_week").notNull(), // 0-6, 0 is Sunday
+  openTime: text("open_time").notNull(), // "09:00"
+  closeTime: text("close_time").notNull(), // "17:00"
+  isClosed: boolean("is_closed").default(false),
+});
+
+export const insertBusinessHoursSchema = createInsertSchema(businessHours).omit({
+  id: true,
+});
+
+// Deals/Promotions
+export const deals = pgTable("deals", {
+  id: serial("id").primaryKey(),
+  businessId: integer("business_id").notNull(),
+  title: text("title").notNull(),
+  description: text("description"),
+  imageUrl: text("image_url"),
+  discount: text("discount"), // e.g., "20% OFF", "BOGO"
+  validUntil: timestamp("valid_until"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertDealSchema = createInsertSchema(deals).omit({
+  id: true,
+  createdAt: true,
+});
+
+// Events
+export const events = pgTable("events", {
+  id: serial("id").primaryKey(),
+  title: text("title").notNull(),
+  description: text("description"),
+  imageUrl: text("image_url"),
+  location: text("location"),
+  startDate: timestamp("start_date").notNull(),
+  endDate: timestamp("end_date"),
+  category: text("category"), // Food, Music, Sport, etc.
+  organizer: text("organizer"),
+  ticketLink: text("ticket_link"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertEventSchema = createInsertSchema(events).omit({
+  id: true,
+  createdAt: true,
+});
+
+// Reviews
+export const reviews = pgTable("reviews", {
+  id: serial("id").primaryKey(),
+  businessId: integer("business_id").notNull(),
+  userId: integer("user_id").notNull(),
+  rating: integer("rating").notNull(), // 1-5
+  comment: text("comment"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertReviewSchema = createInsertSchema(reviews).omit({
+  id: true,
+  createdAt: true,
+});
+
+
+
+// Favorites
+export const favorites = pgTable("favorites", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull(),
+  businessId: integer("business_id").notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertFavoriteSchema = createInsertSchema(favorites).omit({
+  id: true,
+  createdAt: true,
+});
+
+// Push notification subscriptions
+export const notificationSubscriptions = pgTable("notification_subscriptions", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull(),
+  endpoint: text("endpoint").notNull(),
+  expirationTime: timestamp("expiration_time"),
+  p256dh: text("p256dh").notNull(),
+  auth: text("auth").notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertNotificationSubscriptionSchema = createInsertSchema(notificationSubscriptions).omit({
+  id: true,
+  createdAt: true,
+});
+
+// Notification preferences
+export const notificationPreferences = pgTable("notification_preferences", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().unique(),
+  deals: boolean("deals").default(true),
+  events: boolean("events").default(true),
+  nearbyOffers: boolean("nearby_offers").default(false),
+  messages: boolean("messages").default(true),
+  favoriteUpdates: boolean("favorite_updates").default(true),
+  orderStatus: boolean("order_status").default(true),
+  pushEnabled: boolean("push_enabled").default(true),
+  emailEnabled: boolean("email_enabled").default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertNotificationPreferencesSchema = createInsertSchema(notificationPreferences).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+// User payment methods
+export const paymentMethods = pgTable("payment_methods", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull(),
+  nickname: text("nickname"), // E.g., "Work Visa", "Personal Mastercard"
+  cardType: text("card_type"), // VISA, MASTERCARD, etc.
+  last4: text("last4"), // Last 4 digits of card number
+  expiryMonth: text("expiry_month"),
+  expiryYear: text("expiry_year"),
+  cardholderName: text("cardholder_name"),
+  billingAddress: json("billing_address"), // JSON object with address details
+  isDefault: boolean("is_default").default(false),
+  tokenizedData: text("tokenized_data"), // Tokenized card data for secure storage
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertPaymentMethodSchema = createInsertSchema(paymentMethods).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+// User addresses schema
+export const addresses = pgTable("addresses", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull(),
+  nickname: text("nickname"), // E.g., "Home", "Work"
+  addressLine1: text("address_line1").notNull(),
+  addressLine2: text("address_line2"),
+  city: text("city").notNull(),
+  postalCode: text("postal_code"),
+  state: text("state"),
+  country: text("country").notNull(),
+  isDefault: boolean("is_default").default(false),
+  latitude: text("latitude"),
+  longitude: text("longitude"),
+  instructions: text("instructions"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertAddressSchema = createInsertSchema(addresses).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+// User saved events schema (calendar integration)
+export const savedEvents = pgTable("saved_events", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull(),
+  eventId: integer("event_id").notNull(),
+  reminderEnabled: boolean("reminder_enabled").default(false),
+  reminderTime: timestamp("reminder_time"),
+  isAddedToCalendar: boolean("is_added_to_calendar").default(false),
+  calendarId: text("calendar_id"), // External calendar ID if synced
+  notes: text("notes"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertSavedEventSchema = createInsertSchema(savedEvents).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+// User shopping cart
+export const shoppingCartItems = pgTable("shopping_cart_items", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull(),
+  businessId: integer("business_id").notNull(),
+  menuItemId: integer("menu_item_id").notNull(),
+  quantity: integer("quantity").default(1).notNull(),
+  specialInstructions: text("special_instructions"),
+  modifiers: json("modifiers"), // JSON array of selected options
+  addedAt: timestamp("added_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertShoppingCartItemSchema = createInsertSchema(shoppingCartItems).omit({
+  id: true,
+  addedAt: true,
+  updatedAt: true,
+});
+
+// Business account schema for inBonairePro
+export const businessAccounts = pgTable("business_accounts", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().unique(),
+  businessId: integer("business_id").notNull().unique(),
+  bankName: text("bank_name"),
+  accountNumber: text("account_number"),
+  routingNumber: text("routing_number"),
+  acceptsOrders: boolean("accepts_orders").default(true),
+  deliveryAvailable: boolean("delivery_available").default(false),
+  deliveryRadius: decimal("delivery_radius", { precision: 5, scale: 2 }),
+  minOrderAmount: decimal("min_order_amount", { precision: 10, scale: 2 }),
+  subscriptionTier: text("subscription_tier").default('basic'), // 'basic' or 'premium'
+  subscriptionExpiresAt: timestamp("subscription_expires_at"),
+  paymentMethod: text("payment_method"), // bank or paypal
+  paypalEmail: text("paypal_email"),
+  lastSessionActivity: timestamp("last_session_activity"),
+  twoFactorEnabled: boolean("two_factor_enabled").default(false),
+  marketingBudget: decimal("marketing_budget", { precision: 10, scale: 2 }),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertBusinessAccountSchema = createInsertSchema(businessAccounts).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+// Order status enum
+export const orderStatusEnum = pgEnum('order_status', [
+  'PENDING',
+  'CONFIRMED',
+  'PREPARING',
+  'READY',
+  'COMPLETED',
+  'CANCELLED',
+  'REJECTED'
+]);
+
+// Payment status enum
+export const paymentStatusEnum = pgEnum('payment_status', [
+  'PENDING',
+  'COMPLETED',
+  'FAILED',
+  'REFUNDED'
+]);
+
+// Orders schema
+export const orders = pgTable("orders", {
+  id: serial("id").primaryKey(),
+  customerId: integer("customer_id").notNull(),
+  businessId: integer("business_id").notNull(),
+  orderItems: json("order_items").notNull(), // Array of items with name, quantity, price
+  specialInstructions: text("special_instructions"),
+  subtotal: decimal("subtotal", { precision: 10, scale: 2 }).notNull(),
+  tax: decimal("tax", { precision: 10, scale: 2 }).notNull(),
+  platformFee: decimal("platform_fee", { precision: 10, scale: 2 }).default('3.00'),
+  total: decimal("total", { precision: 10, scale: 2 }).notNull(),
+  status: orderStatusEnum("status").default('PENDING'),
+  paymentStatus: paymentStatusEnum("payment_status").default('PENDING'),
+  isDelivery: boolean("is_delivery").default(false),
+  deliveryAddress: text("delivery_address"),
+  requestedTime: timestamp("requested_time"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertOrderSchema = createInsertSchema(orders).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+// Payments schema
+export const payments = pgTable("payments", {
+  id: serial("id").primaryKey(),
+  orderId: integer("order_id").notNull().unique(),
+  amount: decimal("amount", { precision: 10, scale: 2 }).notNull(),
+  platformFee: decimal("platform_fee", { precision: 10, scale: 2 }).notNull().default('3.50'), // Default $3.50 fee per transaction
+  merchantAmount: decimal("merchant_amount", { precision: 10, scale: 2 }).notNull(),
+  paymentMethod: text("payment_method").notNull(),
+  transactionId: text("transaction_id"),
+  status: paymentStatusEnum("status").default('PENDING'),
+  payoutDate: timestamp("payout_date"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+  // Fields for admin financial tracking
+  isDisputed: boolean("is_disputed").default(false),
+  disputeReason: text("dispute_reason"),
+  disputeStatus: text("dispute_status"),
+  disputeResolvedAt: timestamp("dispute_resolved_at"),
+  taxDocumentGenerated: boolean("tax_document_generated").default(false),
+});
+
+export const insertPaymentSchema = createInsertSchema(payments).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+// Message type enum
+export const messageTypeEnum = pgEnum('message_type', [
+  'TEXT',
+  'IMAGE',
+  'FILE',
+  'SYSTEM',
+  'LOCATION'
+]);
+
+// Messages schema for user-to-user chat
+export const messages = pgTable("messages", {
+  id: serial("id").primaryKey(),
+  senderId: integer("sender_id").notNull(),
+  recipientId: integer("recipient_id").notNull(),
+  orderId: integer("order_id"),
+  content: text("content").notNull(),
+  messageType: messageTypeEnum("message_type").default('TEXT'),
+  fileUrl: text("file_url"),
+  fileSize: integer("file_size"),
+  fileType: text("file_type"),
+  isRead: boolean("is_read").default(false),
+  isDeleted: boolean("is_deleted").default(false),
+  isStarred: boolean("is_starred").default(false),
+  deliveryStatus: text("delivery_status").default('SENT'), // SENT, DELIVERED, FAILED
+  metadata: json("metadata"), // For additional data like location coordinates, typing indicators
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertMessageSchema = createInsertSchema(messages).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+// Conversations schema to track and organize chats
+export const conversations = pgTable("conversations", {
+  id: serial("id").primaryKey(),
+  user1Id: integer("user1_id").notNull(),
+  user2Id: integer("user2_id").notNull(),
+  lastMessageId: integer("last_message_id"),
+  lastMessageAt: timestamp("last_message_at").defaultNow(),
+  isPinned: boolean("is_pinned").default(false),
+  isArchived: boolean("is_archived").default(false),
+  isHidden: boolean("is_hidden").default(false),
+  user1UnreadCount: integer("user1_unread_count").default(0),
+  user2UnreadCount: integer("user2_unread_count").default(0),
+  encryption: json("encryption"), // For end-to-end encryption keys
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertConversationSchema = createInsertSchema(conversations).omit({
+  id: true,
+  lastMessageAt: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+// Business analytics
+export const businessAnalytics = pgTable("business_analytics", {
+  id: serial("id").primaryKey(),
+  businessId: integer("business_id").notNull(),
+  date: timestamp("date").notNull(),
+  totalOrders: integer("total_orders").default(0),
+  totalRevenue: decimal("total_revenue", { precision: 10, scale: 2 }).default('0'),
+  totalFees: decimal("total_fees", { precision: 10, scale: 2 }).default('0'),
+  customerCount: integer("customer_count").default(0),
+  avgOrderValue: decimal("avg_order_value", { precision: 10, scale: 2 }),
+  topSellingItems: json("top_selling_items"), // Array of top items
+  categoryPerformance: json("category_performance"), // Performance by category
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Platform analytics for superadmin dashboard
+export const platformAnalytics = pgTable("platform_analytics", {
+  id: serial("id").primaryKey(),
+  date: timestamp("date").notNull(),
+  totalBusinesses: integer("total_businesses").default(0),
+  activeBusinesses: integer("active_businesses").default(0),
+  totalCustomers: integer("total_customers").default(0),
+  activeCustomers: integer("active_customers").default(0),
+  newSignups: integer("new_signups").default(0),
+  totalOrders: integer("total_orders").default(0),
+  totalRevenue: decimal("total_revenue", { precision: 12, scale: 2 }).default('0'),
+  platformFees: decimal("platform_fees", { precision: 12, scale: 2 }).default('0'),
+  totalSessions: integer("total_sessions").default(0),
+  avgSessionDuration: integer("avg_session_duration").default(0), // in seconds
+  bestsellingCategories: json("bestselling_categories"), // Performance by category
+  topMerchants: json("top_merchants"), // Top performing merchants
+  trendingProducts: json("trending_products"), // Trending products across platform
+  marketingEffectiveness: json("marketing_effectiveness"), // Data on marketing campaigns
+  deviceStats: json("device_stats"), // Mobile vs desktop usage
+  regionPerformance: json("region_performance"), // Performance by geographic region
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertPlatformAnalyticsSchema = createInsertSchema(platformAnalytics).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertBusinessAnalyticsSchema = createInsertSchema(businessAnalytics).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+// Media type enum for image formats
+export const mediaTypeEnum = pgEnum('media_type', [
+  'JPEG',
+  'PNG',
+  'GIF',
+  'WEBP',
+  'PDF'
+]);
+
+// Media status enum for moderation workflow
+export const mediaStatusEnum = pgEnum('media_status', [
+  'PENDING',
+  'APPROVED',
+  'REJECTED'
+]);
+
+// Menu item dietary tags enum
+export const dietaryTagEnum = pgEnum('dietary_tag', [
+  'VEGAN',
+  'VEGETARIAN',
+  'GLUTEN_FREE',
+  'DAIRY_FREE',
+  'NUT_FREE',
+  'HALAL',
+  'KOSHER',
+  'SPICY',
+  'ORGANIC',
+  'LOCAL'
+]);
+
+// Permission types enum
+export const permissionTypeEnum = pgEnum('permission_type', [
+  'READ',
+  'WRITE',
+  'DELETE',
+  'MANAGE'
+]);
+
+// Resource types enum
+export const resourceTypeEnum = pgEnum('resource_type', [
+  'USER',
+  'BUSINESS',
+  'ORDER',
+  'PAYMENT',
+  'ANALYTICS',
+  'CONTENT',
+  'ADMIN',
+  'SYSTEM',
+  'MEDIA'
+]);
+
+// Permissions schema
+export const permissions = pgTable("permissions", {
+  id: serial("id").primaryKey(),
+  role: userRoleEnum("role").notNull(),
+  resourceType: resourceTypeEnum("resource_type").notNull(),
+  permissionType: permissionTypeEnum("permission_type").notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertPermissionSchema = createInsertSchema(permissions).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+// Admin biometric data schema
+export const adminBiometrics = pgTable("admin_biometrics", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().unique(),
+  fingerprintHash: text("fingerprint_hash"),
+  faceIdHash: text("face_id_hash"),
+  lastVerified: timestamp("last_verified"),
+  isEnabled: boolean("is_enabled").default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertAdminBiometricSchema = createInsertSchema(adminBiometrics).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+// System health metrics
+export const systemHealth = pgTable("system_health", {
+  id: serial("id").primaryKey(),
+  timestamp: timestamp("timestamp").defaultNow(),
+  cpuUsage: decimal("cpu_usage", { precision: 5, scale: 2 }),
+  memoryUsage: decimal("memory_usage", { precision: 5, scale: 2 }),
+  activeUsers: integer("active_users"),
+  responseTime: integer("response_time"), // in ms
+  errorRate: decimal("error_rate", { precision: 5, scale: 2 }),
+  dbConnections: integer("db_connections"),
+  apiRequests: integer("api_requests"),
+  status: text("status").default('healthy'), // healthy, warning, critical
+});
+
+export const insertSystemHealthSchema = createInsertSchema(systemHealth).omit({
+  id: true,
+  timestamp: true,
+});
+
+// Monthly financial summaries
+export const financialSummaries = pgTable("financial_summaries", {
+  id: serial("id").primaryKey(),
+  month: integer("month").notNull(),
+  year: integer("year").notNull(),
+  totalRevenue: decimal("total_revenue", { precision: 12, scale: 2 }).default('0'),
+  totalFees: decimal("total_fees", { precision: 12, scale: 2 }).default('0'),
+  totalMerchantPayouts: decimal("total_merchant_payouts", { precision: 12, scale: 2 }).default('0'),
+  pendingPayouts: decimal("pending_payouts", { precision: 12, scale: 2 }).default('0'),
+  orderCount: integer("order_count").default(0),
+  averageOrderValue: decimal("average_order_value", { precision: 10, scale: 2 }),
+  // Advanced financial metrics for Superadmin
+  subscriptionRevenue: decimal("subscription_revenue", { precision: 12, scale: 2 }).default('0'),
+  promotionRevenue: decimal("promotion_revenue", { precision: 12, scale: 2 }).default('0'),
+  perOrderFees: decimal("per_order_fees", { precision: 12, scale: 2 }).default('0'),
+  refundAmount: decimal("refund_amount", { precision: 12, scale: 2 }).default('0'),
+  taxesCollected: decimal("taxes_collected", { precision: 12, scale: 2 }).default('0'),
+  processingFees: decimal("processing_fees", { precision: 12, scale: 2 }).default('0'),
+  avgMerchantPayout: decimal("avg_merchant_payout", { precision: 10, scale: 2 }),
+  payoutCount: integer("payout_count").default(0),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Payment analytics for detailed payment tracking
+export const paymentAnalytics = pgTable("payment_analytics", {
+  id: serial("id").primaryKey(),
+  date: timestamp("date").notNull(),
+  totalTransactions: integer("total_transactions").default(0),
+  successfulTransactions: integer("successful_transactions").default(0),
+  failedTransactions: integer("failed_transactions").default(0),
+  totalAmount: decimal("total_amount", { precision: 12, scale: 2 }).default('0'),
+  averageTransactionValue: decimal("average_transaction_value", { precision: 10, scale: 2 }),
+  creditCardCount: integer("credit_card_count").default(0),
+  debitCardCount: integer("debit_card_count").default(0),
+  walletCount: integer("wallet_count").default(0),
+  otherMethodCount: integer("other_method_count").default(0),
+  mobilePaymentCount: integer("mobile_payment_count").default(0),
+  desktopPaymentCount: integer("desktop_payment_count").default(0),
+  subscriptionPayments: decimal("subscription_payments", { precision: 12, scale: 2 }).default('0'),
+  oneTimePayments: decimal("one_time_payments", { precision: 12, scale: 2 }).default('0'),
+  refundCount: integer("refund_count").default(0),
+  refundAmount: decimal("refund_amount", { precision: 12, scale: 2 }).default('0'),
+  disputeCount: integer("dispute_count").default(0),
+  disputeAmount: decimal("dispute_amount", { precision: 12, scale: 2 }).default('0'),
+  paymentMethodBreakdown: json("payment_method_breakdown"),
+  countryBreakdown: json("country_breakdown"),
+  conversionRate: decimal("conversion_rate", { precision: 5, scale: 2 }),
+  abandonedCartValue: decimal("abandoned_cart_value", { precision: 12, scale: 2 }).default('0'),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertPaymentAnalyticsSchema = createInsertSchema(paymentAnalytics).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertFinancialSummarySchema = createInsertSchema(financialSummaries).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+// Friend system schema
+export const friendships = pgTable("friendships", {
+  id: serial("id").primaryKey(),
+  requesterId: integer("requester_id").notNull(),
+  addresseeId: integer("addressee_id").notNull(),
+  status: friendshipStatusEnum("status").default('PENDING'),
+  requestedAt: timestamp("requested_at").defaultNow(),
+  acceptedAt: timestamp("accepted_at"),
+  blockedAt: timestamp("blocked_at"),
+  lastInteraction: timestamp("last_interaction"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+}, (table) => ({
+  uniqueFriendship: uniqueIndex("unique_friendship").on(table.requesterId, table.addresseeId),
+}));
+
+export const insertFriendshipSchema = createInsertSchema(friendships).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+// Friend gifts tracking
+export const friendGifts = pgTable("friend_gifts", {
+  id: serial("id").primaryKey(),
+  senderId: integer("sender_id").notNull(),
+  receiverId: integer("receiver_id").notNull(),
+  giftType: text("gift_type").notNull(), // e.g., 'voucher', 'discount', 'item'
+  giftValue: decimal("gift_value", { precision: 10, scale: 2 }),
+  giftDescription: text("gift_description"),
+  message: text("message"),
+  isRedeemed: boolean("is_redeemed").default(false),
+  redeemedAt: timestamp("redeemed_at"),
+  expiresAt: timestamp("expires_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertFriendGiftSchema = createInsertSchema(friendGifts).omit({
+  id: true,
+  createdAt: true,
+});
+
+// Business Media Gallery schema
+export const businessMedia = pgTable("business_media", {
+  id: serial("id").primaryKey(),
+  businessId: integer("business_id").notNull(),
+  fileName: text("file_name").notNull(),
+  originalPath: text("original_path").notNull(),
+  processedPath: text("processed_path").notNull(),
+  thumbnailPath: text("thumbnail_path"),
+  mediaType: mediaTypeEnum("media_type").notNull(),
+  width: integer("width").notNull(),
+  height: integer("height").notNull(),
+  sizeInBytes: integer("size_in_bytes").notNull(),
+  isAnimated: boolean("is_animated").default(false),
+  status: mediaStatusEnum("status").default('PENDING'),
+  displayOrder: integer("display_order").default(999),
+  title: text("title"),
+  description: text("description"),
+  scanStatus: text("scan_status"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+}, (table) => {
+  return {
+    // Ensure a business can't have more than 20 images
+    businessMediaCount: uniqueIndex("business_media_count_idx").on(table.businessId)
+  };
+});
+
+// Promotion type enum
+export const promotionTypeEnum = pgEnum('promotion_type', [
+  'DAILY_SPECIAL', // $5.50 for 1 day
+  'WEEKLY_SPECIAL', // $17.50 for 7 days
+  'PAID_PROMOTION' // $40.00 for 1 month
+]);
+
+// Business Featured Posts schema
+export const businessFeaturedPosts = pgTable("business_featured_posts", {
+  id: serial("id").primaryKey(),
+  businessId: integer("business_id").notNull(),
+  title: text("title").notNull(),
+  description: text("description"),
+  imageUrl: text("image_url").notNull(),
+  linkUrl: text("link_url"),
+  displayOrder: integer("display_order").default(1),
+  isActive: boolean("is_active").default(true),
+  expiryDate: timestamp("expiry_date"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertBusinessFeaturedPostSchema = createInsertSchema(businessFeaturedPosts).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+// Business Promotions schema
+export const businessPromotions = pgTable("business_promotions", {
+  id: serial("id").primaryKey(),
+  businessId: integer("business_id").notNull(),
+  title: text("title").notNull(),
+  description: text("description"),
+  imageUrl: text("image_url"),
+  type: promotionTypeEnum("type").notNull(),
+  startDate: timestamp("start_date").notNull(),
+  endDate: timestamp("end_date").notNull(),
+  amount: decimal("amount", { precision: 10, scale: 2 }).notNull(),
+  status: text("status").default("PENDING"), // PENDING, ACTIVE, COMPLETED, CANCELLED
+  targetLocation: text("target_location"), // e.g., "Shopping tab", "Events tab"
+  paymentId: integer("payment_id"), // Reference to stripe payment
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertBusinessPromotionSchema = createInsertSchema(businessPromotions).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertBusinessMediaSchema = createInsertSchema(businessMedia).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+  status: true,
+  scanStatus: true,
+});
+
+// Menu Category schema
+export const menuCategories = pgTable("menu_categories", {
+  id: serial("id").primaryKey(),
+  businessId: integer("business_id").notNull(),
+  name: text("name").notNull(),
+  description: text("description"),
+  displayOrder: integer("display_order").default(999),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertMenuCategorySchema = createInsertSchema(menuCategories).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+// Menu Item schema
+export const menuItems = pgTable("menu_items", {
+  id: serial("id").primaryKey(),
+  categoryId: integer("category_id").notNull(),
+  businessId: integer("business_id").notNull(),
+  name: text("name").notNull(),
+  description: text("description"),
+  price: decimal("price", { precision: 10, scale: 2 }).notNull(),
+  imageId: integer("image_id"), // Reference to business_media
+  isAvailable: boolean("is_available").default(true),
+  displayOrder: integer("display_order").default(999),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertMenuItemSchema = createInsertSchema(menuItems).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+// Menu Item Dietary Tags (M:N relationship)
+export const menuItemDietaryTags = pgTable("menu_item_dietary_tags", {
+  id: serial("id").primaryKey(),
+  menuItemId: integer("menu_item_id").notNull(),
+  tag: dietaryTagEnum("tag").notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertMenuItemDietaryTagSchema = createInsertSchema(menuItemDietaryTags).omit({
+  id: true,
+  createdAt: true,
+});
+
+// PDF Menus schema
+export const pdfMenus = pgTable("pdf_menus", {
+  id: serial("id").primaryKey(),
+  businessId: integer("business_id").notNull(),
+  fileName: text("file_name").notNull(),
+  filePath: text("file_path").notNull(),
+  thumbnailPath: text("thumbnail_path"),
+  pageCount: integer("page_count"),
+  sizeInBytes: integer("size_in_bytes").notNull(),
+  version: integer("version").default(1),
+  isActive: boolean("is_active").default(true),
+  title: text("title"),
+  scanStatus: text("scan_status"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertPdfMenuSchema = createInsertSchema(pdfMenus).omit({
+  id: true,
+  pageCount: true,
+  version: true,
+  scanStatus: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+// Media Analytics
+export const mediaAnalytics = pgTable("media_analytics", {
+  id: serial("id").primaryKey(),
+  mediaId: integer("media_id"),
+  pdfId: integer("pdf_id"),
+  viewCount: integer("view_count").default(0),
+  clickCount: integer("click_count").default(0),
+  downloadCount: integer("download_count").default(0),
+  shareCount: integer("share_count").default(0),
+  lastViewed: timestamp("last_viewed"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertMediaAnalyticsSchema = createInsertSchema(mediaAnalytics).omit({
+  id: true,
+  viewCount: true,
+  clickCount: true,
+  downloadCount: true,
+  shareCount: true,
+  lastViewed: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+// User sessions for tracking and managing login sessions
+export const userSessions = pgTable("user_sessions", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull(),
+  token: text("token").notNull().unique(),
+  ipAddress: text("ip_address"),
+  userAgent: text("user_agent"),
+  deviceInfo: json("device_info"),
+  expiresAt: timestamp("expires_at").notNull(),
+  lastActive: timestamp("last_active").defaultNow(),
+  isRevoked: boolean("is_revoked").default(false),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertUserSessionSchema = createInsertSchema(userSessions).omit({
+  id: true,
+  createdAt: true,
+});
+
+// Security audit logs for compliance and monitoring
+export const securityAuditLogs = pgTable("security_audit_logs", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id"),
+  action: text("action").notNull(), // LOGIN, LOGOUT, PROFILE_UPDATE, PASSWORD_CHANGE, etc.
+  ipAddress: text("ip_address"),
+  userAgent: text("user_agent"),
+  details: json("details"),
+  timestamp: timestamp("timestamp").defaultNow(),
+});
+
+export const insertSecurityAuditLogSchema = createInsertSchema(securityAuditLogs).omit({
+  id: true,
+  timestamp: true,
+});
+
+// User files for storing uploaded content
+export const userFiles = pgTable("user_files", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull(),
+  filename: text("filename").notNull(),
+  originalName: text("original_name").notNull(),
+  mimeType: text("mime_type").notNull(),
+  size: integer("size").notNull(), // in bytes
+  path: text("path").notNull(),
+  isPublic: boolean("is_public").default(false),
+  metadata: json("metadata"),
+  uploadedAt: timestamp("uploaded_at").defaultNow(),
+});
+
+export const insertUserFileSchema = createInsertSchema(userFiles).omit({
+  id: true,
+  uploadedAt: true,
+});
+
+// Account deletion requests
+export const accountDeletionRequests = pgTable("account_deletion_requests", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().unique(),
+  reason: text("reason"),
+  status: text("status").default("PENDING"), // PENDING, PROCESSING, COMPLETED, CANCELLED
+  requestedAt: timestamp("requested_at").defaultNow(),
+  scheduledForDeletion: timestamp("scheduled_for_deletion"),
+  completedAt: timestamp("completed_at"),
+});
+
+export const insertAccountDeletionRequestSchema = createInsertSchema(accountDeletionRequests).omit({
+  id: true,
+  requestedAt: true,
+  completedAt: true,
+});
+
+// Type exports
+export type User = typeof users.$inferSelect;
+export type InsertUser = z.infer<typeof insertUserSchema>;
+
+export type Business = typeof businesses.$inferSelect;
+export type InsertBusiness = z.infer<typeof insertBusinessSchema>;
+
+export type BusinessCategory = typeof businessCategories.$inferSelect;
+export type InsertBusinessCategory = z.infer<typeof insertBusinessCategorySchema>;
+
+export type BusinessHours = typeof businessHours.$inferSelect;
+export type InsertBusinessHours = z.infer<typeof insertBusinessHoursSchema>;
+
+export type Deal = typeof deals.$inferSelect;
+export type InsertDeal = z.infer<typeof insertDealSchema>;
+
+export type Event = typeof events.$inferSelect;
+export type InsertEvent = z.infer<typeof insertEventSchema>;
+
+export type Review = typeof reviews.$inferSelect;
+export type InsertReview = z.infer<typeof insertReviewSchema>;
+
+export type Favorite = typeof favorites.$inferSelect;
+export type InsertFavorite = z.infer<typeof insertFavoriteSchema>;
+
+export type NotificationSubscription = typeof notificationSubscriptions.$inferSelect;
+export type InsertNotificationSubscription = z.infer<typeof insertNotificationSubscriptionSchema>;
+
+export type NotificationPreference = typeof notificationPreferences.$inferSelect;
+export type InsertNotificationPreference = z.infer<typeof insertNotificationPreferencesSchema>;
+
+export type BusinessAccount = typeof businessAccounts.$inferSelect;
+export type InsertBusinessAccount = z.infer<typeof insertBusinessAccountSchema>;
+
+export type Order = typeof orders.$inferSelect;
+export type InsertOrder = z.infer<typeof insertOrderSchema>;
+
+export type Payment = typeof payments.$inferSelect;
+export type InsertPayment = z.infer<typeof insertPaymentSchema>;
+
+export type Message = typeof messages.$inferSelect;
+export type InsertMessage = z.infer<typeof insertMessageSchema>;
+
+export type BusinessAnalytic = typeof businessAnalytics.$inferSelect;
+export type InsertBusinessAnalytic = z.infer<typeof insertBusinessAnalyticsSchema>;
+
+export type Permission = typeof permissions.$inferSelect;
+export type InsertPermission = z.infer<typeof insertPermissionSchema>;
+
+export type AdminBiometric = typeof adminBiometrics.$inferSelect;
+export type InsertAdminBiometric = z.infer<typeof insertAdminBiometricSchema>;
+
+export type SystemHealth = typeof systemHealth.$inferSelect;
+export type InsertSystemHealth = z.infer<typeof insertSystemHealthSchema>;
+
+export type FinancialSummary = typeof financialSummaries.$inferSelect;
+export type InsertFinancialSummary = z.infer<typeof insertFinancialSummarySchema>;
+
+export type BusinessMedia = typeof businessMedia.$inferSelect;
+export type InsertBusinessMedia = z.infer<typeof insertBusinessMediaSchema>;
+
+export type MenuCategory = typeof menuCategories.$inferSelect;
+export type InsertMenuCategory = z.infer<typeof insertMenuCategorySchema>;
+
+export type MenuItem = typeof menuItems.$inferSelect;
+export type InsertMenuItem = z.infer<typeof insertMenuItemSchema>;
+
+export type MenuItemDietaryTag = typeof menuItemDietaryTags.$inferSelect;
+export type InsertMenuItemDietaryTag = z.infer<typeof insertMenuItemDietaryTagSchema>;
+
+export type PdfMenu = typeof pdfMenus.$inferSelect;
+export type InsertPdfMenu = z.infer<typeof insertPdfMenuSchema>;
+
+export type MediaAnalytic = typeof mediaAnalytics.$inferSelect;
+export type InsertMediaAnalytic = z.infer<typeof insertMediaAnalyticsSchema>;
+
+export type BusinessFeaturedPost = typeof businessFeaturedPosts.$inferSelect;
+export type InsertBusinessFeaturedPost = z.infer<typeof insertBusinessFeaturedPostSchema>;
+
+export type BusinessPromotion = typeof businessPromotions.$inferSelect;
+export type InsertBusinessPromotion = z.infer<typeof insertBusinessPromotionSchema>;
+
+// New types for user profile and messaging system
+export type Conversation = typeof conversations.$inferSelect;
+export type InsertConversation = z.infer<typeof insertConversationSchema>;
+
+export type PaymentMethod = typeof paymentMethods.$inferSelect;
+export type InsertPaymentMethod = z.infer<typeof insertPaymentMethodSchema>;
+
+export type Address = typeof addresses.$inferSelect;
+export type InsertAddress = z.infer<typeof insertAddressSchema>;
+
+export type SavedEvent = typeof savedEvents.$inferSelect;
+export type InsertSavedEvent = z.infer<typeof insertSavedEventSchema>;
+
+export type ShoppingCartItem = typeof shoppingCartItems.$inferSelect;
+export type InsertShoppingCartItem = z.infer<typeof insertShoppingCartItemSchema>;
+
+export type UserSession = typeof userSessions.$inferSelect;
+export type InsertUserSession = z.infer<typeof insertUserSessionSchema>;
+
+export type SecurityAuditLog = typeof securityAuditLogs.$inferSelect;
+export type InsertSecurityAuditLog = z.infer<typeof insertSecurityAuditLogSchema>;
+
+export type UserFile = typeof userFiles.$inferSelect;
+export type InsertUserFile = z.infer<typeof insertUserFileSchema>;
+
+export type AccountDeletionRequest = typeof accountDeletionRequests.$inferSelect;
+export type InsertAccountDeletionRequest = z.infer<typeof insertAccountDeletionRequestSchema>;
+
+export type PlatformAnalytic = typeof platformAnalytics.$inferSelect;
+export type InsertPlatformAnalytic = z.infer<typeof insertPlatformAnalyticsSchema>;
+
+export type PaymentAnalytic = typeof paymentAnalytics.$inferSelect;
+export type InsertPaymentAnalytic = z.infer<typeof insertPaymentAnalyticsSchema>;
+
+// Inventory category enum
+export const inventoryCategoryEnum = pgEnum('inventory_category', [
+  'COFFEE',
+  'BEVERAGES',
+  'FOOD',
+  'MERCHANDISE',
+  'CLEANING',
+  'OFFICE',
+  'INGREDIENTS',
+  'EQUIPMENT',
+  'PACKAGING',
+  'OTHER'
+]);
+
+// Inventory items schema
+export const inventoryItems = pgTable("inventory_items", {
+  id: serial("id").primaryKey(),
+  businessId: integer("business_id").notNull(),
+  name: text("name").notNull(),
+  category: inventoryCategoryEnum("category").default('OTHER'),
+  currentStock: integer("current_stock").default(0),
+  minStockThreshold: integer("min_stock_threshold").default(5),
+  supplier: text("supplier"),
+  sku: text("sku"),
+  barcode: text("barcode"),
+  imageUrl: text("image_url"),
+  lastRestockDate: timestamp("last_restock_date"),
+  price: decimal("price", { precision: 10, scale: 2 }),
+  notes: text("notes"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertInventoryItemSchema = createInsertSchema(inventoryItems).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+// Inventory transactions for tracking stock changes
+export const inventoryTransactions = pgTable("inventory_transactions", {
+  id: serial("id").primaryKey(),
+  itemId: integer("item_id").notNull(),
+  businessId: integer("business_id").notNull(),
+  quantity: integer("quantity").notNull(), // Positive for restock, negative for consumption
+  transactionType: text("transaction_type").notNull(), // RESTOCK, CONSUMPTION, ADJUSTMENT, WASTE
+  transactionDate: timestamp("transaction_date").defaultNow(),
+  performedBy: integer("performed_by"), // User ID who performed the action
+  notes: text("notes"),
+  reference: text("reference"), // Purchase order, invoice number, etc.
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertInventoryTransactionSchema = createInsertSchema(inventoryTransactions).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InventoryItem = typeof inventoryItems.$inferSelect;
+export type InsertInventoryItem = z.infer<typeof insertInventoryItemSchema>;
+
+export type InventoryTransaction = typeof inventoryTransactions.$inferSelect;
+export type InsertInventoryTransaction = z.infer<typeof insertInventoryTransactionSchema>;
