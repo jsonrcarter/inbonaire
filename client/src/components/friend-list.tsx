@@ -21,6 +21,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { useFriends, Friend } from '@/hooks/use-friends';
+import { FriendFavoritesDialog } from '@/components/friend-favorites-dialog';
 import { 
   Users, 
   Search, 
@@ -30,7 +31,8 @@ import {
   Calendar,
   UserX,
   Circle,
-  Loader2
+  Loader2,
+  Heart
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -50,6 +52,8 @@ export function FriendList({ compact = false }: FriendListProps) {
   const [searchQuery, setSearchQuery] = React.useState('');
   const [selectedFriend, setSelectedFriend] = React.useState<Friend | null>(null);
   const [showRemoveDialog, setShowRemoveDialog] = React.useState(false);
+  const [showFavoritesDialog, setShowFavoritesDialog] = React.useState(false);
+  const [favoritesDialogFriend, setFavoritesDialogFriend] = React.useState<Friend | null>(null);
 
   // Filter friends based on search query
   const filteredFriends = React.useMemo(() => {
@@ -70,6 +74,11 @@ export function FriendList({ compact = false }: FriendListProps) {
   const handleSendGift = (friend: Friend) => {
     // Navigate to gift sending interface
     window.location.href = `/gifts/send?friend=${friend.id}`;
+  };
+
+  const handleViewFavorites = (friend: Friend) => {
+    setFavoritesDialogFriend(friend);
+    setShowFavoritesDialog(true);
   };
 
   const handleInviteToEvent = (friend: Friend) => {
@@ -184,6 +193,10 @@ export function FriendList({ compact = false }: FriendListProps) {
                       <DropdownMenuItem onClick={() => handleChatWithFriend(friend)}>
                         <MessageCircle className="h-4 w-4 mr-2" />
                         Chat
+                      </DropdownMenuItem>
+                      <DropdownMenuItem onClick={() => handleViewFavorites(friend)}>
+                        <Heart className="h-4 w-4 mr-2" />
+                        Favorites
                       </DropdownMenuItem>
                       <DropdownMenuItem onClick={() => handleSendGift(friend)}>
                         <Gift className="h-4 w-4 mr-2" />

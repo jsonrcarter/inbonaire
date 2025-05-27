@@ -26,6 +26,9 @@ export const users = pgTable("users", {
   failedLoginAttempts: integer("failed_login_attempts").default(0),
   lockedUntil: timestamp("locked_until"),
   preferredLanguage: text("preferred_language").default('en'),
+  // Privacy settings for friend interactions
+  shareFavorites: boolean("share_favorites").default(true),
+  allowGiftsFromFriends: boolean("allow_gifts_from_friends").default(true),
   // Stripe integration fields
   stripeCustomerId: text("stripe_customer_id"),
   stripeSubscriptionId: text("stripe_subscription_id"),

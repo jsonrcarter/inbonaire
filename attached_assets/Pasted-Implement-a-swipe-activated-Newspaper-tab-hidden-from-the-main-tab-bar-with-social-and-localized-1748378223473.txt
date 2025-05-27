@@ -1,0 +1,94 @@
+Implement a swipe-activated 'Newspaper' tab (hidden from the main tab bar) with social and localized business updates, inspired by X.com. Key features:
+
+1. Navigation & Access
+Swipe Gesture:
+
+Left-to-right swipe on the Home Page opens the Newspaper tab.
+
+Right-to-left swipe returns to Home.
+
+UI: No visible tab bar icon – accessible only via swipe.
+
+2. Newspaper Tab Content
+A. User-Generated Posts
+
+Share: Videos (Reels-style), photos, text, links, and shared favorites (with item previews).
+
+Reviews:
+
+Auto-display user reviews with:
+
+Business name, star rating (⭐), snippet of review text.
+
+Link to the full review and business page.
+
+B. Dynamic Updates
+
+Friends’ Activity:
+
+Posts, reviews, and shared favorites from friends.
+
+Birthdays: Auto-generate celebratory posts with:
+
+Friend’s profile photo, name, "Happy Birthday!" text.
+
+Buttons: Send Gift (links to gifting system) and Start Chat.
+
+Business Updates:
+
+Notify users when favorited businesses update menus, add photos, or post promotions.
+
+C. Local Suggestions
+
+"New Near You" Section:
+
+Algorithmically recommend new/local businesses (restaurants, shops, events).
+
+Include distance, category tags, and "Follow" buttons.
+
+3. UI/UX Design
+Feed Layout:
+
+Infinite scroll with cards (text, media, links).
+
+X.com Inspiration: Clean, minimal design with dark/light mode support.
+
+Sections:
+
+Toggle filters (e.g., Friends, Businesses, Suggestions).
+
+Pin birthday posts to the top for 24 hours.
+
+4. Technical Requirements
+Gestures: Smooth, lag-free swiping (test on low-end devices).
+
+Privacy:
+
+Let users toggle visibility of reviews/activity in settings.
+
+Hide birthday posts if friend’s privacy settings restrict it.
+
+Performance:
+
+Lazy-load media (images/videos).
+
+Cache frequent updates (e.g., friend birthdays).
+
+5. Testing
+Validate:
+
+Swipe sensitivity across screen sizes.
+
+Birthday post accuracy (sync with profile birthdates).
+
+Business update notifications (real-time triggers).
+
+Local suggestions based on GPS/manual location.
+
+Deliverables:
+
+Engaging, swipe-driven social feed with hyper-local relevance.
+
+Seamless integration with existing features (gifting, reviews, chat).
+
+GDPR-compliant data handling for public/private content.
