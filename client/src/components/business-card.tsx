@@ -175,10 +175,7 @@ export function BusinessCard({ business, className, onFavoriteToggle }: Business
           ))}
         </div>
         
-        {/* One-tap Contact and Directions */}
-        <div className="mt-2">
-          <BusinessContact business={business} />
-        </div>
+
         
         <div className="flex space-x-2 mt-2 pt-2 border-t border-gray-100 dark:border-gray-800">
           <Button
