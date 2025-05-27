@@ -48,6 +48,7 @@ const BusinessSubscriptionPage = React.lazy(() => import("@/pages/business-subsc
 const SubscriptionSuccessPage = React.lazy(() => import("@/pages/subscription-success-page"));
 const DemoLoginPage = React.lazy(() => import("@/pages/demo-login-page"));
 const OrderingDemo = React.lazy(() => import("@/pages/ordering-demo"));
+const ChallengeBoardPage = React.lazy(() => import("@/pages/challenge-board-page"));
 
 // Fast loading spinner
 const FastLoader = () => (
@@ -85,6 +86,7 @@ const Router: React.FC = () => {
       <Route path="/newspaper" component={NewspaperPage} />
       <Route path="/newspaper-demo" component={NewspaperDemo} />
       <Route path="/ordering-demo" component={() => <LazyRoute Component={OrderingDemo} />} />
+      <Route path="/challenges" component={() => <LazyRoute Component={ChallengeBoardPage} />} />
 
       {/* Payment and Checkout routes */}
       <ProtectedRoute path="/checkout" component={CheckoutPage} />

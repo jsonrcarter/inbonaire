@@ -1447,6 +1447,237 @@ app.post("/api/account/delete", async (req, res) => {
       res.json(report);
     } catch (error) {
 
+  // Community Challenge Board API Endpoints
+  app.get("/api/challenges", async (req, res) => {
+    try {
+      const { status, type } = req.query;
+      
+      // For now, return sample challenge data since we need to implement the storage methods
+      const sampleChallenges = [
+        {
+          id: 1,
+          businessId: 1,
+          title: "📸 Show Us Your Ocean View",
+          description: "Take a photo at our restaurant with the ocean in the background and share it on social media with #OceanViewBonaire",
+          type: "PHOTO_CONTEST",
+          status: "ACTIVE",
+          imageUrl: "https://images.unsplash.com/photo-1559827260-dc66d52bef19",
+          startDate: new Date(),
+          endDate: addDays(new Date(), 7),
+          maxParticipants: 50,
+          currentParticipants: 12,
+          prizeDescription: "Free dinner for two at Ocean View Restaurant",
+          prizeValue: "75.00",
+          rules: "1. Take a photo at our restaurant, 2. Share on Instagram or Facebook, 3. Tag us and use #OceanViewBonaire",
+          businessName: "Ocean View Restaurant",
+          participationCount: 12,
+          viewCount: 145
+        },
+        {
+          id: 2,
+          businessId: 2,
+          title: "🏃‍♂️ Check-in Challenge",
+          description: "Visit 3 different local businesses this week and check-in through the app to win amazing prizes!",
+          type: "CHECK_IN",
+          status: "ACTIVE",
+          imageUrl: "https://images.unsplash.com/photo-1556742049-0cfed4f6a45d",
+          startDate: subDays(new Date(), 2),
+          endDate: addDays(new Date(), 5),
+          maxParticipants: 100,
+          currentParticipants: 28,
+          prizeDescription: "Local business gift basket worth $100",
+          prizeValue: "100.00",
+          rules: "Check-in at 3 different businesses within 7 days",
+          businessName: "Bonaire Community Board",
+          participationCount: 28,
+          viewCount: 89
+        },
+        {
+          id: 3,
+          businessId: 3,
+          title: "🌱 Sustainable Shopping Goal",
+          description: "Purchase 5 eco-friendly products from our store and help protect Bonaire's environment!",
+          type: "PURCHASE_GOAL",
+          status: "ACTIVE",
+          imageUrl: "https://images.unsplash.com/photo-1542601906990-b4d3fb778b09",
+          startDate: subDays(new Date(), 1),
+          endDate: addDays(new Date(), 14),
+          maxParticipants: 30,
+          currentParticipants: 8,
+          prizeDescription: "20% discount on next purchase + eco-friendly gift set",
+          prizeValue: "50.00",
+          rules: "Purchase any 5 eco-friendly products marked with our green label",
+          businessName: "Green Island Store",
+          participationCount: 8,
+          viewCount: 62
+        },
+        {
+          id: 4,
+          businessId: 1,
+          title: "⭐ Review & Win",
+          description: "Leave an honest review about your dining experience and enter to win a free meal!",
+          type: "REVIEW_CHALLENGE",
+          status: "ACTIVE",
+          imageUrl: "https://images.unsplash.com/photo-1414235077428-338989a2e8c0",
+          startDate: subDays(new Date(), 3),
+          endDate: addDays(new Date(), 4),
+          maxParticipants: null,
+          currentParticipants: 15,
+          prizeDescription: "Free 3-course meal for the best review",
+          prizeValue: "65.00",
+          rules: "Write a detailed review about your experience including food, service, and atmosphere",
+          businessName: "Ocean View Restaurant",
+          participationCount: 15,
+          viewCount: 203
+        },
+        {
+          id: 5,
+          businessId: 4,
+          title: "🎯 Bonaire Trivia Challenge",
+          description: "Test your knowledge about Bonaire's history, culture, and marine life in our weekly trivia!",
+          type: "TRIVIA",
+          status: "ACTIVE",
+          imageUrl: "https://images.unsplash.com/photo-1606092195730-5d7b9af1efc5",
+          startDate: new Date(),
+          endDate: addDays(new Date(), 3),
+          maxParticipants: 25,
+          currentParticipants: 19,
+          prizeDescription: "Guided snorkeling tour for 2 people",
+          prizeValue: "120.00",
+          rules: "Answer 10 questions about Bonaire correctly. Highest score wins!",
+          businessName: "Bonaire Adventure Tours",
+          participationCount: 19,
+          viewCount: 156
+        },
+        {
+          id: 6,
+          businessId: 5,
+          title: "🔍 Scavenger Hunt",
+          description: "Find hidden QR codes around Kralendijk and solve clues to win exciting prizes!",
+          type: "SCAVENGER_HUNT",
+          status: "COMPLETED",
+          imageUrl: "https://images.unsplash.com/photo-1578662996442-48f60103fc96",
+          startDate: subDays(new Date(), 10),
+          endDate: subDays(new Date(), 3),
+          maxParticipants: 40,
+          currentParticipants: 35,
+          prizeDescription: "Local shopping spree worth $200",
+          prizeValue: "200.00",
+          rules: "Find all 8 QR codes hidden around town and solve the final puzzle",
+          businessName: "Kralendijk Tourism Board",
+          participationCount: 35,
+          viewCount: 278
+        }
+      ];
+
+      let filteredChallenges = sampleChallenges;
+
+      // Apply filters
+      if (status && status !== 'all') {
+        if (status === 'active') {
+          filteredChallenges = filteredChallenges.filter(c => 
+            c.status === 'ACTIVE' && new Date(c.endDate) > new Date()
+          );
+        } else {
+          filteredChallenges = filteredChallenges.filter(c => c.status === status.toUpperCase());
+        }
+      }
+
+      if (type && type !== 'all') {
+        filteredChallenges = filteredChallenges.filter(c => c.type === type.toUpperCase());
+      }
+
+      // Add user participation status if authenticated
+      if (req.isAuthenticated()) {
+        filteredChallenges = filteredChallenges.map(challenge => ({
+          ...challenge,
+          userParticipation: challenge.participationCount > 0 && Math.random() > 0.7 ? {
+            id: Math.floor(Math.random() * 1000),
+            challengeId: challenge.id,
+            userId: req.user.id,
+            status: 'ACTIVE',
+            createdAt: subDays(new Date(), Math.floor(Math.random() * 5))
+          } : null
+        }));
+      }
+
+      res.json(filteredChallenges);
+    } catch (error) {
+      console.error("Error fetching challenges:", error);
+      res.status(500).json({ message: "Failed to fetch challenges" });
+    }
+  });
+
+  app.post("/api/challenges/participate", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "You must be logged in to participate in challenges" });
+    }
+
+    try {
+      const { challengeId } = req.body;
+
+      if (!challengeId) {
+        return res.status(400).json({ message: "Challenge ID is required" });
+      }
+
+      // For now, return success response
+      // In a real implementation, this would create a participation record
+      const participation = {
+        id: Math.floor(Math.random() * 1000),
+        challengeId,
+        userId: req.user.id,
+        status: 'ACTIVE',
+        progressData: {},
+        submissionData: {},
+        score: 0,
+        createdAt: new Date(),
+        updatedAt: new Date()
+      };
+
+      res.status(201).json(participation);
+    } catch (error) {
+      console.error("Error joining challenge:", error);
+      res.status(500).json({ message: "Failed to join challenge" });
+    }
+  });
+
+  app.get("/api/challenges/:id", async (req, res) => {
+    try {
+      const challengeId = parseInt(req.params.id);
+      
+      // Return sample challenge details
+      const sampleChallenge = {
+        id: challengeId,
+        businessId: 1,
+        title: "📸 Show Us Your Ocean View",
+        description: "Take a photo at our restaurant with the ocean in the background and share it on social media with #OceanViewBonaire",
+        type: "PHOTO_CONTEST",
+        status: "ACTIVE",
+        imageUrl: "https://images.unsplash.com/photo-1559827260-dc66d52bef19",
+        startDate: new Date(),
+        endDate: addDays(new Date(), 7),
+        maxParticipants: 50,
+        currentParticipants: 12,
+        prizeDescription: "Free dinner for two at Ocean View Restaurant",
+        prizeValue: "75.00",
+        rules: "1. Take a photo at our restaurant with the ocean in the background\n2. Share on Instagram or Facebook\n3. Tag us @oceanviewbonaire and use #OceanViewBonaire\n4. Make sure your post is public",
+        businessName: "Ocean View Restaurant",
+        participationCount: 12,
+        viewCount: 145,
+        requirements: {
+          minPhotos: 1,
+          requiresHashtag: "#OceanViewBonaire",
+          requiresTag: "@oceanviewbonaire"
+        }
+      };
+
+      res.json(sampleChallenge);
+    } catch (error) {
+      console.error("Error fetching challenge details:", error);
+      res.status(500).json({ message: "Failed to fetch challenge details" });
+    }
+  });
+
 // Profile picture upload endpoint
 app.post("/api/user/profile-picture", async (req, res) => {
   if (!req.isAuthenticated()) {
