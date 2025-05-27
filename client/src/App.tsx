@@ -6,6 +6,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { AuthProvider } from "@/hooks/use-auth";
 import { LanguageProvider } from "@/hooks/use-language";
 import { ThemeProvider } from "@/hooks/use-theme";
+import { LocationProvider } from "@/hooks/use-location";
 import { TranslationDebugger } from "@/components/translation-debugger";
 import { FirebaseAuthProvider } from "@/hooks/use-firebase-auth";
 import { ProtectedRoute } from "@/lib/protected-route";
@@ -92,11 +93,13 @@ const AppProviders: React.FC<{ children: React.ReactNode }> = ({ children }) => 
     <QueryClientProvider client={queryClient}>
       <ThemeProvider>
         <LanguageProvider>
-          <AuthProvider>
-            <FirebaseAuthProvider>
-              {children}
-            </FirebaseAuthProvider>
-          </AuthProvider>
+          <LocationProvider>
+            <AuthProvider>
+              <FirebaseAuthProvider>
+                {children}
+              </FirebaseAuthProvider>
+            </AuthProvider>
+          </LocationProvider>
         </LanguageProvider>
       </ThemeProvider>
     </QueryClientProvider>

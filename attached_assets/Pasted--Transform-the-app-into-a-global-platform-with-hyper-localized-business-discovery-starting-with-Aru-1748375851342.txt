@@ -1,0 +1,75 @@
+"Transform the app into a global platform with hyper-localized business discovery, starting with Aruba, Bonaire, Curaçao, and expanding worldwide. Implement:
+
+1. Location-Centric Features
+Automatic & Manual Location Detection:
+
+GPS Tracking: Auto-detect user location (opt-in with GDPR-compliant permissions).
+
+Manual Selection: Dropdown/search field for users to choose country/region (prioritize ABC islands first).
+
+Location Sync:
+
+Selected location updates globally (all tabs, search results, recommendations).
+
+Businesses’ visibility tied to their registered location (e.g., Bonaire restaurants only appear for users in Bonaire).
+
+2. UI/UX Updates
+Top Bar:
+
+Display flag + location name (e.g., 🇧🇶 Bonaire) reflecting current selection.
+
+Clicking the flag opens location settings (GPS toggle/manual picker).
+
+Profile Page:
+
+Add Location Preferences section to set/change location.
+
+Show history of recent locations (max 5).
+
+3. Local Business Discovery
+Dynamic Suggestions:
+
+Show businesses, events, and services within 50km of the user’s location.
+
+Sort results by proximity, ratings, or popularity.
+
+Business Accounts:
+
+Require location verification (address, geotag) during registration.
+
+Add "Service Area" radius settings (e.g., "Delivers within 10km").
+
+4. Technical Requirements
+Geolocation API:
+
+Integrate Google Maps/OpenStreetMap for precise coordinates.
+
+Cache locations to reduce API calls.
+
+Security:
+
+Encrypt location data in transit/rest.
+
+Anonymize tracking data for non-logged-in users.
+
+Performance:
+
+Lazy-load businesses outside the immediate area.
+
+Optimize for low connectivity (offline mode for saved locations).
+
+5. Edge Cases & Testing
+Travelers: Allow temporary location switches (e.g., "Show me Curaçao while I’m in Aruba").
+
+Fallbacks:
+
+Default to country-level results if GPS is blocked.
+
+Flag mismatches (e.g., user in Aruba viewing Bonaire businesses).
+
+Localization:
+
+Translate location names (e.g., “Kralendijk” → “Kralendijk” in all languages).
+
+Adjust measurement units (km/miles) based on regional settings.
+

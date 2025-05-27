@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { LanguageSelector } from "@/components/language-selector";
 import { WebSocketStatus } from "@/components/websocket-status";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { LocationSelector } from "@/components/location-selector";
 import {
   NavigationMenu,
   NavigationMenuContent,
