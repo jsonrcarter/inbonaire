@@ -449,7 +449,7 @@ export const payments = pgTable("payments", {
   merchantAmount: decimal("merchant_amount", { precision: 10, scale: 2 }).notNull(),
   paymentMethod: text("payment_method").notNull(),
   transactionId: text("transaction_id"),
-  status: paymentStatusEnum("status").default('PENDING'),
+  status: newPaymentStatusEnum("status").default('PENDING'),
   payoutDate: timestamp("payout_date"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
@@ -465,6 +465,9 @@ export const insertPaymentSchema = createInsertSchema(payments).omit({
   id: true,
   createdAt: true,
   updatedAt: true,
+  payoutDate: true,
+  feeCalculatedAt: true,
+  taxDocumentGenerated: true,
 });
 
 // Message type enum
