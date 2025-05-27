@@ -188,6 +188,21 @@ export default function FoodPage() {
       <SwipeContainer>
         <div className="pb-20">
           <AppHeader onSearch={setSearchQuery} />
+          
+          {/* Debug Status Indicator */}
+          <div className="bg-blue-50 border border-blue-200 rounded-lg p-3 mb-4">
+            <div className="flex items-center gap-2 text-sm">
+              <div className={`w-2 h-2 rounded-full ${restaurantsLoading ? 'bg-yellow-500' : 'bg-green-500'}`}></div>
+              <span className="font-medium">
+                Food Tab Status: {restaurantsLoading ? 'Loading...' : `${restaurants.length} restaurants loaded`}
+              </span>
+              {filteredRestaurants.length !== restaurants.length && (
+                <span className="text-blue-600">
+                  • {filteredRestaurants.length} shown after filters
+                </span>
+              )}
+            </div>
+          </div>
         
         <main className="container mx-auto px-4 pb-20">
           {/* Breadcrumbs */}
@@ -279,8 +294,25 @@ export default function FoodPage() {
                 ))}
               </div>
             ) : (
-              <div className="py-8 text-center text-muted-foreground">
-                No restaurants found for your search
+              <div className="py-8 text-center">
+                <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-6 max-w-sm mx-auto">
+                  <h3 className="font-medium text-yellow-800 mb-2">No restaurants found</h3>
+                  <p className="text-sm text-yellow-700 mb-3">
+                    Try adjusting your filters or search terms
+                  </p>
+                  <button 
+                    onClick={() => {
+                      setSelectedCategory("ALL");
+                      setSearchQuery("");
+                      setVeganFilterActive(false);
+                      setGlutenFreeFilterActive(false);
+                      setHealthyChoiceFilterActive(false);
+                    }}
+                    className="bg-yellow-100 hover:bg-yellow-200 text-yellow-800 px-3 py-1 rounded text-sm"
+                  >
+                    Clear All Filters
+                  </button>
+                </div>
               </div>
             )}
           </section>

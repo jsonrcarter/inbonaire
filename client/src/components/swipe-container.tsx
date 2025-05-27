@@ -38,8 +38,8 @@ export function SwipeContainer({ children, className }: SwipeContainerProps) {
   const { bindSwipeListeners } = useSwipeNavigation({
     onSwipeLeft: handleSwipeLeft,
     onSwipeRight: handleSwipeRight,
-    threshold: 100,
-    preventScroll: true
+    threshold: 50, // Lower threshold for easier swiping
+    preventScroll: false // Allow normal scrolling
   });
 
   React.useEffect(() => {
