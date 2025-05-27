@@ -335,6 +335,10 @@ export function FriendList({ compact = false }: FriendListProps) {
                           <MessageCircle className="h-4 w-4 mr-2" />
                           Chat
                         </DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => handleViewFavorites(friend)}>
+                          <Heart className="h-4 w-4 mr-2" />
+                          Favorites
+                        </DropdownMenuItem>
                         <DropdownMenuItem onClick={() => handleSendGift(friend)}>
                           <Gift className="h-4 w-4 mr-2" />
                           Send Gift
@@ -381,6 +385,20 @@ export function FriendList({ compact = false }: FriendListProps) {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Friend Favorites Dialog */}
+      {favoritesDialogFriend && (
+        <FriendFavoritesDialog
+          friend={favoritesDialogFriend}
+          open={showFavoritesDialog}
+          onOpenChange={(open) => {
+            setShowFavoritesDialog(open);
+            if (!open) {
+              setFavoritesDialogFriend(null);
+            }
+          }}
+        />
+      )}
     </div>
   );
 }
