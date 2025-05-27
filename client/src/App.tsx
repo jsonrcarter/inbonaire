@@ -19,6 +19,8 @@ import HomePage from "@/pages/home-page";
 import FoodPage from "@/pages/food-page";
 import AuthPage from "@/pages/auth-page";
 import NotFound from "@/pages/not-found";
+import NewspaperDemo from '@/pages/newspaper-demo';
+import NewspaperPage from '@/pages/newspaper-page';
 
 // Lazy load secondary pages for better performance
 const EventsPage = React.lazy(() => import("@/pages/events-page"));
@@ -79,13 +81,15 @@ const Router: React.FC = () => {
       <ProtectedRoute path="/location-settings" component={() => <LazyRoute Component={LocationSettingsPage} />} />
       <ProtectedRoute path="/theme-settings" component={() => <LazyRoute Component={ThemeSettingsPage} />} />
       <Route path="/search" component={() => <LazyRoute Component={SearchPage} />} />
-      
+      <Route path="/newspaper" component={NewspaperPage} />
+      <Route path="/newspaper-demo" component={NewspaperDemo} />
+
       {/* Payment and Checkout routes */}
       <ProtectedRoute path="/checkout" component={CheckoutPage} />
       <ProtectedRoute path="/payment-success" component={PaymentSuccessPage} />
       <ProtectedRoute path="/business-subscription" component={BusinessSubscriptionPage} />
       <ProtectedRoute path="/subscription-success" component={SubscriptionSuccessPage} />
-      
+
       {/* Legacy Business Routes */}
       <BusinessRoute path="/business-dashboard" component={BusinessDashboardPage} />
       <BusinessRoute path="/business-setup" component={BusinessSetupPage} />
@@ -95,11 +99,11 @@ const Router: React.FC = () => {
       <BusinessRoute path="/business-inventory" component={BusinessInventoryPage} />
       <BusinessRoute path="/business-settings" component={BusinessSetupPage} />
       <BusinessRoute path="/business-profile-edit" component={BusinessSetupPage} />
-      
+
       {/* New Firebase-integrated Business Routes */}
       <Route path="/business/auth" component={BusinessAuth} />
       <FirebaseBusinessRoute path="/business/dashboard" component={BusinessDashboard} />
-      
+
       <Route component={NotFound} />
     </Switch>
   );
@@ -128,18 +132,18 @@ const AppProviders: React.FC<{ children: React.ReactNode }> = ({ children }) => 
 // Main application component
 const App: React.FC = () => {
   const [error, setError] = React.useState<Error | null>(null);
-  
+
   // Error handling for the entire app
   React.useEffect(() => {
     const handleError = (event: ErrorEvent) => {
       console.error("Global error:", event.error);
       setError(event.error);
     };
-    
+
     window.addEventListener('error', handleError);
     return () => window.removeEventListener('error', handleError);
   }, []);
-  
+
   if (error) {
     console.error("App error:", error);
     return (
@@ -156,7 +160,7 @@ const App: React.FC = () => {
       </div>
     );
   }
-  
+
   try {
     return (
       <AppProviders>
