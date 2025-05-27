@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { AppHeader } from "@/components/app-header";
 import { BusinessCard } from "@/components/business-card";
 import { CategoryFilters } from "@/components/category-filters";
-import { VeganFilter } from "@/components/vegan-filter";
+import { DietaryFilters, BusinessContact } from "@/components/dietary-filters";
 import { DealCard } from "@/components/deal-card";
 import { SwipeContainer } from "@/components/swipe-container";
 import { useState, useCallback, useMemo } from "react";
@@ -17,6 +17,8 @@ export default function FoodPage() {
   const [selectedCategory, setSelectedCategory] = useState("ALL");
   const [searchQuery, setSearchQuery] = useState("");
   const [veganFilterActive, setVeganFilterActive] = useState(false);
+  const [glutenFreeFilterActive, setGlutenFreeFilterActive] = useState(false);
+  const [healthyChoiceFilterActive, setHealthyChoiceFilterActive] = useState(false);
   const [isMapDrawerOpen, setIsMapDrawerOpen] = useState(false);
   const [isFullMapOpen, setIsFullMapOpen] = useState(false);
   const [selectedBusinessId, setSelectedBusinessId] = useState<number | null>(null);
@@ -41,9 +43,17 @@ export default function FoodPage() {
     }
   });
   
-  // Toggle vegan filter
+  // Toggle dietary filters
   const toggleVeganFilter = () => {
     setVeganFilterActive(!veganFilterActive);
+  };
+
+  const toggleGlutenFreeFilter = () => {
+    setGlutenFreeFilterActive(!glutenFreeFilterActive);
+  };
+
+  const toggleHealthyChoiceFilter = () => {
+    setHealthyChoiceFilterActive(!healthyChoiceFilterActive);
   };
 
   // Toggle map drawer visibility
@@ -84,7 +94,7 @@ export default function FoodPage() {
     return category ? category.label : cat;
   };
 
-  // Filter restaurants based on search query, selected category, and vegan filter
+  // Filter restaurants based on search query, selected category, and dietary filters
   const filteredRestaurants = restaurants.filter((restaurant: any) => {
     // Filter by search query
     if (searchQuery && !restaurant.name.toLowerCase().includes(searchQuery.toLowerCase())) {
@@ -98,20 +108,46 @@ export default function FoodPage() {
       }
     }
     
-    // Enhanced vegan filter
+    // Vegan filter
     if (veganFilterActive) {
-      // Check if restaurant is vegan-certified or has vegan options
       const isVeganCertified = restaurant.isVeganCertified === true;
       const hasVeganOptions = restaurant.hasVeganOptions === true;
-      
-      // Also check for vegan tags or keywords in name/description as fallback
       const containsVeganKeywords = 
         (restaurant.name && restaurant.name.toLowerCase().includes("vegan")) || 
         (restaurant.description && restaurant.description.toLowerCase().includes("vegan")) ||
         (restaurant.tags && Array.isArray(restaurant.tags) && restaurant.tags.includes("vegan"));
         
-      // Only show vegan-certified or restaurants with vegan options
       if (!(isVeganCertified || hasVeganOptions || containsVeganKeywords)) {
+        return false;
+      }
+    }
+
+    // Gluten-Free filter
+    if (glutenFreeFilterActive) {
+      const isGlutenFreeCertified = restaurant.isGlutenFreeCertified === true;
+      const hasGlutenFreeOptions = restaurant.hasGlutenFreeOptions === true;
+      const containsGlutenFreeKeywords = 
+        (restaurant.name && restaurant.name.toLowerCase().includes("gluten")) || 
+        (restaurant.description && restaurant.description.toLowerCase().includes("gluten")) ||
+        (restaurant.tags && Array.isArray(restaurant.tags) && restaurant.tags.includes("gluten-free"));
+        
+      if (!(isGlutenFreeCertified || hasGlutenFreeOptions || containsGlutenFreeKeywords)) {
+        return false;
+      }
+    }
+
+    // Healthy Choice filter
+    if (healthyChoiceFilterActive) {
+      const isHealthyCertified = restaurant.isHealthyCertified === true;
+      const hasHealthyOptions = restaurant.hasHealthyOptions === true;
+      const containsHealthyKeywords = 
+        (restaurant.name && restaurant.name.toLowerCase().includes("healthy")) || 
+        (restaurant.description && restaurant.description.toLowerCase().includes("healthy")) ||
+        (restaurant.description && restaurant.description.toLowerCase().includes("organic")) ||
+        (restaurant.tags && Array.isArray(restaurant.tags) && 
+         (restaurant.tags.includes("healthy") || restaurant.tags.includes("organic") || restaurant.tags.includes("fresh")));
+        
+      if (!(isHealthyCertified || hasHealthyOptions || containsHealthyKeywords)) {
         return false;
       }
     }
@@ -193,22 +229,26 @@ export default function FoodPage() {
           <section className="my-4">
             <div className="mb-2 flex justify-between items-center">
               <h2 className="text-lg font-bold">Restaurants</h2>
-              <div className="flex items-center space-x-2">
-                <VeganFilter 
-                  isActive={veganFilterActive}
-                  onClick={toggleVeganFilter}
-                />
-                <Button 
-                  variant="outline" 
-                  size="sm" 
-                  className="flex items-center" 
-                  onClick={toggleMapDrawer}
-                >
-                  <Map className="h-4 w-4 mr-1" />
-                  {isMapDrawerOpen ? "Hide Map" : "View Map"}
-                </Button>
-              </div>
+              <Button 
+                variant="outline" 
+                size="sm" 
+                className="flex items-center" 
+                onClick={toggleMapDrawer}
+              >
+                <Map className="h-4 w-4 mr-1" />
+                {isMapDrawerOpen ? "Hide Map" : "View Map"}
+              </Button>
             </div>
+            
+            {/* Dietary Filters - positioned under Restaurants text */}
+            <DietaryFilters
+              veganActive={veganFilterActive}
+              glutenFreeActive={glutenFreeFilterActive}
+              healthyChoiceActive={healthyChoiceFilterActive}
+              onToggleVegan={toggleVeganFilter}
+              onToggleGlutenFree={toggleGlutenFreeFilter}
+              onToggleHealthyChoice={toggleHealthyChoiceFilter}
+            />
             
             <CategoryFilters 
               categories={[
