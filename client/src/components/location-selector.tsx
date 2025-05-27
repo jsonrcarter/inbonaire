@@ -63,9 +63,8 @@ export function LocationSelector() {
             aria-expanded={open}
             className="w-auto justify-between px-2 py-1 h-8 text-sm hover:bg-muted/50"
           >
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center">
               <span className="text-base">{currentLocation.flag}</span>
-              <span className="font-medium">{currentLocation.name}</span>
             </div>
             <ChevronDown className="ml-1 h-3 w-3 opacity-50" />
           </Button>
