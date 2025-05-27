@@ -5,7 +5,7 @@ import { AppHeader } from "@/components/app-header";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { LogOut, Heart, Bell, Globe, Camera, User } from "lucide-react";
+import { LogOut, Heart, Bell, Globe, Camera, User, MapPin } from "lucide-react";
 import { useLocation } from "wouter";
 import { Skeleton } from "@/components/ui/skeleton";
 
@@ -188,6 +188,18 @@ export default function ProfilePage() {
                   <div className="flex items-center">
                     <Heart className="h-5 w-5 mr-3 text-primary" />
                     <span>Favorites</span>
+                  </div>
+                  <span className="text-primary">→</span>
+                </Button>
+
+                <Button
+                  variant="ghost"
+                  className="w-full justify-between text-left h-12"
+                  onClick={() => navigate("/location-settings")}
+                >
+                  <div className="flex items-center">
+                    <MapPin className="h-5 w-5 mr-3 text-primary" />
+                    <span>Location</span>
                   </div>
                   <span className="text-primary">→</span>
                 </Button>

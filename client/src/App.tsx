@@ -31,6 +31,7 @@ import BusinessAnalyticsPage from "@/pages/business-analytics-page";
 import BusinessMessagesPage from "@/pages/business-messages-page";
 import BusinessInventoryPage from "@/pages/business-inventory-page";
 import LanguageSettingsPage from "@/pages/language-settings-page";
+import LocationSettingsPage from "@/pages/location-settings-page";
 import NotFound from "@/pages/not-found";
 import BusinessAuth from "@/pages/business/auth";
 import BusinessDashboard from "@/pages/business/dashboard";
@@ -58,6 +59,7 @@ const Router: React.FC = () => {
       <Route path="/profile" component={ProfilePage} />
       <ProtectedRoute path="/notification-settings" component={NotificationSettingsPage} />
       <ProtectedRoute path="/language-settings" component={LanguageSettingsPage} />
+      <ProtectedRoute path="/location-settings" component={LocationSettingsPage} />
       <ProtectedRoute path="/theme-settings" component={ThemeSettingsPage} />
       <Route path="/search" component={SearchPage} />
       

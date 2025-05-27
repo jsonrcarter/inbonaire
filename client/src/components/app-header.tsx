@@ -76,12 +76,13 @@ export function AppHeader({
           {title && <h1 className="ml-2 text-lg font-semibold dark:text-white">{title}</h1>}
         </div>
         
-        <div className="flex items-center">
-          {/* WebSocketStatus component temporarily disabled */}
+        <div className="flex items-center gap-2">
+          {/* Location Selector - Global Platform Feature */}
+          <LocationSelector />
           
           <ThemeToggle />
           
-          <Link href="/search" className="p-2 mr-2 text-gray-600 hover:text-primary dark:text-gray-300 dark:hover:text-orange-500" aria-label={t('common.search')}>
+          <Link href="/search" className="p-2 text-gray-600 hover:text-primary dark:text-gray-300 dark:hover:text-orange-500" aria-label={t('common.search')}>
               <Search className="h-5 w-5" />
           </Link>
           
