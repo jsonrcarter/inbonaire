@@ -1,6 +1,6 @@
 import React from 'react';
 import { useSwipeNavigation } from '@/hooks/use-swipe-navigation';
-import NewspaperPage from '@/pages/newspaper-page';
+import NewspaperDemo from '@/pages/newspaper-demo';
 import { cn } from '@/lib/utils';
 
 interface SwipeContainerProps {

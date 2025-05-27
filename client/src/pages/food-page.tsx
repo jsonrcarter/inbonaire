@@ -269,7 +269,8 @@ export default function FoodPage() {
             onMarkerClick={handleMarkerClick}
           />
         </main>
-      </div>
+        </div>
+      </SwipeContainer>
     </GoogleMapsProvider>
   );
 }

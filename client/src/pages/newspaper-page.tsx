@@ -1,5 +1,4 @@
 import React from 'react';
-import { Helmet } from 'react-helmet-async';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
@@ -110,9 +109,9 @@ export default function NewspaperPage({ onBack }: NewspaperPageProps) {
 
   // Fetch newspaper feed data
   const { data: posts = [], isLoading, refetch } = useQuery({
-    queryKey: ['/api/newspaper/feed', activeFilter, currentLocation?.id],
+    queryKey: ['/api/newspaper/feed', activeFilter, currentLocation?.name],
     queryFn: async () => {
-      const response = await apiRequest('GET', `/api/newspaper/feed?filter=${activeFilter}&location=${currentLocation?.id || ''}`);
+      const response = await apiRequest('GET', `/api/newspaper/feed?filter=${activeFilter}&location=${currentLocation?.name || ''}`);
       return await response.json();
     },
     enabled: !!user,
@@ -407,9 +406,6 @@ export default function NewspaperPage({ onBack }: NewspaperPageProps) {
 
   return (
     <div className="min-h-screen bg-background">
-      <Helmet>
-        <title>Newspaper - inBonaire</title>
-      </Helmet>
 
       {/* Header */}
       <div className="sticky top-0 z-50 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 border-b">
