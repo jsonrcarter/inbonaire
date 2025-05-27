@@ -6,7 +6,7 @@ import { DietaryFilters } from "@/components/dietary-filters";
 import { DealCard } from "@/components/deal-card";
 import { SwipeContainer } from "@/components/swipe-container";
 import { useState, useCallback, useMemo } from "react";
-import { Map, Navigation } from "lucide-react";
+import { Navigation } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { GoogleMapsProvider } from "@/components/google-maps-provider";
 import { MapDrawer, Location } from "@/components/map-drawer";
@@ -242,17 +242,8 @@ export default function FoodPage() {
           
           {/* Restaurant Filters */}
           <section className="my-4">
-            <div className="mb-2 flex justify-between items-center">
+            <div className="mb-2">
               <h2 className="text-lg font-bold">Restaurants</h2>
-              <Button 
-                variant="outline" 
-                size="sm" 
-                className="flex items-center" 
-                onClick={toggleMapDrawer}
-              >
-                <Map className="h-4 w-4 mr-1" />
-                {isMapDrawerOpen ? "Hide Map" : "View Map"}
-              </Button>
             </div>
             
             {/* Dietary Filters - positioned under Restaurants text */}
