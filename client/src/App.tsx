@@ -7,41 +7,58 @@ import { AuthProvider } from "@/hooks/use-auth";
 import { LanguageProvider } from "@/hooks/use-language";
 import { ThemeProvider } from "@/hooks/use-theme";
 import { LocationProvider } from "@/hooks/use-location";
-import { TranslationDebugger } from "@/components/translation-debugger";
 import { FirebaseAuthProvider } from "@/hooks/use-firebase-auth";
 import { ProtectedRoute } from "@/lib/protected-route";
 import { BusinessRoute } from "@/lib/business-route";
 import { FirebaseBusinessRoute } from "@/lib/firebase-business-route";
+import { BottomNavigation } from "@/components/bottom-navigation";
+import { Loader2 } from "lucide-react";
+
+// Core pages - loaded immediately for fast navigation
 import HomePage from "@/pages/home-page";
 import FoodPage from "@/pages/food-page";
-import EventsPage from "@/pages/events-page";
-import ShoppingPage from "@/pages/shopping-page";
-import ServicesPage from "@/pages/services-page";
 import AuthPage from "@/pages/auth-page";
-import BusinessDetailPage from "@/pages/business-detail-page";
-import FavoritesPage from "@/pages/favorites-page";
-import ProfilePage from "@/pages/profile-page";
-import SearchPage from "@/pages/search-page";
-import NotificationSettingsPage from "@/pages/notification-settings-page";
-import ThemeSettingsPage from "@/pages/theme-settings-page";
-import BusinessDashboardPage from "@/pages/business-dashboard-page";
-import BusinessSetupPage from "@/pages/business-setup-page";
-import BusinessOrdersPage from "@/pages/business-orders-page";
-import BusinessAnalyticsPage from "@/pages/business-analytics-page";
-import BusinessMessagesPage from "@/pages/business-messages-page";
-import BusinessInventoryPage from "@/pages/business-inventory-page";
-import LanguageSettingsPage from "@/pages/language-settings-page";
-import LocationSettingsPage from "@/pages/location-settings-page";
 import NotFound from "@/pages/not-found";
-import BusinessAuth from "@/pages/business/auth";
-import BusinessDashboard from "@/pages/business/dashboard";
-import CheckoutPage from "@/pages/checkout-page";
-import PaymentSuccessPage from "@/pages/payment-success-page";
-import BusinessSubscriptionPage from "@/pages/business-subscription-page";
-import SubscriptionSuccessPage from "@/pages/subscription-success-page";
-import DemoLoginPage from "@/pages/demo-login-page";
-import { BottomNavigation } from "@/components/bottom-navigation";
-import MinimalApp from "./MinimalApp";
+
+// Lazy load secondary pages for better performance
+const EventsPage = React.lazy(() => import("@/pages/events-page"));
+const ShoppingPage = React.lazy(() => import("@/pages/shopping-page"));
+const ServicesPage = React.lazy(() => import("@/pages/services-page"));
+const BusinessDetailPage = React.lazy(() => import("@/pages/business-detail-page"));
+const FavoritesPage = React.lazy(() => import("@/pages/favorites-page"));
+const ProfilePage = React.lazy(() => import("@/pages/profile-page"));
+const SearchPage = React.lazy(() => import("@/pages/search-page"));
+const NotificationSettingsPage = React.lazy(() => import("@/pages/notification-settings-page"));
+const ThemeSettingsPage = React.lazy(() => import("@/pages/theme-settings-page"));
+const BusinessDashboardPage = React.lazy(() => import("@/pages/business-dashboard-page"));
+const BusinessSetupPage = React.lazy(() => import("@/pages/business-setup-page"));
+const BusinessOrdersPage = React.lazy(() => import("@/pages/business-orders-page"));
+const BusinessAnalyticsPage = React.lazy(() => import("@/pages/business-analytics-page"));
+const BusinessMessagesPage = React.lazy(() => import("@/pages/business-messages-page"));
+const BusinessInventoryPage = React.lazy(() => import("@/pages/business-inventory-page"));
+const LanguageSettingsPage = React.lazy(() => import("@/pages/language-settings-page"));
+const LocationSettingsPage = React.lazy(() => import("@/pages/location-settings-page"));
+const BusinessAuth = React.lazy(() => import("@/pages/business/auth"));
+const BusinessDashboard = React.lazy(() => import("@/pages/business/dashboard"));
+const CheckoutPage = React.lazy(() => import("@/pages/checkout-page"));
+const PaymentSuccessPage = React.lazy(() => import("@/pages/payment-success-page"));
+const BusinessSubscriptionPage = React.lazy(() => import("@/pages/business-subscription-page"));
+const SubscriptionSuccessPage = React.lazy(() => import("@/pages/subscription-success-page"));
+const DemoLoginPage = React.lazy(() => import("@/pages/demo-login-page"));
+
+// Fast loading spinner
+const FastLoader = () => (
+  <div className="flex items-center justify-center min-h-screen">
+    <Loader2 className="h-8 w-8 animate-spin text-primary" />
+  </div>
+);
+
+// Optimized lazy route wrapper
+const LazyRoute = React.memo(({ Component, ...props }: { Component: React.ComponentType; [key: string]: any }) => (
+  <React.Suspense fallback={<FastLoader />}>
+    <Component {...props} />
+  </React.Suspense>
+));
 
 // Application routing component
 const Router: React.FC = () => {
@@ -49,19 +66,19 @@ const Router: React.FC = () => {
     <Switch>
       <Route path="/" component={HomePage} />
       <Route path="/food" component={FoodPage} />
-      <Route path="/events" component={EventsPage} />
-      <Route path="/shopping" component={ShoppingPage} />
-      <Route path="/services" component={ServicesPage} />
+      <Route path="/events" component={() => <LazyRoute Component={EventsPage} />} />
+      <Route path="/shopping" component={() => <LazyRoute Component={ShoppingPage} />} />
+      <Route path="/services" component={() => <LazyRoute Component={ServicesPage} />} />
       <Route path="/auth" component={AuthPage} />
-      <Route path="/demo-login" component={DemoLoginPage} />
-      <Route path="/business/:id" component={BusinessDetailPage} />
-      <ProtectedRoute path="/favorites" component={FavoritesPage} />
-      <Route path="/profile" component={ProfilePage} />
-      <ProtectedRoute path="/notification-settings" component={NotificationSettingsPage} />
-      <ProtectedRoute path="/language-settings" component={LanguageSettingsPage} />
-      <ProtectedRoute path="/location-settings" component={LocationSettingsPage} />
-      <ProtectedRoute path="/theme-settings" component={ThemeSettingsPage} />
-      <Route path="/search" component={SearchPage} />
+      <Route path="/demo-login" component={() => <LazyRoute Component={DemoLoginPage} />} />
+      <Route path="/business/:id" component={() => <LazyRoute Component={BusinessDetailPage} />} />
+      <ProtectedRoute path="/favorites" component={() => <LazyRoute Component={FavoritesPage} />} />
+      <Route path="/profile" component={() => <LazyRoute Component={ProfilePage} />} />
+      <ProtectedRoute path="/notification-settings" component={() => <LazyRoute Component={NotificationSettingsPage} />} />
+      <ProtectedRoute path="/language-settings" component={() => <LazyRoute Component={LanguageSettingsPage} />} />
+      <ProtectedRoute path="/location-settings" component={() => <LazyRoute Component={LocationSettingsPage} />} />
+      <ProtectedRoute path="/theme-settings" component={() => <LazyRoute Component={ThemeSettingsPage} />} />
+      <Route path="/search" component={() => <LazyRoute Component={SearchPage} />} />
       
       {/* Payment and Checkout routes */}
       <ProtectedRoute path="/checkout" component={CheckoutPage} />
@@ -124,8 +141,20 @@ const App: React.FC = () => {
   }, []);
   
   if (error) {
-    console.error("Rendering MinimalApp due to error:", error);
-    return <MinimalApp />;
+    console.error("App error:", error);
+    return (
+      <div className="flex items-center justify-center min-h-screen">
+        <div className="text-center space-y-4">
+          <h1 className="text-xl font-semibold">Something went wrong</h1>
+          <button 
+            onClick={() => window.location.reload()} 
+            className="px-4 py-2 bg-primary text-primary-foreground rounded-md"
+          >
+            Refresh Page
+          </button>
+        </div>
+      </div>
+    );
   }
   
   try {
@@ -134,12 +163,24 @@ const App: React.FC = () => {
         <Router />
         <BottomNavigation />
         <Toaster />
-        <TranslationDebugger />
+
       </AppProviders>
     );
   } catch (err) {
     console.error("Fatal app error:", err);
-    return <MinimalApp />;
+    return (
+      <div className="flex items-center justify-center min-h-screen">
+        <div className="text-center space-y-4">
+          <h1 className="text-xl font-semibold">Something went wrong</h1>
+          <button 
+            onClick={() => window.location.reload()} 
+            className="px-4 py-2 bg-primary text-primary-foreground rounded-md"
+          >
+            Refresh Page
+          </button>
+        </div>
+      </div>
+    );
   }
 };
 
