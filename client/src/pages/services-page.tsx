@@ -117,7 +117,7 @@ export default function ServicesPage() {
   };
   
   return (
-    <div className="pb-20 relative">
+    <div className="min-h-screen bg-background text-foreground pb-20 relative">
       <AppHeader />
       
       <div className="container mx-auto px-4 pb-20">

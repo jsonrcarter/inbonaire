@@ -173,7 +173,7 @@ export default function ShoppingPage() {
   const subcategories = getSubcategories();
   
   return (
-    <div className="pb-20">
+    <div className="min-h-screen bg-background text-foreground pb-20">
       <AppHeader />
       
       <div className="container mx-auto px-4 pb-20">

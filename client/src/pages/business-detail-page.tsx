@@ -102,8 +102,8 @@ export default function BusinessDetailPage() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 pb-8">
-      <div className="fixed inset-0 bg-white z-50 overflow-y-auto">
+    <div className="min-h-screen bg-background text-foreground pb-8">
+      <div className="fixed inset-0 bg-background z-50 overflow-y-auto">
         <div className="relative">
           <img 
             src={business.imageUrl} 
