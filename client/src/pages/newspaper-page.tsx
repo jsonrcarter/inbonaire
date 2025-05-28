@@ -104,6 +104,7 @@ export default function NewspaperPage({ onBack }: NewspaperPageProps) {
   const { t } = useLanguage();
   const { currentLocation } = useLocation();
   
+  const [activeTab, setActiveTab] = React.useState('feed');
   const [activeFilter, setActiveFilter] = React.useState('all');
   const [searchQuery, setSearchQuery] = React.useState('');
 

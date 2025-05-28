@@ -96,7 +96,7 @@ export function BottomNavigation() {
       <div className="flex justify-around">
         <Link href="/">
           <a className={cn(
-            "p-1 flex flex-col items-center justify-center w-1/5 pt-2 pb-1",
+            "p-1 flex flex-col items-center justify-center w-1/6 pt-2 pb-1",
             isHomeActive ? "text-primary" : "text-muted-foreground dark:text-gray-400"
           )}>
             <Utensils className="text-lg mb-1 h-4 w-4" />
@@ -106,7 +106,7 @@ export function BottomNavigation() {
         
         <Link href="/events">
           <a className={cn(
-            "p-1 flex flex-col items-center justify-center w-1/5 pt-2 pb-1",
+            "p-1 flex flex-col items-center justify-center w-1/6 pt-2 pb-1",
             isEventsActive ? "text-primary" : "text-muted-foreground dark:text-gray-400"
           )}>
             <Calendar className="text-lg mb-1 h-4 w-4" />
@@ -116,7 +116,7 @@ export function BottomNavigation() {
         
         <Link href="/shopping">
           <a className={cn(
-            "p-1 flex flex-col items-center justify-center w-1/5 pt-2 pb-1",
+            "p-1 flex flex-col items-center justify-center w-1/6 pt-2 pb-1",
             isShoppingActive ? "text-primary" : "text-muted-foreground dark:text-gray-400"
           )}>
             <ShoppingBag className="text-lg mb-1 h-4 w-4" />
@@ -126,7 +126,7 @@ export function BottomNavigation() {
         
         <Link href="/services">
           <a className={cn(
-            "p-1 flex flex-col items-center justify-center w-1/5 pt-2 pb-1",
+            "p-1 flex flex-col items-center justify-center w-1/6 pt-2 pb-1",
             isServicesActive ? "text-primary" : "text-muted-foreground dark:text-gray-400"
           )}>
             <Bell className="text-lg mb-1 h-4 w-4" />
@@ -136,11 +136,21 @@ export function BottomNavigation() {
         
         <Link href="/newspaper">
           <a className={cn(
-            "p-1 flex flex-col items-center justify-center w-1/5 pt-2 pb-1",
+            "p-1 flex flex-col items-center justify-center w-1/6 pt-2 pb-1",
             isNewspaperActive ? "text-primary" : "text-muted-foreground dark:text-gray-400"
           )}>
             <Newspaper className="text-lg mb-1 h-4 w-4" />
             <span className="text-xs">News</span>
+          </a>
+        </Link>
+
+        <Link href="/chat">
+          <a className={cn(
+            "p-1 flex flex-col items-center justify-center w-1/6 pt-2 pb-1",
+            isChatActive ? "text-primary" : "text-muted-foreground dark:text-gray-400"
+          )}>
+            <MessageSquare className="text-lg mb-1 h-4 w-4" />
+            <span className="text-xs">Chat</span>
           </a>
         </Link>
       </div>
