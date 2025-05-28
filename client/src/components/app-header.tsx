@@ -82,8 +82,8 @@ export function AppHeader({
           
           <ThemeToggle />
           
-          <Link href="/search" className="p-2 text-gray-600 hover:text-primary dark:text-gray-300 dark:hover:text-orange-500" aria-label={t('common.search')}>
-              <Search className="h-5 w-5" />
+          <Link href="/chat" className="p-2 text-gray-600 hover:text-primary dark:text-gray-300 dark:hover:text-orange-500" aria-label="Chat">
+              <MessagesSquare className="h-5 w-5" />
           </Link>
           
           <Link href={user ? "/profile" : "/auth"} className="bg-primary text-white rounded-full h-8 w-8 flex items-center justify-center hover:bg-primary/90" aria-label={t('navigation.profile')}>
