@@ -34,7 +34,7 @@ import { signInWithPopup } from "firebase/auth";
 import { useToast } from "@/hooks/use-toast";
 import { motion, AnimatePresence } from "framer-motion";
 import inBonaireLogo from "../assets/inbonaire-logo.png";
-import MultiStepRegistration from "@/components/multi-step-registration";
+import EnhancedRegistration from "@/components/enhanced-registration";
 
 const loginSchema = z.object({
   username: z.string().min(1, "Username is required"),
@@ -428,8 +428,8 @@ export default function AuthPage() {
           </TabsContent>
         </Tabs>
 
-        {/* Multi-Step Registration Dialog */}
-        <MultiStepRegistration
+        {/* Enhanced Registration Dialog */}
+        <EnhancedRegistration
           isOpen={registrationOpen}
           onClose={() => setRegistrationOpen(false)}
           accountType={selectedAccountType}

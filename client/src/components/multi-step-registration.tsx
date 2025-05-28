@@ -17,6 +17,13 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
@@ -24,6 +31,7 @@ import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { 
   User, 
   Building2, 
@@ -36,7 +44,12 @@ import {
   ChevronLeft,
   ChevronRight,
   Check,
-  X
+  X,
+  CreditCard,
+  Globe,
+  Palette,
+  Eye,
+  Sparkles
 } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { useToast } from "@/hooks/use-toast";
@@ -60,7 +73,9 @@ const step2Schema = z.object({
   phoneNumber: z.string().min(10, "Please enter a valid phone number"),
   dateOfBirth: z.string().min(1, "Date of birth is required"),
   gender: z.enum(["male", "female", "other", "prefer-not-to-say"]),
-  location: z.string().min(2, "Location is required"),
+  country: z.string().min(2, "Country is required"),
+  preferredLanguage: z.enum(["en", "es", "nl", "pt"]).default("en"),
+  themePreference: z.enum(["light", "dark", "system"]).default("light"),
 });
 
 // Step 3 Schema - Business Details (conditional)
@@ -81,9 +96,19 @@ const step3BusinessSchema = z.object({
   }),
 });
 
-// Step 4 Schema - Preferences & Agreements
+// Step 4 Schema - Payment & Banking Information
 const step4Schema = z.object({
-  preferredLanguage: z.enum(["en", "es", "nl", "pt"]).default("en"),
+  cardNumber: z.string().optional(),
+  expiryDate: z.string().optional(),
+  cvv: z.string().optional(),
+  cardholderName: z.string().optional(),
+  billingAddress: z.string().optional(),
+  bankAccount: z.string().optional(),
+  paymentMethod: z.enum(["card", "bank", "skip"]).default("skip"),
+});
+
+// Step 5 Schema - Final Preferences & Agreements
+const step5Schema = z.object({
   marketingEmails: z.boolean().default(false),
   smsNotifications: z.boolean().default(true),
   termsAccepted: z.boolean().refine(val => val === true, "You must accept the terms and conditions"),
@@ -94,6 +119,7 @@ type Step1Data = z.infer<typeof step1Schema>;
 type Step2Data = z.infer<typeof step2Schema>;
 type Step3Data = z.infer<typeof step3BusinessSchema>;
 type Step4Data = z.infer<typeof step4Schema>;
+type Step5Data = z.infer<typeof step5Schema>;
 
 interface MultiStepRegistrationProps {
   isOpen: boolean;
@@ -111,7 +137,7 @@ export default function MultiStepRegistration({
   const { registerMutation } = useAuth();
   const { toast } = useToast();
 
-  const totalSteps = accountType === 'business' ? 4 : 3; // Skip business details for user accounts
+  const totalSteps = accountType === 'business' ? 6 : 5; // Enhanced steps with payment and overview
   const progress = (currentStep / totalSteps) * 100;
 
   // Form instances for each step
