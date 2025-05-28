@@ -5,9 +5,15 @@ import { CategoryFilters } from "@/components/category-filters";
 import { VeganFilter } from "@/components/vegan-filter";
 import { DealCard } from "@/components/deal-card";
 import { AdBanner } from "@/components/ad-banner";
-import { useState, useCallback, useMemo, useEffect } from "react";
-import { Sliders, Map, Navigation } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { useState, useEffect } from 'react';
+import { useAuth } from '@/hooks/use-auth';
+import { useUserTour } from '@/hooks/use-user-tour';
+import UserTour from '@/components/user-tour';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Badge } from '@/components/ui/badge';
+import { Sliders, Map, Navigation, Search } from "lucide-react";
 import { RESTAURANT_CATEGORIES } from "@/lib/utils/constants";
 import { GoogleMapsProvider } from "@/components/google-maps-provider";
 import { MapDrawer, Location } from "@/components/map-drawer";
@@ -15,12 +21,12 @@ import { FullScreenMap } from "@/components/full-screen-map";
 import { CustomBreadcrumbs } from "@/components/custom-breadcrumbs";
 import { formatCategory } from "@/lib/utils/constants";
 import { useLocation } from "wouter";
-import { useAuth } from "@/hooks/use-auth";
 
 export default function HomePage() {
   const [, navigate] = useLocation();
   const { user } = useAuth();
-  
+  const { isTourActive, currentTab, shouldShowTourForTab, completeTour, skipTour } = useUserTour();
+
   // Redirect based on user type
   useEffect(() => {
     if (user?.role === "BUSINESS") {
@@ -29,7 +35,7 @@ export default function HomePage() {
       navigate("/food");
     }
   }, [navigate, user]);
-  
+
   // These states would only be used if the redirect fails
   const [selectedCategory, setSelectedCategory] = useState("ALL");
   const [searchQuery, setSearchQuery] = useState("");
@@ -37,7 +43,7 @@ export default function HomePage() {
   const [isMapDrawerOpen, setIsMapDrawerOpen] = useState(false);
   const [isFullMapOpen, setIsFullMapOpen] = useState(false);
   const [selectedBusinessId, setSelectedBusinessId] = useState<number | null>(null);
-  
+
   // Fetch restaurants
   const { data: restaurants = [], isLoading: restaurantsLoading } = useQuery({
     queryKey: ["/api/businesses", { type: "RESTAURANT" }], 
@@ -47,7 +53,7 @@ export default function HomePage() {
       return res.json();
     }
   });
-  
+
   // Fetch deals
   const { data: deals = [], isLoading: dealsLoading } = useQuery({
     queryKey: ["/api/deals"],
@@ -57,7 +63,7 @@ export default function HomePage() {
       return res.json();
     }
   });
-  
+
   // Toggle vegan filter
   const toggleVeganFilter = () => {
     setVeganFilterActive(!veganFilterActive);
@@ -77,24 +83,24 @@ export default function HomePage() {
   const handleCloseFullMap = useCallback(() => {
     setIsFullMapOpen(false);
   }, []);
-  
+
   // Handle marker click
   const handleMarkerClick = useCallback((businessId: number) => {
     setSelectedBusinessId(businessId);
   }, []);
-  
+
   // Filter restaurants based on search query, selected category, and vegan filter
   const filteredRestaurants = restaurants.filter((restaurant: any) => {
     // Filter by search query
     if (searchQuery && !restaurant.name.toLowerCase().includes(searchQuery.toLowerCase())) {
       return false;
     }
-    
+
     // Filter by category
     if (selectedCategory !== "ALL" && !restaurant.categories.includes(selectedCategory)) {
       return false;
     }
-    
+
     // Filter vegan options (for demonstration, we'll use a simple check if name or description contains "vegan")
     if (veganFilterActive) {
       const hasVeganOptions = 
@@ -104,10 +110,10 @@ export default function HomePage() {
         return false;
       }
     }
-    
+
     return true;
   });
-  
+
   // Convert restaurants to map locations
   const mapLocations: Location[] = useMemo(() => {
     return restaurants.map((restaurant: any) => ({
@@ -121,7 +127,7 @@ export default function HomePage() {
       categories: restaurant.categories?.map((cat: string) => formatCategory(cat)) || []
     }));
   }, [restaurants]);
-  
+
   // Convert filtered restaurants to map locations
   const filteredMapLocations: Location[] = useMemo(() => {
     return filteredRestaurants.map((restaurant: any) => ({
@@ -135,12 +141,12 @@ export default function HomePage() {
       categories: restaurant.categories?.map((cat: string) => formatCategory(cat)) || []
     }));
   }, [filteredRestaurants]);
-  
+
   return (
     <GoogleMapsProvider>
       <div className="pb-20">
         <AppHeader onSearch={setSearchQuery} />
-        
+
         <main className="container mx-auto px-4 pb-20">
           {/* Breadcrumbs */}
           <div className="my-2">
@@ -162,7 +168,7 @@ export default function HomePage() {
               <h2 className="text-lg font-bold">Deals of the Week</h2>
               <a href="#" className="text-sm text-primary font-medium">View All</a>
             </div>
-            
+
             <div className="overflow-x-auto pb-2 -mx-4 px-4">
               <div className="flex space-x-3" style={{ minWidth: "max-content" }}>
                 {dealsLoading ? (
@@ -181,7 +187,7 @@ export default function HomePage() {
               </div>
             </div>
           </section>
-          
+
           {/* Restaurant Filters */}
           <section className="my-4">
             <div className="mb-2 flex justify-between items-center">
@@ -202,7 +208,7 @@ export default function HomePage() {
                 </Button>
               </div>
             </div>
-            
+
             <CategoryFilters 
               categories={[
                 { id: "ALL", label: "All" },
@@ -212,7 +218,7 @@ export default function HomePage() {
               onSelectCategory={setSelectedCategory}
             />
           </section>
-          
+
           {/* Restaurant Grid */}
           <section className="mb-6">
             {restaurantsLoading ? (
@@ -237,13 +243,13 @@ export default function HomePage() {
               </div>
             )}
           </section>
-          
+
           {/* Explore Bonaire Map Section */}
           <section className="mb-6">
             <div className="flex justify-between items-center mb-3">
               <h2 className="text-lg font-bold">Explore Bonaire</h2>
             </div>
-            
+
             <div className="rounded-lg overflow-hidden h-48 relative cursor-pointer" onClick={openFullMap}>
               <img 
                 src="https://images.unsplash.com/photo-1582153465136-002668022c0e" 
@@ -262,7 +268,7 @@ export default function HomePage() {
               </div>
             </div>
           </section>
-          
+
           {/* Map Drawer */}
           <MapDrawer 
             isOpen={isMapDrawerOpen} 
@@ -271,7 +277,7 @@ export default function HomePage() {
             visibleLocations={filteredMapLocations}
             onMarkerClick={handleMarkerClick}
           />
-          
+
           {/* Full Screen Map */}
           <FullScreenMap 
             isOpen={isFullMapOpen}
@@ -280,6 +286,13 @@ export default function HomePage() {
             onMarkerClick={handleMarkerClick}
           />
         </main>
+      {/* User Tour */}
+      <UserTour
+        isActive={shouldShowTourForTab('home')}
+        currentTab={currentTab}
+        onComplete={completeTour}
+        onSkip={skipTour}
+      />
       </div>
     </GoogleMapsProvider>
   );

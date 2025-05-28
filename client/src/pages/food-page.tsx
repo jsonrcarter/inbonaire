@@ -12,8 +12,13 @@ import { GoogleMapsProvider } from "@/components/google-maps-provider";
 import { MapDrawer, Location } from "@/components/map-drawer";
 import { FullScreenMap } from "@/components/full-screen-map";
 import { CustomBreadcrumbs } from "@/components/custom-breadcrumbs";
+import { useAuth } from '@/hooks/use-auth';
+import { useUserTour } from '@/hooks/use-user-tour';
+import UserTour from '@/components/user-tour';
 
 export default function FoodPage() {
+  const { user } = useAuth();
+  const { isTourActive, currentTab, shouldShowTourForTab, completeTour, skipTour } = useUserTour();
   const [selectedCategory, setSelectedCategory] = useState("ALL");
   const [searchQuery, setSearchQuery] = useState("");
   const [veganFilterActive, setVeganFilterActive] = useState(false);
@@ -22,7 +27,7 @@ export default function FoodPage() {
   const [isMapDrawerOpen, setIsMapDrawerOpen] = useState(false);
   const [isFullMapOpen, setIsFullMapOpen] = useState(false);
   const [selectedBusinessId, setSelectedBusinessId] = useState<number | null>(null);
-  
+
   // Fetch restaurants
   const { data: restaurants = [], isLoading: restaurantsLoading } = useQuery({
     queryKey: ["/api/businesses", { type: "RESTAURANT" }], 
@@ -32,7 +37,7 @@ export default function FoodPage() {
       return res.json();
     }
   });
-  
+
   // Fetch deals
   const { data: deals = [], isLoading: dealsLoading } = useQuery({
     queryKey: ["/api/deals"],
@@ -42,7 +47,7 @@ export default function FoodPage() {
       return res.json();
     }
   });
-  
+
   // Toggle dietary filters
   const toggleVeganFilter = () => {
     setVeganFilterActive(!veganFilterActive);
@@ -70,12 +75,12 @@ export default function FoodPage() {
   const handleCloseFullMap = useCallback(() => {
     setIsFullMapOpen(false);
   }, []);
-  
+
   // Handle marker click
   const handleMarkerClick = useCallback((businessId: number) => {
     setSelectedBusinessId(businessId);
   }, []);
-  
+
   // Restaurant categories
   const RESTAURANT_CATEGORIES = [
     { id: "FINE_DINING", label: "Fine Dining" },
@@ -100,14 +105,14 @@ export default function FoodPage() {
     if (searchQuery && !restaurant.name.toLowerCase().includes(searchQuery.toLowerCase())) {
       return false;
     }
-    
+
     // Filter by category - check if restaurant has categories array
     if (selectedCategory !== "ALL" && restaurant.categories && Array.isArray(restaurant.categories)) {
       if (!restaurant.categories.includes(selectedCategory)) {
         return false;
       }
     }
-    
+
     // Vegan filter
     if (veganFilterActive) {
       const isVeganCertified = restaurant.isVeganCertified === true;
@@ -116,7 +121,7 @@ export default function FoodPage() {
         (restaurant.name && restaurant.name.toLowerCase().includes("vegan")) || 
         (restaurant.description && restaurant.description.toLowerCase().includes("vegan")) ||
         (restaurant.tags && Array.isArray(restaurant.tags) && restaurant.tags.includes("vegan"));
-        
+
       if (!(isVeganCertified || hasVeganOptions || containsVeganKeywords)) {
         return false;
       }
@@ -130,7 +135,7 @@ export default function FoodPage() {
         (restaurant.name && restaurant.name.toLowerCase().includes("gluten")) || 
         (restaurant.description && restaurant.description.toLowerCase().includes("gluten")) ||
         (restaurant.tags && Array.isArray(restaurant.tags) && restaurant.tags.includes("gluten-free"));
-        
+
       if (!(isGlutenFreeCertified || hasGlutenFreeOptions || containsGlutenFreeKeywords)) {
         return false;
       }
@@ -146,15 +151,15 @@ export default function FoodPage() {
         (restaurant.description && restaurant.description.toLowerCase().includes("organic")) ||
         (restaurant.tags && Array.isArray(restaurant.tags) && 
          (restaurant.tags.includes("healthy") || restaurant.tags.includes("organic") || restaurant.tags.includes("fresh")));
-        
+
       if (!(isHealthyCertified || hasHealthyOptions || containsHealthyKeywords)) {
         return false;
       }
     }
-    
+
     return true;
   });
-  
+
   // Convert restaurants to map locations
   const mapLocations: Location[] = useMemo(() => {
     return restaurants.map((restaurant: any) => ({
@@ -168,7 +173,7 @@ export default function FoodPage() {
       categories: restaurant.categories?.map((cat: string) => formatCategory(cat)) || []
     }));
   }, [restaurants]);
-  
+
   // Convert filtered restaurants to map locations
   const filteredMapLocations: Location[] = useMemo(() => {
     return filteredRestaurants.map((restaurant: any) => ({
@@ -182,13 +187,13 @@ export default function FoodPage() {
       categories: restaurant.categories?.map((cat: string) => formatCategory(cat)) || []
     }));
   }, [filteredRestaurants]);
-  
+
   return (
     <GoogleMapsProvider>
       <SwipeContainer>
         <div className="pb-20">
           <AppHeader onSearch={setSearchQuery} />
-          
+
           {/* Debug Status Indicator */}
           <div className="bg-blue-50 border border-blue-200 rounded-lg p-3 mb-4">
             <div className="flex items-center gap-2 text-sm">
@@ -203,7 +208,7 @@ export default function FoodPage() {
               )}
             </div>
           </div>
-        
+
         <main className="container mx-auto px-4 pb-20">
           {/* Breadcrumbs */}
           <div className="my-2">
@@ -220,7 +225,7 @@ export default function FoodPage() {
               <h2 className="text-lg font-bold">Deals of the Week</h2>
               <a href="#" className="text-sm text-primary font-medium">View All</a>
             </div>
-            
+
             <div className="overflow-x-auto pb-2 -mx-4 px-4">
               <div className="flex space-x-3" style={{ minWidth: "max-content" }}>
                 {dealsLoading ? (
@@ -239,13 +244,13 @@ export default function FoodPage() {
               </div>
             </div>
           </section>
-          
+
           {/* Restaurant Filters */}
           <section className="my-4">
             <div className="mb-2">
               <h2 className="text-lg font-bold">Restaurants</h2>
             </div>
-            
+
             {/* Dietary Filters - positioned under Restaurants text */}
             <DietaryFilters
               veganActive={veganFilterActive}
@@ -255,7 +260,7 @@ export default function FoodPage() {
               onToggleGlutenFree={toggleGlutenFreeFilter}
               onToggleHealthyChoice={toggleHealthyChoiceFilter}
             />
-            
+
             <CategoryFilters 
               categories={[
                 { id: "ALL", label: "All" },
@@ -265,7 +270,7 @@ export default function FoodPage() {
               onSelectCategory={setSelectedCategory}
             />
           </section>
-          
+
           {/* Restaurant Grid */}
           <section className="mb-6">
             {restaurantsLoading ? (
@@ -307,13 +312,13 @@ export default function FoodPage() {
               </div>
             )}
           </section>
-          
+
           {/* Explore Bonaire Map Section */}
           <section className="mb-6">
             <div className="flex justify-between items-center mb-3">
               <h2 className="text-lg font-bold">Explore Bonaire</h2>
             </div>
-            
+
             <div className="rounded-lg overflow-hidden h-48 relative cursor-pointer" onClick={openFullMap}>
               <img 
                 src="https://images.unsplash.com/photo-1582153465136-002668022c0e" 
@@ -332,7 +337,7 @@ export default function FoodPage() {
               </div>
             </div>
           </section>
-          
+
           {/* Map Drawer */}
           <MapDrawer 
             isOpen={isMapDrawerOpen} 
@@ -341,7 +346,7 @@ export default function FoodPage() {
             visibleLocations={filteredMapLocations}
             onMarkerClick={handleMarkerClick}
           />
-          
+
           {/* Full Screen Map */}
           <FullScreenMap 
             isOpen={isFullMapOpen}
@@ -351,7 +356,15 @@ export default function FoodPage() {
           />
         </main>
         </div>
-      </SwipeContainer>
+
+      {/* User Tour */}
+      <UserTour
+        isActive={shouldShowTourForTab('food')}
+        currentTab={currentTab}
+        onComplete={completeTour}
+        onSkip={skipTour}
+      />
+    </SwipeContainer>
     </GoogleMapsProvider>
   );
 }

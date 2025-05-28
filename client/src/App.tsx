@@ -50,6 +50,7 @@ const DemoLoginPage = React.lazy(() => import("@/pages/demo-login-page"));
 const OrderingDemo = React.lazy(() => import("@/pages/ordering-demo"));
 const ChallengeBoardPage = React.lazy(() => import("@/pages/challenge-board-page"));
 const ChatPage = React.lazy(() => import("@/pages/chat-page"));
+import { TourProvider } from "@/hooks/use-tour"; // Added import
 
 // Fast loading spinner
 const FastLoader = () => (
@@ -125,7 +126,9 @@ const AppProviders: React.FC<{ children: React.ReactNode }> = ({ children }) => 
           <LocationProvider>
             <AuthProvider>
               <FirebaseAuthProvider>
-                {children}
+                <TourProvider>
+                  {children}
+                </TourProvider>
               </FirebaseAuthProvider>
             </AuthProvider>
           </LocationProvider>

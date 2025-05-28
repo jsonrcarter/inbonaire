@@ -73,7 +73,7 @@ export function LocationSelector() {
           <Command>
             <CommandInput placeholder="Search locations..." />
             <CommandEmpty>No location found.</CommandEmpty>
-            
+
             {/* GPS Detection */}
             <CommandGroup heading="Auto-Detect">
               <CommandItem onSelect={handleGPSDetect} disabled={isDetecting || !isGPSEnabled}>
@@ -134,7 +134,7 @@ export function LocationSelector() {
             </CommandGroup>
 
             <Separator />
-            
+
             {/* Settings */}
             <CommandGroup>
               <CommandItem onSelect={() => setShowSettings(true)}>
@@ -155,7 +155,7 @@ export function LocationSelector() {
               Manage your location preferences and detection settings.
             </DialogDescription>
           </DialogHeader>
-          
+
           <div className="space-y-6">
             {/* Current Location Display */}
             <div className="flex items-center justify-between p-4 border rounded-lg">

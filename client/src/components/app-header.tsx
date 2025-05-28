@@ -37,24 +37,24 @@ export function AppHeader({
   const { t } = useLanguage();
   const [searchValue, setSearchValue] = useState("");
   const [isScrolled, setIsScrolled] = useState(false);
-  
+
   // Handle scroll effect for shadow
   useEffect(() => {
     const handleScroll = () => {
       setIsScrolled(window.scrollY > 10);
     };
-    
+
     window.addEventListener('scroll', handleScroll);
     return () => {
       window.removeEventListener('scroll', handleScroll);
     };
   }, []);
-  
+
   const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setSearchValue(e.target.value);
     onSearch?.(e.target.value);
   };
-  
+
   return (
     <header className={`sticky top-0 z-50 bg-white dark:bg-gray-900 dark:border-b dark:border-gray-800 ${isScrolled ? 'shadow-md dark:shadow-none' : ''}`}>
       <div className="container mx-auto px-4 py-3 flex items-center justify-between">
@@ -75,23 +75,23 @@ export function AppHeader({
           )}
           {title && <h1 className="ml-2 text-lg font-semibold dark:text-white">{title}</h1>}
         </div>
-        
+
         <div className="flex items-center gap-2">
           {/* Location Selector - Global Platform Feature */}
           <LocationSelector />
-          
+
           <ThemeToggle />
-          
+
           <Link href="/chat" className="p-2 text-gray-600 hover:text-primary dark:text-gray-300 dark:hover:text-orange-500" aria-label="Chat">
               <MessagesSquare className="h-5 w-5" />
           </Link>
-          
+
           <Link href={user ? "/profile" : "/auth"} className="bg-primary text-white rounded-full h-8 w-8 flex items-center justify-center hover:bg-primary/90" aria-label={t('navigation.profile')}>
               <User className="h-4 w-4" />
           </Link>
         </div>
       </div>
-      
+
       {showSearch && (
         <div className="px-4 py-2 bg-white dark:bg-gray-900 border-t dark:border-gray-800">
           <div className="flex items-center gap-2 max-w-xl mx-auto">
