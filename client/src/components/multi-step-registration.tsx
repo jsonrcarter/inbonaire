@@ -217,7 +217,7 @@ export default function MultiStepRegistration({
     }
 
     if (isValid) {
-      setFormData(prev => ({ ...prev, ...stepData }));
+      setFormData((prev: any) => ({ ...prev, ...stepData }));
       setCurrentStep(prev => prev + 1);
     }
   };
@@ -274,7 +274,7 @@ export default function MultiStepRegistration({
     }
   }, [isOpen]);
 
-  const stepTitles = {
+  const stepTitles: Record<number, string> = {
     1: "Basic Information",
     2: "Personal Details", 
     3: "Business Information",

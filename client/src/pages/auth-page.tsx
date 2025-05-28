@@ -424,6 +424,7 @@ export default function AuthPage() {
                   </Button>
                 </p>
               </div>
+            </div>
           </TabsContent>
         </Tabs>
 
