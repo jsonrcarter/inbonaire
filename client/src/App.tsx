@@ -50,7 +50,7 @@ const DemoLoginPage = React.lazy(() => import("@/pages/demo-login-page"));
 const OrderingDemo = React.lazy(() => import("@/pages/ordering-demo"));
 const ChallengeBoardPage = React.lazy(() => import("@/pages/challenge-board-page"));
 const ChatPage = React.lazy(() => import("@/pages/chat-page"));
-import { TourProvider } from "@/hooks/use-tour"; // Added import
+import { TourProvider } from "@/hooks/use-user-tour";
 
 // Fast loading spinner
 const FastLoader = () => (

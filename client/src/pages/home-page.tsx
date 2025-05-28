@@ -5,7 +5,7 @@ import { CategoryFilters } from "@/components/category-filters";
 import { VeganFilter } from "@/components/vegan-filter";
 import { DealCard } from "@/components/deal-card";
 import { AdBanner } from "@/components/ad-banner";
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useAuth } from '@/hooks/use-auth';
 import { useUserTour } from '@/hooks/use-user-tour';
 import UserTour from '@/components/user-tour';

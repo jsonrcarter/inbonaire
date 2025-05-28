@@ -1,0 +1,124 @@
+Comprehensive App Stability & Functionality Overhaul
+
+1. Blank Page & Loading Error Resolution
+Critical Fixes:
+
+Ensure no blank pages (Food tab, Newspaper tab, Orders).
+
+Diagnose data-fetching failures (API timeouts, caching errors).
+
+Add fallback placeholders (e.g., "No restaurants found," skeleton loaders).
+
+Loading Optimization:
+
+Compress assets (images, videos) to reduce load times.
+
+Fix infinite spinners → replace with progress bars + retry buttons.
+
+2. Button & Interaction Testing
+Validation Checklist:
+
+Test every button (tabs, forms, CTAs, toggles) for:
+
+Responsiveness (<100ms feedback).
+
+Correct functionality (e.g., Register → opens popup).
+
+Visual feedback (hover, active states).
+
+Verify gesture controls:
+
+Newspaper tab swipe (left→right).
+
+Friend list scroll → no lag/jank.
+
+3. Dark/Light Mode Perfection
+Full-Theme Coverage:
+
+Apply dark/light mode to all components:
+
+Tabs, popups, cards, text, icons, borders.
+
+Enforce minimum contrast ratios (≥4.5:1) for text/backgrounds.
+
+Edge Cases:
+
+Check media-heavy pages (Newspaper reels, galleries) for visibility.
+
+Test theme persistence after app restart.
+
+4. Latest Feature Validation
+Newspaper Tab:
+
+Verify:
+
+Review posts upload (1x1 photo, 90-word text, location tag).
+
+Business updates/friend reviews/birthdays display in 2:1 cards.
+
+"Like," "Share," "Comment" buttons work.
+
+Friend System:
+
+Test:
+
+Adding/removing friends.
+
+Gifting from favorites list.
+
+Birthday auto-posts trigger correctly.
+
+Ordering Flow:
+
+Ensure Pickup/Delivery/Dine-In options sync with business toggles.
+
+Validate group invites → chat thread creation.
+
+5. Cross-Tab Synchronization
+Real-Time Checks:
+
+Location changes update all tabs (Home, Shopping, Services).
+
+Language switch retranslates all text (UI + dynamic content).
+
+Orders placed → instantly appear in business dashboards.
+
+Data Integrity:
+
+Profile edits (photo, name) reflect everywhere.
+
+Dark mode toggles apply universally (no half-themed screens).
+
+6. Automated & Manual Testing
+Test Cases:
+
+Role-Based:
+
+Customer: Order placement, friend interactions.
+
+Business: Toggle service types, ad campaigns.
+
+Superadmin: Analytics access (J-sonCarter1993SXMBON login).
+
+Device/Browser:
+
+iOS/Android, Chrome/Safari/Firefox.
+
+Low-memory device simulation.
+
+Error Logging:
+
+Capture all failures → generate prioritized fix list.
+
+7. Performance & Security
+Speed:
+
+Fix image-heavy page lags (Newspaper, galleries).
+
+Reduce API calls via caching.
+
+Safety:
+
+Encrypt sensitive data (location, payment info).
+
+Patch role-based access leaks.
