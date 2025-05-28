@@ -107,16 +107,276 @@ export default function NewspaperPage({ onBack }: NewspaperPageProps) {
   const [activeTab, setActiveTab] = React.useState('feed');
   const [activeFilter, setActiveFilter] = React.useState('all');
   const [searchQuery, setSearchQuery] = React.useState('');
+  const [postEngagements, setPostEngagements] = React.useState<{[key: number]: {likes: number, isLiked: boolean, isBookmarked: boolean}}>({});
 
-  // Fetch newspaper feed data
-  const { data: posts = [], isLoading, refetch } = useQuery({
-    queryKey: ['/api/newspaper/feed', activeFilter, currentLocation?.name],
-    queryFn: async () => {
-      const response = await apiRequest('GET', `/api/newspaper/feed?filter=${activeFilter}&location=${currentLocation?.name || ''}`);
-      return await response.json();
+  // Demo posts data for the news feed
+  const demoPosts: Post[] = [
+    {
+      id: 1,
+      type: 'business_update',
+      businessId: 1,
+      content: "🍽️ New Summer Menu Alert! We're excited to introduce fresh Caribbean lobster dishes and tropical cocktails. Come taste the flavors of paradise!",
+      mediaUrl: "/api/placeholder/400/300",
+      mediaType: "image",
+      createdAt: new Date(Date.now() - 2 * 60 * 60 * 1000),
+      business: {
+        id: 1,
+        name: "Ocean View Restaurant",
+        imageUrl: "/api/placeholder/50/50",
+        category: "restaurant",
+        distance: 0.8
+      },
+      engagement: {
+        likes: 47,
+        comments: 12,
+        shares: 8,
+        isLiked: false,
+        isBookmarked: false
+      }
     },
-    enabled: !!user,
-  });
+    {
+      id: 2,
+      type: 'birthday',
+      userId: 2,
+      content: "🎉 Today is Maria's birthday! Send her your best wishes and maybe treat her to something special from her favorites.",
+      createdAt: new Date(Date.now() - 4 * 60 * 60 * 1000),
+      author: {
+        id: 2,
+        username: "maria_santos",
+        fullName: "Maria Santos",
+        profilePicture: "/api/placeholder/50/50"
+      },
+      birthday: {
+        friendName: "Maria Santos",
+        friendId: 2,
+        profilePicture: "/api/placeholder/50/50"
+      },
+      engagement: {
+        likes: 23,
+        comments: 18,
+        shares: 3,
+        isLiked: true,
+        isBookmarked: false
+      }
+    },
+    {
+      id: 3,
+      type: 'review',
+      userId: 3,
+      businessId: 3,
+      content: "Just had the most incredible diving experience at Klein Bonaire! The visibility was perfect and we saw sea turtles, rays, and colorful reef fish. Highly recommend Reef Diving Adventures for their professional guides!",
+      mediaUrl: "/api/placeholder/400/300",
+      mediaType: "image",
+      createdAt: new Date(Date.now() - 6 * 60 * 60 * 1000),
+      author: {
+        id: 3,
+        username: "carlos_explorer",
+        fullName: "Carlos Rodriguez",
+        profilePicture: "/api/placeholder/50/50"
+      },
+      business: {
+        id: 3,
+        name: "Reef Diving Adventures",
+        imageUrl: "/api/placeholder/50/50",
+        category: "service",
+        distance: 1.2
+      },
+      review: {
+        rating: 5,
+        businessName: "Reef Diving Adventures",
+        snippet: "Professional guides, amazing underwater experience!"
+      },
+      engagement: {
+        likes: 34,
+        comments: 9,
+        shares: 15,
+        isLiked: false,
+        isBookmarked: true
+      }
+    },
+    {
+      id: 4,
+      type: 'user_post',
+      userId: 4,
+      content: "Found this hidden gem today! 🏖️ A secluded beach on the east coast with the most beautiful coral formations just offshore. Perfect for snorkeling and completely peaceful. #HiddenBonaire #IslandLife",
+      mediaUrl: "/api/placeholder/400/300",
+      mediaType: "image",
+      createdAt: new Date(Date.now() - 8 * 60 * 60 * 1000),
+      author: {
+        id: 4,
+        username: "elena_wanderlust",
+        fullName: "Elena Rodriguez",
+        profilePicture: "/api/placeholder/50/50"
+      },
+      engagement: {
+        likes: 52,
+        comments: 21,
+        shares: 12,
+        isLiked: true,
+        isBookmarked: true
+      }
+    },
+    {
+      id: 5,
+      type: 'business_update',
+      businessId: 4,
+      content: "🌅 Wind & Kite Festival starts tomorrow! Join us for three days of windsurfing competitions, kite flying workshops, and beach parties. Free entry for all activities!",
+      mediaUrl: "/api/placeholder/400/300",
+      mediaType: "image",
+      createdAt: new Date(Date.now() - 12 * 60 * 60 * 1000),
+      business: {
+        id: 4,
+        name: "Bonaire Wind Festival Org",
+        imageUrl: "/api/placeholder/50/50",
+        category: "events",
+        distance: 2.1
+      },
+      engagement: {
+        likes: 89,
+        comments: 31,
+        shares: 24,
+        isLiked: false,
+        isBookmarked: false
+      }
+    },
+    {
+      id: 6,
+      type: 'suggestion',
+      businessId: 5,
+      content: "We noticed you love coffee! ☕ Bean There Coffee Co. just opened a new location near you with artisanal blends and cozy island vibes.",
+      mediaUrl: "/api/placeholder/400/300",
+      mediaType: "image",
+      createdAt: new Date(Date.now() - 16 * 60 * 60 * 1000),
+      business: {
+        id: 5,
+        name: "Bean There Coffee Co.",
+        imageUrl: "/api/placeholder/50/50",
+        category: "cafe",
+        distance: 0.5
+      },
+      suggestion: {
+        reason: "Based on your coffee preferences",
+        tags: ["coffee", "cozy", "new"],
+        isFollowing: false
+      },
+      engagement: {
+        likes: 15,
+        comments: 4,
+        shares: 2,
+        isLiked: false,
+        isBookmarked: false
+      }
+    },
+    {
+      id: 7,
+      type: 'review',
+      userId: 5,
+      businessId: 6,
+      content: "Absolutely magical experience at the Donkey Sanctuary! 🐴 These gentle creatures have such personalities. The guided tour was informative and the staff's dedication to animal welfare is inspiring. A must-visit for families!",
+      mediaUrl: "/api/placeholder/400/300",
+      mediaType: "image",
+      createdAt: new Date(Date.now() - 20 * 60 * 60 * 1000),
+      author: {
+        id: 5,
+        username: "family_adventures",
+        fullName: "Sofia Martinez",
+        profilePicture: "/api/placeholder/50/50"
+      },
+      business: {
+        id: 6,
+        name: "Bonaire Donkey Sanctuary",
+        imageUrl: "/api/placeholder/50/50",
+        category: "attractions",
+        distance: 3.2
+      },
+      review: {
+        rating: 5,
+        businessName: "Bonaire Donkey Sanctuary",
+        snippet: "Heartwarming experience, great for families!"
+      },
+      engagement: {
+        likes: 67,
+        comments: 24,
+        shares: 18,
+        isLiked: true,
+        isBookmarked: false
+      }
+    },
+    {
+      id: 8,
+      type: 'user_post',
+      userId: 6,
+      content: "Sunset sailing tonight was incredible! 🌅⛵ The colors over the Caribbean were absolutely breathtaking. Nothing beats Bonaire's natural beauty. Grateful to call this paradise home!",
+      mediaUrl: "/api/placeholder/400/300",
+      mediaType: "image",
+      createdAt: new Date(Date.now() - 24 * 60 * 60 * 1000),
+      author: {
+        id: 6,
+        username: "island_sailor",
+        fullName: "Mike Thompson",
+        profilePicture: "/api/placeholder/50/50"
+      },
+      engagement: {
+        likes: 78,
+        comments: 16,
+        shares: 9,
+        isLiked: false,
+        isBookmarked: true
+      }
+    },
+    {
+      id: 9,
+      type: 'business_update',
+      businessId: 7,
+      content: "🎨 New art exhibition opening this weekend! Local artists showcase 'Colors of Bonaire' featuring vibrant paintings, sculptures, and photography inspired by our beautiful island.",
+      mediaUrl: "/api/placeholder/400/300",
+      mediaType: "image",
+      createdAt: new Date(Date.now() - 28 * 60 * 60 * 1000),
+      business: {
+        id: 7,
+        name: "Bonaire Arts & Crafts Guild",
+        imageUrl: "/api/placeholder/50/50",
+        category: "arts",
+        distance: 1.8
+      },
+      engagement: {
+        likes: 42,
+        comments: 13,
+        shares: 7,
+        isLiked: false,
+        isBookmarked: false
+      }
+    },
+    {
+      id: 10,
+      type: 'user_post',
+      userId: 7,
+      content: "Just completed the Local Coffee Shop Challenge! ☕ Visited 5 amazing cafes and discovered so many unique blends. My favorite was the coconut cold brew at Sunrise Cafe. Thanks @beanthere for the awesome challenge!",
+      createdAt: new Date(Date.now() - 32 * 60 * 60 * 1000),
+      author: {
+        id: 7,
+        username: "coffee_hunter",
+        fullName: "Anna van Berg",
+        profilePicture: "/api/placeholder/50/50"
+      },
+      engagement: {
+        likes: 29,
+        comments: 8,
+        shares: 4,
+        isLiked: true,
+        isBookmarked: false
+      }
+    }
+  ];
+
+  // Use demo posts instead of API call for now
+  const posts = demoPosts;
+  const isLoading = false;
+  
+  const refetch = () => {
+    // In a real app, this would refetch from the API
+    console.log('Refreshing feed...');
+  };
 
   // Filter posts based on search
   const filteredPosts = React.useMemo(() => {
@@ -128,31 +388,81 @@ export default function NewspaperPage({ onBack }: NewspaperPageProps) {
     );
   }, [posts, searchQuery]);
 
-  const handleLikePost = async (postId: number) => {
-    try {
-      await apiRequest('POST', `/api/newspaper/posts/${postId}/like`);
-      refetch();
-    } catch (error) {
-      console.error('Error liking post:', error);
-    }
+  const handleLikePost = (postId: number) => {
+    const post = posts.find(p => p.id === postId);
+    if (!post) return;
+
+    const currentEngagement = postEngagements[postId] || {
+      likes: post.engagement?.likes || 0,
+      isLiked: post.engagement?.isLiked || false,
+      isBookmarked: post.engagement?.isBookmarked || false
+    };
+
+    const newIsLiked = !currentEngagement.isLiked;
+    const newLikes = newIsLiked ? currentEngagement.likes + 1 : currentEngagement.likes - 1;
+
+    setPostEngagements(prev => ({
+      ...prev,
+      [postId]: {
+        ...currentEngagement,
+        likes: newLikes,
+        isLiked: newIsLiked
+      }
+    }));
+
+    // Show feedback
+    toast({
+      title: newIsLiked ? "Post liked!" : "Like removed",
+      description: newIsLiked ? "Added to your liked posts" : "Removed from liked posts",
+      duration: 2000,
+    });
   };
 
-  const handleBookmarkPost = async (postId: number) => {
-    try {
-      await apiRequest('POST', `/api/newspaper/posts/${postId}/bookmark`);
-      refetch();
-    } catch (error) {
-      console.error('Error bookmarking post:', error);
-    }
+  const handleBookmarkPost = (postId: number) => {
+    const post = posts.find(p => p.id === postId);
+    if (!post) return;
+
+    const currentEngagement = postEngagements[postId] || {
+      likes: post.engagement?.likes || 0,
+      isLiked: post.engagement?.isLiked || false,
+      isBookmarked: post.engagement?.isBookmarked || false
+    };
+
+    const newIsBookmarked = !currentEngagement.isBookmarked;
+
+    setPostEngagements(prev => ({
+      ...prev,
+      [postId]: {
+        ...currentEngagement,
+        isBookmarked: newIsBookmarked
+      }
+    }));
+
+    // Show feedback
+    toast({
+      title: newIsBookmarked ? "Post bookmarked!" : "Bookmark removed",
+      description: newIsBookmarked ? "Saved to your bookmarks" : "Removed from bookmarks",
+      duration: 2000,
+    });
   };
 
   const handleSharePost = (post: Post) => {
-    if (navigator.share) {
-      navigator.share({
-        title: `${post.author?.fullName || 'inBonaire'} - ${post.content.slice(0, 50)}...`,
-        url: window.location.href,
+    // Copy link to clipboard
+    const postUrl = `${window.location.origin}/post/${post.id}`;
+    navigator.clipboard.writeText(postUrl).then(() => {
+      toast({
+        title: "Link copied!",
+        description: "Post link copied to clipboard",
+        duration: 2000,
       });
-    }
+    }).catch(() => {
+      // Fallback for older browsers or if clipboard API fails
+      toast({
+        title: "Share this post",
+        description: "Copy and share this amazing content with your friends!",
+        duration: 3000,
+      });
+    });
   };
 
   const getPostIcon = (type: string) => {
@@ -356,15 +666,15 @@ export default function NewspaperPage({ onBack }: NewspaperPageProps) {
                     size="sm" 
                     onClick={() => handleLikePost(post.id)}
                     className={cn(
-                      "flex items-center gap-2 p-0 h-auto",
-                      post.engagement.isLiked && "text-red-500"
+                      "flex items-center gap-2 p-0 h-auto transition-colors",
+                      (postEngagements[post.id]?.isLiked ?? post.engagement.isLiked) && "text-red-500"
                     )}
                   >
                     <Heart className={cn(
-                      "h-4 w-4",
-                      post.engagement.isLiked && "fill-current"
+                      "h-4 w-4 transition-all",
+                      (postEngagements[post.id]?.isLiked ?? post.engagement.isLiked) && "fill-current scale-110"
                     )} />
-                    <span className="text-xs">{post.engagement.likes}</span>
+                    <span className="text-xs">{postEngagements[post.id]?.likes ?? post.engagement.likes}</span>
                   </Button>
                   
                   <Button variant="ghost" size="sm" className="flex items-center gap-2 p-0 h-auto">
@@ -376,7 +686,7 @@ export default function NewspaperPage({ onBack }: NewspaperPageProps) {
                     variant="ghost" 
                     size="sm" 
                     onClick={() => handleSharePost(post)}
-                    className="flex items-center gap-2 p-0 h-auto"
+                    className="flex items-center gap-2 p-0 h-auto hover:text-blue-500 transition-colors"
                   >
                     <Share className="h-4 w-4" />
                     <span className="text-xs">{post.engagement.shares}</span>
@@ -388,10 +698,15 @@ export default function NewspaperPage({ onBack }: NewspaperPageProps) {
                   size="sm"
                   onClick={() => handleBookmarkPost(post.id)}
                   className={cn(
-                    "p-0 h-auto",
-                    post.engagement.isBookmarked && "text-blue-500"
+                    "p-0 h-auto transition-colors",
+                    (postEngagements[post.id]?.isBookmarked ?? post.engagement.isBookmarked) && "text-yellow-500"
                   )}
                 >
+                  <Bookmark className={cn(
+                    "h-4 w-4 transition-all",
+                    (postEngagements[post.id]?.isBookmarked ?? post.engagement.isBookmarked) && "fill-current scale-110"
+                  )} />
+                </Button>
                   <Bookmark className={cn(
                     "h-4 w-4",
                     post.engagement.isBookmarked && "fill-current"
