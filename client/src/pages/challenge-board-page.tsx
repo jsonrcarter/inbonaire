@@ -277,16 +277,6 @@ export default function ChallengeBoardPage() {
   const handleChallengeClick = (challenge: any) => {
     setSelectedChallenge(challenge);
   };
-    const matchesType = typeFilter === "all" || challenge.type === typeFilter;
-    
-    if (selectedTab === "active") {
-      return matchesSearch && matchesType && challenge.status === 'ACTIVE' && new Date(challenge.endDate) > new Date();
-    }
-    if (selectedTab === "joined") {
-      return matchesSearch && matchesType && challenge.userParticipation;
-    }
-    return matchesSearch && matchesType;
-  }) || [];
 
   const handleParticipate = (challengeId: number) => {
     if (!user) {
