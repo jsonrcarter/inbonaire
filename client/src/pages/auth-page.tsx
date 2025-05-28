@@ -34,6 +34,7 @@ import { signInWithPopup } from "firebase/auth";
 import { useToast } from "@/hooks/use-toast";
 import { motion, AnimatePresence } from "framer-motion";
 import inBonaireLogo from "../assets/inbonaire-logo.png";
+import MultiStepRegistration from "@/components/multi-step-registration";
 
 const loginSchema = z.object({
   username: z.string().min(1, "Username is required"),
@@ -61,6 +62,8 @@ export default function AuthPage() {
   const [isResettingPassword, setIsResettingPassword] = useState(false);
   const [resetPasswordSuccess, setResetPasswordSuccess] = useState(false);
   const [resetPasswordOpen, setResetPasswordOpen] = useState(false);
+  const [registrationOpen, setRegistrationOpen] = useState(false);
+  const [selectedAccountType, setSelectedAccountType] = useState<'user' | 'business'>('user');
   const logoRef = useRef<HTMLDivElement>(null);
   const { toast } = useToast();
 
@@ -371,199 +374,65 @@ export default function AuthPage() {
           </TabsContent>
 
           <TabsContent value="register">
-            <Form {...registerForm}>
-              <form
-                onSubmit={registerForm.handleSubmit(onRegisterSubmit)}
-                className="space-y-4"
-              >
-                <FormField
-                  control={registerForm.control}
-                  name="username"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Username</FormLabel>
-                      <FormControl>
-                        <Input placeholder="Choose a username" {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={registerForm.control}
-                  name="email"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Email</FormLabel>
-                      <FormControl>
-                        <Input
-                          type="email"
-                          placeholder="Enter your email"
-                          {...field}
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={registerForm.control}
-                  name="fullName"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Full Name (Optional)</FormLabel>
-                      <FormControl>
-                        <Input placeholder="Enter your full name" {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={registerForm.control}
-                  name="password"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Password</FormLabel>
-                      <FormControl>
-                        <Input
-                          type="password"
-                          placeholder="Create a password"
-                          {...field}
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={registerForm.control}
-                  name="confirmPassword"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Confirm Password</FormLabel>
-                      <FormControl>
-                        <Input
-                          type="password"
-                          placeholder="Confirm your password"
-                          {...field}
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={registerForm.control}
-                  name="role"
-                  render={({ field }) => (
-                    <FormItem className="space-y-3">
-                      <FormLabel>Account Type</FormLabel>
-                      <FormControl>
-                        <RadioGroup
-                          onValueChange={field.onChange}
-                          defaultValue={field.value}
-                          className="flex flex-col space-y-2 sm:flex-row sm:space-y-0 sm:space-x-4"
-                        >
-                          <div className="flex items-center space-x-2 border rounded-md p-3 cursor-pointer hover:bg-gray-50 transition-colors flex-1">
-                            <RadioGroupItem value="CUSTOMER" id="customer" />
-                            <Label htmlFor="customer" className="flex items-center cursor-pointer">
-                              <User className="h-5 w-5 mr-2 text-muted-foreground" />
-                              <div>
-                                <p className="font-medium">Customer</p>
-                                <p className="text-sm text-muted-foreground">Browse local businesses and events</p>
-                              </div>
-                            </Label>
-                          </div>
-                          <div className="flex items-center space-x-2 border rounded-md p-3 cursor-pointer hover:bg-gray-50 transition-colors flex-1">
-                            <RadioGroupItem value="BUSINESS" id="business" />
-                            <Label htmlFor="business" className="flex items-center cursor-pointer">
-                              <Building2 className="h-5 w-5 mr-2 text-muted-foreground" />
-                              <div>
-                                <p className="font-medium">Business</p>
-                                <p className="text-sm text-muted-foreground">Manage your business profile and orders</p>
-                              </div>
-                            </Label>
-                          </div>
-                        </RadioGroup>
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
+            <div className="space-y-6">
+              {/* Account Type Selection */}
+              <div className="space-y-4">
+                <h3 className="text-lg font-semibold text-center">Choose Account Type</h3>
+                
+                {/* User Account Button */}
                 <Button
-                  type="submit"
-                  className="w-full relative overflow-hidden transition-all hover:shadow-md group"
-                  disabled={registerMutation.isPending}
+                  variant="outline"
+                  className="w-full h-16 flex flex-col items-center justify-center gap-2 border-2 hover:border-primary hover:bg-primary/5"
+                  onClick={() => {
+                    setSelectedAccountType('user');
+                    setRegistrationOpen(true);
+                  }}
                 >
-                  <span className="absolute inset-0 w-full h-full bg-gradient-to-r from-transparent via-white to-transparent opacity-0 group-hover:opacity-20 group-hover:animate-shimmer"></span>
-                  {registerMutation.isPending ? "Registering..." : "Register"}
+                  <User className="h-6 w-6 text-primary" />
+                  <div className="text-center">
+                    <div className="font-medium">User Account</div>
+                    <div className="text-xs text-muted-foreground">Personal account for customers</div>
+                  </div>
                 </Button>
-              </form>
-            </Form>
 
-            {/* Social login buttons for registration */}
-            <div className="mt-6">
-              <div className="relative">
-                <div className="absolute inset-0 flex items-center">
-                  <span className="w-full border-t border-gray-300" />
-                </div>
-                <div className="relative flex justify-center text-xs uppercase">
-                  <span className="bg-white px-2 text-muted-foreground">Or sign up with</span>
-                </div>
+                {/* Business Account Button */}
+                <Button
+                  variant="outline" 
+                  className="w-full h-16 flex flex-col items-center justify-center gap-2 border-2 hover:border-primary hover:bg-primary/5"
+                  onClick={() => {
+                    setSelectedAccountType('business');
+                    setRegistrationOpen(true);
+                  }}
+                >
+                  <Building2 className="h-6 w-6 text-primary" />
+                  <div className="text-center">
+                    <div className="font-medium">Business Account</div>
+                    <div className="text-xs text-muted-foreground">Business account for local entrepreneurs</div>
+                  </div>
+                </Button>
               </div>
 
-              <div className="mt-6 grid grid-cols-2 gap-3">
-                <SocialLoginButton
-                  provider="google"
-                  onClick={() => handleSocialLogin('google')}
-                >
-                  <svg className="mr-2 h-4 w-4" viewBox="0 0 24 24">
-                    <path
-                      d="M12.0003 4.75C13.7703 4.75 15.3553 5.36002 16.6053 6.54998L20.0303 3.125C17.9502 1.19 15.2353 0 12.0003 0C7.31028 0 3.25526 2.69 1.28027 6.60998L5.27028 9.70498C6.21525 6.86002 8.87028 4.75 12.0003 4.75Z"
-                      fill="#EA4335"
-                    />
-                    <path
-                      d="M23.49 12.275C23.49 11.49 23.415 10.73 23.3 10H12V14.51H18.47C18.18 15.99 17.34 17.25 16.08 18.1L19.945 21.1C22.2 19.01 23.49 15.92 23.49 12.275Z"
-                      fill="#4285F4"
-                    />
-                    <path
-                      d="M5.26498 14.2949C5.02498 13.5699 4.88501 12.7999 4.88501 11.9999C4.88501 11.1999 5.01998 10.4299 5.26498 9.7049L1.275 6.60986C0.46 8.22986 0 10.0599 0 11.9999C0 13.9399 0.46 15.7699 1.28 17.3899L5.26498 14.2949Z"
-                      fill="#FBBC05"
-                    />
-                    <path
-                      d="M12.0004 24.0001C15.2404 24.0001 17.9654 22.935 19.9454 21.095L16.0804 18.095C15.0054 18.82 13.6204 19.25 12.0004 19.25C8.87537 19.25 6.22034 17.14 5.27037 14.295L1.28033 17.39C3.25033 21.31 7.31033 24.0001 12.0004 24.0001Z"
-                      fill="#34A853"
-                    />
-                  </svg>
-                  Google
-                </SocialLoginButton>
-                <SocialLoginButton
-                  provider="facebook"
-                  onClick={() => handleSocialLogin('facebook')}
-                >
-                  <svg className="mr-2 h-4 w-4 text-[#1877F2]" fill="currentColor" viewBox="0 0 24 24">
-                    <path d="M9.19795 21.5H13.198V13.4901H16.8021L17.198 9.50977H13.198V7.5C13.198 6.94772 13.6457 6.5 14.198 6.5H17.198V2.5H14.198C11.4365 2.5 9.19795 4.73858 9.19795 7.5V9.50977H7.19795L6.80206 13.4901H9.19795V21.5Z" />
-                  </svg>
-                  Facebook
-                </SocialLoginButton>
+              <div className="mt-6 text-center">
+                <p className="text-sm text-muted-foreground">
+                  Already have an account?{" "}
+                  <Button
+                    variant="link"
+                    className="p-0"
+                    onClick={() => setActiveTab("login")}
+                  >
+                    Login
+                  </Button>
+                </p>
               </div>
-            </div>
-
-            <div className="mt-6 text-center">
-              <p className="text-sm text-muted-foreground">
-                Already have an account?{" "}
-                <Button
-                  variant="link"
-                  className="p-0"
-                  onClick={() => setActiveTab("login")}
-                >
-                  Login
-                </Button>
-              </p>
-            </div>
           </TabsContent>
         </Tabs>
+
+        {/* Multi-Step Registration Dialog */}
+        <MultiStepRegistration
+          isOpen={registrationOpen}
+          onClose={() => setRegistrationOpen(false)}
+          accountType={selectedAccountType}
+        />
       </div>
 
       <div className="hidden lg:block lg:w-1/2 bg-primary">
