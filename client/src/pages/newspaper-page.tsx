@@ -921,7 +921,7 @@ export default function NewspaperPage({ onBack }: NewspaperPageProps) {
               <TabsTrigger value="feed" className="text-sm">News Feed</TabsTrigger>
               <TabsTrigger value="challenges" className="text-sm">
                 <span className="flex items-center gap-2">
-                  Community Challenges
+                  Challenges
                   <Badge variant="secondary" className="text-xs px-1.5 py-0.5">{demoChallenges.length}</Badge>
                 </span>
               </TabsTrigger>
@@ -1001,7 +1001,7 @@ export default function NewspaperPage({ onBack }: NewspaperPageProps) {
         {activeTab === 'challenges' && (
           <div className="p-4">
             <div className="mb-6">
-              <h2 className="text-lg font-bold mb-2">Community Challenges</h2>
+              <h2 className="text-lg font-bold mb-2">Challenges</h2>
               <p className="text-sm text-muted-foreground mb-4">
                 Join exciting challenges from local businesses and discover amazing experiences around Bonaire!
               </p>
