@@ -194,8 +194,8 @@ export default function AuthPage() {
           className="w-full max-w-md mx-auto"
         >
           <TabsList className="grid w-full grid-cols-2 mb-6 bg-gray-100 dark:bg-gray-800">
-            <TabsTrigger value="login" className="data-[state=active]:bg-white dark:data-[state=active]:bg-gray-700">Login</TabsTrigger>
-            <TabsTrigger value="register" className="data-[state=active]:bg-white dark:data-[state=active]:bg-gray-700">Register</TabsTrigger>
+            <TabsTrigger value="login" className="data-[state=active]:bg-white dark:data-[state=active]:bg-gray-700 text-gray-900 dark:text-gray-100">Login</TabsTrigger>
+            <TabsTrigger value="register" className="data-[state=active]:bg-white dark:data-[state=active]:bg-gray-700 text-gray-900 dark:text-gray-100">Register</TabsTrigger>
           </TabsList>
 
           <TabsContent value="login">
@@ -209,9 +209,13 @@ export default function AuthPage() {
                   name="username"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Username or Email</FormLabel>
+                      <FormLabel className="text-gray-900 dark:text-gray-100 font-medium">Username or Email</FormLabel>
                       <FormControl>
-                        <Input placeholder="Enter your username or email" {...field} />
+                        <Input 
+                          placeholder="Enter your username or email" 
+                          {...field} 
+                          className="text-gray-900 dark:text-gray-100 placeholder:text-gray-500 dark:placeholder:text-gray-400"
+                        />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -222,12 +226,13 @@ export default function AuthPage() {
                   name="password"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Password</FormLabel>
+                      <FormLabel className="text-gray-900 dark:text-gray-100 font-medium">Password</FormLabel>
                       <FormControl>
                         <Input
                           type="password"
                           placeholder="Enter your password"
                           {...field}
+                          className="text-gray-900 dark:text-gray-100 placeholder:text-gray-500 dark:placeholder:text-gray-400"
                         />
                       </FormControl>
                       <FormMessage />
@@ -278,13 +283,14 @@ export default function AuthPage() {
                   <>
                     <div className="flex items-center space-x-4 py-2">
                       <div className="grid flex-1 gap-2">
-                        <Label htmlFor="reset-email">Email</Label>
+                        <Label htmlFor="reset-email" className="text-gray-900 dark:text-gray-100 font-medium">Email</Label>
                         <Input
                           id="reset-email"
                           type="email"
                           placeholder="Enter your email address"
                           value={resetPasswordEmail}
                           onChange={(e) => setResetPasswordEmail(e.target.value)}
+                          className="text-gray-900 dark:text-gray-100 placeholder:text-gray-500 dark:placeholder:text-gray-400"
                         />
                       </div>
                     </div>
@@ -318,7 +324,7 @@ export default function AuthPage() {
                   <span className="w-full border-t border-gray-300 dark:border-gray-700" />
                 </div>
                 <div className="relative flex justify-center text-xs uppercase">
-                  <span className="bg-white dark:bg-gray-900 px-2 text-muted-foreground dark:text-gray-400">Or continue with</span>
+                  <span className="bg-white dark:bg-gray-900 px-2 text-gray-600 dark:text-gray-400 font-medium">Or continue with</span>
                 </div>
               </div>
 
@@ -360,11 +366,11 @@ export default function AuthPage() {
             </div>
 
             <div className="mt-6 text-center">
-              <p className="text-sm text-muted-foreground">
+              <p className="text-sm text-gray-600 dark:text-gray-400">
                 Don't have an account?{" "}
                 <Button
                   variant="link"
-                  className="p-0"
+                  className="p-0 text-primary hover:text-primary/80"
                   onClick={() => setActiveTab("register")}
                 >
                   Register
@@ -377,12 +383,12 @@ export default function AuthPage() {
             <div className="space-y-6">
               {/* Account Type Selection */}
               <div className="space-y-4">
-                <h3 className="text-lg font-semibold text-center">Choose Account Type</h3>
+                <h3 className="text-lg font-semibold text-center text-gray-900 dark:text-gray-100">Choose Account Type</h3>
                 
                 {/* User Account Button */}
                 <Button
                   variant="outline"
-                  className="w-full h-16 flex flex-col items-center justify-center gap-2 border-2 hover:border-primary hover:bg-primary/5"
+                  className="w-full h-16 flex flex-col items-center justify-center gap-2 border-2 hover:border-primary hover:bg-primary/5 text-gray-900 dark:text-gray-100"
                   onClick={() => {
                     setSelectedAccountType('user');
                     setRegistrationOpen(true);
@@ -390,15 +396,15 @@ export default function AuthPage() {
                 >
                   <User className="h-6 w-6 text-primary" />
                   <div className="text-center">
-                    <div className="font-medium">User Account</div>
-                    <div className="text-xs text-muted-foreground">Personal account for customers</div>
+                    <div className="font-medium text-gray-900 dark:text-gray-100">User Account</div>
+                    <div className="text-xs text-gray-600 dark:text-gray-400">Personal account for customers</div>
                   </div>
                 </Button>
 
                 {/* Business Account Button */}
                 <Button
                   variant="outline" 
-                  className="w-full h-16 flex flex-col items-center justify-center gap-2 border-2 hover:border-primary hover:bg-primary/5"
+                  className="w-full h-16 flex flex-col items-center justify-center gap-2 border-2 hover:border-primary hover:bg-primary/5 text-gray-900 dark:text-gray-100"
                   onClick={() => {
                     setSelectedAccountType('business');
                     setRegistrationOpen(true);
@@ -406,18 +412,18 @@ export default function AuthPage() {
                 >
                   <Building2 className="h-6 w-6 text-primary" />
                   <div className="text-center">
-                    <div className="font-medium">Business Account</div>
-                    <div className="text-xs text-muted-foreground">Business account for local entrepreneurs</div>
+                    <div className="font-medium text-gray-900 dark:text-gray-100">Business Account</div>
+                    <div className="text-xs text-gray-600 dark:text-gray-400">Business account for local entrepreneurs</div>
                   </div>
                 </Button>
               </div>
 
               <div className="mt-6 text-center">
-                <p className="text-sm text-muted-foreground">
+                <p className="text-sm text-gray-600 dark:text-gray-400">
                   Already have an account?{" "}
                   <Button
                     variant="link"
-                    className="p-0"
+                    className="p-0 text-primary hover:text-primary/80"
                     onClick={() => setActiveTab("login")}
                   >
                     Login
