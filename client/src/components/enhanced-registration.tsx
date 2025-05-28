@@ -1206,10 +1206,10 @@ export default function EnhancedRegistration({
               <div className="flex items-start gap-3">
                 <CheckCircle2 className="h-5 w-5 text-green-600 mt-0.5" />
                 <div>
-                  <p className="text-sm font-medium text-green-800 dark:text-green-200">
+                  <p className="text-sm font-medium text-green-700 dark:text-green-200">
                     Ready to create your account!
                   </p>
-                  <p className="text-xs text-green-600 dark:text-green-400 mt-1">
+                  <p className="text-xs text-green-600 dark:text-green-300 mt-1">
                     Click "Complete Registration" to finalize your inBonaire account.
                   </p>
                 </div>
