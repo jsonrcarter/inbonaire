@@ -1,6 +1,6 @@
 import { Link, useRoute } from "wouter";
 import { cn } from "@/lib/utils";
-import { Utensils, Calendar, ShoppingBag, Bell, Store, BarChart2, ShoppingCart, MessageSquare, Package } from "lucide-react";
+import { Utensils, Calendar, ShoppingBag, Bell, Store, BarChart2, ShoppingCart, MessageSquare, Package, Home } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { useLanguage } from "@/hooks/use-language";
 import { useBusinessAccount } from "@/hooks/use-business-account";
@@ -10,26 +10,26 @@ export function BottomNavigation() {
   const { t } = useLanguage(); 
   const { hasBusinessAccount } = useBusinessAccount();
   const isBusinessUser = user?.role === "BUSINESS";
-  
+
   // Consumer routes
   const [isHomeActive] = useRoute("/");
   const [isEventsActive] = useRoute("/events");
   const [isShoppingActive] = useRoute("/shopping");
   const [isServicesActive] = useRoute("/services");
   const [isChatActive] = useRoute("/chat");
-  
+
   // Business routes
   const [isBusinessDashboardActive] = useRoute("/business-dashboard");
   const [isBusinessOrdersActive] = useRoute("/business-orders");
   const [isBusinessAnalyticsActive] = useRoute("/business-analytics");
   const [isBusinessMessagesActive] = useRoute("/business-messages");
   const [isBusinessInventoryActive] = useRoute("/business-inventory");
-  
+
   // Don't show bottom navigation on certain pages
   const [isAuthActive] = useRoute("/auth");
   const [isBusinessDetailActive] = useRoute("/business/:id");
   if (isAuthActive || isBusinessDetailActive) return null;
-  
+
   // Show business navigation for business users
   if (isBusinessUser && hasBusinessAccount) {
     return (
@@ -44,7 +44,7 @@ export function BottomNavigation() {
               <span className="text-xs">{t('navigation.dashboard')}</span>
             </a>
           </Link>
-          
+
           <Link href="/business-orders">
             <a className={cn(
               "p-2 flex flex-col items-center justify-center w-1/5 pt-2 pb-1",
@@ -54,7 +54,7 @@ export function BottomNavigation() {
               <span className="text-xs">{t('navigation.orders')}</span>
             </a>
           </Link>
-          
+
           <Link href="/business-inventory">
             <a className={cn(
               "p-2 flex flex-col items-center justify-center w-1/5 pt-2 pb-1",
@@ -64,7 +64,7 @@ export function BottomNavigation() {
               <span className="text-xs">Inventory</span>
             </a>
           </Link>
-          
+
           <Link href="/business-analytics">
             <a className={cn(
               "p-2 flex flex-col items-center justify-center w-1/5 pt-2 pb-1",
@@ -74,7 +74,7 @@ export function BottomNavigation() {
               <span className="text-xs">{t('navigation.analytics')}</span>
             </a>
           </Link>
-          
+
           <Link href="/business-messages">
             <a className={cn(
               "p-2 flex flex-col items-center justify-center w-1/5 pt-2 pb-1",
@@ -88,21 +88,27 @@ export function BottomNavigation() {
       </nav>
     );
   }
-  
+
   // Default consumer navigation
   return (
     <nav className="fixed bottom-0 left-0 right-0 bg-white dark:bg-gray-900 dark:border-gray-800 shadow-lg border-t z-40">
       <div className="flex justify-around">
-        <Link href="/">
+        <Link href={user?.role === "BUSINESS" ? "/business-dashboard" : "/"}>
           <a className={cn(
             "p-1 flex flex-col items-center justify-center w-1/5 pt-2 pb-1",
-            isHomeActive ? "text-primary" : "text-muted-foreground dark:text-gray-400"
+            (user?.role === "BUSINESS" ? isBusinessDashboardActive : isHomeActive) ? "text-primary" : "text-muted-foreground dark:text-gray-400"
           )}>
-            <Utensils className="text-lg mb-1 h-4 w-4" />
-            <span className="text-xs">{t('navigation.food')}</span>
+            {user?.role === "BUSINESS" ? (
+              <Store className="text-lg mb-1 h-4 w-4" />
+            ) : (
+              <Home className="text-lg mb-1 h-4 w-4" />
+            )}
+            <span className="text-xs">
+              {user?.role === "BUSINESS" ? t('navigation.dashboard') : t('navigation.food')}
+            </span>
           </a>
         </Link>
-        
+
         <Link href="/events">
           <a className={cn(
             "p-1 flex flex-col items-center justify-center w-1/5 pt-2 pb-1",
@@ -112,7 +118,7 @@ export function BottomNavigation() {
             <span className="text-xs">{t('navigation.events')}</span>
           </a>
         </Link>
-        
+
         <Link href="/shopping">
           <a className={cn(
             "p-1 flex flex-col items-center justify-center w-1/5 pt-2 pb-1",
@@ -122,7 +128,7 @@ export function BottomNavigation() {
             <span className="text-xs">{t('navigation.shopping')}</span>
           </a>
         </Link>
-        
+
         <Link href="/services">
           <a className={cn(
             "p-1 flex flex-col items-center justify-center w-1/5 pt-2 pb-1",

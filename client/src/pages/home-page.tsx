@@ -15,14 +15,20 @@ import { FullScreenMap } from "@/components/full-screen-map";
 import { CustomBreadcrumbs } from "@/components/custom-breadcrumbs";
 import { formatCategory } from "@/lib/utils/constants";
 import { useLocation } from "wouter";
+import { useAuth } from "@/hooks/use-auth";
 
 export default function HomePage() {
   const [, navigate] = useLocation();
+  const { user } = useAuth();
   
-  // Redirect to food page
+  // Redirect based on user type
   useEffect(() => {
-    navigate("/food");
-  }, [navigate]);
+    if (user?.role === "BUSINESS") {
+      navigate("/business-dashboard");
+    } else {
+      navigate("/food");
+    }
+  }, [navigate, user]);
   
   // These states would only be used if the redirect fails
   const [selectedCategory, setSelectedCategory] = useState("ALL");
