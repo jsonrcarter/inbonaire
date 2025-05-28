@@ -613,7 +613,7 @@ export default function EventsPage() {
                 <Beer className="mr-1 h-4 w-4" /> Happy Hour
               </TabsTrigger>
               <TabsTrigger value="feed" className="flex items-center text-xs">
-                <Users className="mr-1 h-4 w-4" /> News Feed
+                <Users className="mr-1 h-4 w-4" /> Newspaper
               </TabsTrigger>
               <TabsTrigger value="challenges" className="flex items-center text-xs">
                 <Target className="mr-1 h-4 w-4" /> Challenges
@@ -770,7 +770,7 @@ export default function EventsPage() {
             {/* NEWS FEED TAB */}
             <TabsContent value="feed">
               <div className="mb-4">
-                <h2 className="text-xl font-bold mb-2">Community News Feed</h2>
+                <h2 className="text-xl font-bold mb-2">Community Newspaper</h2>
                 <p className="text-sm text-muted-foreground mb-4">
                   Stay connected with local happenings, friend updates, and business news
                 </p>
