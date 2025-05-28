@@ -448,23 +448,24 @@ export default function NewspaperPage({ onBack }: NewspaperPageProps) {
     });
   };
 
-  const handleSharePost = (post: Post) => {
-    // Copy link to clipboard
-    const postUrl = `${window.location.origin}/post/${post.id}`;
-    navigator.clipboard.writeText(postUrl).then(() => {
-      toast({
-        title: "Link copied!",
-        description: "Post link copied to clipboard",
-        duration: 2000,
-      });
-    }).catch(() => {
-      // Fallback for older browsers or if clipboard API fails
-      toast({
-        title: "Share this post",
-        description: "Copy and share this amazing content with your friends!",
-        duration: 3000,
-      });
+  const handleSendGift = (friendId: number, friendName: string) => {
+    // Navigate to gift selection for the friend
+    toast({
+      title: "Gift Options Opening",
+      description: `Select a gift for ${friendName} from their favorites or popular items`,
+      duration: 3000,
     });
+    // In a real app, this would navigate to a gift selection page
+  };
+
+  const handleStartChat = (friendId: number, friendName: string) => {
+    // Navigate to chat with the friend
+    toast({
+      title: "Opening Chat",
+      description: `Starting conversation with ${friendName}`,
+      duration: 2000,
+    });
+    // In a real app, this would navigate to the chat page
   };
 
   const getPostIcon = (type: string) => {
@@ -570,11 +571,19 @@ export default function NewspaperPage({ onBack }: NewspaperPageProps) {
                   It's {post.birthday.friendName}'s special day!
                 </p>
                 <div className="flex items-center justify-center gap-3">
-                  <Button size="sm" className="bg-pink-500 hover:bg-pink-600">
+                  <Button 
+                    size="sm" 
+                    className="bg-pink-500 hover:bg-pink-600"
+                    onClick={() => handleSendGift(post.birthday!.friendId, post.birthday!.friendName)}
+                  >
                     <Gift className="h-4 w-4 mr-2" />
                     Send Gift
                   </Button>
-                  <Button variant="outline" size="sm">
+                  <Button 
+                    variant="outline" 
+                    size="sm"
+                    onClick={() => handleStartChat(post.birthday!.friendId, post.birthday!.friendName)}
+                  >
                     <MessageCircle className="h-4 w-4 mr-2" />
                     Start Chat
                   </Button>
@@ -657,12 +666,12 @@ export default function NewspaperPage({ onBack }: NewspaperPageProps) {
             </div>
           )}
 
-          {/* Engagement Actions */}
+          {/* Engagement Actions - Only Like Button */}
           {post.engagement && (
             <>
               <Separator className="my-3" />
               <div className="flex items-center justify-between">
-                <div className="flex items-center gap-4">
+                <div className="flex items-center">
                   <Button 
                     variant="ghost" 
                     size="sm" 
@@ -678,37 +687,7 @@ export default function NewspaperPage({ onBack }: NewspaperPageProps) {
                     )} />
                     <span className="text-xs">{postEngagements[post.id]?.likes ?? post.engagement.likes}</span>
                   </Button>
-                  
-                  <Button variant="ghost" size="sm" className="flex items-center gap-2 p-0 h-auto">
-                    <MessageCircle className="h-4 w-4" />
-                    <span className="text-xs">{post.engagement.comments}</span>
-                  </Button>
-                  
-                  <Button 
-                    variant="ghost" 
-                    size="sm" 
-                    onClick={() => handleSharePost(post)}
-                    className="flex items-center gap-2 p-0 h-auto hover:text-blue-500 transition-colors"
-                  >
-                    <Share className="h-4 w-4" />
-                    <span className="text-xs">{post.engagement.shares}</span>
-                  </Button>
                 </div>
-                
-                <Button 
-                  variant="ghost" 
-                  size="sm"
-                  onClick={() => handleBookmarkPost(post.id)}
-                  className={cn(
-                    "p-0 h-auto transition-colors",
-                    (postEngagements[post.id]?.isBookmarked ?? post.engagement.isBookmarked) && "text-yellow-500"
-                  )}
-                >
-                  <Bookmark className={cn(
-                    "h-4 w-4 transition-all",
-                    (postEngagements[post.id]?.isBookmarked ?? post.engagement.isBookmarked) && "fill-current scale-110"
-                  )} />
-                </Button>
               </div>
             </>
           )}
@@ -963,14 +942,12 @@ export default function NewspaperPage({ onBack }: NewspaperPageProps) {
               />
             </div>
 
-            <Tabs value={activeFilter} onValueChange={setActiveFilter}>
-              <TabsList className="grid w-full grid-cols-4">
-                <TabsTrigger value="all" className="text-xs">All</TabsTrigger>
-                <TabsTrigger value="friends" className="text-xs">Friends</TabsTrigger>
-                <TabsTrigger value="business" className="text-xs">Business</TabsTrigger>
-                <TabsTrigger value="local" className="text-xs">Local</TabsTrigger>
-              </TabsList>
-            </Tabs>
+            {/* Simplified to single "All" category */}
+            <div className="flex items-center justify-center">
+              <div className="bg-primary text-primary-foreground px-4 py-2 rounded-full text-sm font-medium">
+                All Posts
+              </div>
+            </div>
           </div>
         )}
       </div>
