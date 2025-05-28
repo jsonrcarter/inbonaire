@@ -12,6 +12,7 @@ import { useAuth } from '@/hooks/use-auth';
 import { useFriends } from '@/hooks/use-friends';
 import { useLanguage } from '@/hooks/use-language';
 import { useLocation } from '@/hooks/use-location';
+import { useToast } from '@/hooks/use-toast';
 import { apiRequest } from '@/lib/queryClient';
 import { 
   ArrowLeft,
@@ -103,6 +104,7 @@ export default function NewspaperPage({ onBack }: NewspaperPageProps) {
   const { friends } = useFriends();
   const { t } = useLanguage();
   const { currentLocation } = useLocation();
+  const { toast } = useToast();
   
   const [activeTab, setActiveTab] = React.useState('feed');
   const [activeFilter, setActiveFilter] = React.useState('all');
@@ -705,11 +707,6 @@ export default function NewspaperPage({ onBack }: NewspaperPageProps) {
                   <Bookmark className={cn(
                     "h-4 w-4 transition-all",
                     (postEngagements[post.id]?.isBookmarked ?? post.engagement.isBookmarked) && "fill-current scale-110"
-                  )} />
-                </Button>
-                  <Bookmark className={cn(
-                    "h-4 w-4",
-                    post.engagement.isBookmarked && "fill-current"
                   )} />
                 </Button>
               </div>
