@@ -1,34 +1,16 @@
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { 
   Trophy, 
-  Star, 
-  Users, 
-  Calendar, 
-  Gift, 
-  Heart, 
-  MessageCircle, 
-  Share2,
-  Filter,
-  Search,
-  ArrowLeft,
-  Target,
-  Camera,
-  ShoppingBag,
-  MapPin,
-  Timer
+  Search
 } from "lucide-react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/use-auth";
-import type { CommunityChallenge, ChallengeParticipation } from "@shared/schema";
+import ChallengesGrid from "@/components/challenges-grid";
 
 interface ChallengeCardProps {
   challenge: CommunityChallenge & {
@@ -165,37 +147,136 @@ export default function ChallengeBoardPage() {
   const [typeFilter, setTypeFilter] = useState("all");
   const [selectedChallenge, setSelectedChallenge] = useState<any>(null);
 
-  // Fetch challenges
-  const { data: challenges, isLoading } = useQuery<any[]>({
-    queryKey: ['/api/challenges', selectedTab, typeFilter],
-    enabled: true
+  // Demo challenges data with all the requested features
+  const demoChallenges = [
+    {
+      id: 1,
+      title: "Sunset Photo Contest",
+      description: "Capture the most beautiful sunset view from our restaurant terrace and win a romantic dinner for two!",
+      businessName: "Ocean View Restaurant",
+      businessId: 1,
+      type: 'PHOTO_CONTEST',
+      status: 'ACTIVE',
+      startDate: new Date('2024-01-01'),
+      endDate: new Date('2024-12-31'),
+      participants: 45,
+      prize: "Romantic dinner for two + bottle of wine",
+      imageUrl: "https://images.unsplash.com/photo-1506905925346-21bda4d32df4?w=400&h=400&fit=crop",
+      location: "Ocean View Restaurant Terrace",
+      requirements: "Photo must be taken during sunset hours (5-7 PM)",
+      progress: 75,
+      isParticipating: true,
+      hasCompleted: false,
+    },
+    {
+      id: 2,
+      title: "Check-in Challenge",
+      description: "Check in at our location 5 times this month to earn exclusive rewards and become a VIP member!",
+      businessName: "Bonaire Coffee House",
+      businessId: 2,
+      type: 'CHECK_IN',
+      status: 'ACTIVE',
+      startDate: new Date('2024-01-01'),
+      endDate: new Date('2024-12-31'),
+      participants: 28,
+      prize: "Free coffee for a month + VIP card",
+      imageUrl: "https://images.unsplash.com/photo-1501339847302-ac426a4a7cbb?w=400&h=400&fit=crop",
+      requirements: "Must check in during business hours",
+      progress: 40,
+      isParticipating: true,
+      hasCompleted: false,
+    },
+    {
+      id: 3,
+      title: "Dive Photography Challenge",
+      description: "Share your best underwater photos from our dive tours and showcase Bonaire's marine life!",
+      businessName: "Bonaire Diving Center",
+      businessId: 3,
+      type: 'PHOTO_CONTEST',
+      status: 'ACTIVE',
+      startDate: new Date('2024-01-01'),
+      endDate: new Date('2024-12-31'),
+      participants: 67,
+      prize: "Free advanced diving course",
+      imageUrl: "https://images.unsplash.com/photo-1582967788606-a171c1080cb0?w=400&h=400&fit=crop",
+      requirements: "Photos must be taken during our dive tours",
+      isParticipating: false,
+      hasCompleted: false,
+    },
+    {
+      id: 4,
+      title: "Local Taste Challenge",
+      description: "Try 10 different local dishes from our menu and become a true Bonaire foodie!",
+      businessName: "Local Flavors Restaurant",
+      businessId: 4,
+      type: 'PURCHASE_GOAL',
+      status: 'ACTIVE',
+      startDate: new Date('2024-01-01'),
+      endDate: new Date('2024-12-31'),
+      participants: 34,
+      prize: "Chef's special dinner + cookbook",
+      requirements: "Must order and finish each dish",
+      progress: 60,
+      isParticipating: true,
+      hasCompleted: false,
+    },
+    {
+      id: 5,
+      title: "Social Media Star",
+      description: "Share your experience at our shop on social media with #BonaireShopping to win amazing prizes!",
+      businessName: "Island Treasures Shop",
+      businessId: 5,
+      type: 'SOCIAL_SHARE',
+      status: 'COMPLETED',
+      startDate: new Date('2024-01-01'),
+      endDate: new Date('2024-06-30'),
+      participants: 89,
+      prize: "Shopping voucher $100",
+      imageUrl: "https://images.unsplash.com/photo-1441986300917-64674bd600d8?w=400&h=400&fit=crop",
+      requirements: "Must include #BonaireShopping hashtag",
+      isParticipating: true,
+      hasCompleted: true,
+    },
+    {
+      id: 6,
+      title: "Windsurfing Trivia",
+      description: "Test your knowledge about windsurfing and Bonaire's wind conditions in our fun trivia challenge!",
+      businessName: "Windsurf Paradise",
+      businessId: 6,
+      type: 'TRIVIA',
+      status: 'ACTIVE',
+      startDate: new Date('2024-01-01'),
+      endDate: new Date('2024-12-31'),
+      participants: 23,
+      prize: "Free windsurfing lesson",
+      requirements: "Must score 80% or higher",
+      isParticipating: false,
+      hasCompleted: false,
+    }
+  ];
+
+  // Filter challenges based on tab, search, and type
+  const filteredChallenges = demoChallenges.filter(challenge => {
+    // Tab filter
+    if (selectedTab === 'active' && challenge.status !== 'ACTIVE') return false;
+    if (selectedTab === 'joined' && !challenge.isParticipating) return false;
+    
+    // Search filter
+    if (searchQuery && !challenge.title.toLowerCase().includes(searchQuery.toLowerCase()) && 
+        !challenge.businessName.toLowerCase().includes(searchQuery.toLowerCase())) return false;
+    
+    // Type filter
+    if (typeFilter !== 'all' && challenge.type !== typeFilter) return false;
+    
+    return true;
   });
 
-  // Join challenge mutation
-  const joinChallengeMutation = useMutation({
-    mutationFn: async (challengeId: number) => {
-      const res = await apiRequest("POST", "/api/challenges/participate", { challengeId });
-      return await res.json();
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['/api/challenges'] });
-      toast({
-        title: "Challenge Joined!",
-        description: "You've successfully joined the challenge. Good luck!",
-      });
-    },
-    onError: (error: Error) => {
-      toast({
-        title: "Failed to Join",
-        description: error.message,
-        variant: "destructive",
-      });
-    },
-  });
+  const activeCount = demoChallenges.filter(c => c.status === 'ACTIVE').length;
+  const completedCount = demoChallenges.filter(c => c.status === 'COMPLETED').length;
 
-  const filteredChallenges = challenges?.filter(challenge => {
-    const matchesSearch = challenge.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                         challenge.businessName.toLowerCase().includes(searchQuery.toLowerCase());
+  const handleChallengeClick = (challenge: any) => {
+    setSelectedChallenge(challenge);
+  };
     const matchesType = typeFilter === "all" || challenge.type === typeFilter;
     
     if (selectedTab === "active") {
