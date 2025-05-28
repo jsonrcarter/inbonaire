@@ -364,6 +364,68 @@ export const insertShoppingCartItemSchema = createInsertSchema(shoppingCartItems
   updatedAt: true,
 });
 
+// Challenge types and status enums
+export const challengeTypeEnum = pgEnum('challenge_type', [
+  'PHOTO_CONTEST',
+  'CHECK_IN', 
+  'PURCHASE_GOAL',
+  'TRIVIA',
+  'SOCIAL_SHARE',
+  'SCAVENGER_HUNT'
+]);
+
+export const challengeStatusEnum = pgEnum('challenge_status', [
+  'DRAFT',
+  'ACTIVE',
+  'COMPLETED',
+  'UPCOMING',
+  'CANCELLED'
+]);
+
+// Challenges schema
+export const challenges = pgTable("challenges", {
+  id: serial("id").primaryKey(),
+  businessId: integer("business_id").notNull(),
+  title: text("title").notNull(),
+  description: text("description").notNull(),
+  type: challengeTypeEnum("type").notNull(),
+  status: challengeStatusEnum("status").default('DRAFT'),
+  startDate: timestamp("start_date").notNull(),
+  endDate: timestamp("end_date").notNull(),
+  prize: text("prize").notNull(),
+  imageUrl: text("image_url"),
+  requirements: text("requirements"),
+  maxParticipants: integer("max_participants"),
+  participantCount: integer("participant_count").default(0),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertChallengeSchema = createInsertSchema(challenges).omit({
+  id: true,
+  participantCount: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+// Challenge participants schema
+export const challengeParticipants = pgTable("challenge_participants", {
+  id: serial("id").primaryKey(),
+  challengeId: integer("challenge_id").notNull(),
+  userId: integer("user_id").notNull(),
+  joinedAt: timestamp("joined_at").defaultNow(),
+  completedAt: timestamp("completed_at"),
+  progress: integer("progress").default(0), // Percentage 0-100
+  submissionData: json("submission_data"), // Challenge-specific submission data
+  isCompleted: boolean("is_completed").default(false),
+  notes: text("notes"),
+});
+
+export const insertChallengeParticipantSchema = createInsertSchema(challengeParticipants).omit({
+  id: true,
+  joinedAt: true,
+});
+
 // Business account schema for inBonairePro
 export const businessAccounts = pgTable("business_accounts", {
   id: serial("id").primaryKey(),
@@ -1226,30 +1288,7 @@ export const insertInventoryTransactionSchema = createInsertSchema(inventoryTran
   createdAt: true,
 });
 
-// Challenge status enum
-export const challengeStatusEnum = pgEnum('challenge_status', [
-  'ACTIVE',
-  'COMPLETED', 
-  'EXPIRED',
-  'DRAFT',
-  'PAUSED'
-]);
-
-// Challenge type enum
-export const challengeTypeEnum = pgEnum('challenge_type', [
-  'PHOTO_CONTEST',
-  'CHECK_IN',
-  'PURCHASE_GOAL',
-  'SOCIAL_SHARE',
-  'REVIEW_CHALLENGE',
-  'LOYALTY_POINTS',
-  'COMMUNITY_GOAL',
-  'TRIVIA',
-  'SCAVENGER_HUNT',
-  'REFERRAL'
-]);
-
-// Community Challenges schema
+// Community Challenges schema (uses existing challenge enums defined above)
 export const communityChallenges = pgTable("community_challenges", {
   id: serial("id").primaryKey(),
   businessId: integer("business_id").notNull(),
