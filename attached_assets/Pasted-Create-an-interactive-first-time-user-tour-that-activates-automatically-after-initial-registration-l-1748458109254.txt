@@ -1,0 +1,102 @@
+Create an interactive first-time user tour that activates automatically after initial registration/login, guiding users through core app features with visual elegance. Implement:
+
+1. Tour Activation & Flow
+Auto-Trigger:
+
+Launch tour immediately after first successful login/registration.
+
+Only runs once per account (track via user profile flag).
+
+Contextual Activation:
+
+Resume tour when entering each main tab for the first time (e.g., Home → Food → Shopping).
+
+Control Options:
+
+"Next" button (progresses within current tab segment).
+
+"Skip Tour" button (cancels entire tour permanently).
+
+2. Visual Design & Animation
+Overlay Style:
+
+Dark semi-transparent backdrop with spotlight focus on featured elements.
+
+Smooth zoom/pulse animations on highlighted buttons/tabs.
+
+Tooltip Cards:
+
+Minimalist design matching app theme (orange/red accents).
+
+Concise text with icons (e.g., 📍 for location, 💬 for chat).
+
+Arrow pointers dynamically aligned to target elements.
+
+Transitions:
+
+Fade/slide animations between steps (0.3s duration).
+
+3. Tour Content Structure
+Per-Tab Segments:
+
+Home Tab:
+
+Highlight location flag: "Set your island to see local gems!"
+
+Spotlight search bar: "Find businesses, friends, or services."
+
+Food Tab:
+
+Show vegan filter: "Tap here for dietary preferences."
+
+Pin restaurant card: "Browse menus and place orders!"
+
+Messages Tab:
+
+Feature chat icon: "Message friends or businesses instantly."
+
+Profile Tab:
+
+Show settings gear: "Customize language, theme, and more!"
+
+Key Feature Highlights:
+
+Swipe gesture demo: "Swipe left→right for news and updates!"
+
+Friend list access: "Save contacts for quick gifting!"
+
+Business ordering: "Click any menu item to buy or invite friends!"
+
+4. Technical Requirements
+Progress Tracking:
+
+Save completed segments (e.g., "food_tour_done") to prevent repeats.
+
+Language Support:
+
+Translate all tour text dynamically based on user language.
+
+Performance:
+
+Preload tour assets to prevent lag.
+
+Cancel tour if app runs on low memory.
+
+Edge Cases:
+
+Handle screen rotation mid-tour.
+
+Pause tour during calls/notifications.
+
+5. UX Refinements
+Non-Intrusive:
+
+4-second auto-progress if user inactive.
+
+Skip button always visible (bottom right).
+
+Positive Reinforcement:
+
+Celebration micro-animation on tour completion.
+
+Tooltip: "You're all set! 🎉 Explore now."
