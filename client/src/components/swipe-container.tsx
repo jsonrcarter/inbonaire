@@ -1,7 +1,8 @@
-import React from 'react';
-import { useSwipeNavigation } from '@/hooks/use-swipe-navigation';
-import NewspaperDemo from '@/pages/newspaper-demo';
+import React, { useState } from 'react';
+import { useSwipeGesture } from '@/hooks/use-swipe-gesture';
+import NewspaperPage from '@/pages/newspaper-page';
 import { cn } from '@/lib/utils';
+import { useLocation } from 'wouter';
 
 interface SwipeContainerProps {
   children: React.ReactNode;
@@ -9,88 +10,86 @@ interface SwipeContainerProps {
 }
 
 export function SwipeContainer({ children, className }: SwipeContainerProps) {
-  const [showNewspaper, setShowNewspaper] = React.useState(false);
-  const [isTransitioning, setIsTransitioning] = React.useState(false);
-  const containerRef = React.useRef<HTMLDivElement>(null);
+  const [location, setLocation] = useLocation();
+  const [showNewspaper, setShowNewspaper] = useState(false);
 
-  const handleSwipeRight = React.useCallback(() => {
-    if (!showNewspaper) {
-      setIsTransitioning(true);
+  const { swipeHandlers, swipeState, isSwipeActive } = useSwipeGesture({
+    onSwipeRight: () => {
+      // Navigate to newspaper page with smooth transition
       setShowNewspaper(true);
-      setTimeout(() => setIsTransitioning(false), 300);
-    }
-  }, [showNewspaper]);
-
-  const handleSwipeLeft = React.useCallback(() => {
-    if (showNewspaper) {
-      setIsTransitioning(true);
-      setShowNewspaper(false);
-      setTimeout(() => setIsTransitioning(false), 300);
-    }
-  }, [showNewspaper]);
-
-  const handleNewspaperBack = React.useCallback(() => {
-    setIsTransitioning(true);
-    setShowNewspaper(false);
-    setTimeout(() => setIsTransitioning(false), 300);
-  }, []);
-
-  const { bindSwipeListeners } = useSwipeNavigation({
-    onSwipeLeft: handleSwipeLeft,
-    onSwipeRight: handleSwipeRight,
-    threshold: 50, // Lower threshold for easier swiping
-    preventScroll: false // Allow normal scrolling
+      setTimeout(() => {
+        setLocation('/newspaper');
+      }, 100);
+    },
+    threshold: 80,
+    preventDefaultTouchmoveEvent: true,
   });
 
-  React.useEffect(() => {
-    const container = containerRef.current;
-    if (!container) return;
+  const handleCloseNewspaper = () => {
+    setShowNewspaper(false);
+    setLocation('/');
+  };
 
-    const cleanup = bindSwipeListeners(container);
-    return cleanup;
-  }, [bindSwipeListeners]);
+  // Calculate swipe progress for animation
+  const swipeProgress = swipeState.swipeDirection === 'right' 
+    ? Math.min(swipeState.swipeDistance / 80, 1) 
+    : 0;
 
   return (
     <div 
-      ref={containerRef}
-      className={cn(
-        "relative w-full h-full overflow-hidden",
-        className
-      )}
+      className={cn("relative overflow-hidden min-h-screen", className)}
+      {...swipeHandlers}
     >
-      {/* Main Content */}
-      <div
+      {/* Main Content with swipe translation */}
+      <div 
         className={cn(
-          "absolute inset-0 transition-transform duration-300 ease-out",
-          showNewspaper ? "-translate-x-full" : "translate-x-0",
-          isTransitioning && "pointer-events-none"
+          "transition-transform duration-200 ease-out",
+          isSwipeActive && swipeState.swipeDirection === 'right' && "transform"
         )}
+        style={{
+          transform: isSwipeActive && swipeState.swipeDirection === 'right' 
+            ? `translateX(${Math.min(swipeState.swipeDistance * 0.5, 100)}px)` 
+            : 'translateX(0)',
+        }}
       >
         {children}
       </div>
 
-      {/* Newspaper Tab */}
-      <div
-        className={cn(
-          "absolute inset-0 transition-transform duration-300 ease-out",
-          showNewspaper ? "translate-x-0" : "translate-x-full",
-          isTransitioning && "pointer-events-none"
-        )}
-      >
-        {showNewspaper && (
-          <NewspaperPage onBack={handleNewspaperBack} />
-        )}
-      </div>
-
-      {/* Swipe Indicator */}
-      {!showNewspaper && (
-        <div className="absolute top-1/2 left-2 transform -translate-y-1/2 opacity-50 pointer-events-none">
-          <div className="flex items-center gap-1 text-muted-foreground text-xs">
-            <div className="w-2 h-0.5 bg-current rounded-full animate-pulse" />
-            <div className="w-2 h-0.5 bg-current rounded-full animate-pulse delay-75" />
-            <div className="w-2 h-0.5 bg-current rounded-full animate-pulse delay-150" />
-          </div>
+      {/* Newspaper preview sliding in from right */}
+      {isSwipeActive && swipeState.swipeDirection === 'right' && swipeState.swipeDistance > 20 && (
+        <div 
+          className="fixed inset-0 z-40 bg-white dark:bg-gray-900 shadow-lg transition-transform duration-200 ease-out"
+          style={{
+            transform: `translateX(${100 - (swipeProgress * 100)}%)`,
+          }}
+        >
+          <NewspaperPage onBack={handleCloseNewspaper} />
         </div>
+      )}
+
+      {/* Swipe indicator */}
+      {isSwipeActive && swipeState.swipeDirection === 'right' && swipeState.swipeDistance > 20 && (
+        <div 
+          className="fixed left-4 top-1/2 transform -translate-y-1/2 z-50 bg-primary text-white px-4 py-2 rounded-full text-sm font-medium shadow-lg transition-opacity duration-200"
+          style={{
+            opacity: Math.min(swipeProgress, 1),
+          }}
+        >
+          <span className="flex items-center gap-2">
+            <span>→</span>
+            <span>News Feed</span>
+          </span>
+        </div>
+      )}
+
+      {/* Dark overlay on main content during swipe */}
+      {isSwipeActive && swipeState.swipeDirection === 'right' && swipeState.swipeDistance > 20 && (
+        <div 
+          className="fixed inset-0 z-30 bg-black transition-opacity duration-200"
+          style={{
+            opacity: swipeProgress * 0.3,
+          }}
+        />
       )}
     </div>
   );
