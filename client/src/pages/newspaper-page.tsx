@@ -405,9 +405,204 @@ export default function NewspaperPage({ onBack }: NewspaperPageProps) {
     );
   };
 
+  // Demo challenges data with newspaper timeline integration
+  const demoChallenges = [
+    {
+      id: 1,
+      title: "Sunset Beach Photo Contest",
+      description: "Capture the most stunning sunset from any beach in Bonaire. Show us your paradise view!",
+      businessName: "Tropical Paradise Resort",
+      businessId: 1,
+      type: "PHOTO_CONTEST",
+      status: "ACTIVE",
+      startDate: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000),
+      endDate: new Date(Date.now() + 5 * 24 * 60 * 60 * 1000),
+      participants: 127,
+      prize: "$200 resort credit + dinner for two",
+      imageUrl: "/api/placeholder/300/200",
+      timelineActivity: "15 new submissions today",
+      recentWinner: null
+    },
+    {
+      id: 2,
+      title: "Local Coffee Shop Challenge",
+      description: "Visit 3 different coffee shops in Kralendijk and share your favorite drink from each!",
+      businessName: "Bean There Coffee Co.",
+      businessId: 2,
+      type: "CHECK_IN",
+      status: "ACTIVE",
+      startDate: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000),
+      endDate: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000),
+      participants: 89,
+      prize: "Free coffee for a month",
+      imageUrl: "/api/placeholder/300/200",
+      timelineActivity: "23 check-ins this week",
+      recentWinner: "Maria Santos completed the challenge!"
+    },
+    {
+      id: 3,
+      title: "Diving Trivia Master",
+      description: "Test your knowledge about Bonaire's marine life and dive sites. Weekly trivia questions!",
+      businessName: "Reef Diving Adventures",
+      businessId: 3,
+      type: "TRIVIA",
+      status: "ACTIVE",
+      startDate: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000),
+      endDate: new Date(Date.now() + 11 * 24 * 60 * 60 * 1000),
+      participants: 156,
+      prize: "Free night dive experience",
+      imageUrl: "/api/placeholder/300/200",
+      timelineActivity: "New trivia question posted",
+      recentWinner: null
+    },
+    {
+      id: 4,
+      title: "Share Your Island Adventure",
+      description: "Post about your favorite hidden gem or activity in Bonaire. Help fellow travelers discover magic!",
+      businessName: "Bonaire Tourism Board",
+      businessId: 4,
+      type: "SOCIAL_SHARE",
+      status: "ACTIVE",
+      startDate: new Date(Date.now() - 10 * 24 * 60 * 60 * 1000),
+      endDate: new Date(Date.now() + 20 * 24 * 60 * 60 * 1000),
+      participants: 203,
+      prize: "Island tour package for 4 people",
+      imageUrl: "/api/placeholder/300/200",
+      timelineActivity: "42 amazing discoveries shared",
+      recentWinner: null
+    },
+    {
+      id: 5,
+      title: "Local Dish Purchase Goal",
+      description: "Try 5 traditional dishes from different local restaurants. Taste the authentic flavors of Bonaire!",
+      businessName: "Kralendijk Restaurant Association",
+      businessId: 5,
+      type: "PURCHASE_GOAL",
+      status: "ACTIVE",
+      startDate: new Date(Date.now() - 5 * 24 * 60 * 60 * 1000),
+      endDate: new Date(Date.now() + 25 * 24 * 60 * 60 * 1000),
+      participants: 178,
+      prize: "Gourmet dining experience + cooking class",
+      imageUrl: "/api/placeholder/300/200",
+      timelineActivity: "67 dishes tried today",
+      recentWinner: "Carlos Rodriguez completed the challenge!"
+    },
+    {
+      id: 6,
+      title: "Flamingo Spotting Safari",
+      description: "Find and photograph flamingos in their natural habitat. Create a photo collection of these magnificent birds!",
+      businessName: "Wildlife Tours Bonaire",
+      businessId: 6,
+      type: "SCAVENGER_HUNT",
+      status: "ACTIVE",
+      startDate: new Date(Date.now() - 1 * 24 * 60 * 60 * 1000),
+      endDate: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+      participants: 94,
+      prize: "Private wildlife photography tour",
+      imageUrl: "/api/placeholder/300/200",
+      timelineActivity: "12 flamingo photos submitted",
+      recentWinner: null
+    },
+    {
+      id: 7,
+      title: "Wind & Kite Festival Check-in",
+      description: "Join us at the annual Wind & Kite Festival! Check in at different activity stations around the event.",
+      businessName: "Bonaire Wind Festival Org",
+      businessId: 7,
+      type: "CHECK_IN",
+      status: "ENDING_SOON",
+      startDate: new Date(Date.now() - 14 * 24 * 60 * 60 * 1000),
+      endDate: new Date(Date.now() + 2 * 24 * 60 * 60 * 1000),
+      participants: 312,
+      prize: "Windsurfing equipment package",
+      imageUrl: "/api/placeholder/300/200",
+      timelineActivity: "Last 2 days to participate!",
+      recentWinner: null
+    },
+    {
+      id: 8,
+      title: "Sea Salt Harvest Experience",
+      description: "Learn about traditional salt harvesting and share your experience at the salt flats!",
+      businessName: "Cargill Salt Bonaire",
+      businessId: 8,
+      type: "PHOTO_CONTEST",
+      status: "ACTIVE",
+      startDate: new Date(Date.now() - 8 * 24 * 60 * 60 * 1000),
+      endDate: new Date(Date.now() + 12 * 24 * 60 * 60 * 1000),
+      participants: 145,
+      prize: "Educational tour + artisanal salt collection",
+      imageUrl: "/api/placeholder/300/200",
+      timelineActivity: "Beautiful salt flat photos coming in",
+      recentWinner: null
+    },
+    {
+      id: 9,
+      title: "Conch Bar Cave Explorer",
+      description: "Visit the mysterious Conch Bar Cave and answer questions about its geological features!",
+      businessName: "Adventure Tours Bonaire",
+      businessId: 9,
+      type: "TRIVIA",
+      status: "ACTIVE",
+      startDate: new Date(Date.now() - 6 * 24 * 60 * 60 * 1000),
+      endDate: new Date(Date.now() + 8 * 24 * 60 * 60 * 1000),
+      participants: 67,
+      prize: "Cave exploration gear set",
+      imageUrl: "/api/placeholder/300/200",
+      timelineActivity: "Cave knowledge quiz available",
+      recentWinner: null
+    },
+    {
+      id: 10,
+      title: "Local Artisan Treasure Hunt",
+      description: "Discover local artists and craftspeople around the island. Collect stamps from 6 different artisan shops!",
+      businessName: "Bonaire Arts & Crafts Guild",
+      businessId: 10,
+      type: "SCAVENGER_HUNT",
+      status: "ACTIVE",
+      startDate: new Date(Date.now() - 12 * 24 * 60 * 60 * 1000),
+      endDate: new Date(Date.now() + 18 * 24 * 60 * 60 * 1000),
+      participants: 89,
+      prize: "Handcrafted art piece + workshop session",
+      imageUrl: "/api/placeholder/300/200",
+      timelineActivity: "New artisan shop discovered!",
+      recentWinner: null
+    },
+    {
+      id: 11,
+      title: "Sustainable Tourism Champion",
+      description: "Share your eco-friendly travel practices and inspire others to protect our beautiful island!",
+      businessName: "Green Bonaire Initiative",
+      businessId: 11,
+      type: "SOCIAL_SHARE",
+      status: "ACTIVE",
+      startDate: new Date(Date.now() - 15 * 24 * 60 * 60 * 1000),
+      endDate: new Date(Date.now() + 15 * 24 * 60 * 60 * 1000),
+      participants: 234,
+      prize: "Eco-tour package + sustainability kit",
+      imageUrl: "/api/placeholder/300/200",
+      timelineActivity: "Inspiring eco-tips being shared",
+      recentWinner: "Elena Rodriguez completed the challenge!"
+    },
+    {
+      id: 12,
+      title: "Bonaire Donkey Sanctuary Visit",
+      description: "Visit our beloved donkeys and share your heartwarming experience with these gentle creatures!",
+      businessName: "Bonaire Donkey Sanctuary",
+      businessId: 12,
+      type: "PHOTO_CONTEST",
+      status: "ACTIVE",
+      startDate: new Date(Date.now() - 4 * 24 * 60 * 60 * 1000),
+      endDate: new Date(Date.now() + 26 * 24 * 60 * 60 * 1000),
+      participants: 176,
+      prize: "Adopt-a-donkey package + sanctuary tour",
+      imageUrl: "/api/placeholder/300/200",
+      timelineActivity: "Adorable donkey photos flooding in!",
+      recentWinner: null
+    }
+  ];
+
   return (
     <div className="min-h-screen bg-background">
-
       {/* Header */}
       <div className="sticky top-0 z-50 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 border-b">
         <div className="flex items-center justify-between p-4">
@@ -415,7 +610,7 @@ export default function NewspaperPage({ onBack }: NewspaperPageProps) {
             <Button variant="ghost" size="sm" onClick={onBack}>
               <ArrowLeft className="h-4 w-4" />
             </Button>
-            <h1 className="text-xl font-bold">Newspaper</h1>
+            <h1 className="text-xl font-bold">inBonaire News</h1>
           </div>
           
           <div className="flex items-center gap-2">
@@ -428,84 +623,224 @@ export default function NewspaperPage({ onBack }: NewspaperPageProps) {
           </div>
         </div>
 
-        {/* Search and Filters */}
-        <div className="p-4 pt-0 space-y-3">
-          <div className="relative">
-            <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
-            <Input
-              type="search"
-              placeholder="Search posts, friends, businesses..."
-              className="pl-10"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-            />
-          </div>
-
-          <Tabs value={activeFilter} onValueChange={setActiveFilter}>
-            <TabsList className="grid w-full grid-cols-4">
-              <TabsTrigger value="all" className="text-xs">All</TabsTrigger>
-              <TabsTrigger value="friends" className="text-xs">Friends</TabsTrigger>
-              <TabsTrigger value="business" className="text-xs">Business</TabsTrigger>
-              <TabsTrigger value="local" className="text-xs">Local</TabsTrigger>
+        {/* Main Tabs */}
+        <div className="p-4 pt-0">
+          <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
+            <TabsList className="grid w-full grid-cols-2">
+              <TabsTrigger value="feed" className="text-sm">News Feed</TabsTrigger>
+              <TabsTrigger value="challenges" className="text-sm">
+                <span className="flex items-center gap-2">
+                  Community Challenges
+                  <Badge variant="secondary" className="text-xs px-1.5 py-0.5">{demoChallenges.length}</Badge>
+                </span>
+              </TabsTrigger>
             </TabsList>
           </Tabs>
         </div>
-      </div>
 
-      {/* Feed Content */}
-      <div className="p-4">
-        {isLoading ? (
-          <div className="space-y-4">
-            {[...Array(3)].map((_, i) => (
-              <Card key={i} className="animate-pulse">
-                <CardHeader>
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 bg-muted rounded-full" />
-                    <div className="space-y-2 flex-1">
-                      <div className="h-4 bg-muted rounded w-1/3" />
-                      <div className="h-3 bg-muted rounded w-1/4" />
-                    </div>
-                  </div>
-                </CardHeader>
-                <CardContent>
-                  <div className="space-y-2">
-                    <div className="h-4 bg-muted rounded w-full" />
-                    <div className="h-4 bg-muted rounded w-3/4" />
-                  </div>
-                </CardContent>
-              </Card>
-            ))}
-          </div>
-        ) : filteredPosts.length === 0 ? (
-          <div className="text-center py-12">
-            <Users className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
-            <h3 className="text-lg font-medium mb-2">No posts yet</h3>
-            <p className="text-muted-foreground mb-4">
-              {searchQuery 
-                ? "No posts match your search criteria" 
-                : "Start following friends and businesses to see updates here"
-              }
-            </p>
-            {!searchQuery && (
-              <Button>
-                <Plus className="h-4 w-4 mr-2" />
-                Create Your First Post
-              </Button>
-            )}
-          </div>
-        ) : (
-          <div className="space-y-0">
-            {filteredPosts.map(renderPost)}
+        {activeTab === 'feed' && (
+          <div className="px-4 pb-4 space-y-3">
+            <div className="relative">
+              <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+              <Input
+                type="search"
+                placeholder="Search posts, friends, businesses..."
+                className="pl-10"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+              />
+            </div>
+
+            <Tabs value={activeFilter} onValueChange={setActiveFilter}>
+              <TabsList className="grid w-full grid-cols-4">
+                <TabsTrigger value="all" className="text-xs">All</TabsTrigger>
+                <TabsTrigger value="friends" className="text-xs">Friends</TabsTrigger>
+                <TabsTrigger value="business" className="text-xs">Business</TabsTrigger>
+                <TabsTrigger value="local" className="text-xs">Local</TabsTrigger>
+              </TabsList>
+            </Tabs>
           </div>
         )}
       </div>
 
-      {/* Create Post Button */}
-      <div className="fixed bottom-6 right-6">
-        <Button size="lg" className="rounded-full shadow-lg">
-          <Plus className="h-5 w-5" />
-        </Button>
+      {/* Tab Content */}
+      <div className="flex-1 overflow-auto">
+        {activeTab === 'feed' && (
+          <div className="p-4">
+            {isLoading ? (
+              <div className="space-y-4">
+                {[...Array(3)].map((_, i) => (
+                  <Card key={i} className="animate-pulse">
+                    <CardHeader>
+                      <div className="flex items-center gap-3">
+                        <div className="w-10 h-10 bg-muted rounded-full" />
+                        <div className="space-y-2 flex-1">
+                          <div className="h-4 bg-muted rounded w-1/3" />
+                          <div className="h-3 bg-muted rounded w-1/4" />
+                        </div>
+                      </div>
+                    </CardHeader>
+                    <CardContent>
+                      <div className="space-y-2">
+                        <div className="h-4 bg-muted rounded w-full" />
+                        <div className="h-4 bg-muted rounded w-3/4" />
+                      </div>
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            ) : filteredPosts.length === 0 ? (
+              <div className="text-center py-12">
+                <Users className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
+                <h3 className="text-lg font-medium mb-2">No posts yet</h3>
+                <p className="text-muted-foreground mb-4">
+                  {searchQuery 
+                    ? "No posts match your search criteria" 
+                    : "Start following friends and businesses to see updates here"
+                  }
+                </p>
+                {!searchQuery && (
+                  <Button>
+                    <Plus className="h-4 w-4 mr-2" />
+                    Create Your First Post
+                  </Button>
+                )}
+              </div>
+            ) : (
+              <div className="space-y-0">
+                {filteredPosts.map(renderPost)}
+              </div>
+            )}
+          </div>
+        )}
+
+        {activeTab === 'challenges' && (
+          <div className="p-4">
+            <div className="mb-6">
+              <h2 className="text-lg font-bold mb-2">Community Challenges</h2>
+              <p className="text-sm text-muted-foreground mb-4">
+                Join exciting challenges from local businesses and discover amazing experiences around Bonaire!
+              </p>
+              
+              {/* Challenge Stats */}
+              <div className="grid grid-cols-3 gap-4 mb-6">
+                <Card className="p-3 text-center">
+                  <div className="text-2xl font-bold text-primary">{demoChallenges.filter(c => c.status === 'ACTIVE').length}</div>
+                  <div className="text-xs text-muted-foreground">Active</div>
+                </Card>
+                <Card className="p-3 text-center">
+                  <div className="text-2xl font-bold text-orange-500">
+                    {demoChallenges.reduce((sum, c) => sum + c.participants, 0)}
+                  </div>
+                  <div className="text-xs text-muted-foreground">Participants</div>
+                </Card>
+                <Card className="p-3 text-center">
+                  <div className="text-2xl font-bold text-green-500">
+                    {demoChallenges.filter(c => c.recentWinner).length}
+                  </div>
+                  <div className="text-xs text-muted-foreground">Completed</div>
+                </Card>
+              </div>
+            </div>
+
+            {/* Challenges Grid */}
+            <div className="space-y-4">
+              {demoChallenges.map((challenge) => (
+                <Card key={challenge.id} className="overflow-hidden hover:shadow-lg transition-shadow">
+                  <div className="relative">
+                    {challenge.imageUrl && (
+                      <div className="h-48 bg-gradient-to-br from-blue-400 to-purple-500 relative overflow-hidden">
+                        <div className="absolute inset-0 bg-black/20" />
+                        <div className="absolute top-3 right-3">
+                          <Badge 
+                            variant={challenge.status === 'ACTIVE' ? 'default' : challenge.status === 'ENDING_SOON' ? 'destructive' : 'secondary'}
+                            className="text-xs"
+                          >
+                            {challenge.status === 'ACTIVE' ? 'Active' : challenge.status === 'ENDING_SOON' ? 'Ending Soon' : 'Completed'}
+                          </Badge>
+                        </div>
+                        <div className="absolute bottom-3 left-3 right-3">
+                          <div className="text-white font-bold text-lg leading-tight">{challenge.title}</div>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                  
+                  <CardContent className="p-4">
+                    <div className="flex items-center gap-2 mb-3">
+                      <Building className="h-4 w-4 text-muted-foreground" />
+                      <span className="text-sm font-medium">{challenge.businessName}</span>
+                      <Badge variant="outline" className="text-xs ml-auto">
+                        {challenge.type.replace('_', ' ').toLowerCase().replace(/\b\w/g, l => l.toUpperCase())}
+                      </Badge>
+                    </div>
+                    
+                    <p className="text-sm text-muted-foreground mb-4 line-clamp-2">
+                      {challenge.description}
+                    </p>
+                    
+                    <div className="space-y-2 mb-4">
+                      <div className="flex items-center justify-between text-sm">
+                        <span className="text-muted-foreground">Prize</span>
+                        <span className="font-medium">{challenge.prize}</span>
+                      </div>
+                      <div className="flex items-center justify-between text-sm">
+                        <span className="text-muted-foreground">Participants</span>
+                        <span className="font-medium">{challenge.participants}</span>
+                      </div>
+                      <div className="flex items-center justify-between text-sm">
+                        <span className="text-muted-foreground">Ends</span>
+                        <span className="font-medium">
+                          {formatDistanceToNow(challenge.endDate, { addSuffix: true })}
+                        </span>
+                      </div>
+                    </div>
+                    
+                    {challenge.timelineActivity && (
+                      <div className="bg-muted/50 rounded-lg p-3 mb-4">
+                        <div className="flex items-center gap-2 text-sm">
+                          <Sparkles className="h-4 w-4 text-primary" />
+                          <span className="text-muted-foreground">{challenge.timelineActivity}</span>
+                        </div>
+                      </div>
+                    )}
+                    
+                    {challenge.recentWinner && (
+                      <div className="bg-green-50 dark:bg-green-900/20 rounded-lg p-3 mb-4">
+                        <div className="flex items-center gap-2 text-sm">
+                          <Star className="h-4 w-4 text-green-600" />
+                          <span className="text-green-700 dark:text-green-400">{challenge.recentWinner}</span>
+                        </div>
+                      </div>
+                    )}
+                    
+                    <div className="flex gap-2">
+                      <Button className="flex-1" size="sm">
+                        Join Challenge
+                      </Button>
+                      <Button variant="outline" size="sm">
+                        <Eye className="h-4 w-4" />
+                      </Button>
+                      <Button variant="outline" size="sm">
+                        <Share className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
+
+      {/* Floating Action Button */}
+      {activeTab === 'feed' && (
+        <div className="fixed bottom-20 right-6">
+          <Button size="lg" className="rounded-full shadow-lg">
+            <Plus className="h-5 w-5" />
+          </Button>
+        </div>
+      )}
     </div>
   );
 }
