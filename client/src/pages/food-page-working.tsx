@@ -197,30 +197,7 @@ export default function FoodPage() {
           )}
         </section>
         
-        {/* Explore Bonaire Map Section */}
-        <section className="mb-6">
-          <div className="flex justify-between items-center mb-3">
-            <h2 className="text-lg font-bold">Explore Bonaire</h2>
-          </div>
-          
-          <div className="rounded-lg overflow-hidden h-48 relative cursor-pointer" onClick={openFullMap}>
-            <img 
-              src="https://images.unsplash.com/photo-1582153465136-002668022c0e" 
-              alt="Bonaire map"
-              className="w-full h-full object-cover"
-            />
-            <div className="absolute inset-0 bg-gradient-to-t from-gray-900 to-transparent opacity-60"></div>
-            <div className="absolute bottom-0 left-0 p-4 text-white">
-              <h3 className="text-lg font-bold mb-1">Discover the Island</h3>
-              <p className="text-sm">Find local businesses across Bonaire</p>
-            </div>
-            <div className="absolute top-0 right-0 p-3">
-              <Button variant="default" size="sm" className="shadow-lg">
-                <Navigation className="mr-1 h-4 w-4" /> Open Full Map
-              </Button>
-            </div>
-          </div>
-        </section>
+
       </main>
     </div>
   );

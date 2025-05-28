@@ -1,6 +1,6 @@
 import { Link, useRoute } from "wouter";
 import { cn } from "@/lib/utils";
-import { Utensils, Calendar, ShoppingBag, Bell, Store, BarChart2, ShoppingCart, MessageSquare, Package } from "lucide-react";
+import { Utensils, Calendar, ShoppingBag, Bell, Store, BarChart2, ShoppingCart, MessageSquare, Package, Newspaper } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { useLanguage } from "@/hooks/use-language";
 import { useBusinessAccount } from "@/hooks/use-business-account";
@@ -16,6 +16,8 @@ export function BottomNavigation() {
   const [isEventsActive] = useRoute("/events");
   const [isShoppingActive] = useRoute("/shopping");
   const [isServicesActive] = useRoute("/services");
+  const [isNewspaperActive] = useRoute("/newspaper");
+  const [isChatActive] = useRoute("/chat");
   
   // Business routes
   const [isBusinessDashboardActive] = useRoute("/business-dashboard");
@@ -94,41 +96,51 @@ export function BottomNavigation() {
       <div className="flex justify-around">
         <Link href="/">
           <a className={cn(
-            "p-2 flex flex-col items-center justify-center w-1/4 pt-2 pb-1",
+            "p-1 flex flex-col items-center justify-center w-1/5 pt-2 pb-1",
             isHomeActive ? "text-primary" : "text-muted-foreground dark:text-gray-400"
           )}>
-            <Utensils className="text-lg mb-1 h-5 w-5" />
+            <Utensils className="text-lg mb-1 h-4 w-4" />
             <span className="text-xs">{t('navigation.food')}</span>
           </a>
         </Link>
         
         <Link href="/events">
           <a className={cn(
-            "p-2 flex flex-col items-center justify-center w-1/4 pt-2 pb-1",
+            "p-1 flex flex-col items-center justify-center w-1/5 pt-2 pb-1",
             isEventsActive ? "text-primary" : "text-muted-foreground dark:text-gray-400"
           )}>
-            <Calendar className="text-lg mb-1 h-5 w-5" />
+            <Calendar className="text-lg mb-1 h-4 w-4" />
             <span className="text-xs">{t('navigation.events')}</span>
           </a>
         </Link>
         
         <Link href="/shopping">
           <a className={cn(
-            "p-2 flex flex-col items-center justify-center w-1/4 pt-2 pb-1",
+            "p-1 flex flex-col items-center justify-center w-1/5 pt-2 pb-1",
             isShoppingActive ? "text-primary" : "text-muted-foreground dark:text-gray-400"
           )}>
-            <ShoppingBag className="text-lg mb-1 h-5 w-5" />
+            <ShoppingBag className="text-lg mb-1 h-4 w-4" />
             <span className="text-xs">{t('navigation.shopping')}</span>
           </a>
         </Link>
         
         <Link href="/services">
           <a className={cn(
-            "p-2 flex flex-col items-center justify-center w-1/4 pt-2 pb-1",
+            "p-1 flex flex-col items-center justify-center w-1/5 pt-2 pb-1",
             isServicesActive ? "text-primary" : "text-muted-foreground dark:text-gray-400"
           )}>
-            <Bell className="text-lg mb-1 h-5 w-5" />
+            <Bell className="text-lg mb-1 h-4 w-4" />
             <span className="text-xs">{t('navigation.services')}</span>
+          </a>
+        </Link>
+        
+        <Link href="/newspaper">
+          <a className={cn(
+            "p-1 flex flex-col items-center justify-center w-1/5 pt-2 pb-1",
+            isNewspaperActive ? "text-primary" : "text-muted-foreground dark:text-gray-400"
+          )}>
+            <Newspaper className="text-lg mb-1 h-4 w-4" />
+            <span className="text-xs">News</span>
           </a>
         </Link>
       </div>
