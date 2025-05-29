@@ -70,8 +70,7 @@ export default function EventsPage() {
   const { user } = useAuth();
   const { toast } = useToast();
   const [showBackToTop, setShowBackToTop] = useState(false);
-  const [searchQuery, setSearchQuery] = useState("");
-  const [postEngagements, setPostEngagements] = useState<{[key: number]: {likes: number, isLiked: boolean, isBookmarked: boolean}}>({});
+
   
   // Fetch events
   const { data: events = [], isLoading } = useQuery({
@@ -375,18 +374,20 @@ export default function EventsPage() {
     });
   };
 
-  const handleSendGift = (friendId: number, friendName: string) => {
+  const handleSendGift = (friendId: number) => {
+    const friend = friendsWithBirthdays.find(f => f.id === friendId);
     toast({
       title: "Gift Options Opening",
-      description: `Select a gift for ${friendName} from their favorites or popular items`,
+      description: `Select a gift for ${friend?.name} from their favorites or popular items`,
       duration: 3000,
     });
   };
 
-  const handleStartChat = (friendId: number, friendName: string) => {
+  const handleStartChat = (friendId: number) => {
+    const friend = friendsWithBirthdays.find(f => f.id === friendId);
     toast({
       title: "Opening Chat",
-      description: `Starting conversation with ${friendName}`,
+      description: `Starting conversation with ${friend?.name}`,
       duration: 2000,
     });
   };
@@ -509,7 +510,7 @@ export default function EventsPage() {
                   <Button 
                     size="sm" 
                     className="bg-pink-500 hover:bg-pink-600"
-                    onClick={() => handleSendGift(post.birthday!.friendId, post.birthday!.friendName)}
+                    onClick={() => handleSendGift(post.birthday!.friendId)}
                   >
                     <Gift className="h-4 w-4 mr-2" />
                     Send Gift
@@ -517,7 +518,7 @@ export default function EventsPage() {
                   <Button 
                     variant="outline" 
                     size="sm"
-                    onClick={() => handleStartChat(post.birthday!.friendId, post.birthday!.friendName)}
+                    onClick={() => handleStartChat(post.birthday!.friendId)}
                   >
                     <MessageCircle className="h-4 w-4 mr-2" />
                     Start Chat
@@ -637,6 +638,26 @@ export default function EventsPage() {
             
             {/* EVENTS TAB */}
             <TabsContent value="events">
+              {/* Birthday Reminders Section */}
+              {friendsWithBirthdays.length > 0 && (
+                <div className="mb-6">
+                  <h3 className="text-lg font-semibold mb-3 flex items-center">
+                    <Cake className="h-5 w-5 mr-2 text-pink-600" />
+                    Birthday Reminders
+                  </h3>
+                  <div className="space-y-3">
+                    {friendsWithBirthdays.map((friend) => (
+                      <BirthdayReminderCard
+                        key={friend.id}
+                        friend={friend}
+                        onSendGift={handleSendGift}
+                        onStartChat={handleStartChat}
+                      />
+                    ))}
+                  </div>
+                </div>
+              )}
+
               <div className="mb-3">
                 <h2 className="text-xl font-bold">Upcoming Events</h2>
               </div>
@@ -781,50 +802,7 @@ export default function EventsPage() {
               </div>
             </TabsContent>
 
-            {/* NEWS FEED TAB */}
-            <TabsContent value="feed">
-              <div className="mb-4">
-                <h2 className="text-xl font-bold mb-2">Community Newspaper</h2>
-                <p className="text-sm text-muted-foreground mb-4">
-                  Stay connected with local happenings, friend updates, and business news
-                </p>
-                
-                {/* Search */}
-                <div className="relative mb-4">
-                  <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
-                  <Input
-                    type="search"
-                    placeholder="Search posts, friends, businesses..."
-                    className="pl-10"
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                  />
-                </div>
-              </div>
 
-              <div className="space-y-0">
-                {filteredPosts.length === 0 ? (
-                  <div className="text-center py-12">
-                    <Users className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
-                    <h3 className="text-lg font-medium mb-2">No posts yet</h3>
-                    <p className="text-muted-foreground mb-4">
-                      {searchQuery 
-                        ? "No posts match your search criteria" 
-                        : "Start following friends and businesses to see updates here"
-                      }
-                    </p>
-                    {!searchQuery && (
-                      <Button>
-                        <Plus className="h-4 w-4 mr-2" />
-                        Create Your First Post
-                      </Button>
-                    )}
-                  </div>
-                ) : (
-                  filteredPosts.map(renderPost)
-                )}
-              </div>
-            </TabsContent>
 
             {/* CHALLENGES TAB */}
             <TabsContent value="challenges">
