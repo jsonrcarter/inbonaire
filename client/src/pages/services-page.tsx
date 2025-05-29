@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { AppHeader } from "@/components/app-header";
 import { AdBanner } from "@/components/ad-banner";
 import { useState, useMemo } from "react";
-import { Sliders, MapPin, ArrowUp, Shield, Award, Clock } from "lucide-react";
+import { Sliders, MapPin, ArrowUp, Shield, Award, Clock, Scissors, Dumbbell, Heart, Palette, Car, Wrench, Home, Briefcase, Utensils, Baby, Shirt, Camera } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CategoryFilters } from "@/components/category-filters";
 import { PremiumBadge } from "@/components/ui/premium-badge";
@@ -74,6 +74,41 @@ export default function ServicesPage() {
   };
 
   const subcategories = getSubcategories();
+
+  // Get icon for subcategory
+  const getSubcategoryIcon = (categoryId: string) => {
+    const iconMap: Record<string, any> = {
+      // Spa & Wellness
+      'HAIR_SALON': Scissors,
+      'NAIL_SALON': Palette,
+      'SPA_MASSAGE': Heart,
+      'FITNESS_GYM': Dumbbell,
+      'BEAUTY_SERVICES': Palette,
+      
+      // Rental Services
+      'CAR_RENTAL': Car,
+      'EQUIPMENT_RENTAL': Wrench,
+      'PROPERTY_RENTAL': Home,
+      'EVENT_RENTAL': Briefcase,
+      
+      // Repair Services
+      'AUTO_REPAIR': Car,
+      'HOME_REPAIR': Home,
+      'ELECTRONICS_REPAIR': Wrench,
+      'APPLIANCE_REPAIR': Wrench,
+      
+      // Other Services
+      'CATERING': Utensils,
+      'CLEANING': Home,
+      'CHILDCARE': Baby,
+      'LAUNDRY': Shirt,
+      'PHOTOGRAPHY': Camera,
+      'CONSULTING': Briefcase,
+    };
+    
+    const IconComponent = iconMap[categoryId];
+    return IconComponent ? <IconComponent className="h-4 w-4 mr-2" /> : null;
+  };
   
   // Filter services based on selected category and tab
   const filteredServices = useMemo(() => {
@@ -158,8 +193,9 @@ export default function ServicesPage() {
                     variant={selectedCategory === "" ? "default" : "outline"}
                     size="sm"
                     onClick={() => handleCategorySelect("")}
-                    className="rounded-full"
+                    className="rounded-full flex items-center"
                   >
+                    <Briefcase className="h-4 w-4 mr-2" />
                     All {formatCategory(activeTab)}
                   </Button>
                   {subcategories.map((category) => (
@@ -168,8 +204,9 @@ export default function ServicesPage() {
                       variant={selectedCategory === category.id ? "default" : "outline"}
                       size="sm"
                       onClick={() => handleCategorySelect(category.id)}
-                      className="rounded-full"
+                      className="rounded-full flex items-center"
                     >
+                      {getSubcategoryIcon(category.id)}
                       {category.label}
                     </Button>
                   ))}
