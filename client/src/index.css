@@ -38,7 +38,7 @@
 
   .dark {
     /* Dark mode variables */
-    --background: 0 0% 0%;  /* Black (#000000) */
+    --background: 218 100% 2%;  /* Deep blue (#00040A) */
     --foreground: 0 0% 98%;
 
     --card: 0 0% 3.9%;

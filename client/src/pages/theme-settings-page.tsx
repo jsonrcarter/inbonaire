@@ -32,7 +32,7 @@ export default function ThemeSettingsPage() {
 
   return (
     <div className={cn("min-h-screen transition-colors duration-300", 
-      isDarkMode ? "bg-black text-white" : "bg-background text-foreground")}>
+      isDarkMode ? "bg-background text-white" : "bg-background text-foreground")}>
       <AppHeader title="Theme Settings" showBackButton />
       
       <main className="container mx-auto px-4 pb-20 pt-4">
@@ -184,8 +184,8 @@ export default function ThemeSettingsPage() {
           
           <div className="grid grid-cols-3 gap-3 mb-4">
             <div className="flex flex-col items-center">
-              <div className="h-12 w-12 rounded-full bg-black mb-2 border border-gray-300 dark:border-gray-700"></div>
-              <span className="text-xs text-center">Background<br/>#000000</span>
+              <div className="h-12 w-12 rounded-full mb-2 border border-gray-300 dark:border-gray-700" style={{backgroundColor: '#00040A'}}></div>
+              <span className="text-xs text-center">Background<br/>#00040A</span>
             </div>
             <div className="flex flex-col items-center">
               <div className="h-12 w-12 rounded-full bg-orange-500 mb-2"></div>
