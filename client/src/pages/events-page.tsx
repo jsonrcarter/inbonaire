@@ -561,8 +561,8 @@ export default function EventsPage() {
         </section>
         
         <div className="mt-4">
-          <Tabs defaultValue="events">
-            <TabsList className="grid grid-cols-3 mb-4">
+          <Tabs defaultValue="events" className="w-full">
+            <TabsList className="grid grid-cols-3 mb-4 w-full">
               <TabsTrigger value="events" className="flex items-center text-xs">
                 <Calendar className="mr-1 h-4 w-4" /> Events
               </TabsTrigger>
