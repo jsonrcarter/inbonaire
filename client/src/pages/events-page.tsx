@@ -1,19 +1,31 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { AppHeader } from "@/components/app-header";
-import { AdBanner } from "@/components/ad-banner";
-import { format, formatDistanceToNow } from "date-fns";
-import { Calendar, MapPin, CalendarPlus, Clock, Beer, Ticket, Music, ChevronUp, Users, Star, Building, Cake, Sparkles, ChevronRight, Play, Plus, Send, Bookmark, MoreHorizontal, Eye, ThumbsUp, Coffee, Utensils, ShoppingBag, Car, Camera, Video, Link, Gift, Heart, MessageCircle, Share, Filter, Search, ArrowLeft, Target, Timer, UserPlus, Copy, Check } from "lucide-react";
+import { format } from "date-fns";
+import { 
+  Calendar, 
+  MapPin, 
+  Clock, 
+  Beer, 
+  Ticket, 
+  Music, 
+  ChevronUp, 
+  Cake, 
+  Play, 
+  Heart, 
+  UserPlus, 
+  Copy, 
+  Check,
+  MessageSquare,
+  Target
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { useState } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Separator } from "@/components/ui/separator";
 import { Input } from "@/components/ui/input";
-import { ScrollArea } from "@/components/ui/scroll-area";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useAuth } from "@/hooks/use-auth";
 import { useToast } from "@/hooks/use-toast";
@@ -21,58 +33,16 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import { cn } from "@/lib/utils";
 import BirthdayReminderCard from "@/components/birthday-reminder-card";
 
-interface Event {
-  id: number;
-  title: string;
-  description: string;
-  date: Date;
-  time: string;
-  location: string;
-  imageUrl: string;
-  category: string;
-  price?: number;
-  ticketsAvailable: boolean;
-  businessName: string;
-  isFavorite: boolean;
-}
-
-interface Friend {
-  id: number;
-  name: string;
-  profilePicture: string;
-  isSelected?: boolean;
-}
-
 export default function EventsPage() {
   const { user } = useAuth();
   const { toast } = useToast();
   const [showBackToTop, setShowBackToTop] = useState(false);
-  const [selectedEvent, setSelectedEvent] = useState<Event | null>(null);
   const [showInviteDialog, setShowInviteDialog] = useState(false);
   const [selectedFriends, setSelectedFriends] = useState<number[]>([]);
   const [inviteLink, setInviteLink] = useState('');
   const [linkCopied, setLinkCopied] = useState(false);
+  const [selectedEventTitle, setSelectedEventTitle] = useState('');
   
-  // Fetch events
-  const { data: events = [], isLoading } = useQuery({
-    queryKey: ["/api/events"],
-    queryFn: async () => {
-      const res = await fetch("/api/events");
-      if (!res.ok) throw new Error("Failed to fetch events");
-      return res.json();
-    }
-  });
-  
-  // Fetch bars and restaurants with happy hours
-  const { data: happyHourEvents = [], isLoading: happyHourLoading } = useQuery({
-    queryKey: ["/api/events", { category: "Happy Hour" }],
-    queryFn: async () => {
-      const res = await fetch("/api/events?category=Happy%20Hour");
-      if (!res.ok) throw new Error("Failed to fetch happy hour events");
-      return res.json();
-    }
-  });
-
   // Join challenge mutation
   const joinChallengeMutation = useMutation({
     mutationFn: async (challengeId: number) => {
@@ -112,28 +82,25 @@ export default function EventsPage() {
       behavior: "smooth"
     });
   };
-  
-  // Filter non-happy hour events
-  const regularEvents = events.filter((event: any) => event.category !== "Happy Hour");
 
-  // Mock friends with birthdays (for demonstration)
+  // Mock friends with birthdays
   const friendsWithBirthdays = [
     {
       id: 2,
       name: "Maria Santos",
       profilePicture: "/api/placeholder/50/50",
-      birthday: new Date() // Today's date for testing
+      birthday: new Date()
     },
     {
       id: 5,
       name: "Carlos Rodriguez",
       profilePicture: "/api/placeholder/50/50", 
-      birthday: new Date() // Today's date for testing
+      birthday: new Date()
     }
   ];
 
-  // Mock events data with photos
-  const mockEvents: Event[] = [
+  // Mock events data
+  const mockEvents = [
     {
       id: 1,
       title: "Caribbean Music Festival",
@@ -192,7 +159,7 @@ export default function EventsPage() {
   ];
 
   // Mock happy hour events
-  const mockHappyHourEvents: Event[] = [
+  const mockHappyHourEvents = [
     {
       id: 5,
       title: "Sunset Cocktails at Ocean View",
@@ -221,7 +188,7 @@ export default function EventsPage() {
     }
   ];
 
-  // Demo challenges data with photos
+  // Demo challenges data
   const demoChallenges = [
     {
       id: 1,
@@ -260,7 +227,7 @@ export default function EventsPage() {
   ];
 
   // Mock friends list
-  const friendsList: Friend[] = [
+  const friendsList = [
     { id: 1, name: "Maria Santos", profilePicture: "/api/placeholder/40/40" },
     { id: 2, name: "Carlos Rodriguez", profilePicture: "/api/placeholder/40/40" },
     { id: 3, name: "Elena Martinez", profilePicture: "/api/placeholder/40/40" },
@@ -316,7 +283,7 @@ export default function EventsPage() {
     joinChallengeMutation.mutate(challengeId);
   };
 
-  const handleToggleFavorite = (eventId: number, type: 'event' | 'challenge') => {
+  const handleToggleFavorite = (eventId: number) => {
     toast({
       title: "Favorite Updated",
       description: "Event added to your favorites",
@@ -324,7 +291,7 @@ export default function EventsPage() {
     });
   };
 
-  const handleBuyTickets = (event: Event) => {
+  const handleBuyTickets = (event: any) => {
     toast({
       title: "Redirecting to Tickets",
       description: `Opening ticket purchasing for ${event.title}`,
@@ -332,8 +299,8 @@ export default function EventsPage() {
     });
   };
 
-  const handleInviteFriends = (event: Event) => {
-    setSelectedEvent(event);
+  const handleInviteFriends = (event: any) => {
+    setSelectedEventTitle(event.title);
     setInviteLink(`https://inbonaire.app/events/${event.id}`);
     setShowInviteDialog(true);
     setSelectedFriends([]);
@@ -376,7 +343,7 @@ export default function EventsPage() {
     );
   };
 
-  const EventCard = ({ event, showTickets = true }: { event: Event; showTickets?: boolean }) => (
+  const EventCard = ({ event, showTickets = true }: { event: any; showTickets?: boolean }) => (
     <Card key={event.id} className="overflow-hidden hover:shadow-lg transition-all duration-300 h-full">
       <div className="relative flex h-32">
         {/* Event Image */}
@@ -398,7 +365,7 @@ export default function EventsPage() {
                 size="sm" 
                 variant="ghost" 
                 className="h-6 w-6 p-0 ml-2 flex-shrink-0"
-                onClick={() => handleToggleFavorite(event.id, 'event')}
+                onClick={() => handleToggleFavorite(event.id)}
               >
                 <Heart className={cn("h-4 w-4", event.isFavorite && "fill-red-500 text-red-500")} />
               </Button>
@@ -485,7 +452,7 @@ export default function EventsPage() {
                 size="sm" 
                 variant="ghost" 
                 className="h-6 w-6 p-0 ml-2 flex-shrink-0"
-                onClick={() => handleToggleFavorite(challenge.id, 'challenge')}
+                onClick={() => handleToggleFavorite(challenge.id)}
               >
                 <Heart className={cn("h-4 w-4", challenge.isFavorite && "fill-red-500 text-red-500")} />
               </Button>
@@ -540,7 +507,7 @@ export default function EventsPage() {
         {/* Paid Promotion Slideshow */}
         <section className="mt-4 mb-4">
           <div className="relative overflow-hidden rounded-lg">
-            <div className="flex space-x-4 animate-pulse">
+            <div className="flex space-x-4">
               {promotions.map((promo) => (
                 <div key={promo.id} className="flex-shrink-0 w-80 relative">
                   <img 
@@ -561,8 +528,8 @@ export default function EventsPage() {
         </section>
         
         <div className="mt-4">
-          <Tabs defaultValue="events" className="w-full">
-            <TabsList className="grid grid-cols-3 mb-4 w-full">
+          <Tabs defaultValue="events">
+            <TabsList className="grid grid-cols-3 mb-4">
               <TabsTrigger value="events" className="flex items-center text-xs">
                 <Calendar className="mr-1 h-4 w-4" /> Events
               </TabsTrigger>
@@ -704,12 +671,9 @@ export default function EventsPage() {
           </DialogHeader>
           <div className="space-y-4">
             {/* Event Info */}
-            {selectedEvent && (
-              <div className="p-3 bg-muted rounded-lg">
-                <h4 className="font-medium text-sm">{selectedEvent.title}</h4>
-                <p className="text-xs text-muted-foreground">{selectedEvent.businessName}</p>
-              </div>
-            )}
+            <div className="p-3 bg-muted rounded-lg">
+              <h4 className="font-medium text-sm">{selectedEventTitle}</h4>
+            </div>
 
             {/* Share Link */}
             <div className="space-y-2">
