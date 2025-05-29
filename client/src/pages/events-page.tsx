@@ -108,7 +108,7 @@ export default function EventsPage() {
       date: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
       time: "7:00 PM",
       location: "Sorobon Beach",
-      imageUrl: "/api/placeholder/400/250",
+      imageUrl: "https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f?w=400&h=250&fit=crop",
       category: "Music",
       price: 35,
       ticketsAvailable: true,
@@ -122,7 +122,7 @@ export default function EventsPage() {
       date: new Date(Date.now() + 3 * 24 * 60 * 60 * 1000),
       time: "6:30 PM",
       location: "Pink Beach",
-      imageUrl: "/api/placeholder/400/250",
+      imageUrl: "https://images.unsplash.com/photo-1506905925346-21bda4d32df4?w=400&h=250&fit=crop",
       category: "Wellness",
       ticketsAvailable: false,
       businessName: "Bonaire Wellness Center",
@@ -135,7 +135,7 @@ export default function EventsPage() {
       date: new Date(Date.now() + 10 * 24 * 60 * 60 * 1000),
       time: "9:00 AM",
       location: "Reef Diving Center",
-      imageUrl: "/api/placeholder/400/250",
+      imageUrl: "https://images.unsplash.com/photo-1544551763-46a013bb70d5?w=400&h=250&fit=crop",
       category: "Photography",
       price: 85,
       ticketsAvailable: true,
@@ -149,7 +149,7 @@ export default function EventsPage() {
       date: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000),
       time: "5:00 PM",
       location: "Kralendijk Town Square",
-      imageUrl: "/api/placeholder/400/250",
+      imageUrl: "https://images.unsplash.com/photo-1414235077428-338989a2e8c0?w=400&h=250&fit=crop",
       category: "Food",
       price: 25,
       ticketsAvailable: true,
@@ -167,7 +167,7 @@ export default function EventsPage() {
       date: new Date(),
       time: "4:00 PM - 6:00 PM",
       location: "Ocean View Restaurant",
-      imageUrl: "/api/placeholder/400/250",
+      imageUrl: "https://images.unsplash.com/photo-1551024601-bec78aea704b?w=400&h=250&fit=crop",
       category: "Happy Hour",
       businessName: "Ocean View Restaurant",
       ticketsAvailable: false,
@@ -180,7 +180,7 @@ export default function EventsPage() {
       date: new Date(),
       time: "3:00 PM - 7:00 PM",
       location: "Sorobon Beach Bar",
-      imageUrl: "/api/placeholder/400/250",
+      imageUrl: "https://images.unsplash.com/photo-1566737236500-c8ac43014a8e?w=400&h=250&fit=crop",
       category: "Happy Hour",
       businessName: "Sorobon Beach Bar",
       ticketsAvailable: false,
@@ -202,7 +202,7 @@ export default function EventsPage() {
       endDate: new Date(Date.now() + 5 * 24 * 60 * 60 * 1000),
       participants: 127,
       prize: "$200 resort credit + dinner for two",
-      imageUrl: "/api/placeholder/400/250",
+      imageUrl: "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=400&h=250&fit=crop",
       timelineActivity: "15 new submissions today",
       recentWinner: null,
       isFavorite: false
@@ -219,7 +219,7 @@ export default function EventsPage() {
       endDate: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000),
       participants: 89,
       prize: "Free coffee for a month",
-      imageUrl: "/api/placeholder/400/250",
+      imageUrl: "https://images.unsplash.com/photo-1501339847302-ac426a4a7cbb?w=400&h=250&fit=crop",
       timelineActivity: "23 check-ins this week",
       recentWinner: "Maria Santos completed the challenge!",
       isFavorite: true
@@ -241,15 +241,22 @@ export default function EventsPage() {
       id: 1,
       title: "Grand Opening Sale",
       description: "50% off everything at our new location!",
-      imageUrl: "/api/placeholder/350/150",
+      imageUrl: "https://images.unsplash.com/photo-1441986300917-64674bd600d8?w=350&h=150&fit=crop",
       businessName: "Island Paradise Shop"
     },
     {
       id: 2,
       title: "Weekend Diving Special",
       description: "Book 2 dives, get 1 free this weekend only",
-      imageUrl: "/api/placeholder/350/150",
+      imageUrl: "https://images.unsplash.com/photo-1559827260-dc66d52bef19?w=350&h=150&fit=crop",
       businessName: "Reef Adventures"
+    },
+    {
+      id: 3,
+      title: "Sunset Dinner Special",
+      description: "Romantic dinner for two with ocean views",
+      imageUrl: "https://images.unsplash.com/photo-1555396273-367ea4eb4db5?w=350&h=150&fit=crop",
+      businessName: "Ocean View Restaurant"
     }
   ];
 
@@ -345,35 +352,35 @@ export default function EventsPage() {
 
   const EventCard = ({ event, showTickets = true }: { event: any; showTickets?: boolean }) => (
     <Card key={event.id} className="overflow-hidden hover:shadow-lg transition-all duration-300 h-full">
-      <div className="relative flex h-32">
+      <div className="relative flex h-40">
         {/* Event Image */}
-        <div className="w-32 h-32 flex-shrink-0 relative overflow-hidden">
+        <div className="w-36 h-40 flex-shrink-0 relative overflow-hidden">
           <img 
             src={event.imageUrl} 
             alt={event.title}
             className="w-full h-full object-cover"
           />
-          <div className="absolute inset-y-0 right-0 w-4 bg-gradient-to-r from-transparent to-white"></div>
+          <div className="absolute inset-y-0 right-0 w-6 bg-gradient-to-r from-transparent to-white dark:to-gray-900"></div>
         </div>
         
         {/* Event Content */}
-        <div className="flex-1 p-3 flex flex-col justify-between">
+        <div className="flex-1 p-4 flex flex-col justify-between">
           <div>
-            <div className="flex items-start justify-between mb-1">
-              <h3 className="font-semibold text-sm leading-tight line-clamp-2">{event.title}</h3>
+            <div className="flex items-start justify-between mb-2">
+              <h3 className="font-semibold text-sm leading-tight line-clamp-2 pr-2">{event.title}</h3>
               <Button 
                 size="sm" 
                 variant="ghost" 
-                className="h-6 w-6 p-0 ml-2 flex-shrink-0"
+                className="h-6 w-6 p-0 flex-shrink-0"
                 onClick={() => handleToggleFavorite(event.id)}
               >
                 <Heart className={cn("h-4 w-4", event.isFavorite && "fill-red-500 text-red-500")} />
               </Button>
             </div>
-            <p className="text-xs text-muted-foreground line-clamp-2 mb-1">
+            <p className="text-xs text-muted-foreground line-clamp-2 mb-2">
               {event.description}
             </p>
-            <div className="flex items-center gap-2 text-xs text-muted-foreground mb-1">
+            <div className="flex items-center gap-3 text-xs text-muted-foreground mb-1">
               <div className="flex items-center gap-1">
                 <Calendar className="h-3 w-3" />
                 {format(event.date, 'MMM dd')}
@@ -383,15 +390,15 @@ export default function EventsPage() {
                 {event.time}
               </div>
             </div>
-            <div className="flex items-center gap-1 text-xs text-muted-foreground">
+            <div className="flex items-center gap-1 text-xs text-muted-foreground mb-2">
               <MapPin className="h-3 w-3" />
-              {event.location}
+              <span className="truncate">{event.location}</span>
             </div>
           </div>
           
           {/* Action Buttons */}
           <div className="flex items-center justify-between mt-2">
-            <div className="flex items-center gap-1">
+            <div className="flex items-center gap-2">
               <Badge variant="secondary" className="text-xs px-2 py-0">{event.category}</Badge>
               {event.price && (
                 <span className="text-xs font-medium text-green-600">${event.price}</span>
@@ -401,7 +408,7 @@ export default function EventsPage() {
               <Button 
                 size="sm" 
                 variant="outline" 
-                className="h-6 px-2 text-xs"
+                className="h-7 px-2 text-xs"
                 onClick={() => handleInviteFriends(event)}
               >
                 <UserPlus className="h-3 w-3 mr-1" />
@@ -410,7 +417,7 @@ export default function EventsPage() {
               {showTickets && event.ticketsAvailable && (
                 <Button 
                   size="sm" 
-                  className="h-6 px-2 text-xs"
+                  className="h-7 px-2 text-xs"
                   onClick={() => handleBuyTickets(event)}
                 >
                   <Ticket className="h-3 w-3 mr-1" />
@@ -426,44 +433,44 @@ export default function EventsPage() {
 
   const ChallengeCard = ({ challenge }: { challenge: any }) => (
     <Card key={challenge.id} className="overflow-hidden hover:shadow-lg transition-all duration-300">
-      <div className="relative flex h-32">
+      <div className="relative flex h-40">
         {/* Challenge Image */}
-        <div className="w-32 h-32 flex-shrink-0 relative overflow-hidden">
+        <div className="w-36 h-40 flex-shrink-0 relative overflow-hidden">
           <img 
             src={challenge.imageUrl} 
             alt={challenge.title}
             className="w-full h-full object-cover"
           />
-          <div className="absolute inset-y-0 right-0 w-4 bg-gradient-to-r from-transparent to-white"></div>
+          <div className="absolute inset-y-0 right-0 w-6 bg-gradient-to-r from-transparent to-white dark:to-gray-900"></div>
           <Badge 
             variant={challenge.status === 'ACTIVE' ? 'default' : 'secondary'}
-            className="absolute top-1 left-1 text-xs px-1 py-0"
+            className="absolute top-2 left-2 text-xs px-2 py-1"
           >
             {challenge.status}
           </Badge>
         </div>
         
         {/* Challenge Content */}
-        <div className="flex-1 p-3 flex flex-col justify-between">
+        <div className="flex-1 p-4 flex flex-col justify-between">
           <div>
-            <div className="flex items-start justify-between mb-1">
-              <h3 className="font-semibold text-sm leading-tight line-clamp-2">{challenge.title}</h3>
+            <div className="flex items-start justify-between mb-2">
+              <h3 className="font-semibold text-sm leading-tight line-clamp-2 pr-2">{challenge.title}</h3>
               <Button 
                 size="sm" 
                 variant="ghost" 
-                className="h-6 w-6 p-0 ml-2 flex-shrink-0"
+                className="h-6 w-6 p-0 flex-shrink-0"
                 onClick={() => handleToggleFavorite(challenge.id)}
               >
                 <Heart className={cn("h-4 w-4", challenge.isFavorite && "fill-red-500 text-red-500")} />
               </Button>
             </div>
-            <p className="text-xs text-muted-foreground line-clamp-2 mb-1">
+            <p className="text-xs text-muted-foreground line-clamp-2 mb-2">
               {challenge.description}
             </p>
             <div className="text-xs text-muted-foreground mb-1">
               <span className="font-medium">{challenge.businessName}</span>
             </div>
-            <div className="text-xs text-muted-foreground">
+            <div className="text-xs text-muted-foreground mb-2">
               Prize: {challenge.prize}
             </div>
           </div>
@@ -477,7 +484,7 @@ export default function EventsPage() {
               <Button 
                 size="sm" 
                 variant="outline" 
-                className="h-6 px-2 text-xs"
+                className="h-7 px-2 text-xs"
                 onClick={() => handleInviteFriends(challenge)}
               >
                 <UserPlus className="h-3 w-3 mr-1" />
@@ -485,7 +492,7 @@ export default function EventsPage() {
               </Button>
               <Button 
                 size="sm" 
-                className="h-6 px-2 text-xs"
+                className="h-7 px-2 text-xs"
                 onClick={() => handleParticipate(challenge.id)}
                 disabled={challenge.status !== 'ACTIVE'}
               >
@@ -505,22 +512,25 @@ export default function EventsPage() {
       
       <div className="container mx-auto px-4 pb-20">
         {/* Paid Promotion Slideshow */}
-        <section className="mt-4 mb-4">
+        <section className="mt-4 mb-6">
           <div className="relative overflow-hidden rounded-lg">
-            <div className="flex space-x-4">
+            <div className="flex space-x-4 overflow-x-auto scrollbar-hide pb-2">
               {promotions.map((promo) => (
-                <div key={promo.id} className="flex-shrink-0 w-80 relative">
+                <div key={promo.id} className="flex-shrink-0 w-80 relative cursor-pointer hover:scale-105 transition-transform duration-300">
                   <img 
                     src={promo.imageUrl} 
                     alt={promo.title}
-                    className="w-full h-32 object-cover rounded-lg"
+                    className="w-full h-36 object-cover rounded-lg shadow-md"
                   />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent rounded-lg"></div>
-                  <div className="absolute bottom-2 left-2 text-white">
-                    <h3 className="font-semibold text-sm">{promo.title}</h3>
-                    <p className="text-xs opacity-90">{promo.description}</p>
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent rounded-lg"></div>
+                  <div className="absolute bottom-3 left-3 right-3 text-white">
+                    <h3 className="font-bold text-sm mb-1">{promo.title}</h3>
+                    <p className="text-xs opacity-95 line-clamp-2">{promo.description}</p>
+                    <p className="text-xs opacity-80 mt-1">{promo.businessName}</p>
                   </div>
-                  <Badge className="absolute top-2 right-2 text-xs">Sponsored</Badge>
+                  <Badge className="absolute top-3 right-3 text-xs bg-orange-500 hover:bg-orange-600 border-0">
+                    Sponsored
+                  </Badge>
                 </div>
               ))}
             </div>
