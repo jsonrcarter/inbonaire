@@ -19,8 +19,7 @@ import HomePage from "@/pages/home-page";
 import FoodPage from "@/pages/food-page-working";
 import AuthPage from "@/pages/auth-page";
 import NotFound from "@/pages/not-found";
-import NewspaperDemo from '@/pages/newspaper-demo';
-import NewspaperPage from '@/pages/newspaper-page';
+
 
 // Lazy load secondary pages for better performance
 const EventsPage = React.lazy(() => import("@/pages/events-page"));
@@ -85,8 +84,7 @@ const Router: React.FC = () => {
       <ProtectedRoute path="/location-settings" component={() => <LazyRoute Component={LocationSettingsPage} />} />
       <ProtectedRoute path="/theme-settings" component={() => <LazyRoute Component={ThemeSettingsPage} />} />
       <Route path="/search" component={() => <LazyRoute Component={SearchPage} />} />
-      <Route path="/newspaper" component={NewspaperPage} />
-      <Route path="/newspaper-demo" component={NewspaperDemo} />
+
       <Route path="/ordering-demo" component={() => <LazyRoute Component={OrderingDemo} />} />
       <Route path="/challenges" component={() => <LazyRoute Component={ChallengeBoardPage} />} />
       <Route path="/chat" component={() => <LazyRoute Component={ChatPage} />} />

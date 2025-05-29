@@ -18,6 +18,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { cn } from "@/lib/utils";
+import BirthdayReminderCard from "@/components/birthday-reminder-card";
 
 interface Post {
   id: number;
@@ -134,6 +135,22 @@ export default function EventsPage() {
   
   // Filter non-happy hour events
   const regularEvents = events.filter(event => event.category !== "Happy Hour");
+
+  // Mock friends with birthdays (for demonstration)
+  const friendsWithBirthdays = [
+    {
+      id: 2,
+      name: "Maria Santos",
+      profilePicture: "/api/placeholder/50/50",
+      birthday: new Date() // Today's date for testing
+    },
+    {
+      id: 5,
+      name: "Carlos Rodriguez",
+      profilePicture: "/api/placeholder/50/50", 
+      birthday: new Date() // Today's date for testing
+    }
+  ];
 
   // Demo posts data for the news feed
   const demoPosts: Post[] = [
@@ -605,15 +622,12 @@ export default function EventsPage() {
         
         <div className="mt-4">
           <Tabs defaultValue="events">
-            <TabsList className="grid grid-cols-4 mb-4">
+            <TabsList className="grid grid-cols-3 mb-4">
               <TabsTrigger value="events" className="flex items-center text-xs">
                 <Calendar className="mr-1 h-4 w-4" /> Events
               </TabsTrigger>
               <TabsTrigger value="happyhour" className="flex items-center text-xs">
                 <Beer className="mr-1 h-4 w-4" /> Happy Hour
-              </TabsTrigger>
-              <TabsTrigger value="feed" className="flex items-center text-xs">
-                <Users className="mr-1 h-4 w-4" /> Newspaper
               </TabsTrigger>
               <TabsTrigger value="challenges" className="flex items-center text-xs">
                 <Target className="mr-1 h-4 w-4" /> Challenges
