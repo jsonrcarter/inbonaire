@@ -1,4 +1,3 @@
-
 import React from 'react';
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { AppHeader } from "@/components/app-header";
@@ -20,57 +19,10 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import { cn } from "@/lib/utils";
 import BirthdayReminderCard from "@/components/birthday-reminder-card";
 
-interface Post {
-  id: number;
-  type: 'user_post' | 'review' | 'business_update' | 'birthday' | 'suggestion';
-  userId?: number;
-  businessId?: number;
-  content: string;
-  mediaUrl?: string;
-  mediaType?: 'image' | 'video';
-  createdAt: Date;
-  author?: {
-    id: number;
-    username: string;
-    fullName: string;
-    profilePicture?: string;
-  };
-  business?: {
-    id: number;
-    name: string;
-    imageUrl?: string;
-    category: string;
-    distance?: number;
-  };
-  engagement?: {
-    likes: number;
-    comments: number;
-    shares: number;
-    isLiked: boolean;
-    isBookmarked: boolean;
-  };
-  review?: {
-    rating: number;
-    businessName: string;
-    snippet: string;
-  };
-  birthday?: {
-    friendName: string;
-    friendId: number;
-    profilePicture?: string;
-  };
-  suggestion?: {
-    reason: string;
-    tags: string[];
-    isFollowing: boolean;
-  };
-}
-
 export default function EventsPage() {
   const { user } = useAuth();
   const { toast } = useToast();
   const [showBackToTop, setShowBackToTop] = useState(false);
-
   
   // Fetch events
   const { data: events = [], isLoading } = useQuery({
@@ -133,7 +85,7 @@ export default function EventsPage() {
   };
   
   // Filter non-happy hour events
-  const regularEvents = events.filter(event => event.category !== "Happy Hour");
+  const regularEvents = events.filter((event: any) => event.category !== "Happy Hour");
 
   // Mock friends with birthdays (for demonstration)
   const friendsWithBirthdays = [
@@ -148,138 +100,6 @@ export default function EventsPage() {
       name: "Carlos Rodriguez",
       profilePicture: "/api/placeholder/50/50", 
       birthday: new Date() // Today's date for testing
-    }
-  ];
-
-  // Demo posts data for the news feed
-  const demoPosts: Post[] = [
-    {
-      id: 1,
-      type: 'business_update',
-      businessId: 1,
-      content: "🍽️ New Summer Menu Alert! We're excited to introduce fresh Caribbean lobster dishes and tropical cocktails. Come taste the flavors of paradise!",
-      mediaUrl: "/api/placeholder/400/300",
-      mediaType: "image",
-      createdAt: new Date(Date.now() - 2 * 60 * 60 * 1000),
-      business: {
-        id: 1,
-        name: "Ocean View Restaurant",
-        imageUrl: "/api/placeholder/50/50",
-        category: "restaurant",
-        distance: 0.8
-      },
-      engagement: {
-        likes: 47,
-        comments: 12,
-        shares: 8,
-        isLiked: false,
-        isBookmarked: false
-      }
-    },
-    {
-      id: 2,
-      type: 'birthday',
-      userId: 2,
-      content: "🎉 Today is Maria's birthday! Send her your best wishes and maybe treat her to something special from her favorites.",
-      createdAt: new Date(Date.now() - 4 * 60 * 60 * 1000),
-      author: {
-        id: 2,
-        username: "maria_santos",
-        fullName: "Maria Santos",
-        profilePicture: "/api/placeholder/50/50"
-      },
-      birthday: {
-        friendName: "Maria Santos",
-        friendId: 2,
-        profilePicture: "/api/placeholder/50/50"
-      },
-      engagement: {
-        likes: 23,
-        comments: 18,
-        shares: 3,
-        isLiked: true,
-        isBookmarked: false
-      }
-    },
-    {
-      id: 3,
-      type: 'review',
-      userId: 3,
-      businessId: 3,
-      content: "Just had the most incredible diving experience at Klein Bonaire! The visibility was perfect and we saw sea turtles, rays, and colorful reef fish. Highly recommend Reef Diving Adventures for their professional guides!",
-      mediaUrl: "/api/placeholder/400/300",
-      mediaType: "image",
-      createdAt: new Date(Date.now() - 6 * 60 * 60 * 1000),
-      author: {
-        id: 3,
-        username: "carlos_explorer",
-        fullName: "Carlos Rodriguez",
-        profilePicture: "/api/placeholder/50/50"
-      },
-      business: {
-        id: 3,
-        name: "Reef Diving Adventures",
-        imageUrl: "/api/placeholder/50/50",
-        category: "service",
-        distance: 1.2
-      },
-      review: {
-        rating: 5,
-        businessName: "Reef Diving Adventures",
-        snippet: "Professional guides, amazing underwater experience!"
-      },
-      engagement: {
-        likes: 34,
-        comments: 9,
-        shares: 15,
-        isLiked: false,
-        isBookmarked: true
-      }
-    },
-    {
-      id: 4,
-      type: 'user_post',
-      userId: 4,
-      content: "Found this hidden gem today! 🏖️ A secluded beach on the east coast with the most beautiful coral formations just offshore. Perfect for snorkeling and completely peaceful. #HiddenBonaire #IslandLife",
-      mediaUrl: "/api/placeholder/400/300",
-      mediaType: "image",
-      createdAt: new Date(Date.now() - 8 * 60 * 60 * 1000),
-      author: {
-        id: 4,
-        username: "elena_wanderlust",
-        fullName: "Elena Rodriguez",
-        profilePicture: "/api/placeholder/50/50"
-      },
-      engagement: {
-        likes: 52,
-        comments: 21,
-        shares: 12,
-        isLiked: true,
-        isBookmarked: true
-      }
-    },
-    {
-      id: 5,
-      type: 'business_update',
-      businessId: 4,
-      content: "🌅 Wind & Kite Festival starts tomorrow! Join us for three days of windsurfing competitions, kite flying workshops, and beach parties. Free entry for all activities!",
-      mediaUrl: "/api/placeholder/400/300",
-      mediaType: "image",
-      createdAt: new Date(Date.now() - 12 * 60 * 60 * 1000),
-      business: {
-        id: 4,
-        name: "Bonaire Wind Festival Org",
-        imageUrl: "/api/placeholder/50/50",
-        category: "events",
-        distance: 2.1
-      },
-      engagement: {
-        likes: 89,
-        comments: 31,
-        shares: 24,
-        isLiked: false,
-        isBookmarked: false
-      }
     }
   ];
 
@@ -335,45 +155,6 @@ export default function EventsPage() {
     }
   ];
 
-  // Filter posts based on search
-  const filteredPosts = React.useMemo(() => {
-    if (!searchQuery.trim()) return demoPosts;
-    return demoPosts.filter((post: Post) => 
-      post.content.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      post.author?.fullName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      post.business?.name.toLowerCase().includes(searchQuery.toLowerCase())
-    );
-  }, [demoPosts, searchQuery]);
-
-  const handleLikePost = (postId: number) => {
-    const post = demoPosts.find(p => p.id === postId);
-    if (!post) return;
-
-    const currentEngagement = postEngagements[postId] || {
-      likes: post.engagement?.likes || 0,
-      isLiked: post.engagement?.isLiked || false,
-      isBookmarked: post.engagement?.isBookmarked || false
-    };
-
-    const newIsLiked = !currentEngagement.isLiked;
-    const newLikes = newIsLiked ? currentEngagement.likes + 1 : currentEngagement.likes - 1;
-
-    setPostEngagements(prev => ({
-      ...prev,
-      [postId]: {
-        ...currentEngagement,
-        likes: newLikes,
-        isLiked: newIsLiked
-      }
-    }));
-
-    toast({
-      title: newIsLiked ? "Post liked!" : "Like removed",
-      description: newIsLiked ? "Added to your liked posts" : "Removed from liked posts",
-      duration: 2000,
-    });
-  };
-
   const handleSendGift = (friendId: number) => {
     const friend = friendsWithBirthdays.find(f => f.id === friendId);
     toast({
@@ -402,213 +183,6 @@ export default function EventsPage() {
       return;
     }
     joinChallengeMutation.mutate(challengeId);
-  };
-
-  const getPostIcon = (type: string) => {
-    switch (type) {
-      case 'user_post': return <Users className="h-4 w-4" />;
-      case 'review': return <Star className="h-4 w-4" />;
-      case 'business_update': return <Building className="h-4 w-4" />;
-      case 'birthday': return <Cake className="h-4 w-4" />;
-      case 'suggestion': return <Sparkles className="h-4 w-4" />;
-      default: return <Users className="h-4 w-4" />;
-    }
-  };
-
-  const getCategoryIcon = (category: string) => {
-    switch (category.toLowerCase()) {
-      case 'restaurant': case 'food': return <Utensils className="h-4 w-4" />;
-      case 'shop': case 'retail': return <ShoppingBag className="h-4 w-4" />;
-      case 'service': case 'rental': return <Car className="h-4 w-4" />;
-      case 'cafe': case 'coffee': return <Coffee className="h-4 w-4" />;
-      default: return <Building className="h-4 w-4" />;
-    }
-  };
-
-  const renderPost = (post: Post) => {
-    return (
-      <Card key={post.id} className="mb-4 hover:shadow-md transition-shadow">
-        <CardHeader className="pb-3">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <div className="flex items-center gap-2">
-                {getPostIcon(post.type)}
-                <span className="text-xs text-muted-foreground">
-                  {post.type === 'birthday' && 'Birthday'}
-                  {post.type === 'review' && 'Review'}
-                  {post.type === 'business_update' && 'Business Update'}
-                  {post.type === 'suggestion' && 'New Near You'}
-                  {post.type === 'user_post' && 'Post'}
-                </span>
-              </div>
-              <span className="text-xs text-muted-foreground">
-                {formatDistanceToNow(new Date(post.createdAt), { addSuffix: true })}
-              </span>
-            </div>
-            <Button variant="ghost" size="sm">
-              <MoreHorizontal className="h-4 w-4" />
-            </Button>
-          </div>
-
-          {/* Author/Business Info */}
-          <div className="flex items-center gap-3">
-            <Avatar className="h-10 w-10">
-              <AvatarImage 
-                src={post.author?.profilePicture || post.business?.imageUrl} 
-                alt={post.author?.fullName || post.business?.name}
-              />
-              <AvatarFallback>
-                {post.author?.fullName?.split(' ').map(n => n[0]).join('') || 
-                 post.business?.name?.slice(0, 2).toUpperCase() || '?'}
-              </AvatarFallback>
-            </Avatar>
-            <div className="flex-1">
-              <div className="flex items-center gap-2">
-                <span className="font-medium text-sm">
-                  {post.author?.fullName || post.business?.name}
-                </span>
-                {post.business && (
-                  <>
-                    <span className="text-muted-foreground">•</span>
-                    <div className="flex items-center gap-1">
-                      {getCategoryIcon(post.business.category)}
-                      <span className="text-xs text-muted-foreground">
-                        {post.business.category}
-                      </span>
-                    </div>
-                  </>
-                )}
-              </div>
-              {post.author && (
-                <span className="text-xs text-muted-foreground">@{post.author.username}</span>
-              )}
-              {post.business?.distance && (
-                <div className="flex items-center gap-1 mt-1">
-                  <MapPin className="h-3 w-3 text-muted-foreground" />
-                  <span className="text-xs text-muted-foreground">
-                    {post.business.distance.toFixed(1)} km away
-                  </span>
-                </div>
-              )}
-            </div>
-          </div>
-        </CardHeader>
-
-        <CardContent className="pt-0">
-          {/* Birthday Post */}
-          {post.type === 'birthday' && post.birthday && (
-            <div className="space-y-4">
-              <div className="text-center p-6 bg-gradient-to-r from-pink-50 to-purple-50 dark:from-pink-950/20 dark:to-purple-950/20 rounded-lg">
-                <div className="flex items-center justify-center gap-2 mb-2">
-                  <Cake className="h-5 w-5 text-pink-500" />
-                  <span className="text-lg font-semibold">Happy Birthday!</span>
-                </div>
-                <p className="text-muted-foreground mb-4">
-                  It's {post.birthday.friendName}'s special day!
-                </p>
-                <div className="flex items-center justify-center gap-3">
-                  <Button 
-                    size="sm" 
-                    className="bg-pink-500 hover:bg-pink-600"
-                    onClick={() => handleSendGift(post.birthday!.friendId)}
-                  >
-                    <Gift className="h-4 w-4 mr-2" />
-                    Send Gift
-                  </Button>
-                  <Button 
-                    variant="outline" 
-                    size="sm"
-                    onClick={() => handleStartChat(post.birthday!.friendId)}
-                  >
-                    <MessageCircle className="h-4 w-4 mr-2" />
-                    Start Chat
-                  </Button>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* Review Post */}
-          {post.type === 'review' && post.review && (
-            <div className="space-y-3">
-              <div className="flex items-center gap-2">
-                <div className="flex items-center">
-                  {[...Array(5)].map((_, i) => (
-                    <Star 
-                      key={i} 
-                      className={cn(
-                        "h-4 w-4",
-                        i < post.review!.rating 
-                          ? "text-yellow-400 fill-yellow-400" 
-                          : "text-gray-300"
-                      )}
-                    />
-                  ))}
-                </div>
-                <span className="font-medium text-sm">{post.review.businessName}</span>
-              </div>
-              <p className="text-sm">{post.review.snippet}</p>
-              <Button variant="ghost" size="sm" className="text-primary p-0 h-auto">
-                Read full review <ChevronRight className="h-3 w-3 ml-1" />
-              </Button>
-            </div>
-          )}
-
-          {/* Regular Content */}
-          {(post.type === 'user_post' || post.type === 'business_update') && (
-            <div className="space-y-3">
-              <p className="text-sm leading-relaxed">{post.content}</p>
-              
-              {/* Media Content */}
-              {post.mediaUrl && (
-                <div className="rounded-lg overflow-hidden">
-                  {post.mediaType === 'image' ? (
-                    <img 
-                      src={post.mediaUrl} 
-                      alt="Post media"
-                      className="w-full h-64 object-cover"
-                      loading="lazy"
-                    />
-                  ) : post.mediaType === 'video' ? (
-                    <div className="relative h-64 bg-black rounded-lg flex items-center justify-center">
-                      <Button variant="ghost" size="lg" className="text-white">
-                        <Play className="h-8 w-8" />
-                      </Button>
-                    </div>
-                  ) : null}
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* Engagement Actions */}
-          {post.engagement && (
-            <>
-              <Separator className="my-3" />
-              <div className="flex items-center justify-between">
-                <div className="flex items-center">
-                  <Button 
-                    variant="ghost" 
-                    size="sm" 
-                    onClick={() => handleLikePost(post.id)}
-                    className={cn(
-                      "flex items-center gap-2 p-0 h-auto transition-colors",
-                      (postEngagements[post.id]?.isLiked ?? post.engagement.isLiked) && "text-red-500"
-                    )}
-                  >
-                    <Heart className={cn(
-                      "h-4 w-4 transition-all",
-                      (postEngagements[post.id]?.isLiked ?? post.engagement.isLiked) && "fill-current scale-110"
-                    )} />
-                    <span className="text-xs">{postEngagements[post.id]?.likes ?? post.engagement.likes}</span>
-                  </Button>
-                </div>
-              </div>
-            </>
-          )}
-        </CardContent>
-      </Card>
-    );
   };
   
   return (
@@ -679,130 +253,121 @@ export default function EventsPage() {
                 <div className="flex-shrink-0 px-3 py-1 text-xs rounded-full cursor-pointer bg-gray-100 text-gray-700 hover:bg-gray-200">
                   Arts & Culture
                 </div>
-                <div className="flex-shrink-0 px-3 py-1 text-xs rounded-full cursor-pointer bg-gray-100 text-gray-700 hover:bg-gray-200">
-                  Food & Drink
-                </div>
               </div>
-          
-              <div className="mb-12">
+
+              {/* Events list */}
+              <div className="space-y-4">
                 {isLoading ? (
-                  <div className="py-8 text-center text-muted-foreground">
-                    Loading events...
+                  <div className="text-center py-8">
+                    <div className="animate-spin w-6 h-6 border-2 border-primary border-t-transparent rounded-full mx-auto mb-2"></div>
+                    <p className="text-muted-foreground">Loading events...</p>
                   </div>
-                ) : regularEvents.length > 0 ? (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-                    {regularEvents.map(event => (
-                      <div key={event.id} className="bg-white p-3 rounded-lg shadow-md h-full flex flex-col">
-                        <div className="relative h-40 mb-3 rounded-lg overflow-hidden">
-                          <img 
-                            src={event.imageUrl} 
-                            alt={event.title}
-                            className="w-full h-full object-cover"
-                          />
-                          <div className="absolute bottom-0 left-0 right-0 p-3 bg-gradient-to-t from-black to-transparent">
+                ) : regularEvents.length === 0 ? (
+                  <div className="text-center py-12">
+                    <Calendar className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
+                    <h3 className="text-lg font-medium mb-2">No events scheduled</h3>
+                    <p className="text-muted-foreground mb-4">
+                      Check back later for upcoming events and activities
+                    </p>
+                    <Button>
+                      <CalendarPlus className="h-4 w-4 mr-2" />
+                      Browse Happy Hour Events
+                    </Button>
+                  </div>
+                ) : (
+                  regularEvents.map((event: any, index: number) => (
+                    <Card key={event.id || index} className="overflow-hidden hover:shadow-lg transition-shadow">
+                      <CardContent className="p-4">
+                        <div className="flex items-start gap-4">
+                          <div className="text-center min-w-[60px]">
+                            <div className="text-2xl font-bold text-primary">
+                              {format(new Date(event.date), 'dd')}
+                            </div>
+                            <div className="text-xs text-muted-foreground uppercase">
+                              {format(new Date(event.date), 'MMM')}
+                            </div>
+                          </div>
+                          
+                          <div className="flex-1">
+                            <h3 className="font-semibold text-lg mb-1">{event.title}</h3>
+                            <div className="flex items-center gap-4 text-sm text-muted-foreground mb-2">
+                              <div className="flex items-center gap-1">
+                                <Clock className="h-4 w-4" />
+                                {format(new Date(event.date), 'h:mm a')}
+                              </div>
+                              <div className="flex items-center gap-1">
+                                <MapPin className="h-4 w-4" />
+                                {event.location}
+                              </div>
+                            </div>
+                            <p className="text-sm text-muted-foreground mb-3">
+                              {event.description}
+                            </p>
                             <div className="flex items-center justify-between">
-                              <h3 className="text-white font-medium text-sm line-clamp-1">{event.title}</h3>
-                              <span className="text-xs bg-amber-500 text-white px-2 py-1 rounded">
-                                {event.category}
-                              </span>
+                              <div className="flex items-center gap-2">
+                                <Badge variant="secondary" className="text-xs">
+                                  {event.category}
+                                </Badge>
+                                {event.price && (
+                                  <span className="text-sm font-medium text-green-600">
+                                    ${event.price}
+                                  </span>
+                                )}
+                              </div>
+                              <Button size="sm">
+                                <Plus className="h-4 w-4 mr-1" />
+                                Interested
+                              </Button>
                             </div>
                           </div>
                         </div>
-                        
-                        <div className="flex items-center mb-2">
-                          <Calendar className="text-primary mr-2 h-4 w-4 flex-shrink-0" />
-                          <p className="text-xs">
-                            {format(new Date(event.startDate), 'MMM d, yyyy')}
-                            {event.endDate && event.endDate !== event.startDate 
-                              ? ` - ${format(new Date(event.endDate), 'MMM d')}` 
-                              : ''
-                            }
-                            {' • '}
-                            {format(new Date(event.startDate), 'h:mm a')}
-                          </p>
-                        </div>
-                        
-                        <div className="flex items-center mb-3">
-                          <MapPin className="text-primary mr-2 h-4 w-4 flex-shrink-0" />
-                          <p className="text-xs line-clamp-1">{event.location}</p>
-                        </div>
-                        
-                        <p className="text-xs text-muted-foreground mb-3 line-clamp-2 flex-grow">{event.description}</p>
-                        
-                        <div className="flex justify-between">
-                          <Button variant="outline" size="sm" className="text-primary border-primary text-xs px-2">
-                            <CalendarPlus className="mr-1 h-3 w-3" /> Save
-                          </Button>
-                          <Button size="sm" className="text-xs px-2">
-                            {event.ticketLink ? "Get Tickets" : "Register"}
-                          </Button>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <div className="py-8 text-center text-muted-foreground">
-                    No upcoming events at this time
-                  </div>
+                      </CardContent>
+                    </Card>
+                  ))
                 )}
               </div>
             </TabsContent>
-            
+
             {/* HAPPY HOUR TAB */}
             <TabsContent value="happyhour">
-              <div className="flex justify-between items-center mb-3">
-                <h2 className="text-xl font-bold">Happy Hour Locations</h2>
+              <div className="mb-3">
+                <h2 className="text-xl font-bold">Happy Hour Events</h2>
+                <p className="text-sm text-muted-foreground">
+                  Discover the best deals at local bars and restaurants
+                </p>
               </div>
               
-              <div className="mb-12">
+              <div className="space-y-4">
                 {happyHourLoading ? (
-                  <div className="py-8 text-center text-muted-foreground">
-                    Loading happy hour locations...
+                  <div className="text-center py-8">
+                    <div className="animate-spin w-6 h-6 border-2 border-primary border-t-transparent rounded-full mx-auto mb-2"></div>
+                    <p className="text-muted-foreground">Loading happy hour events...</p>
                   </div>
-                ) : happyHourEvents.length > 0 ? (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-                    {happyHourEvents.map((event: any) => (
-                      <div 
-                        key={event.id} 
-                        className="bg-white rounded-lg overflow-hidden shadow-md cursor-pointer flex flex-col h-full"
-                      >
-                        <div className="h-40 relative">
-                          <img 
-                            src={event.imageUrl} 
-                            alt={event.title}
-                            className="w-full h-full object-cover"
-                          />
-                          <div className="absolute bottom-0 left-0 right-0 p-2 bg-gradient-to-t from-black to-transparent">
-                            <h3 className="text-white font-medium text-sm">{event.title}</h3>
-                          </div>
-                        </div>
-                        <div className="p-3 flex-grow flex flex-col">
-                          <div className="flex items-center mb-2">
-                            <Clock className="text-primary mr-1 h-3 w-3 flex-shrink-0" />
-                            <p className="text-xs">
-                              {format(new Date(event.startDate), 'h:mm a')} - {format(new Date(event.endDate), 'h:mm a')}
-                            </p>
-                          </div>
-                          <p className="text-xs text-muted-foreground mb-2 line-clamp-2">
-                            {event.description}
-                          </p>
-                          <div className="flex items-center text-xs text-muted-foreground mt-auto">
-                            <MapPin className="mr-1 h-3 w-3 flex-shrink-0" />
-                            <p className="line-clamp-1">{event.location}</p>
-                          </div>
-                        </div>
-                      </div>
-                    ))}
+                ) : happyHourEvents.length === 0 ? (
+                  <div className="text-center py-12">
+                    <Beer className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
+                    <h3 className="text-lg font-medium mb-2">No happy hour events</h3>
+                    <p className="text-muted-foreground">
+                      Check back later for happy hour specials
+                    </p>
                   </div>
                 ) : (
-                  <div className="py-8 text-center text-muted-foreground">
-                    No happy hour events found
-                  </div>
+                  happyHourEvents.map((event: any, index: number) => (
+                    <Card key={event.id || index} className="overflow-hidden">
+                      <CardContent className="p-4">
+                        <div className="flex items-center justify-between">
+                          <div>
+                            <h3 className="font-semibold">{event.title}</h3>
+                            <p className="text-sm text-muted-foreground">{event.description}</p>
+                          </div>
+                          <Badge variant="secondary">{event.category}</Badge>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  ))
                 )}
               </div>
             </TabsContent>
-
-
 
             {/* CHALLENGES TAB */}
             <TabsContent value="challenges">
@@ -854,72 +419,51 @@ export default function EventsPage() {
                           </div>
                         </div>
                       )}
+                      
+                      <CardContent className="p-4">
+                        <div className="mb-3">
+                          <div className="flex items-center justify-between mb-2">
+                            <span className="text-sm font-medium text-primary">{challenge.businessName}</span>
+                            <span className="text-xs text-muted-foreground">
+                              {challenge.participants} participants
+                            </span>
+                          </div>
+                          <p className="text-sm text-muted-foreground mb-3">
+                            {challenge.description}
+                          </p>
+                          <div className="flex items-center justify-between text-xs text-muted-foreground mb-3">
+                            <span>Prize: {challenge.prize}</span>
+                            <span>Ends {formatDistanceToNow(challenge.endDate, { addSuffix: true })}</span>
+                          </div>
+                        </div>
+                        
+                        <div className="flex gap-2">
+                          <Button 
+                            onClick={() => handleParticipate(challenge.id)}
+                            className="flex-1"
+                            disabled={challenge.status !== 'ACTIVE'}
+                          >
+                            <Play className="h-4 w-4 mr-2" />
+                            {challenge.status === 'ACTIVE' ? 'Join Challenge' : 'View Details'}
+                          </Button>
+                          <Button variant="outline" size="icon">
+                            <Share className="h-4 w-4" />
+                          </Button>
+                        </div>
+                        
+                        {challenge.timelineActivity && (
+                          <div className="mt-3 p-2 bg-muted/50 rounded text-xs text-muted-foreground">
+                            📈 {challenge.timelineActivity}
+                          </div>
+                        )}
+                        
+                        {challenge.recentWinner && (
+                          <div className="mt-3 p-2 bg-green-50 dark:bg-green-950/30 rounded text-xs text-green-700 dark:text-green-300">
+                            🏆 {challenge.recentWinner}
+                          </div>
+                        )}
+                      </CardContent>
                     </div>
-                    
-                    <CardContent className="p-4">
-                      <div className="flex items-center gap-2 mb-3">
-                        <Building className="h-4 w-4 text-muted-foreground" />
-                        <span className="text-sm font-medium">{challenge.businessName}</span>
-                        <Badge variant="outline" className="text-xs ml-auto">
-                          {challenge.type.replace('_', ' ').toLowerCase().replace(/\b\w/g, l => l.toUpperCase())}
-                        </Badge>
-                      </div>
-                      
-                      <p className="text-sm text-muted-foreground mb-4 line-clamp-2">
-                        {challenge.description}
-                      </p>
-                      
-                      <div className="space-y-2 mb-4">
-                        <div className="flex items-center justify-between text-sm">
-                          <span className="text-muted-foreground">Prize</span>
-                          <span className="font-medium">{challenge.prize}</span>
-                        </div>
-                        <div className="flex items-center justify-between text-sm">
-                          <span className="text-muted-foreground">Participants</span>
-                          <span className="font-medium">{challenge.participants}</span>
-                        </div>
-                        <div className="flex items-center justify-between text-sm">
-                          <span className="text-muted-foreground">Ends</span>
-                          <span className="font-medium">
-                            {formatDistanceToNow(challenge.endDate, { addSuffix: true })}
-                          </span>
-                        </div>
-                      </div>
-                      
-                      {challenge.timelineActivity && (
-                        <div className="bg-muted/50 rounded-lg p-3 mb-4">
-                          <div className="flex items-center gap-2 text-sm">
-                            <Sparkles className="h-4 w-4 text-primary" />
-                            <span className="text-muted-foreground">{challenge.timelineActivity}</span>
-                          </div>
-                        </div>
-                      )}
-                      
-                      {challenge.recentWinner && (
-                        <div className="bg-green-50 dark:bg-green-900/20 rounded-lg p-3 mb-4">
-                          <div className="flex items-center gap-2 text-sm">
-                            <Star className="h-4 w-4 text-green-600" />
-                            <span className="text-green-700 dark:text-green-400">{challenge.recentWinner}</span>
-                          </div>
-                        </div>
-                      )}
-                      
-                      <div className="flex gap-2">
-                        <Button 
-                          className="flex-1" 
-                          size="sm"
-                          onClick={() => handleParticipate(challenge.id)}
-                        >
-                          Join Challenge
-                        </Button>
-                        <Button variant="outline" size="sm">
-                          <Eye className="h-4 w-4" />
-                        </Button>
-                        <Button variant="outline" size="sm">
-                          <Share className="h-4 w-4" />
-                        </Button>
-                      </div>
-                    </CardContent>
                   </Card>
                 ))}
               </div>
@@ -927,12 +471,13 @@ export default function EventsPage() {
           </Tabs>
         </div>
       </div>
-      
-      {/* Back to Top button */}
+
+      {/* Back to Top Button */}
       {showBackToTop && (
         <Button
-          className="fixed bottom-20 right-4 h-10 w-10 rounded-full p-0 shadow-lg"
           onClick={scrollToTop}
+          className="fixed bottom-24 right-4 rounded-full p-3 shadow-lg z-50"
+          size="icon"
         >
           <ChevronUp className="h-5 w-5" />
         </Button>
