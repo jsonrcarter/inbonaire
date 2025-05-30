@@ -379,6 +379,7 @@ export default function FoodPage() {
                     }}
                     onViewMenu={handleViewMenu}
                     showOrderButton={true}
+                    hideVisitButton={true}
                   />
                 ))}
               </div>

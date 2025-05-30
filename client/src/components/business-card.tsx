@@ -42,9 +42,10 @@ interface BusinessCardProps {
   onFavoriteToggle?: (businessId: number, isFavorite: boolean) => void;
   onViewMenu?: (restaurant: any) => void;
   showOrderButton?: boolean;
+  hideVisitButton?: boolean;
 }
 
-export function BusinessCard({ business, className, onFavoriteToggle, onViewMenu, showOrderButton }: BusinessCardProps) {
+export function BusinessCard({ business, className, onFavoriteToggle, onViewMenu, showOrderButton, hideVisitButton }: BusinessCardProps) {
   const [, navigate] = useLocation();
   const { user } = useAuth();
   const { toast } = useToast();
@@ -184,20 +185,22 @@ export function BusinessCard({ business, className, onFavoriteToggle, onViewMenu
 
         
         <div className="flex space-x-2 mt-2 pt-2 border-t border-gray-100 dark:border-gray-800">
-          <Button
-            variant="default"
-            size="sm"
-            className="flex-1 h-8 text-xs"
-            onClick={() => navigate(`/business/${business.id}`)}
-          >
-            Visit Page
-          </Button>
+          {!hideVisitButton && (
+            <Button
+              variant="default"
+              size="sm"
+              className="flex-1 h-8 text-xs"
+              onClick={() => navigate(`/business/${business.id}`)}
+            >
+              Visit Page
+            </Button>
+          )}
           
           {isRestaurant && (
             <Button
               variant="outline"
               size="sm"
-              className="flex-1 h-8 text-xs"
+              className={hideVisitButton ? "flex-1 h-8 text-xs" : "flex-1 h-8 text-xs"}
               onClick={handleViewMenu}
             >
               <Menu className="h-3 w-3 mr-1" /> Menu
