@@ -165,22 +165,6 @@ export function AppHeader({
                           </NavigationMenuLink>
                         </Link>
                       </li>
-                      <li>
-                        <Link href="/newspaper">
-                          <NavigationMenuLink className={cn(
-                            "block select-none space-y-1 rounded-md p-3 leading-none no-underline outline-none transition-colors hover:bg-accent hover:text-accent-foreground focus:bg-accent focus:text-accent-foreground dark:hover:bg-gray-700 dark:text-white",
-                            location === "/newspaper" && "bg-accent dark:bg-gray-700"
-                          )}>
-                            <div className="flex items-center gap-2">
-                              <Newspaper className="h-4 w-4" />
-                              <div className="text-sm font-medium">News</div>
-                            </div>
-                            <p className="line-clamp-2 text-sm leading-snug text-muted-foreground dark:text-gray-400">
-                              Social Feed & Community Updates
-                            </p>
-                          </NavigationMenuLink>
-                        </Link>
-                      </li>
                     </ul>
                   </NavigationMenuContent>
                 </NavigationMenuItem>
