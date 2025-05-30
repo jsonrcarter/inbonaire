@@ -34,8 +34,7 @@ async function seedDatabase() {
       password: adminPassword,
       fullName: "Jason Carter",
       role: "SUPERADMIN",
-      emailVerified: true,
-      twoFactorEnabled: true
+      emailVerified: true
     });
 
     // Create mock restaurant business
