@@ -327,10 +327,25 @@ export default function FoodPage() {
           </div>
 
           {/* Deals Section */}
-          <section className="mb-4">
+          <section className="mb-4" data-deals-section>
             <div className="flex justify-between items-center mb-3">
               <h2 className="text-lg font-bold">Deals of the Week</h2>
-              <a href="#" className="text-sm text-primary font-medium">View All</a>
+              <a 
+                href="/deals" 
+                className="text-sm text-primary font-medium hover:text-primary/80 transition-colors cursor-pointer"
+                onClick={(e) => {
+                  e.preventDefault();
+                  // For now, scroll to deals section or show all deals
+                  const dealsSection = document.querySelector('[data-deals-section]');
+                  if (dealsSection) {
+                    dealsSection.scrollIntoView({ behavior: 'smooth' });
+                  }
+                  // TODO: Navigate to dedicated deals page when implemented
+                  console.log('Navigate to all deals page');
+                }}
+              >
+                View All
+              </a>
             </div>
 
             <div className="overflow-x-auto pb-2 -mx-4 px-4">
