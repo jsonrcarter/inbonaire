@@ -526,7 +526,7 @@ export default function EventsPage() {
 
     return (
       <Card key={event.id} className="overflow-hidden hover:shadow-lg transition-all duration-300 h-full">
-        <div className="relative flex h-40"></div>
+        <div className="relative flex min-h-[140px]">
           {/* Left Side - Image (40% width) */}
           <div className="relative w-2/5 overflow-hidden">
             <img 
@@ -546,9 +546,9 @@ export default function EventsPage() {
           
           {/* Right Side - Content (60% width) */}
           <div className="w-3/5 p-3 flex flex-col justify-between">
-            <div className="space-y-2">
-              <h3 className="font-bold text-sm line-clamp-2 leading-tight">{event.title}</h3>
-              <p className="text-xs text-muted-foreground line-clamp-2">{event.description}</p>
+            <div className="space-y-2 flex-1">
+              <h3 className="font-bold text-sm leading-tight">{event.title}</h3>
+              <p className="text-xs text-muted-foreground">{event.description}</p>
               
               <div className="space-y-1">
                 <div className="flex items-center text-xs text-muted-foreground">
@@ -563,7 +563,7 @@ export default function EventsPage() {
             </div>
             
             {/* Footer Actions */}
-            <div className="flex items-center justify-between pt-2 mt-auto">
+            <div className="flex items-center justify-between pt-2 mt-2">
               <div className="flex items-center space-x-1">
                 <Button 
                   size="sm" 
@@ -620,12 +620,12 @@ export default function EventsPage() {
   const ChallengeCard = ({ challenge }: { challenge: any }) => (
     <Card key={challenge.id} className="overflow-hidden hover:shadow-lg transition-all duration-300 cursor-pointer h-full">
       <div 
-        className="relative flex h-40"
+        className="relative flex min-h-[160px]"
         onClick={() => {
           setSelectedChallenge(challenge);
           setShowChallengeDetails(true);
         }}
-      ></div>
+      >
         {/* Left Side - Image (40% width) */}
         <div className="relative w-2/5 overflow-hidden">
           <img 
@@ -651,9 +651,9 @@ export default function EventsPage() {
         
         {/* Right Side - Content (60% width) */}
         <div className="w-3/5 p-3 flex flex-col justify-between">
-          <div className="space-y-2">
+          <div className="space-y-2 flex-1">
             <div className="flex items-start justify-between">
-              <h3 className="font-semibold text-sm leading-tight line-clamp-2 flex-1 pr-2">{challenge.title}</h3>
+              <h3 className="font-semibold text-sm leading-tight flex-1 pr-2">{challenge.title}</h3>
               <Button 
                 size="sm" 
                 variant="ghost" 
@@ -667,7 +667,7 @@ export default function EventsPage() {
               </Button>
             </div>
             
-            <p className="text-xs text-muted-foreground line-clamp-2">
+            <p className="text-xs text-muted-foreground">
               {challenge.description}
             </p>
             
@@ -683,13 +683,13 @@ export default function EventsPage() {
               </span>
             </div>
             
-            <div className="text-xs text-green-600 font-medium line-clamp-1">
+            <div className="text-xs text-green-600 font-medium">
               Prize: {challenge.prize}
             </div>
           </div>
           
           {/* Footer Actions */}
-          <div className="space-y-2 mt-auto">
+          <div className="space-y-2 mt-2">
             <div className="text-xs text-muted-foreground">
               <span>{challenge.participants}/{challenge.maxParticipants} participants</span>
             </div>
@@ -749,7 +749,7 @@ export default function EventsPage() {
               {/* Event Sponsored Slideshow */}
               <section className="mb-6">
                 <div className="relative overflow-hidden rounded-lg">
-                  <div className="relative h-40">
+                  <div className="relative min-h-[160px]">
                     {/* Main slideshow container */}
                     <div 
                       className="flex transition-transform duration-500 ease-in-out h-full"
@@ -760,8 +760,8 @@ export default function EventsPage() {
                           <img 
                             src={promo.imageUrl} 
                             alt={promo.title}
-                            className="w-full h-40 object-cover rounded-lg shadow-md"
-                          /></div>
+                            className="w-full min-h-[160px] object-cover rounded-lg shadow-md"
+                          />
                           <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent rounded-lg"></div>
                           <div className="absolute bottom-3 left-3 right-3 text-white">
                             <h3 className="font-bold text-sm mb-1">{promo.title}</h3>
