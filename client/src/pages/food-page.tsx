@@ -4,7 +4,7 @@ import { BusinessCard } from "@/components/business-card";
 import { CategoryFilters } from "@/components/category-filters";
 import { DealCard } from "@/components/deal-card";
 import { SwipeContainer } from "@/components/swipe-container";
-import { useState, useCallback } from "react";
+import React, { useState, useCallback, useEffect } from "react";
 import useEmblaCarousel from 'embla-carousel-react';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { Button } from "@/components/ui/button";
@@ -74,6 +74,25 @@ export default function FoodPage() {
   const toggleVeganFilter = () => setVeganFilterActive(!veganFilterActive);
   const toggleGlutenFreeFilter = () => setGlutenFreeFilterActive(!glutenFreeFilterActive);
   const toggleHealthyChoiceFilter = () => setHealthyChoiceFilterActive(!healthyChoiceFilterActive);
+
+  // Auto-scroll for sponsored slideshow
+  useEffect(() => {
+    if (emblaApi) {
+      const intervalId = setInterval(() => {
+        emblaApi.scrollNext();
+      }, 5000);
+
+      return () => clearInterval(intervalId);
+    }
+  }, [emblaApi]);
+
+  const scrollPrev = useCallback(() => {
+    if (emblaApi) emblaApi.scrollPrev();
+  }, [emblaApi]);
+
+  const scrollNext = useCallback(() => {
+    if (emblaApi) emblaApi.scrollNext();
+  }, [emblaApi]);
 
   // Restaurant categories
   const RESTAURANT_CATEGORIES = [
@@ -261,7 +280,7 @@ export default function FoodPage() {
               size="icon" 
               variant="outline" 
               className="absolute left-2 top-1/2 transform -translate-y-1/2 z-10 w-8 h-8 bg-white/80 hover:bg-white"
-              onClick={() => emblaApi?.scrollPrev()}
+              onClick={scrollPrev}
             >
               <ArrowLeft className="h-4 w-4" />
             </Button>
@@ -269,7 +288,7 @@ export default function FoodPage() {
               size="icon" 
               variant="outline" 
               className="absolute right-2 top-1/2 transform -translate-y-1/2 z-10 w-8 h-8 bg-white/80 hover:bg-white"
-              onClick={() => emblaApi?.scrollNext()}
+              onClick={scrollNext}
             >
               <ArrowRight className="h-4 w-4" />
             </Button>
