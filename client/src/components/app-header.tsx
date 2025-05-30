@@ -40,7 +40,14 @@ export function AppHeader({
   const { t } = useLanguage();
   const [searchValue, setSearchValue] = useState("");
   const [isScrolled, setIsScrolled] = useState(false);
-  const { isTeamsConnected } = useTeamsSync();
+  // Optional Teams connection - gracefully handle if not available
+  let isTeamsConnected = false;
+  try {
+    const teamsSync = useTeamsSync();
+    isTeamsConnected = teamsSync.isTeamsConnected;
+  } catch {
+    // Teams sync not available, continue without it
+  }
 
   // Handle scroll effect for shadow
   useEffect(() => {

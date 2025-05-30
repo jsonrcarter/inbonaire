@@ -123,18 +123,14 @@ export default function App() {
         <LanguageProvider>
           <LocationProvider>
             <GoogleMapsProvider>
-              <WebSocketProvider>
-                <AuthProvider>
-                  <TeamsSyncProvider>
-                    <TourProvider>
-                      <div className="App">
-                        <Router />
-                        <Toaster />
-                      </div>
-                    </TourProvider>
-                  </TeamsSyncProvider>
-                </AuthProvider>
-              </WebSocketProvider>
+              <AuthProvider>
+                <TourProvider>
+                  <div className="App">
+                    <Router />
+                    <Toaster />
+                  </div>
+                </TourProvider>
+              </AuthProvider>
             </GoogleMapsProvider>
           </LocationProvider>
         </LanguageProvider>
