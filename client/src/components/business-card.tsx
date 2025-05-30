@@ -200,7 +200,7 @@ export function BusinessCard({ business, className, onFavoriteToggle, onViewMenu
               className="flex-1 h-8 text-xs"
               onClick={handleViewMenu}
             >
-              <Menu className="h-3 w-3 mr-1" /> View Menu
+              <Menu className="h-3 w-3 mr-1" /> Menu
             </Button>
           )}
         </div>
