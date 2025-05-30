@@ -19,7 +19,8 @@ import {
   MessageSquare,
   Target,
   Search,
-  Filter
+  Filter,
+  Plus
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -36,6 +37,7 @@ import { cn } from "@/lib/utils";
 import BirthdayReminderCard from "@/components/birthday-reminder-card";
 import useEmblaCarousel from 'embla-carousel-react';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
+import { useRouter } from 'next/navigation';
 
 export default function EventsPage() {
   const { user } = useAuth();
@@ -57,6 +59,7 @@ export default function EventsPage() {
   const [showFilters, setShowFilters] = useState(false);
   const [selectedChallenge, setSelectedChallenge] = useState<any>(null);
   const [showChallengeDetails, setShowChallengeDetails] = useState(false);
+  const navigate = useRouter();
 
   // Join challenge mutation
   const joinChallengeMutation = useMutation({
@@ -232,7 +235,8 @@ export default function EventsPage() {
       imageUrl: "https://images.unsplash.com/photo-1514362545857-3bc16c4c7d1b?w=400&h=250&fit=crop",
       category: "Happy Hour",
       businessName: "Ocean View Restaurant",
-      isFavorite: false
+      isFavorite: false,
+      businessId: 1
     },
     {
       id: 2,
@@ -244,7 +248,8 @@ export default function EventsPage() {
       imageUrl: "https://images.unsplash.com/photo-1551504734-5ee1c4a1479b?w=400&h=250&fit=crop",
       category: "Happy Hour",
       businessName: "Beach Cantina",
-      isFavorite: true
+      isFavorite: true,
+      businessId: 2
     }
   ];
 
@@ -982,8 +987,60 @@ export default function EventsPage() {
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {mockHappyHourEvents.map((event) => (
-                  <EventCard key={event.id} event={event} showTickets={false} />
+                {mockHappyHourEvents.map((event, index) => (
+                  
+                    <Card key={event.id || index} className="overflow-hidden min-h-fit">
+                      <CardContent className="p-0">
+                        <div className="relative">
+                          {/* Image */}
+                          <div className="h-32 relative overflow-hidden">
+                            <img 
+                              src={event.imageUrl} 
+                              alt={event.title}
+                              className="w-full h-full object-cover"
+                            />
+                            <div className="absolute inset-0 bg-gradient-to-r from-transparent via-transparent to-black/20"></div>
+                          </div>
+
+                          {/* Content */}
+                          <div className="p-4">
+                            <div className="flex justify-between items-start mb-2">
+                              <div className="flex-1">
+                                <h3 className="font-semibold text-sm mb-1">{event.title}</h3>
+                                <p className="text-xs text-muted-foreground line-clamp-2 mb-2">{event.description}</p>
+                              </div>
+                              <div className="flex flex-col items-end gap-2">
+                                <Badge variant="secondary" className="text-xs">
+                                  {event.category}
+                                </Badge>
+                                {event.price && (
+                                  <span className="text-xs font-medium text-green-600">
+                                    ${event.price}
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+
+                            {/* Buttons Row */}
+                            <div className="flex gap-2 mt-3">
+                              <Button size="sm" className="text-xs flex-1">
+                                <Plus className="h-3 w-3 mr-1" />
+                                Interested
+                              </Button>
+                              <Button 
+                                size="sm" 
+                                variant="outline" 
+                                className="text-xs"
+                                onClick={() => navigate(`/business/${event.businessId || 1}`)}
+                              >
+                                Visit Page
+                              </Button>
+                            </div>
+                          </div>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  
                 ))}
               </div>
             </TabsContent>
