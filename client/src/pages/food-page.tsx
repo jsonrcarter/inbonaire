@@ -210,7 +210,7 @@ export default function FoodPage() {
             </div>
           </div>
 
-        <main className="container mx-auto px-4 pb-20">
+        <main className="container mx-auto px-4 pb-24">
           {/* Food Sponsored Slideshow */}
           <section className="mt-4 mb-6">
             <div className="relative overflow-hidden rounded-lg">
