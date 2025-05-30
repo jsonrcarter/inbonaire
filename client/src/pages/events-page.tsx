@@ -17,7 +17,9 @@ import {
   Copy, 
   Check,
   MessageSquare,
-  Target
+  Target,
+  Search,
+  Filter
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -42,6 +44,14 @@ export default function EventsPage() {
   const [inviteLink, setInviteLink] = useState('');
   const [linkCopied, setLinkCopied] = useState(false);
   const [selectedEventTitle, setSelectedEventTitle] = useState('');
+  
+  // Filter and search states
+  const [searchQuery, setSearchQuery] = useState('');
+  const [selectedCategory, setSelectedCategory] = useState('All Events');
+  const [locationFilter, setLocationFilter] = useState('all');
+  const [dateFilter, setDateFilter] = useState('all');
+  const [userLocation, setUserLocation] = useState<{lat: number, lng: number} | null>(null);
+  const [showFilters, setShowFilters] = useState(false);
   
   // Join challenge mutation
   const joinChallengeMutation = useMutation({
@@ -74,6 +84,28 @@ export default function EventsPage() {
     window.addEventListener("scroll", handleScroll);
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
+
+  // Get user's current location
+  React.useEffect(() => {
+    if (navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(
+        (position) => {
+          setUserLocation({
+            lat: position.coords.latitude,
+            lng: position.coords.longitude
+          });
+        },
+        (error) => {
+          console.log('Geolocation error:', error);
+          // Fallback to Bonaire coordinates
+          setUserLocation({
+            lat: 12.1696,
+            lng: -68.2900
+          });
+        }
+      );
+    }
+  }, []);
   
   // Handle scrolling back to top
   const scrollToTop = () => {
@@ -81,6 +113,18 @@ export default function EventsPage() {
       top: 0,
       behavior: "smooth"
     });
+  };
+
+  // Calculate distance between two coordinates
+  const calculateDistance = (lat1: number, lng1: number, lat2: number, lng2: number) => {
+    const R = 6371; // Earth's radius in kilometers
+    const dLat = (lat2 - lat1) * Math.PI / 180;
+    const dLng = (lng2 - lng1) * Math.PI / 180;
+    const a = Math.sin(dLat/2) * Math.sin(dLat/2) +
+              Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+              Math.sin(dLng/2) * Math.sin(dLng/2);
+    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+    return R * c;
   };
 
   // Mock friends with birthdays
@@ -108,6 +152,8 @@ export default function EventsPage() {
       date: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
       time: "7:00 PM",
       location: "Sorobon Beach",
+      lat: 12.1052,
+      lng: -68.2479,
       imageUrl: "https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f?w=400&h=250&fit=crop",
       category: "Music",
       price: 35,
@@ -122,6 +168,8 @@ export default function EventsPage() {
       date: new Date(Date.now() + 3 * 24 * 60 * 60 * 1000),
       time: "6:30 PM",
       location: "Pink Beach",
+      lat: 12.1389,
+      lng: -68.2833,
       imageUrl: "https://images.unsplash.com/photo-1506905925346-21bda4d32df4?w=400&h=250&fit=crop",
       category: "Wellness",
       ticketsAvailable: false,
@@ -135,6 +183,8 @@ export default function EventsPage() {
       date: new Date(Date.now() + 10 * 24 * 60 * 60 * 1000),
       time: "9:00 AM",
       location: "Reef Diving Center",
+      lat: 12.1506,
+      lng: -68.2775,
       imageUrl: "https://images.unsplash.com/photo-1544551763-46a013bb70d5?w=400&h=250&fit=crop",
       category: "Photography",
       price: 85,
@@ -149,6 +199,8 @@ export default function EventsPage() {
       date: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000),
       time: "5:00 PM",
       location: "Kralendijk Town Square",
+      lat: 12.1514,
+      lng: -68.2668,
       imageUrl: "https://images.unsplash.com/photo-1414235077428-338989a2e8c0?w=400&h=250&fit=crop",
       category: "Food",
       price: 25,
@@ -348,6 +400,90 @@ export default function EventsPage() {
         ? prev.filter(id => id !== friendId)
         : [...prev, friendId]
     );
+  };
+
+  // Filter events based on search, category, location, and date
+  const filteredEvents = React.useMemo(() => {
+    let filtered = [...mockEvents];
+
+    // Search filter
+    if (searchQuery.trim()) {
+      filtered = filtered.filter(event =>
+        event.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        event.description.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        event.location.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        event.businessName.toLowerCase().includes(searchQuery.toLowerCase())
+      );
+    }
+
+    // Category filter
+    if (selectedCategory !== 'All Events') {
+      filtered = filtered.filter(event => event.category === selectedCategory);
+    }
+
+    // Date filter
+    const now = new Date();
+    if (dateFilter === 'today') {
+      filtered = filtered.filter(event => {
+        const eventDate = new Date(event.date);
+        return eventDate.toDateString() === now.toDateString();
+      });
+    } else if (dateFilter === 'this_week') {
+      const weekFromNow = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
+      filtered = filtered.filter(event => {
+        const eventDate = new Date(event.date);
+        return eventDate >= now && eventDate <= weekFromNow;
+      });
+    } else if (dateFilter === 'this_month') {
+      const monthFromNow = new Date(now.getFullYear(), now.getMonth() + 1, now.getDate());
+      filtered = filtered.filter(event => {
+        const eventDate = new Date(event.date);
+        return eventDate >= now && eventDate <= monthFromNow;
+      });
+    }
+
+    // Location filter
+    if (locationFilter !== 'all' && userLocation) {
+      if (locationFilter === 'nearby') {
+        filtered = filtered.filter(event => {
+          const distance = calculateDistance(
+            userLocation.lat, userLocation.lng,
+            event.lat, event.lng
+          );
+          return distance <= 5; // Within 5km
+        });
+      } else if (locationFilter === 'close') {
+        filtered = filtered.filter(event => {
+          const distance = calculateDistance(
+            userLocation.lat, userLocation.lng,
+            event.lat, event.lng
+          );
+          return distance <= 2; // Within 2km
+        });
+      }
+    }
+
+    // Sort by distance if user location is available
+    if (userLocation) {
+      filtered.sort((a, b) => {
+        const distanceA = calculateDistance(userLocation.lat, userLocation.lng, a.lat, a.lng);
+        const distanceB = calculateDistance(userLocation.lat, userLocation.lng, b.lat, b.lng);
+        return distanceA - distanceB;
+      });
+    }
+
+    return filtered;
+  }, [mockEvents, searchQuery, selectedCategory, locationFilter, dateFilter, userLocation]);
+
+  // Get unique categories for filter options
+  const categories = ['All Events', ...Array.from(new Set(mockEvents.map(event => event.category)))];
+
+  // Clear all filters
+  const clearFilters = () => {
+    setSearchQuery('');
+    setSelectedCategory('All Events');
+    setLocationFilter('all');
+    setDateFilter('all');
   };
 
   const EventCard = ({ event, showTickets = true }: { event: any; showTickets?: boolean }) => (
@@ -574,34 +710,160 @@ export default function EventsPage() {
                 </div>
               )}
 
-              <div className="mb-3">
-                <h2 className="text-xl font-bold">Upcoming Events</h2>
-              </div>
-              
-              {/* Event categories */}
-              <div className="flex flex-wrap gap-2 mb-4 overflow-x-auto pb-2">
-                <div className="flex-shrink-0 px-3 py-1 text-xs rounded-full cursor-pointer bg-primary text-white">
-                  All Events
+              <div className="mb-4">
+                <div className="flex items-center justify-between mb-3">
+                  <h2 className="text-xl font-bold">Upcoming Events</h2>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setShowFilters(!showFilters)}
+                    className="flex items-center gap-2"
+                  >
+                    <Filter className="h-4 w-4" />
+                    Filters
+                  </Button>
                 </div>
-                <div className="flex-shrink-0 px-3 py-1 text-xs rounded-full cursor-pointer bg-gray-100 text-gray-700 hover:bg-gray-200">
-                  <Music className="inline-block mr-1 h-3 w-3" /> Music
+
+                {/* Search Bar */}
+                <div className="relative mb-4">
+                  <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+                  <Input
+                    type="search"
+                    placeholder="Search events, locations, businesses..."
+                    className="pl-10"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                  />
                 </div>
-                <div className="flex-shrink-0 px-3 py-1 text-xs rounded-full cursor-pointer bg-gray-100 text-gray-700 hover:bg-gray-200">
-                  <Ticket className="inline-block mr-1 h-3 w-3" /> Festivals
-                </div>
-                <div className="flex-shrink-0 px-3 py-1 text-xs rounded-full cursor-pointer bg-gray-100 text-gray-700 hover:bg-gray-200">
-                  Sports
-                </div>
-                <div className="flex-shrink-0 px-3 py-1 text-xs rounded-full cursor-pointer bg-gray-100 text-gray-700 hover:bg-gray-200">
-                  Arts & Culture
-                </div>
+
+                {/* Advanced Filters */}
+                {showFilters && (
+                  <Card className="p-4 mb-4">
+                    <div className="space-y-4">
+                      {/* Category Filter */}
+                      <div>
+                        <label className="text-sm font-medium mb-2 block">Category</label>
+                        <div className="flex flex-wrap gap-2">
+                          {categories.map((category) => (
+                            <Button
+                              key={category}
+                              variant={selectedCategory === category ? "default" : "outline"}
+                              size="sm"
+                              onClick={() => setSelectedCategory(category)}
+                              className="text-xs"
+                            >
+                              {category}
+                            </Button>
+                          ))}
+                        </div>
+                      </div>
+
+                      {/* Location Filter */}
+                      <div>
+                        <label className="text-sm font-medium mb-2 block">Distance</label>
+                        <div className="flex gap-2">
+                          <Button
+                            variant={locationFilter === 'all' ? "default" : "outline"}
+                            size="sm"
+                            onClick={() => setLocationFilter('all')}
+                            className="text-xs"
+                          >
+                            All Locations
+                          </Button>
+                          <Button
+                            variant={locationFilter === 'close' ? "default" : "outline"}
+                            size="sm"
+                            onClick={() => setLocationFilter('close')}
+                            className="text-xs"
+                          >
+                            <MapPin className="h-3 w-3 mr-1" />
+                            Within 2km
+                          </Button>
+                          <Button
+                            variant={locationFilter === 'nearby' ? "default" : "outline"}
+                            size="sm"
+                            onClick={() => setLocationFilter('nearby')}
+                            className="text-xs"
+                          >
+                            <MapPin className="h-3 w-3 mr-1" />
+                            Within 5km
+                          </Button>
+                        </div>
+                      </div>
+
+                      {/* Date Filter */}
+                      <div>
+                        <label className="text-sm font-medium mb-2 block">When</label>
+                        <div className="flex gap-2">
+                          <Button
+                            variant={dateFilter === 'all' ? "default" : "outline"}
+                            size="sm"
+                            onClick={() => setDateFilter('all')}
+                            className="text-xs"
+                          >
+                            All Dates
+                          </Button>
+                          <Button
+                            variant={dateFilter === 'today' ? "default" : "outline"}
+                            size="sm"
+                            onClick={() => setDateFilter('today')}
+                            className="text-xs"
+                          >
+                            Today
+                          </Button>
+                          <Button
+                            variant={dateFilter === 'this_week' ? "default" : "outline"}
+                            size="sm"
+                            onClick={() => setDateFilter('this_week')}
+                            className="text-xs"
+                          >
+                            This Week
+                          </Button>
+                          <Button
+                            variant={dateFilter === 'this_month' ? "default" : "outline"}
+                            size="sm"
+                            onClick={() => setDateFilter('this_month')}
+                            className="text-xs"
+                          >
+                            This Month
+                          </Button>
+                        </div>
+                      </div>
+
+                      {/* Clear Filters */}
+                      <div className="flex justify-between items-center pt-2 border-t">
+                        <span className="text-sm text-muted-foreground">
+                          {filteredEvents.length} events found
+                        </span>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={clearFilters}
+                          className="text-xs"
+                        >
+                          Clear All
+                        </Button>
+                      </div>
+                    </div>
+                  </Card>
+                )}
               </div>
 
               {/* Events Grid - 2 columns on larger screens, 1 on mobile */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {mockEvents.map((event) => (
-                  <EventCard key={event.id} event={event} />
-                ))}
+                {filteredEvents.length > 0 ? (
+                  filteredEvents.map((event) => (
+                    <EventCard key={event.id} event={event} />
+                  ))
+                ) : (
+                  <div className="col-span-full text-center py-8">
+                    <div className="text-muted-foreground">
+                      <Calendar className="h-12 w-12 mx-auto mb-4 opacity-50" />
+                      <h3 className="text-lg font-medium mb-2">No events found</h3>
+                      <p className="text-sm">Try adjusting your filters or search terms</p>
+                    </div>
+                  </div>
+                )}
               </div>
             </TabsContent>
 
