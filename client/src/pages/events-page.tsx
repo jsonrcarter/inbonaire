@@ -487,15 +487,17 @@ export default function EventsPage() {
 
     return (
       <Card key={event.id} className="overflow-hidden hover:shadow-lg transition-all duration-300 h-full">
-        <div className="relative">
-          {/* Image Section */}
-          <div className="relative h-32 w-full">
+        <div className="relative flex h-32">
+          {/* Left Side - Image (40% width) */}
+          <div className="relative w-2/5 overflow-hidden">
             <img 
               src={event.imageUrl} 
               alt={event.title} 
               className="w-full h-full object-cover"
             />
-            <div className="absolute inset-0 bg-gradient-to-t from-black/50 to-transparent"></div>
+            {/* Right fade overlay on image */}
+            <div className="absolute inset-y-0 right-0 w-4 bg-gradient-to-l from-background to-transparent"></div>
+            
             {distance !== null && (
               <Badge className="absolute top-2 left-2 text-xs bg-blue-500 hover:bg-blue-600">
                 {distance < 1 ? `${Math.round(distance * 1000)}m` : `${distance.toFixed(1)}km`}
@@ -503,8 +505,8 @@ export default function EventsPage() {
             )}
           </div>
           
-          {/* Content Section */}
-          <div className="p-3">
+          {/* Right Side - Content (60% width) */}
+          <div className="w-3/5 p-3 flex flex-col justify-between">
             <div className="space-y-2">
               <h3 className="font-bold text-sm line-clamp-2 leading-tight">{event.title}</h3>
               <p className="text-xs text-muted-foreground line-clamp-2">{event.description}</p>
@@ -519,55 +521,56 @@ export default function EventsPage() {
                   <span className="truncate">{event.location}</span>
                 </div>
               </div>
+            </div>
+            
+            {/* Footer Actions */}
+            <div className="flex items-center justify-between pt-2 mt-auto">
+              <div className="flex items-center space-x-1">
+                <Button 
+                  size="sm" 
+                  variant="ghost" 
+                  className="p-1 h-6 w-6"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    toast({
+                      title: event.isFavorite ? "Removed from favorites" : "Added to favorites",
+                      description: event.isFavorite ? 
+                        `${event.title} removed from your favorites` : 
+                        `${event.title} added to your favorites`
+                    });
+                  }}
+                >
+                  <Heart className={cn("h-4 w-4", event.isFavorite ? "fill-red-500 text-red-500" : "")} />
+                </Button>
+                
+                <Button 
+                  size="sm" 
+                  variant="ghost" 
+                  className="p-1 h-6 w-6"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setSelectedEventTitle(event.title);
+                    setShowInviteDialog(true);
+                  }}
+                >
+                  <UserPlus className="h-4 w-4" />
+                </Button>
+              </div>
               
-              <div className="flex items-center justify-between pt-2">
-                <div className="flex items-center space-x-2">
-                  <Button 
-                    size="sm" 
-                    variant="ghost" 
-                    className="p-1 h-6 w-6"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      toast({
-                        title: event.isFavorite ? "Removed from favorites" : "Added to favorites",
-                        description: event.isFavorite ? 
-                          `${event.title} removed from your favorites` : 
-                          `${event.title} added to your favorites`
-                      });
-                    }}
-                  >
-                    <Heart className={cn("h-4 w-4", event.isFavorite ? "fill-red-500 text-red-500" : "")} />
-                  </Button>
-                  
-                  <Button 
-                    size="sm" 
-                    variant="ghost" 
-                    className="p-1 h-6 w-6"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setSelectedEventTitle(event.title);
-                      setShowInviteDialog(true);
-                    }}
-                  >
-                    <UserPlus className="h-4 w-4" />
+              {showTickets && event.ticketsAvailable && (
+                <div className="text-right">
+                  {event.price && (
+                    <div className="text-xs font-medium">${event.price}</div>
+                  )}
+                  <Button size="sm" className="h-6 text-xs px-2">
+                    {event.price ? 'Buy' : 'Free'}
                   </Button>
                 </div>
-                
-                {showTickets && event.ticketsAvailable && (
-                  <div className="text-right">
-                    {event.price && (
-                      <div className="text-xs font-medium">${event.price}</div>
-                    )}
-                    <Button size="sm" className="h-6 text-xs px-2">
-                      {event.price ? 'Buy' : 'Free'}
-                    </Button>
-                  </div>
-                )}
-                
-                {!event.ticketsAvailable && (
-                  <Badge variant="secondary" className="text-xs">Sold Out</Badge>
-                )}
-              </div>
+              )}
+              
+              {!event.ticketsAvailable && (
+                <Badge variant="secondary" className="text-xs">Sold Out</Badge>
+              )}
             </div>
           </div>
         </div>
@@ -578,20 +581,22 @@ export default function EventsPage() {
   const ChallengeCard = ({ challenge }: { challenge: any }) => (
     <Card key={challenge.id} className="overflow-hidden hover:shadow-lg transition-all duration-300 cursor-pointer h-full">
       <div 
-        className="relative"
+        className="relative flex h-32"
         onClick={() => {
           setSelectedChallenge(challenge);
           setShowChallengeDetails(true);
         }}
       >
-        {/* Image Section */}
-        <div className="relative h-32 w-full">
+        {/* Left Side - Image (40% width) */}
+        <div className="relative w-2/5 overflow-hidden">
           <img 
             src={challenge.imageUrl} 
             alt={challenge.title}
             className="w-full h-full object-cover"
           />
-          <div className="absolute inset-0 bg-gradient-to-t from-black/50 to-transparent"></div>
+          {/* Right fade overlay on image */}
+          <div className="absolute inset-y-0 right-0 w-4 bg-gradient-to-l from-background to-transparent"></div>
+          
           <Badge 
             variant={challenge.status === 'ACTIVE' ? 'default' : 'secondary'}
             className="absolute top-2 left-2 text-xs px-2 py-1"
@@ -599,16 +604,16 @@ export default function EventsPage() {
             {challenge.status}
           </Badge>
           {challenge.isParticipating && (
-            <Badge className="absolute top-2 right-2 text-xs bg-green-500 hover:bg-green-600">
+            <Badge className="absolute bottom-2 left-2 text-xs bg-green-500 hover:bg-green-600">
               Joined
             </Badge>
           )}
         </div>
         
-        {/* Content Section */}
-        <div className="p-3">
+        {/* Right Side - Content (60% width) */}
+        <div className="w-3/5 p-3 flex flex-col justify-between">
           <div className="space-y-2">
-            <div className="flex items-start justify-between mb-2">
+            <div className="flex items-start justify-between">
               <h3 className="font-semibold text-sm leading-tight line-clamp-2 flex-1 pr-2">{challenge.title}</h3>
               <Button 
                 size="sm" 
@@ -623,7 +628,7 @@ export default function EventsPage() {
               </Button>
             </div>
             
-            <p className="text-xs text-muted-foreground line-clamp-2 mb-2">
+            <p className="text-xs text-muted-foreground line-clamp-2">
               {challenge.description}
             </p>
             
@@ -639,19 +644,22 @@ export default function EventsPage() {
               </span>
             </div>
             
+            <div className="text-xs text-green-600 font-medium line-clamp-1">
+              Prize: {challenge.prize}
+            </div>
+          </div>
+          
+          {/* Footer Actions */}
+          <div className="space-y-2 mt-auto">
             <div className="text-xs text-muted-foreground">
               <span>{challenge.participants}/{challenge.maxParticipants} participants</span>
             </div>
             
-            <div className="text-xs font-medium text-green-600 line-clamp-1">
-              Prize: {challenge.prize}
-            </div>
-            
-            <div className="flex items-center gap-2 pt-2">
+            <div className="flex items-center gap-1">
               <Button 
                 size="sm" 
                 variant={challenge.isParticipating ? "secondary" : "default"}
-                className="h-7 px-2 text-xs flex-1"
+                className="h-6 px-2 text-xs flex-1"
                 onClick={(e) => {
                   e.stopPropagation();
                   if (!challenge.isParticipating) {
@@ -661,20 +669,19 @@ export default function EventsPage() {
                 disabled={joinChallengeMutation.isPending || challenge.status !== 'ACTIVE'}
               >
                 <Target className="h-3 w-3 mr-1" />
-                {challenge.isParticipating ? 'Participating' : 'Join'}
+                {challenge.isParticipating ? 'Joined' : 'Join'}
               </Button>
               <Button 
                 size="sm" 
                 variant="outline"
-                className="h-7 px-2 text-xs"
+                className="h-6 px-2 text-xs"
                 onClick={(e) => {
                   e.stopPropagation();
                   setSelectedEventTitle(challenge.title);
                   setShowInviteDialog(true);
                 }}
               >
-                <UserPlus className="h-3 w-3 mr-1" />
-                Invite
+                <UserPlus className="h-3 w-3" />
               </Button>
             </div>
           </div>
