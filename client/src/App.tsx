@@ -1,3 +1,7 @@
+Adding TeamsSyncProvider to enable real-time synchronization with the inBonaire Teams app.
+```
+
+```replit_final_file
 import * as React from "react";
 import { Switch, Route } from "wouter";
 import { queryClient } from "./lib/queryClient";
@@ -13,6 +17,9 @@ import { BusinessRoute } from "@/lib/business-route";
 import { FirebaseBusinessRoute } from "@/lib/firebase-business-route";
 import { BottomNavigation } from "@/components/bottom-navigation";
 import { Loader2 } from "lucide-react";
+import { WebSocketProvider } from './hooks/use-websocket';
+import { AppSyncProvider } from './hooks/use-app-sync';
+import { TeamsSyncProvider } from './components/teams-sync-provider';
 
 // Core pages - loaded immediately for fast navigation
 import HomePage from "@/pages/home-page";
@@ -48,7 +55,6 @@ const SubscriptionSuccessPage = React.lazy(() => import("@/pages/subscription-su
 const DemoLoginPage = React.lazy(() => import("@/pages/demo-login-page"));
 const OrderingDemo = React.lazy(() => import("@/pages/ordering-demo"));
 const ChallengeBoardPage = React.lazy(() => import("@/pages/challenge-board-page"));
-const SyncDemoPage = React.lazy(() => import("@/pages/sync-demo-page"));
 const PaymentDemoPage = React.lazy(() => import("@/pages/payment-demo-page"));
 const ChatPage = React.lazy(() => import("@/pages/chat-page"));
 import { TourProvider } from "@/hooks/use-user-tour";
@@ -88,7 +94,6 @@ const Router: React.FC = () => {
       <Route path="/search" component={() => <LazyRoute Component={SearchPage} />} />
 
       <Route path="/ordering-demo" component={() => <LazyRoute Component={OrderingDemo} />} />
-      <Route path="/sync-demo" component={() => <LazyRoute Component={SyncDemoPage} />} />
       <Route path="/challenges" component={() => <LazyRoute Component={ChallengeBoardPage} />} />
       <Route path="/chat" component={() => <LazyRoute Component={ChatPage} />} />
 
@@ -129,7 +134,13 @@ const AppProviders: React.FC<{ children: React.ReactNode }> = ({ children }) => 
             <AuthProvider>
               <FirebaseAuthProvider>
                 <TourProvider>
-                  {children}
+                  <WebSocketProvider>
+                    <TeamsSyncProvider>
+                      <AppSyncProvider>
+                        {children}
+                      </AppSyncProvider>
+                    </TeamsSyncProvider>
+                  </WebSocketProvider>
                 </TourProvider>
               </FirebaseAuthProvider>
             </AuthProvider>
