@@ -44,7 +44,7 @@ export default function EventsPage() {
   const [inviteLink, setInviteLink] = useState('');
   const [linkCopied, setLinkCopied] = useState(false);
   const [selectedEventTitle, setSelectedEventTitle] = useState('');
-  
+
   // Filter and search states
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('All Events');
@@ -54,7 +54,7 @@ export default function EventsPage() {
   const [showFilters, setShowFilters] = useState(false);
   const [selectedChallenge, setSelectedChallenge] = useState<any>(null);
   const [showChallengeDetails, setShowChallengeDetails] = useState(false);
-  
+
   // Join challenge mutation
   const joinChallengeMutation = useMutation({
     mutationFn: async (challengeId: number) => {
@@ -68,13 +68,13 @@ export default function EventsPage() {
       });
     },
   });
-  
+
   // Check scroll position for "Back to Top" button
   React.useEffect(() => {
     const handleScroll = () => {
       setShowBackToTop(window.scrollY > 300);
     };
-    
+
     window.addEventListener("scroll", handleScroll);
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
@@ -100,7 +100,7 @@ export default function EventsPage() {
       );
     }
   }, []);
-  
+
   // Handle scrolling back to top
   const scrollToTop = () => {
     window.scrollTo({
@@ -357,8 +357,6 @@ export default function EventsPage() {
     }
   ];
 
-  
-
   const handleSendGift = (friendId: number) => {
     const friend = friendsWithBirthdays.find(f => f.id === friendId);
     toast({
@@ -513,20 +511,20 @@ export default function EventsPage() {
             />
             {/* Right fade overlay on image */}
             <div className="absolute inset-y-0 right-0 w-4 bg-gradient-to-l from-background to-transparent"></div>
-            
+
             {distance !== null && (
               <Badge className="absolute top-2 left-2 text-xs bg-blue-500 hover:bg-blue-600">
                 {distance < 1 ? `${Math.round(distance * 1000)}m` : `${distance.toFixed(1)}km`}
               </Badge>
             )}
           </div>
-          
+
           {/* Right Side - Content (60% width) */}
           <div className="w-3/5 p-3 flex flex-col justify-between">
             <div className="space-y-2 flex-1">
               <h3 className="font-bold text-sm leading-tight">{event.title}</h3>
               <p className="text-xs text-muted-foreground">{event.description}</p>
-              
+
               <div className="space-y-1">
                 <div className="flex items-center text-xs text-muted-foreground">
                   <Calendar className="h-3 w-3 mr-1 flex-shrink-0" />
@@ -538,7 +536,7 @@ export default function EventsPage() {
                 </div>
               </div>
             </div>
-            
+
             {/* Footer Actions */}
             <div className="flex items-center justify-between pt-2 mt-2">
               <div className="flex items-center space-x-1">
@@ -558,7 +556,7 @@ export default function EventsPage() {
                 >
                   <Heart className={cn("h-4 w-4", event.isFavorite ? "fill-red-500 text-red-500" : "")} />
                 </Button>
-                
+
                 <Button 
                   size="sm" 
                   variant="ghost" 
@@ -572,7 +570,7 @@ export default function EventsPage() {
                   <UserPlus className="h-4 w-4" />
                 </Button>
               </div>
-              
+
               {showTickets && event.ticketsAvailable && (
                 <div className="text-right">
                   {event.price && (
@@ -583,7 +581,7 @@ export default function EventsPage() {
                   </Button>
                 </div>
               )}
-              
+
               {!event.ticketsAvailable && (
                 <Badge variant="secondary" className="text-xs">Sold Out</Badge>
               )}
@@ -612,7 +610,7 @@ export default function EventsPage() {
           />
           {/* Right fade overlay on image */}
           <div className="absolute inset-y-0 right-0 w-4 bg-gradient-to-l from-background to-transparent"></div>
-          
+
           <Badge 
             variant={challenge.status === 'ACTIVE' ? 'default' : 'secondary'}
             className="absolute top-2 left-2 text-xs px-2 py-1"
@@ -625,7 +623,7 @@ export default function EventsPage() {
             </Badge>
           )}
         </div>
-        
+
         {/* Right Side - Content (60% width) */}
         <div className="w-3/5 p-3 flex flex-col justify-between">
           <div className="space-y-2 flex-1">
@@ -643,11 +641,11 @@ export default function EventsPage() {
                 <Heart className={cn("h-4 w-4", challenge.isFavorite && "fill-red-500 text-red-500")} />
               </Button>
             </div>
-            
+
             <p className="text-xs text-muted-foreground">
               {challenge.description}
             </p>
-            
+
             <div className="text-xs text-muted-foreground">
               <span 
                 className="font-medium cursor-pointer hover:text-primary" 
@@ -659,18 +657,18 @@ export default function EventsPage() {
                 {challenge.businessName}
               </span>
             </div>
-            
+
             <div className="text-xs text-green-600 font-medium">
               Prize: {challenge.prize}
             </div>
           </div>
-          
+
           {/* Footer Actions */}
           <div className="space-y-2 mt-2">
             <div className="text-xs text-muted-foreground">
               <span>{challenge.participants}/{challenge.maxParticipants} participants</span>
             </div>
-            
+
             <div className="flex items-center gap-1">
               <Button 
                 size="sm" 
@@ -705,15 +703,14 @@ export default function EventsPage() {
       </div>
     </Card>
   );
-  
+
   return (
     <div className="min-h-screen bg-background text-foreground">
       <AppHeader />
-      
+
       <div className="container mx-auto px-4 pb-24">
 
-        
-        {/* Event Sponsored Slideshow - Moved above tabs */}
+        {/* Event Sponsored Slideshow - Horizontal scrolling like shopping page */}
         <section className="mt-4 mb-6">
           <div className="relative overflow-hidden rounded-lg">
             <div className="flex space-x-4 overflow-x-auto scrollbar-hide pb-2">
@@ -925,7 +922,7 @@ export default function EventsPage() {
               <div className="mb-3">
                 <h2 className="text-xl font-bold">Happy Hour Events</h2>
               </div>
-              
+
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {mockHappyHourEvents.map((event) => (
                   <EventCard key={event.id} event={event} showTickets={false} />
@@ -938,7 +935,7 @@ export default function EventsPage() {
               <div className="mb-3">
                 <h2 className="text-xl font-bold">Community Challenges</h2>
               </div>
-              
+
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {demoChallenges.map((challenge) => (
                   <ChallengeCard key={challenge.id} challenge={challenge} />
@@ -967,7 +964,7 @@ export default function EventsPage() {
                 Invite Friends to {selectedEventTitle}
               </DialogTitle>
             </DialogHeader>
-            
+
             <div className="space-y-4">
               <div>
                 <h4 className="text-sm font-medium mb-2 text-foreground">Select Friends</h4>
@@ -1027,7 +1024,7 @@ export default function EventsPage() {
                     {selectedChallenge.title}
                   </DialogTitle>
                 </DialogHeader>
-                
+
                 <div className="space-y-6">
                   <div className="relative h-48 rounded-lg overflow-hidden">
                     <img 
