@@ -71,7 +71,7 @@ export default function BusinessDetailPage() {
   const [, navigate] = useLocation();
   const { user } = useAuth();
   const { toast } = useToast();
-  
+
   const [showReviewForm, setShowReviewForm] = useState(false);
   const [showAllHours, setShowAllHours] = useState(false);
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
@@ -142,7 +142,7 @@ export default function BusinessDetailPage() {
   // Filter menu items based on dietary preferences
   const filteredMenuItems = menuItems.filter(item => {
     if (!dietaryFilter) return true;
-    
+
     switch (dietaryFilter) {
       case 'vegan':
         return item.isVegan;
@@ -187,7 +187,7 @@ export default function BusinessDetailPage() {
   // Add item to order
   const addToOrder = (menuItem: MenuItem) => {
     const existingItem = order.items.find(item => item.menuItem.id === menuItem.id);
-    
+
     if (existingItem) {
       setOrder(prev => ({
         items: prev.items.map(item => 
@@ -237,7 +237,7 @@ export default function BusinessDetailPage() {
   const toggleFavorite = useMutation({
     mutationFn: async () => {
       if (!user) throw new Error("You must be logged in to save favorites");
-      
+
       if (business.isFavorite) {
         await apiRequest("DELETE", `/api/favorites/${business.id}`);
       } else {
@@ -269,7 +269,7 @@ export default function BusinessDetailPage() {
   const submitReview = useMutation({
     mutationFn: async () => {
       if (!user) throw new Error("You must be logged in to write reviews");
-      
+
       await apiRequest("POST", "/api/reviews", {
         businessId: parseInt(id!),
         rating: reviewRating,
@@ -352,7 +352,7 @@ export default function BusinessDetailPage() {
   return (
     <div className="min-h-screen bg-background pb-20">
       <AppHeader showBackButton={true} />
-      
+
       <div className="relative">
         {/* Hero Image */}
         <div className="relative h-64 overflow-hidden">
@@ -362,7 +362,7 @@ export default function BusinessDetailPage() {
             className="w-full h-full object-cover"
           />
           <div className="absolute inset-0 bg-gradient-to-b from-transparent to-black/50" />
-          
+
           {/* Action Buttons */}
           <div className="absolute top-4 right-4 flex gap-2">
             <Button 
@@ -414,7 +414,7 @@ export default function BusinessDetailPage() {
               ({business.reviewCount || 0} reviews)
             </span>
           </div>
-          
+
           <div className="flex flex-wrap justify-center gap-2 mb-4">
             <Badge variant="secondary">{business.category || 'Restaurant'}</Badge>
             {business.priceRange && (
@@ -517,7 +517,7 @@ export default function BusinessDetailPage() {
         {/* Menu Section */}
         <div className="px-4 mb-6">
           <h3 className="text-lg font-semibold mb-3">Menu</h3>
-          
+
           {/* Dietary Filters */}
           <div className="flex gap-2 mb-4 overflow-x-auto pb-2">
             <Button
@@ -572,7 +572,7 @@ export default function BusinessDetailPage() {
                       className="w-full h-full object-cover"
                     />
                   </div>
-                  
+
                   {/* Price Badge */}
                   <div className="absolute top-2 right-2">
                     <Badge className="bg-black/70 text-white font-semibold">
@@ -603,7 +603,7 @@ export default function BusinessDetailPage() {
                   </div>
                 </div>
 
-                <CardContent className="p-4">
+                <CardContent className="p-3">
                   <div className="mb-3">
                     <h4 className="font-semibold text-base mb-1">{item.name}</h4>
                     <p className="text-sm text-muted-foreground mb-2 line-clamp-2">
@@ -721,7 +721,7 @@ export default function BusinessDetailPage() {
             <div className="space-y-3">
               {business.reviews.slice(0, 3).map((review: any) => (
                 <Card key={review.id}>
-                  <CardContent className="p-4">
+                  <CardContent className="p-3">
                     <div className="flex items-start gap-3">
                       <Avatar className="h-8 w-8">
                         <AvatarFallback>{review.userName?.charAt(0).toUpperCase()}</AvatarFallback>
