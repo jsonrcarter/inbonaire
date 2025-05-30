@@ -125,7 +125,7 @@ export default function App() {
             <GoogleMapsProvider>
               <AuthProvider>
                 <TourProvider>
-                  <div className="App">
+                  <div className="App" suppressHydrationWarning>
                     <Router />
                     <Toaster />
                   </div>

@@ -13,8 +13,7 @@ interface CustomBreadcrumbsProps {
   className?: string;
 }
 
-// Regular Link component from wouter wraps the content in an <a> tag which can cause nesting issues
-// The LinkComponent solves this by conditionally rendering the Link component or just its children
+// The LinkComponent prevents nested anchor tags by using Link directly without wrapping in additional elements
 const LinkComponent = ({ href, children, className }: { href: string, children: React.ReactNode, className?: string }) => {
   const [location] = useLocation();
 
@@ -23,6 +22,7 @@ const LinkComponent = ({ href, children, className }: { href: string, children: 
     return <span className={className}>{children}</span>;
   }
 
+  // Use Link component directly - it already creates proper anchor tags
   return (
     <Link href={href} className={className}>
       {children}
