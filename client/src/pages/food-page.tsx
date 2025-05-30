@@ -10,9 +10,7 @@ import useEmblaCarousel from 'embla-carousel-react';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { Navigation } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { GoogleMapsProvider } from "@/components/google-maps-provider";
-import { MapDrawer, Location } from "@/components/map-drawer";
-import { FullScreenMap } from "@/components/full-screen-map";
+
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { X } from "lucide-react";
@@ -21,7 +19,7 @@ import { useAuth } from '@/hooks/use-auth';
 import { useLocation } from "wouter";
 import { useUserTour } from '@/hooks/use-user-tour';
 import UserTour from '@/components/user-tour';
-import { RestaurantMap } from "@/components/restaurant-map";
+
 import { OrderDialog } from "@/components/order-dialog";
 import { WalletIntegration } from "@/components/wallet-integration";
 
@@ -34,8 +32,6 @@ export default function FoodPage() {
   const [veganFilterActive, setVeganFilterActive] = useState(false);
   const [glutenFreeFilterActive, setGlutenFreeFilterActive] = useState(false);
   const [healthyChoiceFilterActive, setHealthyChoiceFilterActive] = useState(false);
-  const [isMapDrawerOpen, setIsMapDrawerOpen] = useState(false);
-  const [isFullMapOpen, setIsFullMapOpen] = useState(false);
   const [selectedBusinessId, setSelectedBusinessId] = useState<number | null>(null);
   const [emblaRef, emblaApi] = useEmblaCarousel({ loop: true });
   const [showAllDeals, setShowAllDeals] = useState(false);
@@ -162,21 +158,6 @@ export default function FoodPage() {
     setHealthyChoiceFilterActive(!healthyChoiceFilterActive);
   };
 
-  // Toggle map drawer visibility
-  const toggleMapDrawer = useCallback(() => {
-    setIsMapDrawerOpen(prev => !prev);
-  }, []);
-
-  // Open full screen map
-  const openFullMap = useCallback(() => {
-    setIsFullMapOpen(true);
-  }, []);
-
-  // Close full screen map
-  const handleCloseFullMap = useCallback(() => {
-    setIsFullMapOpen(false);
-  }, []);
-
   // Handle marker click
   const handleMarkerClick = useCallback((businessId: number) => {
     setSelectedBusinessId(businessId);
@@ -290,8 +271,7 @@ export default function FoodPage() {
   }, [filteredRestaurants]);
 
   return (
-    <GoogleMapsProvider>
-      <SwipeContainer>
+    <SwipeContainer>
         <div className="pb-20">
           <AppHeader onSearch={setSearchQuery} />
 
@@ -512,37 +492,7 @@ export default function FoodPage() {
             )}
           </section>
 
-          {/* Interactive Google Maps Section */}
-          <section className="mb-6">
-            <div className="flex justify-between items-center mb-3">
-              <h2 className="text-lg font-bold">Restaurant Locations</h2>
-            </div>
 
-            <RestaurantMap 
-              restaurants={filteredRestaurants}
-              onRestaurantClick={(restaurantId) => {
-                setSelectedBusinessId(restaurantId);
-              }}
-              className="h-64"
-            />
-          </section>
-
-          {/* Map Drawer */}
-          <MapDrawer 
-            isOpen={isMapDrawerOpen} 
-            onClose={() => setIsMapDrawerOpen(false)}
-            locations={mapLocations}
-            visibleLocations={filteredMapLocations}
-            onMarkerClick={handleMarkerClick}
-          />
-
-          {/* Full Screen Map */}
-          <FullScreenMap 
-            isOpen={isFullMapOpen}
-            onClose={handleCloseFullMap}
-            locations={mapLocations}
-            onMarkerClick={handleMarkerClick}
-          />
         </main>
         </div>
 
@@ -696,6 +646,5 @@ export default function FoodPage() {
         }}
       />
     </SwipeContainer>
-    </GoogleMapsProvider>
   );
 }
