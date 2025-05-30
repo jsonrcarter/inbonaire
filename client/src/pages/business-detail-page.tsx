@@ -79,6 +79,7 @@ export default function BusinessDetailPage() {
   const [showOrderDialog, setShowOrderDialog] = useState(false);
   const [reviewRating, setReviewRating] = useState(5);
   const [reviewText, setReviewText] = useState('');
+  const [dietaryFilter, setDietaryFilter] = useState<string>('');
 
   // Fetch business details
   const { data: business, isLoading } = useQuery({
@@ -137,6 +138,22 @@ export default function BusinessDetailPage() {
       category: "Main Course"
     }
   ];
+
+  // Filter menu items based on dietary preferences
+  const filteredMenuItems = menuItems.filter(item => {
+    if (!dietaryFilter) return true;
+    
+    switch (dietaryFilter) {
+      case 'vegan':
+        return item.isVegan;
+      case 'gluten-free':
+        return item.isGlutenFree;
+      case 'healthy':
+        return item.isHealthy;
+      default:
+        return true;
+    }
+  });
 
   // Mock business updates
   const businessUpdates: BusinessUpdate[] = [
@@ -500,96 +517,165 @@ export default function BusinessDetailPage() {
         {/* Menu Section */}
         <div className="px-4 mb-6">
           <h3 className="text-lg font-semibold mb-3">Menu</h3>
-          <div className="space-y-3">
-            {menuItems.map((item) => (
-              <Card key={item.id} className="overflow-hidden">
-                <CardContent className="p-0">
-                  <div className="flex">
-                    <div 
-                      className="w-20 h-20 flex-shrink-0 cursor-pointer"
-                      onClick={() => setSelectedImage(item.imageUrl)}
-                    >
-                      <img 
-                        src={item.imageUrl} 
-                        alt={item.name}
-                        className="w-full h-full object-cover rounded-l-lg"
-                      />
-                    </div>
-                    <div className="flex-1 p-3">
-                      <div className="flex justify-between items-start mb-2">
-                        <h4 className="font-medium text-sm">{item.name}</h4>
-                        <span className="font-semibold text-sm">${item.price.toFixed(2)}</span>
-                      </div>
-                      <p className="text-xs text-muted-foreground mb-2 line-clamp-2">
-                        {item.description}
-                      </p>
-                      
-                      {/* Dietary Badges */}
-                      <div className="flex gap-1 mb-2">
-                        {item.isVegan && (
-                          <Badge variant="outline" className={getDietaryBadgeColor('vegan')}>
-                            <Leaf className="h-3 w-3 mr-1" />
-                            Vegan
-                          </Badge>
-                        )}
-                        {item.isGlutenFree && (
-                          <Badge variant="outline" className={getDietaryBadgeColor('gluten-free')}>
-                            <Shield className="h-3 w-3 mr-1" />
-                            GF
-                          </Badge>
-                        )}
-                        {item.isHealthy && (
-                          <Badge variant="outline" className={getDietaryBadgeColor('healthy')}>
-                            <Award className="h-3 w-3 mr-1" />
-                            Healthy
-                          </Badge>
-                        )}
-                      </div>
+          
+          {/* Dietary Filters */}
+          <div className="flex gap-2 mb-4 overflow-x-auto pb-2">
+            <Button
+              variant={!dietaryFilter ? "default" : "outline"}
+              size="sm"
+              onClick={() => setDietaryFilter('')}
+              className="whitespace-nowrap"
+            >
+              All Items
+            </Button>
+            <Button
+              variant={dietaryFilter === 'vegan' ? "default" : "outline"}
+              size="sm"
+              onClick={() => setDietaryFilter(dietaryFilter === 'vegan' ? '' : 'vegan')}
+              className="whitespace-nowrap bg-green-500 hover:bg-green-600 text-white"
+            >
+              <Leaf className="h-3 w-3 mr-1" />
+              Vegan
+            </Button>
+            <Button
+              variant={dietaryFilter === 'gluten-free' ? "default" : "outline"}
+              size="sm"
+              onClick={() => setDietaryFilter(dietaryFilter === 'gluten-free' ? '' : 'gluten-free')}
+              className="whitespace-nowrap bg-yellow-500 hover:bg-yellow-600 text-white"
+            >
+              <Shield className="h-3 w-3 mr-1" />
+              Gluten-Free
+            </Button>
+            <Button
+              variant={dietaryFilter === 'healthy' ? "default" : "outline"}
+              size="sm"
+              onClick={() => setDietaryFilter(dietaryFilter === 'healthy' ? '' : 'healthy')}
+              className="whitespace-nowrap bg-purple-500 hover:bg-purple-600 text-white"
+            >
+              <Award className="h-3 w-3 mr-1" />
+              Healthy Choice
+            </Button>
+          </div>
 
-                      {/* Add to Order */}
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs text-muted-foreground">{item.category}</span>
-                        <div className="flex items-center gap-2">
-                          {order.items.find(orderItem => orderItem.menuItem.id === item.id) ? (
-                            <div className="flex items-center gap-2">
-                              <Button 
-                                size="sm" 
-                                variant="outline" 
-                                className="h-6 w-6 p-0"
-                                onClick={() => removeFromOrder(item.id)}
-                              >
-                                <Minus className="h-3 w-3" />
-                              </Button>
-                              <span className="text-sm font-medium">
-                                {order.items.find(orderItem => orderItem.menuItem.id === item.id)?.quantity || 0}
-                              </span>
-                              <Button 
-                                size="sm" 
-                                variant="outline" 
-                                className="h-6 w-6 p-0"
-                                onClick={() => addToOrder(item)}
-                              >
-                                <Plus className="h-3 w-3" />
-                              </Button>
-                            </div>
-                          ) : (
-                            <Button 
-                              size="sm" 
-                              onClick={() => addToOrder(item)}
-                              className="h-7 text-xs"
-                            >
-                              <Plus className="h-3 w-3 mr-1" />
-                              Add
-                            </Button>
-                          )}
-                        </div>
-                      </div>
+          {/* Menu Items Grid */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {filteredMenuItems.map((item: MenuItem) => (
+              <Card key={item.id} className="overflow-hidden hover:shadow-lg transition-shadow">
+                <div className="relative">
+                  <div 
+                    className="w-full h-48 cursor-pointer"
+                    onClick={() => setSelectedImage(item.imageUrl)}
+                  >
+                    <img 
+                      src={item.imageUrl} 
+                      alt={item.name}
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
+                  
+                  {/* Price Badge */}
+                  <div className="absolute top-2 right-2">
+                    <Badge className="bg-black/70 text-white font-semibold">
+                      ${item.price.toFixed(2)}
+                    </Badge>
+                  </div>
+
+                  {/* Dietary Badges */}
+                  <div className="absolute top-2 left-2 flex flex-col gap-1">
+                    {item.isVegan && (
+                      <Badge variant="outline" className="bg-green-100 text-green-800 border-green-200">
+                        <Leaf className="h-3 w-3 mr-1" />
+                        Vegan
+                      </Badge>
+                    )}
+                    {item.isGlutenFree && (
+                      <Badge variant="outline" className="bg-yellow-100 text-yellow-800 border-yellow-200">
+                        <Shield className="h-3 w-3 mr-1" />
+                        GF
+                      </Badge>
+                    )}
+                    {item.isHealthy && (
+                      <Badge variant="outline" className="bg-purple-100 text-purple-800 border-purple-200">
+                        <Award className="h-3 w-3 mr-1" />
+                        Healthy
+                      </Badge>
+                    )}
+                  </div>
+                </div>
+
+                <CardContent className="p-4">
+                  <div className="mb-3">
+                    <h4 className="font-semibold text-base mb-1">{item.name}</h4>
+                    <p className="text-sm text-muted-foreground mb-2 line-clamp-2">
+                      {item.description}
+                    </p>
+                    <div className="flex items-center justify-between">
+                      <Badge variant="secondary" className="text-xs">
+                        {item.category}
+                      </Badge>
+                      <span className="text-xs text-muted-foreground">
+                        <Clock className="h-3 w-3 inline mr-1" />
+                        15-20 min
+                      </span>
                     </div>
+                  </div>
+
+                  {/* Add to Order Section */}
+                  <div className="flex items-center justify-center">
+                    {order.items.find(orderItem => orderItem.menuItem.id === item.id) ? (
+                      <div className="flex items-center gap-3 w-full">
+                        <Button 
+                          size="sm" 
+                          variant="outline" 
+                          className="h-8 w-8 p-0 rounded-full"
+                          onClick={() => removeFromOrder(item.id)}
+                        >
+                          <Minus className="h-4 w-4" />
+                        </Button>
+                        <div className="flex-1 text-center">
+                          <span className="text-lg font-semibold">
+                            {order.items.find(orderItem => orderItem.menuItem.id === item.id)?.quantity || 0}
+                          </span>
+                          <p className="text-xs text-muted-foreground">in cart</p>
+                        </div>
+                        <Button 
+                          size="sm" 
+                          variant="outline" 
+                          className="h-8 w-8 p-0 rounded-full"
+                          onClick={() => addToOrder(item)}
+                        >
+                          <Plus className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    ) : (
+                      <Button 
+                        onClick={() => addToOrder(item)}
+                        className="w-full h-10 font-medium"
+                      >
+                        <Plus className="h-4 w-4 mr-2" />
+                        Add to Order
+                      </Button>
+                    )}
                   </div>
                 </CardContent>
               </Card>
             ))}
           </div>
+
+          {filteredMenuItems.length === 0 && (
+            <div className="text-center py-8">
+              <Utensils className="h-12 w-12 mx-auto text-muted-foreground mb-3" />
+              <p className="text-muted-foreground">No menu items match your dietary preferences</p>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setDietaryFilter('')}
+                className="mt-2"
+              >
+                Clear Filters
+              </Button>
+            </div>
+          )}
         </div>
 
         {/* Photo Gallery */}
