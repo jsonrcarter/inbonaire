@@ -31,6 +31,7 @@ export default function FoodPage() {
   const [isFullMapOpen, setIsFullMapOpen] = useState(false);
   const [selectedBusinessId, setSelectedBusinessId] = useState<number | null>(null);
   const [emblaRef, emblaApi] = useEmblaCarousel({ loop: true });
+  const [showAllDeals, setShowAllDeals] = useState(false);
 
   // Auto-scroll for sponsored slideshow
   useEffect(() => {
@@ -330,33 +331,42 @@ export default function FoodPage() {
           <section className="mb-4" data-deals-section>
             <div className="flex justify-between items-center mb-3">
               <h2 className="text-lg font-bold">Deals of the Week</h2>
-              <a 
-                href="/deals" 
-                className="text-sm text-primary font-medium hover:text-primary/80 transition-colors cursor-pointer"
-                onClick={(e) => {
-                  e.preventDefault();
-                  // For now, scroll to deals section or show all deals
-                  const dealsSection = document.querySelector('[data-deals-section]');
-                  if (dealsSection) {
-                    dealsSection.scrollIntoView({ behavior: 'smooth' });
-                  }
-                  // TODO: Navigate to dedicated deals page when implemented
-                  console.log('Navigate to all deals page');
-                }}
-              >
-                View All
-              </a>
+              {deals.length > 3 && (
+                <button 
+                  className="text-sm text-primary font-medium hover:text-primary/80 transition-colors cursor-pointer flex items-center gap-1"
+                  onClick={() => {
+                    setShowAllDeals(!showAllDeals);
+                    // Smooth scroll to deals section after state change
+                    setTimeout(() => {
+                      const dealsSection = document.querySelector('[data-deals-section]');
+                      if (dealsSection && showAllDeals) {
+                        dealsSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                      }
+                    }, 100);
+                  }}
+                >
+                  {showAllDeals ? 'View Less' : `View All (${deals.length})`}
+                  <span className={`transition-transform duration-200 ${showAllDeals ? 'rotate-180' : ''}`}>
+                    ↓
+                  </span>
+                </button>
+              )}
             </div>
 
-            <div className="overflow-x-auto pb-2 -mx-4 px-4">
-              <div className="flex space-x-3" style={{ minWidth: "max-content" }}>
+            <div className={`transition-all duration-300 ${showAllDeals ? 'pb-4' : 'overflow-x-auto pb-2 -mx-4 px-4'}`}>
+              <div className={showAllDeals ? 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4' : 'flex space-x-3'} style={!showAllDeals ? { minWidth: "max-content" } : {}}>
                 {dealsLoading ? (
                   <div className="w-full py-8 text-center text-muted-foreground">
                     Loading deals...
                   </div>
                 ) : deals.length > 0 ? (
-                  deals.map((deal: any) => (
-                    <DealCard key={deal.id} deal={deal} />
+                  (showAllDeals ? deals : deals.slice(0, 3)).map((deal: any) => (
+                    <div
+                      key={deal.id}
+                      className="transform transition-all duration-300 hover:scale-105"
+                    >
+                      <DealCard deal={deal} />
+                    </div>
                   ))
                 ) : (
                   <div className="w-full py-8 text-center text-muted-foreground">
