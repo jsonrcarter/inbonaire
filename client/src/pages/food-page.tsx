@@ -5,7 +5,9 @@ import { CategoryFilters } from "@/components/category-filters";
 import { DietaryFilters } from "@/components/dietary-filters";
 import { DealCard } from "@/components/deal-card";
 import { SwipeContainer } from "@/components/swipe-container";
-import { useState, useCallback, useMemo } from "react";
+import { useState, useCallback, useMemo, useEffect } from "react";
+import useEmblaCarousel from 'embla-carousel-react';
+import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { Navigation } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { GoogleMapsProvider } from "@/components/google-maps-provider";
@@ -28,6 +30,26 @@ export default function FoodPage() {
   const [isMapDrawerOpen, setIsMapDrawerOpen] = useState(false);
   const [isFullMapOpen, setIsFullMapOpen] = useState(false);
   const [selectedBusinessId, setSelectedBusinessId] = useState<number | null>(null);
+  const [emblaRef, emblaApi] = useEmblaCarousel({ loop: true });
+
+  // Auto-scroll for sponsored slideshow
+  useEffect(() => {
+    if (emblaApi) {
+      const intervalId = setInterval(() => {
+        emblaApi.scrollNext();
+      }, 5000);
+
+      return () => clearInterval(intervalId);
+    }
+  }, [emblaApi]);
+
+  const scrollPrev = useCallback(() => {
+    if (emblaApi) emblaApi.scrollPrev();
+  }, [emblaApi]);
+
+  const scrollNext = useCallback(() => {
+    if (emblaApi) emblaApi.scrollNext();
+  }, [emblaApi]);
 
   // Fetch restaurants
   const { data: restaurants = [], isLoading: restaurantsLoading } = useQuery({
@@ -211,10 +233,16 @@ export default function FoodPage() {
           </div>
 
         <main className="container mx-auto px-4 pb-24">
-          {/* Food Sponsored Slideshow */}
-          <section className="mt-4 mb-6">
-            <div className="relative overflow-hidden rounded-lg">
-              <div className="flex space-x-4 overflow-x-auto scrollbar-hide pb-2">
+          {/* Food Sponsored Slideshow - One post per slide like shopping tab */}
+          <div className="relative rounded-lg overflow-hidden mb-6 mt-4">
+            <div className="absolute top-2 right-2 z-10">
+              <div className="text-xs font-medium px-2 py-1 bg-black/50 text-white rounded-sm">
+                Sponsored
+              </div>
+            </div>
+
+            <div className="overflow-hidden" ref={emblaRef}>
+              <div className="flex">
                 {[
                   {
                     id: 1,
@@ -238,26 +266,56 @@ export default function FoodPage() {
                     businessName: "Bean There Coffee Co."
                   }
                 ].map((promo) => (
-                  <div key={promo.id} className="flex-shrink-0 w-80 relative cursor-pointer hover:scale-105 transition-transform duration-300">
-                    <img 
-                      src={promo.imageUrl} 
-                      alt={promo.title}
-                      className="w-full h-36 object-cover rounded-lg shadow-md"
+                  <div
+                    key={promo.id}
+                    className="relative flex-[0_0_100%] min-w-0 h-[180px] sm:h-[220px]"
+                  >
+                    <div 
+                      className="absolute inset-0 bg-cover bg-center"
+                      style={{
+                        backgroundImage: `url(${promo.imageUrl})`
+                      }}
                     />
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent rounded-lg"></div>
-                    <div className="absolute bottom-3 left-3 right-3 text-white">
-                      <h3 className="font-bold text-sm mb-1">{promo.title}</h3>
-                      <p className="text-xs opacity-95 line-clamp-2">{promo.description}</p>
-                      <p className="text-xs opacity-80 mt-1">{promo.businessName}</p>
-                    </div>
-                    <div className="absolute top-3 right-3 text-xs bg-orange-500 hover:bg-orange-600 border-0 px-2 py-1 rounded text-white">
-                      Sponsored
+
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent flex flex-col justify-end p-4">
+                      <h3 className="text-xl sm:text-2xl font-bold text-white mb-1">
+                        {promo.title}
+                      </h3>
+                      <p className="text-sm sm:text-base text-white/90 mb-2">
+                        {promo.description}
+                      </p>
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs text-white/80">
+                          {promo.businessName}
+                        </span>
+                        <Button size="sm" variant="secondary">
+                          Learn More
+                        </Button>
+                      </div>
                     </div>
                   </div>
                 ))}
               </div>
             </div>
-          </section>
+
+            <Button 
+              size="icon" 
+              variant="ghost" 
+              className="absolute left-2 top-1/2 -translate-y-1/2 bg-black/30 hover:bg-black/50 text-white h-8 w-8 p-1.5"
+              onClick={scrollPrev}
+            >
+              <ArrowLeft />
+            </Button>
+
+            <Button 
+              size="icon" 
+              variant="ghost" 
+              className="absolute right-2 top-1/2 -translate-y-1/2 bg-black/30 hover:bg-black/50 text-white h-8 w-8 p-1.5"
+              onClick={scrollNext}
+            >
+              <ArrowRight />
+            </Button>
+          </div>
 
           {/* Breadcrumbs */}
           <div className="my-2">

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { AppHeader } from "@/components/app-header";
 import { format } from "date-fns";
@@ -73,7 +73,7 @@ export default function EventsPage() {
   });
 
   // Auto-scroll for sponsored slideshow
-  useEffect(() => {
+  React.useEffect(() => {
     if (emblaApi) {
       const intervalId = setInterval(() => {
         emblaApi.scrollNext();
@@ -83,11 +83,11 @@ export default function EventsPage() {
     }
   }, [emblaApi]);
 
-  const scrollPrev = useCallback(() => {
+  const scrollPrev = React.useCallback(() => {
     if (emblaApi) emblaApi.scrollPrev();
   }, [emblaApi]);
 
-  const scrollNext = useCallback(() => {
+  const scrollNext = React.useCallback(() => {
     if (emblaApi) emblaApi.scrollNext();
   }, [emblaApi]);
 
