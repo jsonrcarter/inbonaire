@@ -647,7 +647,7 @@ export default function EventsPage() {
         </div>
 
         {/* Right Side - Content (60% width) */}
-        <div className="w-3/5 p-3 flex flex-col justify-between">
+        <div className="w-3/5 p-3 flex flex-col justify-between min-h-0">
           <div className="space-y-2 flex-1">
             <div className="flex items-start justify-between">
               <h3 className="font-semibold text-sm leading-tight flex-1 pr-2">{challenge.title}</h3>
