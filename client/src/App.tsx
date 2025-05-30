@@ -47,8 +47,6 @@ const SyncDemoPage = React.lazy(() => import("@/pages/sync-demo-page"));
 const PaymentDemoPage = React.lazy(() => import("@/pages/payment-demo-page"));
 const ChatPage = React.lazy(() => import("@/pages/chat-page"));
 import { TourProvider } from "@/hooks/use-user-tour";
-import { TeamsSyncProvider } from "@/components/teams-sync-provider";
-import { WebSocketProvider } from "@/hooks/use-websocket";
 
 // Fast loader component
 const FastLoader: React.FC = React.memo(() => (
