@@ -12,6 +12,7 @@ import { WebSocketServer } from 'ws';
 import WebSocket from 'ws';
 import Stripe from 'stripe';
 import * as inventoryController from './controllers/inventory-controller';
+import { syncManager } from './sync-manager';
 
 // Initialize Stripe with the secret key
 if (!process.env.STRIPE_SECRET_KEY) {
@@ -1977,6 +1978,7 @@ app.post("/api/user/profile-picture", async (req, res) => {
         orderNumber,
         businessId,
         userId: req.user?.id,
+        customerId: req.user?.id,
         customerName,
         phoneNumber,
         serviceType,
@@ -1994,6 +1996,15 @@ app.post("/api/user/profile-picture", async (req, res) => {
         createdAt: new Date(),
         estimatedReadyTime: new Date(Date.now() + 30 * 60 * 1000) // 30 minutes from now
       };
+
+      // Trigger real-time sync between inBonaire and inBonaire Teams
+      syncManager.syncOrderCreated(order);
+
+      logger.info('Order created and synced', { 
+        orderId: order.id, 
+        businessId, 
+        customerId: req.user?.id 
+      });
 
       res.status(201).json(order);
     } catch (error) {
@@ -2192,13 +2203,19 @@ app.post("/api/user/profile-picture", async (req, res) => {
 
       // Mock order status update
       const updatedOrder = {
+        id: orderId,
         orderId,
         status,
         estimatedReadyTime: estimatedReadyTime || new Date(Date.now() + 20 * 60 * 1000),
-        updatedAt: new Date()
+        updatedAt: new Date(),
+        businessId: req.body.businessId, // Should be provided in request
+        customerId: req.body.customerId // Should be provided in request
       };
 
-      // Broadcast status update via WebSocket to connected clients
+      // Trigger real-time sync between inBonaire and inBonaire Teams
+      syncManager.syncOrderUpdated(updatedOrder);
+
+      // Legacy WebSocket broadcast for backward compatibility
       wss.clients.forEach(client => {
         if (client.readyState === WebSocket.OPEN) {
           client.send(JSON.stringify({
@@ -2206,6 +2223,12 @@ app.post("/api/user/profile-picture", async (req, res) => {
             data: updatedOrder
           }));
         }
+      });
+
+      logger.info('Order status updated and synced', { 
+        orderId, 
+        status, 
+        businessId: req.body.businessId 
       });
 
       res.json(updatedOrder);
@@ -2294,32 +2317,68 @@ app.post("/api/user/profile-picture", async (req, res) => {
   const connectedClients = new Map();
 
   wss.on('connection', (ws: WebSocket) => {
-    console.log('Client connected to WebSocket');
-    
-    // Store client connection
     const clientId = Math.random().toString(36).substring(2, 15);
-    connectedClients.set(clientId, { ws, appType: null, userId: null });
-
-    // Send a welcome message
-    if (ws.readyState === WebSocket.OPEN) {
-      ws.send(JSON.stringify({ 
-        type: 'connected', 
-        message: 'Connected to inBonaire WebSocket server',
-        clientId 
-      }));
-    }
+    
+    logger.info('WebSocket client connected', { clientId });
 
     // Handle messages from client
     ws.on('message', (message: Buffer) => {
       try {
         const data = JSON.parse(message.toString());
-        console.log('Received message:', data);
+        logger.info('WebSocket message received', { clientId, type: data.type });
 
-        // Handle app registration
+        // Handle app registration for sync
+        if (data.type === 'register_sync') {
+          const { appType, userId, businessId, authToken } = data;
+          
+          // Validate app type
+          if (!['customer', 'business'].includes(appType)) {
+            ws.send(JSON.stringify({ 
+              type: 'error', 
+              message: 'Invalid app type. Must be "customer" or "business"' 
+            }));
+            return;
+          }
+
+          // Register with sync manager
+          syncManager.addClient(clientId, ws, appType, userId, businessId);
+          
+          // Store legacy connection info
+          connectedClients.set(clientId, { 
+            ws, 
+            appType: appType === 'customer' ? 'inbonaire' : 'inbonaire-teams', 
+            userId,
+            businessId 
+          });
+
+          ws.send(JSON.stringify({ 
+            type: 'sync_registered', 
+            clientId,
+            appType,
+            stats: syncManager.getStats()
+          }));
+        }
+
+        // Handle business operations sync
+        if (data.type === 'business_status_update' && data.businessId) {
+          syncManager.syncBusinessStatusChanged(data.businessId, data.payload);
+        }
+
+        // Handle inventory sync
+        if (data.type === 'inventory_update' && data.businessId) {
+          syncManager.syncInventoryUpdated(data.businessId, data.payload);
+        }
+
+        // Handle menu sync
+        if (data.type === 'menu_update' && data.businessId) {
+          syncManager.syncMenuUpdated(data.businessId, data.payload);
+        }
+
+        // Legacy app registration support
         if (data.type === 'register_app') {
           const client = connectedClients.get(clientId);
           if (client) {
-            client.appType = data.appType; // 'inbonaire' or 'inbonaire-teams'
+            client.appType = data.appType;
             client.userId = data.userId;
             connectedClients.set(clientId, client);
             
@@ -2330,7 +2389,7 @@ app.post("/api/user/profile-picture", async (req, res) => {
           }
         }
 
-        // Handle inter-app sync messages
+        // Legacy sync support
         if (data.type === 'sync_data') {
           broadcastToApp(data.targetApp, {
             type: 'data_sync',
@@ -2339,9 +2398,8 @@ app.post("/api/user/profile-picture", async (req, res) => {
           });
         }
 
-        // Handle real-time updates
+        // Legacy real-time updates
         if (data.type === 'business_update' || data.type === 'inventory_update' || data.type === 'order_update') {
-          // Broadcast to both apps
           broadcastToAllApps({
             type: data.type,
             payload: data.payload,
@@ -2350,13 +2408,25 @@ app.post("/api/user/profile-picture", async (req, res) => {
         }
 
       } catch (error) {
-        console.error('Error processing WebSocket message:', error);
+        logger.error('Error processing WebSocket message', { clientId, error: error.message });
+        ws.send(JSON.stringify({ 
+          type: 'error', 
+          message: 'Failed to process message' 
+        }));
       }
     });
 
     // Handle disconnection
     ws.on('close', () => {
-      console.log('Client disconnected from WebSocket');
+      logger.info('WebSocket client disconnected', { clientId });
+      syncManager.removeClient(clientId);
+      connectedClients.delete(clientId);
+    });
+
+    // Handle connection errors
+    ws.on('error', (error) => {
+      logger.error('WebSocket connection error', { clientId, error: error.message });
+      syncManager.removeClient(clientId);
       connectedClients.delete(clientId);
     });
   });
