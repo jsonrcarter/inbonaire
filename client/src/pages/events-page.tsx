@@ -44,7 +44,7 @@ export default function EventsPage() {
   const [inviteLink, setInviteLink] = useState('');
   const [linkCopied, setLinkCopied] = useState(false);
   const [selectedEventTitle, setSelectedEventTitle] = useState('');
-
+  
   // Filter and search states
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('All Events');
@@ -54,35 +54,27 @@ export default function EventsPage() {
   const [showFilters, setShowFilters] = useState(false);
   const [selectedChallenge, setSelectedChallenge] = useState<any>(null);
   const [showChallengeDetails, setShowChallengeDetails] = useState(false);
-
+  
   // Join challenge mutation
   const joinChallengeMutation = useMutation({
     mutationFn: async (challengeId: number) => {
-      const res = await apiRequest("POST", "/api/challenges/participate", { challengeId });
-      return await res.json();
+      const response = await apiRequest("POST", `/api/challenges/${challengeId}/join`);
+      return response.json();
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['/api/challenges'] });
       toast({
-        title: "Challenge Joined!",
-        description: "You've successfully joined the challenge. Good luck!",
-      });
-    },
-    onError: (error: Error) => {
-      toast({
-        title: "Failed to Join",
-        description: error.message,
-        variant: "destructive",
+        title: "Joined Challenge!",
+        description: "You've successfully joined the challenge.",
       });
     },
   });
-
+  
   // Check scroll position for "Back to Top" button
   React.useEffect(() => {
     const handleScroll = () => {
       setShowBackToTop(window.scrollY > 300);
     };
-
+    
     window.addEventListener("scroll", handleScroll);
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
@@ -108,7 +100,7 @@ export default function EventsPage() {
       );
     }
   }, []);
-
+  
   // Handle scrolling back to top
   const scrollToTop = () => {
     window.scrollTo({
@@ -132,15 +124,9 @@ export default function EventsPage() {
   // Mock friends with birthdays
   const friendsWithBirthdays = [
     {
-      id: 2,
-      name: "Maria Santos",
-      profilePicture: "/api/placeholder/50/50",
-      birthday: new Date()
-    },
-    {
-      id: 5,
-      name: "Carlos Rodriguez",
-      profilePicture: "/api/placeholder/50/50", 
+      id: 1,
+      name: "Sarah Chen",
+      profilePicture: "/api/placeholder/40/40",
       birthday: new Date()
     }
   ];
@@ -215,29 +201,27 @@ export default function EventsPage() {
   // Mock happy hour events
   const mockHappyHourEvents = [
     {
-      id: 5,
-      title: "Sunset Cocktails at Ocean View",
-      description: "50% off all cocktails and appetizers while watching the sunset over the Caribbean Sea.",
+      id: 1,
+      title: "Sunset Happy Hour",
+      description: "Enjoy discounted cocktails and appetizers while watching the beautiful Bonaire sunset.",
       date: new Date(),
-      time: "4:00 PM - 6:00 PM",
-      location: "Ocean View Restaurant",
-      imageUrl: "https://images.unsplash.com/photo-1551024601-bec78aea704b?w=400&h=250&fit=crop",
+      time: "5:00 PM - 7:00 PM",
+      location: "Ocean View Bar",
+      imageUrl: "https://images.unsplash.com/photo-1514362545857-3bc16c4c7d1b?w=400&h=250&fit=crop",
       category: "Happy Hour",
       businessName: "Ocean View Restaurant",
-      ticketsAvailable: false,
       isFavorite: false
     },
     {
-      id: 6,
-      title: "Beach Bar Special",
-      description: "Buy one get one free on local beers and tropical drinks at our beachfront location.",
-      date: new Date(),
-      time: "3:00 PM - 7:00 PM",
-      location: "Sorobon Beach Bar",
-      imageUrl: "https://images.unsplash.com/photo-1566737236500-c8ac43014a8e?w=400&h=250&fit=crop",
+      id: 2,
+      title: "Taco Tuesday Special",
+      description: "Half-price tacos and $3 margaritas every Tuesday at our beachfront location.",
+      date: new Date(Date.now() + 1 * 24 * 60 * 60 * 1000),
+      time: "4:00 PM - 8:00 PM",
+      location: "Beach Cantina",
+      imageUrl: "https://images.unsplash.com/photo-1551504734-5ee1c4a1479b?w=400&h=250&fit=crop",
       category: "Happy Hour",
-      businessName: "Sorobon Beach Bar",
-      ticketsAvailable: false,
+      businessName: "Beach Cantina",
       isFavorite: true
     }
   ];
@@ -322,46 +306,6 @@ export default function EventsPage() {
       requirements: "Must visit 3 different coffee shops and document experience",
       isParticipating: true,
       isFavorite: true
-    },
-    {
-      id: 3,
-      title: "Marine Life Photography Contest",
-      description: "Capture the incredible underwater world of Bonaire and showcase our marine biodiversity!",
-      fullDescription: "Dive into creativity with our annual marine photography contest! Bonaire's waters are home to some of the most diverse marine life in the Caribbean. This challenge invites underwater photographers of all skill levels to document the beauty and diversity of our coral reefs, fish species, and underwater landscapes. Your photos will help promote marine conservation awareness.",
-      businessName: "Reef Diving Adventures",
-      businessId: 3,
-      type: "PHOTO_CONTEST",
-      status: "ACTIVE",
-      startDate: new Date(Date.now() - 10 * 24 * 60 * 60 * 1000),
-      endDate: new Date(Date.now() + 18 * 24 * 60 * 60 * 1000),
-      participants: 56,
-      maxParticipants: 100,
-      prize: "Free advanced diving course + underwater camera",
-      imageUrl: "https://images.unsplash.com/photo-1583212292454-1fe6229603b7?w=400&h=250&fit=crop",
-      timelineActivity: "8 new underwater photos submitted",
-      recentWinner: null,
-      location: "Bonaire Dive Sites",
-      organizer: {
-        name: "Captain Elena Martinez",
-        title: "Marine Biologist & Dive Instructor",
-        avatar: "https://images.unsplash.com/photo-1438761681033-6461ffad8d80?w=100&h=100&fit=crop"
-      },
-      rules: [
-        "Photos must be taken at official Bonaire dive sites",
-        "Respect marine life - no touching or disturbing",
-        "Maximum 5 photo submissions per person",
-        "Include dive site name and depth information",
-        "Photos must be taken during the contest period"
-      ],
-      prizes: [
-        "Grand Prize: Advanced Open Water course + underwater camera worth $800",
-        "Marine Life Category: Underwater photography workshop",
-        "Coral Reef Category: Diving equipment package",
-        "Conservation Award: Marine biology book collection"
-      ],
-      requirements: "Certified diver with underwater photography experience",
-      isParticipating: false,
-      isFavorite: false
     }
   ];
 
@@ -369,7 +313,7 @@ export default function EventsPage() {
   const friendsList = [
     { id: 1, name: "Maria Santos", profilePicture: "/api/placeholder/40/40" },
     { id: 2, name: "Carlos Rodriguez", profilePicture: "/api/placeholder/40/40" },
-    { id: 3, name: "Elena Martinez", profilePicture: "/api/placeholder/40/40" },
+    { id: 3, name: "Isabella Martinez", profilePicture: "/api/placeholder/40/40" },
     { id: 4, name: "Diego Lopez", profilePicture: "/api/placeholder/40/40" },
     { id: 5, name: "Sofia Garcia", profilePicture: "/api/placeholder/40/40" }
   ];
@@ -402,81 +346,43 @@ export default function EventsPage() {
   const handleSendGift = (friendId: number) => {
     const friend = friendsWithBirthdays.find(f => f.id === friendId);
     toast({
-      title: "Gift Options Opening",
-      description: `Select a gift for ${friend?.name} from their favorites or popular items`,
-      duration: 3000,
+      title: "Gift Sent!",
+      description: `Birthday gift sent to ${friend?.name}`,
     });
   };
 
   const handleStartChat = (friendId: number) => {
     const friend = friendsWithBirthdays.find(f => f.id === friendId);
     toast({
-      title: "Opening Chat",
-      description: `Starting conversation with ${friend?.name}`,
-      duration: 2000,
+      title: "Chat Started",
+      description: `Started chat with ${friend?.name}`,
     });
   };
 
-  const handleParticipate = (challengeId: number) => {
-    if (!user) {
-      toast({
-        title: "Login Required",
-        description: "Please login to participate in challenges.",
-        variant: "destructive",
-      });
-      return;
-    }
-    joinChallengeMutation.mutate(challengeId);
-  };
-
-  const handleToggleFavorite = (eventId: number) => {
+  const handleToggleFavorite = (id: number) => {
     toast({
-      title: "Favorite Updated",
+      title: "Favorites Updated",
       description: "Event added to your favorites",
-      duration: 2000,
-    });
-  };
-
-  const handleBuyTickets = (event: any) => {
-    toast({
-      title: "Redirecting to Tickets",
-      description: `Opening ticket purchasing for ${event.title}`,
-      duration: 3000,
     });
   };
 
   const handleInviteFriends = (event: any) => {
     setSelectedEventTitle(event.title);
-    setInviteLink(`https://inbonaire.app/events/${event.id}`);
+    setInviteLink(`https://app.inbonaire.com/events/${event.id}`);
     setShowInviteDialog(true);
-    setSelectedFriends([]);
   };
 
-  const handleCopyLink = () => {
-    navigator.clipboard.writeText(inviteLink);
-    setLinkCopied(true);
-    setTimeout(() => setLinkCopied(false), 2000);
+  const handleBuyTickets = (event: any) => {
     toast({
-      title: "Link Copied",
-      description: "Event link copied to clipboard",
-      duration: 2000,
+      title: "Redirecting to Tickets",
+      description: `Opening ticket purchase for ${event.title}`,
     });
   };
 
   const handleSendInvites = () => {
-    if (selectedFriends.length === 0) {
-      toast({
-        title: "No Friends Selected",
-        description: "Please select friends to invite",
-        variant: "destructive",
-      });
-      return;
-    }
-
     toast({
-      title: "Invites Sent",
-      description: `Sent invitations to ${selectedFriends.length} friends`,
-      duration: 3000,
+      title: "Invites Sent!",
+      description: `Sent invites to ${selectedFriends.length} friends`,
     });
     setShowInviteDialog(false);
   };
@@ -582,88 +488,92 @@ export default function EventsPage() {
     return (
       <Card key={event.id} className="overflow-hidden hover:shadow-lg transition-all duration-300 h-full">
         <div className="relative flex h-40">
-          {/* Event Image */}
-          <div className="w-36 h-40 flex-shrink-0 relative overflow-hidden">
+          <div className="w-36 h-40 relative flex-shrink-0">
             <img 
               src={event.imageUrl} 
-              alt={event.title}
+              alt={event.title} 
               className="w-full h-full object-cover"
             />
-            <div className="absolute inset-y-0 right-0 w-6 bg-gradient-to-r from-transparent to-white dark:to-gray-900"></div>
+            <div className="absolute inset-0 bg-gradient-to-r from-transparent via-transparent to-background/20"></div>
             {distance !== null && (
               <Badge className="absolute top-2 left-2 text-xs bg-blue-500 hover:bg-blue-600">
                 {distance < 1 ? `${Math.round(distance * 1000)}m` : `${distance.toFixed(1)}km`}
               </Badge>
             )}
           </div>
-
-        {/* Event Content */}
-        <div className="flex-1 p-4 flex flex-col justify-between">
-          <div>
-            <div className="flex items-start justify-between mb-2">
-              <h3 className="font-semibold text-sm leading-tight line-clamp-2 pr-2">{event.title}</h3>
-              <Button 
-                size="sm" 
-                variant="ghost" 
-                className="h-6 w-6 p-0 flex-shrink-0"
-                onClick={() => handleToggleFavorite(event.id)}
-              >
-                <Heart className={cn("h-4 w-4", event.isFavorite && "fill-red-500 text-red-500")} />
-              </Button>
-            </div>
-            <p className="text-xs text-muted-foreground line-clamp-2 mb-2">
-              {event.description}
-            </p>
-            <div className="flex items-center gap-3 text-xs text-muted-foreground mb-1">
-              <div className="flex items-center gap-1">
-                <Calendar className="h-3 w-3" />
-                {format(event.date, 'MMM dd')}
+          <div className="flex-1 p-3 relative">
+            <div className="absolute inset-0 bg-gradient-to-l from-transparent via-background/90 to-background"></div>
+            <div className="relative z-10 h-full flex flex-col">
+              <div className="flex-1">
+                <h3 className="font-bold text-sm mb-1 line-clamp-2">{event.title}</h3>
+                <p className="text-xs text-muted-foreground mb-2 line-clamp-2">{event.description}</p>
+                
+                <div className="space-y-1">
+                  <div className="flex items-center text-xs text-muted-foreground">
+                    <Calendar className="h-3 w-3 mr-1" />
+                    <span>{format(event.date, "MMM d")} at {event.time}</span>
+                  </div>
+                  <div className="flex items-center text-xs text-muted-foreground">
+                    <MapPin className="h-3 w-3 mr-1" />
+                    <span className="truncate">{event.location}</span>
+                  </div>
+                </div>
               </div>
-              <div className="flex items-center gap-1">
-                <Clock className="h-3 w-3" />
-                {event.time}
+              
+              <div className="flex items-center justify-between mt-2">
+                <div className="flex items-center space-x-2">
+                  <Button 
+                    size="sm" 
+                    variant="ghost" 
+                    className="p-1 h-6 w-6"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      toast({
+                        title: event.isFavorite ? "Removed from favorites" : "Added to favorites",
+                        description: event.isFavorite ? 
+                          `${event.title} removed from your favorites` : 
+                          `${event.title} added to your favorites`
+                      });
+                    }}
+                  >
+                    <Heart className={cn("h-4 w-4", event.isFavorite ? "fill-red-500 text-red-500" : "")} />
+                  </Button>
+                  
+                  <Button 
+                    size="sm" 
+                    variant="ghost" 
+                    className="p-1 h-6 w-6"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setSelectedEventTitle(event.title);
+                      setShowInviteDialog(true);
+                    }}
+                  >
+                    <UserPlus className="h-4 w-4" />
+                  </Button>
+                </div>
+                
+                {showTickets && event.ticketsAvailable && (
+                  <div className="text-right">
+                    {event.price && (
+                      <div className="text-xs font-medium">${event.price}</div>
+                    )}
+                    <Button size="sm" className="h-6 text-xs px-2">
+                      {event.price ? 'Buy' : 'Free'}
+                    </Button>
+                  </div>
+                )}
+                
+                {!event.ticketsAvailable && (
+                  <Badge variant="secondary" className="text-xs">Sold Out</Badge>
+                )}
               </div>
-            </div>
-            <div className="flex items-center gap-1 text-xs text-muted-foreground mb-2">
-              <MapPin className="h-3 w-3" />
-              <span className="truncate">{event.location}</span>
-            </div>
-          </div>
-
-          {/* Action Buttons */}
-          <div className="flex items-center justify-between mt-2">
-            <div className="flex items-center gap-2">
-              <Badge variant="secondary" className="text-xs px-2 py-0">{event.category}</Badge>
-              {event.price && (
-                <span className="text-xs font-medium text-green-600">${event.price}</span>
-              )}
-            </div>
-            <div className="flex gap-1">
-              <Button 
-                size="sm" 
-                variant="outline" 
-                className="h-7 px-2 text-xs"
-                onClick={() => handleInviteFriends(event)}
-              >
-                <UserPlus className="h-3 w-3 mr-1" />
-                Invite
-              </Button>
-              {showTickets && event.ticketsAvailable && (
-                <Button 
-                  size="sm" 
-                  className="h-7 px-2 text-xs"
-                  onClick={() => handleBuyTickets(event)}
-                >
-                  <Ticket className="h-3 w-3 mr-1" />
-                  Tickets
-                </Button>
-              )}
             </div>
           </div>
         </div>
-      </div>
-    </Card>
-  );
+      </Card>
+    );
+  };
 
   const ChallengeCard = ({ challenge }: { challenge: any }) => (
     <Card key={challenge.id} className="overflow-hidden hover:shadow-lg transition-all duration-300 cursor-pointer">
@@ -674,7 +584,6 @@ export default function EventsPage() {
           setShowChallengeDetails(true);
         }}
       >
-        {/* Challenge Image */}
         <div className="w-36 h-40 flex-shrink-0 relative overflow-hidden">
           <img 
             src={challenge.imageUrl} 
@@ -694,8 +603,7 @@ export default function EventsPage() {
             </Badge>
           )}
         </div>
-
-        {/* Challenge Content */}
+        
         <div className="flex-1 p-4 flex flex-col justify-between">
           <div>
             <div className="flex items-start justify-between mb-2">
@@ -733,8 +641,7 @@ export default function EventsPage() {
               Prize: {challenge.prize}
             </div>
           </div>
-
-          {/* Action Buttons */}
+          
           <div className="flex items-center gap-2 mt-2">
             <Button 
               size="sm" 
@@ -769,3 +676,446 @@ export default function EventsPage() {
       </div>
     </Card>
   );
+  
+  return (
+    <div className="min-h-screen bg-background text-foreground pb-20">
+      <AppHeader />
+      
+      <div className="container mx-auto px-4 pb-20">
+        {/* Paid Promotion Slideshow */}
+        <section className="mt-4 mb-6">
+          <div className="relative overflow-hidden rounded-lg">
+            <div className="flex space-x-4 overflow-x-auto scrollbar-hide pb-2">
+              {promotions.map((promo) => (
+                <div key={promo.id} className="flex-shrink-0 w-80 relative cursor-pointer hover:scale-105 transition-transform duration-300">
+                  <img 
+                    src={promo.imageUrl} 
+                    alt={promo.title}
+                    className="w-full h-36 object-cover rounded-lg shadow-md"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent rounded-lg"></div>
+                  <div className="absolute bottom-3 left-3 right-3 text-white">
+                    <h3 className="font-bold text-sm mb-1">{promo.title}</h3>
+                    <p className="text-xs opacity-95 line-clamp-2">{promo.description}</p>
+                    <p className="text-xs opacity-80 mt-1">{promo.businessName}</p>
+                  </div>
+                  <Badge className="absolute top-3 right-3 text-xs bg-orange-500 hover:bg-orange-600 border-0">
+                    Sponsored
+                  </Badge>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+        
+        <div className="mt-4">
+          <Tabs defaultValue="events">
+            <TabsList className="grid grid-cols-3 mb-4">
+              <TabsTrigger value="events">Events</TabsTrigger>
+              <TabsTrigger value="happyhour">Happy Hour</TabsTrigger>
+              <TabsTrigger value="challenges">Challenges</TabsTrigger>
+            </TabsList>
+
+            {/* EVENTS TAB */}
+            <TabsContent value="events">
+              {/* Birthday Reminders */}
+              {friendsWithBirthdays.length > 0 && (
+                <div className="mb-6">
+                  <h3 className="text-lg font-semibold mb-3">Birthday Reminders</h3>
+                  <div className="space-y-3">
+                    {friendsWithBirthdays.map((friend) => (
+                      <BirthdayReminderCard
+                        key={friend.id}
+                        friend={friend}
+                        onSendGift={() => handleSendGift(friend.id)}
+                        onStartChat={() => handleStartChat(friend.id)}
+                      />
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <div className="mb-4">
+                <div className="flex items-center justify-between mb-3">
+                  <h2 className="text-xl font-bold">Upcoming Events</h2>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setShowFilters(!showFilters)}
+                    className="flex items-center gap-2"
+                  >
+                    <Filter className="h-4 w-4" />
+                    Filters
+                  </Button>
+                </div>
+
+                {/* Search Bar */}
+                <div className="relative mb-4">
+                  <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+                  <Input
+                    type="search"
+                    placeholder="Search events, locations, businesses..."
+                    className="pl-10"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                  />
+                </div>
+
+                {/* Advanced Filters */}
+                {showFilters && (
+                  <Card className="p-4 mb-4">
+                    <div className="space-y-4">
+                      <div>
+                        <label className="text-sm font-medium mb-2 block">Category</label>
+                        <div className="flex flex-wrap gap-2">
+                          {categories.map((category) => (
+                            <Button
+                              key={category}
+                              variant={selectedCategory === category ? "default" : "outline"}
+                              size="sm"
+                              onClick={() => setSelectedCategory(category)}
+                              className="text-xs"
+                            >
+                              {category}
+                            </Button>
+                          ))}
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="text-sm font-medium mb-2 block">Distance</label>
+                        <div className="flex gap-2">
+                          <Button
+                            variant={locationFilter === 'all' ? "default" : "outline"}
+                            size="sm"
+                            onClick={() => setLocationFilter('all')}
+                            className="text-xs"
+                          >
+                            All Locations
+                          </Button>
+                          <Button
+                            variant={locationFilter === 'close' ? "default" : "outline"}
+                            size="sm"
+                            onClick={() => setLocationFilter('close')}
+                            className="text-xs"
+                          >
+                            <MapPin className="h-3 w-3 mr-1" />
+                            Within 2km
+                          </Button>
+                          <Button
+                            variant={locationFilter === 'nearby' ? "default" : "outline"}
+                            size="sm"
+                            onClick={() => setLocationFilter('nearby')}
+                            className="text-xs"
+                          >
+                            <MapPin className="h-3 w-3 mr-1" />
+                            Within 5km
+                          </Button>
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="text-sm font-medium mb-2 block">When</label>
+                        <div className="flex gap-2">
+                          <Button
+                            variant={dateFilter === 'all' ? "default" : "outline"}
+                            size="sm"
+                            onClick={() => setDateFilter('all')}
+                            className="text-xs"
+                          >
+                            All Dates
+                          </Button>
+                          <Button
+                            variant={dateFilter === 'today' ? "default" : "outline"}
+                            size="sm"
+                            onClick={() => setDateFilter('today')}
+                            className="text-xs"
+                          >
+                            Today
+                          </Button>
+                          <Button
+                            variant={dateFilter === 'this_week' ? "default" : "outline"}
+                            size="sm"
+                            onClick={() => setDateFilter('this_week')}
+                            className="text-xs"
+                          >
+                            This Week
+                          </Button>
+                          <Button
+                            variant={dateFilter === 'this_month' ? "default" : "outline"}
+                            size="sm"
+                            onClick={() => setDateFilter('this_month')}
+                            className="text-xs"
+                          >
+                            This Month
+                          </Button>
+                        </div>
+                      </div>
+
+                      <div className="flex justify-between items-center pt-2 border-t">
+                        <span className="text-sm text-muted-foreground">
+                          {filteredEvents.length} events found
+                        </span>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={clearFilters}
+                          className="text-xs"
+                        >
+                          Clear All
+                        </Button>
+                      </div>
+                    </div>
+                  </Card>
+                )}
+              </div>
+
+              {/* Events Grid */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {filteredEvents.length > 0 ? (
+                  filteredEvents.map((event) => (
+                    <EventCard key={event.id} event={event} />
+                  ))
+                ) : (
+                  <div className="col-span-full text-center py-8">
+                    <div className="text-muted-foreground">
+                      <Calendar className="h-12 w-12 mx-auto mb-4 opacity-50" />
+                      <h3 className="text-lg font-medium mb-2">No events found</h3>
+                      <p className="text-sm">Try adjusting your filters or search terms</p>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </TabsContent>
+
+            {/* HAPPY HOUR TAB */}
+            <TabsContent value="happyhour">
+              <div className="mb-3">
+                <h2 className="text-xl font-bold">Happy Hour Events</h2>
+              </div>
+              
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {mockHappyHourEvents.map((event) => (
+                  <EventCard key={event.id} event={event} showTickets={false} />
+                ))}
+              </div>
+            </TabsContent>
+
+            {/* CHALLENGES TAB */}
+            <TabsContent value="challenges">
+              <div className="mb-3">
+                <h2 className="text-xl font-bold">Community Challenges</h2>
+              </div>
+              
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {demoChallenges.map((challenge) => (
+                  <ChallengeCard key={challenge.id} challenge={challenge} />
+                ))}
+              </div>
+            </TabsContent>
+          </Tabs>
+        </div>
+
+        {/* Back to Top Button */}
+        {showBackToTop && (
+          <Button
+            onClick={scrollToTop}
+            className="fixed bottom-24 right-4 z-50 rounded-full h-12 w-12 p-0 shadow-lg"
+            size="sm"
+          >
+            <ChevronUp className="h-5 w-5" />
+          </Button>
+        )}
+
+        {/* Invite Friends Dialog */}
+        <Dialog open={showInviteDialog} onOpenChange={setShowInviteDialog}>
+          <DialogContent className="max-w-md">
+            <DialogHeader>
+              <DialogTitle>Invite Friends to {selectedEventTitle}</DialogTitle>
+            </DialogHeader>
+            
+            <div className="space-y-4">
+              <div>
+                <h4 className="text-sm font-medium mb-2">Select Friends</h4>
+                <div className="max-h-40 overflow-y-auto space-y-2">
+                  {friendsList.map((friend) => (
+                    <div key={friend.id} className="flex items-center space-x-2">
+                      <Checkbox
+                        id={`friend-${friend.id}`}
+                        checked={selectedFriends.includes(friend.id)}
+                        onCheckedChange={() => toggleFriendSelection(friend.id)}
+                      />
+                      <Avatar className="h-6 w-6">
+                        <AvatarImage src={friend.profilePicture} />
+                        <AvatarFallback className="text-xs">{friend.name.charAt(0)}</AvatarFallback>
+                      </Avatar>
+                      <label htmlFor={`friend-${friend.id}`} className="text-sm cursor-pointer flex-1">
+                        {friend.name}
+                      </label>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div className="flex gap-2">
+                <Button 
+                  variant="outline" 
+                  className="flex-1"
+                  onClick={() => setShowInviteDialog(false)}
+                >
+                  Cancel
+                </Button>
+                <Button 
+                  className="flex-1"
+                  onClick={handleSendInvites}
+                  disabled={selectedFriends.length === 0}
+                >
+                  <MessageSquare className="h-4 w-4 mr-2" />
+                  Send Invites ({selectedFriends.length})
+                </Button>
+              </div>
+            </div>
+          </DialogContent>
+        </Dialog>
+
+        {/* Challenge Details Modal */}
+        <Dialog open={showChallengeDetails} onOpenChange={setShowChallengeDetails}>
+          <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+            {selectedChallenge && (
+              <>
+                <DialogHeader>
+                  <DialogTitle className="text-xl">{selectedChallenge.title}</DialogTitle>
+                </DialogHeader>
+                
+                <div className="space-y-6">
+                  <div className="relative h-48 rounded-lg overflow-hidden">
+                    <img 
+                      src={selectedChallenge.imageUrl} 
+                      alt={selectedChallenge.title}
+                      className="w-full h-full object-cover"
+                    />
+                    <div className="absolute top-3 left-3">
+                      <Badge 
+                        variant={selectedChallenge.status === 'ACTIVE' ? 'default' : 'secondary'}
+                        className="text-sm px-3 py-1"
+                      >
+                        {selectedChallenge.status}
+                      </Badge>
+                    </div>
+                  </div>
+
+                  <div>
+                    <h3 className="font-semibold mb-2">About This Challenge</h3>
+                    <p className="text-muted-foreground">{selectedChallenge.fullDescription}</p>
+                  </div>
+
+                  <div className="flex items-center justify-between p-4 bg-muted rounded-lg">
+                    <div className="flex items-center gap-3">
+                      <Avatar className="h-12 w-12">
+                        <AvatarImage src={selectedChallenge.organizer?.avatar} />
+                        <AvatarFallback>{selectedChallenge.organizer?.name?.charAt(0)}</AvatarFallback>
+                      </Avatar>
+                      <div>
+                        <p className="font-medium">{selectedChallenge.organizer?.name}</p>
+                        <p className="text-sm text-muted-foreground">{selectedChallenge.organizer?.title}</p>
+                      </div>
+                    </div>
+                    <Button 
+                      variant="outline" 
+                      size="sm"
+                      onClick={() => window.location.href = `/business/${selectedChallenge.businessId}`}
+                    >
+                      Visit {selectedChallenge.businessName}
+                    </Button>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="space-y-3">
+                      <div>
+                        <h4 className="font-medium text-sm">Location</h4>
+                        <p className="text-sm text-muted-foreground">{selectedChallenge.location}</p>
+                      </div>
+                      <div>
+                        <h4 className="font-medium text-sm">Participants</h4>
+                        <p className="text-sm text-muted-foreground">
+                          {selectedChallenge.participants}/{selectedChallenge.maxParticipants} joined
+                        </p>
+                      </div>
+                    </div>
+                    <div className="space-y-3">
+                      <div>
+                        <h4 className="font-medium text-sm">Prize</h4>
+                        <p className="text-sm font-medium text-green-600">{selectedChallenge.prize}</p>
+                      </div>
+                      <div>
+                        <h4 className="font-medium text-sm">Ends</h4>
+                        <p className="text-sm text-muted-foreground">
+                          {format(selectedChallenge.endDate, "MMM d, yyyy 'at' h:mm a")}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
+                  {selectedChallenge.rules && (
+                    <div>
+                      <h3 className="font-semibold mb-2">Rules & Requirements</h3>
+                      <ul className="space-y-1">
+                        {selectedChallenge.rules.map((rule: string, index: number) => (
+                          <li key={index} className="text-sm text-muted-foreground flex items-start gap-2">
+                            <span className="text-primary mt-1">•</span>
+                            {rule}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
+                  {selectedChallenge.prizes && (
+                    <div>
+                      <h3 className="font-semibold mb-2">Prizes & Rewards</h3>
+                      <ul className="space-y-1">
+                        {selectedChallenge.prizes.map((prize: string, index: number) => (
+                          <li key={index} className="text-sm text-muted-foreground flex items-start gap-2">
+                            <span className="text-yellow-500 mt-1">★</span>
+                            {prize}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
+                  <div className="flex items-center gap-3 pt-4 border-t">
+                    <Button 
+                      className="flex-1"
+                      variant={selectedChallenge.isParticipating ? "secondary" : "default"}
+                      onClick={() => {
+                        if (!selectedChallenge.isParticipating) {
+                          joinChallengeMutation.mutate(selectedChallenge.id);
+                        }
+                      }}
+                      disabled={joinChallengeMutation.isPending || selectedChallenge.status !== 'ACTIVE'}
+                    >
+                      <Target className="h-4 w-4 mr-2" />
+                      {selectedChallenge.isParticipating ? 'You\'re Participating' : 'Join Challenge'}
+                    </Button>
+                    <Button 
+                      variant="outline" 
+                      onClick={() => {
+                        setSelectedEventTitle(selectedChallenge.title);
+                        setShowChallengeDetails(false);
+                        setShowInviteDialog(true);
+                      }}
+                    >
+                      <UserPlus className="h-4 w-4 mr-2" />
+                      Invite Friends
+                    </Button>
+                  </div>
+                </div>
+              </>
+            )}
+          </DialogContent>
+        </Dialog>
+      </div>
+    </div>
+  );
+}
