@@ -340,8 +340,47 @@ export default function EventsPage() {
       description: "Join guided adventure tours with equipment included",
       imageUrl: "https://images.unsplash.com/photo-1544551763-46a013bb70d5?w=350&h=150&fit=crop",
       businessName: "Island Adventures"
+    },
+    {
+      id: 4,
+      title: "Sunset Dining Experience",
+      description: "Romantic waterfront dining with live music every Friday",
+      imageUrl: "https://images.unsplash.com/photo-1414235077428-338989a2e8c0?w=350&h=150&fit=crop",
+      businessName: "Oceanview Restaurant"
+    },
+    {
+      id: 5,
+      title: "Diving Equipment Rental",
+      description: "Professional diving gear and guided underwater tours",
+      imageUrl: "https://images.unsplash.com/photo-1583212292454-1fe6229603b7?w=350&h=150&fit=crop",
+      businessName: "Deep Blue Diving"
     }
   ];
+
+  // State for slideshow
+  const [currentSlide, setCurrentSlide] = useState(0);
+
+  // Auto-advance slideshow
+  React.useEffect(() => {
+    const interval = setInterval(() => {
+      setCurrentSlide((prev) => (prev + 1) % eventPromotions.length);
+    }, 4000); // Auto-advance every 4 seconds
+
+    return () => clearInterval(interval);
+  }, [eventPromotions.length]);
+
+  // Handle manual slide navigation
+  const goToSlide = (index: number) => {
+    setCurrentSlide(index);
+  };
+
+  const nextSlide = () => {
+    setCurrentSlide((prev) => (prev + 1) % eventPromotions.length);
+  };
+
+  const prevSlide = () => {
+    setCurrentSlide((prev) => (prev - 1 + eventPromotions.length) % eventPromotions.length);
+  };
 
   const handleSendGift = (friendId: number) => {
     const friend = friendsWithBirthdays.find(f => f.id === friendId);
@@ -710,25 +749,62 @@ export default function EventsPage() {
               {/* Event Sponsored Slideshow */}
               <section className="mb-6">
                 <div className="relative overflow-hidden rounded-lg">
-                  <div className="flex space-x-4 overflow-x-auto scrollbar-hide pb-2">
-                    {eventPromotions.map((promo) => (
-                      <div key={promo.id} className="flex-shrink-0 w-80 relative cursor-pointer hover:scale-105 transition-transform duration-300">
-                        <img 
-                          src={promo.imageUrl} 
-                          alt={promo.title}
-                          className="w-full h-36 object-cover rounded-lg shadow-md"
-                        />
-                        <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent rounded-lg"></div>
-                        <div className="absolute bottom-3 left-3 right-3 text-white">
-                          <h3 className="font-bold text-sm mb-1">{promo.title}</h3>
-                          <p className="text-xs opacity-95 line-clamp-2">{promo.description}</p>
-                          <p className="text-xs opacity-80 mt-1">{promo.businessName}</p>
+                  <div className="relative h-36">
+                    {/* Main slideshow container */}
+                    <div 
+                      className="flex transition-transform duration-500 ease-in-out h-full"
+                      style={{ transform: `translateX(-${currentSlide * 100}%)` }}
+                    >
+                      {eventPromotions.map((promo) => (
+                        <div key={promo.id} className="min-w-full relative cursor-pointer">
+                          <img 
+                            src={promo.imageUrl} 
+                            alt={promo.title}
+                            className="w-full h-36 object-cover rounded-lg shadow-md"
+                          />
+                          <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent rounded-lg"></div>
+                          <div className="absolute bottom-3 left-3 right-3 text-white">
+                            <h3 className="font-bold text-sm mb-1">{promo.title}</h3>
+                            <p className="text-xs opacity-95 line-clamp-2">{promo.description}</p>
+                            <p className="text-xs opacity-80 mt-1">{promo.businessName}</p>
+                          </div>
+                          <Badge className="absolute top-3 right-3 text-xs bg-orange-500 hover:bg-orange-600 border-0">
+                            Sponsored
+                          </Badge>
                         </div>
-                        <Badge className="absolute top-3 right-3 text-xs bg-orange-500 hover:bg-orange-600 border-0">
-                          Sponsored
-                        </Badge>
-                      </div>
-                    ))}
+                      ))}
+                    </div>
+
+                    {/* Navigation arrows */}
+                    <button
+                      onClick={prevSlide}
+                      className="absolute left-2 top-1/2 transform -translate-y-1/2 bg-black/30 hover:bg-black/50 text-white rounded-full p-1 transition-colors z-10"
+                    >
+                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+                      </svg>
+                    </button>
+                    <button
+                      onClick={nextSlide}
+                      className="absolute right-2 top-1/2 transform -translate-y-1/2 bg-black/30 hover:bg-black/50 text-white rounded-full p-1 transition-colors z-10"
+                    >
+                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                      </svg>
+                    </button>
+
+                    {/* Dot indicators */}
+                    <div className="absolute bottom-2 left-1/2 transform -translate-x-1/2 flex space-x-2 z-10">
+                      {eventPromotions.map((_, index) => (
+                        <button
+                          key={index}
+                          onClick={() => goToSlide(index)}
+                          className={`w-2 h-2 rounded-full transition-colors ${
+                            index === currentSlide ? 'bg-white' : 'bg-white/50'
+                          }`}
+                        />
+                      ))}
+                    </div>
                   </div>
                 </div>
               </section>
