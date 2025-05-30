@@ -46,7 +46,7 @@ export function DealCard({ deal }: DealCardProps) {
           )}
         </p>
         <button className="w-full bg-primary text-primary-foreground hover:bg-primary/90 text-sm py-2 px-3 rounded-md transition-colors">
-          Visit Page
+          View Page
         </button>
       </div>
     </div>
