@@ -17,12 +17,12 @@ interface CustomBreadcrumbsProps {
 // The LinkComponent solves this by conditionally rendering the Link component or just its children
 const LinkComponent = ({ href, children, className }: { href: string, children: React.ReactNode, className?: string }) => {
   const [location] = useLocation();
-  
+
   if (location === href) {
     // If we're already at this location, don't render a link
     return <span className={className}>{children}</span>;
   }
-  
+
   return (
     <Link href={href} className={className}>
       {children}
@@ -40,7 +40,7 @@ export function CustomBreadcrumbs({ items, className }: CustomBreadcrumbsProps) 
             <span className="sr-only">Home</span>
           </LinkComponent>
         </li>
-        
+
         {items.map((item, index) => (
           <li key={index} className="flex items-center">
             <ChevronRight className="h-3.5 w-3.5 mx-1" />
