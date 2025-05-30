@@ -40,6 +40,12 @@ export default function FoodPage() {
   const [showSponsoredPopup, setShowSponsoredPopup] = useState(false);
   const [showMenuPopup, setShowMenuPopup] = useState(false);
   const [selectedRestaurant, setSelectedRestaurant] = useState<any>(null);
+
+  // Handle view menu functionality
+  const handleViewMenu = (restaurant: any) => {
+    setSelectedRestaurant(restaurant);
+    setShowMenuPopup(true);
+  };
   const [showOrderDialog, setShowOrderDialog] = useState(false);
   const [showWalletDialog, setShowWalletDialog] = useState(false);
   const [orderBusinessId, setOrderBusinessId] = useState<number>(0);
@@ -475,10 +481,7 @@ export default function FoodPage() {
                       ...restaurant,
                       businessType: 'RESTAURANT'
                     }}
-                    onViewMenu={(selectedRestaurant) => {
-                      setSelectedRestaurant(selectedRestaurant);
-                      setShowMenuPopup(true);
-                    }}
+                    onViewMenu={handleViewMenu}
                     onOrderNow={() => handleOrderNow(restaurant)}
                     showOrderButton={true}
                   />
@@ -596,14 +599,15 @@ export default function FoodPage() {
 
       {/* Menu Popup */}
       <Dialog open={showMenuPopup} onOpenChange={setShowMenuPopup}>
-        <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
+        <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto bg-background text-foreground border border-border">
           <DialogHeader>
-            <DialogTitle className="flex items-center justify-between">
+            <DialogTitle className="flex items-center justify-between text-foreground">
               {selectedRestaurant?.name} - Menu
               <Button
                 variant="ghost"
                 size="sm"
                 onClick={() => setShowMenuPopup(false)}
+                className="hover:bg-accent"
               >
                 <X className="h-4 w-4" />
               </Button>
@@ -611,36 +615,63 @@ export default function FoodPage() {
           </DialogHeader>
           {selectedRestaurant && (
             <div className="mt-4">
+              {/* Restaurant Info */}
+              <div className="flex items-center gap-3 mb-4 p-3 bg-accent/50 rounded-lg">
+                <img 
+                  src={selectedRestaurant.imageUrl || '/api/placeholder/60/60'} 
+                  alt={selectedRestaurant.name}
+                  className="w-12 h-12 rounded-full object-cover"
+                />
+                <div>
+                  <h3 className="font-semibold text-foreground">{selectedRestaurant.name}</h3>
+                  <p className="text-sm text-muted-foreground">{selectedRestaurant.description}</p>
+                </div>
+              </div>
+
               <div className="space-y-4">
                 {/* Sample menu items */}
                 {[
-                  { name: "Grilled Caribbean Fish", price: "$24.99", description: "Fresh catch of the day with island spices" },
-                  { name: "Jerk Chicken", price: "$18.99", description: "Traditional spicy jerk seasoning with rice and beans" },
-                  { name: "Coconut Shrimp", price: "$22.99", description: "Crispy coconut-crusted shrimp with mango sauce" },
-                  { name: "Plantain Burger", price: "$16.99", description: "Vegetarian burger with fried plantains" },
-                  { name: "Conch Fritters", price: "$12.99", description: "Local specialty with spicy dipping sauce" },
-                  { name: "Tropical Fruit Salad", price: "$8.99", description: "Fresh seasonal fruits with lime dressing" }
+                  { name: "Grilled Caribbean Fish", price: "$24.99", description: "Fresh catch of the day with island spices", category: "Main Courses" },
+                  { name: "Jerk Chicken", price: "$18.99", description: "Traditional spicy jerk seasoning with rice and beans", category: "Main Courses" },
+                  { name: "Coconut Shrimp", price: "$22.99", description: "Crispy coconut-crusted shrimp with mango sauce", category: "Seafood" },
+                  { name: "Plantain Burger", price: "$16.99", description: "Vegetarian burger with fried plantains", category: "Vegetarian" },
+                  { name: "Conch Fritters", price: "$12.99", description: "Local specialty with spicy dipping sauce", category: "Appetizers" },
+                  { name: "Tropical Fruit Salad", price: "$8.99", description: "Fresh seasonal fruits with lime dressing", category: "Desserts" }
                 ].map((item, index) => (
-                  <div key={index} className="flex justify-between items-start border-b pb-3">
+                  <div key={index} className="flex justify-between items-start border-b border-border pb-3 last:border-b-0">
                     <div className="flex-1">
-                      <h4 className="font-semibold">{item.name}</h4>
+                      <div className="flex items-center gap-2 mb-1">
+                        <h4 className="font-semibold text-foreground">{item.name}</h4>
+                        <Badge variant="secondary" className="text-xs">{item.category}</Badge>
+                      </div>
                       <p className="text-sm text-muted-foreground">{item.description}</p>
                     </div>
                     <span className="font-bold text-primary ml-4">{item.price}</span>
                   </div>
                 ))}
               </div>
-              <div className="mt-6 pt-4 border-t">
-                <Button 
-                  className="w-full" 
-                  onClick={() => {
-                    setShowMenuPopup(false);
-                    // Navigate to restaurant page
-                    console.log(`Navigate to restaurant page: ${selectedRestaurant.id}`);
-                  }}
-                >
-                  Visit Page
-                </Button>
+              
+              <div className="mt-6 pt-4 border-t border-border">
+                <div className="flex gap-2">
+                  <Button 
+                    className="flex-1" 
+                    onClick={() => {
+                      setShowMenuPopup(false);
+                      navigate(`/business/${selectedRestaurant.id}`);
+                    }}
+                  >
+                    Visit Page
+                  </Button>
+                  <Button 
+                    variant="outline" 
+                    onClick={() => {
+                      setShowMenuPopup(false);
+                      handleOrderNow(selectedRestaurant);
+                    }}
+                  >
+                    Order Now
+                  </Button>
+                </div>
               </div>
             </div>
           )}
