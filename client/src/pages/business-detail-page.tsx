@@ -698,7 +698,7 @@ export default function BusinessDetailPage() {
       {/* Image Modal */}
       {selectedImage && (
         <Dialog open={!!selectedImage} onOpenChange={() => setSelectedImage(null)}>
-          <DialogContent className="max-w-4xl h-[80vh] p-0">
+          <DialogContent className="max-w-4xl h-[80vh] p-0 bg-background text-foreground">
             <div className="relative w-full h-full">
               <img 
                 src={selectedImage} 
@@ -720,15 +720,15 @@ export default function BusinessDetailPage() {
 
       {/* Order Dialog */}
       <Dialog open={showOrderDialog} onOpenChange={setShowOrderDialog}>
-        <DialogContent className="max-w-md">
+        <DialogContent className="max-w-md bg-background text-foreground">
           <DialogHeader>
-            <DialogTitle>Your Order</DialogTitle>
+            <DialogTitle className="text-foreground">Your Order</DialogTitle>
           </DialogHeader>
           <div className="space-y-4">
             {order.items.map((item) => (
               <div key={item.menuItem.id} className="flex items-center justify-between">
                 <div className="flex-1">
-                  <p className="font-medium text-sm">{item.menuItem.name}</p>
+                  <p className="font-medium text-sm text-foreground">{item.menuItem.name}</p>
                   <p className="text-sm text-muted-foreground">
                     ${item.menuItem.price.toFixed(2)} x {item.quantity}
                   </p>
@@ -742,7 +742,7 @@ export default function BusinessDetailPage() {
                   >
                     <Minus className="h-3 w-3" />
                   </Button>
-                  <span className="text-sm font-medium">{item.quantity}</span>
+                  <span className="text-sm font-medium text-foreground">{item.quantity}</span>
                   <Button 
                     size="sm" 
                     variant="outline" 
@@ -756,7 +756,7 @@ export default function BusinessDetailPage() {
             ))}
             <Separator />
             <div className="flex justify-between items-center">
-              <span className="font-semibold">Total: ${order.total.toFixed(2)}</span>
+              <span className="font-semibold text-foreground">Total: ${order.total.toFixed(2)}</span>
             </div>
             <Button 
               className="w-full" 
@@ -776,13 +776,13 @@ export default function BusinessDetailPage() {
 
       {/* Review Form Dialog */}
       <Dialog open={showReviewForm} onOpenChange={setShowReviewForm}>
-        <DialogContent className="max-w-md">
+        <DialogContent className="max-w-md bg-background text-foreground">
           <DialogHeader>
-            <DialogTitle>Write a Review</DialogTitle>
+            <DialogTitle className="text-foreground">Write a Review</DialogTitle>
           </DialogHeader>
           <div className="space-y-4">
             <div>
-              <Label>Rating</Label>
+              <Label className="text-foreground">Rating</Label>
               <div className="flex gap-1 mt-1">
                 {[1, 2, 3, 4, 5].map((star) => (
                   <button
@@ -795,7 +795,7 @@ export default function BusinessDetailPage() {
                         "h-6 w-6",
                         star <= reviewRating
                           ? "fill-yellow-400 text-yellow-400"
-                          : "text-gray-300"
+                          : "text-gray-300 dark:text-gray-600"
                       )}
                     />
                   </button>
@@ -803,13 +803,13 @@ export default function BusinessDetailPage() {
               </div>
             </div>
             <div>
-              <Label htmlFor="review">Your Review</Label>
+              <Label htmlFor="review" className="text-foreground">Your Review</Label>
               <Textarea
                 id="review"
                 placeholder="Share your experience..."
                 value={reviewText}
                 onChange={(e) => setReviewText(e.target.value)}
-                className="mt-1"
+                className="mt-1 bg-background text-foreground placeholder:text-muted-foreground"
               />
             </div>
             <div className="flex gap-2">
