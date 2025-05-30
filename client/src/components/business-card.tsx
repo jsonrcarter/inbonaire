@@ -14,6 +14,7 @@ import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
 import { formatCategory } from "@/lib/utils/constants";
 import { useTheme } from "@/hooks/use-theme";
+import { useInterAppSync } from "@/hooks/use-inter-app-sync";
 import { useEffect } from "react";
 
 interface BusinessCardProps {
@@ -50,6 +51,7 @@ export function BusinessCard({ business, className, onFavoriteToggle, onViewMenu
   const { user } = useAuth();
   const { toast } = useToast();
   const { theme } = useTheme();
+  const { broadcastUpdate } = useInterAppSync();
   
   // Force the component to re-render when theme changes
   useEffect(() => {
@@ -70,6 +72,14 @@ export function BusinessCard({ business, className, onFavoriteToggle, onViewMenu
       // Invalidate all business related queries to refresh the UI
       queryClient.invalidateQueries({ queryKey: ["/api/businesses"] });
       queryClient.invalidateQueries({ queryKey: ["/api/favorites"] });
+      
+      // Broadcast favorite change to Teams app
+      broadcastUpdate('favorite_update', {
+        businessId: business.id,
+        userId: user?.id,
+        isFavorite: !business.isFavorite,
+        businessName: business.name
+      });
       
       // Call the parent component's handler if provided
       if (onFavoriteToggle) {

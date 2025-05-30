@@ -1447,6 +1447,68 @@ app.post("/api/account/delete", async (req, res) => {
       res.json(report);
     } catch (error) {
 
+  // Cross-App Communication API Endpoints
+  app.post("/api/sync/to-teams", async (req, res) => {
+    try {
+      const { dataType, data } = req.body;
+      
+      // Broadcast to Teams app via WebSocket
+      broadcastToApp('inbonaire-teams', {
+        type: 'sync_from_main',
+        dataType,
+        data,
+        timestamp: new Date()
+      });
+
+      res.json({ success: true, message: 'Data synced to Teams app' });
+    } catch (error) {
+      console.error("Error syncing to Teams app:", error);
+      res.status(500).json({ message: "Failed to sync data" });
+    }
+  });
+
+  app.post("/api/sync/from-teams", async (req, res) => {
+    try {
+      const { dataType, data } = req.body;
+      
+      // Broadcast to main app via WebSocket
+      broadcastToApp('inbonaire', {
+        type: 'sync_from_teams',
+        dataType,
+        data,
+        timestamp: new Date()
+      });
+
+      res.json({ success: true, message: 'Data synced from Teams app' });
+    } catch (error) {
+      console.error("Error syncing from Teams app:", error);
+      res.status(500).json({ message: "Failed to sync data" });
+    }
+  });
+
+  app.get("/api/sync/status", async (req, res) => {
+    try {
+      const mainAppConnections = Array.from(connectedClients.values())
+        .filter(client => client.appType === 'inbonaire').length;
+      
+      const teamsAppConnections = Array.from(connectedClients.values())
+        .filter(client => client.appType === 'inbonaire-teams').length;
+
+      res.json({
+        status: 'active',
+        connections: {
+          mainApp: mainAppConnections,
+          teamsApp: teamsAppConnections,
+          total: connectedClients.size
+        },
+        timestamp: new Date()
+      });
+    } catch (error) {
+      console.error("Error getting sync status:", error);
+      res.status(500).json({ message: "Failed to get sync status" });
+    }
+  });
+
   // Community Challenge Board API Endpoints
   app.get("/api/challenges", async (req, res) => {
     try {
@@ -2228,12 +2290,23 @@ app.post("/api/user/profile-picture", async (req, res) => {
   // Add WebSocket server on a distinct path to avoid conflicting with Vite's HMR
   const wss = new WebSocketServer({ server: httpServer, path: '/ws' });
 
+  // Store connected clients with their app type
+  const connectedClients = new Map();
+
   wss.on('connection', (ws: WebSocket) => {
     console.log('Client connected to WebSocket');
+    
+    // Store client connection
+    const clientId = Math.random().toString(36).substring(2, 15);
+    connectedClients.set(clientId, { ws, appType: null, userId: null });
 
     // Send a welcome message
     if (ws.readyState === WebSocket.OPEN) {
-      ws.send(JSON.stringify({ type: 'connected', message: 'Connected to inBonaire WebSocket server' }));
+      ws.send(JSON.stringify({ 
+        type: 'connected', 
+        message: 'Connected to inBonaire WebSocket server',
+        clientId 
+      }));
     }
 
     // Handle messages from client
@@ -2242,13 +2315,40 @@ app.post("/api/user/profile-picture", async (req, res) => {
         const data = JSON.parse(message.toString());
         console.log('Received message:', data);
 
-        // Here you would handle different message types
-        // For example: real-time notifications, chat messages, etc.
-
-        // Echo the message back (just for testing)
-        if (ws.readyState === WebSocket.OPEN) {
-          ws.send(JSON.stringify({ type: 'echo', data }));
+        // Handle app registration
+        if (data.type === 'register_app') {
+          const client = connectedClients.get(clientId);
+          if (client) {
+            client.appType = data.appType; // 'inbonaire' or 'inbonaire-teams'
+            client.userId = data.userId;
+            connectedClients.set(clientId, client);
+            
+            ws.send(JSON.stringify({ 
+              type: 'registration_confirmed', 
+              appType: data.appType 
+            }));
+          }
         }
+
+        // Handle inter-app sync messages
+        if (data.type === 'sync_data') {
+          broadcastToApp(data.targetApp, {
+            type: 'data_sync',
+            source: data.sourceApp,
+            payload: data.payload
+          });
+        }
+
+        // Handle real-time updates
+        if (data.type === 'business_update' || data.type === 'inventory_update' || data.type === 'order_update') {
+          // Broadcast to both apps
+          broadcastToAllApps({
+            type: data.type,
+            payload: data.payload,
+            timestamp: new Date()
+          });
+        }
+
       } catch (error) {
         console.error('Error processing WebSocket message:', error);
       }
@@ -2257,8 +2357,27 @@ app.post("/api/user/profile-picture", async (req, res) => {
     // Handle disconnection
     ws.on('close', () => {
       console.log('Client disconnected from WebSocket');
+      connectedClients.delete(clientId);
     });
   });
+
+  // Helper function to broadcast to specific app type
+  function broadcastToApp(appType: string, message: any) {
+    connectedClients.forEach((client) => {
+      if (client.appType === appType && client.ws.readyState === WebSocket.OPEN) {
+        client.ws.send(JSON.stringify(message));
+      }
+    });
+  }
+
+  // Helper function to broadcast to all connected apps
+  function broadcastToAllApps(message: any) {
+    connectedClients.forEach((client) => {
+      if (client.ws.readyState === WebSocket.OPEN) {
+        client.ws.send(JSON.stringify(message));
+      }
+    });
+  }
 
   return httpServer;
 }
