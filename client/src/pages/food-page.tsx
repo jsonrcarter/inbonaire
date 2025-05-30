@@ -18,10 +18,13 @@ import { useUserTour } from '@/hooks/use-user-tour';
 import UserTour from '@/components/user-tour';
 import { OrderDialog } from "@/components/order-dialog";
 import { WalletIntegration } from "@/components/wallet-integration";
+import { RestaurantMap } from "@/components/restaurant-map";
+import { useLocation as useUserLocation } from "@/hooks/use-location";
 
 export default function FoodPage() {
   const { user } = useAuth();
   const [, navigate] = useLocation();
+  const { currentLocation } = useUserLocation();
   const { shouldShowTourForTab, completeTour, skipTour, currentTab } = useUserTour();
   const [selectedCategory, setSelectedCategory] = useState("ALL");
   const [searchQuery, setSearchQuery] = useState("");
@@ -400,6 +403,25 @@ export default function FoodPage() {
                 </Button>
               </div>
             )}
+          </section>
+
+          {/* Interactive Restaurant Map */}
+          <section className="mt-8 mb-6">
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-xl font-bold">Restaurant Locations</h2>
+              <Badge variant="outline" className="text-xs">
+                {filteredRestaurants.length} nearby
+              </Badge>
+            </div>
+            
+            <RestaurantMap 
+              restaurants={filteredRestaurants}
+              userLocation={currentLocation ? {
+                lat: currentLocation.latitude,
+                lng: currentLocation.longitude
+              } : undefined}
+              className="rounded-lg shadow-md"
+            />
           </section>
         </main>
 

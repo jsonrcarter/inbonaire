@@ -1,39 +1,27 @@
-Adding TeamsSyncProvider to enable real-time synchronization with the inBonaire Teams app.
-```
-
-```replit_final_file
 import * as React from "react";
 import { Switch, Route } from "wouter";
 import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { AuthProvider } from "@/hooks/use-auth";
-import { LanguageProvider } from "@/hooks/use-language";
 import { ThemeProvider } from "@/hooks/use-theme";
+import { LanguageProvider } from "@/hooks/use-language";
 import { LocationProvider } from "@/hooks/use-location";
-import { FirebaseAuthProvider } from "@/hooks/use-firebase-auth";
+import { GoogleMapsProvider } from "@/components/google-maps-provider";
 import { ProtectedRoute } from "@/lib/protected-route";
 import { BusinessRoute } from "@/lib/business-route";
-import { FirebaseBusinessRoute } from "@/lib/firebase-business-route";
-import { BottomNavigation } from "@/components/bottom-navigation";
-import { Loader2 } from "lucide-react";
-import { WebSocketProvider } from './hooks/use-websocket';
-import { AppSyncProvider } from './hooks/use-app-sync';
-import { TeamsSyncProvider } from './components/teams-sync-provider';
+import { AdminRoute } from "@/lib/admin-route";
 
-// Core pages - loaded immediately for fast navigation
+// Static imports for critical pages
 import HomePage from "@/pages/home-page";
-import FoodPage from "@/pages/food-page-working";
+import FoodPage from "@/pages/food-page";
 import AuthPage from "@/pages/auth-page";
-import NotFound from "@/pages/not-found";
 
-
-// Lazy load secondary pages for better performance
+// Lazy loaded components for performance
 const EventsPage = React.lazy(() => import("@/pages/events-page"));
 const ShoppingPage = React.lazy(() => import("@/pages/shopping-page"));
 const ServicesPage = React.lazy(() => import("@/pages/services-page"));
 const BusinessDetailPage = React.lazy(() => import("@/pages/business-detail-page"));
-const FavoritesPage = React.lazy(() => import("@/pages/favorites-page"));
 const ProfilePage = React.lazy(() => import("@/pages/profile-page"));
 const SearchPage = React.lazy(() => import("@/pages/search-page"));
 const NotificationSettingsPage = React.lazy(() => import("@/pages/notification-settings-page"));
@@ -55,16 +43,17 @@ const SubscriptionSuccessPage = React.lazy(() => import("@/pages/subscription-su
 const DemoLoginPage = React.lazy(() => import("@/pages/demo-login-page"));
 const OrderingDemo = React.lazy(() => import("@/pages/ordering-demo"));
 const ChallengeBoardPage = React.lazy(() => import("@/pages/challenge-board-page"));
+const SyncDemoPage = React.lazy(() => import("@/pages/sync-demo-page"));
 const PaymentDemoPage = React.lazy(() => import("@/pages/payment-demo-page"));
 const ChatPage = React.lazy(() => import("@/pages/chat-page"));
 import { TourProvider } from "@/hooks/use-user-tour";
 
-// Fast loading spinner
-const FastLoader = () => (
-  <div className="flex items-center justify-center min-h-screen">
-    <Loader2 className="h-8 w-8 animate-spin text-primary" />
+// Fast loader component
+const FastLoader: React.FC = React.memo(() => (
+  <div className="min-h-screen flex items-center justify-center bg-background">
+    <div className="animate-spin w-8 h-8 border-4 border-primary border-t-transparent rounded-full" />
   </div>
-);
+));
 
 // Optimized lazy route wrapper
 const LazyRoute = React.memo(({ Component, ...props }: { Component: React.ComponentType; [key: string]: any }) => (
@@ -85,8 +74,9 @@ const Router: React.FC = () => {
       <Route path="/auth" component={AuthPage} />
       <Route path="/demo-login" component={() => <LazyRoute Component={DemoLoginPage} />} />
       <Route path="/business/:id" component={() => <LazyRoute Component={BusinessDetailPage} />} />
-      <ProtectedRoute path="/favorites" component={() => <LazyRoute Component={FavoritesPage} />} />
-      <Route path="/profile" component={() => <LazyRoute Component={ProfilePage} />} />
+
+      {/* Profile and Settings routes */}
+      <ProtectedRoute path="/profile" component={() => <LazyRoute Component={ProfilePage} />} />
       <ProtectedRoute path="/notification-settings" component={() => <LazyRoute Component={NotificationSettingsPage} />} />
       <ProtectedRoute path="/language-settings" component={() => <LazyRoute Component={LanguageSettingsPage} />} />
       <ProtectedRoute path="/location-settings" component={() => <LazyRoute Component={LocationSettingsPage} />} />
@@ -94,6 +84,7 @@ const Router: React.FC = () => {
       <Route path="/search" component={() => <LazyRoute Component={SearchPage} />} />
 
       <Route path="/ordering-demo" component={() => <LazyRoute Component={OrderingDemo} />} />
+      <Route path="/sync-demo" component={() => <LazyRoute Component={SyncDemoPage} />} />
       <Route path="/challenges" component={() => <LazyRoute Component={ChallengeBoardPage} />} />
       <Route path="/chat" component={() => <LazyRoute Component={ChatPage} />} />
 
@@ -111,103 +102,37 @@ const Router: React.FC = () => {
       <BusinessRoute path="/business-analytics" component={BusinessAnalyticsPage} />
       <BusinessRoute path="/business-messages" component={BusinessMessagesPage} />
       <BusinessRoute path="/business-inventory" component={BusinessInventoryPage} />
-      <BusinessRoute path="/business-settings" component={BusinessSetupPage} />
-      <BusinessRoute path="/business-profile-edit" component={BusinessSetupPage} />
 
-      {/* New Firebase-integrated Business Routes */}
-      <Route path="/business/auth" component={BusinessAuth} />
-      <FirebaseBusinessRoute path="/business/dashboard" component={BusinessDashboard} />
+      {/* New Business Routes */}
+      <Route path="/business/auth" component={() => <LazyRoute Component={BusinessAuth} />} />
+      <BusinessRoute path="/business/dashboard" component={() => <LazyRoute Component={BusinessDashboard} />} />
 
-      <Route component={NotFound} />
+      {/* Fallback for unknown routes */}
+      <Route component={() => <div className="p-8 text-center">Page not found</div>} />
     </Switch>
   );
 };
 
-// Application providers wrapper component
-const AppProviders: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  // Organize providers with the most global/least dependent ones first
+// Main App component
+export default function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <ThemeProvider>
         <LanguageProvider>
           <LocationProvider>
-            <AuthProvider>
-              <FirebaseAuthProvider>
+            <GoogleMapsProvider>
+              <AuthProvider>
                 <TourProvider>
-                  <WebSocketProvider>
-                    <TeamsSyncProvider>
-                      <AppSyncProvider>
-                        {children}
-                      </AppSyncProvider>
-                    </TeamsSyncProvider>
-                  </WebSocketProvider>
+                  <div className="App">
+                    <Router />
+                    <Toaster />
+                  </div>
                 </TourProvider>
-              </FirebaseAuthProvider>
-            </AuthProvider>
+              </AuthProvider>
+            </GoogleMapsProvider>
           </LocationProvider>
         </LanguageProvider>
       </ThemeProvider>
     </QueryClientProvider>
   );
-};
-
-// Main application component
-const App: React.FC = () => {
-  const [error, setError] = React.useState<Error | null>(null);
-
-  // Error handling for the entire app
-  React.useEffect(() => {
-    const handleError = (event: ErrorEvent) => {
-      console.error("Global error:", event.error);
-      setError(event.error);
-    };
-
-    window.addEventListener('error', handleError);
-    return () => window.removeEventListener('error', handleError);
-  }, []);
-
-  if (error) {
-    console.error("App error:", error);
-    return (
-      <div className="flex items-center justify-center min-h-screen">
-        <div className="text-center space-y-4">
-          <h1 className="text-xl font-semibold">Something went wrong</h1>
-          <button 
-            onClick={() => window.location.reload()} 
-            className="px-4 py-2 bg-primary text-primary-foreground rounded-md"
-          >
-            Refresh Page
-          </button>
-        </div>
-      </div>
-    );
-  }
-
-  try {
-    return (
-      <AppProviders>
-        <Router />
-        <BottomNavigation />
-        <Toaster />
-
-      </AppProviders>
-    );
-  } catch (err) {
-    console.error("Fatal app error:", err);
-    return (
-      <div className="flex items-center justify-center min-h-screen">
-        <div className="text-center space-y-4">
-          <h1 className="text-xl font-semibold">Something went wrong</h1>
-          <button 
-            onClick={() => window.location.reload()} 
-            className="px-4 py-2 bg-primary text-primary-foreground rounded-md"
-          >
-            Refresh Page
-          </button>
-        </div>
-      </div>
-    );
-  }
-};
-
-export default App;
+}

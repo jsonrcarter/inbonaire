@@ -1,0 +1,98 @@
+Integrate an interactive Google Maps widget into the Food tab to enhance local restaurant discovery. Implement:
+
+1. Map Placement & Behavior
+Location: Fixed section at the bottom of the Food tab (30% height initially).
+
+Expandable View:
+
+Clicking the map opens a full-screen modal with detailed view.
+
+Smooth zoom animation (0.3s duration).
+
+Default State:
+
+Auto-center on user’s location (GPS/manual selection).
+
+Show 10km radius of nearby restaurants.
+
+2. Pinpoint Interaction
+Restaurant Pins:
+
+Custom icons (🍔, 🍣, etc.) by food category.
+
+Popup Details (on hover/click):
+
+Thumbnail: Business profile photo (1:1 aspect ratio).
+
+Name: Business display name.
+
+Category: Primary food type (e.g., "Caribbean", "Vegan").
+
+Button: "View Page" (links to business profile).
+
+Performance:
+
+Limit pins to 50 max (paginate/cluster if needed).
+
+Lazy-load business images.
+
+3. Technical Integration
+Google Maps API:
+
+Use static maps for initial load → interactive on click.
+
+Cache frequent locations to reduce API calls.
+
+Data Sync:
+
+Pull restaurant data from existing business listings.
+
+Auto-update map when location changes.
+
+Theming:
+
+Dark mode: Night-style map tiles (black/gray palette).
+
+Light mode: Standard map theme.
+
+4. UI/UX Requirements
+Seamless Transitions:
+
+Pin hover effects (subtle bounce animation).
+
+Instant modal open/close.
+
+Accessibility:
+
+Screen reader labels for pins ("Italian restaurant, 2km away").
+
+Keyboard navigation (arrow keys to browse pins).
+
+Error Handling:
+
+"No restaurants found" overlay for empty areas.
+
+Fallback if GPS unavailable (use last-known location).
+
+5. Testing & Optimization
+Validate:
+
+Pin accuracy vs. business addresses.
+
+Modal responsiveness on all devices.
+
+Theme sync (dark/light map styles).
+
+Performance:
+
+Sub-2s load time for initial map.
+
+Memory management for 100+ business areas.
+
+Deliverables:
+
+Fast, intuitive map integrated into Food tab.
+
+GDPR-compliant location handling.
+
+Zero broken pins or laggy interactions.

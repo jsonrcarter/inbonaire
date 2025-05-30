@@ -1,185 +1,409 @@
-import React, { useEffect, useRef } from 'react';
-import { MapPin } from 'lucide-react';
+import React, { useState, useCallback, useEffect } from 'react';
+import { GoogleMap, Marker, InfoWindow, useJsApiLoader } from '@react-google-maps/api';
+import { Card, CardContent } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { MapPin, ExternalLink, Navigation, Maximize2, X } from 'lucide-react';
+import { useLocation } from 'wouter';
+import { useTheme } from '@/hooks/use-theme';
 
 interface Restaurant {
   id: number;
   name: string;
-  latitude?: number;
-  longitude?: number;
+  description: string;
   address: string;
+  phone: string;
+  imageUrl: string;
+  latitude: string;
+  longitude: string;
+  businessType: string;
   categories: string[];
+  avgRating: number;
+  reviewCount: number;
+  priceRange: string;
 }
 
 interface RestaurantMapProps {
   restaurants: Restaurant[];
-  onRestaurantClick?: (restaurantId: number) => void;
+  userLocation?: { lat: number; lng: number };
   className?: string;
 }
 
-export function RestaurantMap({ restaurants, onRestaurantClick, className = "" }: RestaurantMapProps) {
-  const mapRef = useRef<HTMLDivElement>(null);
-  const mapInstanceRef = useRef<google.maps.Map | null>(null);
-  const markersRef = useRef<google.maps.Marker[]>([]);
+const mapContainerStyle = {
+  width: '100%',
+  height: '300px'
+};
 
-  // Default Bonaire coordinates
-  const defaultCenter = { lat: 12.1696, lng: -68.2900 };
+const fullScreenMapStyle = {
+  width: '100%',
+  height: '80vh'
+};
 
+// Custom map styles for dark/light themes
+const lightMapStyle = [
+  {
+    featureType: 'poi.business',
+    stylers: [{ visibility: 'off' }]
+  },
+  {
+    featureType: 'poi.medical',
+    stylers: [{ visibility: 'off' }]
+  }
+];
+
+const darkMapStyle = [
+  { elementType: 'geometry', stylers: [{ color: '#242f3e' }] },
+  { elementType: 'labels.text.stroke', stylers: [{ color: '#242f3e' }] },
+  { elementType: 'labels.text.fill', stylers: [{ color: '#746855' }] },
+  {
+    featureType: 'administrative.locality',
+    elementType: 'labels.text.fill',
+    stylers: [{ color: '#d59563' }]
+  },
+  {
+    featureType: 'poi',
+    elementType: 'labels.text.fill',
+    stylers: [{ color: '#d59563' }]
+  },
+  {
+    featureType: 'poi.business',
+    stylers: [{ visibility: 'off' }]
+  },
+  {
+    featureType: 'poi.medical',
+    stylers: [{ visibility: 'off' }]
+  },
+  {
+    featureType: 'poi.park',
+    elementType: 'geometry',
+    stylers: [{ color: '#263c3f' }]
+  },
+  {
+    featureType: 'poi.park',
+    elementType: 'labels.text.fill',
+    stylers: [{ color: '#6b9a76' }]
+  },
+  {
+    featureType: 'road',
+    elementType: 'geometry',
+    stylers: [{ color: '#38414e' }]
+  },
+  {
+    featureType: 'road',
+    elementType: 'geometry.stroke',
+    stylers: [{ color: '#212a37' }]
+  },
+  {
+    featureType: 'road',
+    elementType: 'labels.text.fill',
+    stylers: [{ color: '#9ca5b3' }]
+  },
+  {
+    featureType: 'road.highway',
+    elementType: 'geometry',
+    stylers: [{ color: '#746855' }]
+  },
+  {
+    featureType: 'road.highway',
+    elementType: 'geometry.stroke',
+    stylers: [{ color: '#1f2835' }]
+  },
+  {
+    featureType: 'road.highway',
+    elementType: 'labels.text.fill',
+    stylers: [{ color: '#f3d19c' }]
+  },
+  {
+    featureType: 'transit',
+    elementType: 'geometry',
+    stylers: [{ color: '#2f3948' }]
+  },
+  {
+    featureType: 'transit.station',
+    elementType: 'labels.text.fill',
+    stylers: [{ color: '#d59563' }]
+  },
+  {
+    featureType: 'water',
+    elementType: 'geometry',
+    stylers: [{ color: '#17263c' }]
+  },
+  {
+    featureType: 'water',
+    elementType: 'labels.text.fill',
+    stylers: [{ color: '#515c6d' }]
+  },
+  {
+    featureType: 'water',
+    elementType: 'labels.text.stroke',
+    stylers: [{ color: '#17263c' }]
+  }
+];
+
+// Category icons mapping
+const getCategoryIcon = (categories: string[]) => {
+  if (categories.includes('SEAFOOD')) return '🐟';
+  if (categories.includes('ITALIAN')) return '🍝';
+  if (categories.includes('ASIAN')) return '🍜';
+  if (categories.includes('MEXICAN')) return '🌮';
+  if (categories.includes('VEGETARIAN')) return '🥗';
+  if (categories.includes('FAST_FOOD')) return '🍔';
+  if (categories.includes('COFFEE_SHOP')) return '☕';
+  if (categories.includes('BAR_GRILL')) return '🍻';
+  return '🍽️';
+};
+
+export function RestaurantMap({ restaurants, userLocation, className }: RestaurantMapProps) {
+  const [, navigate] = useLocation();
+  const { theme } = useTheme();
+  const [selectedRestaurant, setSelectedRestaurant] = useState<Restaurant | null>(null);
+  const [isFullScreen, setIsFullScreen] = useState(false);
+  const [mapCenter, setMapCenter] = useState({ lat: 12.1500, lng: -68.2667 }); // Bonaire center
+  const [mapZoom, setMapZoom] = useState(12);
+
+  // Google Maps API loader
+  const { isLoaded, loadError } = useJsApiLoader({
+    googleMapsApiKey: import.meta.env.VITE_GOOGLE_MAPS_API_KEY || '',
+    libraries: ['places']
+  });
+
+  // Update map center when user location changes
   useEffect(() => {
-    if (!mapRef.current) return;
-
-    // Check if Google Maps is available
-    if (typeof window !== 'undefined' && window.google) {
-      initializeMap();
-    } else {
-      // Show static map placeholder if Google Maps isn't loaded
-      renderStaticMap();
+    if (userLocation) {
+      setMapCenter(userLocation);
+      setMapZoom(14);
     }
+  }, [userLocation]);
 
-    return () => {
-      // Cleanup markers
-      markersRef.current.forEach(marker => marker.setMap(null));
-      markersRef.current = [];
-    };
-  }, [restaurants]);
-
-  const initializeMap = () => {
-    if (!mapRef.current || !window.google) return;
-
-    // Initialize the map
-    const map = new google.maps.Map(mapRef.current, {
-      center: defaultCenter,
-      zoom: 12,
-      styles: [
-        {
-          featureType: "water",
-          elementType: "geometry",
-          stylers: [{ color: "#e9e9e9" }, { lightness: 17 }]
-        },
-        {
-          featureType: "landscape",
-          elementType: "geometry",
-          stylers: [{ color: "#f5f5f5" }, { lightness: 20 }]
-        }
-      ]
-    });
-
-    mapInstanceRef.current = map;
-
-    // Clear existing markers
-    markersRef.current.forEach(marker => marker.setMap(null));
-    markersRef.current = [];
-
-    // Add markers for restaurants
-    restaurants.forEach((restaurant, index) => {
-      const position = {
-        lat: restaurant.latitude || (defaultCenter.lat + (Math.random() * 0.02 - 0.01)),
-        lng: restaurant.longitude || (defaultCenter.lng + (Math.random() * 0.02 - 0.01))
-      };
-
-      const marker = new google.maps.Marker({
-        position,
-        map,
-        title: restaurant.name,
-        icon: {
-          url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(`
-            <svg width="24" height="32" viewBox="0 0 24 32" xmlns="http://www.w3.org/2000/svg">
-              <path d="M12 0C5.4 0 0 5.4 0 12c0 9 12 20 12 20s12-11 12-20c0-6.6-5.4-12-12-12z" fill="#FF6B35"/>
-              <circle cx="12" cy="12" r="6" fill="white"/>
-              <path d="M12 8l2 2-2 2-2-2z" fill="#FF6B35"/>
-            </svg>
-          `),
-          scaledSize: new google.maps.Size(24, 32),
-          anchor: new google.maps.Point(12, 32)
-        }
-      });
-
-      // Create info window
-      const infoWindow = new google.maps.InfoWindow({
-        content: `
-          <div class="p-2">
-            <h3 class="font-semibold text-sm">${restaurant.name}</h3>
-            <p class="text-xs text-gray-600">${restaurant.address}</p>
-            <p class="text-xs text-blue-600 mt-1">${restaurant.categories.join(', ')}</p>
-          </div>
-        `
-      });
-
-      marker.addListener('click', () => {
-        // Close other info windows
-        markersRef.current.forEach((_, i) => {
-          if (i !== index) {
-            // Close other info windows if we track them
-          }
-        });
-        
-        infoWindow.open(map, marker);
-        
-        if (onRestaurantClick) {
-          onRestaurantClick(restaurant.id);
-        }
-      });
-
-      markersRef.current.push(marker);
-    });
-
-    // Fit map to show all markers
-    if (markersRef.current.length > 0) {
-      const bounds = new google.maps.LatLngBounds();
-      markersRef.current.forEach(marker => {
-        bounds.extend(marker.getPosition()!);
-      });
-      map.fitBounds(bounds);
+  const onMapLoad = useCallback((map: google.maps.Map) => {
+    // Fit bounds to show all restaurants
+    if (restaurants.length > 0) {
+      const bounds = new window.google.maps.LatLngBounds();
       
-      // Don't zoom too close if there's only one marker
-      if (markersRef.current.length === 1) {
-        map.setZoom(14);
+      restaurants.forEach(restaurant => {
+        if (restaurant.latitude && restaurant.longitude) {
+          bounds.extend({
+            lat: parseFloat(restaurant.latitude),
+            lng: parseFloat(restaurant.longitude)
+          });
+        }
+      });
+
+      if (userLocation) {
+        bounds.extend(userLocation);
       }
+
+      map.fitBounds(bounds);
+    }
+  }, [restaurants, userLocation]);
+
+  const handleMarkerClick = (restaurant: Restaurant) => {
+    setSelectedRestaurant(restaurant);
+  };
+
+  const handleViewRestaurant = (restaurantId: number) => {
+    navigate(`/business/${restaurantId}`);
+    setSelectedRestaurant(null);
+    if (isFullScreen) {
+      setIsFullScreen(false);
     }
   };
 
-  const renderStaticMap = () => {
-    if (!mapRef.current) return;
-    
-    mapRef.current.innerHTML = `
-      <div class="w-full h-full bg-gradient-to-br from-blue-50 to-blue-100 flex flex-col items-center justify-center text-center p-6">
-        <div class="mb-4">
-          <div class="w-16 h-16 bg-blue-200 rounded-full flex items-center justify-center mb-3">
-            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-              <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z" stroke="#3B82F6" stroke-width="2" fill="#60A5FA"/>
-              <circle cx="12" cy="9" r="2.5" stroke="#FFFFFF" stroke-width="2" fill="#FFFFFF"/>
-            </svg>
-          </div>
-          <h3 class="text-lg font-semibold text-gray-800 mb-2">Restaurant Locations</h3>
-          <p class="text-sm text-gray-600 mb-3">
-            ${restaurants.length} restaurants across Bonaire
+  const handleFullScreenToggle = () => {
+    setIsFullScreen(!isFullScreen);
+  };
+
+  if (loadError) {
+    return (
+      <Card className={className}>
+        <CardContent className="p-6 text-center">
+          <MapPin className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
+          <h3 className="font-semibold mb-2">Map Unavailable</h3>
+          <p className="text-sm text-muted-foreground mb-4">
+            Unable to load the map. Please check your internet connection.
           </p>
+          <Button
+            variant="outline"
+            onClick={() => window.location.reload()}
+          >
+            Retry
+          </Button>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  if (!isLoaded) {
+    return (
+      <Card className={className}>
+        <CardContent className="p-6">
+          <div className="animate-pulse space-y-4">
+            <div className="h-4 bg-muted rounded w-1/4"></div>
+            <div className="h-64 bg-muted rounded"></div>
+          </div>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  const MapComponent = ({ isModal = false }) => (
+    <div className={`relative ${isModal ? 'h-full' : ''}`}>
+      {!isModal && (
+        <div className="absolute top-2 right-2 z-10">
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={handleFullScreenToggle}
+            className="bg-white/90 hover:bg-white shadow-md"
+          >
+            <Maximize2 className="h-4 w-4" />
+          </Button>
         </div>
-        <div class="grid grid-cols-2 gap-2 text-xs">
-          ${restaurants.slice(0, 4).map(restaurant => `
-            <div class="bg-white/80 rounded px-2 py-1 text-gray-700">
-              <div class="flex items-center">
-                <div class="w-2 h-2 bg-orange-500 rounded-full mr-1"></div>
-                ${restaurant.name}
+      )}
+      
+      <GoogleMap
+        mapContainerStyle={isModal ? fullScreenMapStyle : mapContainerStyle}
+        center={mapCenter}
+        zoom={mapZoom}
+        onLoad={onMapLoad}
+        options={{
+          styles: theme === 'dark' ? darkMapStyle : lightMapStyle,
+          disableDefaultUI: false,
+          mapTypeControl: false,
+          streetViewControl: false,
+          fullscreenControl: false,
+          zoomControl: true,
+          gestureHandling: 'cooperative'
+        }}
+      >
+        {/* User location marker */}
+        {userLocation && (
+          <Marker
+            position={userLocation}
+            icon={{
+              url: 'data:image/svg+xml;base64,' + btoa(`
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                  <circle cx="12" cy="12" r="8" fill="#3B82F6" stroke="#FFFFFF" stroke-width="2"/>
+                  <circle cx="12" cy="12" r="3" fill="#FFFFFF"/>
+                </svg>
+              `),
+              scaledSize: new window.google.maps.Size(24, 24),
+              anchor: new window.google.maps.Point(12, 12)
+            }}
+            title="Your Location"
+          />
+        )}
+
+        {/* Restaurant markers */}
+        {restaurants.map(restaurant => {
+          if (!restaurant.latitude || !restaurant.longitude) return null;
+          
+          const position = {
+            lat: parseFloat(restaurant.latitude),
+            lng: parseFloat(restaurant.longitude)
+          };
+
+          return (
+            <Marker
+              key={restaurant.id}
+              position={position}
+              onClick={() => handleMarkerClick(restaurant)}
+              icon={{
+                url: 'data:image/svg+xml;base64,' + btoa(`
+                  <svg width="32" height="40" viewBox="0 0 32 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M16 0C7.164 0 0 7.164 0 16c0 12 16 24 16 24s16-12 16-24c0-8.836-7.164-16-16-16z" fill="#EF4444"/>
+                    <circle cx="16" cy="16" r="8" fill="#FFFFFF"/>
+                    <text x="16" y="20" text-anchor="middle" font-size="12">${getCategoryIcon(restaurant.categories)}</text>
+                  </svg>
+                `),
+                scaledSize: new window.google.maps.Size(32, 40),
+                anchor: new window.google.maps.Point(16, 40)
+              }}
+              title={restaurant.name}
+            />
+          );
+        })}
+
+        {/* Info window for selected restaurant */}
+        {selectedRestaurant && selectedRestaurant.latitude && selectedRestaurant.longitude && (
+          <InfoWindow
+            position={{
+              lat: parseFloat(selectedRestaurant.latitude),
+              lng: parseFloat(selectedRestaurant.longitude)
+            }}
+            onCloseClick={() => setSelectedRestaurant(null)}
+          >
+            <div className="max-w-xs p-2">
+              <div className="flex gap-3">
+                <img
+                  src={selectedRestaurant.imageUrl}
+                  alt={selectedRestaurant.name}
+                  className="w-16 h-16 rounded-lg object-cover"
+                  loading="lazy"
+                />
+                <div className="flex-1 min-w-0">
+                  <h3 className="font-semibold text-sm truncate">
+                    {selectedRestaurant.name}
+                  </h3>
+                  <p className="text-xs text-gray-600 line-clamp-2 mb-2">
+                    {selectedRestaurant.description}
+                  </p>
+                  <div className="flex gap-1 mb-2">
+                    {selectedRestaurant.categories.slice(0, 2).map(category => (
+                      <Badge key={category} variant="secondary" className="text-xs">
+                        {category.replace('_', ' ')}
+                      </Badge>
+                    ))}
+                  </div>
+                  <Button
+                    size="sm"
+                    onClick={() => handleViewRestaurant(selectedRestaurant.id)}
+                    className="w-full"
+                  >
+                    <ExternalLink className="h-3 w-3 mr-1" />
+                    View Page
+                  </Button>
+                </div>
               </div>
             </div>
-          `).join('')}
-          ${restaurants.length > 4 ? `
-            <div class="bg-white/80 rounded px-2 py-1 text-gray-500 col-span-2">
-              +${restaurants.length - 4} more locations
-            </div>
-          ` : ''}
-        </div>
-      </div>
-    `;
-  };
+          </InfoWindow>
+        )}
+      </GoogleMap>
+    </div>
+  );
 
   return (
-    <div className={`rounded-lg overflow-hidden ${className}`}>
-      <div 
-        ref={mapRef}
-        className="w-full h-64 bg-gray-100"
-        style={{ minHeight: '256px' }}
-      />
-    </div>
+    <>
+      <Card className={className}>
+        <CardContent className="p-0">
+          <MapComponent />
+        </CardContent>
+      </Card>
+
+      {/* Full screen modal */}
+      <Dialog open={isFullScreen} onOpenChange={setIsFullScreen}>
+        <DialogContent className="max-w-6xl h-[90vh] p-0">
+          <DialogHeader className="p-4 pb-0">
+            <DialogTitle className="flex items-center justify-between">
+              <span className="flex items-center gap-2">
+                <MapPin className="h-5 w-5" />
+                Restaurant Locations
+              </span>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setIsFullScreen(false)}
+              >
+                <X className="h-4 w-4" />
+              </Button>
+            </DialogTitle>
+          </DialogHeader>
+          <div className="flex-1 p-4 pt-0">
+            <MapComponent isModal={true} />
+          </div>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }
