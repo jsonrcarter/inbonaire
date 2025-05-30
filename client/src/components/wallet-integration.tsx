@@ -139,8 +139,8 @@ export function WalletIntegration({
 
   // Update balance when wallet data changes
   useEffect(() => {
-    if (walletData?.balance !== undefined) {
-      setBalance(walletData.balance);
+    if (walletData && 'balance' in walletData) {
+      setBalance(walletData.balance as number);
     }
   }, [walletData]);
 
@@ -304,11 +304,17 @@ export function WalletIntegration({
 
             {/* Quick Actions */}
             <div className="grid grid-cols-2 gap-3">
-              <Button className="h-12" onClick={() => document.querySelector('[data-value="topup"]')?.click()}>
+              <Button className="h-12" onClick={() => {
+                const topupTab = document.querySelector('[data-value="topup"]') as HTMLElement;
+                topupTab?.click();
+              }}>
                 <Plus className="w-4 h-4 mr-2" />
                 Add Funds
               </Button>
-              <Button variant="outline" className="h-12" onClick={() => document.querySelector('[data-value="transfer"]')?.click()}>
+              <Button variant="outline" className="h-12" onClick={() => {
+                const transferTab = document.querySelector('[data-value="transfer"]') as HTMLElement;
+                transferTab?.click();
+              }}>
                 <ArrowUpRight className="w-4 h-4 mr-2" />
                 Send Money
               </Button>

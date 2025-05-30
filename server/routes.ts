@@ -1822,6 +1822,407 @@ app.post("/api/user/profile-picture", async (req, res) => {
     inventoryController.getInventoryStats
   );
 
+  // ===============================
+  // COMPREHENSIVE PAYMENT & ORDERING SYSTEM ENDPOINTS
+  // ===============================
+
+  // Menu Items API
+  app.get('/api/menu-items/:businessId', async (req, res) => {
+    try {
+      const businessId = parseInt(req.params.businessId);
+      
+      // Mock menu items data for demonstration
+      const menuItems = [
+        {
+          id: 1,
+          name: "Grilled Fish of the Day",
+          description: "Fresh local catch grilled to perfection with island spices",
+          price: 28.50,
+          imageUrl: "https://images.unsplash.com/photo-1544197150-b99a580bb7a8",
+          category: "Main Course",
+          isAvailable: true,
+          preparationTime: 25,
+          dietaryInfo: ["Gluten-Free", "Healthy Choice"]
+        },
+        {
+          id: 2,
+          name: "Caribbean Lobster Tail",
+          description: "Butter-poached lobster tail with coconut rice and plantains",
+          price: 42.00,
+          imageUrl: "https://images.unsplash.com/photo-1559847844-d721426d6edc",
+          category: "Premium",
+          isAvailable: true,
+          preparationTime: 35,
+          dietaryInfo: ["Gluten-Free"]
+        },
+        {
+          id: 3,
+          name: "Vegetarian Buddha Bowl",
+          description: "Quinoa, roasted vegetables, avocado, and tahini dressing",
+          price: 18.50,
+          imageUrl: "https://images.unsplash.com/photo-1512621776951-a57141f2eefd",
+          category: "Healthy",
+          isAvailable: true,
+          preparationTime: 15,
+          dietaryInfo: ["Vegan", "Gluten-Free", "Healthy Choice"]
+        },
+        {
+          id: 4,
+          name: "Island Chicken Curry",
+          description: "Coconut curry with local spices served with rice and beans",
+          price: 22.00,
+          imageUrl: "https://images.unsplash.com/photo-1565299624946-b28f40a0ca4b",
+          category: "Main Course",
+          isAvailable: true,
+          preparationTime: 20,
+          dietaryInfo: ["Gluten-Free"]
+        }
+      ];
+      
+      res.json(menuItems);
+    } catch (error) {
+      res.status(500).json({ error: 'Failed to fetch menu items' });
+    }
+  });
+
+  // Create Order API
+  app.post('/api/orders', authMiddleware, async (req, res) => {
+    try {
+      const {
+        businessId,
+        customerName,
+        phoneNumber,
+        serviceType,
+        items,
+        subtotal,
+        tax,
+        serviceFee,
+        total,
+        specialInstructions,
+        deliveryAddress,
+        tableNumber,
+        isGroupOrder,
+        groupOrderToken
+      } = req.body;
+
+      // Generate order number
+      const prefix = serviceType === 'DINE_IN' ? 'T' : serviceType === 'PICKUP' ? 'P' : 'D';
+      const orderNumber = `${prefix}${Math.floor(1000 + Math.random() * 9000)}`;
+
+      // Create order object (would be saved to database in real implementation)
+      const order = {
+        id: Math.floor(Math.random() * 10000),
+        orderNumber,
+        businessId,
+        userId: req.user?.id,
+        customerName,
+        phoneNumber,
+        serviceType,
+        status: 'PENDING',
+        items,
+        subtotal,
+        tax,
+        serviceFee,
+        total,
+        specialInstructions,
+        deliveryAddress,
+        tableNumber,
+        isGroupOrder,
+        groupOrderToken,
+        createdAt: new Date(),
+        estimatedReadyTime: new Date(Date.now() + 30 * 60 * 1000) // 30 minutes from now
+      };
+
+      res.status(201).json(order);
+    } catch (error) {
+      res.status(500).json({ error: 'Failed to create order' });
+    }
+  });
+
+  // Wallet Balance API
+  app.get('/api/wallet/:userId', authMiddleware, async (req, res) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      
+      if (req.user?.id !== userId && req.user?.role !== 'ADMIN') {
+        return res.status(403).json({ error: 'Access denied' });
+      }
+
+      // Mock wallet data
+      const walletData = {
+        balance: 200.00,
+        currency: 'USD',
+        lastUpdated: new Date(),
+        status: 'ACTIVE'
+      };
+
+      res.json(walletData);
+    } catch (error) {
+      res.status(500).json({ error: 'Failed to fetch wallet balance' });
+    }
+  });
+
+  // Wallet Transactions API
+  app.get('/api/wallet/transactions/:userId', authMiddleware, async (req, res) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      
+      if (req.user?.id !== userId && req.user?.role !== 'ADMIN') {
+        return res.status(403).json({ error: 'Access denied' });
+      }
+
+      // Mock transaction data
+      const transactions = [
+        {
+          id: 'txn_001',
+          type: 'PAYMENT',
+          amount: 45.50,
+          description: 'Payment to Ocean View Restaurant',
+          timestamp: new Date(Date.now() - 2 * 60 * 60 * 1000), // 2 hours ago
+          status: 'COMPLETED',
+          businessName: 'Ocean View Restaurant',
+          orderId: 'T1234'
+        },
+        {
+          id: 'txn_002',
+          type: 'TOP_UP',
+          amount: 100.00,
+          description: 'Wallet top-up via credit card',
+          timestamp: new Date(Date.now() - 24 * 60 * 60 * 1000), // 1 day ago
+          status: 'COMPLETED'
+        },
+        {
+          id: 'txn_003',
+          type: 'REFUND',
+          amount: 22.50,
+          description: 'Refund from cancelled order',
+          timestamp: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000), // 3 days ago
+          status: 'COMPLETED',
+          businessName: 'Karel\'s Beach Bar',
+          orderId: 'T5678'
+        }
+      ];
+
+      res.json(transactions);
+    } catch (error) {
+      res.status(500).json({ error: 'Failed to fetch wallet transactions' });
+    }
+  });
+
+  // Wallet Top-up API
+  app.post('/api/wallet/top-up', authMiddleware, async (req, res) => {
+    try {
+      const { amount } = req.body;
+      const userId = req.user?.id;
+
+      if (!amount || amount <= 0) {
+        return res.status(400).json({ error: 'Invalid amount' });
+      }
+
+      if (amount > 1000) {
+        return res.status(400).json({ error: 'Maximum top-up amount is $1,000' });
+      }
+
+      // Simulate payment processing delay
+      await new Promise(resolve => setTimeout(resolve, 1500));
+
+      // Mock successful top-up
+      const newBalance = 200.00 + amount; // Current balance + top-up amount
+      
+      const transaction = {
+        id: `topup_${Date.now()}`,
+        amount,
+        newBalance,
+        timestamp: new Date(),
+        status: 'COMPLETED'
+      };
+
+      res.json(transaction);
+    } catch (error) {
+      res.status(500).json({ error: 'Failed to process top-up' });
+    }
+  });
+
+  // Wallet Transfer API
+  app.post('/api/wallet/transfer', authMiddleware, async (req, res) => {
+    try {
+      const { amount, recipient } = req.body;
+      const userId = req.user?.id;
+
+      if (!amount || amount <= 0) {
+        return res.status(400).json({ error: 'Invalid amount' });
+      }
+
+      if (!recipient) {
+        return res.status(400).json({ error: 'Recipient required' });
+      }
+
+      // Mock current balance check
+      const currentBalance = 200.00;
+      if (amount > currentBalance) {
+        return res.status(400).json({ error: 'Insufficient balance' });
+      }
+
+      // Simulate transfer processing delay
+      await new Promise(resolve => setTimeout(resolve, 1500));
+
+      // Mock successful transfer
+      const newBalance = currentBalance - amount;
+      
+      const transaction = {
+        id: `transfer_${Date.now()}`,
+        amount,
+        recipient,
+        newBalance,
+        timestamp: new Date(),
+        status: 'COMPLETED'
+      };
+
+      res.json(transaction);
+    } catch (error) {
+      res.status(500).json({ error: 'Failed to process transfer' });
+    }
+  });
+
+  // Payment Processing API
+  app.post('/api/payments/process', authMiddleware, async (req, res) => {
+    try {
+      const {
+        paymentMethod,
+        amount,
+        orderId,
+        cardDetails,
+        walletDetails,
+        poolDetails
+      } = req.body;
+
+      // Validate payment data
+      if (!paymentMethod || !amount || amount <= 0) {
+        return res.status(400).json({ error: 'Invalid payment data' });
+      }
+
+      // Simulate payment processing delay
+      await new Promise(resolve => setTimeout(resolve, 2000));
+
+      // Mock successful payment
+      const payment = {
+        id: `pay_${Date.now()}`,
+        orderId,
+        amount,
+        paymentMethod,
+        status: 'COMPLETED',
+        transactionId: `txn_${Math.random().toString(36).substring(2, 15)}`,
+        timestamp: new Date(),
+        receiptUrl: `https://receipts.inbonaire.com/${Date.now()}`
+      };
+
+      res.json(payment);
+    } catch (error) {
+      res.status(500).json({ error: 'Failed to process payment' });
+    }
+  });
+
+  // Order Status Updates API
+  app.patch('/api/orders/:orderId/status', authMiddleware, async (req, res) => {
+    try {
+      const { orderId } = req.params;
+      const { status, estimatedReadyTime } = req.body;
+
+      // Mock order status update
+      const updatedOrder = {
+        orderId,
+        status,
+        estimatedReadyTime: estimatedReadyTime || new Date(Date.now() + 20 * 60 * 1000),
+        updatedAt: new Date()
+      };
+
+      // Broadcast status update via WebSocket to connected clients
+      wss.clients.forEach(client => {
+        if (client.readyState === WebSocket.OPEN) {
+          client.send(JSON.stringify({
+            type: 'ORDER_STATUS_UPDATE',
+            data: updatedOrder
+          }));
+        }
+      });
+
+      res.json(updatedOrder);
+    } catch (error) {
+      res.status(500).json({ error: 'Failed to update order status' });
+    }
+  });
+
+  // Group Order Join API
+  app.post('/api/orders/join-group', authMiddleware, async (req, res) => {
+    try {
+      const { groupOrderToken, items, customerName } = req.body;
+
+      if (!groupOrderToken) {
+        return res.status(400).json({ error: 'Group order token required' });
+      }
+
+      // Mock group order join
+      const groupOrder = {
+        token: groupOrderToken,
+        participantId: Math.floor(Math.random() * 10000),
+        customerName,
+        items,
+        addedAt: new Date(),
+        status: 'ADDED'
+      };
+
+      // Broadcast group order update via WebSocket
+      wss.clients.forEach(client => {
+        if (client.readyState === WebSocket.OPEN) {
+          client.send(JSON.stringify({
+            type: 'GROUP_ORDER_UPDATE',
+            data: groupOrder
+          }));
+        }
+      });
+
+      res.json(groupOrder);
+    } catch (error) {
+      res.status(500).json({ error: 'Failed to join group order' });
+    }
+  });
+
+  // Real-time Payment Pool API
+  app.post('/api/payments/pool/join', authMiddleware, async (req, res) => {
+    try {
+      const { poolCode, contribution, paymentMethod } = req.body;
+
+      if (!poolCode || !contribution || contribution <= 0) {
+        return res.status(400).json({ error: 'Invalid pool join data' });
+      }
+
+      // Mock pool payment join
+      const poolParticipant = {
+        poolCode,
+        participantId: req.user?.id,
+        name: req.user?.fullName || 'Guest',
+        contribution,
+        paymentMethod,
+        status: 'JOINED',
+        timestamp: new Date()
+      };
+
+      // Broadcast pool update via WebSocket
+      wss.clients.forEach(client => {
+        if (client.readyState === WebSocket.OPEN) {
+          client.send(JSON.stringify({
+            type: 'PAYMENT_POOL_UPDATE',
+            data: poolParticipant
+          }));
+        }
+      });
+
+      res.json(poolParticipant);
+    } catch (error) {
+      res.status(500).json({ error: 'Failed to join payment pool' });
+    }
+  });
+
   const httpServer = createServer(app);
 
   // Add WebSocket server on a distinct path to avoid conflicting with Vite's HMR

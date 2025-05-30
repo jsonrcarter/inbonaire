@@ -21,6 +21,8 @@ import { useAuth } from '@/hooks/use-auth';
 import { useUserTour } from '@/hooks/use-user-tour';
 import UserTour from '@/components/user-tour';
 import { RestaurantMap } from "@/components/restaurant-map";
+import { OrderDialog } from "@/components/order-dialog";
+import { WalletIntegration } from "@/components/wallet-integration";
 
 export default function FoodPage() {
   const { user } = useAuth();
@@ -38,6 +40,11 @@ export default function FoodPage() {
   const [showSponsoredPopup, setShowSponsoredPopup] = useState(false);
   const [showMenuPopup, setShowMenuPopup] = useState(false);
   const [selectedRestaurant, setSelectedRestaurant] = useState<any>(null);
+  const [showOrderDialog, setShowOrderDialog] = useState(false);
+  const [showWalletDialog, setShowWalletDialog] = useState(false);
+  const [orderBusinessId, setOrderBusinessId] = useState<number>(0);
+  const [orderBusinessName, setOrderBusinessName] = useState<string>('');
+  const [orderBusinessImage, setOrderBusinessImage] = useState<string>('');
 
   // Auto-scroll for sponsored slideshow
   useEffect(() => {
@@ -49,6 +56,18 @@ export default function FoodPage() {
       return () => clearInterval(intervalId);
     }
   }, [emblaApi]);
+
+  // Order handling functions
+  const handleOrderNow = (restaurant: any) => {
+    setOrderBusinessId(restaurant.id);
+    setOrderBusinessName(restaurant.name);
+    setOrderBusinessImage(restaurant.imageUrl);
+    setShowOrderDialog(true);
+  };
+
+  const handleWalletOpen = () => {
+    setShowWalletDialog(true);
+  };
 
   const scrollPrev = useCallback(() => {
     if (emblaApi) emblaApi.scrollPrev();
