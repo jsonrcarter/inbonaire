@@ -368,16 +368,13 @@ export default function FoodPage() {
               <h2 className="text-lg font-bold">Restaurant Locations</h2>
             </div>
 
-            <div className="rounded-lg overflow-hidden h-64 relative">
-              <div id="google-map" className="w-full h-full bg-gray-200 flex items-center justify-center">
-                <div className="text-center">
-                  <div className="text-gray-600 mb-2">Interactive Map</div>
-                  <div className="text-sm text-gray-500">
-                    {filteredRestaurants.length} restaurants in Bonaire
-                  </div>
-                </div>
-              </div>
-            </div>
+            <RestaurantMap 
+              restaurants={filteredRestaurants}
+              onRestaurantClick={(restaurantId) => {
+                setSelectedBusinessId(restaurantId);
+              }}
+              className="h-64"
+            />
           </section>
 
           {/* Map Drawer */}
