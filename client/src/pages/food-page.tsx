@@ -44,7 +44,7 @@ export default function FoodPage() {
       return res.json();
     }
   });
-  
+
   // Fetch deals
   const { data: deals = [], isLoading: dealsLoading } = useQuery({
     queryKey: ["/api/deals"],
@@ -417,7 +417,7 @@ export default function FoodPage() {
                 </Button>
               </DialogTitle>
             </DialogHeader>
-            
+
             <div className="space-y-4">
               {sampleMenuItems.map((item) => (
                 <div key={item.id} className="border rounded-lg p-4">
@@ -426,7 +426,7 @@ export default function FoodPage() {
                     <span className="font-bold text-lg">${item.price.toFixed(2)}</span>
                   </div>
                   <p className="text-sm text-muted-foreground mb-2">{item.description}</p>
-                  
+
                   <div className="flex gap-2 mb-2">
                     {item.isVegan && (
                       <Badge variant="outline" className="bg-green-100 text-green-800">
@@ -444,13 +444,13 @@ export default function FoodPage() {
                       </Badge>
                     )}
                   </div>
-                  
+
                   <Badge variant="secondary" className="text-xs">
                     {item.category}
                   </Badge>
                 </div>
               ))}
-              
+
               <div className="mt-6 pt-4 border-t border-border">
                 <div className="flex gap-2">
                   <Button 
