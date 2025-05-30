@@ -487,40 +487,40 @@ export default function EventsPage() {
 
     return (
       <Card key={event.id} className="overflow-hidden hover:shadow-lg transition-all duration-300 h-full">
-        <div className="relative flex h-40">
-          <div className="w-36 h-40 relative flex-shrink-0">
+        <div className="relative">
+          {/* Image Section */}
+          <div className="relative h-32 w-full">
             <img 
               src={event.imageUrl} 
               alt={event.title} 
               className="w-full h-full object-cover"
             />
-            <div className="absolute inset-0 bg-gradient-to-r from-transparent via-transparent to-background/20"></div>
+            <div className="absolute inset-0 bg-gradient-to-t from-black/50 to-transparent"></div>
             {distance !== null && (
               <Badge className="absolute top-2 left-2 text-xs bg-blue-500 hover:bg-blue-600">
                 {distance < 1 ? `${Math.round(distance * 1000)}m` : `${distance.toFixed(1)}km`}
               </Badge>
             )}
           </div>
-          <div className="flex-1 p-3 relative">
-            <div className="absolute inset-0 bg-gradient-to-l from-transparent via-background/90 to-background"></div>
-            <div className="relative z-10 h-full flex flex-col">
-              <div className="flex-1">
-                <h3 className="font-bold text-sm mb-1 line-clamp-2">{event.title}</h3>
-                <p className="text-xs text-muted-foreground mb-2 line-clamp-2">{event.description}</p>
-                
-                <div className="space-y-1">
-                  <div className="flex items-center text-xs text-muted-foreground">
-                    <Calendar className="h-3 w-3 mr-1" />
-                    <span>{format(event.date, "MMM d")} at {event.time}</span>
-                  </div>
-                  <div className="flex items-center text-xs text-muted-foreground">
-                    <MapPin className="h-3 w-3 mr-1" />
-                    <span className="truncate">{event.location}</span>
-                  </div>
+          
+          {/* Content Section */}
+          <div className="p-3">
+            <div className="space-y-2">
+              <h3 className="font-bold text-sm line-clamp-2 leading-tight">{event.title}</h3>
+              <p className="text-xs text-muted-foreground line-clamp-2">{event.description}</p>
+              
+              <div className="space-y-1">
+                <div className="flex items-center text-xs text-muted-foreground">
+                  <Calendar className="h-3 w-3 mr-1 flex-shrink-0" />
+                  <span className="truncate">{format(event.date, "MMM d")} at {event.time}</span>
+                </div>
+                <div className="flex items-center text-xs text-muted-foreground">
+                  <MapPin className="h-3 w-3 mr-1 flex-shrink-0" />
+                  <span className="truncate">{event.location}</span>
                 </div>
               </div>
               
-              <div className="flex items-center justify-between mt-2">
+              <div className="flex items-center justify-between pt-2">
                 <div className="flex items-center space-x-2">
                   <Button 
                     size="sm" 
@@ -576,21 +576,22 @@ export default function EventsPage() {
   };
 
   const ChallengeCard = ({ challenge }: { challenge: any }) => (
-    <Card key={challenge.id} className="overflow-hidden hover:shadow-lg transition-all duration-300 cursor-pointer">
+    <Card key={challenge.id} className="overflow-hidden hover:shadow-lg transition-all duration-300 cursor-pointer h-full">
       <div 
-        className="relative flex h-40"
+        className="relative"
         onClick={() => {
           setSelectedChallenge(challenge);
           setShowChallengeDetails(true);
         }}
       >
-        <div className="w-36 h-40 flex-shrink-0 relative overflow-hidden">
+        {/* Image Section */}
+        <div className="relative h-32 w-full">
           <img 
             src={challenge.imageUrl} 
             alt={challenge.title}
             className="w-full h-full object-cover"
           />
-          <div className="absolute inset-y-0 right-0 w-6 bg-gradient-to-r from-transparent to-white dark:to-gray-900"></div>
+          <div className="absolute inset-0 bg-gradient-to-t from-black/50 to-transparent"></div>
           <Badge 
             variant={challenge.status === 'ACTIVE' ? 'default' : 'secondary'}
             className="absolute top-2 left-2 text-xs px-2 py-1"
@@ -604,10 +605,11 @@ export default function EventsPage() {
           )}
         </div>
         
-        <div className="flex-1 p-4 flex flex-col justify-between">
-          <div>
+        {/* Content Section */}
+        <div className="p-3">
+          <div className="space-y-2">
             <div className="flex items-start justify-between mb-2">
-              <h3 className="font-semibold text-sm leading-tight line-clamp-2 pr-2">{challenge.title}</h3>
+              <h3 className="font-semibold text-sm leading-tight line-clamp-2 flex-1 pr-2">{challenge.title}</h3>
               <Button 
                 size="sm" 
                 variant="ghost" 
@@ -620,10 +622,12 @@ export default function EventsPage() {
                 <Heart className={cn("h-4 w-4", challenge.isFavorite && "fill-red-500 text-red-500")} />
               </Button>
             </div>
+            
             <p className="text-xs text-muted-foreground line-clamp-2 mb-2">
               {challenge.description}
             </p>
-            <div className="text-xs text-muted-foreground mb-1">
+            
+            <div className="text-xs text-muted-foreground">
               <span 
                 className="font-medium cursor-pointer hover:text-primary" 
                 onClick={(e) => {
@@ -634,43 +638,45 @@ export default function EventsPage() {
                 {challenge.businessName}
               </span>
             </div>
-            <div className="text-xs text-muted-foreground mb-1">
+            
+            <div className="text-xs text-muted-foreground">
               <span>{challenge.participants}/{challenge.maxParticipants} participants</span>
             </div>
-            <div className="text-xs font-medium text-green-600 mb-2">
+            
+            <div className="text-xs font-medium text-green-600 line-clamp-1">
               Prize: {challenge.prize}
             </div>
-          </div>
-          
-          <div className="flex items-center gap-2 mt-2">
-            <Button 
-              size="sm" 
-              variant={challenge.isParticipating ? "secondary" : "default"}
-              className="h-7 px-2 text-xs flex-1"
-              onClick={(e) => {
-                e.stopPropagation();
-                if (!challenge.isParticipating) {
-                  joinChallengeMutation.mutate(challenge.id);
-                }
-              }}
-              disabled={joinChallengeMutation.isPending || challenge.status !== 'ACTIVE'}
-            >
-              <Target className="h-3 w-3 mr-1" />
-              {challenge.isParticipating ? 'Participating' : 'Join'}
-            </Button>
-            <Button 
-              size="sm" 
-              variant="outline"
-              className="h-7 px-2 text-xs"
-              onClick={(e) => {
-                e.stopPropagation();
-                setSelectedEventTitle(challenge.title);
-                setShowInviteDialog(true);
-              }}
-            >
-              <UserPlus className="h-3 w-3 mr-1" />
-              Invite
-            </Button>
+            
+            <div className="flex items-center gap-2 pt-2">
+              <Button 
+                size="sm" 
+                variant={challenge.isParticipating ? "secondary" : "default"}
+                className="h-7 px-2 text-xs flex-1"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  if (!challenge.isParticipating) {
+                    joinChallengeMutation.mutate(challenge.id);
+                  }
+                }}
+                disabled={joinChallengeMutation.isPending || challenge.status !== 'ACTIVE'}
+              >
+                <Target className="h-3 w-3 mr-1" />
+                {challenge.isParticipating ? 'Participating' : 'Join'}
+              </Button>
+              <Button 
+                size="sm" 
+                variant="outline"
+                className="h-7 px-2 text-xs"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setSelectedEventTitle(challenge.title);
+                  setShowInviteDialog(true);
+                }}
+              >
+                <UserPlus className="h-3 w-3 mr-1" />
+                Invite
+              </Button>
+            </div>
           </div>
         </div>
       </div>
