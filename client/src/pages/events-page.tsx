@@ -736,7 +736,70 @@ export default function EventsPage() {
       <div className="container mx-auto px-4 pb-24">
 
         
-        <div className="mt-4">
+        {/* Event Sponsored Slideshow - Moved above tabs */}
+        <section className="mt-4 mb-6">
+          <div className="relative overflow-hidden rounded-lg">
+            <div className="relative h-48">
+              {/* Main slideshow container - single post display */}
+              <div 
+                className="flex transition-transform duration-500 ease-in-out h-full"
+                style={{ transform: `translateX(-${currentSlide * 100}%)` }}
+              >
+                {eventPromotions.map((promo) => (
+                  <div key={promo.id} className="w-full flex-shrink-0 relative cursor-pointer">
+                    <img 
+                      src={promo.imageUrl} 
+                      alt={promo.title}
+                      className="w-full h-48 object-cover rounded-lg shadow-md"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent rounded-lg"></div>
+                    <div className="absolute bottom-4 left-4 right-4 text-white">
+                      <h3 className="font-bold text-lg mb-2">{promo.title}</h3>
+                      <p className="text-sm opacity-95 line-clamp-2 mb-1">{promo.description}</p>
+                      <p className="text-sm opacity-80 font-medium">{promo.businessName}</p>
+                    </div>
+                    <Badge className="absolute top-4 right-4 text-xs bg-orange-500 hover:bg-orange-600 border-0 px-3 py-1">
+                      Sponsored
+                    </Badge>
+                  </div>
+                ))}
+              </div>
+
+              {/* Navigation arrows */}
+              <button
+                onClick={prevSlide}
+                className="absolute left-3 top-1/2 transform -translate-y-1/2 bg-black/40 hover:bg-black/60 text-white rounded-full p-2 transition-colors z-10"
+              >
+                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+                </svg>
+              </button>
+              <button
+                onClick={nextSlide}
+                className="absolute right-3 top-1/2 transform -translate-y-1/2 bg-black/40 hover:bg-black/60 text-white rounded-full p-2 transition-colors z-10"
+              >
+                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                </svg>
+              </button>
+
+              {/* Dot indicators */}
+              <div className="absolute bottom-3 left-1/2 transform -translate-x-1/2 flex space-x-2 z-10">
+                {eventPromotions.map((_, index) => (
+                  <button
+                    key={index}
+                    onClick={() => goToSlide(index)}
+                    className={`w-3 h-3 rounded-full transition-colors ${
+                      index === currentSlide ? 'bg-white' : 'bg-white/50'
+                    }`}
+                  />
+                ))}
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <div>
           <Tabs defaultValue="events">
             <TabsList className="grid grid-cols-3 mb-4">
               <TabsTrigger value="events">Events</TabsTrigger>
@@ -746,68 +809,6 @@ export default function EventsPage() {
 
             {/* EVENTS TAB */}
             <TabsContent value="events">
-              {/* Event Sponsored Slideshow */}
-              <section className="mb-6">
-                <div className="relative overflow-hidden rounded-lg">
-                  <div className="relative h-48">
-                    {/* Main slideshow container - single post display */}
-                    <div 
-                      className="flex transition-transform duration-500 ease-in-out h-full"
-                      style={{ transform: `translateX(-${currentSlide * 100}%)` }}
-                    >
-                      {eventPromotions.map((promo) => (
-                        <div key={promo.id} className="w-full flex-shrink-0 relative cursor-pointer">
-                          <img 
-                            src={promo.imageUrl} 
-                            alt={promo.title}
-                            className="w-full h-48 object-cover rounded-lg shadow-md"
-                          />
-                          <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent rounded-lg"></div>
-                          <div className="absolute bottom-4 left-4 right-4 text-white">
-                            <h3 className="font-bold text-lg mb-2">{promo.title}</h3>
-                            <p className="text-sm opacity-95 line-clamp-2 mb-1">{promo.description}</p>
-                            <p className="text-sm opacity-80 font-medium">{promo.businessName}</p>
-                          </div>
-                          <Badge className="absolute top-4 right-4 text-xs bg-orange-500 hover:bg-orange-600 border-0 px-3 py-1">
-                            Sponsored
-                          </Badge>
-                        </div>
-                      ))}
-                    </div>
-
-                    {/* Navigation arrows */}
-                    <button
-                      onClick={prevSlide}
-                      className="absolute left-3 top-1/2 transform -translate-y-1/2 bg-black/40 hover:bg-black/60 text-white rounded-full p-2 transition-colors z-10"
-                    >
-                      <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
-                      </svg>
-                    </button>
-                    <button
-                      onClick={nextSlide}
-                      className="absolute right-3 top-1/2 transform -translate-y-1/2 bg-black/40 hover:bg-black/60 text-white rounded-full p-2 transition-colors z-10"
-                    >
-                      <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-                      </svg>
-                    </button>
-
-                    {/* Dot indicators */}
-                    <div className="absolute bottom-3 left-1/2 transform -translate-x-1/2 flex space-x-2 z-10">
-                      {eventPromotions.map((_, index) => (
-                        <button
-                          key={index}
-                          onClick={() => goToSlide(index)}
-                          className={`w-3 h-3 rounded-full transition-colors ${
-                            index === currentSlide ? 'bg-white' : 'bg-white/50'
-                          }`}
-                        />
-                      ))}
-                    </div>
-                  </div>
-                </div>
-              </section>
 
               {/* Birthday Reminders */}
               {friendsWithBirthdays.length > 0 && (
