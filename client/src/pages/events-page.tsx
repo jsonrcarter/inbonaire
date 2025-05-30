@@ -52,6 +52,8 @@ export default function EventsPage() {
   const [dateFilter, setDateFilter] = useState('all');
   const [userLocation, setUserLocation] = useState<{lat: number, lng: number} | null>(null);
   const [showFilters, setShowFilters] = useState(false);
+  const [selectedChallenge, setSelectedChallenge] = useState<any>(null);
+  const [showChallengeDetails, setShowChallengeDetails] = useState(false);
   
   // Join challenge mutation
   const joinChallengeMutation = useMutation({
@@ -240,12 +242,13 @@ export default function EventsPage() {
     }
   ];
 
-  // Demo challenges data
+  // Demo challenges data with enhanced details
   const demoChallenges = [
     {
       id: 1,
       title: "Sunset Beach Photo Contest",
       description: "Capture the most stunning sunset from any beach in Bonaire. Show us your paradise view!",
+      fullDescription: "Join our photography challenge and showcase the breathtaking beauty of Bonaire's sunsets! Whether you're a professional photographer or just love capturing moments, this contest celebrates the natural splendor of our island. Submit your best sunset photos taken from any beach in Bonaire for a chance to win amazing prizes and have your work featured in our resort gallery.",
       businessName: "Tropical Paradise Resort",
       businessId: 1,
       type: "PHOTO_CONTEST",
@@ -253,16 +256,39 @@ export default function EventsPage() {
       startDate: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000),
       endDate: new Date(Date.now() + 5 * 24 * 60 * 60 * 1000),
       participants: 127,
+      maxParticipants: 200,
       prize: "$200 resort credit + dinner for two",
       imageUrl: "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=400&h=250&fit=crop",
       timelineActivity: "15 new submissions today",
       recentWinner: null,
+      location: "Any Bonaire Beach",
+      organizer: {
+        name: "Sarah Thompson",
+        title: "Resort Activities Manager",
+        avatar: "https://images.unsplash.com/photo-1494790108755-2616b612b786?w=100&h=100&fit=crop"
+      },
+      rules: [
+        "Photos must be taken during sunset hours (5:30-7:00 PM)",
+        "Location must be a Bonaire beach",
+        "Original, unedited photos only",
+        "Maximum 3 submissions per person",
+        "Include location details in submission"
+      ],
+      prizes: [
+        "1st Place: $200 resort credit + romantic dinner for two",
+        "2nd Place: $100 resort credit + spa treatment",
+        "3rd Place: $50 resort credit + welcome cocktails",
+        "People's Choice: Photo featured in resort marketing"
+      ],
+      requirements: "Photo must be taken during sunset hours and at a Bonaire beach location",
+      isParticipating: false,
       isFavorite: false
     },
     {
       id: 2,
       title: "Local Coffee Shop Challenge",
       description: "Visit 3 different coffee shops in Kralendijk and share your favorite drink from each!",
+      fullDescription: "Discover the vibrant coffee culture of Kralendijk! This challenge encourages you to explore local coffee shops, try unique blends, and connect with the community. Share your coffee journey with photos and reviews of your favorite drinks from each location. Perfect for coffee enthusiasts and anyone wanting to experience authentic local flavors.",
       businessName: "Bean There Coffee Co.",
       businessId: 2,
       type: "CHECK_IN",
@@ -270,11 +296,72 @@ export default function EventsPage() {
       startDate: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000),
       endDate: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000),
       participants: 89,
+      maxParticipants: 150,
       prize: "Free coffee for a month",
       imageUrl: "https://images.unsplash.com/photo-1501339847302-ac426a4a7cbb?w=400&h=250&fit=crop",
       timelineActivity: "23 check-ins this week",
       recentWinner: "Maria Santos completed the challenge!",
+      location: "Various Coffee Shops in Kralendijk",
+      organizer: {
+        name: "Miguel Rodriguez",
+        title: "Coffee Master & Owner",
+        avatar: "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=100&h=100&fit=crop"
+      },
+      rules: [
+        "Visit 3 different participating coffee shops",
+        "Order and finish one drink at each location",
+        "Take a photo of your drink and the shop",
+        "Share a brief review of each experience",
+        "Complete within the challenge timeframe"
+      ],
+      prizes: [
+        "Completion: Free coffee for one month at any participating shop",
+        "Best Reviews: Coffee beans gift set + brewing equipment",
+        "Most Creative Photos: Featured customer spotlight"
+      ],
+      requirements: "Must visit 3 different coffee shops and document experience",
+      isParticipating: true,
       isFavorite: true
+    },
+    {
+      id: 3,
+      title: "Marine Life Photography Contest",
+      description: "Capture the incredible underwater world of Bonaire and showcase our marine biodiversity!",
+      fullDescription: "Dive into creativity with our annual marine photography contest! Bonaire's waters are home to some of the most diverse marine life in the Caribbean. This challenge invites underwater photographers of all skill levels to document the beauty and diversity of our coral reefs, fish species, and underwater landscapes. Your photos will help promote marine conservation awareness.",
+      businessName: "Reef Diving Adventures",
+      businessId: 3,
+      type: "PHOTO_CONTEST",
+      status: "ACTIVE",
+      startDate: new Date(Date.now() - 10 * 24 * 60 * 60 * 1000),
+      endDate: new Date(Date.now() + 18 * 24 * 60 * 60 * 1000),
+      participants: 56,
+      maxParticipants: 100,
+      prize: "Free advanced diving course + underwater camera",
+      imageUrl: "https://images.unsplash.com/photo-1583212292454-1fe6229603b7?w=400&h=250&fit=crop",
+      timelineActivity: "8 new underwater photos submitted",
+      recentWinner: null,
+      location: "Bonaire Dive Sites",
+      organizer: {
+        name: "Captain Elena Martinez",
+        title: "Marine Biologist & Dive Instructor",
+        avatar: "https://images.unsplash.com/photo-1438761681033-6461ffad8d80?w=100&h=100&fit=crop"
+      },
+      rules: [
+        "Photos must be taken at official Bonaire dive sites",
+        "Respect marine life - no touching or disturbing",
+        "Maximum 5 photo submissions per person",
+        "Include dive site name and depth information",
+        "Photos must be taken during the contest period"
+      ],
+      prizes: [
+        "Grand Prize: Advanced Open Water course + underwater camera worth $800",
+        "Marine Life Category: Underwater photography workshop",
+        "Coral Reef Category: Diving equipment package",
+        "Conservation Award: Marine biology book collection"
+      ],
+      requirements: "Certified diver with underwater photography experience",
+      isParticipating: false,
+      isFavorite: false
     }
   ];
 
@@ -579,8 +666,14 @@ export default function EventsPage() {
   );
 
   const ChallengeCard = ({ challenge }: { challenge: any }) => (
-    <Card key={challenge.id} className="overflow-hidden hover:shadow-lg transition-all duration-300">
-      <div className="relative flex h-40">
+    <Card key={challenge.id} className="overflow-hidden hover:shadow-lg transition-all duration-300 cursor-pointer">
+      <div 
+        className="relative flex h-40"
+        onClick={() => {
+          setSelectedChallenge(challenge);
+          setShowChallengeDetails(true);
+        }}
+      >
         {/* Challenge Image */}
         <div className="w-36 h-40 flex-shrink-0 relative overflow-hidden">
           <img 
@@ -595,6 +688,11 @@ export default function EventsPage() {
           >
             {challenge.status}
           </Badge>
+          {challenge.isParticipating && (
+            <Badge className="absolute top-2 right-2 text-xs bg-green-500 hover:bg-green-600">
+              Joined
+            </Badge>
+          )}
         </div>
         
         {/* Challenge Content */}
@@ -606,7 +704,10 @@ export default function EventsPage() {
                 size="sm" 
                 variant="ghost" 
                 className="h-6 w-6 p-0 flex-shrink-0"
-                onClick={() => handleToggleFavorite(challenge.id)}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleToggleFavorite(challenge.id);
+                }}
               >
                 <Heart className={cn("h-4 w-4", challenge.isFavorite && "fill-red-500 text-red-500")} />
               </Button>
@@ -615,38 +716,54 @@ export default function EventsPage() {
               {challenge.description}
             </p>
             <div className="text-xs text-muted-foreground mb-1">
-              <span className="font-medium">{challenge.businessName}</span>
+              <span 
+                className="font-medium cursor-pointer hover:text-primary" 
+                onClick={(e) => {
+                  e.stopPropagation();
+                  window.location.href = `/business/${challenge.businessId}`;
+                }}
+              >
+                {challenge.businessName}
+              </span>
             </div>
-            <div className="text-xs text-muted-foreground mb-2">
+            <div className="text-xs text-muted-foreground mb-1">
+              <span>{challenge.participants}/{challenge.maxParticipants} participants</span>
+            </div>
+            <div className="text-xs font-medium text-green-600 mb-2">
               Prize: {challenge.prize}
             </div>
           </div>
           
           {/* Action Buttons */}
-          <div className="flex items-center justify-between mt-2">
-            <span className="text-xs text-muted-foreground">
-              {challenge.participants} participants
-            </span>
-            <div className="flex gap-1">
-              <Button 
-                size="sm" 
-                variant="outline" 
-                className="h-7 px-2 text-xs"
-                onClick={() => handleInviteFriends(challenge)}
-              >
-                <UserPlus className="h-3 w-3 mr-1" />
-                Invite
-              </Button>
-              <Button 
-                size="sm" 
-                className="h-7 px-2 text-xs"
-                onClick={() => handleParticipate(challenge.id)}
-                disabled={challenge.status !== 'ACTIVE'}
-              >
-                <Play className="h-3 w-3 mr-1" />
-                Join
-              </Button>
-            </div>
+          <div className="flex items-center gap-2 mt-2">
+            <Button 
+              size="sm" 
+              variant={challenge.isParticipating ? "secondary" : "default"}
+              className="h-7 px-2 text-xs flex-1"
+              onClick={(e) => {
+                e.stopPropagation();
+                if (!challenge.isParticipating) {
+                  joinChallengeMutation.mutate(challenge.id);
+                }
+              }}
+              disabled={joinChallengeMutation.isPending || challenge.status !== 'ACTIVE'}
+            >
+              <Target className="h-3 w-3 mr-1" />
+              {challenge.isParticipating ? 'Participating' : 'Join'}
+            </Button>
+            <Button 
+              size="sm" 
+              variant="outline"
+              className="h-7 px-2 text-xs"
+              onClick={(e) => {
+                e.stopPropagation();
+                setSelectedEventTitle(challenge.title);
+                setShowInviteDialog(true);
+              }}
+            >
+              <UserPlus className="h-3 w-3 mr-1" />
+              Invite
+            </Button>
           </div>
         </div>
       </div>
