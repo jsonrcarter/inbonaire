@@ -522,14 +522,14 @@ export default function EventsPage() {
     ) : null;
 
     return (
-      <Card key={event.id} className="overflow-hidden hover:shadow-lg transition-all duration-300 h-full">
-        <div className="relative flex min-h-[140px]">
+      <Card key={event.id} className="overflow-hidden hover:shadow-lg transition-all duration-300">
+        <div className="relative flex">
           {/* Left Side - Image (40% width) */}
           <div className="relative w-2/5 overflow-hidden">
             <img 
               src={event.imageUrl} 
               alt={event.title} 
-              className="w-full h-full object-cover"
+              className="w-full object-cover aspect-square"
             />
             {/* Right fade overlay on image */}
             <div className="absolute inset-y-0 right-0 w-4 bg-gradient-to-l from-background to-transparent"></div>
@@ -542,7 +542,7 @@ export default function EventsPage() {
           </div>
 
           {/* Right Side - Content (60% width) */}
-          <div className="w-3/5 p-3 flex flex-col justify-between">
+          <div className="w-3/5 p-3 flex flex-col justify-between min-h-0">
             <div className="space-y-2 flex-1">
               <h3 className="font-bold text-sm leading-tight">{event.title}</h3>
               <p className="text-xs text-muted-foreground">{event.description}</p>
@@ -615,9 +615,9 @@ export default function EventsPage() {
   };
 
   const ChallengeCard = ({ challenge }: { challenge: any }) => (
-    <Card key={challenge.id} className="overflow-hidden hover:shadow-lg transition-all duration-300 cursor-pointer h-full">
+    <Card key={challenge.id} className="overflow-hidden hover:shadow-lg transition-all duration-300 cursor-pointer">
       <div 
-        className="relative flex min-h-[160px]"
+        className="relative flex"
         onClick={() => {
           setSelectedChallenge(challenge);
           setShowChallengeDetails(true);
@@ -628,7 +628,7 @@ export default function EventsPage() {
           <img 
             src={challenge.imageUrl} 
             alt={challenge.title}
-            className="w-full h-full object-cover"
+            className="w-full object-cover aspect-square"
           />
           {/* Right fade overlay on image */}
           <div className="absolute inset-y-0 right-0 w-4 bg-gradient-to-l from-background to-transparent"></div>
