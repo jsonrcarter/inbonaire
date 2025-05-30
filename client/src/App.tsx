@@ -92,10 +92,10 @@ const Router: React.FC = () => {
 
       {/* Payment and Checkout routes */}
       <Route path="/payment-demo" component={() => <LazyRoute Component={PaymentDemoPage} />} />
-      <ProtectedRoute path="/checkout" component={CheckoutPage} />
-      <ProtectedRoute path="/payment-success" component={PaymentSuccessPage} />
-      <ProtectedRoute path="/business-subscription" component={BusinessSubscriptionPage} />
-      <ProtectedRoute path="/subscription-success" component={SubscriptionSuccessPage} />
+      <ProtectedRoute path="/checkout" component={() => <LazyRoute Component={CheckoutPage} />} />
+      <ProtectedRoute path="/payment-success" component={() => <LazyRoute Component={PaymentSuccessPage} />} />
+      <ProtectedRoute path="/business-subscription" component={() => <LazyRoute Component={BusinessSubscriptionPage} />} />
+      <ProtectedRoute path="/subscription-success" component={() => <LazyRoute Component={SubscriptionSuccessPage} />} />
 
       {/* Legacy Business Routes */}
       <BusinessRoute path="/business-dashboard" component={BusinessDashboardPage} />

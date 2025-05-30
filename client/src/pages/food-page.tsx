@@ -2,15 +2,12 @@ import { useQuery } from "@tanstack/react-query";
 import { AppHeader } from "@/components/app-header";
 import { BusinessCard } from "@/components/business-card";
 import { CategoryFilters } from "@/components/category-filters";
-import { DietaryFilters } from "@/components/dietary-filters";
 import { DealCard } from "@/components/deal-card";
 import { SwipeContainer } from "@/components/swipe-container";
-import { useState, useCallback, useMemo, useEffect } from "react";
+import { useState, useCallback } from "react";
 import useEmblaCarousel from 'embla-carousel-react';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
-import { Navigation } from "lucide-react";
 import { Button } from "@/components/ui/button";
-
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { X } from "lucide-react";
@@ -19,111 +16,24 @@ import { useAuth } from '@/hooks/use-auth';
 import { useLocation } from "wouter";
 import { useUserTour } from '@/hooks/use-user-tour';
 import UserTour from '@/components/user-tour';
-
 import { OrderDialog } from "@/components/order-dialog";
 import { WalletIntegration } from "@/components/wallet-integration";
 
 export default function FoodPage() {
   const { user } = useAuth();
   const [, navigate] = useLocation();
-  const { isTourActive, currentTab, shouldShowTourForTab, completeTour, skipTour } = useUserTour();
+  const { shouldShowTourForTab, completeTour, skipTour, currentTab } = useUserTour();
   const [selectedCategory, setSelectedCategory] = useState("ALL");
   const [searchQuery, setSearchQuery] = useState("");
   const [veganFilterActive, setVeganFilterActive] = useState(false);
   const [glutenFreeFilterActive, setGlutenFreeFilterActive] = useState(false);
   const [healthyChoiceFilterActive, setHealthyChoiceFilterActive] = useState(false);
-  const [selectedBusinessId, setSelectedBusinessId] = useState<number | null>(null);
   const [emblaRef, emblaApi] = useEmblaCarousel({ loop: true });
-  const [showAllDeals, setShowAllDeals] = useState(false);
   const [showSponsoredPopup, setShowSponsoredPopup] = useState(false);
   const [showMenuPopup, setShowMenuPopup] = useState(false);
   const [selectedRestaurant, setSelectedRestaurant] = useState<any>(null);
-
-  // Handle view menu functionality
-  const handleViewMenu = (restaurant: any) => {
-    setSelectedRestaurant(restaurant);
-    setShowMenuPopup(true);
-  };
   const [showOrderDialog, setShowOrderDialog] = useState(false);
   const [showWalletDialog, setShowWalletDialog] = useState(false);
-  const [orderBusinessId, setOrderBusinessId] = useState<number>(0);
-  const [orderBusinessName, setOrderBusinessName] = useState<string>('');
-  const [orderBusinessImage, setOrderBusinessImage] = useState<string>('');
-
-  // Auto-scroll for sponsored slideshow
-  useEffect(() => {
-    if (emblaApi) {
-      const intervalId = setInterval(() => {
-        emblaApi.scrollNext();
-      }, 5000);
-
-      return () => clearInterval(intervalId);
-    }
-  }, [emblaApi]);
-
-  // Order handling functions
-  const handleOrderNow = (restaurant: any) => {
-    setOrderBusinessId(restaurant.id);
-    setOrderBusinessName(restaurant.name);
-    setOrderBusinessImage(restaurant.imageUrl);
-    setShowOrderDialog(true);
-  };
-
-  const handleWalletOpen = () => {
-    setShowWalletDialog(true);
-  };
-
-  const scrollPrev = useCallback(() => {
-    if (emblaApi) emblaApi.scrollPrev();
-  }, [emblaApi]);
-
-  const scrollNext = useCallback(() => {
-    if (emblaApi) emblaApi.scrollNext();
-  }, [emblaApi]);
-
-  // Food-specific sponsored posts for the popup
-  const foodSponsoredPosts = [
-    {
-      id: 1,
-      title: "Farm-to-Table Experience",
-      description: "Fresh local ingredients prepared by award-winning chefs",
-      imageUrl: "https://images.unsplash.com/photo-1414235077428-338989a2e8c0?w=400&h=300&fit=crop",
-      businessName: "Ocean View Restaurant",
-      category: "Fine Dining"
-    },
-    {
-      id: 2,
-      title: "Seafood Special Weekend",
-      description: "Catch of the day with traditional Caribbean flavors",
-      imageUrl: "https://images.unsplash.com/photo-1565299624946-b28f40a0ca4b?w=400&h=300&fit=crop",
-      businessName: "Waterfront Grill",
-      category: "Seafood"
-    },
-    {
-      id: 3,
-      title: "Coffee Tasting Experience",
-      description: "Premium local coffee beans from island roasters",
-      imageUrl: "https://images.unsplash.com/photo-1501339847302-ac426a4a7cbb?w=400&h=300&fit=crop",
-      businessName: "Bean There Coffee Co.",
-      category: "Coffee Shop"
-    },
-    {
-      id: 4,
-      title: "Authentic Caribbean Cuisine",
-      description: "Traditional recipes passed down through generations",
-      imageUrl: "https://images.unsplash.com/photo-1512909006721-3d6018887943?w=400&h=300&fit=crop",
-      businessName: "Island Spice Kitchen",
-      category: "Caribbean"
-    },
-    {
-      id: 5,
-      title: "Fresh Bakery Daily",
-      description: "Artisanal breads and pastries baked fresh every morning",
-      imageUrl: "https://images.unsplash.com/photo-1509440159596-0249088772ff?w=400&h=300&fit=crop",
-      businessName: "Sunrise Bakery",
-      category: "Bakery"
-    }
-  ];
 
   // Fetch restaurants
   const { data: restaurants = [], isLoading: restaurantsLoading } = useQuery({
@@ -134,7 +44,7 @@ export default function FoodPage() {
       return res.json();
     }
   });
-
+  
   // Fetch deals
   const { data: deals = [], isLoading: dealsLoading } = useQuery({
     queryKey: ["/api/deals"],
@@ -145,88 +55,122 @@ export default function FoodPage() {
     }
   });
 
+  // Handle view menu functionality - shows menu in popup
+  const handleViewMenu = (restaurant: any) => {
+    setSelectedRestaurant(restaurant);
+    setShowMenuPopup(true);
+  };
+
+  // Handle order now
+  const handleOrderNow = (restaurant: any) => {
+    setSelectedRestaurant(restaurant);
+    setShowOrderDialog(true);
+  };
+
   // Toggle dietary filters
-  const toggleVeganFilter = () => {
-    setVeganFilterActive(!veganFilterActive);
-  };
-
-  const toggleGlutenFreeFilter = () => {
-    setGlutenFreeFilterActive(!glutenFreeFilterActive);
-  };
-
-  const toggleHealthyChoiceFilter = () => {
-    setHealthyChoiceFilterActive(!healthyChoiceFilterActive);
-  };
-
-  // Handle marker click
-  const handleMarkerClick = useCallback((businessId: number) => {
-    setSelectedBusinessId(businessId);
-  }, []);
+  const toggleVeganFilter = () => setVeganFilterActive(!veganFilterActive);
+  const toggleGlutenFreeFilter = () => setGlutenFreeFilterActive(!glutenFreeFilterActive);
+  const toggleHealthyChoiceFilter = () => setHealthyChoiceFilterActive(!healthyChoiceFilterActive);
 
   // Restaurant categories
   const RESTAURANT_CATEGORIES = [
     { id: "FINE_DINING", label: "Fine Dining" },
-    { id: "CASUAL", label: "Casual" },
+    { id: "CASUAL_DINING", label: "Casual Dining" },
     { id: "FAST_FOOD", label: "Fast Food" },
+    { id: "COFFEE_SHOP", label: "Coffee & Bakery" },
+    { id: "BAR_GRILL", label: "Bar & Grill" },
     { id: "SEAFOOD", label: "Seafood" },
-    { id: "INTERNATIONAL", label: "International" },
-    { id: "LOCAL", label: "Local Cuisine" },
-    { id: "CAFE", label: "Cafe" },
-    { id: "BAR", label: "Bar & Grill" }
+    { id: "ITALIAN", label: "Italian" },
+    { id: "ASIAN", label: "Asian" },
+    { id: "MEXICAN", label: "Mexican" },
+    { id: "VEGETARIAN", label: "Vegetarian" }
   ];
 
-  // Format category helper
-  const formatCategory = (cat: string) => {
-    const category = RESTAURANT_CATEGORIES.find(c => c.id === cat);
-    return category ? category.label : cat;
-  };
+  // Sample menu items for popup
+  const sampleMenuItems = [
+    {
+      id: 1,
+      name: "Grilled Fish Special",
+      description: "Fresh local fish grilled to perfection with island spices",
+      price: 28.00,
+      category: "Main Course",
+      isVegan: false,
+      isGlutenFree: true,
+      isHealthy: true
+    },
+    {
+      id: 2,
+      name: "Caribbean Lobster",
+      description: "Lobster tail with garlic butter and coconut rice",
+      price: 45.00,
+      category: "Seafood",
+      isVegan: false,
+      isGlutenFree: false,
+      isHealthy: false
+    },
+    {
+      id: 3,
+      name: "Vegan Paradise Bowl",
+      description: "Fresh vegetables, quinoa, and tropical fruits",
+      price: 22.00,
+      category: "Vegan",
+      isVegan: true,
+      isGlutenFree: true,
+      isHealthy: true
+    }
+  ];
 
-  // Filter restaurants based on search query, selected category, and dietary filters
+  // Filter restaurants based on category, search query, and dietary preferences
   const filteredRestaurants = restaurants.filter((restaurant: any) => {
-    // Filter by search query
-    if (searchQuery && !restaurant.name.toLowerCase().includes(searchQuery.toLowerCase())) {
+    // Category filter
+    if (selectedCategory !== "ALL" && 
+        (!restaurant.categories || !restaurant.categories.includes(selectedCategory))) {
       return false;
     }
 
-    // Filter by category - check if restaurant has categories array
-    if (selectedCategory !== "ALL" && restaurant.categories && Array.isArray(restaurant.categories)) {
-      if (!restaurant.categories.includes(selectedCategory)) {
-        return false;
-      }
+    // Search filter
+    if (searchQuery && 
+        !restaurant.name.toLowerCase().includes(searchQuery.toLowerCase()) &&
+        !restaurant.description?.toLowerCase().includes(searchQuery.toLowerCase())) {
+      return false;
     }
 
     // Vegan filter
     if (veganFilterActive) {
-      const isVeganCertified = restaurant.isVeganCertified === true;
-      const hasVeganOptions = restaurant.hasVeganOptions === true;
+      const isVeganCertified = restaurant.isVeganCertified;
+      const hasVeganOptions = restaurant.hasVeganOptions;
       const containsVeganKeywords = 
         (restaurant.name && restaurant.name.toLowerCase().includes("vegan")) || 
         (restaurant.description && restaurant.description.toLowerCase().includes("vegan")) ||
-        (restaurant.tags && Array.isArray(restaurant.tags) && restaurant.tags.includes("vegan"));
+        (restaurant.description && restaurant.description.toLowerCase().includes("plant")) ||
+        (restaurant.tags && Array.isArray(restaurant.tags) && 
+         (restaurant.tags.includes("vegan") || restaurant.tags.includes("plant-based") || restaurant.tags.includes("vegetarian")));
 
       if (!(isVeganCertified || hasVeganOptions || containsVeganKeywords)) {
         return false;
       }
     }
 
-    // Gluten-Free filter
+    // Gluten-free filter
     if (glutenFreeFilterActive) {
-      const isGlutenFreeCertified = restaurant.isGlutenFreeCertified === true;
-      const hasGlutenFreeOptions = restaurant.hasGlutenFreeOptions === true;
+      const isGlutenFreeCertified = restaurant.isGlutenFreeCertified;
+      const hasGlutenFreeOptions = restaurant.hasGlutenFreeOptions;
       const containsGlutenFreeKeywords = 
         (restaurant.name && restaurant.name.toLowerCase().includes("gluten")) || 
         (restaurant.description && restaurant.description.toLowerCase().includes("gluten")) ||
-        (restaurant.tags && Array.isArray(restaurant.tags) && restaurant.tags.includes("gluten-free"));
+        (restaurant.description && restaurant.description.toLowerCase().includes("celiac")) ||
+        (restaurant.tags && Array.isArray(restaurant.tags) && 
+         (restaurant.tags.includes("gluten-free") || restaurant.tags.includes("celiac-friendly")));
 
       if (!(isGlutenFreeCertified || hasGlutenFreeOptions || containsGlutenFreeKeywords)) {
         return false;
       }
     }
 
-    // Healthy Choice filter
+    // Healthy choice filter
     if (healthyChoiceFilterActive) {
-      const isHealthyCertified = restaurant.isHealthyCertified === true;
-      const hasHealthyOptions = restaurant.hasHealthyOptions === true;
+      const isHealthyCertified = restaurant.isHealthyCertified;
+      const hasHealthyOptions = restaurant.hasHealthyOptions;
       const containsHealthyKeywords = 
         (restaurant.name && restaurant.name.toLowerCase().includes("healthy")) || 
         (restaurant.description && restaurant.description.toLowerCase().includes("healthy")) ||
@@ -242,56 +186,31 @@ export default function FoodPage() {
     return true;
   });
 
-  // Convert restaurants to map locations
-  const mapLocations: Location[] = useMemo(() => {
-    return restaurants.map((restaurant: any) => ({
-      id: restaurant.id,
-      name: restaurant.name,
-      position: {
-        lat: restaurant.latitude || 12.1784 + (Math.random() * 0.04 - 0.02), // Generate random positions if not available
-        lng: restaurant.longitude || -68.2385 + (Math.random() * 0.04 - 0.02)
-      },
-      imageUrl: restaurant.imageUrl,
-      categories: restaurant.categories?.map((cat: string) => formatCategory(cat)) || []
-    }));
-  }, [restaurants]);
-
-  // Convert filtered restaurants to map locations
-  const filteredMapLocations: Location[] = useMemo(() => {
-    return filteredRestaurants.map((restaurant: any) => ({
-      id: restaurant.id,
-      name: restaurant.name,
-      position: {
-        lat: restaurant.latitude || 12.1784 + (Math.random() * 0.04 - 0.02),
-        lng: restaurant.longitude || -68.2385 + (Math.random() * 0.04 - 0.02)
-      },
-      imageUrl: restaurant.imageUrl,
-      categories: restaurant.categories?.map((cat: string) => formatCategory(cat)) || []
-    }));
-  }, [filteredRestaurants]);
+  // Promotional content
+  const promotionalContent = [
+    {
+      id: 1,
+      title: "Weekend Seafood Special",
+      description: "Fresh lobster and fish specials all weekend long",
+      imageUrl: "/api/placeholder/400/200",
+      businessName: "Ocean View Restaurant"
+    },
+    {
+      id: 2,
+      title: "Happy Hour Daily",
+      description: "50% off cocktails and appetizers 4-6 PM",
+      imageUrl: "/api/placeholder/400/200",
+      businessName: "Sunset Bar & Grill"
+    }
+  ];
 
   return (
     <SwipeContainer>
-        <div className="pb-20">
-          <AppHeader onSearch={setSearchQuery} />
-
-          {/* Debug Status Indicator */}
-          <div className="bg-blue-50 border border-blue-200 rounded-lg p-3 mb-4">
-            <div className="flex items-center gap-2 text-sm">
-              <div className={`w-2 h-2 rounded-full ${restaurantsLoading ? 'bg-yellow-500' : 'bg-green-500'}`}></div>
-              <span className="font-medium">
-                Food Tab Status: {restaurantsLoading ? 'Loading...' : `${restaurants.length} restaurants loaded`}
-              </span>
-              {filteredRestaurants.length !== restaurants.length && (
-                <span className="text-blue-600">
-                  • {filteredRestaurants.length} shown after filters
-                </span>
-              )}
-            </div>
-          </div>
+      <div className="pb-20">
+        <AppHeader onSearch={setSearchQuery} />
 
         <main className="container mx-auto px-4 pb-24">
-          {/* Food Sponsored Slideshow - One post per slide like shopping tab */}
+          {/* Food Sponsored Slideshow */}
           <div className="relative rounded-lg overflow-hidden mb-6 mt-4">
             <div className="absolute top-2 right-2 z-10">
               <div className="text-xs font-medium px-2 py-1 bg-black/50 text-white rounded-sm">
@@ -299,34 +218,13 @@ export default function FoodPage() {
               </div>
             </div>
 
-            <div className="overflow-hidden" ref={emblaRef}>
-              <div className="flex">
-                {[
-                  {
-                    id: 1,
-                    title: "Farm-to-Table Experience",
-                    description: "Fresh local ingredients prepared by award-winning chefs",
-                    imageUrl: "https://images.unsplash.com/photo-1414235077428-338989a2e8c0?w=350&h=150&fit=crop",
-                    businessName: "Ocean View Restaurant"
-                  },
-                  {
-                    id: 2,
-                    title: "Seafood Special Weekend",
-                    description: "Catch of the day with traditional Caribbean flavors",
-                    imageUrl: "https://images.unsplash.com/photo-1565299624946-b28f40a0ca4b?w=350&h=150&fit=crop",
-                    businessName: "Waterfront Grill"
-                  },
-                  {
-                    id: 3,
-                    title: "Coffee Tasting Experience",
-                    description: "Premium local coffee beans from island roasters",
-                    imageUrl: "https://images.unsplash.com/photo-1501339847302-ac426a4a7cbb?w=350&h=150&fit=crop",
-                    businessName: "Bean There Coffee Co."
-                  }
-                ].map((promo) => (
+            <div className="embla" ref={emblaRef}>
+              <div className="embla__container flex">
+                {promotionalContent.map((promo, index) => (
                   <div
-                    key={promo.id}
-                    className="relative flex-[0_0_100%] min-w-0 h-[180px] sm:h-[220px]"
+                    key={index}
+                    className="embla__slide flex-none w-full relative h-40 cursor-pointer"
+                    onClick={() => setShowSponsoredPopup(true)}
                   >
                     <div 
                       className="absolute inset-0 bg-cover bg-center"
@@ -358,25 +256,23 @@ export default function FoodPage() {
 
             <Button 
               size="icon" 
-              variant="ghost" 
-              className="absolute left-2 top-1/2 -translate-y-1/2 bg-black/30 hover:bg-black/50 text-white h-8 w-8 p-1.5"
-              onClick={scrollPrev}
+              variant="outline" 
+              className="absolute left-2 top-1/2 transform -translate-y-1/2 z-10 w-8 h-8 bg-white/80 hover:bg-white"
+              onClick={() => emblaApi?.scrollPrev()}
             >
-              <ArrowLeft />
+              <ArrowLeft className="h-4 w-4" />
             </Button>
-
             <Button 
               size="icon" 
-              variant="ghost" 
-              className="absolute right-2 top-1/2 -translate-y-1/2 bg-black/30 hover:bg-black/50 text-white h-8 w-8 p-1.5"
-              onClick={scrollNext}
+              variant="outline" 
+              className="absolute right-2 top-1/2 transform -translate-y-1/2 z-10 w-8 h-8 bg-white/80 hover:bg-white"
+              onClick={() => emblaApi?.scrollNext()}
             >
-              <ArrowRight />
+              <ArrowRight className="h-4 w-4" />
             </Button>
           </div>
 
-          {/* Breadcrumbs */}
-          <div className="my-2">
+          <div className="mb-2">
             <CustomBreadcrumbs 
               items={[
                 { label: 'Food' }
@@ -384,75 +280,93 @@ export default function FoodPage() {
             />
           </div>
 
-          {/* Deals Section */}
-          <section className="mb-4" data-deals-section>
+          {/* Deals Section - Updated button text */}
+          <section className="mb-4">
             <div className="flex justify-between items-center mb-3">
               <h2 className="text-lg font-bold">Deals of the Week</h2>
               <button 
                 className="text-sm text-primary font-medium hover:text-primary/80 transition-colors cursor-pointer"
-                onClick={() => {
-                  setShowSponsoredPopup(true);
-                }}
+                onClick={() => setShowSponsoredPopup(true)}
               >
-                View All
+                View Deals
               </button>
             </div>
 
-            <div className={`transition-all duration-300 ${showAllDeals ? 'pb-4' : 'overflow-x-auto pb-2 -mx-4 px-4'}`}>
-              <div className={showAllDeals ? 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4' : 'flex space-x-3'} style={!showAllDeals ? { minWidth: "max-content" } : {}}>
+            <div className="overflow-x-auto pb-2 -mx-4 px-4">
+              <div className="flex space-x-3" style={{ minWidth: "max-content" }}>
                 {dealsLoading ? (
                   <div className="w-full py-8 text-center text-muted-foreground">
                     Loading deals...
                   </div>
                 ) : deals.length > 0 ? (
-                  (showAllDeals ? deals : deals.slice(0, 3)).map((deal: any) => (
-                    <div
+                  deals.slice(0, 3).map((deal: any) => (
+                    <DealCard
                       key={deal.id}
-                      className="transform transition-all duration-300 hover:scale-105"
-                    >
-                      <DealCard deal={deal} />
-                    </div>
+                      deal={deal}
+                    />
                   ))
                 ) : (
                   <div className="w-full py-8 text-center text-muted-foreground">
-                    No deals available at this time
+                    No deals available at the moment
                   </div>
                 )}
               </div>
             </div>
           </section>
 
-          {/* Restaurant Filters */}
-          <section className="my-4">
-            <div className="mb-2">
+          {/* Dietary Filters - Color coded as requested */}
+          <div className="mb-4 flex gap-2 overflow-x-auto pb-2">
+            <Button
+              variant={veganFilterActive ? "default" : "outline"}
+              size="sm"
+              onClick={toggleVeganFilter}
+              className="whitespace-nowrap bg-green-500 hover:bg-green-600 text-white"
+            >
+              Vegan
+            </Button>
+            <Button
+              variant={glutenFreeFilterActive ? "default" : "outline"}
+              size="sm"
+              onClick={toggleGlutenFreeFilter}
+              className="whitespace-nowrap bg-yellow-500 hover:bg-yellow-600 text-white"
+            >
+              Gluten-Free
+            </Button>
+            <Button
+              variant={healthyChoiceFilterActive ? "default" : "outline"}
+              size="sm"
+              onClick={toggleHealthyChoiceFilter}
+              className="whitespace-nowrap bg-purple-500 hover:bg-purple-600 text-white"
+            >
+              Healthy Choice
+            </Button>
+          </div>
+
+          {/* Category Filters */}
+          <CategoryFilters 
+            categories={[
+              { id: "ALL", label: "All" },
+              ...RESTAURANT_CATEGORIES
+            ]}
+            selectedCategory={selectedCategory}
+            onSelectCategory={setSelectedCategory}
+          />
+
+          {/* Restaurants Section */}
+          <section className="mb-6">
+            <div className="flex justify-between items-center mb-3">
               <h2 className="text-lg font-bold">Restaurants</h2>
             </div>
 
-            {/* Dietary Filters - positioned under Restaurants text */}
-            <DietaryFilters
-              veganActive={veganFilterActive}
-              glutenFreeActive={glutenFreeFilterActive}
-              healthyChoiceActive={healthyChoiceFilterActive}
-              onToggleVegan={toggleVeganFilter}
-              onToggleGlutenFree={toggleGlutenFreeFilter}
-              onToggleHealthyChoice={toggleHealthyChoiceFilter}
-            />
-
-            <CategoryFilters 
-              categories={[
-                { id: "ALL", label: "All" },
-                ...RESTAURANT_CATEGORIES
-              ]}
-              selectedCategory={selectedCategory}
-              onSelectCategory={setSelectedCategory}
-            />
-          </section>
-
-          {/* Restaurant Grid */}
-          <section className="mb-6">
             {restaurantsLoading ? (
-              <div className="py-8 text-center text-muted-foreground">
-                Loading restaurants...
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+                {[...Array(8)].map((_, index) => (
+                  <div key={index} className="animate-pulse">
+                    <div className="bg-gray-300 dark:bg-gray-700 rounded-lg h-48 mb-2"></div>
+                    <div className="bg-gray-300 dark:bg-gray-700 rounded h-4 mb-1"></div>
+                    <div className="bg-gray-300 dark:bg-gray-700 rounded h-3 w-3/4"></div>
+                  </div>
+                ))}
               </div>
             ) : filteredRestaurants.length > 0 ? (
               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
@@ -470,137 +384,72 @@ export default function FoodPage() {
               </div>
             ) : (
               <div className="py-8 text-center">
-                <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-6 max-w-sm mx-auto">
-                  <h3 className="font-medium text-yellow-800 mb-2">No restaurants found</h3>
-                  <p className="text-sm text-yellow-700 mb-3">
-                    Try adjusting your filters or search terms
-                  </p>
-                  <button 
-                    onClick={() => {
-                      setSelectedCategory("ALL");
-                      setSearchQuery("");
-                      setVeganFilterActive(false);
-                      setGlutenFreeFilterActive(false);
-                      setHealthyChoiceFilterActive(false);
-                    }}
-                    className="bg-yellow-100 hover:bg-yellow-200 text-yellow-800 px-3 py-1 rounded text-sm"
-                  >
-                    Clear All Filters
-                  </button>
-                </div>
+                <p className="text-muted-foreground mb-4">No restaurants found matching your criteria</p>
+                <Button 
+                  variant="outline" 
+                  onClick={() => {
+                    setSelectedCategory("ALL");
+                    setSearchQuery("");
+                    setVeganFilterActive(false);
+                    setGlutenFreeFilterActive(false);
+                    setHealthyChoiceFilterActive(false);
+                  }}
+                >
+                  Clear Filters
+                </Button>
               </div>
             )}
           </section>
-
-
         </main>
-        </div>
 
-      {/* User Tour */}
-      <UserTour
-        isActive={shouldShowTourForTab('food')}
-        currentTab={currentTab}
-        onComplete={completeTour}
-        onSkip={skipTour}
-      />
-
-      {/* Sponsored Posts Popup */}
-      <Dialog open={showSponsoredPopup} onOpenChange={setShowSponsoredPopup}>
-        <DialogContent className="max-w-4xl max-h-[80vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle className="flex items-center justify-between">
-              All Sponsored Food Posts
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => setShowSponsoredPopup(false)}
-              >
-                <X className="h-4 w-4" />
-              </Button>
-            </DialogTitle>
-          </DialogHeader>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
-            {foodSponsoredPosts.map((post) => (
-              <div key={post.id} className="relative overflow-hidden rounded-lg border">
-                <img 
-                  src={post.imageUrl} 
-                  alt={post.title}
-                  className="w-full h-48 object-cover"
-                />
-                <div className="p-4">
-                  <div className="flex items-start justify-between mb-2">
-                    <h3 className="font-bold text-lg">{post.title}</h3>
-                    <Badge variant="secondary" className="text-xs">
-                      {post.category}
-                    </Badge>
+        {/* Menu Popup Dialog - Shows menu when View Menu is clicked */}
+        <Dialog open={showMenuPopup} onOpenChange={setShowMenuPopup}>
+          <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
+            <DialogHeader>
+              <DialogTitle className="flex items-center justify-between">
+                {selectedRestaurant?.name} Menu
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setShowMenuPopup(false)}
+                >
+                  <X className="h-4 w-4" />
+                </Button>
+              </DialogTitle>
+            </DialogHeader>
+            
+            <div className="space-y-4">
+              {sampleMenuItems.map((item) => (
+                <div key={item.id} className="border rounded-lg p-4">
+                  <div className="flex justify-between items-start mb-2">
+                    <h3 className="font-semibold">{item.name}</h3>
+                    <span className="font-bold text-lg">${item.price.toFixed(2)}</span>
                   </div>
-                  <p className="text-sm text-muted-foreground mb-3">{post.description}</p>
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm font-medium text-primary">{post.businessName}</span>
-                    <Button size="sm" variant="default">
-                      Visit Page
-                    </Button>
+                  <p className="text-sm text-muted-foreground mb-2">{item.description}</p>
+                  
+                  <div className="flex gap-2 mb-2">
+                    {item.isVegan && (
+                      <Badge variant="outline" className="bg-green-100 text-green-800">
+                        Vegan
+                      </Badge>
+                    )}
+                    {item.isGlutenFree && (
+                      <Badge variant="outline" className="bg-yellow-100 text-yellow-800">
+                        GF
+                      </Badge>
+                    )}
+                    {item.isHealthy && (
+                      <Badge variant="outline" className="bg-purple-100 text-purple-800">
+                        Healthy
+                      </Badge>
+                    )}
                   </div>
+                  
+                  <Badge variant="secondary" className="text-xs">
+                    {item.category}
+                  </Badge>
                 </div>
-              </div>
-            ))}
-          </div>
-        </DialogContent>
-      </Dialog>
-
-      {/* Menu Popup */}
-      <Dialog open={showMenuPopup} onOpenChange={setShowMenuPopup}>
-        <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto bg-background text-foreground border border-border">
-          <DialogHeader>
-            <DialogTitle className="flex items-center justify-between text-foreground">
-              {selectedRestaurant?.name} - Menu
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => setShowMenuPopup(false)}
-                className="hover:bg-accent"
-              >
-                <X className="h-4 w-4" />
-              </Button>
-            </DialogTitle>
-          </DialogHeader>
-          {selectedRestaurant && (
-            <div className="mt-4">
-              {/* Restaurant Info */}
-              <div className="flex items-center gap-3 mb-4 p-3 bg-accent/50 rounded-lg">
-                <img 
-                  src={selectedRestaurant.imageUrl || '/api/placeholder/60/60'} 
-                  alt={selectedRestaurant.name}
-                  className="w-12 h-12 rounded-full object-cover"
-                />
-                <div>
-                  <h3 className="font-semibold text-foreground">{selectedRestaurant.name}</h3>
-                  <p className="text-sm text-muted-foreground">{selectedRestaurant.description}</p>
-                </div>
-              </div>
-
-              <div className="space-y-4">
-                {/* Sample menu items */}
-                {[
-                  { name: "Grilled Caribbean Fish", price: "$24.99", description: "Fresh catch of the day with island spices", category: "Main Courses" },
-                  { name: "Jerk Chicken", price: "$18.99", description: "Traditional spicy jerk seasoning with rice and beans", category: "Main Courses" },
-                  { name: "Coconut Shrimp", price: "$22.99", description: "Crispy coconut-crusted shrimp with mango sauce", category: "Seafood" },
-                  { name: "Plantain Burger", price: "$16.99", description: "Vegetarian burger with fried plantains", category: "Vegetarian" },
-                  { name: "Conch Fritters", price: "$12.99", description: "Local specialty with spicy dipping sauce", category: "Appetizers" },
-                  { name: "Tropical Fruit Salad", price: "$8.99", description: "Fresh seasonal fruits with lime dressing", category: "Desserts" }
-                ].map((item, index) => (
-                  <div key={index} className="flex justify-between items-start border-b border-border pb-3 last:border-b-0">
-                    <div className="flex-1">
-                      <div className="flex items-center gap-2 mb-1">
-                        <h4 className="font-semibold text-foreground">{item.name}</h4>
-                        <Badge variant="secondary" className="text-xs">{item.category}</Badge>
-                      </div>
-                      <p className="text-sm text-muted-foreground">{item.description}</p>
-                    </div>
-                    <span className="font-bold text-primary ml-4">{item.price}</span>
-                  </div>
-                ))}
-              </div>
+              ))}
               
               <div className="mt-6 pt-4 border-t border-border">
                 <div className="flex gap-2">
@@ -608,7 +457,7 @@ export default function FoodPage() {
                     className="flex-1" 
                     onClick={() => {
                       setShowMenuPopup(false);
-                      navigate(`/business/${selectedRestaurant.id}`);
+                      navigate(`/business/${selectedRestaurant?.id}`);
                     }}
                   >
                     Visit Page
@@ -625,25 +474,52 @@ export default function FoodPage() {
                 </div>
               </div>
             </div>
-          )}
-        </DialogContent>
-      </Dialog>
+          </DialogContent>
+        </Dialog>
 
-      {/* Comprehensive Payment System Dialogs */}
-      <OrderDialog
-        open={showOrderDialog}
-        onClose={() => setShowOrderDialog(false)}
-        businessId={orderBusinessId}
-        businessName={orderBusinessName}
-        businessImageUrl={orderBusinessImage}
-      />
+        {/* Sponsored Content Popup */}
+        <Dialog open={showSponsoredPopup} onOpenChange={setShowSponsoredPopup}>
+          <DialogContent className="max-w-2xl">
+            <DialogHeader>
+              <DialogTitle>Special Offers & Deals</DialogTitle>
+            </DialogHeader>
+            <div className="space-y-4">
+              {deals.map((deal: any) => (
+                <div key={deal.id} className="border rounded-lg p-4">
+                  <h3 className="font-semibold mb-2">{deal.title}</h3>
+                  <p className="text-sm text-muted-foreground mb-2">{deal.description}</p>
+                  <div className="flex justify-between items-center">
+                    <Badge variant="secondary">{deal.businessName}</Badge>
+                    <Button size="sm">View Details</Button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </DialogContent>
+        </Dialog>
 
-      <WalletIntegration
-        open={showWalletDialog}
-        onClose={() => setShowWalletDialog(false)}
-        onBalanceUpdate={(newBalance) => {
-          console.log('Wallet balance updated:', newBalance);
-        }}
+        {/* Order Dialog */}
+        <OrderDialog
+          open={showOrderDialog}
+          onClose={() => setShowOrderDialog(false)}
+        />
+
+        {/* Wallet Integration */}
+        <WalletIntegration
+          open={showWalletDialog}
+          onClose={() => setShowWalletDialog(false)}
+          onBalanceUpdate={(newBalance) => {
+            console.log('Wallet balance updated:', newBalance);
+          }}
+        />
+      </div>
+
+      {/* User Tour */}
+      <UserTour
+        isActive={shouldShowTourForTab('food')}
+        currentTab={currentTab}
+        onComplete={completeTour}
+        onSkip={skipTour}
       />
     </SwipeContainer>
   );
