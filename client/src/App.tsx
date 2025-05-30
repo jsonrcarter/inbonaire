@@ -120,16 +120,14 @@ export default function App() {
       <ThemeProvider>
         <LanguageProvider>
           <LocationProvider>
-            <GoogleMapsProvider>
-              <AuthProvider>
-                <TourProvider>
-                  <div className="App" suppressHydrationWarning>
-                    <Router />
-                    <Toaster />
-                  </div>
-                </TourProvider>
-              </AuthProvider>
-            </GoogleMapsProvider>
+            <AuthProvider>
+              <TourProvider>
+                <div className="App" suppressHydrationWarning>
+                  <Router />
+                  <Toaster />
+                </div>
+              </TourProvider>
+            </AuthProvider>
           </LocationProvider>
         </LanguageProvider>
       </ThemeProvider>
