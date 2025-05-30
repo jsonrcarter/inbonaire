@@ -486,18 +486,29 @@ export default function EventsPage() {
     setDateFilter('all');
   };
 
-  const EventCard = ({ event, showTickets = true }: { event: any; showTickets?: boolean }) => (
-    <Card key={event.id} className="overflow-hidden hover:shadow-lg transition-all duration-300 h-full">
-      <div className="relative flex h-40">
-        {/* Event Image */}
-        <div className="w-36 h-40 flex-shrink-0 relative overflow-hidden">
-          <img 
-            src={event.imageUrl} 
-            alt={event.title}
-            className="w-full h-full object-cover"
-          />
-          <div className="absolute inset-y-0 right-0 w-6 bg-gradient-to-r from-transparent to-white dark:to-gray-900"></div>
-        </div>
+  const EventCard = ({ event, showTickets = true }: { event: any; showTickets?: boolean }) => {
+    const distance = userLocation ? calculateDistance(
+      userLocation.lat, userLocation.lng,
+      event.lat, event.lng
+    ) : null;
+
+    return (
+      <Card key={event.id} className="overflow-hidden hover:shadow-lg transition-all duration-300 h-full">
+        <div className="relative flex h-40">
+          {/* Event Image */}
+          <div className="w-36 h-40 flex-shrink-0 relative overflow-hidden">
+            <img 
+              src={event.imageUrl} 
+              alt={event.title}
+              className="w-full h-full object-cover"
+            />
+            <div className="absolute inset-y-0 right-0 w-6 bg-gradient-to-r from-transparent to-white dark:to-gray-900"></div>
+            {distance !== null && (
+              <Badge className="absolute top-2 left-2 text-xs bg-blue-500 hover:bg-blue-600">
+                {distance < 1 ? `${Math.round(distance * 1000)}m` : `${distance.toFixed(1)}km`}
+              </Badge>
+            )}
+          </div>
         
         {/* Event Content */}
         <div className="flex-1 p-4 flex flex-col justify-between">
