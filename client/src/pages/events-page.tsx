@@ -526,7 +526,7 @@ export default function EventsPage() {
 
     return (
       <Card key={event.id} className="overflow-hidden hover:shadow-lg transition-all duration-300 h-full">
-        <div className="relative flex h-32">
+        <div className="relative flex h-40"></div>
           {/* Left Side - Image (40% width) */}
           <div className="relative w-2/5 overflow-hidden">
             <img 
@@ -620,12 +620,12 @@ export default function EventsPage() {
   const ChallengeCard = ({ challenge }: { challenge: any }) => (
     <Card key={challenge.id} className="overflow-hidden hover:shadow-lg transition-all duration-300 cursor-pointer h-full">
       <div 
-        className="relative flex h-32"
+        className="relative flex h-40"
         onClick={() => {
           setSelectedChallenge(challenge);
           setShowChallengeDetails(true);
         }}
-      >
+      ></div>
         {/* Left Side - Image (40% width) */}
         <div className="relative w-2/5 overflow-hidden">
           <img 
@@ -749,7 +749,7 @@ export default function EventsPage() {
               {/* Event Sponsored Slideshow */}
               <section className="mb-6">
                 <div className="relative overflow-hidden rounded-lg">
-                  <div className="relative h-36">
+                  <div className="relative h-40">
                     {/* Main slideshow container */}
                     <div 
                       className="flex transition-transform duration-500 ease-in-out h-full"
@@ -760,8 +760,8 @@ export default function EventsPage() {
                           <img 
                             src={promo.imageUrl} 
                             alt={promo.title}
-                            className="w-full h-36 object-cover rounded-lg shadow-md"
-                          />
+                            className="w-full h-40 object-cover rounded-lg shadow-md"
+                          /></div>
                           <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent rounded-lg"></div>
                           <div className="absolute bottom-3 left-3 right-3 text-white">
                             <h3 className="font-bold text-sm mb-1">{promo.title}</h3>
