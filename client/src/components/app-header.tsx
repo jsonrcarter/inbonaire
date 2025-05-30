@@ -19,8 +19,7 @@ import {
 } from "@/components/ui/navigation-menu";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
-import { TeamsConnectionDialog } from "./teams-connection-dialog";
-import { useTeamsSync } from "./teams-sync-provider";
+
 
 interface AppHeaderProps {
   showBackButton?: boolean;
@@ -40,14 +39,7 @@ export function AppHeader({
   const { t } = useLanguage();
   const [searchValue, setSearchValue] = useState("");
   const [isScrolled, setIsScrolled] = useState(false);
-  // Optional Teams connection - gracefully handle if not available
-  let isTeamsConnected = false;
-  try {
-    const teamsSync = useTeamsSync();
-    isTeamsConnected = teamsSync.isTeamsConnected;
-  } catch {
-    // Teams sync not available, continue without it
-  }
+
 
   // Handle scroll effect for shadow
   useEffect(() => {
@@ -97,19 +89,7 @@ export function AppHeader({
               <MessagesSquare className="h-5 w-5" />
           </Link>
 
-          <TeamsConnectionDialog>
-              <Button
-                variant="ghost"
-                size="icon"
-                className={`relative ${isTeamsConnected ? 'text-green-600' : 'text-gray-400'}`}
-                title={isTeamsConnected ? 'Connected to Teams' : 'Connect to Teams'}
-              >
-                <Smartphone className="h-5 w-5" />
-                {isTeamsConnected && (
-                  <span className="absolute -top-1 -right-1 h-3 w-3 bg-green-500 rounded-full"></span>
-                )}
-              </Button>
-            </TeamsConnectionDialog>
+
 
           <Link href={user ? "/profile" : "/auth"} className="bg-primary text-white rounded-full h-8 w-8 flex items-center justify-center hover:bg-primary/90" aria-label={t('navigation.profile')}>
               <User className="h-4 w-4" />
