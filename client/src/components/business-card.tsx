@@ -102,9 +102,11 @@ export function BusinessCard({ business, className, onFavoriteToggle, onViewMenu
   
   const handleViewMenu = (e: React.MouseEvent) => {
     e.stopPropagation();
+    // Always use the popup callback if available, otherwise navigate
     if (onViewMenu) {
       onViewMenu(business);
     } else {
+      // Fallback to navigation if no popup handler is provided
       navigate(`/business/${business.id}#menu`);
     }
   };
