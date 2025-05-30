@@ -70,7 +70,7 @@ export default function ThemeSettingsPage() {
               </h2>
               <p className={cn("text-sm mb-4", 
                 isDarkMode ? "text-gray-400" : "text-gray-500")}>
-                Choose between light and dark mode for your app experience
+                Light mode is the primary theme. Switch to dark mode for low-light conditions.
               </p>
               
               {/* Theme Showcase */}

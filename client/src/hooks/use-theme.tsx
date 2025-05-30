@@ -18,8 +18,8 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     const savedTheme = localStorage.getItem('inbonaire-theme') as Theme | null;
     if (savedTheme) return savedTheme;
 
-    const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-    return prefersDark ? 'dark' : 'light';
+    // Always default to light mode as primary theme
+    return 'light';
   });
 
   useEffect(() => {
