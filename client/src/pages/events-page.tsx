@@ -20,7 +20,9 @@ import {
   Target,
   Search,
   Filter,
-  Plus
+  Plus,
+  Heart,
+  UserPlus
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -1019,9 +1021,35 @@ export default function EventsPage() {
 
                             {/* Buttons Row */}
                             <div className="flex gap-2 mt-3">
-                              <Button size="sm" className="text-xs flex-1">
-                                <Plus className="h-3 w-3 mr-1" />
-                                Interested
+                              <Button 
+                                size="sm" 
+                                variant="outline" 
+                                className="text-xs"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  toast({
+                                    title: event.isFavorite ? "Removed from favorites" : "Added to favorites",
+                                    description: event.isFavorite ? 
+                                      `${event.title} removed from your favorites` : 
+                                      `${event.title} added to your favorites`
+                                  });
+                                }}
+                              >
+                                <Heart className={cn("h-3 w-3 mr-1", event.isFavorite ? "fill-red-500 text-red-500" : "")} />
+                                Like
+                              </Button>
+                              <Button 
+                                size="sm" 
+                                variant="outline" 
+                                className="text-xs"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setSelectedEventTitle(event.title);
+                                  setShowInviteDialog(true);
+                                }}
+                              >
+                                <UserPlus className="h-3 w-3 mr-1" />
+                                Invite
                               </Button>
                               <Button 
                                 size="sm" 
