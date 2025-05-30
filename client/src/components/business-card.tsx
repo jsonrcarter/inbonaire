@@ -40,9 +40,10 @@ interface BusinessCardProps {
   };
   className?: string;
   onFavoriteToggle?: (businessId: number, isFavorite: boolean) => void;
+  onViewMenu?: (restaurant: any) => void;
 }
 
-export function BusinessCard({ business, className, onFavoriteToggle }: BusinessCardProps) {
+export function BusinessCard({ business, className, onFavoriteToggle, onViewMenu }: BusinessCardProps) {
   const [, navigate] = useLocation();
   const { user } = useAuth();
   const { toast } = useToast();
@@ -89,7 +90,11 @@ export function BusinessCard({ business, className, onFavoriteToggle }: Business
   
   const handleViewMenu = (e: React.MouseEvent) => {
     e.stopPropagation();
-    navigate(`/business/${business.id}#menu`);
+    if (onViewMenu) {
+      onViewMenu(business);
+    } else {
+      navigate(`/business/${business.id}#menu`);
+    }
   };
   
   // Determine if this is a restaurant for showing menu button

@@ -456,6 +456,10 @@ export default function FoodPage() {
                       ...restaurant,
                       businessType: 'RESTAURANT'
                     }}
+                    onViewMenu={(selectedRestaurant) => {
+                      setSelectedRestaurant(selectedRestaurant);
+                      setShowMenuPopup(true);
+                    }}
                   />
                 ))}
               </div>
