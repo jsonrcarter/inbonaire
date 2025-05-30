@@ -15,6 +15,7 @@ import { CustomBreadcrumbs } from "@/components/custom-breadcrumbs";
 import { useAuth } from '@/hooks/use-auth';
 import { useUserTour } from '@/hooks/use-user-tour';
 import UserTour from '@/components/user-tour';
+import { RestaurantMap } from "@/components/restaurant-map";
 
 export default function FoodPage() {
   const { user } = useAuth();
@@ -210,6 +211,54 @@ export default function FoodPage() {
           </div>
 
         <main className="container mx-auto px-4 pb-20">
+          {/* Food Sponsored Slideshow */}
+          <section className="mt-4 mb-6">
+            <div className="relative overflow-hidden rounded-lg">
+              <div className="flex space-x-4 overflow-x-auto scrollbar-hide pb-2">
+                {[
+                  {
+                    id: 1,
+                    title: "Farm-to-Table Experience",
+                    description: "Fresh local ingredients prepared by award-winning chefs",
+                    imageUrl: "https://images.unsplash.com/photo-1414235077428-338989a2e8c0?w=350&h=150&fit=crop",
+                    businessName: "Ocean View Restaurant"
+                  },
+                  {
+                    id: 2,
+                    title: "Seafood Special Weekend",
+                    description: "Catch of the day with traditional Caribbean flavors",
+                    imageUrl: "https://images.unsplash.com/photo-1565299624946-b28f40a0ca4b?w=350&h=150&fit=crop",
+                    businessName: "Waterfront Grill"
+                  },
+                  {
+                    id: 3,
+                    title: "Coffee Tasting Experience",
+                    description: "Premium local coffee beans from island roasters",
+                    imageUrl: "https://images.unsplash.com/photo-1501339847302-ac426a4a7cbb?w=350&h=150&fit=crop",
+                    businessName: "Bean There Coffee Co."
+                  }
+                ].map((promo) => (
+                  <div key={promo.id} className="flex-shrink-0 w-80 relative cursor-pointer hover:scale-105 transition-transform duration-300">
+                    <img 
+                      src={promo.imageUrl} 
+                      alt={promo.title}
+                      className="w-full h-36 object-cover rounded-lg shadow-md"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent rounded-lg"></div>
+                    <div className="absolute bottom-3 left-3 right-3 text-white">
+                      <h3 className="font-bold text-sm mb-1">{promo.title}</h3>
+                      <p className="text-xs opacity-95 line-clamp-2">{promo.description}</p>
+                      <p className="text-xs opacity-80 mt-1">{promo.businessName}</p>
+                    </div>
+                    <div className="absolute top-3 right-3 text-xs bg-orange-500 hover:bg-orange-600 border-0 px-2 py-1 rounded text-white">
+                      Sponsored
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </section>
+
           {/* Breadcrumbs */}
           <div className="my-2">
             <CustomBreadcrumbs 
@@ -313,27 +362,20 @@ export default function FoodPage() {
             )}
           </section>
 
-          {/* Explore Bonaire Map Section */}
+          {/* Interactive Google Maps Section */}
           <section className="mb-6">
             <div className="flex justify-between items-center mb-3">
-              <h2 className="text-lg font-bold">Explore Bonaire</h2>
+              <h2 className="text-lg font-bold">Restaurant Locations</h2>
             </div>
 
-            <div className="rounded-lg overflow-hidden h-48 relative cursor-pointer" onClick={openFullMap}>
-              <img 
-                src="https://images.unsplash.com/photo-1582153465136-002668022c0e" 
-                alt="Bonaire map"
-                className="w-full h-full object-cover"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-gray-900 to-transparent opacity-60"></div>
-              <div className="absolute bottom-0 left-0 p-4 text-white">
-                <h3 className="text-lg font-bold mb-1">Discover the Island</h3>
-                <p className="text-sm">Find local businesses across Bonaire</p>
-              </div>
-              <div className="absolute top-0 right-0 p-3">
-                <Button variant="default" size="sm" className="shadow-lg">
-                  <Navigation className="mr-1 h-4 w-4" /> Open Full Map
-                </Button>
+            <div className="rounded-lg overflow-hidden h-64 relative">
+              <div id="google-map" className="w-full h-full bg-gray-200 flex items-center justify-center">
+                <div className="text-center">
+                  <div className="text-gray-600 mb-2">Interactive Map</div>
+                  <div className="text-sm text-gray-500">
+                    {filteredRestaurants.length} restaurants in Bonaire
+                  </div>
+                </div>
               </div>
             </div>
           </section>

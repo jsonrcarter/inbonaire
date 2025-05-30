@@ -318,28 +318,28 @@ export default function EventsPage() {
     { id: 5, name: "Sofia Garcia", profilePicture: "/api/placeholder/40/40" }
   ];
 
-  // Paid promotion slideshow data
-  const promotions = [
+  // Event-specific sponsored content
+  const eventPromotions = [
     {
       id: 1,
-      title: "Grand Opening Sale",
-      description: "50% off everything at our new location!",
-      imageUrl: "https://images.unsplash.com/photo-1441986300917-64674bd600d8?w=350&h=150&fit=crop",
-      businessName: "Island Paradise Shop"
+      title: "Exclusive VIP Event Access",
+      description: "Get priority booking for premium events and concerts",
+      imageUrl: "https://images.unsplash.com/photo-1470229722913-7c0e2dbbafd3?w=350&h=150&fit=crop",
+      businessName: "Caribbean Events Co."
     },
     {
       id: 2,
-      title: "Weekend Diving Special",
-      description: "Book 2 dives, get 1 free this weekend only",
-      imageUrl: "https://images.unsplash.com/photo-1559827260-dc66d52bef19?w=350&h=150&fit=crop",
-      businessName: "Reef Adventures"
+      title: "Festival Weekend Package",
+      description: "Complete weekend experience with accommodation and event tickets",
+      imageUrl: "https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f?w=350&h=150&fit=crop",
+      businessName: "Bonaire Festival Organizers"
     },
     {
       id: 3,
-      title: "Sunset Dinner Special",
-      description: "Romantic dinner for two with ocean views",
-      imageUrl: "https://images.unsplash.com/photo-1555396273-367ea4eb4db5?w=350&h=150&fit=crop",
-      businessName: "Ocean View Restaurant"
+      title: "Adventure Tour Special",
+      description: "Join guided adventure tours with equipment included",
+      imageUrl: "https://images.unsplash.com/photo-1544551763-46a013bb70d5?w=350&h=150&fit=crop",
+      businessName: "Island Adventures"
     }
   ];
 
@@ -688,31 +688,7 @@ export default function EventsPage() {
       <AppHeader />
       
       <div className="container mx-auto px-4 pb-20">
-        {/* Paid Promotion Slideshow */}
-        <section className="mt-4 mb-6">
-          <div className="relative overflow-hidden rounded-lg">
-            <div className="flex space-x-4 overflow-x-auto scrollbar-hide pb-2">
-              {promotions.map((promo) => (
-                <div key={promo.id} className="flex-shrink-0 w-80 relative cursor-pointer hover:scale-105 transition-transform duration-300">
-                  <img 
-                    src={promo.imageUrl} 
-                    alt={promo.title}
-                    className="w-full h-36 object-cover rounded-lg shadow-md"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent rounded-lg"></div>
-                  <div className="absolute bottom-3 left-3 right-3 text-white">
-                    <h3 className="font-bold text-sm mb-1">{promo.title}</h3>
-                    <p className="text-xs opacity-95 line-clamp-2">{promo.description}</p>
-                    <p className="text-xs opacity-80 mt-1">{promo.businessName}</p>
-                  </div>
-                  <Badge className="absolute top-3 right-3 text-xs bg-orange-500 hover:bg-orange-600 border-0">
-                    Sponsored
-                  </Badge>
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
+
         
         <div className="mt-4">
           <Tabs defaultValue="events">
@@ -724,6 +700,32 @@ export default function EventsPage() {
 
             {/* EVENTS TAB */}
             <TabsContent value="events">
+              {/* Event Sponsored Slideshow */}
+              <section className="mb-6">
+                <div className="relative overflow-hidden rounded-lg">
+                  <div className="flex space-x-4 overflow-x-auto scrollbar-hide pb-2">
+                    {eventPromotions.map((promo) => (
+                      <div key={promo.id} className="flex-shrink-0 w-80 relative cursor-pointer hover:scale-105 transition-transform duration-300">
+                        <img 
+                          src={promo.imageUrl} 
+                          alt={promo.title}
+                          className="w-full h-36 object-cover rounded-lg shadow-md"
+                        />
+                        <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent rounded-lg"></div>
+                        <div className="absolute bottom-3 left-3 right-3 text-white">
+                          <h3 className="font-bold text-sm mb-1">{promo.title}</h3>
+                          <p className="text-xs opacity-95 line-clamp-2">{promo.description}</p>
+                          <p className="text-xs opacity-80 mt-1">{promo.businessName}</p>
+                        </div>
+                        <Badge className="absolute top-3 right-3 text-xs bg-orange-500 hover:bg-orange-600 border-0">
+                          Sponsored
+                        </Badge>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </section>
+
               {/* Birthday Reminders */}
               {friendsWithBirthdays.length > 0 && (
                 <div className="mb-6">
