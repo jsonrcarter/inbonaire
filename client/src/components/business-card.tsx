@@ -190,7 +190,7 @@ export function BusinessCard({ business, className, onFavoriteToggle, onViewMenu
             className="flex-1 h-8 text-xs"
             onClick={() => navigate(`/business/${business.id}`)}
           >
-            View Details
+            Visit Page
           </Button>
           
           {isRestaurant && (
