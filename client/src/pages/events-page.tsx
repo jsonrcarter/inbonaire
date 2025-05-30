@@ -34,10 +34,13 @@ import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { cn } from "@/lib/utils";
 import BirthdayReminderCard from "@/components/birthday-reminder-card";
+import useEmblaCarousel from 'embla-carousel-react';
+import { ArrowLeft, ArrowRight } from 'lucide-react';
 
 export default function EventsPage() {
   const { user } = useAuth();
   const { toast } = useToast();
+  const [emblaRef, emblaApi] = useEmblaCarousel({ loop: true });
   const [showBackToTop, setShowBackToTop] = useState(false);
   const [showInviteDialog, setShowInviteDialog] = useState(false);
   const [selectedFriends, setSelectedFriends] = useState<number[]>([]);
@@ -68,6 +71,25 @@ export default function EventsPage() {
       });
     },
   });
+
+  // Auto-scroll for sponsored slideshow
+  useEffect(() => {
+    if (emblaApi) {
+      const intervalId = setInterval(() => {
+        emblaApi.scrollNext();
+      }, 5000);
+
+      return () => clearInterval(intervalId);
+    }
+  }, [emblaApi]);
+
+  const scrollPrev = useCallback(() => {
+    if (emblaApi) emblaApi.scrollPrev();
+  }, [emblaApi]);
+
+  const scrollNext = useCallback(() => {
+    if (emblaApi) emblaApi.scrollNext();
+  }, [emblaApi]);
 
   // Check scroll position for "Back to Top" button
   React.useEffect(() => {
@@ -710,31 +732,67 @@ export default function EventsPage() {
 
       <div className="container mx-auto px-4 pb-24">
 
-        {/* Event Sponsored Slideshow - Horizontal scrolling like shopping page */}
-        <section className="mt-4 mb-6">
-          <div className="relative overflow-hidden rounded-lg">
-            <div className="flex space-x-4 overflow-x-auto scrollbar-hide pb-2">
+        {/* Event Sponsored Slideshow - One post per slide like shopping tab */}
+        <div className="relative rounded-lg overflow-hidden mb-6 mt-4">
+          <div className="absolute top-2 right-2 z-10">
+            <div className="text-xs font-medium px-2 py-1 bg-black/50 text-white rounded-sm">
+              Sponsored
+            </div>
+          </div>
+
+          <div className="overflow-hidden" ref={emblaRef}>
+            <div className="flex">
               {eventPromotions.map((promo) => (
-                <div key={promo.id} className="relative flex-shrink-0 w-80 cursor-pointer">
-                  <img 
-                    src={promo.imageUrl} 
-                    alt={promo.title}
-                    className="w-full h-36 object-cover rounded-lg shadow-md"
+                <div
+                  key={promo.id}
+                  className="relative flex-[0_0_100%] min-w-0 h-[180px] sm:h-[220px]"
+                >
+                  <div 
+                    className="absolute inset-0 bg-cover bg-center"
+                    style={{
+                      backgroundImage: `url(${promo.imageUrl})`
+                    }}
                   />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent rounded-lg"></div>
-                  <div className="absolute bottom-3 left-3 right-3 text-white">
-                    <h3 className="font-bold text-sm mb-1 line-clamp-1">{promo.title}</h3>
-                    <p className="text-xs opacity-95 line-clamp-2 mb-1">{promo.description}</p>
-                    <p className="text-xs opacity-80 font-medium">{promo.businessName}</p>
+
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent flex flex-col justify-end p-4">
+                    <h3 className="text-xl sm:text-2xl font-bold text-white mb-1">
+                      {promo.title}
+                    </h3>
+                    <p className="text-sm sm:text-base text-white/90 mb-2">
+                      {promo.description}
+                    </p>
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs text-white/80">
+                        {promo.businessName}
+                      </span>
+                      <Button size="sm" variant="secondary">
+                        Learn More
+                      </Button>
+                    </div>
                   </div>
-                  <Badge className="absolute top-3 right-3 text-xs bg-orange-500 hover:bg-orange-600 border-0 px-2 py-1">
-                    Sponsored
-                  </Badge>
                 </div>
               ))}
             </div>
           </div>
-        </section>
+
+          <Button 
+            size="icon" 
+            variant="ghost" 
+            className="absolute left-2 top-1/2 -translate-y-1/2 bg-black/30 hover:bg-black/50 text-white h-8 w-8 p-1.5"
+            onClick={scrollPrev}
+          >
+            <ArrowLeft />
+          </Button>
+
+          <Button 
+            size="icon" 
+            variant="ghost" 
+            className="absolute right-2 top-1/2 -translate-y-1/2 bg-black/30 hover:bg-black/50 text-white h-8 w-8 p-1.5"
+            onClick={scrollNext}
+          >
+            <ArrowRight />
+          </Button>
+        </div>
 
         <div>
           <Tabs defaultValue="events">
