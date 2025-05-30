@@ -1138,6 +1138,147 @@ export default function EventsPage() {
           </div>
         </DialogContent>
       </Dialog>
+
+      {/* Challenge Details Modal */}
+      <Dialog open={showChallengeDetails} onOpenChange={setShowChallengeDetails}>
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+          {selectedChallenge && (
+            <>
+              <DialogHeader>
+                <DialogTitle className="text-xl">{selectedChallenge.title}</DialogTitle>
+              </DialogHeader>
+              
+              <div className="space-y-6">
+                {/* Challenge Image */}
+                <div className="relative h-48 rounded-lg overflow-hidden">
+                  <img 
+                    src={selectedChallenge.imageUrl} 
+                    alt={selectedChallenge.title}
+                    className="w-full h-full object-cover"
+                  />
+                  <div className="absolute top-3 left-3">
+                    <Badge 
+                      variant={selectedChallenge.status === 'ACTIVE' ? 'default' : 'secondary'}
+                      className="text-sm px-3 py-1"
+                    >
+                      {selectedChallenge.status}
+                    </Badge>
+                  </div>
+                </div>
+
+                {/* Challenge Description */}
+                <div>
+                  <h3 className="font-semibold mb-2">About This Challenge</h3>
+                  <p className="text-muted-foreground">{selectedChallenge.fullDescription}</p>
+                </div>
+
+                {/* Organizer Info */}
+                <div className="flex items-center justify-between p-4 bg-muted rounded-lg">
+                  <div className="flex items-center gap-3">
+                    <Avatar className="h-12 w-12">
+                      <AvatarImage src={selectedChallenge.organizer?.avatar} />
+                      <AvatarFallback>{selectedChallenge.organizer?.name?.charAt(0)}</AvatarFallback>
+                    </Avatar>
+                    <div>
+                      <p className="font-medium">{selectedChallenge.organizer?.name}</p>
+                      <p className="text-sm text-muted-foreground">{selectedChallenge.organizer?.title}</p>
+                    </div>
+                  </div>
+                  <Button 
+                    variant="outline" 
+                    size="sm"
+                    onClick={() => window.location.href = `/business/${selectedChallenge.businessId}`}
+                  >
+                    Visit {selectedChallenge.businessName}
+                  </Button>
+                </div>
+
+                {/* Challenge Details Grid */}
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-3">
+                    <div>
+                      <h4 className="font-medium text-sm">Location</h4>
+                      <p className="text-sm text-muted-foreground">{selectedChallenge.location}</p>
+                    </div>
+                    <div>
+                      <h4 className="font-medium text-sm">Participants</h4>
+                      <p className="text-sm text-muted-foreground">
+                        {selectedChallenge.participants}/{selectedChallenge.maxParticipants} joined
+                      </p>
+                    </div>
+                  </div>
+                  <div className="space-y-3">
+                    <div>
+                      <h4 className="font-medium text-sm">Prize</h4>
+                      <p className="text-sm font-medium text-green-600">{selectedChallenge.prize}</p>
+                    </div>
+                    <div>
+                      <h4 className="font-medium text-sm">Ends</h4>
+                      <p className="text-sm text-muted-foreground">
+                        {format(selectedChallenge.endDate, "MMM d, yyyy 'at' h:mm a")}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Rules */}
+                <div>
+                  <h3 className="font-semibold mb-2">Rules & Requirements</h3>
+                  <ul className="space-y-1">
+                    {selectedChallenge.rules?.map((rule, index) => (
+                      <li key={index} className="text-sm text-muted-foreground flex items-start gap-2">
+                        <span className="text-primary mt-1">•</span>
+                        {rule}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+
+                {/* Prizes */}
+                <div>
+                  <h3 className="font-semibold mb-2">Prizes & Rewards</h3>
+                  <ul className="space-y-1">
+                    {selectedChallenge.prizes?.map((prize, index) => (
+                      <li key={index} className="text-sm text-muted-foreground flex items-start gap-2">
+                        <span className="text-yellow-500 mt-1">★</span>
+                        {prize}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+
+                {/* Action Buttons */}
+                <div className="flex items-center gap-3 pt-4 border-t">
+                  <Button 
+                    className="flex-1"
+                    variant={selectedChallenge.isParticipating ? "secondary" : "default"}
+                    onClick={() => {
+                      if (!selectedChallenge.isParticipating) {
+                        joinChallengeMutation.mutate(selectedChallenge.id);
+                      }
+                    }}
+                    disabled={joinChallengeMutation.isPending || selectedChallenge.status !== 'ACTIVE'}
+                  >
+                    <Target className="h-4 w-4 mr-2" />
+                    {selectedChallenge.isParticipating ? 'You\'re Participating' : 'Join Challenge'}
+                  </Button>
+                  <Button 
+                    variant="outline" 
+                    onClick={() => {
+                      setSelectedEventTitle(selectedChallenge.title);
+                      setShowChallengeDetails(false);
+                      setShowInviteDialog(true);
+                    }}
+                  >
+                    <UserPlus className="h-4 w-4 mr-2" />
+                    Invite Friends
+                  </Button>
+                </div>
+              </div>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
