@@ -479,6 +479,8 @@ export default function FoodPage() {
                       setSelectedRestaurant(selectedRestaurant);
                       setShowMenuPopup(true);
                     }}
+                    onOrderNow={() => handleOrderNow(restaurant)}
+                    showOrderButton={true}
                   />
                 ))}
               </div>
@@ -644,6 +646,23 @@ export default function FoodPage() {
           )}
         </DialogContent>
       </Dialog>
+
+      {/* Comprehensive Payment System Dialogs */}
+      <OrderDialog
+        open={showOrderDialog}
+        onClose={() => setShowOrderDialog(false)}
+        businessId={orderBusinessId}
+        businessName={orderBusinessName}
+        businessImageUrl={orderBusinessImage}
+      />
+
+      <WalletIntegration
+        open={showWalletDialog}
+        onClose={() => setShowWalletDialog(false)}
+        onBalanceUpdate={(newBalance) => {
+          console.log('Wallet balance updated:', newBalance);
+        }}
+      />
     </SwipeContainer>
     </GoogleMapsProvider>
   );

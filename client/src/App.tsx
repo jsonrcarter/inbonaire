@@ -48,6 +48,7 @@ const SubscriptionSuccessPage = React.lazy(() => import("@/pages/subscription-su
 const DemoLoginPage = React.lazy(() => import("@/pages/demo-login-page"));
 const OrderingDemo = React.lazy(() => import("@/pages/ordering-demo"));
 const ChallengeBoardPage = React.lazy(() => import("@/pages/challenge-board-page"));
+const PaymentDemoPage = React.lazy(() => import("@/pages/payment-demo-page"));
 const ChatPage = React.lazy(() => import("@/pages/chat-page"));
 import { TourProvider } from "@/hooks/use-user-tour";
 
@@ -90,6 +91,7 @@ const Router: React.FC = () => {
       <Route path="/chat" component={() => <LazyRoute Component={ChatPage} />} />
 
       {/* Payment and Checkout routes */}
+      <Route path="/payment-demo" component={() => <LazyRoute Component={PaymentDemoPage} />} />
       <ProtectedRoute path="/checkout" component={CheckoutPage} />
       <ProtectedRoute path="/payment-success" component={PaymentSuccessPage} />
       <ProtectedRoute path="/business-subscription" component={BusinessSubscriptionPage} />
