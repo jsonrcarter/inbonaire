@@ -13,6 +13,9 @@ import { Button } from "@/components/ui/button";
 import { GoogleMapsProvider } from "@/components/google-maps-provider";
 import { MapDrawer, Location } from "@/components/map-drawer";
 import { FullScreenMap } from "@/components/full-screen-map";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Badge } from "@/components/ui/badge";
+import { X } from "lucide-react";
 import { CustomBreadcrumbs } from "@/components/custom-breadcrumbs";
 import { useAuth } from '@/hooks/use-auth';
 import { useUserTour } from '@/hooks/use-user-tour';
@@ -32,6 +35,9 @@ export default function FoodPage() {
   const [selectedBusinessId, setSelectedBusinessId] = useState<number | null>(null);
   const [emblaRef, emblaApi] = useEmblaCarousel({ loop: true });
   const [showAllDeals, setShowAllDeals] = useState(false);
+  const [showSponsoredPopup, setShowSponsoredPopup] = useState(false);
+  const [showMenuPopup, setShowMenuPopup] = useState(false);
+  const [selectedRestaurant, setSelectedRestaurant] = useState<any>(null);
 
   // Auto-scroll for sponsored slideshow
   useEffect(() => {
@@ -51,6 +57,50 @@ export default function FoodPage() {
   const scrollNext = useCallback(() => {
     if (emblaApi) emblaApi.scrollNext();
   }, [emblaApi]);
+
+  // Food-specific sponsored posts for the popup
+  const foodSponsoredPosts = [
+    {
+      id: 1,
+      title: "Farm-to-Table Experience",
+      description: "Fresh local ingredients prepared by award-winning chefs",
+      imageUrl: "https://images.unsplash.com/photo-1414235077428-338989a2e8c0?w=400&h=300&fit=crop",
+      businessName: "Ocean View Restaurant",
+      category: "Fine Dining"
+    },
+    {
+      id: 2,
+      title: "Seafood Special Weekend",
+      description: "Catch of the day with traditional Caribbean flavors",
+      imageUrl: "https://images.unsplash.com/photo-1565299624946-b28f40a0ca4b?w=400&h=300&fit=crop",
+      businessName: "Waterfront Grill",
+      category: "Seafood"
+    },
+    {
+      id: 3,
+      title: "Coffee Tasting Experience",
+      description: "Premium local coffee beans from island roasters",
+      imageUrl: "https://images.unsplash.com/photo-1501339847302-ac426a4a7cbb?w=400&h=300&fit=crop",
+      businessName: "Bean There Coffee Co.",
+      category: "Coffee Shop"
+    },
+    {
+      id: 4,
+      title: "Authentic Caribbean Cuisine",
+      description: "Traditional recipes passed down through generations",
+      imageUrl: "https://images.unsplash.com/photo-1512909006721-3d6018887943?w=400&h=300&fit=crop",
+      businessName: "Island Spice Kitchen",
+      category: "Caribbean"
+    },
+    {
+      id: 5,
+      title: "Fresh Bakery Daily",
+      description: "Artisanal breads and pastries baked fresh every morning",
+      imageUrl: "https://images.unsplash.com/photo-1509440159596-0249088772ff?w=400&h=300&fit=crop",
+      businessName: "Sunrise Bakery",
+      category: "Bakery"
+    }
+  ];
 
   // Fetch restaurants
   const { data: restaurants = [], isLoading: restaurantsLoading } = useQuery({
@@ -331,26 +381,14 @@ export default function FoodPage() {
           <section className="mb-4" data-deals-section>
             <div className="flex justify-between items-center mb-3">
               <h2 className="text-lg font-bold">Deals of the Week</h2>
-              {deals.length > 3 && (
-                <button 
-                  className="text-sm text-primary font-medium hover:text-primary/80 transition-colors cursor-pointer flex items-center gap-1"
-                  onClick={() => {
-                    setShowAllDeals(!showAllDeals);
-                    // Smooth scroll to deals section after state change
-                    setTimeout(() => {
-                      const dealsSection = document.querySelector('[data-deals-section]');
-                      if (dealsSection && showAllDeals) {
-                        dealsSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                      }
-                    }, 100);
-                  }}
-                >
-                  {showAllDeals ? 'View Less' : `View All (${deals.length})`}
-                  <span className={`transition-transform duration-200 ${showAllDeals ? 'rotate-180' : ''}`}>
-                    ↓
-                  </span>
-                </button>
-              )}
+              <button 
+                className="text-sm text-primary font-medium hover:text-primary/80 transition-colors cursor-pointer"
+                onClick={() => {
+                  setShowSponsoredPopup(true);
+                }}
+              >
+                View All
+              </button>
             </div>
 
             <div className={`transition-all duration-300 ${showAllDeals ? 'pb-4' : 'overflow-x-auto pb-2 -mx-4 px-4'}`}>
@@ -486,6 +524,103 @@ export default function FoodPage() {
         onComplete={completeTour}
         onSkip={skipTour}
       />
+
+      {/* Sponsored Posts Popup */}
+      <Dialog open={showSponsoredPopup} onOpenChange={setShowSponsoredPopup}>
+        <DialogContent className="max-w-4xl max-h-[80vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center justify-between">
+              All Sponsored Food Posts
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setShowSponsoredPopup(false)}
+              >
+                <X className="h-4 w-4" />
+              </Button>
+            </DialogTitle>
+          </DialogHeader>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
+            {foodSponsoredPosts.map((post) => (
+              <div key={post.id} className="relative overflow-hidden rounded-lg border">
+                <img 
+                  src={post.imageUrl} 
+                  alt={post.title}
+                  className="w-full h-48 object-cover"
+                />
+                <div className="p-4">
+                  <div className="flex items-start justify-between mb-2">
+                    <h3 className="font-bold text-lg">{post.title}</h3>
+                    <Badge variant="secondary" className="text-xs">
+                      {post.category}
+                    </Badge>
+                  </div>
+                  <p className="text-sm text-muted-foreground mb-3">{post.description}</p>
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm font-medium text-primary">{post.businessName}</span>
+                    <Button size="sm" variant="default">
+                      Visit Page
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Menu Popup */}
+      <Dialog open={showMenuPopup} onOpenChange={setShowMenuPopup}>
+        <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center justify-between">
+              {selectedRestaurant?.name} - Menu
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setShowMenuPopup(false)}
+              >
+                <X className="h-4 w-4" />
+              </Button>
+            </DialogTitle>
+          </DialogHeader>
+          {selectedRestaurant && (
+            <div className="mt-4">
+              <div className="space-y-4">
+                {/* Sample menu items */}
+                {[
+                  { name: "Grilled Caribbean Fish", price: "$24.99", description: "Fresh catch of the day with island spices" },
+                  { name: "Jerk Chicken", price: "$18.99", description: "Traditional spicy jerk seasoning with rice and beans" },
+                  { name: "Coconut Shrimp", price: "$22.99", description: "Crispy coconut-crusted shrimp with mango sauce" },
+                  { name: "Plantain Burger", price: "$16.99", description: "Vegetarian burger with fried plantains" },
+                  { name: "Conch Fritters", price: "$12.99", description: "Local specialty with spicy dipping sauce" },
+                  { name: "Tropical Fruit Salad", price: "$8.99", description: "Fresh seasonal fruits with lime dressing" }
+                ].map((item, index) => (
+                  <div key={index} className="flex justify-between items-start border-b pb-3">
+                    <div className="flex-1">
+                      <h4 className="font-semibold">{item.name}</h4>
+                      <p className="text-sm text-muted-foreground">{item.description}</p>
+                    </div>
+                    <span className="font-bold text-primary ml-4">{item.price}</span>
+                  </div>
+                ))}
+              </div>
+              <div className="mt-6 pt-4 border-t">
+                <Button 
+                  className="w-full" 
+                  onClick={() => {
+                    setShowMenuPopup(false);
+                    // Navigate to restaurant page
+                    console.log(`Navigate to restaurant page: ${selectedRestaurant.id}`);
+                  }}
+                >
+                  Visit Page
+                </Button>
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </SwipeContainer>
     </GoogleMapsProvider>
   );
