@@ -417,8 +417,8 @@ export default function FoodPage() {
             <RestaurantMap 
               restaurants={filteredRestaurants}
               userLocation={currentLocation ? {
-                lat: currentLocation.latitude,
-                lng: currentLocation.longitude
+                lat: currentLocation.coordinates.lat,
+                lng: currentLocation.coordinates.lng
               } : undefined}
               className="rounded-lg shadow-md"
             />
@@ -525,6 +525,8 @@ export default function FoodPage() {
         <OrderDialog
           open={showOrderDialog}
           onClose={() => setShowOrderDialog(false)}
+          businessId={selectedRestaurant?.id || 0}
+          businessName={selectedRestaurant?.name || ""}
         />
 
         {/* Wallet Integration */}

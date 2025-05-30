@@ -10,7 +10,7 @@ import { LocationProvider } from "@/hooks/use-location";
 import { GoogleMapsProvider } from "@/components/google-maps-provider";
 import { ProtectedRoute } from "@/lib/protected-route";
 import { BusinessRoute } from "@/lib/business-route";
-import { AdminRoute } from "@/lib/admin-route";
+
 
 // Static imports for critical pages
 import HomePage from "@/pages/home-page";
@@ -47,6 +47,8 @@ const SyncDemoPage = React.lazy(() => import("@/pages/sync-demo-page"));
 const PaymentDemoPage = React.lazy(() => import("@/pages/payment-demo-page"));
 const ChatPage = React.lazy(() => import("@/pages/chat-page"));
 import { TourProvider } from "@/hooks/use-user-tour";
+import { TeamsSyncProvider } from "@/components/teams-sync-provider";
+import { WebSocketProvider } from "@/hooks/use-websocket";
 
 // Fast loader component
 const FastLoader: React.FC = React.memo(() => (
@@ -121,14 +123,18 @@ export default function App() {
         <LanguageProvider>
           <LocationProvider>
             <GoogleMapsProvider>
-              <AuthProvider>
-                <TourProvider>
-                  <div className="App">
-                    <Router />
-                    <Toaster />
-                  </div>
-                </TourProvider>
-              </AuthProvider>
+              <WebSocketProvider>
+                <AuthProvider>
+                  <TeamsSyncProvider>
+                    <TourProvider>
+                      <div className="App">
+                        <Router />
+                        <Toaster />
+                      </div>
+                    </TourProvider>
+                  </TeamsSyncProvider>
+                </AuthProvider>
+              </WebSocketProvider>
             </GoogleMapsProvider>
           </LocationProvider>
         </LanguageProvider>
