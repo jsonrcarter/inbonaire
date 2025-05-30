@@ -32,12 +32,12 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Checkbox } from "@/components/ui/checkbox";
 import { useAuth } from "@/hooks/use-auth";
 import { useToast } from "@/hooks/use-toast";
+import { useLocation } from "wouter";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { cn } from "@/lib/utils";
 import BirthdayReminderCard from "@/components/birthday-reminder-card";
 import useEmblaCarousel from 'embla-carousel-react';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
-import { useRouter } from 'next/navigation';
 
 export default function EventsPage() {
   const { user } = useAuth();
@@ -59,7 +59,7 @@ export default function EventsPage() {
   const [showFilters, setShowFilters] = useState(false);
   const [selectedChallenge, setSelectedChallenge] = useState<any>(null);
   const [showChallengeDetails, setShowChallengeDetails] = useState(false);
-  const navigate = useRouter();
+  const [, navigate] = useLocation();
 
   // Join challenge mutation
   const joinChallengeMutation = useMutation({
@@ -1013,11 +1013,7 @@ export default function EventsPage() {
                                 <Badge variant="secondary" className="text-xs">
                                   {event.category}
                                 </Badge>
-                                {event.price && (
-                                  <span className="text-xs font-medium text-green-600">
-                                    ${event.price}
-                                  </span>
-                                )}
+
                               </div>
                             </div>
 

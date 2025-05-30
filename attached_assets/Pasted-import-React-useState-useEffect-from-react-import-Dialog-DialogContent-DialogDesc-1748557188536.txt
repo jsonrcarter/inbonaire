@@ -1,0 +1,1739 @@
+import React, { useState, useEffect } from 'react';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Separator } from "@/components/ui/separator";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Switch } from "@/components/ui/switch";
+import { Badge } from "@/components/ui/badge";
+import { Progress } from "@/components/ui/progress";
+import { toast } from "@/hooks/use-toast";
+import { Icon } from '@/components/custom-icons';
+
+// Payment method icons
+const PaymentIcons = {
+  card: (
+    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <rect width="20" height="14" x="2" y="5" rx="2" />
+      <line x1="2" x2="22" y1="10" y2="10" />
+    </svg>
+  ),
+  cash: (
+    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <rect width="18" height="12" x="3" y="6" rx="2" />
+      <circle cx="12" cy="12" r="2" />
+      <path d="M7 15h.01" />
+      <path d="M17 15h.01" />
+    </svg>
+  ),
+  qr: (
+    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <rect width="5" height="5" x="3" y="3" rx="1" />
+      <rect width="5" height="5" x="16" y="3" rx="1" />
+      <rect width="5" height="5" x="3" y="16" rx="1" />
+      <path d="M21 16v3a2 2 0 0 1-2 2h-3" />
+      <path d="M21 10V8" />
+      <path d="M10 3v3" />
+      <path d="M10 16v5" />
+      <path d="M3 10v6" />
+      <path d="M14 10v4" />
+      <path d="M14 3v3" />
+    </svg>
+  ),
+  app: (
+    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M12 12v.01" />
+      <path d="M20 6a3 3 0 0 0-3-3H7a3 3 0 0 0-3 3v12a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3V6Z" />
+      <path d="M11 12a1 1 0 1 0 2 0 1 1 0 1 0-2 0" />
+      <path d="M17.25 12a1 1 0 1 0 2 0 1 1 0 1 0-2 0" />
+      <path d="M4.75 12a1 1 0 1 0 2 0 1 1 0 1 0-2 0" />
+    </svg>
+  ),
+  wallet: (
+    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M2 6h20v12H2z" />
+      <path d="M22 10H6.83a2 2 0 0 1-1.41-.59L2 6" />
+      <path d="M22 18H6.83a2 2 0 0 1-1.41-.59L2 14" />
+      <path d="M18 10v4" />
+    </svg>
+  )
+};
+
+interface PaymentItem {
+  id: string;
+  name: string;
+  price: number;
+  quantity: number;
+  discount?: number;
+  note?: string;
+}
+
+interface PaymentDialogProps {
+  open: boolean;
+  onClose: () => void;
+  onPaymentComplete: (paymentData: PaymentData) => void;
+  tableInfo?: {
+    tableNumber: string;
+    numberOfPeople: number;
+  };
+  orderInfo?: {
+    orderId: string;
+    customerName?: string;
+    phoneNumber?: string;
+  };
+  items: PaymentItem[];
+  subtotal: number;
+  taxRate?: number;
+  tipSuggestions?: number[]; // Array of tip percentages to suggest
+  serviceFee?: number;
+}
+
+export interface PaymentData {
+  paymentMethod: string;
+  orderId?: string;
+  tableNumber?: string;
+  amount: number;
+  tip: number;
+  total: number;
+  change?: number;
+  cardLastFour?: string;
+  receiptType?: 'email' | 'print' | 'none';
+  receiptEmail?: string;
+  timestamp: Date;
+  inviteCode?: string;
+  qrCodeUrl?: string;
+  poolMembers?: Array<{
+    name: string;
+    contribution: number;
+    paid: boolean;
+    paymentMethod?: string;
+  }>;
+}
+
+export function PaymentDialog({
+  open,
+  onClose,
+  onPaymentComplete,
+  tableInfo,
+  orderInfo,
+  items,
+  subtotal,
+  taxRate = 0.06, // 6% default tax rate
+  tipSuggestions = [15, 18, 20],
+  serviceFee = 0
+}: PaymentDialogProps) {
+  // Payment state
+  const [paymentMethod, setPaymentMethod] = useState<string>('card');
+  const [tipPercentage, setTipPercentage] = useState<number | null>(null);
+  const [customTipAmount, setCustomTipAmount] = useState<string>('');
+  const [cashAmount, setCashAmount] = useState<string>('');
+  const [cardLastFour, setCardLastFour] = useState<string>('');
+  const [emitReceipt, setEmitReceipt] = useState<boolean>(true);
+  const [receiptType, setReceiptType] = useState<'email' | 'print'>('print');
+  const [receiptEmail, setReceiptEmail] = useState<string>('');
+  const [isProcessing, setIsProcessing] = useState<boolean>(false);
+  const [splitBill, setSplitBill] = useState<boolean>(false);
+  const [splitParts, setSplitParts] = useState<number>(2);
+  const [appliedDiscounts, setAppliedDiscounts] = useState<boolean>(false);
+  
+  // Wallet payment state
+  const [walletBalance, setWalletBalance] = useState<number>(200); // Demo balance - would be fetched from API
+  const [walletTransactionId, setWalletTransactionId] = useState<string>('');
+  const [walletUser, setWalletUser] = useState<string>('Emily Rivera');
+  const [walletUserId, setWalletUserId] = useState<string>('WL-456789');
+  const [isBiometricVerified, setIsBiometricVerified] = useState<boolean>(false);
+  const [showBiometricPrompt, setShowBiometricPrompt] = useState<boolean>(false);
+  const [walletError, setWalletError] = useState<string | null>(null);
+  const [showTopUpPrompt, setShowTopUpPrompt] = useState<boolean>(false);
+  
+  // Invite code state for the pool sharing feature
+  const [inviteCode, setInviteCode] = useState<string>('');
+  const [showInviteOptions, setShowInviteOptions] = useState<boolean>(false);
+  const [businessLogo, setBusinessLogo] = useState<string>('/logo.png'); 
+  const [businessName, setBusinessName] = useState<string>('Vega Delight Café');
+  const [businessContact, setBusinessContact] = useState<string>('+1 (555) 123-4567');
+  const [businessEmail, setBusinessEmail] = useState<string>('contact@vegadelight.com');
+
+  // Calculate order totals
+  const tax = subtotal * taxRate;
+  
+  // Calculate tip amount based on percentage or custom amount
+  const tipAmount = tipPercentage 
+    ? (subtotal * (tipPercentage / 100)) 
+    : (customTipAmount ? parseFloat(customTipAmount) : 0);
+  
+  const total = subtotal + tax + tipAmount + serviceFee;
+  
+  // Pool members state for pool payment
+  const [poolMembers, setPoolMembers] = useState<Array<{
+    name: string;
+    contribution: number;
+    paid: boolean;
+    paymentMethod?: string;
+  }>>([
+    { name: 'Guest 1', contribution: 30, paid: false },
+    { name: 'Guest 2', contribution: 20, paid: false },
+    { name: 'Guest 3', contribution: 25, paid: false }
+  ]);
+  
+  // Pool payment mode
+  const [poolPaymentMode, setPoolPaymentMode] = useState<boolean>(false);
+  
+  // Calculate total pool contributions
+  const totalPoolContributions = poolMembers.reduce((sum, member) => sum + member.contribution, 0);
+  
+  // Calculate remaining pool amount to be paid
+  const remainingPoolAmount = poolMembers.filter(m => !m.paid).reduce((sum, member) => sum + member.contribution, 0);
+  
+  // Calculate per-person amount if split (not using pool)
+  const perPersonAmount = splitBill ? (total / splitParts) : total;
+  
+  // Calculate change if paying with cash
+  const change = paymentMethod === 'cash' && cashAmount 
+    ? Math.max(0, parseFloat(cashAmount) - total) 
+    : 0;
+    
+  // Generate invite code when component mounts or when table/order info changes
+  useEffect(() => {
+    if (open) {
+      generateInviteCode();
+    }
+  }, [open, tableInfo?.tableNumber, orderInfo?.orderId]);
+  
+  // Function to generate a unique 6-digit alphanumeric code (4 numbers + 2 letters)
+  const generateInviteCode = () => {
+    const numbers = Math.floor(1000 + Math.random() * 9000).toString(); // 4-digit number
+    const letters = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; // Omitting similar looking characters
+    const letter1 = letters.charAt(Math.floor(Math.random() * letters.length));
+    const letter2 = letters.charAt(Math.floor(Math.random() * letters.length));
+    const newCode = numbers + letter1 + letter2;
+    setInviteCode(newCode);
+  };
+  
+  // Function to handle sending the invite through different channels
+  const handleSendInvite = (method: 'chat' | 'sms') => {
+    const tableId = tableInfo?.tableNumber || 'unknown';
+    const message = `Join Table ${tableId}'s pot: Code: ${inviteCode}`;
+    
+    if (method === 'chat') {
+      // In a real app, this would send a message to the customer's chat
+      toast({
+        title: "Invite Sent",
+        description: "Pool invite code sent to customer's chat",
+      });
+    } else if (method === 'sms') {
+      // In a real app, this would send an SMS to the customer's phone
+      if (orderInfo?.phoneNumber) {
+        toast({
+          title: "SMS Sent",
+          description: `Pool invite code sent to ${orderInfo.phoneNumber}`,
+        });
+      } else {
+        toast({
+          title: "Cannot Send SMS",
+          description: "No phone number provided for this order",
+          variant: "destructive"
+        });
+      }
+    }
+  };
+
+  // Add wallet payment to handle processing payment functionality
+  const handleWalletPayment = () => {
+    if (!walletTransactionId) {
+      // Start wallet payment process
+      setShowBiometricPrompt(true);
+      
+      // Simulate biometric verification
+      setTimeout(() => {
+        setIsBiometricVerified(true);
+        
+        // Generate transaction ID with WB- prefix
+        const transactionId = `WB-${Math.floor(10000 + Math.random() * 90000)}`;
+        
+        // Simulate transaction processing
+        setTimeout(() => {
+          const newBalance = walletBalance - total;
+          setWalletTransactionId(transactionId);
+          setWalletBalance(newBalance);
+          
+          // Create payment data for receipt
+          const paymentData: PaymentData = {
+            paymentMethod: 'wallet',
+            orderId: orderInfo?.orderId,
+            tableNumber: tableInfo?.tableNumber,
+            amount: subtotal,
+            tip: tipAmount,
+            total,
+            timestamp: new Date(),
+            receiptType: emitReceipt ? receiptType : 'none',
+            receiptEmail: emitReceipt && receiptType === 'email' ? receiptEmail : undefined,
+            inviteCode: poolPaymentMode ? inviteCode : undefined,
+            qrCodeUrl: poolPaymentMode ? `inbonaire.com/join/${inviteCode}` : undefined,
+          };
+          
+          // Complete the payment
+          onPaymentComplete(paymentData);
+          setIsProcessing(false);
+          
+          toast({
+            title: "Payment Successful",
+            description: `${formatCurrency(total)} paid via inWallet. New balance: ${formatCurrency(newBalance)}`,
+            variant: "default"
+          });
+        }, 1500);
+      }, 1500);
+      
+      return true;
+    }
+    
+    return false;
+  };
+
+  // Handle payment submission
+  const handleProcessPayment = () => {
+    // If wallet payment is selected, use wallet payment flow
+    if (paymentMethod === 'wallet') {
+      if (walletBalance < total) {
+        toast({
+          title: "Insufficient Wallet Balance",
+          description: "Please add funds to your wallet or use another payment method",
+          variant: "destructive"
+        });
+        return;
+      }
+      
+      setIsProcessing(true);
+      const processed = handleWalletPayment();
+      if (processed) return;
+    }
+    
+    // If using pool payment and all members have paid, process the payment
+    if (poolPaymentMode) {
+      const unpaidMembers = poolMembers.filter(m => !m.paid);
+      if (unpaidMembers.length > 0) {
+        toast({
+          title: "Pool Payment Incomplete",
+          description: `${unpaidMembers.length} member(s) still need to pay their portion`,
+          variant: "destructive"
+        });
+        return;
+      }
+      
+      if (totalPoolContributions < total) {
+        toast({
+          title: "Insufficient Pool Amount",
+          description: `Pool total is ${formatCurrency(totalPoolContributions)}, but bill is ${formatCurrency(total)}`,
+          variant: "destructive"
+        });
+        return;
+      }
+      
+      setIsProcessing(true);
+      
+      // Simulate payment processing for pool
+      setTimeout(() => {
+        const paymentData: PaymentData = {
+          paymentMethod: 'pool',
+          orderId: orderInfo?.orderId,
+          tableNumber: tableInfo?.tableNumber,
+          amount: subtotal,
+          tip: tipAmount,
+          total,
+          timestamp: new Date(),
+          receiptType: emitReceipt ? receiptType : 'none',
+          receiptEmail: emitReceipt && receiptType === 'email' ? receiptEmail : undefined,
+          poolMembers: poolMembers,
+          inviteCode
+        };
+
+        onPaymentComplete(paymentData);
+        setIsProcessing(false);
+        
+        toast({
+          title: "Pool Payment Successful",
+          description: `${poolMembers.length} members contributed ${formatCurrency(totalPoolContributions)}`,
+          variant: "default"
+        });
+        
+        onClose();
+      }, 1500);
+      
+      return;
+    }
+    
+    // Regular non-pool payment flow
+    if (paymentMethod === 'card' && !cardLastFour) {
+      toast({
+        title: "Card Information Required",
+        description: "Please enter the last 4 digits of the card",
+        variant: "destructive"
+      });
+      return;
+    }
+
+    if (paymentMethod === 'cash' && (!cashAmount || parseFloat(cashAmount) < total)) {
+      toast({
+        title: "Invalid Cash Amount",
+        description: "Please enter a cash amount that covers the total",
+        variant: "destructive"
+      });
+      return;
+    }
+
+    if (emitReceipt && receiptType === 'email' && !receiptEmail) {
+      toast({
+        title: "Email Required",
+        description: "Please enter an email for the receipt",
+        variant: "destructive"
+      });
+      return;
+    }
+
+    setIsProcessing(true);
+
+    // Simulate payment processing
+    setTimeout(() => {
+      const paymentData: PaymentData = {
+        paymentMethod,
+        orderId: orderInfo?.orderId,
+        tableNumber: tableInfo?.tableNumber,
+        amount: subtotal,
+        tip: tipAmount,
+        total,
+        timestamp: new Date(),
+        receiptType: emitReceipt ? receiptType : 'none',
+        receiptEmail: emitReceipt && receiptType === 'email' ? receiptEmail : undefined
+      };
+
+      if (paymentMethod === 'cash') {
+        paymentData.change = change;
+      }
+
+      if (paymentMethod === 'card') {
+        paymentData.cardLastFour = cardLastFour;
+      }
+
+      onPaymentComplete(paymentData);
+      setIsProcessing(false);
+      
+      toast({
+        title: "Payment Successful",
+        description: `$${total.toFixed(2)} paid via ${paymentMethod}`,
+        variant: "default"
+      });
+      
+      onClose();
+    }, 1500);
+  };
+
+  // Format number as currency
+  const formatCurrency = (amount: number) => {
+    return new Intl.NumberFormat('en-US', {
+      style: 'currency',
+      currency: 'USD'
+    }).format(amount);
+  };
+
+  // Format percentage
+  const formatPercentage = (percentage: number) => {
+    return `${percentage}%`;
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onClose}>
+      <DialogContent className="sm:max-w-[600px]">
+        <DialogHeader>
+          <DialogTitle className="text-xl">Process Payment</DialogTitle>
+          <DialogDescription>
+            {tableInfo 
+              ? `Table ${tableInfo.tableNumber} (${tableInfo.numberOfPeople} guests)` 
+              : orderInfo?.customerName 
+                ? `Order for ${orderInfo.customerName}`
+                : `Order ${orderInfo?.orderId}`
+            }
+          </DialogDescription>
+        </DialogHeader>
+
+        <Tabs defaultValue="summary" className="w-full">
+          <TabsList className="grid w-full grid-cols-4">
+            <TabsTrigger value="summary">Summary</TabsTrigger>
+            <TabsTrigger value="payment">Payment</TabsTrigger>
+            <TabsTrigger value="pool">Pool</TabsTrigger>
+            <TabsTrigger value="receipt">Receipt</TabsTrigger>
+          </TabsList>
+          
+          {/* Order Summary Tab */}
+          <TabsContent value="summary" className="space-y-4 py-4">
+            <div className="max-h-64 overflow-y-auto space-y-3">
+              {items.map((item) => (
+                <div key={item.id} className="flex justify-between items-center">
+                  <div className="flex-1">
+                    <div className="flex items-center">
+                      <span className="font-medium mr-2">{item.quantity}×</span>
+                      <span>{item.name}</span>
+                    </div>
+                    {item.note && (
+                      <p className="text-xs text-gray-500 ml-6">{item.note}</p>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-2">
+                    {item.discount && (
+                      <Badge variant="outline" className="text-xs">-{item.discount}%</Badge>
+                    )}
+                    <span className="font-medium">{formatCurrency(item.price * item.quantity)}</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+            
+            <Separator />
+            
+            <div className="space-y-2 text-sm">
+              <div className="flex justify-between">
+                <span>Subtotal</span>
+                <span>{formatCurrency(subtotal)}</span>
+              </div>
+              <div className="flex justify-between">
+                <span>Tax ({formatPercentage(taxRate * 100)})</span>
+                <span>{formatCurrency(tax)}</span>
+              </div>
+              {serviceFee > 0 && (
+                <div className="flex justify-between">
+                  <span>Service Fee</span>
+                  <span>{formatCurrency(serviceFee)}</span>
+                </div>
+              )}
+              {tipAmount > 0 && (
+                <div className="flex justify-between">
+                  <span>Tip {tipPercentage ? `(${formatPercentage(tipPercentage)})` : ''}</span>
+                  <span>{formatCurrency(tipAmount)}</span>
+                </div>
+              )}
+            </div>
+            
+            <Separator />
+            
+            <div className="flex justify-between font-semibold text-lg">
+              <span>Total</span>
+              <span>{formatCurrency(total)}</span>
+            </div>
+            
+            {splitBill && (
+              <div className="bg-gray-50 dark:bg-gray-800 p-3 rounded-lg">
+                <div className="flex justify-between items-center">
+                  <div>
+                    <p className="font-medium">Split {splitParts} ways</p>
+                    <p className="text-sm text-gray-500">Per person amount</p>
+                  </div>
+                  <span className="font-semibold">{formatCurrency(perPersonAmount)}</span>
+                </div>
+                <div className="flex items-center mt-2">
+                  <Button 
+                    variant="outline" 
+                    size="sm" 
+                    className="h-8 w-8 rounded-full p-0"
+                    onClick={() => setSplitParts(prev => Math.max(2, prev - 1))}
+                  >-</Button>
+                  <span className="mx-3">{splitParts}</span>
+                  <Button 
+                    variant="outline" 
+                    size="sm"
+                    className="h-8 w-8 rounded-full p-0"
+                    onClick={() => setSplitParts(prev => Math.min(20, prev + 1))}
+                  >+</Button>
+                </div>
+              </div>
+            )}
+            
+            <div className="flex items-center space-x-2 mt-4">
+              <Switch 
+                id="split-bill" 
+                checked={splitBill} 
+                onCheckedChange={setSplitBill}
+              />
+              <Label htmlFor="split-bill" className="cursor-pointer">Split Bill</Label>
+            </div>
+            
+            <div className="flex items-center space-x-2">
+              <Switch 
+                id="apply-discounts" 
+                checked={appliedDiscounts} 
+                onCheckedChange={setAppliedDiscounts}
+              />
+              <Label htmlFor="apply-discounts" className="cursor-pointer">Apply Discounts</Label>
+            </div>
+          </TabsContent>
+          
+          {/* Payment Method Tab */}
+          <TabsContent value="payment" className="space-y-4 py-4">
+            <div className="space-y-4">
+              <Label className="text-base">Payment Method</Label>
+              <RadioGroup 
+                value={paymentMethod} 
+                onValueChange={setPaymentMethod}
+                className="grid grid-cols-2 gap-4"
+              >
+                <Label
+                  htmlFor="card-payment"
+                  className={`flex items-center justify-between p-4 rounded-lg border-2 ${
+                    paymentMethod === 'card'
+                      ? 'border-primary bg-primary/5'
+                      : 'border-gray-200 dark:border-gray-800'
+                  } cursor-pointer transition-colors`}
+                >
+                  <div className="flex items-center gap-3">
+                    <div className="text-primary">{PaymentIcons.card}</div>
+                    <div>
+                      <p className="font-medium">Card</p>
+                      <p className="text-xs text-gray-500">Credit or Debit</p>
+                    </div>
+                  </div>
+                  <RadioGroupItem value="card" id="card-payment" className="sr-only" />
+                </Label>
+                
+                <Label
+                  htmlFor="cash-payment"
+                  className={`flex items-center justify-between p-4 rounded-lg border-2 ${
+                    paymentMethod === 'cash'
+                      ? 'border-primary bg-primary/5'
+                      : 'border-gray-200 dark:border-gray-800'
+                  } cursor-pointer transition-colors`}
+                >
+                  <div className="flex items-center gap-3">
+                    <div className="text-primary">{PaymentIcons.cash}</div>
+                    <div>
+                      <p className="font-medium">Cash</p>
+                      <p className="text-xs text-gray-500">Physical Payment</p>
+                    </div>
+                  </div>
+                  <RadioGroupItem value="cash" id="cash-payment" className="sr-only" />
+                </Label>
+                
+                <Label
+                  htmlFor="qr-payment"
+                  className={`flex items-center justify-between p-4 rounded-lg border-2 ${
+                    paymentMethod === 'qr'
+                      ? 'border-primary bg-primary/5'
+                      : 'border-gray-200 dark:border-gray-800'
+                  } cursor-pointer transition-colors`}
+                >
+                  <div className="flex items-center gap-3">
+                    <div className="text-primary">{PaymentIcons.qr}</div>
+                    <div>
+                      <p className="font-medium">QR Code</p>
+                      <p className="text-xs text-gray-500">Scan to pay</p>
+                    </div>
+                  </div>
+                  <RadioGroupItem value="qr" id="qr-payment" className="sr-only" />
+                </Label>
+                
+                <Label
+                  htmlFor="app-payment"
+                  className={`flex items-center justify-between p-4 rounded-lg border-2 ${
+                    paymentMethod === 'app'
+                      ? 'border-primary bg-primary/5'
+                      : 'border-gray-200 dark:border-gray-800'
+                  } cursor-pointer transition-colors`}
+                >
+                  <div className="flex items-center gap-3">
+                    <div className="text-primary">{PaymentIcons.app}</div>
+                    <div>
+                      <p className="font-medium">App</p>
+                      <p className="text-xs text-gray-500">Mobile Payment</p>
+                    </div>
+                  </div>
+                  <RadioGroupItem value="app" id="app-payment" className="sr-only" />
+                </Label>
+                
+                <Label
+                  htmlFor="wallet-payment"
+                  className={`flex items-center justify-between p-4 rounded-lg border-2 ${
+                    paymentMethod === 'wallet'
+                      ? 'border-primary bg-primary/5'
+                      : 'border-gray-200 dark:border-gray-800'
+                  } cursor-pointer transition-colors`}
+                >
+                  <div className="flex items-center gap-3">
+                    <div className="text-primary">{PaymentIcons.wallet}</div>
+                    <div>
+                      <p className="font-medium">inWallet</p>
+                      <p className="text-xs text-gray-500">INBONAIRE Balance</p>
+                    </div>
+                  </div>
+                  <RadioGroupItem value="wallet" id="wallet-payment" className="sr-only" />
+                </Label>
+              </RadioGroup>
+            </div>
+            
+            <Separator />
+            
+            {/* Payment Method Details */}
+            {paymentMethod === 'card' && (
+              <div className="space-y-3">
+                <Label htmlFor="card-last-four">Last 4 Digits</Label>
+                <Input
+                  id="card-last-four"
+                  placeholder="1234"
+                  maxLength={4}
+                  value={cardLastFour}
+                  onChange={(e) => {
+                    const value = e.target.value.replace(/[^0-9]/g, '');
+                    setCardLastFour(value);
+                  }}
+                />
+              </div>
+            )}
+            
+            {paymentMethod === 'cash' && (
+              <div className="space-y-3">
+                <div className="flex justify-between items-center">
+                  <Label htmlFor="cash-amount">Cash Amount</Label>
+                  <span className="text-sm font-medium">Total: {formatCurrency(total)}</span>
+                </div>
+                <Input
+                  id="cash-amount"
+                  placeholder="0.00"
+                  type="number"
+                  min={total}
+                  step="0.01"
+                  value={cashAmount}
+                  onChange={(e) => setCashAmount(e.target.value)}
+                />
+                
+                {parseFloat(cashAmount) > 0 && (
+                  <div className="bg-gray-50 dark:bg-gray-800 p-3 rounded-md mt-2">
+                    <div className="flex justify-between">
+                      <span>Change</span>
+                      <span className="font-medium">{formatCurrency(change)}</span>
+                    </div>
+                  </div>
+                )}
+                
+                <div className="grid grid-cols-3 gap-2 mt-2">
+                  {[5, 10, 20, 50, 100].map((amount) => (
+                    <Button
+                      key={amount}
+                      variant="outline"
+                      onClick={() => setCashAmount(amount.toString())}
+                    >
+                      ${amount}
+                    </Button>
+                  ))}
+                  <Button
+                    variant="outline"
+                    onClick={() => setCashAmount(total.toFixed(2))}
+                  >
+                    Exact
+                  </Button>
+                </div>
+              </div>
+            )}
+            
+            {paymentMethod === 'qr' && (
+              <div className="flex justify-center p-4">
+                <div className="w-48 h-48 border-2 border-gray-300 dark:border-gray-700 rounded-lg flex items-center justify-center bg-white">
+                  <svg viewBox="0 0 100 100" width="80%" height="80%" fill="black">
+                    <rect x="10" y="10" width="20" height="20" />
+                    <rect x="35" y="10" width="5" height="5" />
+                    <rect x="45" y="10" width="15" height="5" />
+                    <rect x="65" y="10" width="15" height="5" />
+                    <rect x="85" y="10" width="5" height="5" />
+                    <rect x="10" y="35" width="5" height="5" />
+                    <rect x="20" y="35" width="5" height="5" />
+                    <rect x="35" y="35" width="10" height="5" />
+                    <rect x="50" y="35" width="5" height="5" />
+                    <rect x="65" y="35" width="5" height="10" />
+                    <rect x="75" y="35" width="5" height="5" />
+                    <rect x="85" y="35" width="5" height="10" />
+                    <rect x="10" y="45" width="5" height="15" />
+                    <rect x="20" y="45" width="5" height="5" />
+                    <rect x="30" y="45" width="15" height="5" />
+                    <rect x="50" y="45" width="10" height="5" />
+                    <rect x="10" y="65" width="5" height="10" />
+                    <rect x="20" y="65" width="10" height="5" />
+                    <rect x="35" y="65" width="5" height="10" />
+                    <rect x="45" y="65" width="5" height="5" />
+                    <rect x="55" y="65" width="15" height="5" />
+                    <rect x="75" y="65" width="5" height="5" />
+                    <rect x="85" y="65" width="5" height="5" />
+                    <rect x="10" y="80" width="5" height="10" />
+                    <rect x="20" y="85" width="5" height="5" />
+                    <rect x="30" y="85" width="10" height="5" />
+                    <rect x="45" y="85" width="5" height="5" />
+                    <rect x="55" y="85" width="5" height="5" />
+                    <rect x="65" y="85" width="10" height="5" />
+                    <rect x="80" y="85" width="10" height="5" />
+                    
+                    {/* QR code center logo */}
+                    <rect x="40" y="40" width="20" height="20" fill="white" />
+                    <circle cx="50" cy="50" r="8" fill="black" />
+                  </svg>
+                </div>
+              </div>
+            )}
+            
+            {paymentMethod === 'app' && (
+              <div className="space-y-4 text-center p-2">
+                <p className="text-sm">Customer can complete payment through:</p>
+                <div className="flex justify-center gap-4">
+                  <Button variant="outline" className="flex-1">
+                    <svg className="w-5 h-5 mr-2" viewBox="0 0 24 24">
+                      <path fill="currentColor" d="M17.25 12c0 1.8-0.3 3.5-0.7 5H6.35c-0.4-1.5-0.7-3.2-0.7-5s0.3-3.5 0.7-5h10.2c0.4 1.5 0.7 3.2 0.7 5z" />
+                      <path fill="currentColor" d="M17.55 19c-0.5 1.2-1.2 2.1-1.9 2.8-0.7 0.7-1.4 1-2.1 1l-0.1-0.5c0.9-0.5 1.7-1.5 2.3-2.8 0.6-1.2 1-2.7 1.2-4.5h-3.8c0 1.2 0.1 2.3 0.2 3.3 0.1 1 0.3 1.7 0.5 2.2l-0.4 0.1c-0.3-0.7-0.5-1.5-0.6-2.5-0.1-1-0.2-2-0.2-3.1h-2.6c0 1.1-0.1 2.1-0.2 3.1-0.1 1-0.3 1.8-0.6 2.5l-0.4-0.1c0.2-0.5 0.4-1.2 0.5-2.2 0.1-1 0.2-2.1 0.2-3.3h-3.8c0.2 1.8 0.6 3.3 1.2 4.5 0.6 1.3 1.4 2.3 2.3 2.8l-0.1 0.5c-0.7 0-1.4-0.3-2.1-1-0.7-0.7-1.4-1.6-1.9-2.8-0.5-1.2-0.9-2.5-1.1-4h-0.4v-1h0.5c0-0.7 0.1-1.3 0.2-1.9 0.1-0.6 0.2-1.2 0.4-1.7 0.2-0.6 0.4-1.1 0.6-1.5h0.4c-0.3 0.6-0.6 1.4-0.8 2.3-0.2 0.9-0.3 1.9-0.4 2.9h0.5c0.2-1.6 0.5-3 1.1-4.2 0.5-1.2 1.2-2.1 1.9-2.8 0.7-0.7 1.4-1 2.1-1l0.1 0.5c-0.9 0.5-1.7 1.5-2.3 2.8-0.6 1.2-1 2.7-1.2 4.5h3.8c0-1.2-0.1-2.3-0.2-3.3-0.1-1-0.3-1.7-0.5-2.2l0.4-0.1c0.3 0.7 0.5 1.5 0.6 2.5 0.1 1 0.2 2 0.2 3.1h2.6c0-1.1 0.1-2.1 0.2-3.1 0.1-1 0.3-1.8 0.6-2.5l0.4 0.1c-0.2 0.5-0.4 1.2-0.5 2.2-0.1 1-0.2 2.1-0.2 3.3h3.8c-0.2-1.8-0.6-3.3-1.2-4.5-0.6-1.3-1.4-2.3-2.3-2.8l0.1-0.5c0.7 0 1.4 0.3 2.1 1 0.7 0.7 1.4 1.6 1.9 2.8 0.5 1.2 0.9 2.5 1.1 4h0.4v1h-0.5c0 0.7-0.1 1.3-0.2 1.9-0.1 0.6-0.2 1.2-0.4 1.7-0.2 0.6-0.4 1.1-0.6 1.5h-0.4c0.3-0.6 0.6-1.4 0.8-2.3 0.2-0.9 0.3-1.9 0.4-2.9h-0.5c-0.2 1.6-0.5 3-1.1 4.2z" />
+                    </svg>
+                    Apple Pay
+                  </Button>
+                  <Button variant="outline" className="flex-1">
+                    <svg className="w-5 h-5 mr-2" viewBox="0 0 24 24">
+                      <path fill="currentColor" d="M12,2A10,10 0 0,1 22,12A10,10 0 0,1 12,22A10,10 0 0,1 2,12A10,10 0 0,1 12,2M15.32,7.85C14.36,7.85 13.5,8.15 12.74,8.77C12.12,9.15 11.68,9.41 11.41,9.41C11.11,9.41 10.67,9.15 10.06,8.77C9.34,8.15 8.5,7.85 7.56,7.85C6.5,7.85 5.56,8.24 4.76,9C3.97,9.77 3.57,10.71 3.57,11.79C3.57,12.08 3.59,12.35 3.64,12.6C3.83,13.65 4.35,14.7 5.23,15.77C6.09,16.83 6.86,17.39 7.56,17.39C8.15,17.39 8.9,17 9.78,16.21C10.5,15.56 11.07,15.24 11.5,15.24C11.93,15.24 12.5,15.56 13.22,16.21C14.09,17 14.85,17.39 15.44,17.39C16.5,17.39 17.5,16.42 18.45,14.46C18.83,13.62 19.09,12.85 19.22,12.15C19.29,11.85 19.32,11.56 19.32,11.29C19.32,10.24 18.93,9.31 18.16,8.54C17.39,7.77 16.46,7.4 15.32,7.85Z" />
+                    </svg>
+                    Pay
+                  </Button>
+                </div>
+                <div className="text-sm text-gray-500 mt-2">
+                  Payment confirmation will appear automatically when completed
+                </div>
+              </div>
+            )}
+            
+            {paymentMethod === 'wallet' && (
+              <div className="space-y-4">
+                <div className="bg-orange-50 dark:bg-orange-900/20 p-4 rounded-lg">
+                  <div className="flex items-center justify-between mb-3">
+                    <div className="flex items-center gap-2">
+                      <div className="h-10 w-10 bg-orange-100 dark:bg-orange-800 rounded-full flex items-center justify-center">
+                        <div className="text-orange-500 dark:text-orange-400">{PaymentIcons.wallet}</div>
+                      </div>
+                      <div>
+                        <p className="font-medium">{walletUser}</p>
+                        <p className="text-xs text-gray-500">ID: {walletUserId}</p>
+                      </div>
+                    </div>
+                    <div>
+                      <Badge className={walletBalance >= total ? 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-300' : 'bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-300'}>
+                        {walletBalance >= total ? 'Sufficient Funds' : 'Insufficient Funds'}
+                      </Badge>
+                    </div>
+                  </div>
+                  
+                  <div className="space-y-3">
+                    <div className="flex justify-between text-sm font-medium border-b pb-1">
+                      <span>Payment Amount:</span>
+                      <span>${total.toFixed(2)}</span>
+                    </div>
+                    
+                    <div className="flex items-center justify-between text-sm">
+                      <span>Status:</span>
+                      {walletBalance >= total ? (
+                        <div className="flex items-center gap-1 text-green-600 dark:text-green-400">
+                          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                            <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
+                            <polyline points="22 4 12 14.01 9 11.01" />
+                          </svg>
+                          <span>Ready for Payment</span>
+                        </div>
+                      ) : (
+                        <div className="flex items-center gap-1 text-red-600 dark:text-red-400">
+                          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                            <circle cx="12" cy="12" r="10" />
+                            <line x1="12" x2="12" y1="8" y2="12" />
+                            <line x1="12" x2="12.01" y1="16" y2="16" />
+                          </svg>
+                          <span>Funds Check Failed</span>
+                        </div>
+                      )}
+                    </div>
+                    
+                    <div className="text-xs text-gray-500 mt-1 italic">
+                      Customer's exact balance is private and only visible in the INBONAIRE app
+                    </div>
+                  </div>
+                </div>
+                
+                {walletBalance < total && (
+                  <div className="bg-red-50 dark:bg-red-900/20 p-4 rounded-lg">
+                    <div className="flex items-center gap-2 text-red-600 dark:text-red-400">
+                      <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <circle cx="12" cy="12" r="10" />
+                        <line x1="12" x2="12" y1="8" y2="12" />
+                        <line x1="12" x2="12.01" y1="16" y2="16" />
+                      </svg>
+                      <span className="font-medium">Insufficient Balance</span>
+                    </div>
+                    <p className="text-sm mt-2">
+                      The wallet balance is lower than the required amount. Please add funds or use another payment method.
+                    </p>
+                    <Button 
+                      variant="outline" 
+                      className="w-full mt-3"
+                      onClick={() => {
+                        toast({
+                          title: "Opening INBONAIRE App",
+                          description: "Redirecting to top up wallet in the main app",
+                        });
+                        setShowTopUpPrompt(true);
+                      }}
+                    >
+                      Top Up Wallet
+                    </Button>
+                  </div>
+                )}
+                
+                {walletBalance >= total && !isBiometricVerified && !walletTransactionId && (
+                  <Button 
+                    className="w-full"
+                    onClick={() => {
+                      setShowBiometricPrompt(true);
+                      // Simulate biometric verification
+                      setTimeout(() => {
+                        setIsBiometricVerified(true);
+                        // Generate transaction ID with WB- prefix
+                        const transactionId = `WB-${Math.floor(10000 + Math.random() * 90000)}`;
+                        // Simulate transaction processing
+                        setTimeout(() => {
+                          setWalletTransactionId(transactionId);
+                          setWalletBalance(prev => prev - total);
+                          
+                          toast({
+                            title: "Payment Successful",
+                            description: `${formatCurrency(total)} paid via inWallet`,
+                            variant: "default"
+                          });
+                        }, 1500);
+                      }, 1500);
+                    }}
+                  >
+                    Verify and Pay with inWallet
+                  </Button>
+                )}
+                
+                {walletBalance >= total && isBiometricVerified && !walletTransactionId && (
+                  <div className="p-4 flex flex-col items-center">
+                    <svg className="animate-spin h-8 w-8 text-primary" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                    </svg>
+                    <p className="text-sm mt-3">Processing wallet payment...</p>
+                    <p className="text-xs text-gray-500 mt-1">Verifying with FaceID</p>
+                  </div>
+                )}
+                
+                {walletTransactionId && (
+                  <div className="bg-green-50 dark:bg-green-900/20 p-4 rounded-lg">
+                    <div className="flex items-center gap-2 text-green-600 dark:text-green-400">
+                      <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
+                        <polyline points="22 4 12 14.01 9 11.01" />
+                      </svg>
+                      <span className="font-medium">Payment Successful</span>
+                    </div>
+                    <div className="text-sm mt-2 space-y-1">
+                      <div className="flex justify-between">
+                        <span>Transaction ID:</span>
+                        <span className="font-mono">{walletTransactionId}</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span>New Balance:</span>
+                        <span>${walletBalance.toFixed(2)}</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span>Time:</span>
+                        <span>{new Date().toLocaleTimeString()}</span>
+                      </div>
+                    </div>
+                  </div>
+                )}
+                
+                {/* Show biometric verification simulation dialog */}
+                {showBiometricPrompt && (
+                  <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
+                    <div className="bg-white dark:bg-gray-900 rounded-lg p-6 max-w-sm w-full mx-4">
+                      <div className="text-center mb-4">
+                        <div className="h-16 w-16 mx-auto mb-4 bg-blue-100 dark:bg-blue-900 rounded-full flex items-center justify-center">
+                          <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-blue-600 dark:text-blue-400">
+                            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10" />
+                          </svg>
+                        </div>
+                        <h3 className="text-lg font-semibold">Biometric Verification</h3>
+                        <p className="text-sm text-gray-500 mt-1">
+                          Verify your identity to complete this payment
+                        </p>
+                      </div>
+                      <div className="animate-pulse flex justify-center my-6">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1" strokeLinecap="round" strokeLinejoin="round">
+                          <path d="M12 11c0 1.66-1.34 3-3 3s-3-1.34-3-3 1.34-3 3-3 3 1.34 3 3" />
+                          <path d="M12 11c0-1.66 1.34-3 3-3s3 1.34 3 3-1.34 3-3 3" />
+                          <path d="M15 11c0 1.66 1.34 3 3 3s3-1.34 3-3-1.34-3-3-3-3 1.34-3 3M3 11c0-1.66 1.34-3 3-3" />
+                          <path d="M18 8c1.66 0 3-1.34 3-3s-1.34-3-3-3-3 1.34-3 3 1.34 3 3 3M6 8c-1.66 0-3-1.34-3-3s1.34-3 3-3 3 1.34 3 3-1.34 3-3 3" />
+                          <path d="M18 16c1.66 0 3 1.34 3 3s-1.34 3-3 3-3-1.34-3-3 1.34-3 3-3M6 16c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3" />
+                          <path d="M12 13c0 1.66-1.34 3-3 3s-3-1.34-3-3" />
+                          <path d="M12 13c0 1.66 1.34 3 3 3s3-1.34 3-3" />
+                        </svg>
+                      </div>
+                      <p className="text-center text-sm text-gray-500">
+                        Scan in progress...
+                      </p>
+                    </div>
+                  </div>
+                )}
+                
+                {/* Show top-up wallet prompt */}
+                {showTopUpPrompt && (
+                  <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
+                    <div className="bg-white dark:bg-gray-900 rounded-lg p-6 max-w-sm w-full mx-4">
+                      <div className="text-center mb-4">
+                        <div className="h-16 w-16 mx-auto mb-4 bg-orange-100 dark:bg-orange-900 rounded-full flex items-center justify-center">
+                          {PaymentIcons.wallet}
+                        </div>
+                        <h3 className="text-lg font-semibold">Top Up Wallet</h3>
+                        <p className="text-sm text-gray-500 mt-1">
+                          Add funds to your INBONAIRE wallet
+                        </p>
+                      </div>
+                      
+                      <div className="space-y-4 mt-6">
+                        <div className="grid grid-cols-2 gap-3">
+                          {[20, 50, 100, 200].map((amount) => (
+                            <Button
+                              key={amount}
+                              variant="outline"
+                              onClick={() => {
+                                // Simulate adding funds to wallet
+                                setWalletBalance(prev => prev + amount);
+                                setShowTopUpPrompt(false);
+                                
+                                toast({
+                                  title: "Wallet Updated",
+                                  description: `Added ${formatCurrency(amount)} to your wallet`,
+                                });
+                              }}
+                            >
+                              ${amount}
+                            </Button>
+                          ))}
+                        </div>
+                        
+                        <Button 
+                          variant="outline" 
+                          className="w-full"
+                          onClick={() => setShowTopUpPrompt(false)}
+                        >
+                          Cancel
+                        </Button>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+            
+            <Separator />
+            
+            {/* Tip Selection */}
+            <div className="space-y-4">
+              <Label className="text-base">Add Tip</Label>
+              <div className="grid grid-cols-3 gap-3">
+                {tipSuggestions.map((percentage) => (
+                  <Button
+                    key={percentage}
+                    variant={tipPercentage === percentage ? "default" : "outline"}
+                    className="h-16"
+                    onClick={() => {
+                      setTipPercentage(percentage);
+                      setCustomTipAmount('');
+                    }}
+                  >
+                    <div className="flex flex-col items-center">
+                      <span className="text-lg font-bold">{percentage}%</span>
+                      <span className="text-xs">
+                        {formatCurrency(subtotal * (percentage / 100))}
+                      </span>
+                    </div>
+                  </Button>
+                ))}
+                
+                <Button
+                  variant={tipPercentage === 0 ? "default" : "outline"}
+                  className="h-16"
+                  onClick={() => {
+                    setTipPercentage(0);
+                    setCustomTipAmount('');
+                  }}
+                >
+                  <div className="flex flex-col items-center">
+                    <span className="text-lg font-bold">No Tip</span>
+                    <span className="text-xs">$0.00</span>
+                  </div>
+                </Button>
+                
+                <Button
+                  variant={tipPercentage === null ? "default" : "outline"}
+                  className="h-16 col-span-2"
+                  onClick={() => setTipPercentage(null)}
+                >
+                  <div className="flex flex-col items-center w-full">
+                    <span className="text-lg font-bold">Custom</span>
+                    <Input
+                      className="mt-1 h-6 text-center"
+                      placeholder="0.00"
+                      value={customTipAmount}
+                      onChange={(e) => setCustomTipAmount(e.target.value)}
+                      onClick={(e) => e.stopPropagation()}
+                    />
+                  </div>
+                </Button>
+              </div>
+            </div>
+          </TabsContent>
+          
+          {/* Pool Payment Tab */}
+          <TabsContent value="pool" className="space-y-4 py-4">
+            <div className="space-y-4">
+              <div className="flex items-center justify-between">
+                <Label className="text-base font-semibold">Payment Pool</Label>
+                <div className="flex items-center space-x-2">
+                  <Switch 
+                    id="pool-payment-mode" 
+                    checked={poolPaymentMode} 
+                    onCheckedChange={setPoolPaymentMode}
+                  />
+                  <Label htmlFor="pool-payment-mode" className="cursor-pointer">Enable Pool</Label>
+                </div>
+              </div>
+
+              {poolPaymentMode && (
+                <>
+                  {/* Pool Members Section */}
+                  <div className="border rounded-md">
+                    <div className="p-3 bg-gray-50 dark:bg-gray-800 border-b flex justify-between items-center">
+                      <h3 className="font-medium">Pool Members</h3>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          setPoolMembers([
+                            ...poolMembers, 
+                            { name: `Guest ${poolMembers.length + 1}`, contribution: 0, paid: false }
+                          ]);
+                        }}
+                      >
+                        Add Member
+                      </Button>
+                    </div>
+                    <div className="divide-y">
+                      {poolMembers.map((member, index) => (
+                        <div key={index} className={`p-3 ${member.paid ? 'bg-green-50 dark:bg-green-900/20' : ''}`}>
+                          <div className="flex justify-between items-center mb-2">
+                            <div className="flex items-center gap-2">
+                              <Input
+                                value={member.name}
+                                onChange={(e) => {
+                                  const newMembers = [...poolMembers];
+                                  newMembers[index].name = e.target.value;
+                                  setPoolMembers(newMembers);
+                                }}
+                                className="h-8"
+                                placeholder="Guest name"
+                              />
+                              <Input
+                                type="number"
+                                value={member.contribution}
+                                onChange={(e) => {
+                                  const newMembers = [...poolMembers];
+                                  newMembers[index].contribution = parseFloat(e.target.value) || 0;
+                                  setPoolMembers(newMembers);
+                                }}
+                                className="h-8 w-24"
+                                placeholder="0.00"
+                              />
+                            </div>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              className="h-8 px-2 text-gray-500 hover:text-red-500"
+                              onClick={() => {
+                                const newMembers = [...poolMembers];
+                                newMembers.splice(index, 1);
+                                setPoolMembers(newMembers);
+                              }}
+                            >
+                              ×
+                            </Button>
+                          </div>
+                          
+                          {!member.paid && (
+                            <div className="flex justify-end gap-2 mt-2">
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                className="h-7"
+                                onClick={() => {
+                                  const newMembers = [...poolMembers];
+                                  newMembers[index].paid = true;
+                                  newMembers[index].paymentMethod = 'card';
+                                  setPoolMembers(newMembers);
+                                  
+                                  toast({
+                                    title: "Payment Received",
+                                    description: `${member.name} paid ${formatCurrency(member.contribution)} via card`,
+                                    variant: "default"
+                                  });
+                                }}
+                              >
+                                Pay with Card
+                              </Button>
+                              <Button
+                                size="sm"
+                                className="h-7"
+                                onClick={() => {
+                                  const newMembers = [...poolMembers];
+                                  newMembers[index].paid = true;
+                                  newMembers[index].paymentMethod = 'app';
+                                  setPoolMembers(newMembers);
+                                  
+                                  toast({
+                                    title: "Payment Received",
+                                    description: `${member.name} paid ${formatCurrency(member.contribution)} via mobile app`,
+                                    variant: "default"
+                                  });
+                                }}
+                              >
+                                Pay with App
+                              </Button>
+                              <Button
+                                size="sm"
+                                className="h-7"
+                                onClick={() => {
+                                  const newMembers = [...poolMembers];
+                                  newMembers[index].paid = true;
+                                  newMembers[index].paymentMethod = 'cash';
+                                  setPoolMembers(newMembers);
+                                  
+                                  toast({
+                                    title: "Payment Received",
+                                    description: `${member.name} paid ${formatCurrency(member.contribution)} via cash`,
+                                    variant: "default"
+                                  });
+                                }}
+                              >
+                                Pay with Cash
+                              </Button>
+                              <Button
+                                size="sm"
+                                className="h-7"
+                                onClick={() => {
+                                  const newMembers = [...poolMembers];
+                                  newMembers[index].paid = true;
+                                  newMembers[index].paymentMethod = 'wallet';
+                                  setPoolMembers(newMembers);
+                                  
+                                  toast({
+                                    title: "Payment Received",
+                                    description: `${member.name} paid ${formatCurrency(member.contribution)} via inWallet`,
+                                    variant: "default"
+                                  });
+                                }}
+                              >
+                                Pay with inWallet
+                              </Button>
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                    <div className="p-3 bg-gray-50 dark:bg-gray-800 border-t flex flex-col gap-2">
+                      <div className="flex justify-between">
+                        <span>Total Contributed:</span>
+                        <span className="font-medium">{formatCurrency(totalPoolContributions)}</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span>Bill Total:</span>
+                        <span className="font-medium">{formatCurrency(total)}</span>
+                      </div>
+                      <div className="flex justify-between font-medium">
+                        <span className={totalPoolContributions < total ? 'text-red-500' : 'text-green-500'}>
+                          {totalPoolContributions < total ? 'Shortage' : 'Excess'}:
+                        </span>
+                        <span className={totalPoolContributions < total ? 'text-red-500' : 'text-green-500'}>
+                          {formatCurrency(Math.abs(totalPoolContributions - total))}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Pool Status Card */}
+                  <Card className="bg-gray-50 dark:bg-gray-800">
+                    <CardHeader className="pb-2">
+                      <CardTitle className="text-lg">Pool Status</CardTitle>
+                      <CardDescription>
+                        Total bill: {formatCurrency(total)} • Pool: {formatCurrency(totalPoolContributions)}
+                      </CardDescription>
+                    </CardHeader>
+                    <CardContent className="pb-3">
+                      <div className="space-y-1">
+                        <div className="flex justify-between text-sm">
+                          <span>Remaining:</span>
+                          <span className="font-medium">{formatCurrency(remainingPoolAmount)}</span>
+                        </div>
+                        <Progress 
+                          value={(1 - remainingPoolAmount / totalPoolContributions) * 100} 
+                          className="h-2"
+                        />
+                        <div className="text-xs text-right text-gray-500">
+                          {Math.round((1 - remainingPoolAmount / totalPoolContributions) * 100)}% collected
+                        </div>
+                      </div>
+                    </CardContent>
+                  </Card>
+
+                  {/* Invite Code Section */}
+                  <Card>
+                    <CardHeader className="pb-2">
+                      <CardTitle className="text-lg flex justify-between items-center">
+                        <span>Invite to Table Pot</span>
+                        <Button 
+                          variant="outline" 
+                          size="sm"
+                          onClick={generateInviteCode}
+                          className="text-xs h-8"
+                        >
+                          <Icon name="forward" className="mr-1 h-3 w-3" />
+                          Regenerate
+                        </Button>
+                      </CardTitle>
+                      <CardDescription>
+                        Share this code to allow customers to join the payment pool
+                      </CardDescription>
+                    </CardHeader>
+                    <CardContent className="pt-0">
+                      <div className="grid grid-cols-2 gap-3">
+                        <div className="flex flex-col justify-center items-center border rounded-md p-3 bg-white">
+                          <div className="w-32 h-32 border border-gray-300 rounded-md flex items-center justify-center bg-white mb-2">
+                            <svg viewBox="0 0 100 100" width="80%" height="80%" fill="black">
+                              <rect x="10" y="10" width="20" height="20" />
+                              <rect x="35" y="10" width="5" height="5" />
+                              <rect x="45" y="10" width="15" height="5" />
+                              <rect x="65" y="10" width="15" height="5" />
+                              <rect x="85" y="10" width="5" height="5" />
+                              <rect x="10" y="35" width="5" height="5" />
+                              <rect x="20" y="35" width="5" height="5" />
+                              <rect x="35" y="35" width="10" height="5" />
+                              <rect x="50" y="35" width="5" height="5" />
+                              <rect x="65" y="35" width="5" height="10" />
+                              <rect x="75" y="35" width="5" height="5" />
+                              <rect x="85" y="35" width="5" height="10" />
+                              <rect x="10" y="45" width="5" height="15" />
+                              <rect x="20" y="45" width="5" height="5" />
+                              <rect x="30" y="45" width="15" height="5" />
+                              <rect x="50" y="45" width="10" height="5" />
+                              <rect x="10" y="65" width="5" height="10" />
+                              <rect x="20" y="65" width="10" height="5" />
+                              <rect x="35" y="65" width="5" height="10" />
+                              <rect x="45" y="65" width="5" height="5" />
+                              <rect x="55" y="65" width="15" height="5" />
+                              <rect x="75" y="65" width="5" height="5" />
+                              <rect x="85" y="65" width="5" height="5" />
+                              <rect x="10" y="80" width="5" height="10" />
+                              <rect x="20" y="85" width="5" height="5" />
+                              <rect x="30" y="85" width="10" height="5" />
+                              <rect x="45" y="85" width="5" height="5" />
+                              <rect x="55" y="85" width="5" height="5" />
+                              <rect x="65" y="85" width="10" height="5" />
+                              <rect x="80" y="85" width="10" height="5" />
+                            </svg>
+                          </div>
+                          <span className="text-xs text-gray-500">Scan to join pool</span>
+                        </div>
+                        
+                        <div className="flex flex-col justify-center">
+                          <Label className="mb-1 text-sm">Invite Code</Label>
+                          <div className="flex items-center gap-2 mb-3">
+                            <Input 
+                              value={inviteCode} 
+                              className="font-mono text-lg font-bold text-center" 
+                              readOnly
+                            />
+                            <Button 
+                              size="icon"
+                              variant="outline"
+                              className="shrink-0"
+                              onClick={() => {
+                                navigator.clipboard.writeText(inviteCode);
+                                toast({
+                                  title: "Copied",
+                                  description: "Invite code copied to clipboard",
+                                });
+                              }}
+                            >
+                              <Icon name="check-circle" className="h-4 w-4" />
+                            </Button>
+                          </div>
+                          
+                          <div className="grid grid-cols-2 gap-2">
+                            <Button 
+                              variant="outline" 
+                              className="w-full"
+                              onClick={() => handleSendInvite('chat')}
+                            >
+                              <Icon name="chat" className="mr-2 h-4 w-4" />
+                              Send to Chat
+                            </Button>
+                            <Button 
+                              variant="default" 
+                              className="w-full"
+                              onClick={() => handleSendInvite('sms')}
+                            >
+                              <Icon name="forward" className="mr-2 h-4 w-4" />
+                              Send SMS
+                            </Button>
+                          </div>
+                        </div>
+                      </div>
+                    </CardContent>
+                  </Card>
+                  
+                  <div className="text-sm text-center text-gray-500 mt-2">
+                    Each member can use their preferred payment method, and contributions are tracked in real-time.
+                  </div>
+                </>
+              )}
+
+              {!poolPaymentMode && (
+                <div className="text-center py-8">
+                  <div className="text-gray-400 mb-4">
+                    <svg
+                      xmlns="http://www.w3.org/2000/svg"
+                      width="48"
+                      height="48"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      className="mx-auto"
+                    >
+                      <path d="M17 7 7 17"/>
+                      <path d="M7 7 17 17"/>
+                      <circle cx="12" cy="12" r="10"/>
+                    </svg>
+                  </div>
+                  <h3 className="text-lg font-medium mb-2">Pool Payment is Disabled</h3>
+                  <p className="text-gray-500 max-w-md mx-auto">
+                    Enable pool payment to allow multiple people to contribute to the bill. 
+                    Each person can pay their portion using their preferred payment method.
+                  </p>
+                  <Button 
+                    className="mt-4"
+                    onClick={() => setPoolPaymentMode(true)}
+                  >
+                    Enable Pool Payment
+                  </Button>
+                </div>
+              )}
+            </div>
+          </TabsContent>
+          
+          {/* Receipt Tab */}
+          <TabsContent value="receipt" className="space-y-4 py-4">
+            <div className="flex items-center space-x-2">
+              <Switch
+                id="emit-receipt"
+                checked={emitReceipt}
+                onCheckedChange={setEmitReceipt}
+              />
+              <Label htmlFor="emit-receipt" className="cursor-pointer">
+                Generate Receipt
+              </Label>
+            </div>
+            
+            {emitReceipt && (
+              <div className="space-y-4 mt-4">
+                <RadioGroup
+                  value={receiptType}
+                  onValueChange={(value) => setReceiptType(value as 'email' | 'print')}
+                  className="grid grid-cols-2 gap-4"
+                >
+                  <Label
+                    htmlFor="print-receipt"
+                    className={`flex items-center justify-between p-4 rounded-lg border-2 ${
+                      receiptType === 'print'
+                        ? 'border-primary bg-primary/5'
+                        : 'border-gray-200 dark:border-gray-800'
+                    } cursor-pointer transition-colors`}
+                  >
+                    <div className="flex items-center gap-3">
+                      <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-primary">
+                        <polyline points="6 9 6 2 18 2 18 9" />
+                        <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
+                        <rect width="12" height="8" x="6" y="14" />
+                      </svg>
+                      <div>
+                        <p className="font-medium">Print</p>
+                        <p className="text-xs text-gray-500">Physical receipt</p>
+                      </div>
+                    </div>
+                    <RadioGroupItem value="print" id="print-receipt" className="sr-only" />
+                  </Label>
+                  
+                  <Label
+                    htmlFor="email-receipt"
+                    className={`flex items-center justify-between p-4 rounded-lg border-2 ${
+                      receiptType === 'email'
+                        ? 'border-primary bg-primary/5'
+                        : 'border-gray-200 dark:border-gray-800'
+                    } cursor-pointer transition-colors`}
+                  >
+                    <div className="flex items-center gap-3">
+                      <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-primary">
+                        <rect width="20" height="16" x="2" y="4" rx="2" />
+                        <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
+                      </svg>
+                      <div>
+                        <p className="font-medium">Email</p>
+                        <p className="text-xs text-gray-500">Digital receipt</p>
+                      </div>
+                    </div>
+                    <RadioGroupItem value="email" id="email-receipt" className="sr-only" />
+                  </Label>
+                </RadioGroup>
+                
+                {receiptType === 'email' && (
+                  <div className="space-y-2">
+                    <Label htmlFor="receipt-email">Email Address</Label>
+                    <Input
+                      id="receipt-email"
+                      type="email"
+                      placeholder="customer@example.com"
+                      value={receiptEmail}
+                      onChange={(e) => setReceiptEmail(e.target.value)}
+                    />
+                  </div>
+                )}
+                
+                <div className="bg-gray-50 dark:bg-gray-800 p-4 rounded-lg mt-4">
+                  <div className="flex items-center justify-between mb-2">
+                    <p className="font-semibold">Receipt Preview</p>
+                    {poolPaymentMode && (
+                      <div className="text-xs text-gray-500">Pool code: {inviteCode}</div>
+                    )}
+                  </div>
+                  <div className="border border-dashed border-gray-300 dark:border-gray-700 p-4 rounded bg-white dark:bg-gray-900">
+                    <div className="text-center mb-3">
+                      <div className="flex items-center justify-center mb-2">
+                        <div className="h-12 w-12 bg-orange-500 rounded-full flex items-center justify-center mr-2">
+                          <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                            <path d="M10 4a6 6 0 1 0 0 12 6 6 0 1 0 0 0" />
+                            <path d="M8 14l1-5" />
+                            <path d="M14 8l1-4" />
+                            <path d="M9 14l5-1" />
+                          </svg>
+                        </div>
+                        <p className="font-bold text-lg">{businessName}</p>
+                      </div>
+                      <p className="text-xs">{businessEmail}</p>
+                      <p className="text-xs">Tel: {businessContact}</p>
+                    </div>
+                    
+                    <div className="text-xs mb-3">
+                      <div className="flex justify-between">
+                        <span>Date:</span>
+                        <span>{new Date().toLocaleDateString()}</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span>Time:</span>
+                        <span>{new Date().toLocaleTimeString()}</span>
+                      </div>
+                      {tableInfo ? (
+                        <div className="flex justify-between">
+                          <span>Table:</span>
+                          <span>{tableInfo.tableNumber}</span>
+                        </div>
+                      ) : (
+                        <div className="flex justify-between">
+                          <span>Order ID:</span>
+                          <span>{orderInfo?.orderId || '---'}</span>
+                        </div>
+                      )}
+                      <div className="flex justify-between">
+                        <span>Server:</span>
+                        <span>John D.</span>
+                      </div>
+                    </div>
+                    
+                    <div className="border-t border-b border-gray-200 dark:border-gray-700 py-2 mb-3">
+                      <div className="flex justify-between text-xs font-medium">
+                        <span>Item</span>
+                        <span>Amount</span>
+                      </div>
+                      {items.slice(0, 3).map((item) => (
+                        <div key={item.id} className="flex justify-between text-xs mt-1">
+                          <span>
+                            {item.quantity}x {item.name}
+                          </span>
+                          <span>{formatCurrency(item.price * item.quantity)}</span>
+                        </div>
+                      ))}
+                      {items.length > 3 && (
+                        <div className="text-xs text-center mt-1">
+                          ... and {items.length - 3} more items
+                        </div>
+                      )}
+                    </div>
+                    
+                    <div className="text-xs space-y-1 mb-3">
+                      <div className="flex justify-between">
+                        <span>Subtotal:</span>
+                        <span>{formatCurrency(subtotal)}</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span>Tax:</span>
+                        <span>{formatCurrency(tax)}</span>
+                      </div>
+                      {tipAmount > 0 && (
+                        <div className="flex justify-between">
+                          <span>Tip:</span>
+                          <span>{formatCurrency(tipAmount)}</span>
+                        </div>
+                      )}
+                      <div className="flex justify-between font-bold">
+                        <span>Total:</span>
+                        <span>{formatCurrency(total)}</span>
+                      </div>
+                      
+                      {/* Payment method info */}
+                      <div className="flex justify-between text-xs mt-2">
+                        <span>Payment Method:</span>
+                        <span className="font-medium">
+                          {paymentMethod === 'card' && 'Credit Card'}
+                          {paymentMethod === 'cash' && 'Cash'}
+                          {paymentMethod === 'qr' && 'QR Code Payment'}
+                          {paymentMethod === 'app' && 'Mobile App Payment'}
+                          {paymentMethod === 'wallet' && 'INBONAIRE Wallet'}
+                          {poolPaymentMode && 'Pool Payment'}
+                        </span>
+                      </div>
+                      
+                      {/* Wallet payment details */}
+                      {paymentMethod === 'wallet' && walletTransactionId && (
+                        <>
+                          <div className="flex justify-between text-xs">
+                            <span>Transaction ID:</span>
+                            <span className="font-mono">{walletTransactionId}</span>
+                          </div>
+                          <div className="flex justify-between text-xs">
+                            <span>User ID:</span>
+                            <span>{walletUserId}</span>
+                          </div>
+                          <div className="flex justify-between text-xs">
+                            <span>Payment Status:</span>
+                            <span className="text-green-600 dark:text-green-400">Verified ✓</span>
+                          </div>
+                        </>
+                      )}
+                      
+                      {paymentMethod === 'cash' && parseFloat(cashAmount) > total && (
+                        <>
+                          <div className="flex justify-between">
+                            <span>Cash Tendered:</span>
+                            <span>{formatCurrency(parseFloat(cashAmount))}</span>
+                          </div>
+                          <div className="flex justify-between">
+                            <span>Change:</span>
+                            <span>{formatCurrency(change)}</span>
+                          </div>
+                        </>
+                      )}
+                    </div>
+                    
+                    {/* Pool code section on receipt */}
+                    {poolPaymentMode && (
+                      <div className="border-t border-gray-200 dark:border-gray-700 pt-3 mb-3">
+                        <div className="flex justify-between items-center">
+                          <div>
+                            <p className="text-xs font-medium">Join Table Pool:</p>
+                            <p className="text-sm font-mono font-bold mt-1">{inviteCode}</p>
+                            <p className="text-xs mt-1">inbonaire.com/join/{inviteCode}</p>
+                          </div>
+                          <div className="w-16 h-16 bg-white border border-gray-300 rounded-md flex items-center justify-center">
+                            <svg viewBox="0 0 100 100" width="80%" height="80%" fill="black">
+                              <rect x="10" y="10" width="20" height="20" />
+                              <rect x="35" y="10" width="5" height="5" />
+                              <rect x="45" y="10" width="15" height="5" />
+                              <rect x="65" y="10" width="15" height="5" />
+                              <rect x="85" y="10" width="5" height="5" />
+                              <rect x="10" y="35" width="5" height="5" />
+                              <rect x="20" y="35" width="5" height="5" />
+                              <rect x="35" y="35" width="10" height="5" />
+                              <rect x="50" y="35" width="5" height="5" />
+                              <rect x="65" y="35" width="5" height="10" />
+                              <rect x="75" y="35" width="5" height="5" />
+                              <rect x="85" y="35" width="5" height="10" />
+                              <rect x="10" y="45" width="5" height="15" />
+                              <rect x="20" y="45" width="5" height="5" />
+                              <rect x="30" y="45" width="15" height="5" />
+                              <rect x="50" y="45" width="10" height="5" />
+                            </svg>
+                          </div>
+                        </div>
+                        <p className="text-xs text-gray-500 italic mt-2">
+                          Share this invite code to join pool and split payments or track your order.
+                        </p>
+                      </div>
+                    )}
+                    
+                    <div className="text-center text-xs">
+                      <p>Thank you for dining with us!</p>
+                      <p className="mt-1">{businessEmail} • {businessContact}</p>
+                      <p className="mt-1">www.inbonaire.com</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+          </TabsContent>
+        </Tabs>
+        
+        <DialogFooter className="flex-col sm:flex-row gap-2">
+          <div className="text-xl font-bold mr-auto">
+            Total: {formatCurrency(total)}
+          </div>
+          <Button variant="outline" onClick={onClose} disabled={isProcessing}>
+            Cancel
+          </Button>
+          <Button
+            onClick={handleProcessPayment}
+            disabled={isProcessing || 
+              (paymentMethod === 'cash' && (!cashAmount || parseFloat(cashAmount) < total)) ||
+              (paymentMethod === 'card' && !cardLastFour) ||
+              (emitReceipt && receiptType === 'email' && !receiptEmail)
+            }
+          >
+            {isProcessing ? (
+              <>
+                <svg className="animate-spin -ml-1 mr-2 h-4 w-4 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                </svg>
+                Processing...
+              </>
+            ) : (
+              'Process Payment'
+            )}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
