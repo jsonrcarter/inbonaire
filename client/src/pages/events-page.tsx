@@ -13,7 +13,6 @@ import {
   Cake, 
   Play, 
   Heart, 
-  UserPlus, 
   Copy, 
   Check,
   MessageSquare,
@@ -21,7 +20,6 @@ import {
   Search,
   Filter,
   Plus,
-  Heart,
   UserPlus
 } from "lucide-react";
 import { Button } from "@/components/ui/button";

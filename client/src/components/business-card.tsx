@@ -41,9 +41,10 @@ interface BusinessCardProps {
   className?: string;
   onFavoriteToggle?: (businessId: number, isFavorite: boolean) => void;
   onViewMenu?: (restaurant: any) => void;
+  showOrderButton?: boolean;
 }
 
-export function BusinessCard({ business, className, onFavoriteToggle, onViewMenu }: BusinessCardProps) {
+export function BusinessCard({ business, className, onFavoriteToggle, onViewMenu, showOrderButton }: BusinessCardProps) {
   const [, navigate] = useLocation();
   const { user } = useAuth();
   const { toast } = useToast();

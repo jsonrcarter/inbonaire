@@ -18,6 +18,7 @@ import { Badge } from "@/components/ui/badge";
 import { X } from "lucide-react";
 import { CustomBreadcrumbs } from "@/components/custom-breadcrumbs";
 import { useAuth } from '@/hooks/use-auth';
+import { useLocation } from "wouter";
 import { useUserTour } from '@/hooks/use-user-tour';
 import UserTour from '@/components/user-tour';
 import { RestaurantMap } from "@/components/restaurant-map";
@@ -26,6 +27,7 @@ import { WalletIntegration } from "@/components/wallet-integration";
 
 export default function FoodPage() {
   const { user } = useAuth();
+  const [, navigate] = useLocation();
   const { isTourActive, currentTab, shouldShowTourForTab, completeTour, skipTour } = useUserTour();
   const [selectedCategory, setSelectedCategory] = useState("ALL");
   const [searchQuery, setSearchQuery] = useState("");
@@ -482,7 +484,6 @@ export default function FoodPage() {
                       businessType: 'RESTAURANT'
                     }}
                     onViewMenu={handleViewMenu}
-                    onOrderNow={() => handleOrderNow(restaurant)}
                     showOrderButton={true}
                   />
                 ))}
