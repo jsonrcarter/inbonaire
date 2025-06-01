@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { useLocation } from "wouter";
 import { useAuth } from "@/hooks/use-auth";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { LanguageSelector } from "@/components/language-selector";
 import { useTheme } from "@/hooks/use-theme";
 import { cn } from "@/lib/utils";
 
@@ -91,23 +92,21 @@ export function AppHeader({
         </div>
 
         {/* Center Section - Search */}
-        {showSearch && (
-          <div className="flex-1 max-w-md mx-4">
-            <div className="relative">
-              <Search className="absolute left-2 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4" />
-              <Input
-                type="text"
-                placeholder="Search restaurants, deals..."
-                value={searchQuery}
-                onChange={handleSearchChange}
-                className={cn(
-                  "pl-8 bg-background text-foreground",
-                  "border-border placeholder:text-muted-foreground"
-                )}
-              />
-            </div>
+        <div className="flex-1 max-w-md mx-4">
+          <div className="relative">
+            <Search className="absolute left-2 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4" />
+            <Input
+              type="text"
+              placeholder="Search restaurants, deals..."
+              value={searchQuery}
+              onChange={handleSearchChange}
+              className={cn(
+                "pl-8 bg-background text-foreground",
+                "border-border placeholder:text-muted-foreground"
+              )}
+            />
           </div>
-        )}
+        </div>
 
         {/* Right Section */}
         <div className="flex items-center space-x-2">
@@ -126,17 +125,16 @@ export function AppHeader({
             </Button>
           )}
 
+          <LanguageSelector variant="minimal" />
           <ThemeToggle />
 
-          {!showBackButton && (
-            <Button 
-              variant="ghost" 
-              size="sm"
-              className="text-foreground hover:bg-accent"
-            >
-              <Menu className="h-4 w-4" />
-            </Button>
-          )}
+          <Button 
+            variant="ghost" 
+            size="sm"
+            className="text-foreground hover:bg-accent"
+          >
+            <Menu className="h-4 w-4" />
+          </Button>
         </div>
       </div>
     </header>
