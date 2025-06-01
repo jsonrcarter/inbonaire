@@ -5,17 +5,19 @@ import { AppHeader } from "@/components/app-header";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { LogOut, Heart, Bell, Globe, Camera, User, MapPin, Users } from "lucide-react";
+import { LogOut, Heart, Bell, Globe, Camera, User, MapPin, Users, Wallet } from "lucide-react";
 import { useLocation } from "wouter";
 import { Skeleton } from "@/components/ui/skeleton";
 import { FriendList } from "@/components/friend-list";
 import { AddFriendDialog } from "@/components/add-friend-dialog";
 import { FriendRequests } from "@/components/friend-requests";
+import InWallet from "@/components/inwallet";
 
 export default function ProfilePage() {
   const { user, logoutMutation, isLoading } = useAuth();
   const [, navigate] = useLocation();
   const [showAddFriendDialog, setShowAddFriendDialog] = React.useState(false);
+  const [showInWallet, setShowInWallet] = React.useState(false);
   
   const handleLogout = () => {
     logoutMutation.mutate();
@@ -187,6 +189,18 @@ export default function ProfilePage() {
                 <Button
                   variant="ghost"
                   className="w-full justify-between text-left h-12"
+                  onClick={() => setShowInWallet(true)}
+                >
+                  <div className="flex items-center">
+                    <Wallet className="h-5 w-5 mr-3 text-primary" />
+                    <span>inWallet</span>
+                  </div>
+                  <span className="text-primary">→</span>
+                </Button>
+
+                <Button
+                  variant="ghost"
+                  className="w-full justify-between text-left h-12"
                   onClick={() => navigate("/favorites")}
                 >
                   <div className="flex items-center">
@@ -253,6 +267,27 @@ export default function ProfilePage() {
           </div>
         </div>
       </div>
+
+      {/* inWallet Modal */}
+      {showInWallet && (
+        <div className="fixed inset-0 z-50 bg-background">
+          <div className="h-full overflow-auto">
+            <div className="flex items-center justify-between p-4 border-b">
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setShowInWallet(false)}
+                className="flex items-center"
+              >
+                ← Back to Profile
+              </Button>
+            </div>
+            <div className="p-4">
+              <InWallet />
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
