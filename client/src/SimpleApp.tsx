@@ -3,9 +3,10 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { queryClient } from "./lib/queryClient";
 import { Toaster } from "@/components/ui/toaster";
 import { ThemeProvider } from "@/hooks/use-theme";
-import { LanguageProvider } from "@/lib/language-provider";
-import { LocationProvider } from "@/lib/location-provider";
+import { LanguageProvider } from "@/hooks/use-language";
+import { LocationProvider } from "@/hooks/use-location";
 import { AuthProvider } from "@/hooks/use-auth";
+import { TourProvider } from "@/hooks/use-user-tour";
 
 // Import core pages
 import HomePage from "@/pages/home-page";
