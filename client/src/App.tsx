@@ -67,8 +67,7 @@ const LazyRoute = React.memo(({ Component, ...props }: { Component: React.Compon
 const Router: React.FC = () => {
   return (
     <Switch>
-      <Route path="/" component={HomePage} />
-      <Route path="/food" component={FoodPage} />
+      <Route path="/" component={FoodPage} />
       <Route path="/events" component={() => <LazyRoute Component={EventsPage} />} />
       <Route path="/shopping" component={() => <LazyRoute Component={ShoppingPage} />} />
       <Route path="/services" component={() => <LazyRoute Component={ServicesPage} />} />

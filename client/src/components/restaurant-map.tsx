@@ -282,7 +282,7 @@ export function RestaurantMap({ restaurants, userLocation, className }: Restaura
           <Marker
             position={userLocation}
             icon={{
-              url: 'data:image/svg+xml;base64,' + btoa(`
+              url: 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(`
                 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
                   <circle cx="12" cy="12" r="8" fill="#3B82F6" stroke="#FFFFFF" stroke-width="2"/>
                   <circle cx="12" cy="12" r="3" fill="#FFFFFF"/>
@@ -310,11 +310,10 @@ export function RestaurantMap({ restaurants, userLocation, className }: Restaura
               position={position}
               onClick={() => handleMarkerClick(restaurant)}
               icon={{
-                url: 'data:image/svg+xml;base64,' + btoa(`
+                url: 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(`
                   <svg width="32" height="40" viewBox="0 0 32 40" fill="none" xmlns="http://www.w3.org/2000/svg">
                     <path d="M16 0C7.164 0 0 7.164 0 16c0 12 16 24 16 24s16-12 16-24c0-8.836-7.164-16-16-16z" fill="#EF4444"/>
                     <circle cx="16" cy="16" r="8" fill="#FFFFFF"/>
-                    <text x="16" y="20" text-anchor="middle" font-size="12">${getCategoryIcon(restaurant.categories)}</text>
                   </svg>
                 `),
                 scaledSize: new window.google.maps.Size(32, 40),
