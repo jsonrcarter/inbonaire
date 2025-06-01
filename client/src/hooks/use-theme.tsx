@@ -12,28 +12,22 @@ const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const [mounted, setMounted] = useState(false);
-  const [theme, setThemeState] = useState<Theme>(() => {
-    if (typeof window === 'undefined') return 'light';
-
-    const savedTheme = localStorage.getItem('inbonaire-theme') as Theme | null;
-    if (savedTheme) return savedTheme;
-
-    // Always default to light mode as primary theme
-    return 'light';
-  });
+  const [theme, setThemeState] = useState<Theme>('light');
 
   useEffect(() => {
+    // Load saved theme on mount
+    const savedTheme = localStorage.getItem('inbonaire-theme') as Theme | null;
+    if (savedTheme && (savedTheme === 'light' || savedTheme === 'dark')) {
+      setThemeState(savedTheme);
+    }
     setMounted(true);
   }, []);
 
   useEffect(() => {
     if (mounted) {
       const root = document.documentElement;
-      if (theme === 'dark') {
-        root.classList.add('dark');
-      } else {
-        root.classList.remove('dark');
-      }
+      root.classList.remove('light', 'dark');
+      root.classList.add(theme);
       localStorage.setItem('inbonaire-theme', theme);
     }
   }, [mounted, theme]);
