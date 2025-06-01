@@ -11,6 +11,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { DietaryFilters } from "@/components/dietary-filters";
 import { 
   MapPin, 
   Heart, 
@@ -528,33 +529,14 @@ export default function BusinessDetailPage() {
             >
               All Items
             </Button>
-            <Button
-              variant={dietaryFilter === 'vegan' ? "default" : "outline"}
-              size="sm"
-              onClick={() => setDietaryFilter(dietaryFilter === 'vegan' ? '' : 'vegan')}
-              className="whitespace-nowrap bg-green-500 hover:bg-green-600 text-white"
-            >
-              <Leaf className="h-3 w-3 mr-1" />
-              Vegan
-            </Button>
-            <Button
-              variant={dietaryFilter === 'gluten-free' ? "default" : "outline"}
-              size="sm"
-              onClick={() => setDietaryFilter(dietaryFilter === 'gluten-free' ? '' : 'gluten-free')}
-              className="whitespace-nowrap bg-yellow-500 hover:bg-yellow-600 text-white"
-            >
-              <Shield className="h-3 w-3 mr-1" />
-              Gluten-Free
-            </Button>
-            <Button
-              variant={dietaryFilter === 'healthy' ? "default" : "outline"}
-              size="sm"
-              onClick={() => setDietaryFilter(dietaryFilter === 'healthy' ? '' : 'healthy')}
-              className="whitespace-nowrap bg-purple-500 hover:bg-purple-600 text-white"
-            >
-              <Award className="h-3 w-3 mr-1" />
-              Healthy Choice
-            </Button>
+            <DietaryFilters
+              veganActive={dietaryFilter === 'vegan'}
+              glutenFreeActive={dietaryFilter === 'gluten-free'}
+              healthyChoiceActive={dietaryFilter === 'healthy'}
+              onToggleVegan={() => setDietaryFilter(dietaryFilter === 'vegan' ? '' : 'vegan')}
+              onToggleGlutenFree={() => setDietaryFilter(dietaryFilter === 'gluten-free' ? '' : 'gluten-free')}
+              onToggleHealthyChoice={() => setDietaryFilter(dietaryFilter === 'healthy' ? '' : 'healthy')}
+            />
           </div>
 
           {/* Menu Items Grid */}

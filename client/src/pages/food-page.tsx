@@ -3,6 +3,7 @@ import { AppHeader } from "@/components/app-header";
 import { BusinessCard } from "@/components/business-card";
 import { CategoryFilters } from "@/components/category-filters";
 import { DealCard } from "@/components/deal-card";
+import { DietaryFilters } from "@/components/dietary-filters";
 import { SwipeContainer } from "@/components/swipe-container";
 import { LoadingSkeleton, ErrorFallback } from "@/components/loading-skeleton";
 import React, { useState, useCallback, useEffect } from "react";
@@ -338,32 +339,14 @@ export default function FoodPage() {
           </section>
 
           {/* Dietary Filters - Color coded as requested */}
-          <div className="mb-4 flex gap-2 overflow-x-auto pb-2">
-            <Button
-              variant={veganFilterActive ? "default" : "outline"}
-              size="sm"
-              onClick={toggleVeganFilter}
-              className="whitespace-nowrap bg-green-500 hover:bg-green-600 text-white"
-            >
-              Vegan
-            </Button>
-            <Button
-              variant={glutenFreeFilterActive ? "default" : "outline"}
-              size="sm"
-              onClick={toggleGlutenFreeFilter}
-              className="whitespace-nowrap bg-yellow-500 hover:bg-yellow-600 text-white"
-            >
-              Gluten-Free
-            </Button>
-            <Button
-              variant={healthyChoiceFilterActive ? "default" : "outline"}
-              size="sm"
-              onClick={toggleHealthyChoiceFilter}
-              className="whitespace-nowrap bg-purple-500 hover:bg-purple-600 text-white"
-            >
-              Healthy Choice
-            </Button>
-          </div>
+          <DietaryFilters 
+            veganFilterActive={veganFilterActive}
+            glutenFreeFilterActive={glutenFreeFilterActive}
+            healthyChoiceFilterActive={healthyChoiceFilterActive}
+            toggleVeganFilter={toggleVeganFilter}
+            toggleGlutenFreeFilter={toggleGlutenFreeFilter}
+            toggleHealthyChoiceFilter={toggleHealthyChoiceFilter}
+          />
 
           {/* Category Filters */}
           <CategoryFilters 
@@ -424,7 +407,7 @@ export default function FoodPage() {
                 {filteredRestaurants.length} nearby
               </Badge>
             </div>
-            
+
             <RestaurantMap 
               restaurants={filteredRestaurants}
               userLocation={currentLocation ? {
