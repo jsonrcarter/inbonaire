@@ -10,6 +10,7 @@ import { LocationProvider } from "@/hooks/use-location";
 import { GoogleMapsProvider } from "@/components/google-maps-provider";
 import { ProtectedRoute } from "@/lib/protected-route";
 import { BusinessRoute } from "@/lib/business-route";
+import { BottomNavigation } from "@/components/bottom-navigation";
 
 
 // Static imports for critical pages
@@ -124,6 +125,7 @@ export default function App() {
               <TourProvider>
                 <div className="App" suppressHydrationWarning>
                   <Router />
+                  <BottomNavigation />
                   <Toaster />
                 </div>
               </TourProvider>

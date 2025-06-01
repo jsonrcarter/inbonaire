@@ -4,6 +4,7 @@ import { BusinessCard } from "@/components/business-card";
 import { CategoryFilters } from "@/components/category-filters";
 import { DealCard } from "@/components/deal-card";
 import { SwipeContainer } from "@/components/swipe-container";
+import { LoadingSkeleton, ErrorFallback } from "@/components/loading-skeleton";
 import React, { useState, useCallback, useEffect } from "react";
 import useEmblaCarousel from 'embla-carousel-react';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
@@ -382,13 +383,7 @@ export default function FoodPage() {
 
             {restaurantsLoading ? (
               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-                {[...Array(8)].map((_, index) => (
-                  <div key={index} className="animate-pulse">
-                    <div className="bg-gray-300 dark:bg-gray-700 rounded-lg h-48 mb-2"></div>
-                    <div className="bg-gray-300 dark:bg-gray-700 rounded h-4 mb-1"></div>
-                    <div className="bg-gray-300 dark:bg-gray-700 rounded h-3 w-3/4"></div>
-                  </div>
-                ))}
+                <LoadingSkeleton type="card" rows={8} />
               </div>
             ) : filteredRestaurants.length > 0 ? (
               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
@@ -399,9 +394,6 @@ export default function FoodPage() {
                       ...restaurant,
                       businessType: 'RESTAURANT'
                     }}
-                    onViewMenu={handleViewMenu}
-                    showOrderButton={true}
-                    hideVisitButton={true}
                   />
                 ))}
               </div>
