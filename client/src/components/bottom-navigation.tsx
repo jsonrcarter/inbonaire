@@ -1,143 +1,56 @@
-import { Link, useRoute } from "wouter";
+import { Home, UtensilsCrossed, Calendar, ShoppingBag, Wrench } from "lucide-react";
+import { useLocation } from "wouter";
 import { cn } from "@/lib/utils";
-import { Utensils, Calendar, ShoppingBag, Bell, Store, BarChart2, ShoppingCart, MessageSquare, Package, Home } from "lucide-react";
-import { useAuth } from "@/hooks/use-auth";
-import { useLanguage } from "@/hooks/use-language";
-import { useBusinessAccount } from "@/hooks/use-business-account";
+import { useTheme } from "@/hooks/use-theme";
+
+const navigationItems = [
+  { icon: Home, label: "Home", path: "/" },
+  { icon: UtensilsCrossed, label: "Food", path: "/food" },
+  { icon: Calendar, label: "Events", path: "/events" },
+  { icon: ShoppingBag, label: "Shopping", path: "/shopping" },
+  { icon: Wrench, label: "Services", path: "/services" },
+];
 
 export function BottomNavigation() {
-  const { user } = useAuth();
-  const { t } = useLanguage(); 
-  const { hasBusinessAccount } = useBusinessAccount();
-  const isBusinessUser = user?.role === "BUSINESS";
+  const [location, navigate] = useLocation();
+  const { theme } = useTheme();
 
-  // Consumer routes
-  const [isHomeActive] = useRoute("/");
-  const [isEventsActive] = useRoute("/events");
-  const [isShoppingActive] = useRoute("/shopping");
-  const [isServicesActive] = useRoute("/services");
-  const [isChatActive] = useRoute("/chat");
-
-  // Business routes
-  const [isBusinessDashboardActive] = useRoute("/business-dashboard");
-  const [isBusinessOrdersActive] = useRoute("/business-orders");
-  const [isBusinessAnalyticsActive] = useRoute("/business-analytics");
-  const [isBusinessMessagesActive] = useRoute("/business-messages");
-  const [isBusinessInventoryActive] = useRoute("/business-inventory");
-
-  // Don't show bottom navigation on certain pages
-  const [isAuthActive] = useRoute("/auth");
-  const [isBusinessDetailActive] = useRoute("/business/:id");
-  if (isAuthActive || isBusinessDetailActive) return null;
-
-  // Show business navigation for business users
-  if (isBusinessUser && hasBusinessAccount) {
-    return (
-      <nav className="fixed bottom-0 left-0 right-0 bg-white dark:bg-gray-900 dark:border-gray-800 shadow-lg border-t z-40">
-        <div className="flex justify-around">
-          <Link href="/business-dashboard">
-            <a className={cn(
-              "p-2 flex flex-col items-center justify-center w-1/5 pt-2 pb-1",
-              isBusinessDashboardActive ? "text-primary" : "text-muted-foreground dark:text-gray-400"
-            )}>
-              <Store className="text-lg mb-1 h-5 w-5" />
-              <span className="text-xs">{t('navigation.dashboard')}</span>
-            </a>
-          </Link>
-
-          <Link href="/business-orders">
-            <a className={cn(
-              "p-2 flex flex-col items-center justify-center w-1/5 pt-2 pb-1",
-              isBusinessOrdersActive ? "text-primary" : "text-muted-foreground dark:text-gray-400"
-            )}>
-              <ShoppingCart className="text-lg mb-1 h-5 w-5" />
-              <span className="text-xs">{t('navigation.orders')}</span>
-            </a>
-          </Link>
-
-          <Link href="/business-inventory">
-            <a className={cn(
-              "p-2 flex flex-col items-center justify-center w-1/5 pt-2 pb-1",
-              isBusinessInventoryActive ? "text-primary" : "text-muted-foreground dark:text-gray-400"
-            )}>
-              <Package className="text-lg mb-1 h-5 w-5" />
-              <span className="text-xs">Inventory</span>
-            </a>
-          </Link>
-
-          <Link href="/business-analytics">
-            <a className={cn(
-              "p-2 flex flex-col items-center justify-center w-1/5 pt-2 pb-1",
-              isBusinessAnalyticsActive ? "text-primary" : "text-muted-foreground dark:text-gray-400"
-            )}>
-              <BarChart2 className="text-lg mb-1 h-5 w-5" />
-              <span className="text-xs">{t('navigation.analytics')}</span>
-            </a>
-          </Link>
-
-          <Link href="/business-messages">
-            <a className={cn(
-              "p-2 flex flex-col items-center justify-center w-1/5 pt-2 pb-1",
-              isBusinessMessagesActive ? "text-primary" : "text-muted-foreground dark:text-gray-400"
-            )}>
-              <MessageSquare className="text-lg mb-1 h-5 w-5" />
-              <span className="text-xs">{t('navigation.messages')}</span>
-            </a>
-          </Link>
-        </div>
-      </nav>
-    );
-  }
-
-  // Default consumer navigation
   return (
-    <nav className="fixed bottom-0 left-0 right-0 bg-white dark:bg-gray-900 dark:border-gray-800 shadow-lg border-t z-40">
-      <div className="flex justify-around">
-        <Link href={user?.role === "BUSINESS" ? "/business-dashboard" : "/"}>
-          <a className={cn(
-            "p-1 flex flex-col items-center justify-center w-1/4 pt-2 pb-1",
-            (user?.role === "BUSINESS" ? isBusinessDashboardActive : isHomeActive) ? "text-primary" : "text-muted-foreground dark:text-gray-400"
-          )}>
-            {user?.role === "BUSINESS" ? (
-              <Store className="text-lg mb-1 h-4 w-4" />
-            ) : (
-              <Home className="text-lg mb-1 h-4 w-4" />
-            )}
-            <span className="text-xs">
-              {user?.role === "BUSINESS" ? t('navigation.dashboard') : t('navigation.food')}
-            </span>
-          </a>
-        </Link>
+    <nav className={cn(
+      "fixed bottom-0 left-0 right-0 z-50",
+      "bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60",
+      "border-t border-border",
+      "safe-area-inset-bottom"
+    )}>
+      <div className="grid grid-cols-5 h-16">
+        {navigationItems.map((item) => {
+          const isActive = location === item.path || 
+            (item.path !== "/" && location.startsWith(item.path));
 
-        <Link href="/events">
-          <a className={cn(
-            "p-1 flex flex-col items-center justify-center w-1/4 pt-2 pb-1",
-            isEventsActive ? "text-primary" : "text-muted-foreground dark:text-gray-400"
-          )}>
-            <Calendar className="text-lg mb-1 h-4 w-4" />
-            <span className="text-xs">{t('navigation.events')}</span>
-          </a>
-        </Link>
-
-        <Link href="/shopping">
-          <a className={cn(
-            "p-1 flex flex-col items-center justify-center w-1/4 pt-2 pb-1",
-            isShoppingActive ? "text-primary" : "text-muted-foreground dark:text-gray-400"
-          )}>
-            <ShoppingBag className="text-lg mb-1 h-4 w-4" />
-            <span className="text-xs">{t('navigation.shopping')}</span>
-          </a>
-        </Link>
-
-        <Link href="/services">
-          <a className={cn(
-            "p-1 flex flex-col items-center justify-center w-1/4 pt-2 pb-1",
-            isServicesActive ? "text-primary" : "text-muted-foreground dark:text-gray-400"
-          )}>
-            <Bell className="text-lg mb-1 h-4 w-4" />
-            <span className="text-xs">{t('navigation.services')}</span>
-          </a>
-        </Link>
+          return (
+            <button
+              key={item.path}
+              onClick={() => navigate(item.path)}
+              className={cn(
+                "flex flex-col items-center justify-center space-y-1",
+                "transition-colors duration-200",
+                "text-muted-foreground hover:text-foreground",
+                isActive && "text-primary"
+              )}
+            >
+              <item.icon className={cn(
+                "h-5 w-5",
+                isActive && "text-primary"
+              )} />
+              <span className={cn(
+                "text-xs font-medium",
+                isActive && "text-primary"
+              )}>
+                {item.label}
+              </span>
+            </button>
+          );
+        })}
       </div>
     </nav>
   );

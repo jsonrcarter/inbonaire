@@ -1,3 +1,4 @@
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -5,14 +6,14 @@
 @layer base {
   :root {
     /* Light mode variables */
-    --background: 0 0% 98%;  /* Light gray instead of pure white */
-    --foreground: 0 0% 9%;
+    --background: 0 0% 100%;  /* Pure white for light mode */
+    --foreground: 0 0% 3.9%;  /* Very dark text */
 
     --card: 0 0% 100%;
-    --card-foreground: 0 0% 9%;
+    --card-foreground: 0 0% 3.9%;
 
     --popover: 0 0% 100%;
-    --popover-foreground: 0 0% 9%;
+    --popover-foreground: 0 0% 3.9%;
 
     --primary: 39 100% 50%;  /* Orange (#FFA500) */
     --primary-foreground: 0 0% 98%;
@@ -20,26 +21,26 @@
     --secondary: 0 100% 50%;  /* Red (#FF0000) */
     --secondary-foreground: 0 0% 98%;
 
-    --muted: 0 0% 93%;
-    --muted-foreground: 0 0% 45%;
+    --muted: 0 0% 96.1%;
+    --muted-foreground: 0 0% 45.1%;
 
-    --accent: 0 0% 93%;
+    --accent: 0 0% 96.1%;
     --accent-foreground: 0 0% 9%;
 
     --destructive: 0 84.2% 60.2%;
     --destructive-foreground: 0 0% 98%;
 
-    --border: 0 0% 87%;
-    --input: 0 0% 87%;
-    --ring: 0 0% 9%;
+    --border: 0 0% 89.8%;
+    --input: 0 0% 89.8%;
+    --ring: 0 0% 3.9%;
 
     --radius: 0.5rem;
   }
 
   .dark {
     /* Dark mode variables */
-    --background: 218 100% 2%;  /* Deep blue (#00040A) */
-    --foreground: 0 0% 98%;
+    --background: 0 0% 3.9%;  /* Very dark background */
+    --foreground: 0 0% 98%;   /* Very light text */
 
     --card: 0 0% 3.9%;
     --card-foreground: 0 0% 98%;
@@ -48,7 +49,7 @@
     --popover-foreground: 0 0% 98%;
 
     --primary: 39 100% 50%;  /* Orange (#FFA500) */
-    --primary-foreground: 0 0% 98%;
+    --primary-foreground: 0 0% 9%;
 
     --secondary: 0 100% 50%;  /* Red (#FF0000) */
     --secondary-foreground: 0 0% 98%;
@@ -78,24 +79,72 @@
     transition: background-color 0.3s ease, color 0.3s ease;
   }
 
+  /* Force proper theme classes on specific components */
   .dark .bottom-navigation {
-    @apply bg-gray-900 border-gray-800;
+    @apply bg-card border-border text-card-foreground;
   }
 
   .dark .app-header {
-    @apply bg-gray-900 border-gray-800;
+    @apply bg-card border-border text-card-foreground;
   }
 
   .dark .tab-navigation {
-    @apply bg-gray-900 border-gray-800;
+    @apply bg-card border-border text-card-foreground;
   }
 
   .dark .card {
-    @apply bg-gray-900 border-gray-800;
+    @apply bg-card border-border text-card-foreground;
   }
 
   .dark .drawer {
-    @apply bg-gray-900 border-gray-800;
+    @apply bg-card border-border text-card-foreground;
+  }
+
+  /* Light mode overrides */
+  .light .bottom-navigation {
+    @apply bg-background border-border text-foreground;
+  }
+
+  .light .app-header {
+    @apply bg-background border-border text-foreground;
+  }
+
+  .light .tab-navigation {
+    @apply bg-background border-border text-foreground;
+  }
+
+  .light .card {
+    @apply bg-card border-border text-card-foreground;
+  }
+
+  .light .drawer {
+    @apply bg-background border-border text-foreground;
+  }
+
+  /* Ensure text is always readable */
+  .dark * {
+    color: hsl(var(--foreground));
+  }
+
+  .light * {
+    color: hsl(var(--foreground));
+  }
+
+  /* Override any conflicting colors */
+  .dark .text-gray-900 {
+    @apply text-foreground;
+  }
+
+  .light .text-white {
+    @apply text-foreground;
+  }
+
+  .dark .text-gray-500 {
+    @apply text-muted-foreground;
+  }
+
+  .light .text-gray-400 {
+    @apply text-muted-foreground;
   }
 
   /* Smooth transition for all elements */
