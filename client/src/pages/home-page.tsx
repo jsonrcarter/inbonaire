@@ -7,17 +7,13 @@ import { DealCard } from "@/components/deal-card";
 import { AdBanner } from "@/components/ad-banner";
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useAuth } from '@/hooks/use-auth';
-import { useUserTour } from '@/hooks/use-user-tour';
-import UserTour from '@/components/user-tour';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Sliders, Map, Navigation, Search } from "lucide-react";
 import { RESTAURANT_CATEGORIES } from "@/lib/utils/constants";
-import { GoogleMapsProvider } from "@/components/google-maps-provider";
-import { MapDrawer, Location } from "@/components/map-drawer";
-import { FullScreenMap } from "@/components/full-screen-map";
+
 import { CustomBreadcrumbs } from "@/components/custom-breadcrumbs";
 import { formatCategory } from "@/lib/utils/constants";
 import { useLocation } from "wouter";
@@ -25,15 +21,13 @@ import { useLocation } from "wouter";
 export default function HomePage() {
   const [, navigate] = useLocation();
   const { user } = useAuth();
-  const { isTourActive, currentTab, shouldShowTourForTab, completeTour, skipTour } = useUserTour();
 
   // Redirect based on user type
   useEffect(() => {
     if (user?.role === "BUSINESS") {
       navigate("/business-dashboard");
-    } else {
-      navigate("/food");
     }
+    // Remove automatic redirect to /food to prevent 404 errors
   }, [navigate, user]);
 
   // These states would only be used if the redirect fails
@@ -143,7 +137,6 @@ export default function HomePage() {
   }, [filteredRestaurants]);
 
   return (
-    <GoogleMapsProvider>
       <div className="pb-20">
         <AppHeader onSearch={setSearchQuery} />
 
@@ -269,31 +262,8 @@ export default function HomePage() {
             </div>
           </section>
 
-          {/* Map Drawer */}
-          <MapDrawer 
-            isOpen={isMapDrawerOpen} 
-            onClose={() => setIsMapDrawerOpen(false)}
-            locations={mapLocations}
-            visibleLocations={filteredMapLocations}
-            onMarkerClick={handleMarkerClick}
-          />
 
-          {/* Full Screen Map */}
-          <FullScreenMap 
-            isOpen={isFullMapOpen}
-            onClose={handleCloseFullMap}
-            locations={mapLocations}
-            onMarkerClick={handleMarkerClick}
-          />
         </main>
-      {/* User Tour */}
-      <UserTour
-        isActive={shouldShowTourForTab('home')}
-        currentTab={currentTab}
-        onComplete={completeTour}
-        onSkip={skipTour}
-      />
       </div>
-    </GoogleMapsProvider>
   );
 }

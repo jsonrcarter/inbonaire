@@ -13,11 +13,13 @@ import HomePage from "@/pages/home-page";
 import { Route, Switch } from "wouter";
 import AuthPage from "@/pages/auth-page";
 import NotFound from "@/pages/not-found";
+import FoodPage from "@/pages/food-page";
 
 function Router() {
   return (
     <Switch>
       <Route path="/" component={HomePage} />
+      <Route path="/food" component={FoodPage} />
       <Route path="/auth" component={AuthPage} />
       <Route component={NotFound} />
     </Switch>
@@ -31,10 +33,12 @@ export default function SimpleApp() {
         <LanguageProvider>
           <LocationProvider>
             <AuthProvider>
-              <div className="App" suppressHydrationWarning>
-                <Router />
-                <Toaster />
-              </div>
+              <TourProvider>
+                <div className="App" suppressHydrationWarning>
+                  <Router />
+                  <Toaster />
+                </div>
+              </TourProvider>
             </AuthProvider>
           </LocationProvider>
         </LanguageProvider>
