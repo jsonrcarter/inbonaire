@@ -509,6 +509,10 @@ export class MemStorage implements Storage {
     // Inventory management maps
     this.inventoryItems = new Map();
     this.inventoryTransactions = new Map();
+    
+    // Booking system maps
+    this.bookings = [];
+    this.businessServices = [];
 
     this.userCurrentId = 1;
     this.businessCurrentId = 1;
@@ -3990,6 +3994,95 @@ export class DatabaseStorage implements IStorage {
   async createMessage(message: InsertMessage): Promise<Message> { throw new Error("Not implemented"); }
   async markMessageAsRead(id: number): Promise<void> { }
   async deleteMessage(id: number): Promise<void> { }
+
+  // Booking methods
+  async getBooking(id: number): Promise<Booking | undefined> {
+    return this.bookings.find(b => b.id === id);
+  }
+
+  async getBookingsByBusiness(businessId: number): Promise<Booking[]> {
+    return this.bookings.filter(b => b.businessId === businessId);
+  }
+
+  async getBookingsByUser(userId: number): Promise<Booking[]> {
+    return this.bookings.filter(b => b.customerId === userId);
+  }
+
+  async createBooking(booking: InsertBooking): Promise<Booking> {
+    const newBooking: Booking = {
+      ...booking,
+      id: this.bookings.length + 1,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      bookingDate: booking.bookingDate,
+      startTime: booking.startTime,
+      endTime: booking.endTime,
+      status: booking.status || 'PENDING',
+      totalAmount: booking.totalAmount || '0',
+      notes: booking.notes || null,
+      cancellationReason: null,
+      paymentStatus: booking.paymentStatus || 'PENDING',
+      reminderSent: false,
+      followUpSent: false,
+      serviceId: booking.serviceId || null,
+      staffId: booking.staffId || null,
+      partySize: booking.partySize || 1,
+      specialRequests: booking.specialRequests || null,
+      depositRequired: booking.depositRequired || false,
+      depositAmount: booking.depositAmount || null,
+      cancellationDeadline: booking.cancellationDeadline || null,
+      maxGroupSize: booking.maxGroupSize || null
+    };
+    this.bookings.push(newBooking);
+    return newBooking;
+  }
+
+  async updateBooking(id: number, data: Partial<InsertBooking>): Promise<Booking> {
+    const index = this.bookings.findIndex(b => b.id === id);
+    if (index === -1) throw new Error("Booking not found");
+    
+    this.bookings[index] = {
+      ...this.bookings[index],
+      ...data,
+      updatedAt: new Date()
+    };
+    return this.bookings[index];
+  }
+
+  async deleteBooking(id: number): Promise<void> {
+    const index = this.bookings.findIndex(b => b.id === id);
+    if (index !== -1) {
+      this.bookings.splice(index, 1);
+    }
+  }
+
+  // Business Service methods
+  async getBusinessServices(businessId: number): Promise<BusinessService[]> {
+    return this.businessServices.filter(s => s.businessId === businessId);
+  }
+
+  async createBusinessService(service: InsertBusinessService): Promise<BusinessService> {
+    const newService: BusinessService = {
+      ...service,
+      id: this.businessServices.length + 1,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      isActive: service.isActive ?? true,
+      category: service.category || null,
+      tags: service.tags || null,
+      imageUrl: service.imageUrl || null,
+      preparationTime: service.preparationTime || null,
+      cleanupTime: service.cleanupTime || null,
+      maxCapacity: service.maxCapacity || null,
+      minimumNotice: service.minimumNotice || null,
+      cancellationPolicy: service.cancellationPolicy || null,
+      requiresDeposit: service.requiresDeposit || false,
+      depositAmount: service.depositAmount || null,
+      refundPolicy: service.refundPolicy || null
+    };
+    this.businessServices.push(newService);
+    return newService;
+  }
 
   // Add remaining stub methods for all interface requirements
   async getBusinessAccount(businessId: number): Promise<BusinessAccount | undefined> { return undefined; }
