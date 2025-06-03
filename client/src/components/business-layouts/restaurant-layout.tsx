@@ -97,24 +97,7 @@ export function RestaurantLayout({
         />
         <div className="absolute inset-0 bg-black/40 flex items-end">
           <div className="p-6 text-white">
-            <h1 className="text-3xl font-bold mb-2">{business.name}</h1>
-            <p className="text-lg opacity-90 mb-4">{business.description}</p>
-            <div className="flex items-center gap-4 text-sm">
-              <div className="flex items-center gap-1">
-                <MapPin className="h-4 w-4" />
-                <span>{business.address}</span>
-              </div>
-              <div className="flex items-center gap-1">
-                <Phone className="h-4 w-4" />
-                <span>{business.phone}</span>
-              </div>
-              {business.rating && (
-                <div className="flex items-center gap-1">
-                  <Star className="h-4 w-4 fill-yellow-400 text-yellow-400" />
-                  <span>{business.rating}</span>
-                </div>
-              )}
-            </div>
+            <h1 className="text-3xl font-bold">{business.name}</h1>
           </div>
         </div>
         
