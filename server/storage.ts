@@ -4111,6 +4111,53 @@ export class DatabaseStorage implements IStorage {
     return newService;
   }
 
+  // Booking methods
+  async createBooking(booking: InsertBooking): Promise<Booking> {
+    const id = this.bookingCurrentId++;
+    const now = new Date();
+    
+    const newBooking: Booking = {
+      id,
+      businessId: booking.businessId,
+      customerId: booking.customerId,
+      serviceId: booking.serviceId || null,
+      bookingDate: booking.bookingDate,
+      startTime: booking.startTime,
+      endTime: booking.endTime || null,
+      status: booking.status || 'PENDING',
+      totalAmount: booking.totalAmount || null,
+      paymentStatus: booking.paymentStatus || 'PENDING',
+      notes: booking.notes || null,
+      staffId: booking.staffId || null,
+      createdAt: now,
+      updatedAt: now
+    };
+    
+    this.bookings.set(id, newBooking);
+    return newBooking;
+  }
+
+  async getBooking(id: number): Promise<Booking | undefined> {
+    return this.bookings.get(id);
+  }
+
+  async getBookingsByBusiness(businessId: number): Promise<Booking[]> {
+    return Array.from(this.bookings.values()).filter(b => b.businessId === businessId);
+  }
+
+  async getBookingsByCustomer(customerId: number): Promise<Booking[]> {
+    return Array.from(this.bookings.values()).filter(b => b.customerId === customerId);
+  }
+
+  async updateBookingStatus(id: number, status: string): Promise<Booking> {
+    const booking = this.bookings.get(id);
+    if (!booking) throw new Error("Booking not found");
+    
+    const updatedBooking = { ...booking, status, updatedAt: new Date() };
+    this.bookings.set(id, updatedBooking);
+    return updatedBooking;
+  }
+
   // Add remaining stub methods for all interface requirements
   async getBusinessAccount(businessId: number): Promise<BusinessAccount | undefined> { return undefined; }
   async createBusinessAccount(account: InsertBusinessAccount): Promise<BusinessAccount> { throw new Error("Not implemented"); }
