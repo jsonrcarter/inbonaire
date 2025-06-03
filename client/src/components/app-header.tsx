@@ -1,8 +1,9 @@
 import { useState, useEffect } from "react";
-import { Search, ArrowLeft, Menu, Bell } from "lucide-react";
+import { Search, ArrowLeft, Menu, Bell, User } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useLocation } from "wouter";
 import { useAuth } from "@/hooks/use-auth";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -53,8 +54,9 @@ export function AppHeader({
       "bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60",
       "border-border"
     )}>
+      {/* Top Bar - Profile thumbnail, logo, light toggle, country flag */}
       <div className="container mx-auto px-4 h-14 flex items-center justify-between">
-        {/* Left Section */}
+        {/* Left Section - Profile thumbnail */}
         <div className="flex items-center space-x-2">
           {showBackButton && (
             <Button 
@@ -67,76 +69,60 @@ export function AppHeader({
             </Button>
           )}
 
-          {title ? (
-            <h1 className={cn(
-              "text-lg font-semibold",
-              "text-foreground"
-            )}>
-              {title}
-            </h1>
+          {user ? (
+            <Avatar className="h-8 w-8">
+              <AvatarImage src={user.profilePicture || undefined} alt={user.username} />
+              <AvatarFallback>{user.username?.[0]?.toUpperCase() || 'U'}</AvatarFallback>
+            </Avatar>
           ) : (
-            <div className="flex items-center space-x-2">
-              <img 
-                src="/assets/Inbonaire-02 3d.png" 
-                alt="inBonaire" 
-                className="h-8 w-8"
-              />
-              <span className={cn(
-                "text-lg font-bold",
-                "text-foreground"
-              )}>
-                inBonaire
-              </span>
-            </div>
+            <Avatar className="h-8 w-8">
+              <AvatarFallback>
+                <User className="h-4 w-4" />
+              </AvatarFallback>
+            </Avatar>
           )}
         </div>
 
-        {/* Center Section - Search */}
-        <div className="flex-1 max-w-md mx-4">
+        {/* Center Section - Logo */}
+        <div className="flex items-center space-x-2">
+          <img 
+            src="/assets/Inbonaire-02 3d.png" 
+            alt="inBonaire" 
+            className="h-8 w-8"
+          />
+          <span className={cn(
+            "text-lg font-bold",
+            "text-foreground"
+          )}>
+            inBonaire
+          </span>
+        </div>
+
+        {/* Right Section - Controls */}
+        <div className="flex items-center space-x-2">
+          <ThemeToggle />
+          <LanguageSelector variant="minimal" />
+        </div>
+      </div>
+
+      {/* Search Bar Row */}
+      {showSearch && (
+        <div className="container mx-auto px-4 pb-3">
           <div className="relative">
-            <Search className="absolute left-2 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4" />
+            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4" />
             <Input
               type="text"
               placeholder="Search restaurants, deals..."
               value={searchQuery}
               onChange={handleSearchChange}
               className={cn(
-                "pl-8 bg-background text-foreground",
+                "pl-10 h-10 bg-background text-foreground",
                 "border-border placeholder:text-muted-foreground"
               )}
             />
           </div>
         </div>
-
-        {/* Right Section */}
-        <div className="flex items-center space-x-2">
-          {rightContent}
-
-          {user && (
-            <Button 
-              variant="ghost" 
-              size="sm" 
-              className="relative text-foreground hover:bg-accent"
-            >
-              <Bell className="h-4 w-4" />
-              <Badge className="absolute -top-1 -right-1 h-5 w-5 p-0 text-xs bg-primary text-primary-foreground">
-                3
-              </Badge>
-            </Button>
-          )}
-
-          <LanguageSelector variant="minimal" />
-          <ThemeToggle />
-
-          <Button 
-            variant="ghost" 
-            size="sm"
-            className="text-foreground hover:bg-accent"
-          >
-            <Menu className="h-4 w-4" />
-          </Button>
-        </div>
-      </div>
+      )}
     </header>
   );
 }
