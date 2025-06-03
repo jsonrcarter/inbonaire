@@ -126,9 +126,167 @@ export function RestaurantLayout({
 
       </div>
 
-      {/* Restaurant Details Cards */}
-      <div className="grid md:grid-cols-2 gap-6">
-        {/* Card 1: Restaurant Description (Left) */}
+      {/* Desktop Layout: All 4 cards in 2x2 grid */}
+      <div className="hidden lg:block space-y-6">
+        <div className="grid grid-cols-2 gap-6">
+          {/* Card 1: Restaurant Description (Left) */}
+          <Card>
+            <CardHeader>
+              <CardTitle>About Our Restaurant</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <p className="text-muted-foreground leading-relaxed">
+                {business.description || "Experience authentic Caribbean cuisine with a modern twist. Our chefs use only the freshest local ingredients, sourced from Bonaire's finest suppliers. Every dish tells a story of our island's rich culinary heritage, prepared with passion and served with pride."}
+              </p>
+              
+              {/* Opening Hours */}
+              <div>
+                <div className="flex items-center gap-2 mb-3">
+                  <Clock className="h-4 w-4" />
+                  <h4 className="font-medium">Opening Hours</h4>
+                </div>
+                <div className="space-y-1 text-sm">
+                  <div className="flex justify-between">
+                    <span>Monday - Friday</span>
+                    <span>11:00 AM - 10:00 PM</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>Saturday</span>
+                    <span>10:00 AM - 11:00 PM</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>Sunday</span>
+                    <span>10:00 AM - 9:00 PM</span>
+                  </div>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Card 2: Location & Reviews (Right) */}
+          <Card>
+            <CardHeader>
+              <CardTitle>Location & Reviews</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              {/* Location Info */}
+              <div className="flex items-center justify-between p-3 bg-muted/50 rounded-lg">
+                <div>
+                  <p className="text-sm font-medium">{business.address}</p>
+                  <p className="text-xs text-muted-foreground">Bonaire, Caribbean Netherlands</p>
+                </div>
+                <Button size="sm" variant="outline">
+                  <MapPin className="h-4 w-4 mr-1" />
+                  View Map
+                </Button>
+              </div>
+
+              {/* Top 3 Reviews */}
+              <div className="space-y-3">
+                <h4 className="text-sm font-medium">Recent Reviews</h4>
+                
+                <div className="space-y-2">
+                  <div className="p-2 bg-muted/30 rounded">
+                    <div className="flex items-center gap-2 mb-1">
+                      <div className="flex">
+                        {[1,2,3,4,5].map(star => (
+                          <Star key={star} className="h-3 w-3 fill-yellow-400 text-yellow-400" />
+                        ))}
+                      </div>
+                      <span className="text-xs font-medium">Maria K.</span>
+                    </div>
+                    <p className="text-xs text-muted-foreground">"Amazing seafood and great atmosphere!"</p>
+                  </div>
+                  
+                  <div className="p-2 bg-muted/30 rounded">
+                    <div className="flex items-center gap-2 mb-1">
+                      <div className="flex">
+                        {[1,2,3,4,5].map(star => (
+                          <Star key={star} className="h-3 w-3 fill-yellow-400 text-yellow-400" />
+                        ))}
+                      </div>
+                      <span className="text-xs font-medium">John D.</span>
+                    </div>
+                    <p className="text-xs text-muted-foreground">"Perfect for a romantic dinner!"</p>
+                  </div>
+                  
+                  <div className="p-2 bg-muted/30 rounded">
+                    <div className="flex items-center gap-2 mb-1">
+                      <div className="flex">
+                        {[1,2,3,4].map(star => (
+                          <Star key={star} className="h-3 w-3 fill-yellow-400 text-yellow-400" />
+                        ))}
+                        <Star className="h-3 w-3 text-gray-300" />
+                      </div>
+                      <span className="text-xs font-medium">Sarah L.</span>
+                    </div>
+                    <p className="text-xs text-muted-foreground">"Good food, nice location."</p>
+                  </div>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+
+        <div className="grid grid-cols-2 gap-6">
+          {/* Card 3: Head Chef Profile (Left) */}
+          <Card>
+            <CardHeader>
+              <CardTitle>Meet Our Head Chef</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="flex gap-4">
+                {/* Chef Photo (4x6 ratio - left side) */}
+                <div className="w-24 h-36 flex-shrink-0">
+                  <img 
+                    src="https://images.unsplash.com/photo-1583394838336-acd977736f90?w=200&h=300&fit=crop&auto=format&q=80"
+                    alt="Head Chef"
+                    className="w-full h-full object-cover rounded-lg"
+                  />
+                </div>
+                
+                {/* Chef Bio (6x4 ratio - right side) */}
+                <div className="flex-1">
+                  <h4 className="font-semibold mb-2">Chef Carlos Rodriguez</h4>
+                  <p className="text-sm text-muted-foreground leading-relaxed">
+                    With over 15 years of culinary experience across the Caribbean, Chef Carlos brings authentic flavors and innovative techniques to every dish. Trained in Michelin-starred kitchens in Europe, he returned to his Caribbean roots to celebrate local ingredients and traditions.
+                  </p>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Card 4: Latest Updates & Promos (Right) */}
+          <Card>
+            <CardHeader>
+              <CardTitle>Latest Updates & Deals</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="p-3 bg-primary/10 rounded-lg border-l-4 border-primary">
+                <h4 className="font-medium text-sm mb-1">🎉 New Menu Launch</h4>
+                <p className="text-xs text-muted-foreground">Try our new seasonal menu featuring fresh lobster and local catch specials!</p>
+                <p className="text-xs text-primary font-medium mt-1">Available now</p>
+              </div>
+              
+              <div className="p-3 bg-green-50 rounded-lg border-l-4 border-green-500">
+                <h4 className="font-medium text-sm mb-1">🍤 Seafood Special</h4>
+                <p className="text-xs text-muted-foreground">20% off all seafood dishes every Tuesday. Fresh catch of the day included!</p>
+                <p className="text-xs text-green-600 font-medium mt-1">Every Tuesday</p>
+              </div>
+              
+              <div className="p-3 bg-orange-50 rounded-lg border-l-4 border-orange-500">
+                <h4 className="font-medium text-sm mb-1">🌅 Happy Hour</h4>
+                <p className="text-xs text-muted-foreground">Sunset cocktails and appetizers at 30% off. Perfect for watching the Caribbean sunset!</p>
+                <p className="text-xs text-orange-600 font-medium mt-1">5:00 PM - 7:00 PM daily</p>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+
+      {/* Mobile/Tablet Layout: Only Cards 1 & 4 visible before menu */}
+      <div className="lg:hidden space-y-6">
+        {/* Card 1: Restaurant Description */}
         <Card>
           <CardHeader>
             <CardTitle>About Our Restaurant</CardTitle>
@@ -162,101 +320,7 @@ export function RestaurantLayout({
           </CardContent>
         </Card>
 
-        {/* Card 2: Location & Reviews (Right) */}
-        <Card>
-          <CardHeader>
-            <CardTitle>Location & Reviews</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            {/* Location Info */}
-            <div className="flex items-center justify-between p-3 bg-muted/50 rounded-lg">
-              <div>
-                <p className="text-sm font-medium">{business.address}</p>
-                <p className="text-xs text-muted-foreground">Bonaire, Caribbean Netherlands</p>
-              </div>
-              <Button size="sm" variant="outline">
-                <MapPin className="h-4 w-4 mr-1" />
-                View Map
-              </Button>
-            </div>
-
-            {/* Top 3 Reviews */}
-            <div className="space-y-3">
-              <h4 className="text-sm font-medium">Recent Reviews</h4>
-              
-              <div className="space-y-2">
-                <div className="p-2 bg-muted/30 rounded">
-                  <div className="flex items-center gap-2 mb-1">
-                    <div className="flex">
-                      {[1,2,3,4,5].map(star => (
-                        <Star key={star} className="h-3 w-3 fill-yellow-400 text-yellow-400" />
-                      ))}
-                    </div>
-                    <span className="text-xs font-medium">Maria K.</span>
-                  </div>
-                  <p className="text-xs text-muted-foreground">"Amazing seafood and great atmosphere!"</p>
-                </div>
-                
-                <div className="p-2 bg-muted/30 rounded">
-                  <div className="flex items-center gap-2 mb-1">
-                    <div className="flex">
-                      {[1,2,3,4,5].map(star => (
-                        <Star key={star} className="h-3 w-3 fill-yellow-400 text-yellow-400" />
-                      ))}
-                    </div>
-                    <span className="text-xs font-medium">John D.</span>
-                  </div>
-                  <p className="text-xs text-muted-foreground">"Perfect for a romantic dinner!"</p>
-                </div>
-                
-                <div className="p-2 bg-muted/30 rounded">
-                  <div className="flex items-center gap-2 mb-1">
-                    <div className="flex">
-                      {[1,2,3,4].map(star => (
-                        <Star key={star} className="h-3 w-3 fill-yellow-400 text-yellow-400" />
-                      ))}
-                      <Star className="h-3 w-3 text-gray-300" />
-                    </div>
-                    <span className="text-xs font-medium">Sarah L.</span>
-                  </div>
-                  <p className="text-xs text-muted-foreground">"Good food, nice location."</p>
-                </div>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Second Row of Cards */}
-      <div className="grid md:grid-cols-2 gap-6">
-        {/* Card 3: Head Chef Profile (Left) */}
-        <Card>
-          <CardHeader>
-            <CardTitle>Meet Our Head Chef</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="flex gap-4">
-              {/* Chef Photo (4x6 ratio - left side) */}
-              <div className="w-48 h-72 flex-shrink-0">
-                <img 
-                  src="https://images.unsplash.com/photo-1583394838336-acd977736f90?w=400&h=600&fit=crop&auto=format&q=80"
-                  alt="Head Chef"
-                  className="w-full h-full object-cover rounded-lg"
-                />
-              </div>
-              
-              {/* Chef Bio (6x4 ratio - right side) */}
-              <div className="flex-1">
-                <h4 className="font-semibold mb-2">Chef Carlos Rodriguez</h4>
-                <p className="text-sm text-muted-foreground leading-relaxed">
-                  With over 15 years of culinary experience across the Caribbean, Chef Carlos brings authentic flavors and innovative techniques to every dish. Trained in Michelin-starred kitchens in Europe, he returned to his Caribbean roots to celebrate local ingredients and traditions.
-                </p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Card 4: Latest Updates & Promos (Right) */}
+        {/* Card 4: Latest Updates & Promos */}
         <Card>
           <CardHeader>
             <CardTitle>Latest Updates & Deals</CardTitle>
@@ -440,6 +504,100 @@ export function RestaurantLayout({
           </div>
         </CardContent>
       </Card>
+
+      {/* Mobile/Tablet Cards - Cards 2 & 3 appear here on smaller screens */}
+      <div className="lg:hidden space-y-6">
+        {/* Card 2: Location & Reviews (Mobile) */}
+        <Card>
+          <CardHeader>
+            <CardTitle>Location & Reviews</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {/* Location Info */}
+            <div className="flex items-center justify-between p-3 bg-muted/50 rounded-lg">
+              <div>
+                <p className="text-sm font-medium">{business.address}</p>
+                <p className="text-xs text-muted-foreground">Bonaire, Caribbean Netherlands</p>
+              </div>
+              <Button size="sm" variant="outline">
+                <MapPin className="h-4 w-4 mr-1" />
+                View Map
+              </Button>
+            </div>
+
+            {/* Top 3 Reviews */}
+            <div className="space-y-3">
+              <h4 className="text-sm font-medium">Recent Reviews</h4>
+              
+              <div className="space-y-2">
+                <div className="p-2 bg-muted/30 rounded">
+                  <div className="flex items-center gap-2 mb-1">
+                    <div className="flex">
+                      {[1,2,3,4,5].map(star => (
+                        <Star key={star} className="h-3 w-3 fill-yellow-400 text-yellow-400" />
+                      ))}
+                    </div>
+                    <span className="text-xs font-medium">Maria K.</span>
+                  </div>
+                  <p className="text-xs text-muted-foreground">"Amazing seafood and great atmosphere!"</p>
+                </div>
+                
+                <div className="p-2 bg-muted/30 rounded">
+                  <div className="flex items-center gap-2 mb-1">
+                    <div className="flex">
+                      {[1,2,3,4,5].map(star => (
+                        <Star key={star} className="h-3 w-3 fill-yellow-400 text-yellow-400" />
+                      ))}
+                    </div>
+                    <span className="text-xs font-medium">John D.</span>
+                  </div>
+                  <p className="text-xs text-muted-foreground">"Perfect for a romantic dinner!"</p>
+                </div>
+                
+                <div className="p-2 bg-muted/30 rounded">
+                  <div className="flex items-center gap-2 mb-1">
+                    <div className="flex">
+                      {[1,2,3,4].map(star => (
+                        <Star key={star} className="h-3 w-3 fill-yellow-400 text-yellow-400" />
+                      ))}
+                      <Star className="h-3 w-3 text-gray-300" />
+                    </div>
+                    <span className="text-xs font-medium">Sarah L.</span>
+                  </div>
+                  <p className="text-xs text-muted-foreground">"Good food, nice location."</p>
+                </div>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Card 3: Head Chef Profile (Mobile) */}
+        <Card>
+          <CardHeader>
+            <CardTitle>Meet Our Head Chef</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="flex gap-4">
+              {/* Chef Photo (4x6 ratio - left side) */}
+              <div className="w-24 h-36 flex-shrink-0">
+                <img 
+                  src="https://images.unsplash.com/photo-1583394838336-acd977736f90?w=200&h=300&fit=crop&auto=format&q=80"
+                  alt="Head Chef"
+                  className="w-full h-full object-cover rounded-lg"
+                />
+              </div>
+              
+              {/* Chef Bio (6x4 ratio - right side) */}
+              <div className="flex-1">
+                <h4 className="font-semibold mb-2">Chef Carlos Rodriguez</h4>
+                <p className="text-sm text-muted-foreground leading-relaxed">
+                  With over 15 years of culinary experience across the Caribbean, Chef Carlos brings authentic flavors and innovative techniques to every dish. Trained in Michelin-starred kitchens in Europe, he returned to his Caribbean roots to celebrate local ingredients and traditions.
+                </p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
 
       {/* Customer Reviews */}
       <Card>
