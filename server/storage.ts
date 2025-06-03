@@ -362,6 +362,16 @@ export interface Storage {
   getChallengeParticipants(challengeId: number): Promise<ChallengeParticipation[]>;
   getUserChallengeParticipations(userId: number): Promise<ChallengeParticipation[]>;
   updateChallengeParticipation(id: number, data: Partial<InsertChallengeParticipation>): Promise<ChallengeParticipation>;
+
+  // Booking system methods
+  createBooking(booking: InsertBooking): Promise<Booking>;
+  getBooking(id: number): Promise<Booking | undefined>;
+  getBookingsByBusiness(businessId: number): Promise<Booking[]>;
+  getBookingsByCustomer(customerId: number): Promise<Booking[]>;
+  updateBookingStatus(id: number, status: string): Promise<Booking>;
+  createBusinessService(service: InsertBusinessService): Promise<BusinessService>;
+  getBusinessServices(businessId: number): Promise<BusinessService[]>;
+  getBusinessService(id: number): Promise<BusinessService | undefined>;
 }
 
 export class MemStorage implements Storage {
@@ -511,8 +521,8 @@ export class MemStorage implements Storage {
     this.inventoryTransactions = new Map();
     
     // Booking system maps
-    this.bookings = [];
-    this.businessServices = [];
+    this.bookings = new Map();
+    this.businessServices = new Map();
 
     this.userCurrentId = 1;
     this.businessCurrentId = 1;
