@@ -232,9 +232,9 @@ export function RestaurantLayout({
           <CardContent>
             <div className="flex gap-4">
               {/* Chef Photo (4x6 ratio - left side) */}
-              <div className="w-24 h-36 flex-shrink-0">
+              <div className="w-48 h-72 flex-shrink-0">
                 <img 
-                  src="https://images.unsplash.com/photo-1583394838336-acd977736f90?w=200&h=300&fit=crop&auto=format&q=80"
+                  src="https://images.unsplash.com/photo-1583394838336-acd977736f90?w=400&h=600&fit=crop&auto=format&q=80"
                   alt="Head Chef"
                   className="w-full h-full object-cover rounded-lg"
                 />
