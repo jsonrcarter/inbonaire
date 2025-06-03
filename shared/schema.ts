@@ -364,6 +364,29 @@ export const insertShoppingCartItemSchema = createInsertSchema(shoppingCartItems
   updatedAt: true,
 });
 
+// Booking system enums
+export const bookingStatusEnum = pgEnum('booking_status', [
+  'PENDING',
+  'CONFIRMED',
+  'CANCELLED',
+  'COMPLETED',
+  'NO_SHOW'
+]);
+
+export const availabilityStatusEnum = pgEnum('availability_status', [
+  'AVAILABLE',
+  'BOOKED',
+  'UNAVAILABLE',
+  'BLOCKED'
+]);
+
+export const paymentStatusEnum = pgEnum('payment_status', [
+  'PENDING',
+  'PAID',
+  'FAILED',
+  'REFUNDED'
+]);
+
 // Challenge types and status enums
 export const challengeTypeEnum = pgEnum('challenge_type', [
   'PHOTO_CONTEST',
@@ -424,6 +447,115 @@ export const challengeParticipants = pgTable("challenge_participants", {
 export const insertChallengeParticipantSchema = createInsertSchema(challengeParticipants).omit({
   id: true,
   joinedAt: true,
+});
+
+// Business Services for booking system
+export const businessServices = pgTable("business_services", {
+  id: serial("id").primaryKey(),
+  businessId: integer("business_id").notNull(),
+  name: text("name").notNull(),
+  description: text("description"),
+  duration: integer("duration").notNull(), // Duration in minutes
+  price: decimal("price", { precision: 10, scale: 2 }),
+  isActive: boolean("is_active").default(true),
+  requiresPayment: boolean("requires_payment").default(false),
+  isVirtual: boolean("is_virtual").default(false),
+  maxCapacity: integer("max_capacity").default(1),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertBusinessServiceSchema = createInsertSchema(businessServices).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+// Business Staff for booking assignments
+export const businessStaff = pgTable("business_staff", {
+  id: serial("id").primaryKey(),
+  businessId: integer("business_id").notNull(),
+  name: text("name").notNull(),
+  email: text("email"),
+  phone: text("phone"),
+  isActive: boolean("is_active").default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertBusinessStaffSchema = createInsertSchema(businessStaff).omit({
+  id: true,
+  createdAt: true,
+});
+
+// Bookings table
+export const bookings = pgTable("bookings", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull(),
+  businessId: integer("business_id").notNull(),
+  serviceId: integer("service_id").notNull(),
+  staffId: integer("staff_id"),
+  fullName: text("full_name").notNull(),
+  phone: text("phone").notNull(),
+  email: text("email"),
+  startTime: timestamp("start_time").notNull(),
+  endTime: timestamp("end_time").notNull(),
+  status: bookingStatusEnum("status").default('PENDING'),
+  paymentStatus: paymentStatusEnum("payment_status").default('PENDING'),
+  totalAmount: decimal("total_amount", { precision: 10, scale: 2 }),
+  notes: text("notes"), // 500-word limit
+  isVirtual: boolean("is_virtual").default(false),
+  virtualMeetingLink: text("virtual_meeting_link"),
+  reminderSent: boolean("reminder_sent").default(false),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertBookingSchema = createInsertSchema(bookings).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+// Business availability calendar
+export const businessAvailability = pgTable("business_availability", {
+  id: serial("id").primaryKey(),
+  businessId: integer("business_id").notNull(),
+  staffId: integer("staff_id"),
+  date: timestamp("date").notNull(),
+  startTime: text("start_time").notNull(), // "09:00"
+  endTime: text("end_time").notNull(), // "17:00"
+  status: availabilityStatusEnum("status").default('AVAILABLE'),
+  isRecurring: boolean("is_recurring").default(false),
+  recurringPattern: text("recurring_pattern"), // daily, weekly, monthly
+  notes: text("notes"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertBusinessAvailabilitySchema = createInsertSchema(businessAvailability).omit({
+  id: true,
+  createdAt: true,
+});
+
+// Business booking settings
+export const businessBookingSettings = pgTable("business_booking_settings", {
+  id: serial("id").primaryKey(),
+  businessId: integer("business_id").notNull().unique(),
+  enableBookings: boolean("enable_bookings").default(false),
+  allowOnlinePayment: boolean("allow_online_payment").default(false),
+  requirePaymentUpfront: boolean("require_payment_upfront").default(false),
+  advanceBookingDays: integer("advance_booking_days").default(30),
+  cancellationPolicy: text("cancellation_policy"),
+  autoConfirm: boolean("auto_confirm").default(false),
+  businessTimezone: text("business_timezone").default('America/Kralendijk'),
+  bufferTime: integer("buffer_time").default(0), // Minutes between appointments
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertBusinessBookingSettingsSchema = createInsertSchema(businessBookingSettings).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
 });
 
 // Business account schema for inBonairePro
@@ -1148,8 +1280,8 @@ export type InsertNotificationPreference = z.infer<typeof insertNotificationPref
 export type BusinessAccount = typeof businessAccounts.$inferSelect;
 export type InsertBusinessAccount = z.infer<typeof insertBusinessAccountSchema>;
 
-export type Order = typeof orders.$inferSelect;
-export type InsertOrder = z.infer<typeof insertOrderSchema>;
+export type Order = typeof newOrders.$inferSelect;
+export type InsertOrder = z.infer<typeof insertNewOrderSchema>;
 
 export type Payment = typeof payments.$inferSelect;
 export type InsertPayment = z.infer<typeof insertPaymentSchema>;

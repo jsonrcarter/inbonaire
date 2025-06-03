@@ -21,6 +21,12 @@ import {
   // Message system types
   conversations, Conversation, InsertConversation,
   messages, Message, InsertMessage,
+  // Booking system types
+  bookings, Booking, InsertBooking,
+  businessServices, BusinessService, InsertBusinessService,
+  businessStaff, BusinessStaff, InsertBusinessStaff,
+  businessAvailability, BusinessAvailability, InsertBusinessAvailability,
+  businessBookingSettings, BusinessBookingSettings, InsertBusinessBookingSettings,
   // inBonairePro types
   businessAccounts, BusinessAccount, InsertBusinessAccount,
   orders, Order, InsertOrder,
