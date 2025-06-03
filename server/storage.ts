@@ -60,12 +60,12 @@ import {
   challengeLikes, ChallengeLike, InsertChallengeLike,
   challengeLeaderboards, ChallengeLeaderboard, InsertChallengeLeaderboard
 } from "@shared/schema";
-import session from "express-session";
+import expressSession from "express-session";
 import createMemoryStore from "memorystore";
 
-const MemoryStore = createMemoryStore(session);
+const MemoryStore = createMemoryStore(expressSession);
 
-export interface Storage {
+export interface IStorage {
   // Database reset method
   clearAllData(): Promise<void>;
   
@@ -374,7 +374,7 @@ export interface Storage {
   getBusinessService(id: number): Promise<BusinessService | undefined>;
 }
 
-export class MemStorage implements Storage {
+export class MemStorage implements IStorage {
   private users: Map<number, User>;
   private businesses: Map<number, Business>;
   private businessCategories: Map<number, BusinessCategory>;
@@ -4098,19 +4098,11 @@ export class DatabaseStorage implements IStorage {
       name: service.name,
       description: service.description || null,
       duration: service.duration,
-      price: service.price,
+      price: service.price || null,
       isActive: service.isActive ?? true,
-      category: service.category || null,
-      tags: service.tags || null,
-      imageUrl: service.imageUrl || null,
-      preparationTime: service.preparationTime || null,
-      cleanupTime: service.cleanupTime || null,
-      maxCapacity: service.maxCapacity || null,
-      minimumNotice: service.minimumNotice || null,
-      cancellationPolicy: service.cancellationPolicy || null,
-      requiresDeposit: service.requiresDeposit || false,
-      depositAmount: service.depositAmount || null,
-      refundPolicy: service.refundPolicy || null,
+      requiresPayment: service.requiresPayment ?? false,
+      isVirtual: service.isVirtual ?? false,
+      maxCapacity: service.maxCapacity ?? 1,
       createdAt: now,
       updatedAt: now
     };
