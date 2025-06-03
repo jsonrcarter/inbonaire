@@ -340,12 +340,12 @@ export default function FoodPage() {
 
           {/* Dietary Filters - Color coded as requested */}
           <DietaryFilters 
-            veganFilterActive={veganFilterActive}
-            glutenFreeFilterActive={glutenFreeFilterActive}
-            healthyChoiceFilterActive={healthyChoiceFilterActive}
-            toggleVeganFilter={toggleVeganFilter}
-            toggleGlutenFreeFilter={toggleGlutenFreeFilter}
-            toggleHealthyChoiceFilter={toggleHealthyChoiceFilter}
+            veganActive={veganFilterActive}
+            glutenFreeActive={glutenFreeFilterActive}
+            healthyChoiceActive={healthyChoiceFilterActive}
+            onToggleVegan={toggleVeganFilter}
+            onToggleGlutenFree={toggleGlutenFreeFilter}
+            onToggleHealthyChoice={toggleHealthyChoiceFilter}
           />
 
           {/* Category Filters */}

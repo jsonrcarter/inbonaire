@@ -80,10 +80,10 @@ export function DietaryFilters({
         size="sm"
         onClick={onToggleVegan}
         className={cn(
-          "flex items-center gap-2 transition-all duration-200",
+          "flex items-center gap-2 transition-all duration-200 whitespace-nowrap",
           veganActive
-            ? "bg-green-600 hover:bg-green-700 text-white border-green-600"
-            : "text-green-600 border-green-300 hover:bg-green-50"
+            ? "bg-green-500 hover:bg-green-600 text-white border-green-500"
+            : "text-green-600 border-green-500 hover:bg-green-50 bg-transparent"
         )}
       >
         <Leaf className="h-4 w-4" />
@@ -96,10 +96,10 @@ export function DietaryFilters({
         size="sm"
         onClick={onToggleGlutenFree}
         className={cn(
-          "flex items-center gap-2 transition-all duration-200",
+          "flex items-center gap-2 transition-all duration-200 whitespace-nowrap",
           glutenFreeActive
             ? "bg-yellow-500 hover:bg-yellow-600 text-white border-yellow-500"
-            : "text-yellow-600 border-yellow-300 hover:bg-yellow-50"
+            : "text-yellow-600 border-yellow-500 hover:bg-yellow-50 bg-transparent"
         )}
       >
         <Wheat className="h-4 w-4" />
@@ -112,10 +112,10 @@ export function DietaryFilters({
         size="sm"
         onClick={onToggleHealthyChoice}
         className={cn(
-          "flex items-center gap-2 transition-all duration-200",
+          "flex items-center gap-2 transition-all duration-200 whitespace-nowrap",
           healthyChoiceActive
-            ? "bg-purple-600 hover:bg-purple-700 text-white border-purple-600"
-            : "text-purple-600 border-purple-300 hover:bg-purple-50"
+            ? "bg-purple-500 hover:bg-purple-600 text-white border-purple-500"
+            : "text-purple-600 border-purple-500 hover:bg-purple-50 bg-transparent"
         )}
       >
         <Heart className="h-4 w-4" />
