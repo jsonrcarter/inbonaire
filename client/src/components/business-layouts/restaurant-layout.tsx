@@ -66,7 +66,26 @@ export function RestaurantLayout({
   const categories = Array.from(new Set(menuItems.map(item => item.category)));
 
   return (
-    <div className="max-w-6xl mx-auto space-y-6">
+    <div className="max-w-6xl mx-auto space-y-6 relative">
+      {/* Floating Place Order Button */}
+      {getTotalItems() > 0 && (
+        <Button 
+          className="fixed bottom-20 left-4 z-50 w-16 h-16 rounded-full shadow-lg bg-primary hover:bg-primary/90 text-white"
+          size="lg"
+          onClick={() => {
+            // Handle place order action
+            console.log('Place order clicked with cart:', cart);
+          }}
+        >
+          <div className="flex flex-col items-center">
+            <ShoppingCart className="h-6 w-6" />
+            <Badge className="absolute -top-2 -right-2 bg-red-500 text-white text-xs w-6 h-6 rounded-full flex items-center justify-center">
+              {getTotalItems()}
+            </Badge>
+          </div>
+        </Button>
+      )}
+
       {/* Hero Section with Food Gallery */}
       <div className="relative h-64 md:h-80 rounded-xl overflow-hidden">
         <img 
@@ -108,15 +127,7 @@ export function RestaurantLayout({
           Reserve Table
         </Button>
         
-        {getTotalItems() > 0 && (
-          <Button variant="outline" className="relative">
-            <ShoppingCart className="h-4 w-4 mr-2" />
-            View Cart
-            <Badge className="ml-2 bg-primary text-primary-foreground">
-              {getTotalItems()}
-            </Badge>
-          </Button>
-        )}
+
       </div>
 
       {/* Menu Section */}
@@ -232,6 +243,124 @@ export function RestaurantLayout({
           </CardContent>
         </Card>
       )}
+
+      {/* Photo Gallery */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Photo Gallery</CardTitle>
+          <CardDescription>
+            See what makes our restaurant special
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+            <img 
+              src="https://images.unsplash.com/photo-1414235077428-338989a2e8c0?w=400&h=300&fit=crop&auto=format&q=80"
+              alt="Restaurant interior"
+              className="w-full h-32 md:h-40 object-cover rounded-lg hover:scale-105 transition-transform cursor-pointer"
+            />
+            <img 
+              src="https://images.unsplash.com/photo-1478145046317-39f10e56b5e9?w=400&h=300&fit=crop&auto=format&q=80"
+              alt="Signature dish"
+              className="w-full h-32 md:h-40 object-cover rounded-lg hover:scale-105 transition-transform cursor-pointer"
+            />
+            <img 
+              src="https://images.unsplash.com/photo-1484980972926-edee96e0960d?w=400&h=300&fit=crop&auto=format&q=80"
+              alt="Fresh ingredients"
+              className="w-full h-32 md:h-40 object-cover rounded-lg hover:scale-105 transition-transform cursor-pointer"
+            />
+            <img 
+              src="https://images.unsplash.com/photo-1551632436-cbf8dd35adfa?w=400&h=300&fit=crop&auto=format&q=80"
+              alt="Chef preparing food"
+              className="w-full h-32 md:h-40 object-cover rounded-lg hover:scale-105 transition-transform cursor-pointer"
+            />
+            <img 
+              src="https://images.unsplash.com/photo-1550966871-3ed3cdb5ed0c?w=400&h=300&fit=crop&auto=format&q=80"
+              alt="Restaurant atmosphere"
+              className="w-full h-32 md:h-40 object-cover rounded-lg hover:scale-105 transition-transform cursor-pointer"
+            />
+            <img 
+              src="https://images.unsplash.com/photo-1559339352-11d035aa65de?w=400&h=300&fit=crop&auto=format&q=80"
+              alt="Outdoor seating"
+              className="w-full h-32 md:h-40 object-cover rounded-lg hover:scale-105 transition-transform cursor-pointer"
+            />
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Customer Reviews */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Customer Reviews</CardTitle>
+          <CardDescription>
+            What our guests are saying
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="space-y-4">
+            <div className="border-b pb-4 last:border-b-0">
+              <div className="flex items-start gap-3">
+                <div className="w-10 h-10 bg-primary/10 rounded-full flex items-center justify-center flex-shrink-0">
+                  <span className="text-sm font-medium text-primary">MK</span>
+                </div>
+                <div className="flex-1">
+                  <div className="flex items-center gap-2 mb-1">
+                    <span className="font-medium">Maria K.</span>
+                    <div className="flex">
+                      {[1,2,3,4,5].map(star => (
+                        <Star key={star} className="h-4 w-4 fill-yellow-400 text-yellow-400" />
+                      ))}
+                    </div>
+                  </div>
+                  <p className="text-sm text-muted-foreground mb-1">2 days ago</p>
+                  <p className="text-sm">Amazing seafood and great atmosphere! The lobster special was incredible and the service was outstanding. Highly recommend for a special dinner.</p>
+                </div>
+              </div>
+            </div>
+            
+            <div className="border-b pb-4 last:border-b-0">
+              <div className="flex items-start gap-3">
+                <div className="w-10 h-10 bg-primary/10 rounded-full flex items-center justify-center flex-shrink-0">
+                  <span className="text-sm font-medium text-primary">JD</span>
+                </div>
+                <div className="flex-1">
+                  <div className="flex items-center gap-2 mb-1">
+                    <span className="font-medium">John D.</span>
+                    <div className="flex">
+                      {[1,2,3,4].map(star => (
+                        <Star key={star} className="h-4 w-4 fill-yellow-400 text-yellow-400" />
+                      ))}
+                      <Star className="h-4 w-4 text-gray-300" />
+                    </div>
+                  </div>
+                  <p className="text-sm text-muted-foreground mb-1">1 week ago</p>
+                  <p className="text-sm">Good food and nice location. The paella was delicious but took a bit longer than expected. Overall a pleasant experience.</p>
+                </div>
+              </div>
+            </div>
+            
+            <div className="border-b pb-4 last:border-b-0">
+              <div className="flex items-start gap-3">
+                <div className="w-10 h-10 bg-primary/10 rounded-full flex items-center justify-center flex-shrink-0">
+                  <span className="text-sm font-medium text-primary">SL</span>
+                </div>
+                <div className="flex-1">
+                  <div className="flex items-center gap-2 mb-1">
+                    <span className="font-medium">Sarah L.</span>
+                    <div className="flex">
+                      {[1,2,3,4,5].map(star => (
+                        <Star key={star} className="h-4 w-4 fill-yellow-400 text-yellow-400" />
+                      ))}
+                    </div>
+                  </div>
+                  <p className="text-sm text-muted-foreground mb-1">2 weeks ago</p>
+                  <p className="text-sm">Perfect for a romantic dinner! The sunset view from the terrace is breathtaking and the fresh catch of the day was perfectly prepared. Will definitely return!</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
 
       {/* Business Hours */}
       <Card>
