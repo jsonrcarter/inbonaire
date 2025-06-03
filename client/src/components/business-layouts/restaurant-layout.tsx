@@ -133,10 +133,32 @@ export function RestaurantLayout({
           <CardHeader>
             <CardTitle>About Our Restaurant</CardTitle>
           </CardHeader>
-          <CardContent>
+          <CardContent className="space-y-4">
             <p className="text-muted-foreground leading-relaxed">
               {business.description || "Experience authentic Caribbean cuisine with a modern twist. Our chefs use only the freshest local ingredients, sourced from Bonaire's finest suppliers. Every dish tells a story of our island's rich culinary heritage, prepared with passion and served with pride."}
             </p>
+            
+            {/* Opening Hours */}
+            <div>
+              <div className="flex items-center gap-2 mb-3">
+                <Clock className="h-4 w-4" />
+                <h4 className="font-medium">Opening Hours</h4>
+              </div>
+              <div className="space-y-1 text-sm">
+                <div className="flex justify-between">
+                  <span>Monday - Friday</span>
+                  <span>11:00 AM - 10:00 PM</span>
+                </div>
+                <div className="flex justify-between">
+                  <span>Saturday</span>
+                  <span>10:00 AM - 11:00 PM</span>
+                </div>
+                <div className="flex justify-between">
+                  <span>Sunday</span>
+                  <span>10:00 AM - 9:00 PM</span>
+                </div>
+              </div>
+            </div>
           </CardContent>
         </Card>
 
@@ -493,31 +515,7 @@ export function RestaurantLayout({
         </CardContent>
       </Card>
 
-      {/* Business Hours */}
-      <Card>
-        <CardHeader>
-          <div className="flex items-center gap-2">
-            <Clock className="h-5 w-5" />
-            <CardTitle>Hours</CardTitle>
-          </div>
-        </CardHeader>
-        <CardContent>
-          <div className="grid grid-cols-2 gap-2 text-sm">
-            <div className="flex justify-between">
-              <span>Monday - Friday</span>
-              <span>11:00 AM - 10:00 PM</span>
-            </div>
-            <div className="flex justify-between">
-              <span>Saturday</span>
-              <span>10:00 AM - 11:00 PM</span>
-            </div>
-            <div className="flex justify-between">
-              <span>Sunday</span>
-              <span>10:00 AM - 9:00 PM</span>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
+      
     </div>
   );
 }
