@@ -12,6 +12,7 @@ import { WebSocketServer } from 'ws';
 import WebSocket from 'ws';
 import Stripe from 'stripe';
 import * as inventoryController from './controllers/inventory-controller';
+import { cache } from "./cache";
 
 // Initialize Stripe with the secret key
 if (!process.env.STRIPE_SECRET_KEY) {
@@ -755,34 +756,47 @@ app.post("/api/business/setup", async (req, res) => {
     apiRequests: 0
   });
 
-  // Business routes
+  // Business routes with caching optimization
   app.get("/api/businesses", async (req, res) => {
     try {
       const type = req.query.type as string; // "RESTAURANT", "SHOP", "SERVICE"
-      const businesses = type 
-        ? await storage.getBusinessesByType(type)
-        : [];
+      const userId = req.isAuthenticated() ? req.user.id : null;
+      
+      // Create cache key including user authentication status
+      const cacheKey = `businesses:${type || 'all'}:${userId || 'anonymous'}`;
+      
+      // Try cache first for non-authenticated requests or cache without favorites for auth users
+      let enhancedBusinesses = cache.get(cacheKey);
+      
+      if (!enhancedBusinesses) {
+        const businesses = type 
+          ? await storage.getBusinessesByType(type)
+          : [];
 
-      // Enhance businesses with categories and average rating
-      const enhancedBusinesses = await Promise.all(businesses.map(async (business) => {
-        const categories = await storage.getBusinessCategories(business.id);
-        const avgRating = await storage.getBusinessAvgRating(business.id);
-        const reviewCount = (await storage.getReviewsByBusiness(business.id)).length;
+        // Enhance businesses with categories and average rating
+        enhancedBusinesses = await Promise.all(businesses.map(async (business) => {
+          const categories = await storage.getBusinessCategories(business.id);
+          const avgRating = await storage.getBusinessAvgRating(business.id);
+          const reviewCount = (await storage.getReviewsByBusiness(business.id)).length;
 
-        // Add favorite status if user is logged in
-        let isFavorite = false;
-        if (req.isAuthenticated()) {
-          isFavorite = await storage.checkFavorite(req.user.id, business.id);
-        }
+          // Add favorite status if user is logged in
+          let isFavorite = false;
+          if (req.isAuthenticated()) {
+            isFavorite = await storage.checkFavorite(req.user.id, business.id);
+          }
 
-        return {
-          ...business,
-          categories: categories.map(c => c.category),
-          avgRating,
-          reviewCount,
-          isFavorite
-        };
-      }));
+          return {
+            ...business,
+            categories: categories.map(c => c.category),
+            avgRating,
+            reviewCount,
+            isFavorite
+          };
+        }));
+
+        // Cache for 2 minutes
+        cache.set(cacheKey, enhancedBusinesses, 2 * 60 * 1000);
+      }
 
       res.json(enhancedBusinesses);
     } catch (error) {
@@ -841,23 +855,33 @@ app.post("/api/business/setup", async (req, res) => {
     }
   });
 
-  // Deals routes
+  // Deals routes with caching optimization
   app.get("/api/deals", async (req, res) => {
     try {
-      const deals = await storage.getDeals();
+      const cacheKey = 'deals:all';
+      
+      // Try cache first
+      let enhancedDeals = cache.get(cacheKey);
+      
+      if (!enhancedDeals) {
+        const deals = await storage.getDeals();
 
-      // Enhance deals with business info
-      const enhancedDeals = await Promise.all(deals.map(async (deal) => {
-        const business = await storage.getBusiness(deal.businessId);
-        return {
-          ...deal,
-          business: business ? {
-            id: business.id,
-            name: business.name,
-            isPremium: business.isPremium
-          } : null
-        };
-      }));
+        // Enhance deals with business info
+        enhancedDeals = await Promise.all(deals.map(async (deal) => {
+          const business = await storage.getBusiness(deal.businessId);
+          return {
+            ...deal,
+            business: business ? {
+              id: business.id,
+              name: business.name,
+              isPremium: business.isPremium
+            } : null
+          };
+        }));
+
+        // Cache for 5 minutes
+        cache.set(cacheKey, enhancedDeals, 5 * 60 * 1000);
+      }
 
       res.json(enhancedDeals);
     } catch (error) {

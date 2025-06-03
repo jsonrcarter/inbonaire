@@ -34,7 +34,7 @@ export const usePerformanceMonitor = (componentName: string) => {
 };
 
 // Hook for optimizing expensive computations
-export const useOptimizedMemo = function<T>(factory: () => T, deps: React.DependencyList): T {
+export const useOptimizedMemo = (factory: () => any, deps: React.DependencyList) => {
   return useMemo(() => {
     const start = performance.now();
     const result = factory();
