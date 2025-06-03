@@ -38,15 +38,15 @@ async function seedDatabase() {
       emailVerified: true
     });
 
-    // Create mock restaurant business
+    // Create restaurant business with enhanced details
     const oceanViewRestaurant = await storage.createBusiness({
       name: "Ocean View Restaurant",
-      description: "Fresh seafood restaurant with stunning ocean views",
-      address: "Kaya Grandi 12, Kralendijk",
-      phone: "+599 717-1234",
-      website: "https://oceanview.example.com",
-      email: "info@oceanview.example.com",
-      imageUrl: "https://images.unsplash.com/photo-1555396273-367ea4eb4db5",
+      description: "Experience authentic Caribbean cuisine crafted with love and local ingredients. Our restaurant brings together traditional Bonaire flavors with modern culinary techniques to create unforgettable dining experiences.",
+      address: "Kaya Grandi 27, Kralendijk, Bonaire",
+      phone: "+599 717 5555",
+      website: "https://oceanviewbonaire.com",
+      email: "info@oceanviewbonaire.com",
+      imageUrl: "https://images.unsplash.com/photo-1414235077428-338989a2e8c0?w=800&h=600&fit=crop&auto=format&q=80",
       latitude: "12.1490",
       longitude: "-68.2775",
       priceRange: "MEDIUM",
