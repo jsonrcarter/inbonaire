@@ -469,40 +469,18 @@ export default function BusinessDetailPage() {
       {/* Render business type-specific layout */}
       {renderBusinessLayout()}
 
-        {/* Contact & Location */}
-        <div className="px-4 mb-6 space-y-3">
-          {business.address && (
-            <Card>
-              <CardContent className="p-3 flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <MapPin className="h-4 w-4 text-muted-foreground" />
-                  <div>
-                    <p className="font-medium text-xs">Location</p>
-                    <p className="text-xs text-muted-foreground">{business.address}</p>
-                  </div>
-                </div>
-                <Button size="sm" variant="outline" className="h-7 text-xs">
-                  <Navigation className="h-3 w-3 mr-1" />
-                  Directions
-                </Button>
-              </CardContent>
-            </Card>
-          )}
-
-          {business.phone && (
-            <Card>
-              <CardContent className="p-3 flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <Phone className="h-4 w-4 text-muted-foreground" />
-                  <div>
-                    <p className="font-medium text-xs">Contact</p>
-                    <p className="text-xs text-muted-foreground">{business.phone}</p>
-                  </div>
-                </div>
-                <Button size="sm" variant="outline" className="h-7 text-xs">
-                  <MessageSquare className="h-3 w-3 mr-1" />
-                  Chat
-                </Button>
+      {/* Booking Dialog */}
+      <Dialog open={isBookingOpen} onOpenChange={setIsBookingOpen}>
+        <DialogContent className="max-w-4xl max-h-[90vh] overflow-auto">
+          <DialogHeader>
+            <DialogTitle>Book with {business?.name}</DialogTitle>
+          </DialogHeader>
+          <BookingCalendar
+            businessId={parseInt(id || '0')}
+            businessName={business?.name || ''}
+          />
+        </DialogContent>
+      </Dialog>
               </CardContent>
             </Card>
           )}
