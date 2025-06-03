@@ -12,7 +12,7 @@ import { WebSocketServer } from 'ws';
 import WebSocket from 'ws';
 import Stripe from 'stripe';
 import * as inventoryController from './controllers/inventory-controller';
-import { cache } from "./cache";
+
 
 // Initialize Stripe with the secret key
 if (!process.env.STRIPE_SECRET_KEY) {

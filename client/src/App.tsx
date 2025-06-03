@@ -11,7 +11,7 @@ import { GoogleMapsProvider } from "@/components/google-maps-provider";
 import { ProtectedRoute } from "@/lib/protected-route";
 import { BusinessRoute } from "@/lib/business-route";
 import { BottomNavigation } from "@/components/bottom-navigation";
-import { PerformanceOptimizer } from "@/components/performance-optimizer";
+
 
 
 // Static imports for critical pages
@@ -19,37 +19,34 @@ import HomePage from "@/pages/home-page";
 import FoodPage from "@/pages/food-page";
 import AuthPage from "@/pages/auth-page";
 
-// Optimized lazy loaded components with preloading
-import { createLazyComponent } from "@/components/lazy-components";
-
-const EventsPage = createLazyComponent(() => import("@/pages/events-page"));
-const ShoppingPage = createLazyComponent(() => import("@/pages/shopping-page"));
-const ServicesPage = createLazyComponent(() => import("@/pages/services-page"));
-const BusinessDetailPage = createLazyComponent(() => import("@/pages/business-detail-page"));
-const ProfilePage = createLazyComponent(() => import("@/pages/profile-page"));
-const SearchPage = createLazyComponent(() => import("@/pages/search-page"));
-const NotificationSettingsPage = createLazyComponent(() => import("@/pages/notification-settings-page"));
-const ThemeSettingsPage = createLazyComponent(() => import("@/pages/theme-settings-page"));
-const BusinessDashboardPage = createLazyComponent(() => import("@/pages/business-dashboard-page"));
-const BusinessSetupPage = createLazyComponent(() => import("@/pages/business-setup-page"));
-const BusinessOrdersPage = createLazyComponent(() => import("@/pages/business-orders-page"));
-const BusinessAnalyticsPage = createLazyComponent(() => import("@/pages/business-analytics-page"));
-const BusinessMessagesPage = createLazyComponent(() => import("@/pages/business-messages-page"));
-const BusinessInventoryPage = createLazyComponent(() => import("@/pages/business-inventory-page"));
-const LanguageSettingsPage = createLazyComponent(() => import("@/pages/language-settings-page"));
-const LocationSettingsPage = createLazyComponent(() => import("@/pages/location-settings-page"));
-const CheckoutPage = createLazyComponent(() => import("@/pages/checkout-page"));
-const PaymentSuccessPage = createLazyComponent(() => import("@/pages/payment-success-page"));
-const BusinessSubscriptionPage = createLazyComponent(() => import("@/pages/business-subscription-page"));
-const SubscriptionSuccessPage = createLazyComponent(() => import("@/pages/subscription-success-page"));
-const DemoLoginPage = createLazyComponent(() => import("@/pages/demo-login-page"));
-const OrderingDemo = createLazyComponent(() => import("@/pages/ordering-demo"));
-const ChallengeBoardPage = createLazyComponent(() => import("@/pages/challenge-board-page"));
-const SyncDemoPage = createLazyComponent(() => import("@/pages/sync-demo-page"));
-const PaymentDemoPage = createLazyComponent(() => import("@/pages/payment-demo-page"));
-const ChatPage = createLazyComponent(() => import("@/pages/chat-page"));
+// Direct imports without lazy loading
+import EventsPage from "@/pages/events-page";
+import ShoppingPage from "@/pages/shopping-page";
+import ServicesPage from "@/pages/services-page";
+import BusinessDetailPage from "@/pages/business-detail-page";
+import ProfilePage from "@/pages/profile-page";
+import SearchPage from "@/pages/search-page";
+import NotificationSettingsPage from "@/pages/notification-settings-page";
+import ThemeSettingsPage from "@/pages/theme-settings-page";
+import BusinessDashboardPage from "@/pages/business-dashboard-page";
+import BusinessSetupPage from "@/pages/business-setup-page";
+import BusinessOrdersPage from "@/pages/business-orders-page";
+import BusinessAnalyticsPage from "@/pages/business-analytics-page";
+import BusinessMessagesPage from "@/pages/business-messages-page";
+import BusinessInventoryPage from "@/pages/business-inventory-page";
+import LanguageSettingsPage from "@/pages/language-settings-page";
+import LocationSettingsPage from "@/pages/location-settings-page";
+import CheckoutPage from "@/pages/checkout-page";
+import PaymentSuccessPage from "@/pages/payment-success-page";
+import BusinessSubscriptionPage from "@/pages/business-subscription-page";
+import SubscriptionSuccessPage from "@/pages/subscription-success-page";
+import DemoLoginPage from "@/pages/demo-login-page";
+import OrderingDemo from "@/pages/ordering-demo";
+import ChallengeBoardPage from "@/pages/challenge-board-page";
+import SyncDemoPage from "@/pages/sync-demo-page";
+import PaymentDemoPage from "@/pages/payment-demo-page";
+import ChatPage from "@/pages/chat-page";
 import { TourProvider } from "@/hooks/use-user-tour";
-import { PerformanceMetrics } from "@/components/performance-metrics";
 
 // Fast loader component
 const FastLoader: React.FC = React.memo(() => (
@@ -126,7 +123,6 @@ export default function App() {
                   <Router />
                   <BottomNavigation />
                   <Toaster />
-                  <PerformanceMetrics />
                 </div>
               </TourProvider>
             </AuthProvider>
