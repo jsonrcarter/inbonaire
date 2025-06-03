@@ -1,4 +1,5 @@
-import { Star, MapPin, Clock, Heart, ExternalLink, UtensilsCrossed, ShoppingCart } from "lucide-react";
+
+import { Star, MapPin, Clock, Heart, ExternalLink } from "lucide-react";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -24,12 +25,10 @@ interface BusinessCardProps {
     hours?: string;
     address?: string;
   };
-  onViewMenu?: (business: any) => void;
-  showOrderButton?: boolean;
   compact?: boolean;
 }
 
-export function BusinessCard({ business, onViewMenu, showOrderButton = false, compact = false }: BusinessCardProps) {
+export function BusinessCard({ business, compact = false }: BusinessCardProps) {
   const [, navigate] = useLocation();
   const { theme } = useTheme();
 
@@ -61,7 +60,7 @@ export function BusinessCard({ business, onViewMenu, showOrderButton = false, co
                 className="w-15 h-15 rounded-lg object-cover"
               />
             </div>
-
+            
             <div className="flex-1 min-w-0">
               <div className="flex items-start justify-between">
                 <div className="flex-1">
@@ -71,7 +70,7 @@ export function BusinessCard({ business, onViewMenu, showOrderButton = false, co
                   )}>
                     {business.name}
                   </h3>
-
+                  
                   {business.rating && (
                     <div className="flex items-center space-x-1 mt-1">
                       <Star className="h-3 w-3 fill-yellow-400 text-yellow-400" />
@@ -81,7 +80,7 @@ export function BusinessCard({ business, onViewMenu, showOrderButton = false, co
                     </div>
                   )}
                 </div>
-
+                
                 <Button 
                   variant="ghost" 
                   size="sm"
@@ -91,7 +90,7 @@ export function BusinessCard({ business, onViewMenu, showOrderButton = false, co
                   <ExternalLink className="h-4 w-4" />
                 </Button>
               </div>
-
+              
               {business.categories && (
                 <div className="flex flex-wrap gap-1 mt-2">
                   {business.categories.slice(0, 2).map((category) => (
@@ -127,7 +126,7 @@ export function BusinessCard({ business, onViewMenu, showOrderButton = false, co
           alt={business.name}
           className="w-full h-48 object-cover"
         />
-
+        
         <div className="absolute top-2 right-2">
           <Button 
             variant="ghost" 
@@ -168,7 +167,7 @@ export function BusinessCard({ business, onViewMenu, showOrderButton = false, co
             )}>
               {business.name}
             </h3>
-
+            
             <p className={cn(
               "text-sm text-muted-foreground line-clamp-2 mt-1"
             )}>
@@ -188,7 +187,7 @@ export function BusinessCard({ business, onViewMenu, showOrderButton = false, co
                 ({business.reviewCount || 0} reviews)
               </span>
             </div>
-
+            
             {business.priceRange && (
               <Badge variant="outline" className="text-xs border-border text-muted-foreground">
                 {business.priceRange}
@@ -220,46 +219,11 @@ export function BusinessCard({ business, onViewMenu, showOrderButton = false, co
               <span className="line-clamp-1">{business.address}</span>
             </div>
           )}
-
+          
           {business.estimatedWait && (
             <div className="flex items-center space-x-2">
               <Clock className="h-4 w-4" />
               <span>{business.estimatedWait} wait</span>
-            </div>
-          )}
-
-          {/* Action Buttons for Restaurants */}
-          {(business.businessType === 'RESTAURANT' || business.type === 'RESTAURANT') && (
-            <div className="flex gap-2 mt-3 pt-3 border-t">
-              {onViewMenu && (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    onViewMenu(business);
-                  }}
-                  className="flex-1 h-7 text-xs"
-                >
-                  <UtensilsCrossed className="h-3 w-3 mr-1" />
-                  View Menu
-                </Button>
-              )}
-              {showOrderButton && (
-                <Button
-                  size="sm"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    // You can add order functionality here
-                  }}
-                  className="flex-1 h-7 text-xs"
-                >
-                  <ShoppingCart className="h-3 w-3 mr-1" />
-                  Order Now
-                </Button>
-              )}
             </div>
           )}
         </div>

@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { createRoot } from "react-dom/client";
-import App from "./App";
+import SimpleApp from "./SimpleApp";
 import EmergencyFallback from "./EmergencyFallback";
 import "./index.css";
 
@@ -42,6 +42,6 @@ if (!rootElement) throw new Error("Failed to find the root element");
 // Directly render the app with our error boundary
 createRoot(rootElement).render(
   <ErrorBoundary>
-    <App />
+    <SimpleApp />
   </ErrorBoundary>
 );

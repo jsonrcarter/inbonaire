@@ -12,9 +12,7 @@ import {
   Plus,
   Minus,
   ShoppingCart,
-  Calendar,
-  UserCircle,
-  Volume2
+  Calendar
 } from "lucide-react";
 
 interface MenuItem {
@@ -69,7 +67,7 @@ export function RestaurantLayout({
 
   return (
     <div className="max-w-6xl mx-auto space-y-6">
-      {/* Hero Section with Profile Photo Overlay */}
+      {/* Hero Section with Food Gallery */}
       <div className="relative h-64 md:h-80 rounded-xl overflow-hidden">
         <img 
           src={business.imageUrl}
@@ -98,160 +96,6 @@ export function RestaurantLayout({
             </div>
           </div>
         </div>
-        {/* Profile Photo Thumbnail - Centered in header */}
-        <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2">
-          <div className="w-24 h-24 md:w-32 md:h-32 rounded-full border-4 border-white overflow-hidden bg-white shadow-lg">
-            <img 
-              src={business.imageUrl}
-              alt={`${business.name} profile`}
-              className="w-full h-full object-cover"
-            />
-          </div>
-        </div>
-      </div>
-
-      {/* Restaurant Information Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        {/* Card 1: Restaurant Description */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <ChefHat className="h-5 w-5" />
-              About Our Restaurant
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="text-muted-foreground mb-4">
-              {business.description || "Experience authentic Caribbean cuisine crafted with love and local ingredients. Our restaurant brings together traditional Bonaire flavors with modern culinary techniques to create unforgettable dining experiences."}
-            </p>
-            <div className="space-y-2">
-              <div className="flex items-center gap-2 text-sm">
-                <Star className="h-4 w-4 fill-yellow-400 text-yellow-400" />
-                <span className="font-medium">4.8 rating</span>
-                <span className="text-muted-foreground">• 127 reviews</span>
-              </div>
-              <div className="flex items-center gap-2 text-sm">
-                <Clock className="h-4 w-4" />
-                <span>Open today until 10:00 PM</span>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Card 2: Location & Quick Actions */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <MapPin className="h-5 w-5" />
-              Location & Contact
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-3">
-              <div className="flex items-start gap-2">
-                <MapPin className="h-4 w-4 mt-1 text-muted-foreground" />
-                <div>
-                  <p className="text-sm font-medium">{business.address || "Kaya Grandi 27, Kralendijk, Bonaire"}</p>
-                  <Button variant="link" className="p-0 h-auto text-xs text-primary">
-                    View on Map →
-                  </Button>
-                </div>
-              </div>
-              <div className="flex items-center gap-2">
-                <Phone className="h-4 w-4 text-muted-foreground" />
-                <span className="text-sm">{business.phone || "+599 717 5555"}</span>
-              </div>
-              <div className="pt-2">
-                <h4 className="text-sm font-medium mb-2">Top Customer Reviews:</h4>
-                <div className="space-y-2">
-                  <div className="flex items-center gap-2">
-                    <div className="flex">
-                      {[1,2,3,4,5].map(i => (
-                        <Star key={i} className="h-3 w-3 fill-yellow-400 text-yellow-400" />
-                      ))}
-                    </div>
-                    <span className="text-xs text-muted-foreground">"Amazing seafood!"</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <div className="flex">
-                      {[1,2,3,4,5].map(i => (
-                        <Star key={i} className="h-3 w-3 fill-yellow-400 text-yellow-400" />
-                      ))}
-                    </div>
-                    <span className="text-xs text-muted-foreground">"Best local atmosphere"</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Card 3: Chef Profile */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <UserCircle className="h-5 w-5" />
-              Meet Our Head Chef
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="flex gap-4">
-              <div className="w-16 h-20 bg-gradient-to-br from-orange-200 to-orange-400 rounded-lg flex-shrink-0 overflow-hidden">
-                <img 
-                  src="https://images.unsplash.com/photo-1583394293214-28a35fc56da4?w=200&h=250&fit=crop&auto=format&q=80"
-                  alt="Head Chef"
-                  className="w-full h-full object-cover"
-                />
-              </div>
-              <div className="flex-1">
-                <h3 className="font-semibold mb-1">Chef Maria Santos</h3>
-                <p className="text-xs text-muted-foreground mb-2">
-                  20+ years experience in Caribbean cuisine. Former chef at renowned restaurants in Curaçao and Aruba.
-                </p>
-                <div className="flex items-center gap-2 text-xs">
-                  <Badge variant="secondary">Local Expert</Badge>
-                  <Badge variant="secondary">Seafood Specialist</Badge>
-                </div>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Card 4: Latest Updates & Promotions */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Volume2 className="h-5 w-5" />
-              Latest Updates & Deals
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-3">
-              <div className="p-3 bg-green-50 border border-green-200 rounded-lg">
-                <div className="flex items-center gap-2 mb-1">
-                  <Badge variant="secondary" className="bg-green-100 text-green-800">New Special</Badge>
-                  <span className="text-xs text-green-700">Today only</span>
-                </div>
-                <p className="text-sm font-medium text-green-800">Fresh Catch Platter - 20% OFF</p>
-                <p className="text-xs text-green-700">Includes lobster, red snapper & local sides</p>
-              </div>
-              
-              <div className="p-3 bg-blue-50 border border-blue-200 rounded-lg">
-                <div className="flex items-center gap-2 mb-1">
-                  <Badge variant="secondary" className="bg-blue-100 text-blue-800">Weekend Special</Badge>
-                </div>
-                <p className="text-sm font-medium text-blue-800">Live Music Nights</p>
-                <p className="text-xs text-blue-700">Friday & Saturday 7-10 PM</p>
-              </div>
-
-              <div className="text-xs text-muted-foreground pt-2">
-                <p>• Happy Hour: Mon-Thu 4-6 PM</p>
-                <p>• Group reservations available</p>
-                <p>• Catering services offered</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
       </div>
 
       {/* Action Buttons */}
