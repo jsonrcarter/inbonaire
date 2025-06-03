@@ -88,7 +88,7 @@ export function RestaurantLayout({
         </Button>
       )}
 
-      {/* Hero Section with Food Gallery */}
+      {/* Hero Section with Profile Photo */}
       <div className="relative h-64 md:h-80 rounded-xl overflow-hidden">
         <img 
           src={business.imageUrl}
@@ -117,6 +117,17 @@ export function RestaurantLayout({
             </div>
           </div>
         </div>
+        
+        {/* Profile Photo Thumbnail - Centered */}
+        <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2">
+          <div className="w-24 h-24 rounded-full border-4 border-white overflow-hidden shadow-lg">
+            <img 
+              src="https://images.unsplash.com/photo-1566554273541-37a9ca77b91d?w=200&h=200&fit=crop&auto=format&q=80"
+              alt={`${business.name} profile`}
+              className="w-full h-full object-cover"
+            />
+          </div>
+        </div>
       </div>
 
       {/* Action Buttons */}
@@ -132,82 +143,137 @@ export function RestaurantLayout({
 
       </div>
 
-      {/* Business Information Cards */}
-      <div className="grid md:grid-cols-2 gap-4">
-        {/* Location Card */}
+      {/* Restaurant Details Cards */}
+      <div className="grid md:grid-cols-2 gap-6">
+        {/* Card 1: Restaurant Description (Left) */}
         <Card>
-          <CardContent className="p-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-xs text-muted-foreground mb-1">Location</p>
-                <p className="text-sm font-medium">{business.address}</p>
-              </div>
-              <Button size="sm" variant="outline">
-                <Navigation className="h-4 w-4 mr-1" />
-                Directions
-              </Button>
-            </div>
+          <CardHeader>
+            <CardTitle>About Our Restaurant</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <p className="text-muted-foreground leading-relaxed">
+              {business.description || "Experience authentic Caribbean cuisine with a modern twist. Our chefs use only the freshest local ingredients, sourced from Bonaire's finest suppliers. Every dish tells a story of our island's rich culinary heritage, prepared with passion and served with pride."}
+            </p>
           </CardContent>
         </Card>
 
-        {/* Contact Card */}
+        {/* Card 2: Location & Reviews (Right) */}
         <Card>
-          <CardContent className="p-4">
-            <div className="flex items-center justify-between">
+          <CardHeader>
+            <CardTitle>Location & Reviews</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {/* Location Info */}
+            <div className="flex items-center justify-between p-3 bg-muted/50 rounded-lg">
               <div>
-                <p className="text-xs text-muted-foreground mb-1">Contact</p>
-                <p className="text-sm font-medium">{business.phone}</p>
+                <p className="text-sm font-medium">{business.address}</p>
+                <p className="text-xs text-muted-foreground">Bonaire, Caribbean Netherlands</p>
               </div>
-              <div className="flex gap-2">
-                <Button size="sm" variant="outline">
-                  <Phone className="h-4 w-4" />
-                </Button>
-                <Button size="sm" variant="outline">
-                  <Globe className="h-4 w-4" />
-                </Button>
+              <Button size="sm" variant="outline">
+                <MapPin className="h-4 w-4 mr-1" />
+                View Map
+              </Button>
+            </div>
+
+            {/* Top 3 Reviews */}
+            <div className="space-y-3">
+              <h4 className="text-sm font-medium">Recent Reviews</h4>
+              
+              <div className="space-y-2">
+                <div className="p-2 bg-muted/30 rounded">
+                  <div className="flex items-center gap-2 mb-1">
+                    <div className="flex">
+                      {[1,2,3,4,5].map(star => (
+                        <Star key={star} className="h-3 w-3 fill-yellow-400 text-yellow-400" />
+                      ))}
+                    </div>
+                    <span className="text-xs font-medium">Maria K.</span>
+                  </div>
+                  <p className="text-xs text-muted-foreground">"Amazing seafood and great atmosphere!"</p>
+                </div>
+                
+                <div className="p-2 bg-muted/30 rounded">
+                  <div className="flex items-center gap-2 mb-1">
+                    <div className="flex">
+                      {[1,2,3,4,5].map(star => (
+                        <Star key={star} className="h-3 w-3 fill-yellow-400 text-yellow-400" />
+                      ))}
+                    </div>
+                    <span className="text-xs font-medium">John D.</span>
+                  </div>
+                  <p className="text-xs text-muted-foreground">"Perfect for a romantic dinner!"</p>
+                </div>
+                
+                <div className="p-2 bg-muted/30 rounded">
+                  <div className="flex items-center gap-2 mb-1">
+                    <div className="flex">
+                      {[1,2,3,4].map(star => (
+                        <Star key={star} className="h-3 w-3 fill-yellow-400 text-yellow-400" />
+                      ))}
+                      <Star className="h-3 w-3 text-gray-300" />
+                    </div>
+                    <span className="text-xs font-medium">Sarah L.</span>
+                  </div>
+                  <p className="text-xs text-muted-foreground">"Good food, nice location."</p>
+                </div>
               </div>
             </div>
           </CardContent>
         </Card>
       </div>
 
-      {/* Hours and Rating Cards */}
-      <div className="grid md:grid-cols-2 gap-4">
-        {/* Hours Card */}
+      {/* Second Row of Cards */}
+      <div className="grid md:grid-cols-2 gap-6">
+        {/* Card 3: Head Chef Profile (Left) */}
         <Card>
-          <CardContent className="p-4">
-            <p className="text-xs text-muted-foreground mb-2">Hours Today</p>
-            <div className="space-y-1 text-sm">
-              <div className="flex justify-between">
-                <span>Monday - Friday</span>
-                <span className="font-medium">11:00 AM - 10:00 PM</span>
+          <CardHeader>
+            <CardTitle>Meet Our Head Chef</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="flex gap-4">
+              {/* Chef Photo (4x6 ratio - left side) */}
+              <div className="w-24 h-36 flex-shrink-0">
+                <img 
+                  src="https://images.unsplash.com/photo-1583394838336-acd977736f90?w=200&h=300&fit=crop&auto=format&q=80"
+                  alt="Head Chef"
+                  className="w-full h-full object-cover rounded-lg"
+                />
               </div>
-              <div className="flex justify-between">
-                <span>Saturday</span>
-                <span className="font-medium">10:00 AM - 11:00 PM</span>
-              </div>
-              <div className="flex justify-between">
-                <span>Sunday</span>
-                <span className="font-medium">10:00 AM - 9:00 PM</span>
+              
+              {/* Chef Bio (6x4 ratio - right side) */}
+              <div className="flex-1">
+                <h4 className="font-semibold mb-2">Chef Carlos Rodriguez</h4>
+                <p className="text-sm text-muted-foreground leading-relaxed">
+                  With over 15 years of culinary experience across the Caribbean, Chef Carlos brings authentic flavors and innovative techniques to every dish. Trained in Michelin-starred kitchens in Europe, he returned to his Caribbean roots to celebrate local ingredients and traditions.
+                </p>
               </div>
             </div>
           </CardContent>
         </Card>
 
-        {/* Rating Card */}
+        {/* Card 4: Latest Updates & Promos (Right) */}
         <Card>
-          <CardContent className="p-4">
-            <p className="text-xs text-muted-foreground mb-2">Rating</p>
-            <div className="flex items-center gap-2">
-              <div className="flex">
-                {[1,2,3,4,5].map(star => (
-                  <Star key={star} className="h-4 w-4 fill-yellow-400 text-yellow-400" />
-                ))}
-              </div>
-              <span className="text-sm font-medium">{business.rating || '4.8'}</span>
-              <span className="text-xs text-muted-foreground">(127 reviews)</span>
+          <CardHeader>
+            <CardTitle>Latest Updates & Deals</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="p-3 bg-primary/10 rounded-lg border-l-4 border-primary">
+              <h4 className="font-medium text-sm mb-1">🎉 New Menu Launch</h4>
+              <p className="text-xs text-muted-foreground">Try our new seasonal menu featuring fresh lobster and local catch specials!</p>
+              <p className="text-xs text-primary font-medium mt-1">Available now</p>
             </div>
-            <p className="text-xs text-muted-foreground mt-1">Price Range: {business.priceRange}</p>
+            
+            <div className="p-3 bg-green-50 rounded-lg border-l-4 border-green-500">
+              <h4 className="font-medium text-sm mb-1">🍤 Seafood Special</h4>
+              <p className="text-xs text-muted-foreground">20% off all seafood dishes every Tuesday. Fresh catch of the day included!</p>
+              <p className="text-xs text-green-600 font-medium mt-1">Every Tuesday</p>
+            </div>
+            
+            <div className="p-3 bg-orange-50 rounded-lg border-l-4 border-orange-500">
+              <h4 className="font-medium text-sm mb-1">🌅 Happy Hour</h4>
+              <p className="text-xs text-muted-foreground">Sunset cocktails and appetizers at 30% off. Perfect for watching the Caribbean sunset!</p>
+              <p className="text-xs text-orange-600 font-medium mt-1">5:00 PM - 7:00 PM daily</p>
+            </div>
           </CardContent>
         </Card>
       </div>
