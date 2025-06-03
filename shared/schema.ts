@@ -140,6 +140,17 @@ export const businesses = pgTable("businesses", {
   safetyCertified: boolean("safety_certified").default(false),
   safetyExpiresAt: timestamp("safety_expires_at"),
   responseTime: text("response_time"), // "Within 1 hour", "Same day", etc.
+  
+  // Business type-specific features
+  hasMenuManagement: boolean("has_menu_management").default(false),
+  hasTableReservation: boolean("has_table_reservation").default(false),
+  hasInventoryManagement: boolean("has_inventory_management").default(false),
+  hasBookingCalendar: boolean("has_booking_calendar").default(false),
+  hasStaffAssignment: boolean("has_staff_assignment").default(false),
+  
+  // Layout preferences
+  layoutStyle: text("layout_style"), // "restaurant", "retail", "service"
+  displayMode: text("display_mode").default("grid"), // "grid", "list", "card"
 });
 
 export const insertBusinessSchema = createInsertSchema(businesses).omit({

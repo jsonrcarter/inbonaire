@@ -1,0 +1,258 @@
+import React, { useState } from "react";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { 
+  ChefHat, 
+  Clock, 
+  MapPin, 
+  Phone, 
+  Star,
+  Plus,
+  Minus,
+  ShoppingCart,
+  Calendar
+} from "lucide-react";
+
+interface MenuItem {
+  id: number;
+  name: string;
+  description: string;
+  price: string;
+  image: string;
+  category: string;
+  dietary?: string[];
+  popular?: boolean;
+}
+
+interface RestaurantLayoutProps {
+  business: {
+    id: number;
+    name: string;
+    description: string;
+    address: string;
+    phone: string;
+    imageUrl: string;
+    rating?: number;
+    priceRange: string;
+  };
+  menuItems?: MenuItem[];
+  onReserveTable?: () => void;
+  onOrderItem?: (item: MenuItem, quantity: number) => void;
+}
+
+export function RestaurantLayout({ 
+  business, 
+  menuItems = [], 
+  onReserveTable,
+  onOrderItem 
+}: RestaurantLayoutProps) {
+  const [cart, setCart] = useState<{[key: number]: number}>({});
+  
+  const updateCart = (itemId: number, change: number) => {
+    setCart(prev => {
+      const newQuantity = (prev[itemId] || 0) + change;
+      if (newQuantity <= 0) {
+        const { [itemId]: removed, ...rest } = prev;
+        return rest;
+      }
+      return { ...prev, [itemId]: newQuantity };
+    });
+  };
+
+  const getTotalItems = () => Object.values(cart).reduce((sum, qty) => sum + qty, 0);
+
+  const categories = [...new Set(menuItems.map(item => item.category))];
+
+  return (
+    <div className="max-w-6xl mx-auto space-y-6">
+      {/* Hero Section with Food Gallery */}
+      <div className="relative h-64 md:h-80 rounded-xl overflow-hidden">
+        <img 
+          src={business.imageUrl}
+          alt={business.name}
+          className="w-full h-full object-cover"
+        />
+        <div className="absolute inset-0 bg-black/40 flex items-end">
+          <div className="p-6 text-white">
+            <h1 className="text-3xl font-bold mb-2">{business.name}</h1>
+            <p className="text-lg opacity-90 mb-4">{business.description}</p>
+            <div className="flex items-center gap-4 text-sm">
+              <div className="flex items-center gap-1">
+                <MapPin className="h-4 w-4" />
+                <span>{business.address}</span>
+              </div>
+              <div className="flex items-center gap-1">
+                <Phone className="h-4 w-4" />
+                <span>{business.phone}</span>
+              </div>
+              {business.rating && (
+                <div className="flex items-center gap-1">
+                  <Star className="h-4 w-4 fill-yellow-400 text-yellow-400" />
+                  <span>{business.rating}</span>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Action Buttons */}
+      <div className="flex flex-wrap gap-3">
+        <Button 
+          onClick={onReserveTable}
+          className="flex items-center gap-2"
+        >
+          <Calendar className="h-4 w-4" />
+          Reserve Table
+        </Button>
+        
+        {getTotalItems() > 0 && (
+          <Button variant="outline" className="relative">
+            <ShoppingCart className="h-4 w-4 mr-2" />
+            View Cart
+            <Badge className="ml-2 bg-primary text-primary-foreground">
+              {getTotalItems()}
+            </Badge>
+          </Button>
+        )}
+      </div>
+
+      {/* Menu Section */}
+      {menuItems.length > 0 && (
+        <Card>
+          <CardHeader>
+            <div className="flex items-center gap-2">
+              <ChefHat className="h-5 w-5" />
+              <CardTitle>Our Menu</CardTitle>
+            </div>
+            <CardDescription>
+              Fresh, local ingredients prepared with passion
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Tabs defaultValue={categories[0] || "all"} className="w-full">
+              <TabsList className="grid w-full grid-cols-3">
+                {categories.map(category => (
+                  <TabsTrigger 
+                    key={category} 
+                    value={category}
+                    className="capitalize"
+                  >
+                    {category}
+                  </TabsTrigger>
+                ))}
+              </TabsList>
+              
+              {categories.map(category => (
+                <TabsContent key={category} value={category} className="mt-6">
+                  <div className="grid gap-4">
+                    {menuItems
+                      .filter(item => item.category === category)
+                      .map(item => (
+                        <div key={item.id} className="restaurant-item border rounded-lg p-4 hover:shadow-md transition-shadow">
+                          <div className="flex gap-4">
+                            <img 
+                              src={item.image}
+                              alt={item.name}
+                              className="w-24 h-24 rounded-lg object-cover flex-shrink-0"
+                            />
+                            <div className="flex-1 min-w-0">
+                              <div className="flex items-start justify-between">
+                                <div className="flex-1">
+                                  <div className="flex items-center gap-2 mb-1">
+                                    <h3 className="font-semibold text-lg">{item.name}</h3>
+                                    {item.popular && (
+                                      <Badge variant="secondary" className="text-xs">
+                                        Popular
+                                      </Badge>
+                                    )}
+                                  </div>
+                                  <p className="text-muted-foreground text-sm mb-2 line-clamp-2">
+                                    {item.description}
+                                  </p>
+                                  {item.dietary && item.dietary.length > 0 && (
+                                    <div className="flex gap-1 mb-2">
+                                      {item.dietary.map(diet => (
+                                        <Badge key={diet} variant="outline" className="text-xs">
+                                          {diet}
+                                        </Badge>
+                                      ))}
+                                    </div>
+                                  )}
+                                </div>
+                                <div className="text-right flex-shrink-0 ml-4">
+                                  <span className="text-xl font-bold">${item.price}</span>
+                                  <div className="flex items-center gap-2 mt-2">
+                                    {cart[item.id] ? (
+                                      <div className="flex items-center gap-2">
+                                        <Button
+                                          size="sm"
+                                          variant="outline"
+                                          onClick={() => updateCart(item.id, -1)}
+                                        >
+                                          <Minus className="h-3 w-3" />
+                                        </Button>
+                                        <span className="w-8 text-center text-sm font-medium">
+                                          {cart[item.id]}
+                                        </span>
+                                        <Button
+                                          size="sm"
+                                          variant="outline"
+                                          onClick={() => updateCart(item.id, 1)}
+                                        >
+                                          <Plus className="h-3 w-3" />
+                                        </Button>
+                                      </div>
+                                    ) : (
+                                      <Button
+                                        size="sm"
+                                        onClick={() => updateCart(item.id, 1)}
+                                      >
+                                        Add
+                                      </Button>
+                                    )}
+                                  </div>
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                  </div>
+                </TabsContent>
+              ))}
+            </Tabs>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Business Hours */}
+      <Card>
+        <CardHeader>
+          <div className="flex items-center gap-2">
+            <Clock className="h-5 w-5" />
+            <CardTitle>Hours</CardTitle>
+          </div>
+        </CardHeader>
+        <CardContent>
+          <div className="grid grid-cols-2 gap-2 text-sm">
+            <div className="flex justify-between">
+              <span>Monday - Friday</span>
+              <span>11:00 AM - 10:00 PM</span>
+            </div>
+            <div className="flex justify-between">
+              <span>Saturday</span>
+              <span>10:00 AM - 11:00 PM</span>
+            </div>
+            <div className="flex justify-between">
+              <span>Sunday</span>
+              <span>10:00 AM - 9:00 PM</span>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
