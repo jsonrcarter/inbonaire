@@ -338,18 +338,23 @@ export default function FoodPage() {
             </div>
           </section>
 
-          {/* Dietary Filters - Color coded as requested */}
-          <DietaryFilters 
-            veganActive={veganFilterActive}
-            glutenFreeActive={glutenFreeFilterActive}
-            healthyChoiceActive={healthyChoiceFilterActive}
-            onToggleVegan={toggleVeganFilter}
-            onToggleGlutenFree={toggleGlutenFreeFilter}
-            onToggleHealthyChoice={toggleHealthyChoiceFilter}
-          />
+          {/* Dietary Filters Section - Always Visible */}
+          <section className="mb-4">
+            <h3 className="text-sm font-medium mb-2 text-muted-foreground">Dietary Preferences</h3>
+            <DietaryFilters 
+              veganActive={veganFilterActive}
+              glutenFreeActive={glutenFreeFilterActive}
+              healthyChoiceActive={healthyChoiceFilterActive}
+              onToggleVegan={toggleVeganFilter}
+              onToggleGlutenFree={toggleGlutenFreeFilter}
+              onToggleHealthyChoice={toggleHealthyChoiceFilter}
+            />
+          </section>
 
           {/* Category Filters */}
-          <CategoryFilters 
+          <section className="mb-4">
+            <h3 className="text-sm font-medium mb-2 text-muted-foreground">Restaurant Categories</h3>
+            <CategoryFilters 
             categories={[
               { id: "ALL", label: "All" },
               ...RESTAURANT_CATEGORIES
@@ -357,6 +362,7 @@ export default function FoodPage() {
             selectedCategory={selectedCategory}
             onSelectCategory={setSelectedCategory}
           />
+          </section>
 
           {/* Restaurants Section */}
           <section className="mb-6">
