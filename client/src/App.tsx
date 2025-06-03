@@ -49,6 +49,7 @@ const SyncDemoPage = createLazyComponent(() => import("@/pages/sync-demo-page"))
 const PaymentDemoPage = createLazyComponent(() => import("@/pages/payment-demo-page"));
 const ChatPage = createLazyComponent(() => import("@/pages/chat-page"));
 import { TourProvider } from "@/hooks/use-user-tour";
+import { PerformanceMetrics } from "@/components/performance-metrics";
 
 // Fast loader component
 const FastLoader: React.FC = React.memo(() => (
@@ -125,6 +126,7 @@ export default function App() {
                   <Router />
                   <BottomNavigation />
                   <Toaster />
+                  <PerformanceMetrics />
                 </div>
               </TourProvider>
             </AuthProvider>
