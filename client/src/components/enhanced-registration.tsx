@@ -736,29 +736,42 @@ export default function EnhancedRegistration({
                 )}
               />
 
-              <div className="grid grid-cols-2 gap-4">
+              <FormField
+                control={step3Form.control}
+                name="businessType"
+                render={({ field }) => (
+                  <FormItem>
+                    <BusinessTypeSelector
+                      selectedType={field.value}
+                      onSelect={(type) => {
+                        field.onChange(type);
+                        configureBusinessFeatures(type);
+                        step3Form.setValue("businessCategory", ""); // Reset category
+                      }}
+                    />
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              {step3Form.watch("businessType") && (
                 <FormField
                   control={step3Form.control}
-                  name="businessType"
+                  name="businessCategory"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Business Type</FormLabel>
-                      <Select onValueChange={field.onChange} defaultValue={field.value}>
-                        <FormControl>
-                          <SelectTrigger>
-                            <SelectValue placeholder="Select type" />
-                          </SelectTrigger>
-                        </FormControl>
-                        <SelectContent>
-                          <SelectItem value="RESTAURANT">🍽️ Restaurant</SelectItem>
-                          <SelectItem value="SHOP">🛍️ Shop</SelectItem>
-                          <SelectItem value="SERVICE">🔧 Service</SelectItem>
-                        </SelectContent>
-                      </Select>
+                      <SubCategorySelector
+                        businessType={step3Form.watch("businessType")}
+                        selectedCategory={field.value}
+                        onSelect={field.onChange}
+                      />
                       <FormMessage />
                     </FormItem>
                   )}
                 />
+              )}
+
+              <div className="grid grid-cols-2 gap-4">
                 <FormField
                   control={step3Form.control}
                   name="businessPhone"
@@ -770,6 +783,23 @@ export default function EnhancedRegistration({
                       </FormLabel>
                       <FormControl>
                         <Input placeholder="+1234567890" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                
+                <FormField
+                  control={step3Form.control}
+                  name="businessWebsite"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel className="flex items-center gap-2">
+                        <Globe className="h-4 w-4" />
+                        Website (Optional)
+                      </FormLabel>
+                      <FormControl>
+                        <Input placeholder="https://yourbusiness.com" {...field} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>

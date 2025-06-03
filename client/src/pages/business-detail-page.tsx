@@ -42,6 +42,9 @@ import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { cn } from "@/lib/utils";
 import { BookingCalendar } from "@/components/booking-calendar";
+import { RestaurantLayout } from "@/components/business-layouts/restaurant-layout";
+import { RetailLayout } from "@/components/business-layouts/retail-layout";
+import { ServiceLayout } from "@/components/business-layouts/service-layout";
 
 interface MenuItem {
   id: number;
@@ -84,6 +87,7 @@ export default function BusinessDetailPage() {
   const [reviewRating, setReviewRating] = useState(5);
   const [reviewText, setReviewText] = useState('');
   const [dietaryFilter, setDietaryFilter] = useState<string>('');
+  const [isBookingOpen, setIsBookingOpen] = useState(false);
 
   // Fetch business details
   const { data: business, isLoading } = useQuery({
@@ -353,117 +357,117 @@ export default function BusinessDetailPage() {
     );
   }
 
+  // Render business type-specific layout
+  const renderBusinessLayout = () => {
+    const businessData = {
+      id: business.id,
+      name: business.name,
+      description: business.description || '',
+      address: business.address || '',
+      phone: business.phone || '',
+      imageUrl: business.imageUrl || '',
+      rating: business.avgRating,
+      priceRange: business.priceRange || 'MEDIUM'
+    };
+
+    switch (business.businessType) {
+      case 'RESTAURANT':
+        return (
+          <RestaurantLayout
+            business={businessData}
+            menuItems={filteredMenuItems.map(item => ({
+              id: item.id,
+              name: item.name,
+              description: item.description,
+              price: item.price.toString(),
+              image: item.imageUrl,
+              category: item.category.toLowerCase(),
+              dietary: [
+                ...(item.isVegan ? ['vegan'] : []),
+                ...(item.isGlutenFree ? ['gluten-free'] : []),
+                ...(item.isHealthy ? ['healthy'] : [])
+              ],
+              popular: item.price > 30
+            }))}
+            onReserveTable={() => setIsBookingOpen(true)}
+            onOrderItem={(item, quantity) => {
+              const menuItem = menuItems.find(m => m.id === item.id);
+              if (menuItem) {
+                for (let i = 0; i < quantity; i++) {
+                  addToOrder(menuItem);
+                }
+              }
+            }}
+          />
+        );
+
+      case 'SHOP':
+        return (
+          <RetailLayout
+            business={businessData}
+            products={filteredMenuItems.map(item => ({
+              id: item.id,
+              name: item.name,
+              description: item.description,
+              price: item.price.toString(),
+              image: item.imageUrl,
+              category: item.category.toLowerCase(),
+              inStock: true,
+              rating: 4.5,
+              tags: [
+                ...(item.isVegan ? ['vegan'] : []),
+                ...(item.isGlutenFree ? ['gluten-free'] : []),
+                ...(item.isHealthy ? ['healthy'] : [])
+              ]
+            }))}
+            onAddToCart={(product) => {
+              const menuItem = menuItems.find(m => m.id === product.id);
+              if (menuItem) addToOrder(menuItem);
+            }}
+            onAddToWishlist={(product) => {
+              toast({
+                title: "Added to Wishlist",
+                description: `${product.name} has been added to your wishlist`,
+              });
+            }}
+          />
+        );
+
+      case 'SERVICE':
+        return (
+          <ServiceLayout
+            business={businessData}
+            services={filteredMenuItems.map(item => ({
+              id: item.id,
+              name: item.name,
+              description: item.description,
+              price: item.price.toString(),
+              duration: "60 minutes",
+              category: item.category.toLowerCase(),
+              popular: item.price > 30
+            }))}
+            onBookService={() => setIsBookingOpen(true)}
+            onViewCalendar={() => setIsBookingOpen(true)}
+          />
+        );
+
+      default:
+        return (
+          <div className="container mx-auto px-4 py-8">
+            <p className="text-center text-muted-foreground">
+              Business type not supported yet
+            </p>
+          </div>
+        );
+    }
+  };
+
   return (
     <div className="min-h-screen bg-background pb-20">
       <AppHeader showBackButton={true} />
-
-      <div className="relative">
-        {/* Hero Image */}
-        <div className="relative h-64 overflow-hidden">
-          <img 
-            src={business.imageUrl} 
-            alt={business.name}
-            className="w-full h-full object-cover"
-          />
-          <div className="absolute inset-0 bg-gradient-to-b from-transparent to-black/50" />
-
-          {/* Action Buttons */}
-          <div className="absolute top-4 right-4 flex gap-2">
-            <Button 
-              size="icon" 
-              variant="secondary" 
-              className="rounded-full bg-white/90 backdrop-blur-sm"
-            >
-              <Share className="h-4 w-4" />
-            </Button>
-            <Button 
-              size="icon" 
-              variant="secondary" 
-              className="rounded-full bg-white/90 backdrop-blur-sm"
-              onClick={() => toggleFavorite.mutate()}
-            >
-              <Heart className={cn("h-4 w-4", business.isFavorite && "fill-red-500 text-red-500")} />
-            </Button>
-          </div>
-        </div>
-
-        {/* Profile Photo - Centered at top */}
-        <div className="flex justify-center -mt-16 relative z-10 mb-4">
-          <Avatar className="h-32 w-32 border-4 border-white shadow-xl">
-            <AvatarImage src={business.profileImageUrl || business.imageUrl} alt={business.name} />
-            <AvatarFallback className="text-2xl font-bold bg-primary text-white">
-              {business.name.charAt(0).toUpperCase()}
-            </AvatarFallback>
-          </Avatar>
-        </div>
-
-        {/* Business Info */}
-        <div className="px-4 text-center mb-6">
-          <h1 className="text-2xl font-bold mb-2">{business.name}</h1>
-          <div className="flex items-center justify-center gap-2 mb-2">
-            <div className="flex items-center">
-              {[1, 2, 3, 4, 5].map((star) => (
-                <Star
-                  key={star}
-                  className={cn(
-                    "h-4 w-4",
-                    star <= Math.round(business.avgRating || 0)
-                      ? "fill-yellow-400 text-yellow-400"
-                      : "text-gray-300"
-                  )}
-                />
-              ))}
-            </div>
-            <span className="text-sm text-muted-foreground">
-              ({business.reviewCount || 0} reviews)
-            </span>
-          </div>
-
-          <div className="flex flex-wrap justify-center gap-2 mb-4">
-            <Badge variant="secondary">{business.category || 'Restaurant'}</Badge>
-            {business.priceRange && (
-              <Badge variant="outline">
-                {business.priceRange === 'LOW' ? '$0-30' : 
-                 business.priceRange === 'MEDIUM' ? '$30-60' : '$60+'}
-              </Badge>
-            )}
-            <Badge variant="outline" className="text-green-600">Open Now</Badge>
-          </div>
-        </div>
-
-        {/* Business Updates Card */}
-        {businessUpdates.length > 0 && (
-          <div className="px-4 mb-4">
-            <h3 className="text-base font-semibold mb-2">Latest Updates</h3>
-            <Card>
-              <CardContent className="p-3">
-                <div className="space-y-2">
-                  {businessUpdates.map((update) => (
-                    <div key={update.id} className="flex items-start gap-2">
-                      <div className="flex-shrink-0 w-6 h-6 rounded-full bg-primary/10 flex items-center justify-center text-primary">
-                        {getUpdateTypeIcon(update.type)}
-                      </div>
-                      <div className="flex-1">
-                        <h4 className="font-medium text-xs">{update.title}</h4>
-                        <p className="text-xs text-muted-foreground">{update.description}</p>
-                        <span className="text-xs text-muted-foreground">
-                          {new Date(update.createdAt).toLocaleDateString()}
-                        </span>
-                      </div>
-                      {update.imageUrl && (
-                        <img 
-                          src={update.imageUrl} 
-                          alt={update.title}
-                          className="w-8 h-8 rounded-lg object-cover"
-                        />
-                      )}
-                    </div>
-                  ))}
-                </div>
-              </CardContent>
-            </Card>
-          </div>
-        )}
+      
+      {/* Render business type-specific layout */}
+      {renderBusinessLayout()}
 
         {/* Contact & Location */}
         <div className="px-4 mb-6 space-y-3">
