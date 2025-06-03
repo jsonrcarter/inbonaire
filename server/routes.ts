@@ -1906,6 +1906,82 @@ app.post("/api/user/profile-picture", async (req, res) => {
     inventoryController.getInventoryStats
   );
 
+  // ===== Booking System API Routes =====
+  // Get all bookings for a business
+  app.get('/api/bookings/business/:businessId', async (req, res) => {
+    try {
+      const businessId = parseInt(req.params.businessId);
+      const bookings = await storage.getBookingsByBusiness(businessId);
+      res.json(bookings);
+    } catch (error) {
+      console.error('Error fetching business bookings:', error);
+      res.status(500).json({ error: 'Failed to fetch bookings' });
+    }
+  });
+
+  // Get all bookings for a customer
+  app.get('/api/bookings/customer/:customerId', async (req, res) => {
+    try {
+      const customerId = parseInt(req.params.customerId);
+      const bookings = await storage.getBookingsByCustomer(customerId);
+      res.json(bookings);
+    } catch (error) {
+      console.error('Error fetching customer bookings:', error);
+      res.status(500).json({ error: 'Failed to fetch customer bookings' });
+    }
+  });
+
+  // Create a new booking
+  app.post('/api/bookings', async (req, res) => {
+    try {
+      const booking = await storage.createBooking(req.body);
+      res.status(201).json(booking);
+    } catch (error) {
+      console.error('Error creating booking:', error);
+      res.status(500).json({ error: 'Failed to create booking' });
+    }
+  });
+
+  // Update booking status
+  app.put('/api/bookings/:id/status', async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const { status } = req.body;
+      const booking = await storage.updateBookingStatus(id, status);
+      res.json(booking);
+    } catch (error) {
+      console.error('Error updating booking status:', error);
+      res.status(500).json({ error: 'Failed to update booking status' });
+    }
+  });
+
+  // Get all services for a business
+  app.get('/api/business/:businessId/services', async (req, res) => {
+    try {
+      const businessId = parseInt(req.params.businessId);
+      const services = await storage.getBusinessServices(businessId);
+      res.json(services);
+    } catch (error) {
+      console.error('Error fetching business services:', error);
+      res.status(500).json({ error: 'Failed to fetch business services' });
+    }
+  });
+
+  // Create a new service for a business
+  app.post('/api/business/:businessId/services', async (req, res) => {
+    try {
+      const businessId = parseInt(req.params.businessId);
+      const service = await storage.createBusinessService({
+        ...req.body,
+        businessId
+      });
+      res.status(201).json(service);
+    } catch (error) {
+      console.error('Error creating business service:', error);
+      res.status(500).json({ error: 'Failed to create business service' });
+    }
+  });
+
   // ===============================
   // COMPREHENSIVE PAYMENT & ORDERING SYSTEM ENDPOINTS
   // ===============================
