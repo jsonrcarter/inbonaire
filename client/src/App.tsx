@@ -19,35 +19,35 @@ import HomePage from "@/pages/home-page";
 import FoodPage from "@/pages/food-page";
 import AuthPage from "@/pages/auth-page";
 
-// Lazy loaded components for performance
-const EventsPage = React.lazy(() => import("@/pages/events-page"));
-const ShoppingPage = React.lazy(() => import("@/pages/shopping-page"));
-const ServicesPage = React.lazy(() => import("@/pages/services-page"));
-const BusinessDetailPage = React.lazy(() => import("@/pages/business-detail-page"));
-const ProfilePage = React.lazy(() => import("@/pages/profile-page"));
-const SearchPage = React.lazy(() => import("@/pages/search-page"));
-const NotificationSettingsPage = React.lazy(() => import("@/pages/notification-settings-page"));
-const ThemeSettingsPage = React.lazy(() => import("@/pages/theme-settings-page"));
-const BusinessDashboardPage = React.lazy(() => import("@/pages/business-dashboard-page"));
-const BusinessSetupPage = React.lazy(() => import("@/pages/business-setup-page"));
-const BusinessOrdersPage = React.lazy(() => import("@/pages/business-orders-page"));
-const BusinessAnalyticsPage = React.lazy(() => import("@/pages/business-analytics-page"));
-const BusinessMessagesPage = React.lazy(() => import("@/pages/business-messages-page"));
-const BusinessInventoryPage = React.lazy(() => import("@/pages/business-inventory-page"));
-const LanguageSettingsPage = React.lazy(() => import("@/pages/language-settings-page"));
-const LocationSettingsPage = React.lazy(() => import("@/pages/location-settings-page"));
-const BusinessAuth = React.lazy(() => import("@/pages/business/auth"));
-const BusinessDashboard = React.lazy(() => import("@/pages/business/dashboard"));
-const CheckoutPage = React.lazy(() => import("@/pages/checkout-page"));
-const PaymentSuccessPage = React.lazy(() => import("@/pages/payment-success-page"));
-const BusinessSubscriptionPage = React.lazy(() => import("@/pages/business-subscription-page"));
-const SubscriptionSuccessPage = React.lazy(() => import("@/pages/subscription-success-page"));
-const DemoLoginPage = React.lazy(() => import("@/pages/demo-login-page"));
-const OrderingDemo = React.lazy(() => import("@/pages/ordering-demo"));
-const ChallengeBoardPage = React.lazy(() => import("@/pages/challenge-board-page"));
-const SyncDemoPage = React.lazy(() => import("@/pages/sync-demo-page"));
-const PaymentDemoPage = React.lazy(() => import("@/pages/payment-demo-page"));
-const ChatPage = React.lazy(() => import("@/pages/chat-page"));
+// Optimized lazy loaded components with preloading
+import { createLazyComponent } from "@/components/lazy-components";
+
+const EventsPage = createLazyComponent(() => import("@/pages/events-page"));
+const ShoppingPage = createLazyComponent(() => import("@/pages/shopping-page"));
+const ServicesPage = createLazyComponent(() => import("@/pages/services-page"));
+const BusinessDetailPage = createLazyComponent(() => import("@/pages/business-detail-page"));
+const ProfilePage = createLazyComponent(() => import("@/pages/profile-page"));
+const SearchPage = createLazyComponent(() => import("@/pages/search-page"));
+const NotificationSettingsPage = createLazyComponent(() => import("@/pages/notification-settings-page"));
+const ThemeSettingsPage = createLazyComponent(() => import("@/pages/theme-settings-page"));
+const BusinessDashboardPage = createLazyComponent(() => import("@/pages/business-dashboard-page"));
+const BusinessSetupPage = createLazyComponent(() => import("@/pages/business-setup-page"));
+const BusinessOrdersPage = createLazyComponent(() => import("@/pages/business-orders-page"));
+const BusinessAnalyticsPage = createLazyComponent(() => import("@/pages/business-analytics-page"));
+const BusinessMessagesPage = createLazyComponent(() => import("@/pages/business-messages-page"));
+const BusinessInventoryPage = createLazyComponent(() => import("@/pages/business-inventory-page"));
+const LanguageSettingsPage = createLazyComponent(() => import("@/pages/language-settings-page"));
+const LocationSettingsPage = createLazyComponent(() => import("@/pages/location-settings-page"));
+const CheckoutPage = createLazyComponent(() => import("@/pages/checkout-page"));
+const PaymentSuccessPage = createLazyComponent(() => import("@/pages/payment-success-page"));
+const BusinessSubscriptionPage = createLazyComponent(() => import("@/pages/business-subscription-page"));
+const SubscriptionSuccessPage = createLazyComponent(() => import("@/pages/subscription-success-page"));
+const DemoLoginPage = createLazyComponent(() => import("@/pages/demo-login-page"));
+const OrderingDemo = createLazyComponent(() => import("@/pages/ordering-demo"));
+const ChallengeBoardPage = createLazyComponent(() => import("@/pages/challenge-board-page"));
+const SyncDemoPage = createLazyComponent(() => import("@/pages/sync-demo-page"));
+const PaymentDemoPage = createLazyComponent(() => import("@/pages/payment-demo-page"));
+const ChatPage = createLazyComponent(() => import("@/pages/chat-page"));
 import { TourProvider } from "@/hooks/use-user-tour";
 
 // Fast loader component
@@ -104,9 +104,7 @@ const Router: React.FC = () => {
       <BusinessRoute path="/business-messages" component={BusinessMessagesPage} />
       <BusinessRoute path="/business-inventory" component={BusinessInventoryPage} />
 
-      {/* New Business Routes */}
-      <Route path="/business/auth" component={() => <LazyRoute Component={BusinessAuth} />} />
-      <BusinessRoute path="/business/dashboard" component={() => <LazyRoute Component={BusinessDashboard} />} />
+      {/* Business routes handled by existing components */}
 
       {/* Fallback for unknown routes */}
       <Route component={() => <div className="p-8 text-center">Page not found</div>} />

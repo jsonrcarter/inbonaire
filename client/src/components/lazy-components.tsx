@@ -24,37 +24,26 @@ const ComponentSkeleton = memo(() => (
 
 ComponentSkeleton.displayName = "ComponentSkeleton";
 
-// HOC for lazy loading with better error boundaries
-export function withLazyLoading<T extends object>(
-  Component: React.ComponentType<T>,
-  fallback?: React.ComponentType
-) {
+// Simple lazy loading wrapper
+export const withLazyLoading = (Component: React.ComponentType<any>) => {
   const LazyComponent = React.lazy(() => Promise.resolve({ default: Component }));
   
-  return memo((props: T) => (
-    <Suspense fallback={fallback ? <fallback /> : <ComponentSkeleton />}>
+  return memo((props: any) => (
+    <Suspense fallback={<ComponentSkeleton />}>
       <LazyComponent {...props} />
     </Suspense>
   ));
-}
+};
 
 // Optimized lazy imports with preloading
 export const createLazyComponent = (importFn: () => Promise<{ default: React.ComponentType<any> }>) => {
   const LazyComponent = React.lazy(importFn);
-  
-  // Preload on hover for better UX
-  const preload = () => {
-    const componentPromise = importFn();
-    return componentPromise;
-  };
   
   const WrappedComponent = memo((props: any) => (
     <Suspense fallback={<ComponentSkeleton />}>
       <LazyComponent {...props} />
     </Suspense>
   ));
-  
-  (WrappedComponent as any).preload = preload;
   
   return WrappedComponent;
 };
