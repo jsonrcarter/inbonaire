@@ -8,7 +8,12 @@ import { BookingCalendar } from "@/components/booking-calendar";
 import { RestaurantLayout } from "@/components/business-layouts/restaurant-layout";
 import { RetailLayout } from "@/components/business-layouts/retail-layout";
 import { ServiceLayout } from "@/components/business-layouts/service-layout";
-import { getDemoDataForBusinessType, businessHeroImages } from "@/lib/demo-data";
+import { 
+  businessHeroImages, 
+  restaurantMenuItems, 
+  retailProducts, 
+  serviceOfferings 
+} from "@/lib/demo-data";
 
 interface MenuItem {
   id: number;
@@ -38,8 +43,7 @@ export default function BusinessDetailPage() {
     }
   });
 
-  // Get optimized demo data based on business type
-  const demoData = business ? getDemoDataForBusinessType(business.businessType) : null;
+  // Remove unused demo data reference since we're using specific imports
 
   if (isLoading) {
     return (
@@ -73,7 +77,7 @@ export default function BusinessDetailPage() {
       description: business.description || '',
       address: business.address || '',
       phone: business.phone || '',
-      imageUrl: business.imageUrl || 'https://images.unsplash.com/photo-1414235077428-338989a2e8c0',
+      imageUrl: business.imageUrl || businessHeroImages[business.businessType as keyof typeof businessHeroImages] || businessHeroImages.RESTAURANT,
       rating: business.avgRating,
       priceRange: business.priceRange || 'MEDIUM'
     };
@@ -83,19 +87,15 @@ export default function BusinessDetailPage() {
         return (
           <RestaurantLayout
             business={businessData}
-            menuItems={menuItems.map(item => ({
+            menuItems={restaurantMenuItems.map(item => ({
               id: item.id,
               name: item.name,
               description: item.description,
-              price: item.price.toString(),
-              image: item.imageUrl,
-              category: item.category.toLowerCase(),
-              dietary: [
-                ...(item.isVegan ? ['vegan'] : []),
-                ...(item.isGlutenFree ? ['gluten-free'] : []),
-                ...(item.isHealthy ? ['healthy'] : [])
-              ],
-              popular: item.price > 30
+              price: item.price,
+              image: item.image,
+              category: item.category,
+              dietary: item.dietary || [],
+              popular: item.popular || false
             }))}
             onReserveTable={() => setIsBookingOpen(true)}
             onOrderItem={(item, quantity) => {
@@ -111,20 +111,16 @@ export default function BusinessDetailPage() {
         return (
           <RetailLayout
             business={businessData}
-            products={menuItems.map(item => ({
+            products={retailProducts.map(item => ({
               id: item.id,
               name: item.name,
               description: item.description,
-              price: item.price.toString(),
-              image: item.imageUrl,
-              category: item.category.toLowerCase(),
-              inStock: true,
-              rating: 4.5,
-              tags: [
-                ...(item.isVegan ? ['vegan'] : []),
-                ...(item.isGlutenFree ? ['gluten-free'] : []),
-                ...(item.isHealthy ? ['healthy'] : [])
-              ]
+              price: item.price,
+              image: item.image,
+              category: item.category,
+              inStock: item.inStock,
+              rating: item.rating,
+              tags: item.tags || []
             }))}
             onAddToCart={(product) => {
               toast({
@@ -145,14 +141,15 @@ export default function BusinessDetailPage() {
         return (
           <ServiceLayout
             business={businessData}
-            services={menuItems.map(item => ({
+            services={serviceOfferings.map(item => ({
               id: item.id,
               name: item.name,
               description: item.description,
-              price: item.price.toString(),
-              duration: "60 minutes",
-              category: item.category.toLowerCase(),
-              popular: item.price > 30
+              price: item.price,
+              duration: item.duration,
+              category: item.category,
+              staff: item.staff,
+              popular: item.popular || false
             }))}
             onBookService={() => setIsBookingOpen(true)}
             onViewCalendar={() => setIsBookingOpen(true)}
