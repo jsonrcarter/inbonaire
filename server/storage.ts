@@ -418,6 +418,11 @@ export class MemStorage implements Storage {
   private paymentAnalytics: Map<number, PaymentAnalytic>;
   private inventoryItems: Map<number, InventoryItem>;
   private inventoryTransactions: Map<number, InventoryTransaction>;
+  
+  // Booking system maps
+  private bookings: Map<number, Booking>;
+  private businessServices: Map<number, BusinessService>;
+  
   sessionStore: any; // MemoryStore instance
 
   private userCurrentId: number;
@@ -464,6 +469,10 @@ export class MemStorage implements Storage {
   // Inventory management IDs
   private inventoryItemCurrentId: number;
   private inventoryTransactionCurrentId: number;
+  
+  // Booking system IDs
+  private bookingCurrentId: number;
+  private businessServiceCurrentId: number;
 
   constructor() {
     this.sessionStore = new MemoryStore({
@@ -573,6 +582,10 @@ export class MemStorage implements Storage {
     // Inventory management IDs
     this.inventoryItemCurrentId = 1;
     this.inventoryTransactionCurrentId = 1;
+    
+    // Booking system IDs
+    this.bookingCurrentId = 1;
+    this.businessServiceCurrentId = 1;
 
     // Sample initialization with default data will happen in routes.ts
   }
@@ -4007,76 +4020,85 @@ export class DatabaseStorage implements IStorage {
 
   // Booking methods
   async getBooking(id: number): Promise<Booking | undefined> {
-    return this.bookings.find(b => b.id === id);
+    return this.bookings.get(id);
   }
 
   async getBookingsByBusiness(businessId: number): Promise<Booking[]> {
-    return this.bookings.filter(b => b.businessId === businessId);
+    return Array.from(this.bookings.values()).filter(b => b.businessId === businessId);
   }
 
-  async getBookingsByUser(userId: number): Promise<Booking[]> {
-    return this.bookings.filter(b => b.customerId === userId);
+  async getBookingsByCustomer(customerId: number): Promise<Booking[]> {
+    return Array.from(this.bookings.values()).filter(b => b.customerId === customerId);
   }
 
   async createBooking(booking: InsertBooking): Promise<Booking> {
+    const id = this.bookingCurrentId++;
+    const now = new Date();
+    
     const newBooking: Booking = {
-      ...booking,
-      id: this.bookings.length + 1,
-      createdAt: new Date(),
-      updatedAt: new Date(),
+      id,
+      businessId: booking.businessId,
+      customerId: booking.customerId,
+      serviceId: booking.serviceId || null,
+      staffId: booking.staffId || null,
       bookingDate: booking.bookingDate,
       startTime: booking.startTime,
       endTime: booking.endTime,
       status: booking.status || 'PENDING',
       totalAmount: booking.totalAmount || '0',
-      notes: booking.notes || null,
-      cancellationReason: null,
       paymentStatus: booking.paymentStatus || 'PENDING',
-      reminderSent: false,
-      followUpSent: false,
-      serviceId: booking.serviceId || null,
-      staffId: booking.staffId || null,
+      notes: booking.notes || null,
       partySize: booking.partySize || 1,
       specialRequests: booking.specialRequests || null,
+      cancellationReason: null,
+      reminderSent: false,
+      followUpSent: false,
       depositRequired: booking.depositRequired || false,
       depositAmount: booking.depositAmount || null,
       cancellationDeadline: booking.cancellationDeadline || null,
-      maxGroupSize: booking.maxGroupSize || null
+      maxGroupSize: booking.maxGroupSize || null,
+      createdAt: now,
+      updatedAt: now
     };
-    this.bookings.push(newBooking);
+    
+    this.bookings.set(id, newBooking);
     return newBooking;
   }
 
-  async updateBooking(id: number, data: Partial<InsertBooking>): Promise<Booking> {
-    const index = this.bookings.findIndex(b => b.id === id);
-    if (index === -1) throw new Error("Booking not found");
+  async updateBookingStatus(id: number, status: string): Promise<Booking> {
+    const booking = this.bookings.get(id);
+    if (!booking) throw new Error("Booking not found");
     
-    this.bookings[index] = {
-      ...this.bookings[index],
-      ...data,
+    const updatedBooking = {
+      ...booking,
+      status: status as any,
       updatedAt: new Date()
     };
-    return this.bookings[index];
-  }
-
-  async deleteBooking(id: number): Promise<void> {
-    const index = this.bookings.findIndex(b => b.id === id);
-    if (index !== -1) {
-      this.bookings.splice(index, 1);
-    }
+    
+    this.bookings.set(id, updatedBooking);
+    return updatedBooking;
   }
 
   // Business Service methods
   async getBusinessServices(businessId: number): Promise<BusinessService[]> {
-    return this.businessServices.filter(s => s.businessId === businessId);
+    return Array.from(this.businessServices.values()).filter(s => s.businessId === businessId);
+  }
+
+  async getBusinessService(id: number): Promise<BusinessService | undefined> {
+    return this.businessServices.get(id);
   }
 
   async createBusinessService(service: InsertBusinessService): Promise<BusinessService> {
+    const id = this.businessServiceCurrentId++;
+    const now = new Date();
+    
     const newService: BusinessService = {
-      ...service,
-      id: this.businessServices.length + 1,
-      createdAt: new Date(),
-      updatedAt: new Date(),
+      id,
+      businessId: service.businessId,
+      name: service.name,
+      description: service.description || null,
+      duration: service.duration,
+      price: service.price,
       isActive: service.isActive ?? true,
       category: service.category || null,
       tags: service.tags || null,
@@ -4088,9 +4110,12 @@ export class DatabaseStorage implements IStorage {
       cancellationPolicy: service.cancellationPolicy || null,
       requiresDeposit: service.requiresDeposit || false,
       depositAmount: service.depositAmount || null,
-      refundPolicy: service.refundPolicy || null
+      refundPolicy: service.refundPolicy || null,
+      createdAt: now,
+      updatedAt: now
     };
-    this.businessServices.push(newService);
+    
+    this.businessServices.set(id, newService);
     return newService;
   }
 
