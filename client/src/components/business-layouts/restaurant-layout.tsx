@@ -63,7 +63,7 @@ export function RestaurantLayout({
 
   const getTotalItems = () => Object.values(cart).reduce((sum, qty) => sum + qty, 0);
 
-  const categories = [...new Set(menuItems.map(item => item.category))];
+  const categories = Array.from(new Set(menuItems.map(item => item.category)));
 
   return (
     <div className="max-w-6xl mx-auto space-y-6">

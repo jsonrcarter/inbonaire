@@ -71,6 +71,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { useToast } from "@/hooks/use-toast";
 import { motion, AnimatePresence } from "framer-motion";
 import { cn } from "@/lib/utils";
+import { BusinessTypeSelector, SubCategorySelector } from "@/components/business-type-selector";
 
 // Countries list with flags
 const countries = [
@@ -123,9 +124,16 @@ const step2Schema = z.object({
 const step3BusinessSchema = z.object({
   businessName: z.string().min(2, "Business name is required"),
   businessType: z.enum(["RESTAURANT", "SHOP", "SERVICE"]),
+  businessCategory: z.string().min(1, "Please select a business category"),
   businessDescription: z.string().min(10, "Please provide a detailed description"),
   businessAddress: z.string().min(5, "Business address is required"),
   businessPhone: z.string().min(10, "Business phone is required"),
+  businessWebsite: z.string().optional(),
+  hasMenuManagement: z.boolean().default(false),
+  hasTableReservation: z.boolean().default(false),
+  hasInventoryManagement: z.boolean().default(false),
+  hasBookingCalendar: z.boolean().default(false),
+  hasStaffAssignment: z.boolean().default(false),
 });
 
 const step4PaymentSchema = z.object({
@@ -204,9 +212,16 @@ export default function EnhancedRegistration({
     defaultValues: {
       businessName: "",
       businessType: "RESTAURANT",
+      businessCategory: "",
       businessDescription: "",
       businessAddress: "",
       businessPhone: "",
+      businessWebsite: "",
+      hasMenuManagement: false,
+      hasTableReservation: false,
+      hasInventoryManagement: false,
+      hasBookingCalendar: false,
+      hasStaffAssignment: false,
     },
   });
 
@@ -239,6 +254,38 @@ export default function EnhancedRegistration({
   const generateMakeId = () => {
     const id = Math.floor(100000 + Math.random() * 900000).toString();
     step1Form.setValue("makeId", id);
+  };
+
+  // Configure business features based on type
+  const configureBusinessFeatures = (businessType: "RESTAURANT" | "SHOP" | "SERVICE") => {
+    const features = {
+      RESTAURANT: {
+        hasMenuManagement: true,
+        hasTableReservation: true,
+        hasInventoryManagement: false,
+        hasBookingCalendar: false,
+        hasStaffAssignment: true,
+      },
+      SHOP: {
+        hasMenuManagement: false,
+        hasTableReservation: false,
+        hasInventoryManagement: true,
+        hasBookingCalendar: false,
+        hasStaffAssignment: false,
+      },
+      SERVICE: {
+        hasMenuManagement: false,
+        hasTableReservation: false,
+        hasInventoryManagement: false,
+        hasBookingCalendar: true,
+        hasStaffAssignment: true,
+      }
+    };
+
+    const typeFeatures = features[businessType];
+    Object.entries(typeFeatures).forEach(([key, value]) => {
+      step3Form.setValue(key as any, value);
+    });
   };
 
   // Handle next step
