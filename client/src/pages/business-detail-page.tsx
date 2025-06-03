@@ -8,6 +8,7 @@ import { BookingCalendar } from "@/components/booking-calendar";
 import { RestaurantLayout } from "@/components/business-layouts/restaurant-layout";
 import { RetailLayout } from "@/components/business-layouts/retail-layout";
 import { ServiceLayout } from "@/components/business-layouts/service-layout";
+import { getDemoDataForBusinessType, businessHeroImages } from "@/lib/demo-data";
 
 interface MenuItem {
   id: number;
@@ -37,42 +38,8 @@ export default function BusinessDetailPage() {
     }
   });
 
-  // Sample menu data for demonstration
-  const menuItems: MenuItem[] = [
-    {
-      id: 1,
-      name: "Fresh Catch of the Day",
-      description: "Local fish served with island vegetables and plantains",
-      price: 28.00,
-      imageUrl: "https://images.unsplash.com/photo-1565299624946-b28f40a0ca4b",
-      isVegan: false,
-      isGlutenFree: true,
-      isHealthy: true,
-      category: "Main Course"
-    },
-    {
-      id: 2,
-      name: "Caribbean Lobster Special",
-      description: "Grilled Caribbean lobster with garlic butter and coconut rice",
-      price: 45.00,
-      imageUrl: "https://images.unsplash.com/photo-1565958011703-44f9829ba187",
-      isVegan: false,
-      isGlutenFree: false,
-      isHealthy: false,
-      category: "Seafood"
-    },
-    {
-      id: 3,
-      name: "Vegan Island Bowl",
-      description: "Fresh vegetables, quinoa, and tropical fruit with tahini dressing",
-      price: 22.00,
-      imageUrl: "https://images.unsplash.com/photo-1512621776951-a57141f2eefd",
-      isVegan: true,
-      isGlutenFree: true,
-      isHealthy: true,
-      category: "Healthy"
-    }
-  ];
+  // Get optimized demo data based on business type
+  const demoData = business ? getDemoDataForBusinessType(business.businessType) : null;
 
   if (isLoading) {
     return (

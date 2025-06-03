@@ -145,6 +145,11 @@ export function RetailLayout({
                     src={product.image}
                     alt={product.name}
                     className="w-full h-full object-cover"
+                    loading="lazy"
+                    onError={(e) => {
+                      const target = e.target as HTMLImageElement;
+                      target.src = 'https://images.unsplash.com/photo-1441986300917-64674bd600d8?w=400&h=400&fit=crop&auto=format&q=80';
+                    }}
                   />
                   {!product.inStock && (
                     <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
@@ -198,6 +203,11 @@ export function RetailLayout({
                         src={product.image}
                         alt={product.name}
                         className="w-full h-full object-cover rounded"
+                        loading="lazy"
+                        onError={(e) => {
+                          const target = e.target as HTMLImageElement;
+                          target.src = 'https://images.unsplash.com/photo-1441986300917-64674bd600d8?w=400&h=400&fit=crop&auto=format&q=80';
+                        }}
                       />
                       {!product.inStock && (
                         <div className="absolute inset-0 bg-black/50 flex items-center justify-center rounded">

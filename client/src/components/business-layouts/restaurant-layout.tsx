@@ -157,6 +157,11 @@ export function RestaurantLayout({
                               src={item.image}
                               alt={item.name}
                               className="w-24 h-24 rounded-lg object-cover flex-shrink-0"
+                              loading="lazy"
+                              onError={(e) => {
+                                const target = e.target as HTMLImageElement;
+                                target.src = 'https://images.unsplash.com/photo-1414235077428-338989a2e8c0?w=400&h=400&fit=crop&auto=format&q=80';
+                              }}
                             />
                             <div className="flex-1 min-w-0">
                               <div className="flex items-start justify-between">
