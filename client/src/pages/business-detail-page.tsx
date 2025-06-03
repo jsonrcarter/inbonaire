@@ -77,7 +77,14 @@ export default function BusinessDetailPage() {
       description: business.description || '',
       address: business.address || '',
       phone: business.phone || '',
-      imageUrl: business.imageUrl || businessHeroImages[business.businessType as keyof typeof businessHeroImages] || businessHeroImages.RESTAURANT,
+      imageUrl: business.imageUrl || (() => {
+        switch (business.businessType) {
+          case 'RESTAURANT': return businessHeroImages.RESTAURANT;
+          case 'SHOP': return businessHeroImages.SHOP;
+          case 'SERVICE': return businessHeroImages.SERVICE;
+          default: return businessHeroImages.RESTAURANT;
+        }
+      })(),
       rating: business.avgRating,
       priceRange: business.priceRange || 'MEDIUM'
     };
