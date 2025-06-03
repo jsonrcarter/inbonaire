@@ -756,28 +756,20 @@ app.post("/api/business/setup", async (req, res) => {
     apiRequests: 0
   });
 
-  // Business routes with caching optimization
+  // Business routes
   app.get("/api/businesses", async (req, res) => {
     try {
       const type = req.query.type as string; // "RESTAURANT", "SHOP", "SERVICE"
-      const userId = req.isAuthenticated() ? req.user.id : null;
       
-      // Create cache key including user authentication status
-      const cacheKey = `businesses:${type || 'all'}:${userId || 'anonymous'}`;
-      
-      // Try cache first for non-authenticated requests or cache without favorites for auth users
-      let enhancedBusinesses = cache.get(cacheKey);
-      
-      if (!enhancedBusinesses) {
-        const businesses = type 
-          ? await storage.getBusinessesByType(type)
-          : [];
+      const businesses = type 
+        ? await storage.getBusinessesByType(type)
+        : [];
 
-        // Enhance businesses with categories and average rating
-        enhancedBusinesses = await Promise.all(businesses.map(async (business) => {
-          const categories = await storage.getBusinessCategories(business.id);
-          const avgRating = await storage.getBusinessAvgRating(business.id);
-          const reviewCount = (await storage.getReviewsByBusiness(business.id)).length;
+      // Enhance businesses with categories and average rating
+      const enhancedBusinesses = await Promise.all(businesses.map(async (business) => {
+        const categories = await storage.getBusinessCategories(business.id);
+        const avgRating = await storage.getBusinessAvgRating(business.id);
+        const reviewCount = (await storage.getReviewsByBusiness(business.id)).length;
 
           // Add favorite status if user is logged in
           let isFavorite = false;
@@ -793,10 +785,6 @@ app.post("/api/business/setup", async (req, res) => {
             isFavorite
           };
         }));
-
-        // Cache for 2 minutes
-        cache.set(cacheKey, enhancedBusinesses, 2 * 60 * 1000);
-      }
 
       res.json(enhancedBusinesses);
     } catch (error) {
@@ -855,33 +843,23 @@ app.post("/api/business/setup", async (req, res) => {
     }
   });
 
-  // Deals routes with caching optimization
+  // Deals routes
   app.get("/api/deals", async (req, res) => {
     try {
-      const cacheKey = 'deals:all';
-      
-      // Try cache first
-      let enhancedDeals = cache.get(cacheKey);
-      
-      if (!enhancedDeals) {
-        const deals = await storage.getDeals();
+      const deals = await storage.getDeals();
 
-        // Enhance deals with business info
-        enhancedDeals = await Promise.all(deals.map(async (deal) => {
-          const business = await storage.getBusiness(deal.businessId);
-          return {
-            ...deal,
-            business: business ? {
-              id: business.id,
-              name: business.name,
-              isPremium: business.isPremium
-            } : null
-          };
-        }));
-
-        // Cache for 5 minutes
-        cache.set(cacheKey, enhancedDeals, 5 * 60 * 1000);
-      }
+      // Enhance deals with business info
+      const enhancedDeals = await Promise.all(deals.map(async (deal) => {
+        const business = await storage.getBusiness(deal.businessId);
+        return {
+          ...deal,
+          business: business ? {
+            id: business.id,
+            name: business.name,
+            isPremium: business.isPremium
+          } : null
+        };
+      }));
 
       res.json(enhancedDeals);
     } catch (error) {
