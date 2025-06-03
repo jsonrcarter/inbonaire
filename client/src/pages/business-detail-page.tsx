@@ -433,18 +433,18 @@ export default function BusinessDetailPage() {
 
         {/* Business Updates Card */}
         {businessUpdates.length > 0 && (
-          <div className="px-4 mb-6">
-            <h3 className="text-lg font-semibold mb-3">Latest Updates</h3>
+          <div className="px-4 mb-4">
+            <h3 className="text-base font-semibold mb-2">Latest Updates</h3>
             <Card>
-              <CardContent className="p-4">
-                <div className="space-y-3">
+              <CardContent className="p-3">
+                <div className="space-y-2">
                   {businessUpdates.map((update) => (
-                    <div key={update.id} className="flex items-start gap-3">
-                      <div className="flex-shrink-0 w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center text-primary">
+                    <div key={update.id} className="flex items-start gap-2">
+                      <div className="flex-shrink-0 w-6 h-6 rounded-full bg-primary/10 flex items-center justify-center text-primary">
                         {getUpdateTypeIcon(update.type)}
                       </div>
                       <div className="flex-1">
-                        <h4 className="font-medium text-sm">{update.title}</h4>
+                        <h4 className="font-medium text-xs">{update.title}</h4>
                         <p className="text-xs text-muted-foreground">{update.description}</p>
                         <span className="text-xs text-muted-foreground">
                           {new Date(update.createdAt).toLocaleDateString()}
@@ -454,7 +454,7 @@ export default function BusinessDetailPage() {
                         <img 
                           src={update.imageUrl} 
                           alt={update.title}
-                          className="w-12 h-12 rounded-lg object-cover"
+                          className="w-8 h-8 rounded-lg object-cover"
                         />
                       )}
                     </div>
@@ -469,16 +469,16 @@ export default function BusinessDetailPage() {
         <div className="px-4 mb-6 space-y-3">
           {business.address && (
             <Card>
-              <CardContent className="p-4 flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <MapPin className="h-5 w-5 text-muted-foreground" />
+              <CardContent className="p-3 flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <MapPin className="h-4 w-4 text-muted-foreground" />
                   <div>
-                    <p className="font-medium text-sm">Location</p>
-                    <p className="text-sm text-muted-foreground">{business.address}</p>
+                    <p className="font-medium text-xs">Location</p>
+                    <p className="text-xs text-muted-foreground">{business.address}</p>
                   </div>
                 </div>
-                <Button size="sm" variant="outline">
-                  <Navigation className="h-4 w-4 mr-2" />
+                <Button size="sm" variant="outline" className="h-7 text-xs">
+                  <Navigation className="h-3 w-3 mr-1" />
                   Directions
                 </Button>
               </CardContent>
@@ -487,16 +487,16 @@ export default function BusinessDetailPage() {
 
           {business.phone && (
             <Card>
-              <CardContent className="p-4 flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <Phone className="h-5 w-5 text-muted-foreground" />
+              <CardContent className="p-3 flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Phone className="h-4 w-4 text-muted-foreground" />
                   <div>
-                    <p className="font-medium text-sm">Contact</p>
-                    <p className="text-sm text-muted-foreground">{business.phone}</p>
+                    <p className="font-medium text-xs">Contact</p>
+                    <p className="text-xs text-muted-foreground">{business.phone}</p>
                   </div>
                 </div>
-                <Button size="sm" variant="outline">
-                  <MessageSquare className="h-4 w-4 mr-2" />
+                <Button size="sm" variant="outline" className="h-7 text-xs">
+                  <MessageSquare className="h-3 w-3 mr-1" />
                   Chat
                 </Button>
               </CardContent>
@@ -506,17 +506,18 @@ export default function BusinessDetailPage() {
           {/* Booking Section - Only show for service businesses */}
           {(business.businessType === 'SERVICE' || business.businessType === 'RESTAURANT') && (
             <Card>
-              <CardContent className="p-4 flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <Calendar className="h-5 w-5 text-muted-foreground" />
+              <CardContent className="p-3 flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Calendar className="h-4 w-4 text-muted-foreground" />
                   <div>
-                    <p className="font-medium text-sm">Book Appointment</p>
-                    <p className="text-sm text-muted-foreground">Schedule your visit</p>
+                    <p className="font-medium text-xs">Book Appointment</p>
+                    <p className="text-xs text-muted-foreground">Schedule your visit</p>
                   </div>
                 </div>
                 <Button 
                   size="sm" 
                   variant="default"
+                  className="h-7 text-xs"
                   onClick={() => {
                     if (!user) {
                       navigate("/auth");
@@ -525,7 +526,7 @@ export default function BusinessDetailPage() {
                     setShowBookingDialog(true);
                   }}
                 >
-                  <Calendar className="h-4 w-4 mr-2" />
+                  <Calendar className="h-3 w-3 mr-1" />
                   Book Now
                 </Button>
               </CardContent>
@@ -535,11 +536,11 @@ export default function BusinessDetailPage() {
 
         {/* About Section */}
         {business.description && (
-          <div className="px-4 mb-6">
-            <h3 className="text-lg font-semibold mb-3">About</h3>
+          <div className="px-4 mb-4">
+            <h3 className="text-base font-semibold mb-2">About</h3>
             <Card>
-              <CardContent className="p-4">
-                <p className="text-sm text-muted-foreground leading-relaxed">
+              <CardContent className="p-3">
+                <p className="text-xs text-muted-foreground leading-relaxed">
                   {business.description}
                 </p>
               </CardContent>
@@ -572,12 +573,21 @@ export default function BusinessDetailPage() {
           </div>
 
           {/* Menu Items Grid */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {filteredMenuItems.map((item: MenuItem) => (
-              <Card key={item.id} className="overflow-hidden hover:shadow-lg transition-shadow">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {filteredMenuItems.map((item: MenuItem, index) => {
+              // Create different sizes - some items larger, some smaller
+              const isLarge = index % 3 === 0; // Every 3rd item is large
+              const isMedium = index % 3 === 1; // Every 3rd+1 item is medium
+              const imageHeight = isLarge ? "h-40" : isMedium ? "h-32" : "h-24";
+              
+              return (
+              <Card key={item.id} className={cn(
+                "overflow-hidden hover:shadow-lg transition-shadow",
+                isLarge && "md:col-span-2" // Large items span 2 columns on medium screens
+              )}>
                 <div className="relative">
                   <div 
-                    className="w-full h-48 cursor-pointer"
+                    className={cn("w-full cursor-pointer", imageHeight)}
                     onClick={() => setSelectedImage(item.imageUrl)}
                   >
                     <img 
@@ -617,10 +627,16 @@ export default function BusinessDetailPage() {
                   </div>
                 </div>
 
-                <CardContent className="p-3">
-                  <div className="mb-3">
-                    <h4 className="font-semibold text-base mb-1">{item.name}</h4>
-                    <p className="text-sm text-muted-foreground mb-2 line-clamp-2">
+                <CardContent className={cn("p-2", isLarge && "p-3")}>
+                  <div className={cn("mb-2", isLarge && "mb-3")}>
+                    <h4 className={cn(
+                      "font-semibold mb-1",
+                      isLarge ? "text-base" : isMedium ? "text-sm" : "text-xs"
+                    )}>{item.name}</h4>
+                    <p className={cn(
+                      "text-muted-foreground mb-1 line-clamp-2",
+                      isLarge ? "text-sm" : "text-xs"
+                    )}>
                       {item.description}
                     </p>
                     <div className="flex items-center justify-between">
@@ -673,7 +689,8 @@ export default function BusinessDetailPage() {
                   </div>
                 </CardContent>
               </Card>
-            ))}
+              );
+            })}
           </div>
 
           {filteredMenuItems.length === 0 && (
@@ -713,12 +730,13 @@ export default function BusinessDetailPage() {
         </div>
 
         {/* Reviews Section */}
-        <div className="px-4 mb-6">
-          <div className="flex items-center justify-between mb-3">
-            <h3 className="text-lg font-semibold">Reviews</h3>
+        <div className="px-4 mb-4">
+          <div className="flex items-center justify-between mb-2">
+            <h3 className="text-base font-semibold">Reviews</h3>
             <Button 
               size="sm" 
               variant="outline"
+              className="h-7 text-xs"
               onClick={() => {
                 if (!user) {
                   navigate("/auth");
@@ -732,23 +750,23 @@ export default function BusinessDetailPage() {
           </div>
 
           {business.reviews && business.reviews.length > 0 ? (
-            <div className="space-y-3">
+            <div className="space-y-2">
               {business.reviews.slice(0, 3).map((review: any) => (
                 <Card key={review.id}>
-                  <CardContent className="p-3">
-                    <div className="flex items-start gap-3">
-                      <Avatar className="h-8 w-8">
-                        <AvatarFallback>{review.userName?.charAt(0).toUpperCase()}</AvatarFallback>
+                  <CardContent className="p-2">
+                    <div className="flex items-start gap-2">
+                      <Avatar className="h-6 w-6">
+                        <AvatarFallback className="text-xs">{review.userName?.charAt(0).toUpperCase()}</AvatarFallback>
                       </Avatar>
                       <div className="flex-1">
                         <div className="flex items-center gap-2 mb-1">
-                          <span className="font-medium text-sm">{review.userName}</span>
+                          <span className="font-medium text-xs">{review.userName}</span>
                           <div className="flex">
                             {[1, 2, 3, 4, 5].map((star) => (
                               <Star
                                 key={star}
                                 className={cn(
-                                  "h-3 w-3",
+                                  "h-2 w-2",
                                   star <= review.rating
                                     ? "fill-yellow-400 text-yellow-400"
                                     : "text-gray-300"
@@ -757,7 +775,7 @@ export default function BusinessDetailPage() {
                             ))}
                           </div>
                         </div>
-                        <p className="text-sm text-muted-foreground">{review.content}</p>
+                        <p className="text-xs text-muted-foreground">{review.content}</p>
                         <span className="text-xs text-muted-foreground">
                           {new Date(review.createdAt).toLocaleDateString()}
                         </span>
