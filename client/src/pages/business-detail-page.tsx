@@ -34,12 +34,14 @@ import {
   X,
   MapIcon,
   Share,
-  Bookmark
+  Bookmark,
+  Calendar
 } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { cn } from "@/lib/utils";
+import { BookingCalendar } from "@/components/booking-calendar";
 
 interface MenuItem {
   id: number;
@@ -78,6 +80,7 @@ export default function BusinessDetailPage() {
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
   const [order, setOrder] = useState<Order>({ items: [], total: 0 });
   const [showOrderDialog, setShowOrderDialog] = useState(false);
+  const [showBookingDialog, setShowBookingDialog] = useState(false);
   const [reviewRating, setReviewRating] = useState(5);
   const [reviewText, setReviewText] = useState('');
   const [dietaryFilter, setDietaryFilter] = useState<string>('');
@@ -499,6 +502,35 @@ export default function BusinessDetailPage() {
               </CardContent>
             </Card>
           )}
+
+          {/* Booking Section - Only show for service businesses */}
+          {(business.businessType === 'SERVICE' || business.businessType === 'RESTAURANT') && (
+            <Card>
+              <CardContent className="p-4 flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <Calendar className="h-5 w-5 text-muted-foreground" />
+                  <div>
+                    <p className="font-medium text-sm">Book Appointment</p>
+                    <p className="text-sm text-muted-foreground">Schedule your visit</p>
+                  </div>
+                </div>
+                <Button 
+                  size="sm" 
+                  variant="default"
+                  onClick={() => {
+                    if (!user) {
+                      navigate("/auth");
+                      return;
+                    }
+                    setShowBookingDialog(true);
+                  }}
+                >
+                  <Calendar className="h-4 w-4 mr-2" />
+                  Book Now
+                </Button>
+              </CardContent>
+            </Card>
+          )}
         </div>
 
         {/* About Section */}
@@ -896,6 +928,28 @@ export default function BusinessDetailPage() {
                 {submitReview.isPending ? "Submitting..." : "Submit Review"}
               </Button>
             </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Booking Dialog */}
+      <Dialog open={showBookingDialog} onOpenChange={setShowBookingDialog}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Book Appointment at {business?.name}</DialogTitle>
+          </DialogHeader>
+          <div className="py-4">
+            <BookingCalendar
+              businessId={parseInt(id!)}
+              businessName={business?.name || ''}
+              onBookingComplete={(booking) => {
+                setShowBookingDialog(false);
+                toast({
+                  title: "Booking Confirmed",
+                  description: `Your appointment has been scheduled for ${new Date(booking.selectedDate).toLocaleDateString()} at ${booking.selectedTime}.`,
+                });
+              }}
+            />
           </div>
         </DialogContent>
       </Dialog>

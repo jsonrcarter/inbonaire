@@ -558,6 +558,22 @@ export const insertBusinessBookingSettingsSchema = createInsertSchema(businessBo
   updatedAt: true,
 });
 
+// Type exports for booking system
+export type Booking = typeof bookings.$inferSelect;
+export type InsertBooking = z.infer<typeof insertBookingSchema>;
+
+export type BusinessService = typeof businessServices.$inferSelect;
+export type InsertBusinessService = z.infer<typeof insertBusinessServiceSchema>;
+
+export type BusinessStaff = typeof businessStaff.$inferSelect;
+export type InsertBusinessStaff = z.infer<typeof insertBusinessStaffSchema>;
+
+export type BusinessAvailability = typeof businessAvailability.$inferSelect;
+export type InsertBusinessAvailability = z.infer<typeof insertBusinessAvailabilitySchema>;
+
+export type BusinessBookingSettings = typeof businessBookingSettings.$inferSelect;
+export type InsertBusinessBookingSettings = z.infer<typeof insertBusinessBookingSettingsSchema>;
+
 // Business account schema for inBonairePro
 export const businessAccounts = pgTable("business_accounts", {
   id: serial("id").primaryKey(),
