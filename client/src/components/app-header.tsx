@@ -87,16 +87,30 @@ export function AppHeader({
           <LanguageSelector variant="minimal" />
           <ThemeToggle />
           {user ? (
-            <Avatar className="h-8 w-8">
-              <AvatarImage src={user.profilePicture || undefined} alt={user.username} />
-              <AvatarFallback>{user.username?.[0]?.toUpperCase() || 'U'}</AvatarFallback>
-            </Avatar>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="p-0 h-8 w-8 rounded-full"
+              onClick={() => navigate('/profile')}
+            >
+              <Avatar className="h-8 w-8">
+                <AvatarImage src={user.profilePicture || undefined} alt={user.username} />
+                <AvatarFallback>{user.username?.[0]?.toUpperCase() || 'U'}</AvatarFallback>
+              </Avatar>
+            </Button>
           ) : (
-            <Avatar className="h-8 w-8">
-              <AvatarFallback>
-                <User className="h-4 w-4" />
-              </AvatarFallback>
-            </Avatar>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="p-0 h-8 w-8 rounded-full"
+              onClick={() => navigate('/auth')}
+            >
+              <Avatar className="h-8 w-8">
+                <AvatarFallback>
+                  <User className="h-4 w-4" />
+                </AvatarFallback>
+              </Avatar>
+            </Button>
           )}
         </div>
       </div>
