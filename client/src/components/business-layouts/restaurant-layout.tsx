@@ -12,7 +12,9 @@ import {
   Plus,
   Minus,
   ShoppingCart,
-  Calendar
+  Calendar,
+  Navigation,
+  Globe
 } from "lucide-react";
 
 interface MenuItem {
@@ -128,6 +130,86 @@ export function RestaurantLayout({
         </Button>
         
 
+      </div>
+
+      {/* Business Information Cards */}
+      <div className="grid md:grid-cols-2 gap-4">
+        {/* Location Card */}
+        <Card>
+          <CardContent className="p-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-xs text-muted-foreground mb-1">Location</p>
+                <p className="text-sm font-medium">{business.address}</p>
+              </div>
+              <Button size="sm" variant="outline">
+                <Navigation className="h-4 w-4 mr-1" />
+                Directions
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Contact Card */}
+        <Card>
+          <CardContent className="p-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-xs text-muted-foreground mb-1">Contact</p>
+                <p className="text-sm font-medium">{business.phone}</p>
+              </div>
+              <div className="flex gap-2">
+                <Button size="sm" variant="outline">
+                  <Phone className="h-4 w-4" />
+                </Button>
+                <Button size="sm" variant="outline">
+                  <Globe className="h-4 w-4" />
+                </Button>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Hours and Rating Cards */}
+      <div className="grid md:grid-cols-2 gap-4">
+        {/* Hours Card */}
+        <Card>
+          <CardContent className="p-4">
+            <p className="text-xs text-muted-foreground mb-2">Hours Today</p>
+            <div className="space-y-1 text-sm">
+              <div className="flex justify-between">
+                <span>Monday - Friday</span>
+                <span className="font-medium">11:00 AM - 10:00 PM</span>
+              </div>
+              <div className="flex justify-between">
+                <span>Saturday</span>
+                <span className="font-medium">10:00 AM - 11:00 PM</span>
+              </div>
+              <div className="flex justify-between">
+                <span>Sunday</span>
+                <span className="font-medium">10:00 AM - 9:00 PM</span>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Rating Card */}
+        <Card>
+          <CardContent className="p-4">
+            <p className="text-xs text-muted-foreground mb-2">Rating</p>
+            <div className="flex items-center gap-2">
+              <div className="flex">
+                {[1,2,3,4,5].map(star => (
+                  <Star key={star} className="h-4 w-4 fill-yellow-400 text-yellow-400" />
+                ))}
+              </div>
+              <span className="text-sm font-medium">{business.rating || '4.8'}</span>
+              <span className="text-xs text-muted-foreground">(127 reviews)</span>
+            </div>
+            <p className="text-xs text-muted-foreground mt-1">Price Range: {business.priceRange}</p>
+          </CardContent>
+        </Card>
       </div>
 
       {/* Menu Section */}
