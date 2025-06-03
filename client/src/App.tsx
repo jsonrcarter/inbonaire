@@ -11,6 +11,7 @@ import { GoogleMapsProvider } from "@/components/google-maps-provider";
 import { ProtectedRoute } from "@/lib/protected-route";
 import { BusinessRoute } from "@/lib/business-route";
 import { BottomNavigation } from "@/components/bottom-navigation";
+import { PerformanceOptimizer } from "@/components/performance-optimizer";
 
 
 // Static imports for critical pages

@@ -79,25 +79,78 @@
     transition: background-color 0.3s ease, color 0.3s ease;
   }
 
-  /* Force proper theme classes on specific components */
+  /* Comprehensive theme enforcement for all components */
+  .bottom-navigation {
+    @apply bg-background border-border text-foreground;
+  }
+  
   .dark .bottom-navigation {
     @apply bg-card border-border text-card-foreground;
   }
 
+  .app-header {
+    @apply bg-background border-border text-foreground;
+  }
+  
   .dark .app-header {
     @apply bg-card border-border text-card-foreground;
   }
 
+  .tab-navigation {
+    @apply bg-background border-border text-foreground;
+  }
+  
   .dark .tab-navigation {
     @apply bg-card border-border text-card-foreground;
   }
 
-  .dark .card {
+  /* Ensure all cards have proper contrast */
+  .card {
     @apply bg-card border-border text-card-foreground;
   }
 
-  .dark .drawer {
-    @apply bg-card border-border text-card-foreground;
+  /* Fix button contrast issues */
+  .button-primary {
+    @apply bg-primary text-primary-foreground;
+    color: hsl(var(--primary-foreground)) !important;
+  }
+  
+  .button-secondary {
+    @apply bg-secondary text-secondary-foreground;
+    color: hsl(var(--secondary-foreground)) !important;
+  }
+
+  /* Ensure input fields are visible in both themes */
+  input, textarea, select {
+    @apply bg-background border-input text-foreground;
+    color: hsl(var(--foreground)) !important;
+  }
+  
+  .dark input, .dark textarea, .dark select {
+    @apply bg-card border-input text-card-foreground;
+    color: hsl(var(--card-foreground)) !important;
+  }
+
+  /* Fix modal and dialog backgrounds */
+  .dialog-content {
+    @apply bg-background text-foreground;
+  }
+  
+  .dark .dialog-content {
+    @apply bg-card text-card-foreground;
+  }
+
+  /* Ensure proper text contrast in all containers */
+  .force-muted-foreground {
+    color: hsl(var(--muted-foreground)) !important;
+  }
+  
+  .force-foreground {
+    color: hsl(var(--foreground)) !important;
+  }
+  
+  .dark .force-foreground {
+    color: hsl(var(--card-foreground)) !important;
   }
 
   /* Light mode overrides */

@@ -1,0 +1,126 @@
+App Performance Optimization & Error Resolution
+1. Critical Error Fixes
+Deployment Failure:
+
+Diagnose Application Error on load → check:
+
+bash
+# Replit Logs Analysis
+replit logs --tail
+Common fixes:
+
+Dependency mismatches (npm audit fix).
+
+Environment variables missing (validate .env vs. Replit Secrets).
+
+Port binding conflicts (ensure process.env.PORT).
+
+2. Performance Overhaul
+Slowness Hotspots:
+
+Profile CPU/memory usage:
+
+javascript
+console.time("ComponentLoad");
+// Slow component
+console.timeEnd("ComponentLoad"); 
+Optimize:
+
+Image compression (convert to WebP, lazy load offscreen).
+
+Code splitting (React.lazy, Suspense):
+
+jsx
+const FoodTab = React.lazy(() => import('./FoodTab'));
+Memoize expensive computations:
+
+javascript
+const data = useMemo(() => transform(data), [data]);
+Database Queries:
+
+Add indexes for frequent queries (user ID, location).
+
+Cache responses (Redis/Temporary in-memory store).
+
+3. Light/Dark Mode Reset
+Full Theme Audit:
+
+Enforce theme consistency with CSS variables:
+
+css
+:root {
+  --bg: #ffffff;
+  --text: #000000;
+}
+[data-theme="dark"] {
+  --bg: #000000;
+  --text: #ffffff;
+}
+body {
+  background: var(--bg);
+  color: var(--text);
+}
+Test all components:
+
+Verify contrast ratios ≥ 4.5:1 (use Lighthouse).
+
+Fix "invisible text" bugs (e.g., light text on light bg).
+
+4. Error Handling & Fallbacks
+Graceful Degradation:
+
+Add loading skeletons for slow tabs (Food, Newspaper).
+
+Retry mechanism for failed API calls:
+
+javascript
+fetch(url).catch(() => retry(3, 1000));
+Logging:
+
+Track frontend errors:
+
+javascript
+window.addEventListener('error', (e) => logToServer(e));
+5. Validation & Testing
+Performance Metrics:
+
+Target: ≤2s load time (test via Chrome DevTools).
+
+Audit with:
+
+bash
+lighthouse http://localhost:3000 --view
+Theme Checks:
+
+Manual test all tabs in both modes → no hidden/unreadable text.
+
+Deployment Test:
+
+Rebuild + redeploy → confirm Application Error resolved.
+
+6. Critical Constraints
+NO UI/LAYOUT CHANGES:
+
+Only optimize behind-the-scenes (bundle size, queries, rendering).
+
+Preserve existing component structures.
+
+Deliverables:
+
+Fixed deployment pipeline (no Application Error).
+
+40-60% faster load times.
+
+Flawless dark/light mode in all tabs.
+
+Final Command:
+
+bash
+# 1. Fix dependencies
+npm ci --omit=dev
+
+# 2. Generate optimized build
+npm run build
+
+# 3. Start server with port binding
+node server.js -p $PORT

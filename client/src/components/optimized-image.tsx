@@ -53,19 +53,24 @@ export default function OptimizedImage({
     if (originalSrc.includes('unsplash.com')) {
       const url = new URL(originalSrc);
       url.searchParams.set('auto', 'format,compress');
+      url.searchParams.set('fit', 'crop');
+      url.searchParams.set('fm', 'webp');
       
       switch (quality) {
         case 'low':
           url.searchParams.set('q', '60');
           url.searchParams.set('w', '400');
+          url.searchParams.set('h', '300');
           break;
         case 'medium':
-          url.searchParams.set('q', '80');
+          url.searchParams.set('q', '85');
           url.searchParams.set('w', '800');
+          url.searchParams.set('h', '600');
           break;
         case 'high':
           url.searchParams.set('q', '95');
           url.searchParams.set('w', '1200');
+          url.searchParams.set('h', '900');
           break;
       }
       
@@ -123,7 +128,7 @@ export default function OptimizedImage({
           "transition-opacity duration-300",
           isLoading ? "opacity-0" : "opacity-100",
           error ? "filter grayscale" : "",
-          props.className
+          className
         )}
         loading={lazy ? "lazy" : "eager"}
         decoding="async"
