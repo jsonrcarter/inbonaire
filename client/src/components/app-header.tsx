@@ -54,9 +54,9 @@ export function AppHeader({
       "bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60",
       "border-border"
     )}>
-      {/* Top Bar - Profile thumbnail, logo, light toggle, country flag */}
+      {/* Row 1 - App Logo left, Country flag + Light toggle + Profile thumbnail right */}
       <div className="container mx-auto px-4 h-14 flex items-center justify-between">
-        {/* Left Section - Profile thumbnail */}
+        {/* Left Section - App Logo */}
         <div className="flex items-center space-x-2">
           {showBackButton && (
             <Button 
@@ -68,23 +68,7 @@ export function AppHeader({
               <ArrowLeft className="h-4 w-4" />
             </Button>
           )}
-
-          {user ? (
-            <Avatar className="h-8 w-8">
-              <AvatarImage src={user.profilePicture || undefined} alt={user.username} />
-              <AvatarFallback>{user.username?.[0]?.toUpperCase() || 'U'}</AvatarFallback>
-            </Avatar>
-          ) : (
-            <Avatar className="h-8 w-8">
-              <AvatarFallback>
-                <User className="h-4 w-4" />
-              </AvatarFallback>
-            </Avatar>
-          )}
-        </div>
-
-        {/* Center Section - Logo */}
-        <div className="flex items-center space-x-2">
+          
           <img 
             src="/assets/Inbonaire-02 3d.png" 
             alt="inBonaire" 
@@ -98,17 +82,39 @@ export function AppHeader({
           </span>
         </div>
 
-        {/* Right Section - Controls */}
+        {/* Right Section - Country flag + Light toggle + Profile thumbnail */}
         <div className="flex items-center space-x-2">
-          <ThemeToggle />
           <LanguageSelector variant="minimal" />
+          <ThemeToggle />
+          {user ? (
+            <Avatar className="h-8 w-8">
+              <AvatarImage src={user.profilePicture || undefined} alt={user.username} />
+              <AvatarFallback>{user.username?.[0]?.toUpperCase() || 'U'}</AvatarFallback>
+            </Avatar>
+          ) : (
+            <Avatar className="h-8 w-8">
+              <AvatarFallback>
+                <User className="h-4 w-4" />
+              </AvatarFallback>
+            </Avatar>
+          )}
         </div>
       </div>
 
-      {/* Search Bar Row */}
-      {showSearch && (
-        <div className="container mx-auto px-4 pb-3">
-          <div className="relative">
+      {/* Row 2 - Drop menu + Search bar */}
+      <div className="container mx-auto px-4 pb-3">
+        <div className="flex items-center space-x-3">
+          {/* Drop menu button */}
+          <Button 
+            variant="ghost" 
+            size="sm"
+            className="text-foreground hover:bg-accent"
+          >
+            <Menu className="h-4 w-4" />
+          </Button>
+          
+          {/* Search bar in the middle */}
+          <div className="flex-1 relative">
             <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4" />
             <Input
               type="text"
@@ -122,7 +128,7 @@ export function AppHeader({
             />
           </div>
         </div>
-      )}
+      </div>
     </header>
   );
 }
