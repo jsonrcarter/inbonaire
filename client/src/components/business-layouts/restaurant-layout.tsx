@@ -51,7 +51,7 @@ export function RestaurantLayout({
   onOrderItem 
 }: RestaurantLayoutProps) {
   const [cart, setCart] = useState<{[key: number]: number}>({});
-  
+
   const updateCart = (itemId: number, change: number) => {
     setCart(prev => {
       const newQuantity = (prev[itemId] || 0) + change;
@@ -95,7 +95,7 @@ export function RestaurantLayout({
           alt={business.name}
           className="w-full h-full object-cover"
         />
-        
+
         {/* Profile Photo Thumbnail - Centered */}
         <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2">
           <div className="w-24 h-24 rounded-full border-4 border-white overflow-hidden shadow-lg">
@@ -122,7 +122,7 @@ export function RestaurantLayout({
           <Calendar className="h-4 w-4" />
           Reserve Table
         </Button>
-        
+
 
       </div>
 
@@ -138,7 +138,7 @@ export function RestaurantLayout({
               <p className="text-muted-foreground leading-relaxed">
                 {business.description || "Experience authentic Caribbean cuisine with a modern twist. Our chefs use only the freshest local ingredients, sourced from Bonaire's finest suppliers. Every dish tells a story of our island's rich culinary heritage, prepared with passion and served with pride."}
               </p>
-              
+
               {/* Opening Hours */}
               <div>
                 <div className="flex items-center gap-2 mb-3">
@@ -184,7 +184,7 @@ export function RestaurantLayout({
               {/* Top 3 Reviews */}
               <div className="space-y-3">
                 <h4 className="text-sm font-medium">Recent Reviews</h4>
-                
+
                 <div className="space-y-2">
                   <div className="p-2 bg-muted/30 rounded">
                     <div className="flex items-center gap-2 mb-1">
@@ -197,7 +197,7 @@ export function RestaurantLayout({
                     </div>
                     <p className="text-xs text-muted-foreground">"Amazing seafood and great atmosphere!"</p>
                   </div>
-                  
+
                   <div className="p-2 bg-muted/30 rounded">
                     <div className="flex items-center gap-2 mb-1">
                       <div className="flex">
@@ -209,7 +209,7 @@ export function RestaurantLayout({
                     </div>
                     <p className="text-xs text-muted-foreground">"Perfect for a romantic dinner!"</p>
                   </div>
-                  
+
                   <div className="p-2 bg-muted/30 rounded">
                     <div className="flex items-center gap-2 mb-1">
                       <div className="flex">
@@ -244,7 +244,7 @@ export function RestaurantLayout({
                     className="w-full h-full object-cover rounded-lg"
                   />
                 </div>
-                
+
                 {/* Chef Bio (6x4 ratio - right side) */}
                 <div className="flex-1">
                   <h4 className="font-semibold mb-2">Chef Carlos Rodriguez</h4>
@@ -267,13 +267,13 @@ export function RestaurantLayout({
                 <p className="text-xs text-muted-foreground">Try our new seasonal menu featuring fresh lobster and local catch specials!</p>
                 <p className="text-xs text-primary font-medium mt-1">Available now</p>
               </div>
-              
+
               <div className="p-3 bg-green-50 rounded-lg border-l-4 border-green-500">
                 <h4 className="font-medium text-sm mb-1">🍤 Seafood Special</h4>
                 <p className="text-xs text-muted-foreground">20% off all seafood dishes every Tuesday. Fresh catch of the day included!</p>
                 <p className="text-xs text-green-600 font-medium mt-1">Every Tuesday</p>
               </div>
-              
+
               <div className="p-3 bg-orange-50 rounded-lg border-l-4 border-orange-500">
                 <h4 className="font-medium text-sm mb-1">🌅 Happy Hour</h4>
                 <p className="text-xs text-muted-foreground">Sunset cocktails and appetizers at 30% off. Perfect for watching the Caribbean sunset!</p>
@@ -295,7 +295,21 @@ export function RestaurantLayout({
             <p className="text-muted-foreground leading-relaxed">
               {business.description || "Experience authentic Caribbean cuisine with a modern twist. Our chefs use only the freshest local ingredients, sourced from Bonaire's finest suppliers. Every dish tells a story of our island's rich culinary heritage, prepared with passion and served with pride."}
             </p>
-            
+
+            {/* Restaurant Categories */}
+            <div>
+              <div className="flex items-center gap-2 mb-3">
+                <ChefHat className="h-4 w-4" />
+                <h4 className="font-medium">Cuisine Type</h4>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Badge variant="secondary">Caribbean</Badge>
+                <Badge variant="secondary">Seafood</Badge>
+                <Badge variant="secondary">Local Cuisine</Badge>
+                <Badge variant="secondary">Fine Dining</Badge>
+              </div>
+            </div>
+
             {/* Opening Hours */}
             <div>
               <div className="flex items-center gap-2 mb-3">
@@ -331,13 +345,13 @@ export function RestaurantLayout({
               <p className="text-xs text-muted-foreground">Try our new seasonal menu featuring fresh lobster and local catch specials!</p>
               <p className="text-xs text-primary font-medium mt-1">Available now</p>
             </div>
-            
+
             <div className="p-3 bg-green-50 rounded-lg border-l-4 border-green-500">
               <h4 className="font-medium text-sm mb-1">🍤 Seafood Special</h4>
               <p className="text-xs text-muted-foreground">20% off all seafood dishes every Tuesday. Fresh catch of the day included!</p>
               <p className="text-xs text-green-600 font-medium mt-1">Every Tuesday</p>
             </div>
-            
+
             <div className="p-3 bg-orange-50 rounded-lg border-l-4 border-orange-500">
               <h4 className="font-medium text-sm mb-1">🌅 Happy Hour</h4>
               <p className="text-xs text-muted-foreground">Sunset cocktails and appetizers at 30% off. Perfect for watching the Caribbean sunset!</p>
@@ -372,7 +386,7 @@ export function RestaurantLayout({
                   </TabsTrigger>
                 ))}
               </TabsList>
-              
+
               {categories.map(category => (
                 <TabsContent key={category} value={category} className="mt-6">
                   <div className="grid gap-4">
@@ -528,7 +542,7 @@ export function RestaurantLayout({
             {/* Top 3 Reviews */}
             <div className="space-y-3">
               <h4 className="text-sm font-medium">Recent Reviews</h4>
-              
+
               <div className="space-y-2">
                 <div className="p-2 bg-muted/30 rounded">
                   <div className="flex items-center gap-2 mb-1">
@@ -541,7 +555,7 @@ export function RestaurantLayout({
                   </div>
                   <p className="text-xs text-muted-foreground">"Amazing seafood and great atmosphere!"</p>
                 </div>
-                
+
                 <div className="p-2 bg-muted/30 rounded">
                   <div className="flex items-center gap-2 mb-1">
                     <div className="flex">
@@ -553,7 +567,7 @@ export function RestaurantLayout({
                   </div>
                   <p className="text-xs text-muted-foreground">"Perfect for a romantic dinner!"</p>
                 </div>
-                
+
                 <div className="p-2 bg-muted/30 rounded">
                   <div className="flex items-center gap-2 mb-1">
                     <div className="flex">
@@ -586,7 +600,7 @@ export function RestaurantLayout({
                   className="w-full h-full object-cover rounded-lg"
                 />
               </div>
-              
+
               {/* Chef Bio (6x4 ratio - right side) */}
               <div className="flex-1">
                 <h4 className="font-semibold mb-2">Chef Carlos Rodriguez</h4>
@@ -628,7 +642,7 @@ export function RestaurantLayout({
                 </div>
               </div>
             </div>
-            
+
             <div className="border-b pb-4 last:border-b-0">
               <div className="flex items-start gap-3">
                 <div className="w-10 h-10 bg-primary/10 rounded-full flex items-center justify-center flex-shrink-0">
@@ -649,7 +663,7 @@ export function RestaurantLayout({
                 </div>
               </div>
             </div>
-            
+
             <div className="border-b pb-4 last:border-b-0">
               <div className="flex items-start gap-3">
                 <div className="w-10 h-10 bg-primary/10 rounded-full flex items-center justify-center flex-shrink-0">
@@ -673,7 +687,7 @@ export function RestaurantLayout({
         </CardContent>
       </Card>
 
-      
+
     </div>
   );
 }
