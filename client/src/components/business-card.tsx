@@ -1,5 +1,5 @@
 
-import { Star, MapPin, Clock, Heart, ExternalLink } from "lucide-react";
+import { Star, MapPin, Clock, Heart, ExternalLink, ChefHat } from "lucide-react";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -26,9 +26,11 @@ interface BusinessCardProps {
     address?: string;
   };
   compact?: boolean;
+  onViewMenu?: (business: any) => void;
+  showOrderButton?: boolean;
 }
 
-export function BusinessCard({ business, compact = false }: BusinessCardProps) {
+export function BusinessCard({ business, compact = false, onViewMenu, showOrderButton = false }: BusinessCardProps) {
   const [, navigate] = useLocation();
   const { theme } = useTheme();
 
@@ -39,6 +41,13 @@ export function BusinessCard({ business, compact = false }: BusinessCardProps) {
   const handleExternalClick = (e: React.MouseEvent) => {
     e.stopPropagation();
     // Handle external link logic here
+  };
+
+  const handleViewMenu = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (onViewMenu) {
+      onViewMenu(business);
+    }
   };
 
   if (compact) {
@@ -227,6 +236,20 @@ export function BusinessCard({ business, compact = false }: BusinessCardProps) {
             </div>
           )}
         </div>
+
+        {/* Action buttons for restaurants */}
+        {(business.businessType === 'RESTAURANT' || showOrderButton) && onViewMenu && (
+          <div className="mt-4 pt-3 border-t border-border">
+            <Button 
+              variant="outline" 
+              size="sm" 
+              className="w-full"
+              onClick={handleViewMenu}
+            >
+              View Menu
+            </Button>
+          </div>
+        )}
       </CardContent>
     </Card>
   );
