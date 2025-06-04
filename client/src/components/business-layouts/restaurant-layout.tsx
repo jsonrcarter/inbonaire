@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { DietaryFilters } from "@/components/dietary-filters";
+import { OrderPopup } from "@/components/order-popup";
 import { 
   ChefHat, 
   Clock, 
@@ -55,6 +56,7 @@ export function RestaurantLayout({
   const [veganFilterActive, setVeganFilterActive] = useState(false);
   const [glutenFreeFilterActive, setGlutenFreeFilterActive] = useState(false);
   const [healthyChoiceFilterActive, setHealthyChoiceFilterActive] = useState(false);
+  const [isOrderPopupOpen, setIsOrderPopupOpen] = useState(false);
 
   const updateCart = (itemId: number, change: number) => {
     setCart(prev => {
@@ -97,10 +99,7 @@ export function RestaurantLayout({
         <Button 
           className="fixed bottom-20 left-4 z-50 w-16 h-16 rounded-full shadow-lg bg-primary hover:bg-primary/90 text-white"
           size="lg"
-          onClick={() => {
-            // Handle place order action
-            console.log('Place order clicked with cart:', cart);
-          }}
+          onClick={() => setIsOrderPopupOpen(true)}
         >
           <div className="flex flex-col items-center">
             <ShoppingCart className="h-6 w-6" />
@@ -723,7 +722,16 @@ export function RestaurantLayout({
         </CardContent>
       </Card>
 
-
+      {/* Order Popup */}
+      <OrderPopup
+        isOpen={isOrderPopupOpen}
+        onClose={() => setIsOrderPopupOpen(false)}
+        cart={cart}
+        menuItems={menuItems}
+        businessName={business.name}
+        businessAddress={business.address}
+        businessPhone={business.phone}
+      />
     </div>
   );
 }

@@ -1253,6 +1253,292 @@ app.post("/api/business/setup", async (req, res) => {
     }
   });
 
+  // Order processing API routes
+  app.post('/api/orders', authMiddleware, async (req, res) => {
+    try {
+      const { businessId, items, serviceType, specialInstructions, deliveryAddress, isGroupOrder, maxGroupSize } = req.body;
+      
+      if (!businessId || !items || !Array.isArray(items) || items.length === 0) {
+        return res.status(400).json({ error: 'Business ID and items are required' });
+      }
+
+      // Calculate totals
+      let subtotal = 0;
+      for (const item of items) {
+        const menuItem = await storage.getMenuItem(item.id);
+        if (!menuItem) {
+          return res.status(400).json({ error: `Menu item ${item.id} not found` });
+        }
+        subtotal += parseFloat(menuItem.price.replace('$', '')) * item.quantity;
+      }
+
+      const taxAmount = subtotal * 0.07; // 7% tax
+      const deliveryFee = serviceType === 'DELIVERY' ? 3.50 : 0;
+      const totalAmount = subtotal + taxAmount + deliveryFee;
+
+      // Generate unique order number
+      const orderNumber = `ORD-${Date.now()}-${Math.random().toString(36).substr(2, 9).toUpperCase()}`;
+      
+      // Generate group order token if it's a group order
+      const groupOrderToken = isGroupOrder ? Math.random().toString(36).substr(2, 12).toUpperCase() : null;
+
+      const orderData = {
+        userId: req.user.id,
+        businessId,
+        orderNumber,
+        serviceType,
+        subtotal: subtotal.toFixed(2),
+        taxAmount: taxAmount.toFixed(2),
+        deliveryFee: deliveryFee.toFixed(2),
+        totalAmount: totalAmount.toFixed(2),
+        specialInstructions,
+        deliveryAddress,
+        isGroupOrder: !!isGroupOrder,
+        groupOrderToken,
+        maxGroupSize: maxGroupSize || 10,
+        status: 'PENDING',
+        paymentStatus: 'PENDING'
+      };
+
+      const order = await storage.createOrder(orderData);
+      
+      // Create order items
+      for (const item of items) {
+        await storage.createOrderItem({
+          orderId: order.id,
+          menuItemId: item.id,
+          quantity: item.quantity,
+          price: item.price,
+          specialInstructions: item.specialInstructions
+        });
+      }
+
+      res.json({ 
+        order,
+        groupOrderToken: groupOrderToken
+      });
+    } catch (error) {
+      logger.error('Error creating order:', error);
+      res.status(500).json({ error: 'Failed to create order' });
+    }
+  });
+
+  // Create payment intent for order
+  app.post('/api/orders/:orderId/payment-intent', authMiddleware, async (req, res) => {
+    try {
+      const { orderId } = req.params;
+      
+      const order = await storage.getOrder(parseInt(orderId));
+      if (!order) {
+        return res.status(404).json({ error: 'Order not found' });
+      }
+
+      if (order.userId !== req.user.id) {
+        return res.status(403).json({ error: 'Access denied' });
+      }
+
+      // Get or create Stripe customer
+      const user = await storage.getUser(req.user.id);
+      let customerId = user.stripeCustomerId;
+
+      if (!customerId) {
+        const customer = await stripe.customers.create({
+          email: user.email,
+          name: user.fullName || user.username,
+          metadata: {
+            userId: user.id.toString()
+          }
+        });
+        customerId = customer.id;
+        await storage.updateUser(user.id, { stripeCustomerId: customerId });
+      }
+
+      // Create payment intent
+      const paymentIntent = await stripe.paymentIntents.create({
+        amount: Math.round(parseFloat(order.totalAmount) * 100), // Convert to cents
+        currency: 'usd',
+        customer: customerId,
+        metadata: {
+          orderId: order.id.toString(),
+          orderNumber: order.orderNumber
+        }
+      });
+
+      // Update order with payment intent
+      await storage.updateOrder(order.id, {
+        paymentMethodId: paymentIntent.id
+      });
+
+      res.json({ 
+        clientSecret: paymentIntent.client_secret,
+        paymentIntentId: paymentIntent.id
+      });
+    } catch (error) {
+      logger.error('Error creating payment intent:', error);
+      res.status(500).json({ error: 'Failed to create payment intent' });
+    }
+  });
+
+  // Confirm payment and complete order
+  app.post('/api/orders/:orderId/confirm-payment', authMiddleware, async (req, res) => {
+    try {
+      const { orderId } = req.params;
+      const { paymentIntentId } = req.body;
+
+      const order = await storage.getOrder(parseInt(orderId));
+      if (!order) {
+        return res.status(404).json({ error: 'Order not found' });
+      }
+
+      if (order.userId !== req.user.id) {
+        return res.status(403).json({ error: 'Access denied' });
+      }
+
+      // Verify payment with Stripe
+      const paymentIntent = await stripe.paymentIntents.retrieve(paymentIntentId);
+      
+      if (paymentIntent.status === 'succeeded') {
+        // Update order status
+        await storage.updateOrder(order.id, {
+          status: 'CONFIRMED',
+          paymentStatus: 'PAID'
+        });
+
+        // Create payment record
+        const platformFee = 3.50;
+        const merchantAmount = parseFloat(order.totalAmount) - platformFee;
+
+        await storage.createPayment({
+          orderId: order.id,
+          amount: order.totalAmount,
+          platformFee: platformFee.toFixed(2),
+          merchantAmount: merchantAmount.toFixed(2),
+          paymentMethod: 'stripe',
+          transactionId: paymentIntent.id,
+          status: 'PAID'
+        });
+
+        res.json({ 
+          success: true,
+          order: await storage.getOrder(order.id)
+        });
+      } else {
+        res.status(400).json({ error: 'Payment not successful' });
+      }
+    } catch (error) {
+      logger.error('Error confirming payment:', error);
+      res.status(500).json({ error: 'Failed to confirm payment' });
+    }
+  });
+
+  // Join group order
+  app.post('/api/orders/join-group', authMiddleware, async (req, res) => {
+    try {
+      const { groupOrderToken, items } = req.body;
+
+      if (!groupOrderToken || !items || !Array.isArray(items)) {
+        return res.status(400).json({ error: 'Group order token and items are required' });
+      }
+
+      // Find the main group order
+      const mainOrder = await storage.getOrderByGroupToken(groupOrderToken);
+      if (!mainOrder) {
+        return res.status(404).json({ error: 'Group order not found' });
+      }
+
+      // Check if group order is still accepting members
+      const currentMembers = await storage.getGroupOrderMembers(mainOrder.id);
+      if (currentMembers.length >= mainOrder.maxGroupSize) {
+        return res.status(400).json({ error: 'Group order is full' });
+      }
+
+      // Calculate subtotal for this user's items
+      let subtotal = 0;
+      for (const item of items) {
+        const menuItem = await storage.getMenuItem(item.id);
+        if (!menuItem) {
+          return res.status(400).json({ error: `Menu item ${item.id} not found` });
+        }
+        subtotal += parseFloat(menuItem.price.replace('$', '')) * item.quantity;
+      }
+
+      const taxAmount = subtotal * 0.07;
+      const userTotal = subtotal + taxAmount;
+
+      // Create individual order for this user
+      const orderNumber = `GRP-${mainOrder.orderNumber}-${currentMembers.length + 1}`;
+      
+      const orderData = {
+        userId: req.user.id,
+        businessId: mainOrder.businessId,
+        orderNumber,
+        serviceType: mainOrder.serviceType,
+        subtotal: subtotal.toFixed(2),
+        taxAmount: taxAmount.toFixed(2),
+        deliveryFee: '0.00', // No delivery fee for group members
+        totalAmount: userTotal.toFixed(2),
+        isGroupOrder: true,
+        groupOrderToken,
+        status: 'PENDING',
+        paymentStatus: 'PENDING'
+      };
+
+      const order = await storage.createOrder(orderData);
+      
+      // Create order items
+      for (const item of items) {
+        await storage.createOrderItem({
+          orderId: order.id,
+          menuItemId: item.id,
+          quantity: item.quantity,
+          price: item.price,
+          specialInstructions: item.specialInstructions
+        });
+      }
+
+      res.json({ order });
+    } catch (error) {
+      logger.error('Error joining group order:', error);
+      res.status(500).json({ error: 'Failed to join group order' });
+    }
+  });
+
+  // Get group order details
+  app.get('/api/orders/group/:token', async (req, res) => {
+    try {
+      const { token } = req.params;
+      
+      const mainOrder = await storage.getOrderByGroupToken(token);
+      if (!mainOrder) {
+        return res.status(404).json({ error: 'Group order not found' });
+      }
+
+      const members = await storage.getGroupOrderMembers(mainOrder.id);
+      const business = await storage.getBusiness(mainOrder.businessId);
+
+      res.json({
+        mainOrder,
+        members,
+        business,
+        spotsRemaining: mainOrder.maxGroupSize - members.length
+      });
+    } catch (error) {
+      logger.error('Error fetching group order:', error);
+      res.status(500).json({ error: 'Failed to fetch group order details' });
+    }
+  });
+
+  // Get user's orders
+  app.get('/api/orders', authMiddleware, async (req, res) => {
+    try {
+      const orders = await storage.getUserOrders(req.user.id);
+      res.json(orders);
+    } catch (error) {
+      logger.error('Error fetching user orders:', error);
+      res.status(500).json({ error: 'Failed to fetch orders' });
+    }
+  });
+
   // Superadmin Analytics API Routes
   app.get('/api/superadmin/analytics/platform', authMiddleware, rbacMiddleware(['SUPERADMIN']), async (req, res) => {
     try {
