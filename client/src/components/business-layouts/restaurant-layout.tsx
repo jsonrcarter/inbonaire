@@ -95,11 +95,6 @@ export function RestaurantLayout({
           alt={business.name}
           className="w-full h-full object-cover"
         />
-        <div className="absolute inset-0 bg-black/40 flex items-end">
-          <div className="p-6 text-white">
-            <h1 className="text-3xl font-bold">{business.name}</h1>
-          </div>
-        </div>
         
         {/* Profile Photo Thumbnail - Centered */}
         <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2">
@@ -111,6 +106,11 @@ export function RestaurantLayout({
             />
           </div>
         </div>
+      </div>
+
+      {/* Restaurant Name - Below Banner */}
+      <div className="text-center py-4">
+        <h1 className="text-3xl font-bold">{business.name}</h1>
       </div>
 
       {/* Action Buttons */}
