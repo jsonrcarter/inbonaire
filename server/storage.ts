@@ -372,6 +372,16 @@ export interface IStorage {
   createBusinessService(service: InsertBusinessService): Promise<BusinessService>;
   getBusinessServices(businessId: number): Promise<BusinessService[]>;
   getBusinessService(id: number): Promise<BusinessService | undefined>;
+
+  // Order processing methods
+  createOrder(order: any): Promise<any>;
+  getOrder(id: number): Promise<any>;
+  updateOrder(id: number, data: any): Promise<any>;
+  getUserOrders(userId: number): Promise<any[]>;
+  getOrderByGroupToken(token: string): Promise<any>;
+  getGroupOrderMembers(mainOrderId: number): Promise<any[]>;
+  createOrderItem(orderItem: any): Promise<any>;
+  createPayment(payment: any): Promise<any>;
 }
 
 export class MemStorage implements IStorage {
@@ -423,6 +433,9 @@ export class MemStorage implements IStorage {
   private bookings: Map<number, Booking>;
   private businessServices: Map<number, BusinessService>;
   
+  // Order system maps
+  private orderItems: Map<number, any>;
+  
   sessionStore: any; // MemoryStore instance
 
   private userCurrentId: number;
@@ -473,6 +486,9 @@ export class MemStorage implements IStorage {
   // Booking system IDs
   private bookingCurrentId: number;
   private businessServiceCurrentId: number;
+  
+  // Order system IDs
+  private orderItemCurrentId: number;
 
   constructor() {
     this.sessionStore = new MemoryStore({
@@ -532,6 +548,9 @@ export class MemStorage implements IStorage {
     // Booking system maps
     this.bookings = new Map();
     this.businessServices = new Map();
+    
+    // Order system maps
+    this.orderItems = new Map();
 
     this.userCurrentId = 1;
     this.businessCurrentId = 1;
@@ -586,6 +605,9 @@ export class MemStorage implements IStorage {
     // Booking system IDs
     this.bookingCurrentId = 1;
     this.businessServiceCurrentId = 1;
+    
+    // Order system IDs
+    this.orderItemCurrentId = 1;
 
     // Sample initialization with default data will happen in routes.ts
   }
@@ -4156,6 +4178,82 @@ export class DatabaseStorage implements IStorage {
     const updatedBooking = { ...booking, status, updatedAt: new Date() };
     this.bookings.set(id, updatedBooking);
     return updatedBooking;
+  }
+
+  // Order processing methods
+  async createOrder(orderData: any): Promise<any> {
+    const id = this.orderCurrentId++;
+    const now = new Date();
+    
+    const newOrder = {
+      id,
+      ...orderData,
+      createdAt: now,
+      updatedAt: now
+    };
+    
+    this.orders.set(id, newOrder);
+    return newOrder;
+  }
+
+  async getOrder(id: number): Promise<any> {
+    return this.orders.get(id);
+  }
+
+  async updateOrder(id: number, data: any): Promise<any> {
+    const order = this.orders.get(id);
+    if (!order) throw new Error("Order not found");
+    
+    const updatedOrder = { ...order, ...data, updatedAt: new Date() };
+    this.orders.set(id, updatedOrder);
+    return updatedOrder;
+  }
+
+  async getUserOrders(userId: number): Promise<any[]> {
+    return Array.from(this.orders.values()).filter(order => order.userId === userId);
+  }
+
+  async getOrderByGroupToken(token: string): Promise<any> {
+    return Array.from(this.orders.values()).find(order => order.groupOrderToken === token);
+  }
+
+  async getGroupOrderMembers(mainOrderId: number): Promise<any[]> {
+    const mainOrder = this.orders.get(mainOrderId);
+    if (!mainOrder) return [];
+    
+    return Array.from(this.orders.values()).filter(order => 
+      order.groupOrderToken === mainOrder.groupOrderToken && order.id !== mainOrderId
+    );
+  }
+
+  async createOrderItem(orderItem: any): Promise<any> {
+    const id = this.orderItemCurrentId++;
+    const now = new Date();
+    
+    const newOrderItem = {
+      id,
+      ...orderItem,
+      createdAt: now,
+      updatedAt: now
+    };
+    
+    this.orderItems.set(id, newOrderItem);
+    return newOrderItem;
+  }
+
+  async createPayment(payment: any): Promise<any> {
+    const id = this.paymentCurrentId++;
+    const now = new Date();
+    
+    const newPayment = {
+      id,
+      ...payment,
+      createdAt: now,
+      updatedAt: now
+    };
+    
+    this.payments.set(id, newPayment);
+    return newPayment;
   }
 
   // Add remaining stub methods for all interface requirements
