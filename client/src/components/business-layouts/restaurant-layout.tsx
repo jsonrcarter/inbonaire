@@ -3,6 +3,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { DietaryFilters } from "@/components/dietary-filters";
 import { 
   ChefHat, 
   Clock, 
@@ -51,6 +52,9 @@ export function RestaurantLayout({
   onOrderItem 
 }: RestaurantLayoutProps) {
   const [cart, setCart] = useState<{[key: number]: number}>({});
+  const [veganFilterActive, setVeganFilterActive] = useState(false);
+  const [glutenFreeFilterActive, setGlutenFreeFilterActive] = useState(false);
+  const [healthyChoiceFilterActive, setHealthyChoiceFilterActive] = useState(false);
 
   const updateCart = (itemId: number, change: number) => {
     setCart(prev => {
@@ -65,7 +69,26 @@ export function RestaurantLayout({
 
   const getTotalItems = () => Object.values(cart).reduce((sum, qty) => sum + qty, 0);
 
-  const categories = Array.from(new Set(menuItems.map(item => item.category)));
+  // Filter menu items based on dietary preferences
+  const filteredMenuItems = menuItems.filter(item => {
+    if (veganFilterActive && !item.dietary?.includes('vegan')) {
+      return false;
+    }
+    if (glutenFreeFilterActive && !item.dietary?.includes('gluten-free')) {
+      return false;
+    }
+    if (healthyChoiceFilterActive && !item.dietary?.includes('healthy')) {
+      return false;
+    }
+    return true;
+  });
+
+  const categories = Array.from(new Set(filteredMenuItems.map(item => item.category)));
+
+  // Check if any menu items match the dietary filters
+  const hasVeganItems = menuItems.some(item => item.dietary?.includes('vegan'));
+  const hasGlutenFreeItems = menuItems.some(item => item.dietary?.includes('gluten-free'));
+  const hasHealthyItems = menuItems.some(item => item.dietary?.includes('healthy'));
 
   return (
     <div className="max-w-6xl mx-auto space-y-6 relative">
@@ -374,6 +397,19 @@ export function RestaurantLayout({
             </CardDescription>
           </CardHeader>
           <CardContent>
+            {/* Dietary Filters - Only show if items exist for each filter */}
+            {(hasVeganItems || hasGlutenFreeItems || hasHealthyItems) && (
+              <div className="mb-6">
+                <DietaryFilters
+                  veganActive={veganFilterActive}
+                  glutenFreeActive={glutenFreeFilterActive}
+                  healthyChoiceActive={healthyChoiceFilterActive}
+                  onToggleVegan={() => setVeganFilterActive(!veganFilterActive)}
+                  onToggleGlutenFree={() => setGlutenFreeFilterActive(!glutenFreeFilterActive)}
+                  onToggleHealthyChoice={() => setHealthyChoiceFilterActive(!healthyChoiceFilterActive)}
+                />
+              </div>
+            )}
             <Tabs defaultValue={categories[0] || "all"} className="w-full">
               <TabsList className="grid w-full grid-cols-3">
                 {categories.map(category => (
@@ -390,7 +426,7 @@ export function RestaurantLayout({
               {categories.map(category => (
                 <TabsContent key={category} value={category} className="mt-6">
                   <div className="grid gap-4">
-                    {menuItems
+                    {filteredMenuItems
                       .filter(item => item.category === category)
                       .map(item => (
                         <div key={item.id} className="restaurant-item border rounded-lg p-4 hover:shadow-md transition-shadow">
