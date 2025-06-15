@@ -128,18 +128,20 @@ export function AppHeader({
           </Button>
           
           {/* Search bar in the middle */}
-          <div className="flex-1 relative">
-            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4" />
-            <Input
-              type="text"
-              placeholder="Search restaurants, deals..."
-              value={searchQuery}
-              onChange={handleSearchChange}
-              className={cn(
-                "pl-10 h-10 bg-background text-foreground",
-                "border-border placeholder:text-muted-foreground"
-              )}
-            />
+          <div className="flex-1 flex justify-center">
+            <div className="relative w-[360px]">
+              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4" />
+              <Input
+                type="text"
+                placeholder="Search restaurants, deals..."
+                value={searchQuery}
+                onChange={handleSearchChange}
+                className={cn(
+                  "pl-10 h-10 w-full bg-background text-foreground",
+                  "border-border placeholder:text-muted-foreground"
+                )}
+              />
+            </div>
           </div>
         </div>
       </div>
