@@ -1,0 +1,126 @@
+# inBonaire - Local Marketplace & Restaurant Platform
+
+## Overview
+
+inBonaire is a comprehensive local marketplace platform built for Bonaire, focusing on restaurants, businesses, and community engagement. The application provides both customer and business-facing features with real-time synchronization, payment processing, and inventory management capabilities.
+
+## System Architecture
+
+### Frontend Architecture
+- **Framework**: React 18 with TypeScript
+- **Styling**: Tailwind CSS with shadcn/ui components
+- **State Management**: TanStack Query (React Query) for server state
+- **Routing**: Wouter for client-side routing
+- **Build Tool**: Vite with hot module replacement
+- **Theme System**: Custom theme provider with light/dark mode support
+
+### Backend Architecture
+- **Runtime**: Node.js with Express.js
+- **Language**: TypeScript with ES modules
+- **Database**: PostgreSQL via Neon serverless
+- **ORM**: Drizzle ORM for type-safe database operations
+- **Authentication**: Passport.js with local and social strategies
+- **Real-time**: WebSocket server for live updates
+- **File Handling**: Express-fileupload with local/cloud storage support
+
+### Database Architecture
+- **Primary Database**: PostgreSQL (configured for Neon serverless)
+- **ORM**: Drizzle with schema-first approach
+- **Migrations**: Drizzle-kit for database migrations
+- **Connection**: Pooled connections via @neondatabase/serverless
+
+## Key Components
+
+### Authentication System
+- **Local Authentication**: Username/password with bcrypt hashing
+- **Social Login**: Firebase Auth integration for Google/Facebook
+- **Session Management**: Express-session with database store
+- **Role-Based Access Control (RBAC)**: Multi-tier permission system
+
+### Business Management
+- **Multi-Type Support**: Restaurants, retail shops, and service providers
+- **Subscription System**: Stripe integration for business promotions
+- **Inventory Management**: Real-time stock tracking with barcode scanning
+- **Analytics Dashboard**: Comprehensive business metrics and reporting
+
+### Payment Integration
+- **Stripe Integration**: Secure payment processing for orders and subscriptions
+- **Multiple Payment Methods**: Support for various payment types
+- **Transaction Tracking**: Complete audit trail for all financial operations
+
+### Real-time Features
+- **WebSocket Communication**: Live order updates and inventory sync
+- **Push Notifications**: Web Push API for customer engagement
+- **Live Chat**: Real-time messaging between customers and businesses
+
+### Content Management
+- **Multi-language Support**: OpenAI-powered translation service
+- **Media Management**: Image upload and optimization
+- **Menu Management**: Dynamic menu creation with categories and dietary tags
+
+## Data Flow
+
+### Customer Journey
+1. User authentication via local or social login
+2. Browse businesses by category with filtering options
+3. View detailed business profiles with real-time availability
+4. Place orders with integrated payment processing
+5. Real-time order tracking and notifications
+6. Post-purchase reviews and community engagement
+
+### Business Operations
+1. Business owner registration and verification
+2. Profile setup with media uploads and menu management
+3. Real-time order management and customer communication
+4. Inventory tracking with automated low-stock alerts
+5. Analytics and performance monitoring
+6. Subscription management for promotional features
+
+### Data Synchronization
+- Real-time inventory updates across all clients
+- Order status synchronization between customer and business apps
+- Live business status updates (open/closed, special offers)
+- Cross-platform notification delivery
+
+## External Dependencies
+
+### Third-Party Services
+- **Stripe**: Payment processing and subscription management
+- **Firebase**: Authentication and push notifications
+- **OpenAI**: Translation services for multi-language support
+- **Google Maps**: Location services and business discovery
+- **Neon**: Serverless PostgreSQL hosting
+
+### Key Libraries
+- **Authentication**: Passport.js, Firebase Auth
+- **UI Components**: Radix UI primitives via shadcn/ui
+- **Forms**: React Hook Form with Zod validation
+- **Charts**: Recharts for analytics visualization
+- **Maps**: @react-google-maps/api
+- **Real-time**: WebSocket with ws library
+
+## Deployment Strategy
+
+### Development Environment
+- **Local Development**: Vite dev server with proxy configuration
+- **Hot Reload**: Full-stack hot module replacement
+- **Database**: Development database via Neon
+- **Environment Variables**: Comprehensive .env configuration
+
+### Production Deployment
+- **Platform**: Replit Autoscale deployment
+- **Build Process**: Vite build for frontend, esbuild for backend
+- **Port Configuration**: Port 5000 with external port 80
+- **Asset Serving**: Static file serving with caching headers
+
+### Database Management
+- **Schema Management**: Drizzle migrations for version control
+- **Backup Strategy**: Automated backups via Neon
+- **Performance**: Connection pooling and query optimization
+
+## Changelog
+- June 15, 2025. Initial setup
+
+## User Preferences
+
+Preferred communication style: Simple, everyday language.
