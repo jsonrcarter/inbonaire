@@ -1,4 +1,3 @@
-
 import { Star, MapPin, Clock, Heart, ExternalLink, ChefHat } from "lucide-react";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -69,7 +68,7 @@ export function BusinessCard({ business, compact = false, onViewMenu, showOrderB
                 className="w-15 h-15 rounded-lg object-cover"
               />
             </div>
-            
+
             <div className="flex-1 min-w-0">
               <div className="flex items-start justify-between">
                 <div className="flex-1">
@@ -79,7 +78,7 @@ export function BusinessCard({ business, compact = false, onViewMenu, showOrderB
                   )}>
                     {business.name}
                   </h3>
-                  
+
                   {business.rating && (
                     <div className="flex items-center space-x-1 mt-1">
                       <Star className="h-3 w-3 fill-yellow-400 text-yellow-400" />
@@ -89,7 +88,7 @@ export function BusinessCard({ business, compact = false, onViewMenu, showOrderB
                     </div>
                   )}
                 </div>
-                
+
                 <Button 
                   variant="ghost" 
                   size="sm"
@@ -99,7 +98,7 @@ export function BusinessCard({ business, compact = false, onViewMenu, showOrderB
                   <ExternalLink className="h-4 w-4" />
                 </Button>
               </div>
-              
+
               {business.categories && (
                 <div className="flex flex-wrap gap-1 mt-2">
                   {business.categories.slice(0, 2).map((category) => (
@@ -121,13 +120,9 @@ export function BusinessCard({ business, compact = false, onViewMenu, showOrderB
   }
 
   return (
-    <Card 
-      className={cn(
-        "cursor-pointer transition-all duration-200 hover:shadow-lg",
-        "bg-card text-card-foreground border-border",
-        "hover:scale-[1.02] overflow-hidden"
-      )}
+    <Card className="group cursor-pointer transition-all duration-200 hover:shadow-lg border border-border bg-card text-card-foreground hover:bg-accent/50"
       onClick={handleCardClick}
+      data-tour="restaurant-card"
     >
       <div className="relative">
         <img
@@ -135,7 +130,7 @@ export function BusinessCard({ business, compact = false, onViewMenu, showOrderB
           alt={business.name}
           className="w-full h-48 object-cover"
         />
-        
+
         <div className="absolute top-2 right-2">
           <Button 
             variant="ghost" 
@@ -176,7 +171,7 @@ export function BusinessCard({ business, compact = false, onViewMenu, showOrderB
             )}>
               {business.name}
             </h3>
-            
+
             <p className={cn(
               "text-sm text-muted-foreground line-clamp-2 mt-1"
             )}>
@@ -189,14 +184,14 @@ export function BusinessCard({ business, compact = false, onViewMenu, showOrderB
           <div className="flex items-center space-x-2 mt-2">
             <div className="flex items-center space-x-1">
               <Star className="h-4 w-4 fill-yellow-400 text-yellow-400" />
-              <span className="font-medium text-card-foreground">
+              <span className="font-medium text-foreground">
                 {business.rating}
               </span>
               <span className="text-sm text-muted-foreground">
                 ({business.reviewCount || 0} reviews)
               </span>
             </div>
-            
+
             {business.priceRange && (
               <Badge variant="outline" className="text-xs border-border text-muted-foreground">
                 {business.priceRange}
@@ -228,7 +223,7 @@ export function BusinessCard({ business, compact = false, onViewMenu, showOrderB
               <span className="line-clamp-1">{business.address}</span>
             </div>
           )}
-          
+
           {business.estimatedWait && (
             <div className="flex items-center space-x-2">
               <Clock className="h-4 w-4" />

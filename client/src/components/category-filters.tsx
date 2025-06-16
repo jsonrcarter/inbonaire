@@ -25,11 +25,11 @@ export function CategoryFilters({
           variant="outline"
           size="sm"
           className={cn(
-            "text-xs rounded-full px-3 py-1.5",
-            selectedCategory === category.id
-              ? "bg-primary text-white hover:bg-primary/90 hover:text-white border-primary"
-              : "bg-gray-100 text-gray-700 hover:bg-gray-200 border-gray-200"
-          )}
+          "px-4 py-2 rounded-full text-sm font-medium transition-colors whitespace-nowrap border",
+          selectedCategory === category.id
+            ? "bg-primary text-primary-foreground border-primary"
+            : "bg-background text-foreground border-border hover:bg-accent hover:text-accent-foreground"
+        )}
           onClick={() => onSelectCategory(category.id)}
         >
           {category.label}

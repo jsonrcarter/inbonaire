@@ -230,7 +230,7 @@ export default function FoodPage() {
 
   return (
     <SwipeContainer>
-      <div className="pb-20">
+      <div className="pb-20 bg-background text-foreground">
         <AppHeader onSearch={setSearchQuery} />
 
         <main className="container mx-auto px-4 pb-24">
@@ -268,7 +268,7 @@ export default function FoodPage() {
                         <span className="text-xs text-white/80">
                           {promo.businessName}
                         </span>
-                        <Button size="sm" variant="secondary">
+                        <Button size="sm" variant="secondary" className="bg-white text-black hover:bg-gray-100">
                           Learn More
                         </Button>
                       </div>
