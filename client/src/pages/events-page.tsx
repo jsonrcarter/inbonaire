@@ -750,7 +750,7 @@ export default function EventsPage() {
               {eventPromotions.map((promo) => (
                 <div
                   key={promo.id}
-                  className="relative flex-[0_0_100%] min-w-0 h-[180px] sm:h-[220px]"
+                  className="relative flex-[0_0_100%] min-w-0 h-[160px] sm:h-[180px] md:h-[200px] lg:h-[220px]"
                 >
                   <div 
                     className="absolute inset-0 bg-cover bg-center"
@@ -760,10 +760,10 @@ export default function EventsPage() {
                   />
 
                   <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent flex flex-col justify-end p-4">
-                    <h3 className="text-xl sm:text-2xl font-bold text-white mb-1">
+                    <h3 className="text-lg sm:text-xl md:text-2xl font-bold text-white mb-1">
                       {promo.title}
                     </h3>
-                    <p className="text-sm sm:text-base text-white/90 mb-2">
+                    <p className="text-xs sm:text-sm md:text-base text-white/90 mb-2">
                       {promo.description}
                     </p>
                     <div className="flex items-center justify-between">
