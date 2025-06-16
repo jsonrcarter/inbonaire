@@ -176,8 +176,8 @@ export function AdBanner() {
 
               <div className="absolute inset-0 bg-gradient-to-t from-black/20 via-transparent to-transparent flex flex-col justify-end p-4">
                 <div className="flex items-center justify-end">
-                  <Button size="sm" variant="secondary" asChild>
-                    <a href={ad.link}>Learn More</a>
+                  <Button size="sm" variant="secondary" className="bg-orange-500/50 hover:bg-orange-600/50 text-white border-none" asChild>
+                    <a href={ad.link}>View all</a>
                   </Button>
                 </div>
               </div>
