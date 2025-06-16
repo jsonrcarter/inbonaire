@@ -119,10 +119,12 @@ export function AdBanner() {
 
   // Determine which ads to show based on current page
   const getAdsForCurrentPage = () => {
-    if (location === '/events') return adsByCategory.events;
-    if (location === '/services') return adsByCategory.services;
-    if (location === '/shopping') return adsByCategory.shopping;
-    return adsByCategory.food; // Default to food ads
+    if (location.includes('/events')) return adsByCategory.events;
+    if (location.includes('/services')) return adsByCategory.services;
+    if (location.includes('/shopping')) return adsByCategory.shopping;
+    if (location.includes('/food')) return adsByCategory.food;
+    // Default rotation for other pages
+    return adsByCategory.food;
   };
 
   const currentAds = getAdsForCurrentPage();

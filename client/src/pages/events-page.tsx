@@ -737,62 +737,10 @@ export default function EventsPage() {
 
       <div className="container mx-auto px-4 pb-24">
 
-        {/* Event Sponsored Slideshow - One post per slide like shopping tab */}
-        <div className="relative rounded-lg overflow-hidden mb-6 mt-4">
-          {/* Premium tag only shows for paid advertisements */}
-          <div className="absolute top-2 right-2 z-10">
-            <div className="text-xs font-medium px-2 py-1 bg-gradient-to-r from-amber-500 to-amber-400 text-white rounded-sm flex items-center">
-              <svg className="h-3 w-3 mr-1" fill="currentColor" viewBox="0 0 20 20">
-                <path fillRule="evenodd" d="M5 2a1 1 0 011 1v1h1a1 1 0 010 2H6v1a1 1 0 01-2 0V6H3a1 1 0 010-2h1V3a1 1 0 011-1zm0 10a1 1 0 011 1v1h1a1 1 0 110 2H6v1a1 1 0 11-2 0v-1H3a1 1 0 110-2h1v-1a1 1 0 011-1zM12 2a1 1 0 01.967.744L14.146 7.2 17.5 9.134a1 1 0 010 1.732L14.146 12.8l-1.179 4.456a1 1 0 01-1.856.048L10 14l-1.111 3.304a1 1 0 01-1.856-.048L5.854 12.8 2.5 10.866a1 1 0 010-1.732L5.854 7.2l1.179-4.456A1 1 0 018 2h4z" clipRule="evenodd" />
-              </svg>
-              Premium
-            </div>
-          </div>
-
-          <div className="overflow-hidden" ref={emblaRef}>
-            <div className="flex">
-              {eventPromotions.map((promo) => (
-                <div
-                  key={promo.id}
-                  className="relative flex-[0_0_100%] min-w-0 h-[160px] sm:h-[180px] md:h-[200px] lg:h-[220px]"
-                >
-                  <div 
-                    className="absolute inset-0 bg-cover bg-center"
-                    style={{
-                      backgroundImage: `url(${promo.imageUrl})`
-                    }}
-                  />
-
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/20 via-transparent to-transparent flex flex-col justify-end p-4">
-                    <div className="flex items-center justify-end">
-                      <Button size="sm" variant="secondary">
-                        Learn More
-                      </Button>
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <Button 
-            size="icon" 
-            variant="ghost" 
-            className="absolute left-2 top-1/2 -translate-y-1/2 bg-black/30 hover:bg-black/50 text-white h-8 w-8 p-1.5"
-            onClick={scrollPrev}
-          >
-            <ArrowLeft />
-          </Button>
-
-          <Button 
-            size="icon" 
-            variant="ghost" 
-            className="absolute right-2 top-1/2 -translate-y-1/2 bg-black/30 hover:bg-black/50 text-white h-8 w-8 p-1.5"
-            onClick={scrollNext}
-          >
-            <ArrowRight />
-          </Button>
-        </div>
+        {/* Advertisement Banner */}
+        <section className="mt-4">
+          <AdBanner />
+        </section>
 
         <div>
           <Tabs defaultValue="events">

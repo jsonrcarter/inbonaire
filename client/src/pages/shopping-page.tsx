@@ -177,7 +177,7 @@ export default function ShoppingPage() {
       <AppHeader />
       
       <div className="container mx-auto px-4 pb-20">
-        {/* Ad Banner */}
+        {/* Advertisement Banner */}
         <section className="mt-4">
           <AdBanner />
         </section>
