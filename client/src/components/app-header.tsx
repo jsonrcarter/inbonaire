@@ -82,9 +82,8 @@ export function AppHeader({
           </span>
         </div>
 
-        {/* Right Section - Country flag + Light toggle + Profile thumbnail */}
+        {/* Right Section - Light toggle + Profile thumbnail */}
         <div className="flex items-center space-x-2">
-          <LanguageSelector variant="minimal" />
           <ThemeToggle />
           {user ? (
             <Button
