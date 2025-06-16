@@ -82,7 +82,7 @@ export default function FoodPage() {
     if (emblaApi) {
       const intervalId = setInterval(() => {
         emblaApi.scrollNext();
-      }, 5000);
+      }, 10000);
 
       return () => clearInterval(intervalId);
     }
