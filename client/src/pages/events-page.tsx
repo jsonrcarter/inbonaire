@@ -739,9 +739,13 @@ export default function EventsPage() {
 
         {/* Event Sponsored Slideshow - One post per slide like shopping tab */}
         <div className="relative rounded-lg overflow-hidden mb-6 mt-4">
+          {/* Premium tag only shows for paid advertisements */}
           <div className="absolute top-2 right-2 z-10">
-            <div className="text-xs font-medium px-2 py-1 bg-black/50 text-white rounded-sm">
-              Sponsored
+            <div className="text-xs font-medium px-2 py-1 bg-gradient-to-r from-amber-500 to-amber-400 text-white rounded-sm flex items-center">
+              <svg className="h-3 w-3 mr-1" fill="currentColor" viewBox="0 0 20 20">
+                <path fillRule="evenodd" d="M5 2a1 1 0 011 1v1h1a1 1 0 010 2H6v1a1 1 0 01-2 0V6H3a1 1 0 010-2h1V3a1 1 0 011-1zm0 10a1 1 0 011 1v1h1a1 1 0 110 2H6v1a1 1 0 11-2 0v-1H3a1 1 0 110-2h1v-1a1 1 0 011-1zM12 2a1 1 0 01.967.744L14.146 7.2 17.5 9.134a1 1 0 010 1.732L14.146 12.8l-1.179 4.456a1 1 0 01-1.856.048L10 14l-1.111 3.304a1 1 0 01-1.856-.048L5.854 12.8 2.5 10.866a1 1 0 010-1.732L5.854 7.2l1.179-4.456A1 1 0 018 2h4z" clipRule="evenodd" />
+              </svg>
+              Premium
             </div>
           </div>
 
@@ -759,17 +763,8 @@ export default function EventsPage() {
                     }}
                   />
 
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent flex flex-col justify-end p-4">
-                    <h3 className="text-lg sm:text-xl md:text-2xl font-bold text-white mb-1">
-                      {promo.title}
-                    </h3>
-                    <p className="text-xs sm:text-sm md:text-base text-white/90 mb-2">
-                      {promo.description}
-                    </p>
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs text-white/80">
-                        {promo.businessName}
-                      </span>
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/20 via-transparent to-transparent flex flex-col justify-end p-4">
+                    <div className="flex items-center justify-end">
                       <Button size="sm" variant="secondary">
                         Learn More
                       </Button>

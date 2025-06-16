@@ -256,21 +256,9 @@ export default function FoodPage() {
                         backgroundImage: `url(${promo.imageUrl})`
                       }}
                     />
-
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent flex flex-col justify-end p-4">
-                      <h3 className="text-xl sm:text-2xl font-bold text-white mb-1">
-                        {promo.title}
-                      </h3>
-                      <p className="text-sm sm:text-base text-white/90 mb-2">
-                        {promo.description}
-                      </p>
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs text-white/80">
-                          {promo.businessName}
-                        </span>
-                        <Button size="sm" variant="secondary" className="bg-white text-black hover:bg-gray-100">
-                          Learn More
-                        </Button>
+                    <div className="absolute inset-0 bg-black bg-opacity-20 flex flex-col justify-end p-4">
+                      <div className="flex justify-end items-center">
+                        <Button size="sm" variant="secondary">Learn More</Button>
                       </div>
                     </div>
                   </div>
