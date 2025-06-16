@@ -115,20 +115,10 @@ export function AppHeader({
         </div>
       </div>
 
-      {/* Row 2 - Drop menu + Search bar */}
+      {/* Row 2 - Search bar with menu button */}
       <div className="container mx-auto px-4 pb-3">
-        <div className="flex items-center space-x-3">
-          {/* Drop menu button */}
-          <Button 
-            variant="ghost" 
-            size="sm"
-            className="text-foreground hover:bg-accent"
-          >
-            <Menu className="h-4 w-4" />
-          </Button>
-          
-          {/* Search bar in the middle */}
-          <div className="flex-1 flex justify-center">
+        <div className="flex items-center justify-center">
+          <div className="flex items-center space-x-2">
             <div className="relative w-[360px]">
               <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4" />
               <Input
@@ -142,6 +132,14 @@ export function AppHeader({
                 )}
               />
             </div>
+            {/* Menu button next to search bar */}
+            <Button 
+              variant="ghost" 
+              size="sm"
+              className="text-foreground hover:bg-accent h-10 w-10 p-0"
+            >
+              <Menu className="h-4 w-4" />
+            </Button>
           </div>
         </div>
       </div>
