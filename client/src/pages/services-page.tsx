@@ -157,7 +157,7 @@ export default function ServicesPage() {
       
       <div className="container mx-auto px-4 pb-20">
         {/* Advertisement Banner */}
-        <section className="mt-4">
+        <section className="mt-4 mb-6">
           <AdBanner />
         </section>
         
