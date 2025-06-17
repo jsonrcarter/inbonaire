@@ -81,7 +81,6 @@ const Router: React.FC = () => {
       <Route path="/sync-demo" component={() => <LazyRoute Component={SyncDemoPage} />} />
       <Route path="/challenges" component={() => <LazyRoute Component={ChallengeBoardPage} />} />
       <Route path="/chat" component={() => <LazyRoute Component={ChatPage} />} />
-      <Route path="/dashboard" component={() => <LazyRoute Component={DashboardPage} />} />
 
       {/* Payment and Checkout routes */}
       <Route path="/payment-demo" component={() => <LazyRoute Component={PaymentDemoPage} />} />
