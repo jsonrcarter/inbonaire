@@ -46,6 +46,7 @@ import ChallengeBoardPage from "@/pages/challenge-board-page";
 import SyncDemoPage from "@/pages/sync-demo-page";
 import PaymentDemoPage from "@/pages/payment-demo-page";
 import ChatPage from "@/pages/chat-page";
+import DashboardPage from "@/pages/dashboard-page";
 import { TourProvider } from "@/hooks/use-user-tour";
 
 // Fast loader component
@@ -86,6 +87,7 @@ const Router: React.FC = () => {
       <Route path="/sync-demo" component={() => <LazyRoute Component={SyncDemoPage} />} />
       <Route path="/challenges" component={() => <LazyRoute Component={ChallengeBoardPage} />} />
       <Route path="/chat" component={() => <LazyRoute Component={ChatPage} />} />
+      <ProtectedRoute path="/dashboard" component={() => <LazyRoute Component={DashboardPage} />} />
 
       {/* Payment and Checkout routes */}
       <Route path="/payment-demo" component={() => <LazyRoute Component={PaymentDemoPage} />} />

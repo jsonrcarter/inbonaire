@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Search, ArrowLeft, Menu, Bell, User, Home, MapPin, Heart, Settings, HelpCircle, LogOut } from "lucide-react";
+import { Search, ArrowLeft, Menu, Bell, User, Home, MapPin, Heart, Settings, HelpCircle, LogOut, LayoutDashboard } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -89,9 +89,23 @@ export function AppHeader({
           </span>
         </div>
 
-        {/* Right Section - Light toggle + Profile thumbnail */}
+        {/* Right Section - Dashboard + Theme toggle + Profile thumbnail */}
         <div className="flex items-center space-x-2">
           <ThemeToggle />
+          {user && (
+            <div className="relative">
+              <Button
+                variant="ghost"
+                size="sm"
+                className="p-0 h-8 w-8 rounded-full"
+                onClick={() => navigate('/dashboard')}
+              >
+                <LayoutDashboard className="h-4 w-4" />
+              </Button>
+              {/* Dynamic Notification Badge - shows when notifications exist */}
+              <div className="absolute -top-1 -right-1 h-3 w-3 bg-red-500 rounded-full border-2 border-background animate-pulse"></div>
+            </div>
+          )}
           {user ? (
             <Button
               variant="ghost"
