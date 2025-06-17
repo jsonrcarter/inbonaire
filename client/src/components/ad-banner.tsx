@@ -155,11 +155,11 @@ export function AdBanner() {
 
   return (
     <div className="relative rounded-lg overflow-hidden mb-6 bg-gray-100 border">
-      {/* Premium tag only shows for paid advertisements */}
+      {/* Premium tag with crown icon */}
       <div className="absolute top-2 right-2 z-10">
         <div className="text-xs font-medium px-2 py-1 bg-gradient-to-r from-amber-500 to-amber-400 text-white rounded-sm flex items-center">
           <svg className="h-3 w-3 mr-1" fill="currentColor" viewBox="0 0 20 20">
-            <path fillRule="evenodd" d="M5 2a1 1 0 011 1v1h1a1 1 0 010 2H6v1a1 1 0 01-2 0V6H3a1 1 0 010-2h1V3a1 1 0 011-1zm0 10a1 1 0 011 1v1h1a1 1 0 110 2H6v1a1 1 0 11-2 0v-1H3a1 1 0 110-2h1v-1a1 1 0 011-1zM12 2a1 1 0 01.967.744L14.146 7.2 17.5 9.134a1 1 0 010 1.732L14.146 12.8l-1.179 4.456a1 1 0 01-1.856.048L10 14l-1.111 3.304a1 1 0 01-1.856-.048L5.854 12.8 2.5 10.866a1 1 0 010-1.732L5.854 7.2l1.179-4.456A1 1 0 018 2h4z" clipRule="evenodd" />
+            <path d="M5 2L7 6L10 2L13 6L15 2L17 6L18 8L18 14L16 16L4 16L2 14L2 8L3 6L5 2Z M4 8L4 14L16 14L16 8L14 7L12 4L10 5L8 4L6 7L4 8Z"/>
           </svg>
           Premium
         </div>
@@ -179,16 +179,9 @@ export function AdBanner() {
                 }}
               />
 
-              <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/20 to-transparent flex flex-col justify-between p-4">
-                <div className="flex justify-start">
-                  <div className="text-white">
-                    <h3 className="text-lg font-bold mb-1">{ad.title}</h3>
-                    <p className="text-sm opacity-90">{ad.description}</p>
-                    <p className="text-xs opacity-75 mt-1">{ad.businessName}</p>
-                  </div>
-                </div>
+              <div className="absolute inset-0 bg-gradient-to-t from-black/20 via-transparent to-transparent flex flex-col justify-end p-4">
                 <div className="flex items-center justify-end">
-                  <Button size="sm" variant="secondary" className="bg-orange-500/80 hover:bg-orange-600/80 text-white border-none font-medium" asChild>
+                  <Button size="sm" variant="secondary" className="bg-orange-500/50 hover:bg-orange-600/50 text-white border-none font-medium" asChild>
                     <a href={ad.link}>View More</a>
                   </Button>
                 </div>
