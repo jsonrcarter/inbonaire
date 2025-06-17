@@ -81,7 +81,7 @@ export function DealCard({ deal }: DealCardProps) {
             {deal.business.dietary.map((tag, index) => (
               <span 
                 key={index}
-                className="dietary-pill bg-orange-500/80 text-white text-xs px-2 py-1 rounded-full"
+                className="dietary-pill text-muted-foreground text-xs px-1 py-1"
               >
                 {tag}
               </span>
