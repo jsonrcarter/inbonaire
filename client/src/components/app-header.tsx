@@ -1,9 +1,16 @@
 import { useState, useEffect } from "react";
-import { Search, ArrowLeft, Menu, Bell, User } from "lucide-react";
+import { Search, ArrowLeft, Menu, Bell, User, Home, MapPin, Heart, Settings, HelpCircle, LogOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { useLocation } from "wouter";
 import { useAuth } from "@/hooks/use-auth";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -119,13 +126,66 @@ export function AppHeader({
         <div className="flex items-center justify-center">
           <div className="flex items-center space-x-2">
             {/* Menu button on left side of search bar */}
-            <Button 
-              variant="ghost" 
-              size="sm"
-              className="text-foreground hover:bg-accent h-10 w-10 p-0"
-            >
-              <Menu className="h-4 w-4" />
-            </Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button 
+                  variant="ghost" 
+                  size="sm"
+                  className="text-foreground hover:bg-accent h-10 w-10 p-0"
+                >
+                  <Menu className="h-4 w-4" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start" className="w-56">
+                <DropdownMenuItem onClick={() => navigate('/')}>
+                  <Home className="h-4 w-4 mr-2" />
+                  Home
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => navigate('/food')}>
+                  <Search className="h-4 w-4 mr-2" />
+                  Food & Restaurants
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => navigate('/shopping')}>
+                  <Search className="h-4 w-4 mr-2" />
+                  Shopping
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => navigate('/services')}>
+                  <Search className="h-4 w-4 mr-2" />
+                  Services
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => navigate('/events')}>
+                  <Search className="h-4 w-4 mr-2" />
+                  Events
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={() => navigate('/favorites')}>
+                  <Heart className="h-4 w-4 mr-2" />
+                  Favorites
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => navigate('/location-settings')}>
+                  <MapPin className="h-4 w-4 mr-2" />
+                  Location Settings
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={() => navigate('/profile')}>
+                  <Settings className="h-4 w-4 mr-2" />
+                  Settings
+                </DropdownMenuItem>
+                <DropdownMenuItem>
+                  <HelpCircle className="h-4 w-4 mr-2" />
+                  Help & Support
+                </DropdownMenuItem>
+                {user && (
+                  <>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem className="text-red-600">
+                      <LogOut className="h-4 w-4 mr-2" />
+                      Sign Out
+                    </DropdownMenuItem>
+                  </>
+                )}
+              </DropdownMenuContent>
+            </DropdownMenu>
             <div className="relative w-[230px]">
               <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4" />
               <Input
