@@ -12,10 +12,13 @@ interface GoogleMapsProviderProps {
   children: ReactNode;
 }
 
+// Static library array to prevent reloading issues
+const libraries: ("places" | "geometry")[] = ['places', 'geometry'];
+
 export function GoogleMapsProvider({ children }: GoogleMapsProviderProps) {
   const { isLoaded, loadError } = useJsApiLoader({
     googleMapsApiKey: import.meta.env.VITE_GOOGLE_MAPS_API_KEY || '',
-    libraries: ['places', 'geometry']
+    libraries
   });
 
   return (

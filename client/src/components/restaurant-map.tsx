@@ -1,5 +1,5 @@
 import React, { useState, useCallback, useEffect } from 'react';
-import { GoogleMap, Marker, InfoWindow, useJsApiLoader } from '@react-google-maps/api';
+import { GoogleMap, Marker, InfoWindow } from '@react-google-maps/api';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -7,6 +7,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { MapPin, ExternalLink, Navigation, Maximize2, X } from 'lucide-react';
 import { useLocation } from 'wouter';
 import { useTheme } from '@/hooks/use-theme';
+import { useGoogleMaps } from '@/components/google-maps-provider';
 
 interface Restaurant {
   id: number;
@@ -162,11 +163,8 @@ export function RestaurantMap({ restaurants, userLocation, className }: Restaura
   const [mapCenter, setMapCenter] = useState({ lat: 12.1500, lng: -68.2667 }); // Bonaire center
   const [mapZoom, setMapZoom] = useState(12);
 
-  // Google Maps API loader
-  const { isLoaded, loadError } = useJsApiLoader({
-    googleMapsApiKey: import.meta.env.VITE_GOOGLE_MAPS_API_KEY || '',
-    libraries: ['places']
-  });
+  // Use existing Google Maps context
+  const { isLoaded, loadError } = useGoogleMaps();
 
   // Update map center when user location changes
   useEffect(() => {

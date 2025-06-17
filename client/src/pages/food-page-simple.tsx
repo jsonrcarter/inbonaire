@@ -116,8 +116,7 @@ export default function FoodPage() {
   }, [filteredRestaurants]);
 
   return (
-    <GoogleMapsProvider>
-      <SwipeContainer>
+    <div>
         <div className="pb-20">
           <AppHeader onSearch={setSearchQuery} />
         
@@ -254,7 +253,6 @@ export default function FoodPage() {
             />
           </main>
         </div>
-      </SwipeContainer>
-    </GoogleMapsProvider>
+    </div>
   );
 }
