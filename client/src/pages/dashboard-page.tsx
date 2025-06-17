@@ -112,9 +112,8 @@ export default function DashboardPage() {
         </div>
 
         <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-          <TabsList className="grid w-full grid-cols-3">
+          <TabsList className="grid w-full grid-cols-2">
             <TabsTrigger value="overview">Overview</TabsTrigger>
-            <TabsTrigger value="activity">Activity</TabsTrigger>
             <TabsTrigger value="messages">Messages</TabsTrigger>
           </TabsList>
 
@@ -777,151 +776,189 @@ export default function DashboardPage() {
             </div>
           </TabsContent>
 
-          <TabsContent value="activity" className="space-y-6">
-            <Card>
-              <CardHeader>
-                <CardTitle>Recent Activity</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                {/* Activity Items */}
-                <div className="space-y-3">
-                  <div className="flex items-start space-x-3 p-3 rounded-lg bg-muted/50">
-                    <div className="w-2 h-2 bg-green-500 rounded-full mt-2"></div>
-                    <div className="flex-1">
-                      <p className="text-sm font-medium">Order completed</p>
-                      <p className="text-xs text-muted-foreground">Ocean View Restaurant - Seafood Platter delivered</p>
-                      <p className="text-xs text-muted-foreground">2 hours ago</p>
-                    </div>
-                  </div>
-                  
-                  <div className="flex items-start space-x-3 p-3 rounded-lg bg-muted/50">
-                    <div className="w-2 h-2 bg-blue-500 rounded-full mt-2"></div>
-                    <div className="flex-1">
-                      <p className="text-sm font-medium">Event registered</p>
-                      <p className="text-xs text-muted-foreground">Beach Cleanup Festival - Tomorrow 9AM</p>
-                      <p className="text-xs text-muted-foreground">1 day ago</p>
-                    </div>
-                  </div>
-                  
-                  <div className="flex items-start space-x-3 p-3 rounded-lg bg-muted/50">
-                    <div className="w-2 h-2 bg-orange-500 rounded-full mt-2"></div>
-                    <div className="flex-1">
-                      <p className="text-sm font-medium">Challenge progress</p>
-                      <p className="text-xs text-muted-foreground">30-Day Eco Challenge - Day 12 completed</p>
-                      <p className="text-xs text-muted-foreground">2 days ago</p>
-                    </div>
-                  </div>
-                  
-                  <div className="flex items-start space-x-3 p-3 rounded-lg bg-muted/50">
-                    <div className="w-2 h-2 bg-purple-500 rounded-full mt-2"></div>
-                    <div className="flex-1">
-                      <p className="text-sm font-medium">Booking confirmed</p>
-                      <p className="text-xs text-muted-foreground">Beach Villa Weekend - Dec 23-25</p>
-                      <p className="text-xs text-muted-foreground">3 days ago</p>
-                    </div>
-                  </div>
-                  
-                  <div className="flex items-start space-x-3 p-3 rounded-lg bg-muted/50">
-                    <div className="w-2 h-2 bg-yellow-500 rounded-full mt-2"></div>
-                    <div className="flex-1">
-                      <p className="text-sm font-medium">Friend request accepted</p>
-                      <p className="text-xs text-muted-foreground">Sarah M. is now your friend</p>
-                      <p className="text-xs text-muted-foreground">4 days ago</p>
-                    </div>
-                  </div>
-                </div>
-                
-                <div className="pt-4 border-t">
-                  <Button variant="outline" className="w-full">
-                    View All Activity
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
-          </TabsContent>
-
           <TabsContent value="messages" className="space-y-6">
-            <Card>
-              <CardHeader>
-                <CardTitle>Messages</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                {/* Message Conversations */}
-                <div className="space-y-3">
-                  <div className="flex items-start space-x-3 p-3 rounded-lg bg-muted/50 cursor-pointer hover:bg-muted/70 transition-colors">
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 h-[600px]">
+              {/* Conversations List */}
+              <Card className="lg:col-span-1">
+                <CardHeader className="pb-3">
+                  <div className="flex items-center justify-between">
+                    <CardTitle className="text-lg">Messages</CardTitle>
+                    <Button size="sm" variant="outline">
+                      New Chat
+                    </Button>
+                  </div>
+                </CardHeader>
+                <CardContent className="p-0">
+                  <div className="space-y-1 max-h-[500px] overflow-y-auto">
+                    {/* Active conversation */}
+                    <div className="flex items-start space-x-3 p-3 bg-primary/10 border-l-2 border-primary cursor-pointer">
+                      <div className="w-10 h-10 bg-blue-500 rounded-full flex items-center justify-center text-white text-sm font-medium">
+                        OV
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center justify-between">
+                          <p className="text-sm font-medium truncate">Ocean View Restaurant</p>
+                          <p className="text-xs text-muted-foreground">2 min</p>
+                        </div>
+                        <p className="text-xs text-muted-foreground truncate">Your order is ready for pickup!</p>
+                        <div className="flex items-center mt-1">
+                          <div className="w-2 h-2 bg-blue-500 rounded-full mr-2"></div>
+                          <span className="text-xs text-blue-600">New message</span>
+                        </div>
+                      </div>
+                    </div>
+                    
+                    <div className="flex items-start space-x-3 p-3 hover:bg-muted/50 cursor-pointer transition-colors">
+                      <div className="w-10 h-10 bg-green-500 rounded-full flex items-center justify-center text-white text-sm font-medium">
+                        SM
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center justify-between">
+                          <p className="text-sm font-medium truncate">Sarah Martinez</p>
+                          <p className="text-xs text-muted-foreground">1h</p>
+                        </div>
+                        <p className="text-xs text-muted-foreground truncate">Hey! Are you going to the beach cleanup tomorrow?</p>
+                      </div>
+                    </div>
+                    
+                    <div className="flex items-start space-x-3 p-3 hover:bg-muted/50 cursor-pointer transition-colors">
+                      <div className="w-10 h-10 bg-purple-500 rounded-full flex items-center justify-center text-white text-sm font-medium">
+                        IC
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center justify-between">
+                          <p className="text-sm font-medium truncate">Island Cafe</p>
+                          <p className="text-xs text-muted-foreground">3h</p>
+                        </div>
+                        <p className="text-xs text-muted-foreground truncate">Your table reservation for tonight at 7PM is confirmed!</p>
+                      </div>
+                    </div>
+                    
+                    <div className="flex items-start space-x-3 p-3 hover:bg-muted/50 cursor-pointer transition-colors">
+                      <div className="w-10 h-10 bg-orange-500 rounded-full flex items-center justify-center text-white text-sm font-medium">
+                        AK
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center justify-between">
+                          <p className="text-sm font-medium truncate">Alex Kumar</p>
+                          <p className="text-xs text-muted-foreground">1d</p>
+                        </div>
+                        <p className="text-xs text-muted-foreground truncate">Thanks for the book recommendation!</p>
+                      </div>
+                    </div>
+                    
+                    <div className="flex items-start space-x-3 p-3 hover:bg-muted/50 cursor-pointer transition-colors">
+                      <div className="w-10 h-10 bg-red-500 rounded-full flex items-center justify-center text-white text-sm font-medium">
+                        WC
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center justify-between">
+                          <p className="text-sm font-medium truncate">Wellness Center</p>
+                          <p className="text-xs text-muted-foreground">2d</p>
+                        </div>
+                        <p className="text-xs text-muted-foreground truncate">Reminder: Your spa appointment is scheduled</p>
+                      </div>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+
+              {/* Chat Interface */}
+              <Card className="lg:col-span-2">
+                <CardHeader className="pb-3 border-b">
+                  <div className="flex items-center space-x-3">
                     <div className="w-10 h-10 bg-blue-500 rounded-full flex items-center justify-center text-white text-sm font-medium">
                       OV
                     </div>
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center justify-between">
-                        <p className="text-sm font-medium truncate">Ocean View Restaurant</p>
-                        <p className="text-xs text-muted-foreground">2 min ago</p>
-                      </div>
-                      <p className="text-xs text-muted-foreground truncate">Your order is ready for pickup! Thank you for choosing us.</p>
-                      <div className="w-2 h-2 bg-blue-500 rounded-full mt-1"></div>
+                    <div className="flex-1">
+                      <p className="text-sm font-medium">Ocean View Restaurant</p>
+                      <p className="text-xs text-muted-foreground">Online • Last seen 2 minutes ago</p>
+                    </div>
+                    <div className="flex space-x-2">
+                      <Button size="sm" variant="outline">
+                        <Bell className="h-4 w-4" />
+                      </Button>
+                      <Button size="sm" variant="outline">
+                        <Settings className="h-4 w-4" />
+                      </Button>
                     </div>
                   </div>
-                  
-                  <div className="flex items-start space-x-3 p-3 rounded-lg bg-muted/50 cursor-pointer hover:bg-muted/70 transition-colors">
-                    <div className="w-10 h-10 bg-green-500 rounded-full flex items-center justify-center text-white text-sm font-medium">
-                      SM
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center justify-between">
-                        <p className="text-sm font-medium truncate">Sarah Martinez</p>
-                        <p className="text-xs text-muted-foreground">1 hour ago</p>
-                      </div>
-                      <p className="text-xs text-muted-foreground truncate">Hey! Are you going to the beach cleanup tomorrow?</p>
-                    </div>
-                  </div>
-                  
-                  <div className="flex items-start space-x-3 p-3 rounded-lg bg-muted/50 cursor-pointer hover:bg-muted/70 transition-colors">
-                    <div className="w-10 h-10 bg-purple-500 rounded-full flex items-center justify-center text-white text-sm font-medium">
-                      IC
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center justify-between">
-                        <p className="text-sm font-medium truncate">Island Cafe</p>
-                        <p className="text-xs text-muted-foreground">3 hours ago</p>
-                      </div>
-                      <p className="text-xs text-muted-foreground truncate">Your table reservation for tonight at 7PM is confirmed!</p>
-                    </div>
-                  </div>
-                  
-                  <div className="flex items-start space-x-3 p-3 rounded-lg bg-muted/50 cursor-pointer hover:bg-muted/70 transition-colors">
-                    <div className="w-10 h-10 bg-orange-500 rounded-full flex items-center justify-center text-white text-sm font-medium">
-                      AK
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center justify-between">
-                        <p className="text-sm font-medium truncate">Alex Kim</p>
-                        <p className="text-xs text-muted-foreground">1 day ago</p>
-                      </div>
-                      <p className="text-xs text-muted-foreground truncate">Thanks for the book recommendation! Just finished reading it.</p>
-                    </div>
-                  </div>
-                  
-                  <div className="flex items-start space-x-3 p-3 rounded-lg bg-muted/50 cursor-pointer hover:bg-muted/70 transition-colors">
-                    <div className="w-10 h-10 bg-red-500 rounded-full flex items-center justify-center text-white text-sm font-medium">
-                      WC
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center justify-between">
-                        <p className="text-sm font-medium truncate">Wellness Center</p>
-                        <p className="text-xs text-muted-foreground">2 days ago</p>
-                      </div>
-                      <p className="text-xs text-muted-foreground truncate">Reminder: Your spa appointment is scheduled for Dec 20th</p>
-                    </div>
-                  </div>
-                </div>
+                </CardHeader>
                 
-                <div className="pt-4 border-t">
-                  <Button className="w-full" onClick={() => navigate('/chat')}>
-                    View All Messages
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
+                <CardContent className="p-0">
+                  {/* Messages Area */}
+                  <div className="h-[400px] overflow-y-auto p-4 space-y-4">
+                    {/* Received message */}
+                    <div className="flex items-start space-x-3">
+                      <div className="w-8 h-8 bg-blue-500 rounded-full flex items-center justify-center text-white text-xs font-medium">
+                        OV
+                      </div>
+                      <div className="flex-1">
+                        <div className="bg-muted rounded-lg p-3 max-w-xs">
+                          <p className="text-sm">Hello! Thank you for your order. We're preparing your Seafood Platter now.</p>
+                        </div>
+                        <p className="text-xs text-muted-foreground mt-1">2:30 PM</p>
+                      </div>
+                    </div>
+                    
+                    {/* Sent message */}
+                    <div className="flex items-start space-x-3 justify-end">
+                      <div className="flex-1 flex justify-end">
+                        <div className="bg-primary text-primary-foreground rounded-lg p-3 max-w-xs">
+                          <p className="text-sm">Great! How long until it's ready?</p>
+                        </div>
+                      </div>
+                    </div>
+                    <div className="flex justify-end">
+                      <p className="text-xs text-muted-foreground">2:31 PM</p>
+                    </div>
+                    
+                    {/* Received message */}
+                    <div className="flex items-start space-x-3">
+                      <div className="w-8 h-8 bg-blue-500 rounded-full flex items-center justify-center text-white text-xs font-medium">
+                        OV
+                      </div>
+                      <div className="flex-1">
+                        <div className="bg-muted rounded-lg p-3 max-w-xs">
+                          <p className="text-sm">Your order will be ready in about 15 minutes. We'll notify you when it's ready for pickup!</p>
+                        </div>
+                        <p className="text-xs text-muted-foreground mt-1">2:32 PM</p>
+                      </div>
+                    </div>
+                    
+                    {/* Latest message */}
+                    <div className="flex items-start space-x-3">
+                      <div className="w-8 h-8 bg-blue-500 rounded-full flex items-center justify-center text-white text-xs font-medium">
+                        OV
+                      </div>
+                      <div className="flex-1">
+                        <div className="bg-green-50 border border-green-200 rounded-lg p-3 max-w-xs">
+                          <p className="text-sm font-medium text-green-800">🍽️ Your order is ready for pickup!</p>
+                          <p className="text-sm text-green-700">Thank you for choosing Ocean View Restaurant. Please come to the counter to collect your Seafood Platter.</p>
+                        </div>
+                        <p className="text-xs text-muted-foreground mt-1">2:45 PM • Just now</p>
+                      </div>
+                    </div>
+                  </div>
+                  
+                  {/* Message Input */}
+                  <div className="border-t p-4">
+                    <div className="flex items-center space-x-2">
+                      <div className="flex-1 relative">
+                        <input
+                          type="text"
+                          placeholder="Type a message..."
+                          className="w-full px-3 py-2 border border-input rounded-lg bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+                        />
+                      </div>
+                      <Button size="sm">
+                        <MessageCircle className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
           </TabsContent>
         </Tabs>
       </div>
