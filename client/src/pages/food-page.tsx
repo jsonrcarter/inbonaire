@@ -5,7 +5,7 @@ import { BusinessCard } from "@/components/business-card";
 import { CategoryFilters } from "@/components/category-filters";
 import { DealCard } from "@/components/deal-card";
 import { DietaryFilters } from "@/components/dietary-filters";
-import { SwipeContainer } from "@/components/swipe-container";
+
 import { LoadingSkeleton, ErrorFallback } from "@/components/loading-skeleton";
 import React, { useState, useCallback, useEffect } from "react";
 import useEmblaCarousel from 'embla-carousel-react';
@@ -230,7 +230,7 @@ export default function FoodPage() {
   ];
 
   return (
-    <SwipeContainer>
+    <div>
       <div className="pb-20 bg-background text-foreground">
         <AppHeader onSearch={setSearchQuery} />
 
@@ -471,6 +471,6 @@ export default function FoodPage() {
         onComplete={completeTour}
         onSkip={skipTour}
       />
-    </SwipeContainer>
+    </div>
   );
 }

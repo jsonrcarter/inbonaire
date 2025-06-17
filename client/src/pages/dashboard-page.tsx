@@ -38,6 +38,37 @@ export default function DashboardPage() {
   const [activeTab, setActiveTab] = useState("overview");
   const [messageText, setMessageText] = useState("");
 
+  // Dashboard data queries
+  const { data: dashboardData, isLoading: dashboardLoading } = useQuery({
+    queryKey: ['/api/dashboard/overview'],
+    enabled: !!user
+  });
+
+  const { data: notifications, isLoading: notificationsLoading } = useQuery({
+    queryKey: ['/api/notifications'],
+    enabled: !!user
+  });
+
+  const { data: messages, isLoading: messagesLoading } = useQuery({
+    queryKey: ['/api/messages'],
+    enabled: !!user
+  });
+
+  const { data: tradingData } = useQuery({
+    queryKey: ['/api/trading/items'],
+    enabled: !!user
+  });
+
+  const { data: rentalsData } = useQuery({
+    queryKey: ['/api/rentals/listings'],
+    enabled: !!user
+  });
+
+  const { data: challengesData } = useQuery({
+    queryKey: ['/api/challenges/active'],
+    enabled: !!user
+  });
+
   if (!user) {
     return (
       <div className="flex flex-col min-h-screen bg-background">
