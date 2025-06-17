@@ -23,6 +23,9 @@ import { OrderDialog } from "@/components/order-dialog";
 import { WalletIntegration } from "@/components/wallet-integration";
 import { RestaurantMap } from "@/components/restaurant-map";
 import { useLocation as useUserLocation } from "@/hooks/use-location";
+import { Input } from "@/components/ui/input";
+import { cn } from "@/lib/utils";
+import { Search } from "lucide-react";
 
 export default function FoodPage() {
   const { user } = useAuth();
@@ -233,6 +236,20 @@ export default function FoodPage() {
     <div>
       <div className="pb-20 bg-background text-foreground">
         <AppHeader onSearch={setSearchQuery} />
+
+        {/* Search Section - Moved above AdBanner */}
+        <section className="container mx-auto px-4 mt-4">
+          <div className="relative">
+            <Input
+              type="text"
+              placeholder="Search for restaurants..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="pl-10 pr-4 rounded-full shadow-md"
+            />
+            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" />
+          </div>
+        </section>
 
         <main className="container mx-auto px-4 pb-24">
           {/* Advertisement Banner */}
