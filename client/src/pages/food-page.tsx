@@ -240,7 +240,7 @@ export default function FoodPage() {
         {/* Search Section - Positioned to right corner */}
         <section className="container mx-auto px-4 mt-4">
           <div className="flex justify-end">
-            <div className="relative w-[300px]">
+            <div className="relative w-[150px]">
               <Input
                 type="text"
                 placeholder="Search for restaurants..."
