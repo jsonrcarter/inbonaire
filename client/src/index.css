@@ -39,7 +39,7 @@
 
   .dark {
     /* Dark mode variables */
-    --background: 218 62% 13%;  /* Custom dark blue background #0B132E */
+    --background: 218 62% 13%;  /* Custom dark blue background #080E23 */
     --foreground: 0 0% 98%;   /* Very light text */
 
     --card: 218 62% 13%;
