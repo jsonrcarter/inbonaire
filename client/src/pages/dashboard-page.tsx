@@ -121,112 +121,415 @@ export default function DashboardPage() {
             </div>
 
             {/* Activity Cards Grid */}
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
               
-              {/* Orders Card */}
-              <Card className="cursor-pointer hover:shadow-md transition-shadow" onClick={() => navigate('/orders')}>
+              {/* Favorites Card */}
+              <Card className="h-96">
                 <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                  <CardTitle className="text-sm font-medium">Orders</CardTitle>
-                  <ShoppingCart className="h-4 w-4 text-muted-foreground" />
+                  <CardTitle className="text-lg font-bold text-orange-600">Favorites</CardTitle>
+                  <Heart className="h-5 w-5 text-orange-500" />
                 </CardHeader>
-                <CardContent>
-                  <div className="text-2xl font-bold">3</div>
-                  <p className="text-xs text-muted-foreground">2 active, 1 completed today</p>
-                  <div className="mt-2 space-y-1">
-                    <div className="flex justify-between items-center text-xs">
-                      <span className="text-muted-foreground">Ocean View Restaurant</span>
-                      <span className="text-green-600 font-medium">Preparing</span>
+                <CardContent className="p-0">
+                  <div className="h-80 overflow-y-auto px-4">
+                    <div className="space-y-3">
+                      <div className="flex items-center space-x-3 p-2 rounded-lg hover:bg-muted/50 cursor-pointer">
+                        <div className="w-12 h-12 bg-blue-500 rounded-lg flex items-center justify-center text-white font-bold">🍽️</div>
+                        <div className="flex-1">
+                          <p className="font-medium text-sm">Ocean View Restaurant</p>
+                          <p className="text-xs text-muted-foreground">Seafood • 4.8★ • $$$</p>
+                        </div>
+                        <Heart className="h-4 w-4 text-red-500 fill-current" />
+                      </div>
+                      
+                      <div className="flex items-center space-x-3 p-2 rounded-lg hover:bg-muted/50 cursor-pointer">
+                        <div className="w-12 h-12 bg-green-500 rounded-lg flex items-center justify-center text-white font-bold">🌺</div>
+                        <div className="flex-1">
+                          <p className="font-medium text-sm">Island Wellness Spa</p>
+                          <p className="text-xs text-muted-foreground">Spa • 4.9★ • $$</p>
+                        </div>
+                        <Heart className="h-4 w-4 text-red-500 fill-current" />
+                      </div>
+                      
+                      <div className="flex items-center space-x-3 p-2 rounded-lg hover:bg-muted/50 cursor-pointer">
+                        <div className="w-12 h-12 bg-purple-500 rounded-lg flex items-center justify-center text-white font-bold">🎨</div>
+                        <div className="flex-1">
+                          <p className="font-medium text-sm">Art Gallery Bonaire</p>
+                          <p className="text-xs text-muted-foreground">Culture • 4.7★ • Free</p>
+                        </div>
+                        <Heart className="h-4 w-4 text-red-500 fill-current" />
+                      </div>
+                      
+                      <div className="flex items-center space-x-3 p-2 rounded-lg hover:bg-muted/50 cursor-pointer">
+                        <div className="w-12 h-12 bg-yellow-500 rounded-lg flex items-center justify-center text-white font-bold">☕</div>
+                        <div className="flex-1">
+                          <p className="font-medium text-sm">Island Cafe</p>
+                          <p className="text-xs text-muted-foreground">Coffee • 4.6★ • $</p>
+                        </div>
+                        <Heart className="h-4 w-4 text-red-500 fill-current" />
+                      </div>
+                      
+                      <div className="flex items-center space-x-3 p-2 rounded-lg hover:bg-muted/50 cursor-pointer">
+                        <div className="w-12 h-12 bg-red-500 rounded-lg flex items-center justify-center text-white font-bold">🏖️</div>
+                        <div className="flex-1">
+                          <p className="font-medium text-sm">Beach Villa Rentals</p>
+                          <p className="text-xs text-muted-foreground">Rental • 4.8★ • $$$</p>
+                        </div>
+                        <Heart className="h-4 w-4 text-red-500 fill-current" />
+                      </div>
                     </div>
-                    <div className="flex justify-between items-center text-xs">
-                      <span className="text-muted-foreground">Island Cafe</span>
-                      <span className="text-blue-600 font-medium">Confirmed</span>
-                    </div>
-                  </div>
-                  <div className="mt-4">
-                    <Button variant="outline" size="sm" className="w-full">
-                      View All Orders
-                    </Button>
                   </div>
                 </CardContent>
               </Card>
 
-              {/* Events Card */}
-              <Card className="cursor-pointer hover:shadow-md transition-shadow" onClick={() => navigate('/events')}>
+              {/* Notifications Card */}
+              <Card className="h-96">
                 <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                  <CardTitle className="text-sm font-medium">Events</CardTitle>
-                  <Calendar className="h-4 w-4 text-muted-foreground" />
+                  <CardTitle className="text-lg font-bold text-blue-600">Notifications</CardTitle>
+                  <div className="relative">
+                    <Bell className="h-5 w-5 text-blue-500" />
+                    <div className="absolute -top-1 -right-1 w-3 h-3 bg-red-500 rounded-full"></div>
+                  </div>
                 </CardHeader>
-                <CardContent>
-                  <div className="text-2xl font-bold">2</div>
-                  <p className="text-xs text-muted-foreground">1 registered, 1 attending</p>
-                  <div className="mt-2 space-y-1">
-                    <div className="flex justify-between items-center text-xs">
-                      <span className="text-muted-foreground">Beach Cleanup Festival</span>
-                      <span className="text-green-600 font-medium">Tomorrow</span>
-                    </div>
-                    <div className="flex justify-between items-center text-xs">
-                      <span className="text-muted-foreground">Local Art Exhibition</span>
-                      <span className="text-blue-600 font-medium">Dec 22</span>
+                <CardContent className="p-0">
+                  <div className="h-80 overflow-y-auto px-4">
+                    <div className="space-y-3">
+                      <div className="flex items-start space-x-3 p-3 rounded-lg bg-blue-50 border-l-4 border-blue-500">
+                        <div className="w-10 h-10 bg-blue-500 rounded-full flex items-center justify-center">
+                          <UserPlus className="h-5 w-5 text-white" />
+                        </div>
+                        <div className="flex-1">
+                          <p className="font-medium text-sm">Friend Request</p>
+                          <p className="text-xs text-muted-foreground">Sarah Martinez sent you a friend request</p>
+                          <p className="text-xs text-blue-600">2 min ago</p>
+                        </div>
+                      </div>
+                      
+                      <div className="flex items-start space-x-3 p-3 rounded-lg bg-green-50 border-l-4 border-green-500">
+                        <div className="w-10 h-10 bg-green-500 rounded-full flex items-center justify-center">
+                          <Calendar className="h-5 w-5 text-white" />
+                        </div>
+                        <div className="flex-1">
+                          <p className="font-medium text-sm">Event Invitation</p>
+                          <p className="text-xs text-muted-foreground">Beach Cleanup Festival - Tomorrow 9AM</p>
+                          <p className="text-xs text-green-600">1 hour ago</p>
+                        </div>
+                      </div>
+                      
+                      <div className="flex items-start space-x-3 p-3 rounded-lg bg-orange-50 border-l-4 border-orange-500">
+                        <div className="w-10 h-10 bg-orange-500 rounded-full flex items-center justify-center">
+                          <Gift className="h-5 w-5 text-white" />
+                        </div>
+                        <div className="flex-1">
+                          <p className="font-medium text-sm">Gift Request</p>
+                          <p className="text-xs text-muted-foreground">Alex wants to trade books with you</p>
+                          <p className="text-xs text-orange-600">3 hours ago</p>
+                        </div>
+                      </div>
                     </div>
                   </div>
-                  <div className="mt-4">
-                    <Button variant="outline" size="sm" className="w-full">
-                      Browse Events
-                    </Button>
+                </CardContent>
+              </Card>
+
+              {/* Orders Card */}
+              <Card className="h-96">
+                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                  <CardTitle className="text-lg font-bold text-green-600">Orders</CardTitle>
+                  <ShoppingCart className="h-5 w-5 text-green-500" />
+                </CardHeader>
+                <CardContent className="p-0">
+                  <div className="h-80 overflow-y-auto px-4">
+                    <div className="space-y-4">
+                      <div className="border rounded-lg p-3 bg-gradient-to-r from-green-50 to-blue-50">
+                        <div className="flex items-center space-x-3 mb-2">
+                          <div className="w-12 h-12 bg-blue-500 rounded-lg flex items-center justify-center text-white font-bold">🍽️</div>
+                          <div className="flex-1">
+                            <p className="font-medium text-sm">Ocean View Restaurant</p>
+                            <p className="text-xs text-muted-foreground">Order #OV-1234</p>
+                          </div>
+                          <div className="text-right">
+                            <p className="text-sm font-bold text-green-600">$45.99</p>
+                          </div>
+                        </div>
+                        <div className="w-full bg-gray-200 rounded-full h-2 mb-2">
+                          <div className="bg-green-500 h-2 rounded-full" style={{width: '75%'}}></div>
+                        </div>
+                        <div className="flex justify-between items-center">
+                          <span className="text-xs text-green-600 font-medium">Preparing • 15 min</span>
+                          <span className="text-xs text-muted-foreground">Seafood Platter</span>
+                        </div>
+                      </div>
+                      
+                      <div className="border rounded-lg p-3 bg-gradient-to-r from-yellow-50 to-orange-50">
+                        <div className="flex items-center space-x-3 mb-2">
+                          <div className="w-12 h-12 bg-yellow-500 rounded-lg flex items-center justify-center text-white font-bold">☕</div>
+                          <div className="flex-1">
+                            <p className="font-medium text-sm">Island Cafe</p>
+                            <p className="text-xs text-muted-foreground">Order #IC-5678</p>
+                          </div>
+                          <div className="text-right">
+                            <p className="text-sm font-bold text-blue-600">$12.50</p>
+                          </div>
+                        </div>
+                        <div className="w-full bg-gray-200 rounded-full h-2 mb-2">
+                          <div className="bg-blue-500 h-2 rounded-full" style={{width: '25%'}}></div>
+                        </div>
+                        <div className="flex justify-between items-center">
+                          <span className="text-xs text-blue-600 font-medium">Confirmed • 5 min</span>
+                          <span className="text-xs text-muted-foreground">Coffee & Pastry</span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+
+              {/* Requests & Invites Card */}
+              <Card className="h-96">
+                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                  <CardTitle className="text-lg font-bold text-purple-600">Requests & Invites</CardTitle>
+                  <div className="relative">
+                    <Mail className="h-5 w-5 text-purple-500" />
+                    <div className="absolute -top-1 -right-1 w-3 h-3 bg-red-500 rounded-full flex items-center justify-center">
+                      <span className="text-xs text-white font-bold">4</span>
+                    </div>
+                  </div>
+                </CardHeader>
+                <CardContent className="p-0">
+                  <div className="h-80 overflow-y-auto px-4">
+                    <div className="space-y-3">
+                      <div className="border rounded-lg p-3 bg-gradient-to-r from-purple-50 to-pink-50">
+                        <div className="flex items-center space-x-3 mb-2">
+                          <div className="w-12 h-12 bg-gradient-to-br from-purple-500 to-pink-500 rounded-full flex items-center justify-center text-white font-bold">🎉</div>
+                          <div className="flex-1">
+                            <p className="font-medium text-sm">Beach Cleanup Festival</p>
+                            <p className="text-xs text-muted-foreground">Event Invitation from Ocean Conservation</p>
+                          </div>
+                        </div>
+                        <div className="w-full bg-gray-200 rounded-full h-1 mb-2">
+                          <div className="bg-purple-500 h-1 rounded-full" style={{width: '100%'}}></div>
+                        </div>
+                        <div className="flex justify-between items-center">
+                          <span className="text-xs text-purple-600 font-medium">Tomorrow 9AM</span>
+                          <div className="flex space-x-1">
+                            <Button size="sm" className="h-6 px-2 text-xs">Accept</Button>
+                            <Button size="sm" variant="outline" className="h-6 px-2 text-xs">Decline</Button>
+                          </div>
+                        </div>
+                      </div>
+                      
+                      <div className="border rounded-lg p-3 bg-gradient-to-r from-blue-50 to-cyan-50">
+                        <div className="flex items-center space-x-3 mb-2">
+                          <div className="w-12 h-12 bg-blue-500 rounded-full flex items-center justify-center text-white font-bold">SM</div>
+                          <div className="flex-1">
+                            <p className="font-medium text-sm">Gift Request</p>
+                            <p className="text-xs text-muted-foreground">Sarah Martinez wants to trade books</p>
+                          </div>
+                        </div>
+                        <div className="w-full bg-gray-200 rounded-full h-1 mb-2">
+                          <div className="bg-blue-500 h-1 rounded-full" style={{width: '75%'}}></div>
+                        </div>
+                        <div className="flex justify-between items-center">
+                          <span className="text-xs text-blue-600 font-medium">Pending Response</span>
+                          <div className="flex space-x-1">
+                            <Button size="sm" className="h-6 px-2 text-xs">Accept</Button>
+                            <Button size="sm" variant="outline" className="h-6 px-2 text-xs">Decline</Button>
+                          </div>
+                        </div>
+                      </div>
+                      
+                      <div className="border rounded-lg p-3 bg-gradient-to-r from-green-50 to-emerald-50">
+                        <div className="flex items-center space-x-3 mb-2">
+                          <div className="w-12 h-12 bg-green-500 rounded-lg flex items-center justify-center text-white font-bold">🍽️</div>
+                          <div className="flex-1">
+                            <p className="font-medium text-sm">Dinner Invitation</p>
+                            <p className="text-xs text-muted-foreground">Ocean View Restaurant group dinner</p>
+                          </div>
+                        </div>
+                        <div className="w-full bg-gray-200 rounded-full h-1 mb-2">
+                          <div className="bg-green-500 h-1 rounded-full" style={{width: '50%'}}></div>
+                        </div>
+                        <div className="flex justify-between items-center">
+                          <span className="text-xs text-green-600 font-medium">Tonight 7PM</span>
+                          <div className="flex space-x-1">
+                            <Button size="sm" className="h-6 px-2 text-xs">Accept</Button>
+                            <Button size="sm" variant="outline" className="h-6 px-2 text-xs">Decline</Button>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
                   </div>
                 </CardContent>
               </Card>
 
               {/* Challenges Card */}
-              <Card className="cursor-pointer hover:shadow-md transition-shadow" onClick={() => navigate('/challenges')}>
+              <Card className="h-96">
                 <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                  <CardTitle className="text-sm font-medium">Challenges</CardTitle>
-                  <TrendingUp className="h-4 w-4 text-muted-foreground" />
+                  <CardTitle className="text-lg font-bold text-orange-600">Challenges</CardTitle>
+                  <TrendingUp className="h-5 w-5 text-orange-500" />
                 </CardHeader>
-                <CardContent>
-                  <div className="text-2xl font-bold">3</div>
-                  <p className="text-xs text-muted-foreground">2 active, 1 completed</p>
-                  <div className="mt-2 space-y-1">
-                    <div className="flex justify-between items-center text-xs">
-                      <span className="text-muted-foreground">30-Day Eco Challenge</span>
-                      <span className="text-green-600 font-medium">Day 12/30</span>
+                <CardContent className="p-0">
+                  <div className="h-80 overflow-y-auto px-4">
+                    <div className="space-y-4">
+                      <div className="border rounded-lg p-3 bg-gradient-to-r from-orange-50 to-yellow-50">
+                        <div className="flex items-center space-x-3 mb-3">
+                          <div className="w-16 h-16 bg-gradient-to-br from-green-400 to-emerald-600 rounded-lg flex items-center justify-center text-white font-bold text-2xl">🌱</div>
+                          <div className="flex-1">
+                            <p className="font-bold text-sm">30-Day Eco Challenge</p>
+                            <p className="text-xs text-muted-foreground">Reduce plastic use and carbon footprint</p>
+                            <p className="text-xs text-orange-600 font-medium">Day 12/30 • Active</p>
+                          </div>
+                        </div>
+                        <div className="space-y-2">
+                          <div className="flex justify-between text-xs">
+                            <span>Progress</span>
+                            <span className="font-medium">40%</span>
+                          </div>
+                          <div className="w-full bg-gray-200 rounded-full h-2">
+                            <div className="bg-green-500 h-2 rounded-full" style={{width: '40%'}}></div>
+                          </div>
+                          <div className="flex justify-between items-center">
+                            <span className="text-xs text-green-600">8 tasks completed</span>
+                            <Button size="sm" className="h-6 px-2 text-xs">Continue</Button>
+                          </div>
+                        </div>
+                      </div>
+                      
+                      <div className="border rounded-lg p-3 bg-gradient-to-r from-blue-50 to-purple-50">
+                        <div className="flex items-center space-x-3 mb-3">
+                          <div className="w-16 h-16 bg-gradient-to-br from-blue-400 to-purple-600 rounded-lg flex items-center justify-center text-white font-bold text-2xl">🏪</div>
+                          <div className="flex-1">
+                            <p className="font-bold text-sm">Local Business Tour</p>
+                            <p className="text-xs text-muted-foreground">Visit 5 unique local businesses</p>
+                            <p className="text-xs text-blue-600 font-medium">3/5 • In Progress</p>
+                          </div>
+                        </div>
+                        <div className="space-y-2">
+                          <div className="flex justify-between text-xs">
+                            <span>Progress</span>
+                            <span className="font-medium">60%</span>
+                          </div>
+                          <div className="w-full bg-gray-200 rounded-full h-2">
+                            <div className="bg-blue-500 h-2 rounded-full" style={{width: '60%'}}></div>
+                          </div>
+                          <div className="flex justify-between items-center">
+                            <span className="text-xs text-blue-600">2 more to go</span>
+                            <Button size="sm" className="h-6 px-2 text-xs">View Map</Button>
+                          </div>
+                        </div>
+                      </div>
+                      
+                      <div className="border rounded-lg p-3 bg-gradient-to-r from-purple-50 to-pink-50">
+                        <div className="flex items-center space-x-3 mb-3">
+                          <div className="w-16 h-16 bg-gradient-to-br from-purple-400 to-pink-600 rounded-lg flex items-center justify-center text-white font-bold text-2xl">📚</div>
+                          <div className="flex-1">
+                            <p className="font-bold text-sm">Knowledge Quest</p>
+                            <p className="text-xs text-muted-foreground">Learn about Bonaire culture</p>
+                            <p className="text-xs text-purple-600 font-medium">✓ Completed</p>
+                          </div>
+                        </div>
+                        <div className="space-y-2">
+                          <div className="flex justify-between text-xs">
+                            <span>Progress</span>
+                            <span className="font-medium">100%</span>
+                          </div>
+                          <div className="w-full bg-gray-200 rounded-full h-2">
+                            <div className="bg-purple-500 h-2 rounded-full" style={{width: '100%'}}></div>
+                          </div>
+                          <div className="flex justify-between items-center">
+                            <span className="text-xs text-purple-600">Reward earned: 500 points</span>
+                            <Button size="sm" variant="outline" className="h-6 px-2 text-xs">Certificate</Button>
+                          </div>
+                        </div>
+                      </div>
                     </div>
-                    <div className="flex justify-between items-center text-xs">
-                      <span className="text-muted-foreground">Local Business Tour</span>
-                      <span className="text-orange-600 font-medium">3/5 visits</span>
-                    </div>
-                  </div>
-                  <div className="mt-4">
-                    <Button variant="outline" size="sm" className="w-full">
-                      Join Challenges
-                    </Button>
                   </div>
                 </CardContent>
               </Card>
 
-              {/* Trading Card */}
-              <Card className="cursor-pointer hover:shadow-md transition-shadow" onClick={() => navigate('/trading')}>
+              {/* Trading & Rentals Card */}
+              <Card className="h-96">
                 <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                  <CardTitle className="text-sm font-medium">Trading</CardTitle>
-                  <Gift className="h-4 w-4 text-muted-foreground" />
-                </CardHeader>
-                <CardContent>
-                  <div className="text-2xl font-bold">2</div>
-                  <p className="text-xs text-muted-foreground">1 pending, 1 completed</p>
-                  <div className="mt-2 space-y-1">
-                    <div className="flex justify-between items-center text-xs">
-                      <span className="text-muted-foreground">Bicycle for Surfboard</span>
-                      <span className="text-yellow-600 font-medium">Pending</span>
-                    </div>
-                    <div className="flex justify-between items-center text-xs">
-                      <span className="text-muted-foreground">Books Exchange</span>
-                      <span className="text-green-600 font-medium">Completed</span>
-                    </div>
+                  <CardTitle className="text-lg font-bold text-cyan-600">Trading & Rentals</CardTitle>
+                  <div className="flex items-center space-x-1">
+                    <Gift className="h-4 w-4 text-cyan-500" />
+                    <Home className="h-4 w-4 text-cyan-500" />
                   </div>
-                  <div className="mt-4">
-                    <Button variant="outline" size="sm" className="w-full">
-                      Start Trading
-                    </Button>
+                </CardHeader>
+                <CardContent className="p-0">
+                  <div className="h-80 overflow-y-auto px-4">
+                    <div className="space-y-3">
+                      <div className="border rounded-lg p-3 bg-gradient-to-r from-cyan-50 to-blue-50">
+                        <div className="flex items-center space-x-3 mb-2">
+                          <div className="w-14 h-14 bg-gradient-to-br from-blue-400 to-cyan-600 rounded-lg flex items-center justify-center text-white font-bold">🚲</div>
+                          <div className="flex-1">
+                            <p className="font-medium text-sm">Bicycle Trade</p>
+                            <p className="text-xs text-muted-foreground">Mountain bike for surfboard</p>
+                            <p className="text-xs text-yellow-600 font-medium">Pending • Posted 2 days ago</p>
+                          </div>
+                          <div className="text-right">
+                            <div className="w-2 h-2 bg-yellow-500 rounded-full"></div>
+                          </div>
+                        </div>
+                        <div className="flex justify-between items-center text-xs">
+                          <span className="text-cyan-600">3 interested users</span>
+                          <Button size="sm" className="h-6 px-2 text-xs">View Offers</Button>
+                        </div>
+                      </div>
+                      
+                      <div className="border rounded-lg p-3 bg-gradient-to-r from-green-50 to-emerald-50">
+                        <div className="flex items-center space-x-3 mb-2">
+                          <div className="w-14 h-14 bg-gradient-to-br from-green-400 to-emerald-600 rounded-lg flex items-center justify-center text-white font-bold">🏠</div>
+                          <div className="flex-1">
+                            <p className="font-medium text-sm">Beach House Rental</p>
+                            <p className="text-xs text-muted-foreground">Weekend getaway • 2 bedrooms</p>
+                            <p className="text-xs text-green-600 font-medium">Available • $120/night</p>
+                          </div>
+                          <div className="text-right">
+                            <div className="w-2 h-2 bg-green-500 rounded-full"></div>
+                          </div>
+                        </div>
+                        <div className="flex justify-between items-center text-xs">
+                          <span className="text-green-600">5 bookings this month</span>
+                          <Button size="sm" className="h-6 px-2 text-xs">Manage</Button>
+                        </div>
+                      </div>
+                      
+                      <div className="border rounded-lg p-3 bg-gradient-to-r from-purple-50 to-pink-50">
+                        <div className="flex items-center space-x-3 mb-2">
+                          <div className="w-14 h-14 bg-gradient-to-br from-purple-400 to-pink-600 rounded-lg flex items-center justify-center text-white font-bold">📚</div>
+                          <div className="flex-1">
+                            <p className="font-medium text-sm">Book Exchange</p>
+                            <p className="text-xs text-muted-foreground">Travel guides collection</p>
+                            <p className="text-xs text-purple-600 font-medium">✓ Completed trade</p>
+                          </div>
+                          <div className="text-right">
+                            <div className="w-2 h-2 bg-purple-500 rounded-full"></div>
+                          </div>
+                        </div>
+                        <div className="flex justify-between items-center text-xs">
+                          <span className="text-purple-600">Traded with Sarah M.</span>
+                          <Button size="sm" variant="outline" className="h-6 px-2 text-xs">Review</Button>
+                        </div>
+                      </div>
+                      
+                      <div className="border rounded-lg p-3 bg-gradient-to-r from-orange-50 to-red-50">
+                        <div className="flex items-center space-x-3 mb-2">
+                          <div className="w-14 h-14 bg-gradient-to-br from-orange-400 to-red-600 rounded-lg flex items-center justify-center text-white font-bold">🏄</div>
+                          <div className="flex-1">
+                            <p className="font-medium text-sm">Surfboard Rental</p>
+                            <p className="text-xs text-muted-foreground">Professional equipment • Daily</p>
+                            <p className="text-xs text-orange-600 font-medium">Booked • Dec 23-25</p>
+                          </div>
+                          <div className="text-right">
+                            <div className="w-2 h-2 bg-orange-500 rounded-full"></div>
+                          </div>
+                        </div>
+                        <div className="flex justify-between items-center text-xs">
+                          <span className="text-orange-600">$25/day • 3 days</span>
+                          <Button size="sm" className="h-6 px-2 text-xs">Contact</Button>
+                        </div>
+                      </div>
+                    </div>
                   </div>
                 </CardContent>
               </Card>
