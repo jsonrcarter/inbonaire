@@ -163,25 +163,18 @@ export function RestaurantMap({ restaurants, userLocation, className }: Restaura
   const [mapCenter, setMapCenter] = useState({ lat: 12.1500, lng: -68.2667 }); // Bonaire center
   const [mapZoom, setMapZoom] = useState(12);
 
-  // Check if Google Maps is available - provide fallback if not
-  const [mapError, setMapError] = useState<Error | null>(null);
+  // Temporarily disable Google Maps to bypass loading error
+  const [mapError, setMapError] = useState<Error | null>(new Error('Google Maps temporarily disabled'));
   const [mapLoaded, setMapLoaded] = useState(false);
 
-  // Try to get Google Maps context, fallback if not available
+  // Disabled Google Maps loading for now
   useEffect(() => {
-    try {
-      // Check if Google Maps API key is available
-      if (!import.meta.env.VITE_GOOGLE_MAPS_API_KEY) {
-        setMapError(new Error('Google Maps API key not configured'));
-        return;
-      }
-      setMapLoaded(true);
-    } catch (error) {
-      setMapError(error as Error);
-    }
+    // Temporarily bypass Google Maps loading
+    setMapError(new Error('Google Maps temporarily disabled'));
+    setMapLoaded(false);
   }, []);
 
-  const isLoaded = mapLoaded;
+  const isLoaded = false; // Force to false to show fallback
   const loadError = mapError;
 
   // Update map center when user location changes
@@ -230,7 +223,7 @@ export function RestaurantMap({ restaurants, userLocation, className }: Restaura
     setIsFullScreen(!isFullScreen);
   };
 
-  // Always show restaurant list instead of Google Maps to avoid context errors
+  // Temporarily show restaurant list instead of Google Maps to avoid context errors
   if (true) {
     return (
       <Card className={className}>
