@@ -198,7 +198,7 @@ export function AppHeader({
             value={searchQuery}
             onChange={handleSearchChange}
             className={cn(
-              "pl-7 h-[40px] w-[200px] bg-background text-foreground text-xs",
+              "pl-7 h-[40px] w-[120px] bg-background text-foreground text-xs",
               "border-border placeholder:text-muted-foreground"
             )}
           />
