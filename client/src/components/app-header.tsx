@@ -89,23 +89,8 @@ export function AppHeader({
           </span>
         </div>
 
-        {/* Right Section - Search bar + Menu button + Theme toggle + Profile thumbnail */}
+        {/* Right Section - Menu button + Theme toggle + Profile thumbnail */}
         <div className="flex items-center space-x-2">
-          {/* Search bar */}
-          <div className="relative">
-            <Search className="absolute left-2 top-1/2 transform -translate-y-1/2 text-muted-foreground h-3 w-3" />
-            <Input
-              type="text"
-              placeholder="Search restaurants, deals..."
-              value={searchQuery}
-              onChange={handleSearchChange}
-              className={cn(
-                "pl-7 h-[35px] w-[200px] bg-background text-foreground text-xs",
-                "border-border placeholder:text-muted-foreground"
-              )}
-            />
-          </div>
-          
           {/* Menu button */}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -200,6 +185,23 @@ export function AppHeader({
               </Avatar>
             </Button>
           )}
+        </div>
+      </div>
+
+      {/* Row 2 - Search bar in right corner */}
+      <div className="container mx-auto px-4 h-12 flex items-center justify-end">
+        <div className="relative">
+          <Search className="absolute left-2 top-1/2 transform -translate-y-1/2 text-muted-foreground h-3 w-3" />
+          <Input
+            type="text"
+            placeholder="Search restaurants, deals..."
+            value={searchQuery}
+            onChange={handleSearchChange}
+            className={cn(
+              "pl-7 h-[40px] w-[200px] bg-background text-foreground text-xs",
+              "border-border placeholder:text-muted-foreground"
+            )}
+          />
         </div>
       </div>
 
