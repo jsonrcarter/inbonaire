@@ -236,6 +236,17 @@
   }
 }
 
+@keyframes slow-pulse {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.7;
+    transform: scale(1.05);
+  }
+}
+
 .animate-logo-pulse {
   animation: logo-pulse 2s ease-in-out infinite;
 }
@@ -246,4 +257,8 @@
 
 .animate-shimmer {
   animation: shimmer 2s infinite;
+}
+
+.animate-slow-pulse {
+  animation: slow-pulse 2s ease-in-out infinite;
 }

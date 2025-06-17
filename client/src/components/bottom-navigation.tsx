@@ -2,6 +2,8 @@ import { Home, UtensilsCrossed, Calendar, ShoppingBag, Wrench, LayoutDashboard }
 import { useLocation } from "wouter";
 import { cn } from "@/lib/utils";
 import { useTheme } from "@/hooks/use-theme";
+import { useState, useEffect } from "react";
+import { useNotifications } from "@/hooks/use-notifications";
 
 const navigationItems = [
   { icon: UtensilsCrossed, label: "Food", path: "/" },
@@ -14,6 +16,54 @@ const navigationItems = [
 export function BottomNavigation() {
   const [location, navigate] = useLocation();
   const { theme } = useTheme();
+  const { isEnabled } = useNotifications();
+  const [hasNotification, setHasNotification] = useState(false);
+
+  // Listen for notifications and messages
+  useEffect(() => {
+    // Listen for push notifications
+    if ('serviceWorker' in navigator && isEnabled) {
+      navigator.serviceWorker.addEventListener('message', (event) => {
+        if (event.data && event.data.type === 'notification') {
+          setHasNotification(true);
+        }
+      });
+    }
+
+    // Listen for WebSocket messages (chat messages, etc.)
+    const handleWebSocketMessage = (event: MessageEvent) => {
+      try {
+        const data = JSON.parse(event.data);
+        if (data.type === 'new_message' || data.type === 'notification') {
+          setHasNotification(true);
+        }
+      } catch (error) {
+        // Ignore parsing errors
+      }
+    };
+
+    // Add event listener for custom notification events
+    window.addEventListener('new-notification', () => {
+      setHasNotification(true);
+    });
+
+    // Simulate notification for demo (remove in production)
+    const demoTimer = setTimeout(() => {
+      setHasNotification(true);
+    }, 5000);
+
+    return () => {
+      window.removeEventListener('new-notification', () => {
+        setHasNotification(true);
+      });
+      clearTimeout(demoTimer);
+    };
+  }, [isEnabled]);
+
+  const handleDashboardClick = () => {
+    setHasNotification(false); // Reset notification state when clicked
+    navigate("/dashboard");
+  };
 
   return (
     <nav className={cn(
@@ -30,7 +80,7 @@ export function BottomNavigation() {
           return (
             <button
               key={item.path}
-              onClick={() => navigate(item.path)}
+              onClick={item.path === "/dashboard" ? handleDashboardClick : () => navigate(item.path)}
               className={cn(
                 "flex flex-col items-center justify-center h-full transition-colors relative",
                 isActive 
@@ -40,12 +90,12 @@ export function BottomNavigation() {
             >
               <div className="relative">
                 <item.icon className={cn(
-                  "h-5 w-5 mb-1 transition-colors duration-300",
-                  item.path === "/dashboard" && "text-red-500 animate-pulse"
+                  "h-5 w-5 mb-1 transition-colors duration-500",
+                  item.path === "/dashboard" && hasNotification && "text-red-500 animate-slow-pulse"
                 )} />
                 {/* Show notification indicator on dashboard tab */}
-                {item.path === "/dashboard" && (
-                  <div className="absolute top-0 left-0 h-3 w-3 bg-red-500 rounded-full border border-background animate-pulse"></div>
+                {item.path === "/dashboard" && hasNotification && (
+                  <div className="absolute top-0 left-0 h-3 w-3 bg-red-500 rounded-full border border-background animate-slow-pulse"></div>
                 )}
               </div>
               <span className="text-xs font-medium">{item.label}</span>
