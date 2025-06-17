@@ -1,4 +1,4 @@
-import { Home, UtensilsCrossed, Calendar, ShoppingBag, Wrench } from "lucide-react";
+import { Home, UtensilsCrossed, Calendar, ShoppingBag, Wrench, LayoutDashboard } from "lucide-react";
 import { useLocation } from "wouter";
 import { cn } from "@/lib/utils";
 import { useTheme } from "@/hooks/use-theme";
@@ -8,6 +8,7 @@ const navigationItems = [
   { icon: Calendar, label: "Events", path: "/events" },
   { icon: ShoppingBag, label: "Shopping", path: "/shopping" },
   { icon: Wrench, label: "Services", path: "/services" },
+  { icon: LayoutDashboard, label: "Dashboard", path: "/dashboard" },
 ];
 
 export function BottomNavigation() {
@@ -21,7 +22,7 @@ export function BottomNavigation() {
       "border-t border-border",
       "safe-area-inset-bottom"
     )}>
-      <div className="grid grid-cols-4 h-16">
+      <div className="grid grid-cols-5 h-16">
         {navigationItems.map((item) => {
           const isActive = location === item.path || 
             (item.path !== "/" && location.startsWith(item.path));
