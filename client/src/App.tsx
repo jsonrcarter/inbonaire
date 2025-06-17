@@ -30,16 +30,7 @@ const ThemeSettingsPage = React.lazy(() => import("@/pages/theme-settings-page")
 const SearchPage = React.lazy(() => import("@/pages/search-page"));
 const ChatPage = React.lazy(() => import("@/pages/chat-page"));
 const ChallengeBoardPage = React.lazy(() => import("@/pages/challenge-board-page"));
-const TourProvider = React.lazy(() => import("@/components/tour-provider").then(module => ({ default: module.TourProvider })));
-const BusinessHomePage = React.lazy(() => import("@/pages/business/business-home-page"));
-const BusinessMenuPage = React.lazy(() => import("@/pages/business/business-menu-page"));
-const BusinessOrdersPage = React.lazy(() => import("@/pages/business/business-orders-page"));
-const BusinessAnalyticsPage = React.lazy(() => import("@/pages/business/business-analytics-page"));
-const BusinessSettingsPage = React.lazy(() => import("@/pages/business/business-settings-page"));
-const BusinessProfilePage = React.lazy(() => import("@/pages/business/business-profile-page"));
-const BusinessInventoryPage = React.lazy(() => import("@/pages/business/business-inventory-page"));
-const BusinessNotificationsPage = React.lazy(() => import("@/pages/business/business-notifications-page"));
-const BusinessDashboardPage = React.lazy(() => import("@/pages/business/business-dashboard-page"));
+// Business pages temporarily removed
 const OrderingDemo = React.lazy(() => import("@/pages/ordering-demo"));
 const SyncDemoPage = React.lazy(() => import("@/pages/sync-demo-page"));
 const DemoLoginPage = React.lazy(() => import("@/pages/demo-login-page"));
@@ -97,16 +88,7 @@ const Router: React.FC = () => {
       <ProtectedRoute path="/business-subscription" component={() => <LazyRoute Component={BusinessSubscriptionPage} />} />
       <ProtectedRoute path="/subscription-success" component={() => <LazyRoute Component={SubscriptionSuccessPage} />} />
 
-      {/* Business Management Routes */}
-      <BusinessRoute path="/business/home" component={() => <LazyRoute Component={BusinessHomePage} />} />
-      <BusinessRoute path="/business/menu" component={() => <LazyRoute Component={BusinessMenuPage} />} />
-      <BusinessRoute path="/business/orders" component={() => <LazyRoute Component={BusinessOrdersPage} />} />
-      <BusinessRoute path="/business/analytics" component={() => <LazyRoute Component={BusinessAnalyticsPage} />} />
-      <BusinessRoute path="/business/settings" component={() => <LazyRoute Component={BusinessSettingsPage} />} />
-      <BusinessRoute path="/business/profile" component={() => <LazyRoute Component={BusinessProfilePage} />} />
-      <BusinessRoute path="/business/inventory" component={() => <LazyRoute Component={BusinessInventoryPage} />} />
-      <BusinessRoute path="/business/notifications" component={() => <LazyRoute Component={BusinessNotificationsPage} />} />
-      <BusinessRoute path="/business/dashboard" component={() => <LazyRoute Component={BusinessDashboardPage} />} />
+      {/* Business routes temporarily removed */}
 
       {/* Fallback for unknown routes */}
       <Route component={() => <div>Page not found</div>} />
@@ -127,17 +109,13 @@ function App() {
                   <div className="animate-spin w-8 h-8 border-4 border-primary border-t-transparent rounded-full" aria-label="Loading"/>
                 </div>
               }>
-                <LazyRoute Component={() => (
-                  <TourProvider>
-                    <div className="flex flex-col min-h-screen">
-                      <GoogleMapsProvider>
-                        <Router />
-                        <BottomNavigation />
-                      </GoogleMapsProvider>
-                      <Toaster />
-                    </div>
-                  </TourProvider>
-                )} />
+                <div className="flex flex-col min-h-screen">
+                  <GoogleMapsProvider>
+                    <Router />
+                    <BottomNavigation />
+                  </GoogleMapsProvider>
+                  <Toaster />
+                </div>
               </React.Suspense>
             </AuthProvider>
           </LocationProvider>

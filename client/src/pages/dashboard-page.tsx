@@ -5,6 +5,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Input } from "@/components/ui/input";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { useLocation } from "wouter";
 import { 
   ShoppingCart, 
@@ -20,7 +22,10 @@ import {
   Home as HomeIcon,
   Bell,
   ChefHat,
-  Users
+  Users,
+  MessageSquare,
+  Send,
+  Search
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useQuery } from "@tanstack/react-query";
@@ -29,6 +34,8 @@ import { format, isToday, isTomorrow } from "date-fns";
 export default function DashboardPage() {
   const { user } = useAuth();
   const [, navigate] = useLocation();
+  const [activeTab, setActiveTab] = useState("overview");
+  const [messageText, setMessageText] = useState("");
 
   if (!user) {
     return (
@@ -99,6 +106,11 @@ export default function DashboardPage() {
 
   const { data: orders, isLoading: ordersLoading } = useQuery({
     queryKey: ['/api/orders'],
+    enabled: !!user
+  });
+
+  const { data: messages, isLoading: messagesLoading } = useQuery({
+    queryKey: ['/api/messages'],
     enabled: !!user
   });
 
