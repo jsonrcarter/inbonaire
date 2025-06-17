@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useAuth } from "@/hooks/use-auth";
 import { useLocation } from "wouter";
 import { AppHeader } from "@/components/app-header";
@@ -38,6 +38,47 @@ export default function DashboardPage() {
   const [, navigate] = useLocation();
   const [activeTab, setActiveTab] = useState("overview");
   const [selectedFriend, setSelectedFriend] = useState<Friend | null>(null);
+  const [hasError, setHasError] = useState(false);
+
+  // Error boundary effect
+  useEffect(() => {
+    const handleError = (event: ErrorEvent) => {
+      console.error('Dashboard error:', event.error);
+      setHasError(true);
+    };
+
+    const handleRejection = (event: PromiseRejectionEvent) => {
+      console.error('Unhandled promise rejection:', event.reason);
+      event.preventDefault(); // Prevent the default handling
+      setHasError(true);
+    };
+
+    window.addEventListener('error', handleError);
+    window.addEventListener('unhandledrejection', handleRejection);
+
+    return () => {
+      window.removeEventListener('error', handleError);
+      window.removeEventListener('unhandledrejection', handleRejection);
+    };
+  }, []);
+
+  // Show error state if there's an error
+  if (hasError) {
+    return (
+      <div className="min-h-screen bg-background">
+        <AppHeader title="Dashboard" />
+        <div className="container mx-auto px-4 py-6 pb-20">
+          <div className="text-center space-y-4">
+            <h2 className="text-xl font-semibold">Something went wrong</h2>
+            <p className="text-muted-foreground">Please refresh the page to try again.</p>
+            <Button onClick={() => window.location.reload()}>
+              Refresh Page
+            </Button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   // Show loading state while authentication is being checked
   if (isLoading) {
@@ -75,21 +116,32 @@ export default function DashboardPage() {
 
   const showDemoPrompt = !user;
 
-  return (
-    <div className="min-h-screen bg-background">
-      <AppHeader 
-        title="Dashboard" 
-        rightContent={
-          <div className="relative">
-            <Button variant="ghost" size="sm" className="p-0 h-8 w-8 rounded-full">
-              <Bell className="h-4 w-4" />
-            </Button>
-            <div className="absolute -top-1 -right-1 h-4 w-4 bg-red-500 rounded-full flex items-center justify-center">
-              <span className="text-xs text-white font-medium">3</span>
+  // Safe navigation wrapper
+  const safeNavigate = (path: string) => {
+    try {
+      navigate(path);
+    } catch (error) {
+      console.error('Navigation error:', error);
+      setHasError(true);
+    }
+  };
+
+  try {
+    return (
+      <div className="min-h-screen bg-background">
+        <AppHeader 
+          title="Dashboard" 
+          rightContent={
+            <div className="relative">
+              <Button variant="ghost" size="sm" className="p-0 h-8 w-8 rounded-full">
+                <Bell className="h-4 w-4" />
+              </Button>
+              <div className="absolute -top-1 -right-1 h-4 w-4 bg-red-500 rounded-full flex items-center justify-center">
+                <span className="text-xs text-white font-medium">3</span>
+              </div>
             </div>
-          </div>
-        }
-      />
+          }
+        />
 
       <div className="container mx-auto px-4 py-6 pb-20">
         {/* Welcome Message */}
@@ -101,10 +153,10 @@ export default function DashboardPage() {
           </p>
           {showDemoPrompt && (
             <div className="mt-3 flex gap-2">
-              <Button size="sm" onClick={() => navigate('/demo-login')}>
+              <Button size="sm" onClick={() => safeNavigate('/demo-login')}>
                 Quick Demo Login
               </Button>
-              <Button size="sm" variant="outline" onClick={() => navigate('/auth')}>
+              <Button size="sm" variant="outline" onClick={() => safeNavigate('/auth')}>
                 Create Account
               </Button>
             </div>
@@ -561,7 +613,7 @@ export default function DashboardPage() {
               </Card>
 
               {/* Rentals Card */}
-              <Card className="cursor-pointer hover:shadow-md transition-shadow" onClick={() => navigate('/rentals')}>
+              <Card className="cursor-pointer hover:shadow-md transition-shadow" onClick={() => safeNavigate('/rentals')}>
                 <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                   <CardTitle className="text-sm font-medium">Rentals</CardTitle>
                   <Home className="h-4 w-4 text-muted-foreground" />
@@ -1024,4 +1076,21 @@ export default function DashboardPage() {
       </Dialog>
     </div>
   );
+  } catch (error) {
+    console.error('Dashboard render error:', error);
+    return (
+      <div className="min-h-screen bg-background">
+        <AppHeader title="Dashboard" />
+        <div className="container mx-auto px-4 py-6 pb-20">
+          <div className="text-center space-y-4">
+            <h2 className="text-xl font-semibold">Dashboard Error</h2>
+            <p className="text-muted-foreground">Unable to load dashboard. Please refresh the page.</p>
+            <Button onClick={() => window.location.reload()}>
+              Refresh Page
+            </Button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 }
