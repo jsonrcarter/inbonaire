@@ -13,7 +13,6 @@ import { BusinessRoute } from "@/lib/business-route";
 import { BottomNavigation } from "@/components/bottom-navigation";
 
 
-
 // Static imports for critical pages
 import HomePage from "@/pages/home-page";
 import FoodPage from "@/pages/food-page";
@@ -134,3 +133,4 @@ export default function App() {
     </QueryClientProvider>
   );
 }
+```
