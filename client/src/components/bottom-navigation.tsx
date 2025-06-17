@@ -42,7 +42,7 @@ export function BottomNavigation() {
                 <item.icon className={cn("h-5 w-5 mb-1")} />
                 {/* Show notification indicator on dashboard tab */}
                 {item.path === "/dashboard" && (
-                  <div className="absolute -top-0.5 -right-0.5 h-2.5 w-2.5 bg-red-500 rounded-full border border-background animate-pulse"></div>
+                  <div className="absolute -top-1 -left-1 h-4 w-4 bg-red-500 rounded-full border-2 border-background animate-pulse"></div>
                 )}
               </div>
               <span className="text-xs font-medium">{item.label}</span>
