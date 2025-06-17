@@ -3,7 +3,6 @@ import { useLocation } from "wouter";
 import { cn } from "@/lib/utils";
 import { useTheme } from "@/hooks/use-theme";
 import { useState, useEffect } from "react";
-import { useNotifications } from "@/hooks/use-notifications";
 
 const navigationItems = [
   { icon: UtensilsCrossed, label: "Food", path: "/" },
@@ -16,19 +15,16 @@ const navigationItems = [
 export function BottomNavigation() {
   const [location, navigate] = useLocation();
   const { theme } = useTheme();
-  const { isEnabled } = useNotifications();
   const [hasNotification, setHasNotification] = useState(false);
 
   // Listen for notifications and messages
   useEffect(() => {
-    // Listen for push notifications
-    if ('serviceWorker' in navigator && isEnabled) {
-      navigator.serviceWorker.addEventListener('message', (event) => {
-        if (event.data && event.data.type === 'notification') {
-          setHasNotification(true);
-        }
-      });
-    }
+    // Listen for custom notification events
+    const handleNotification = () => {
+      setHasNotification(true);
+    };
+
+    window.addEventListener('new-notification', handleNotification);
 
     // Listen for WebSocket messages (chat messages, etc.)
     const handleWebSocketMessage = (event: MessageEvent) => {
@@ -42,26 +38,29 @@ export function BottomNavigation() {
       }
     };
 
-    // Add event listener for custom notification events
-    window.addEventListener('new-notification', () => {
-      setHasNotification(true);
-    });
+    // Listen for push notifications
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.addEventListener('message', (event) => {
+        if (event.data && event.data.type === 'notification') {
+          setHasNotification(true);
+        }
+      });
+    }
 
-    // Simulate notification for demo (remove in production)
+    // Demo notification after 5 seconds
     const demoTimer = setTimeout(() => {
       setHasNotification(true);
     }, 5000);
 
     return () => {
-      window.removeEventListener('new-notification', () => {
-        setHasNotification(true);
-      });
+      window.removeEventListener('new-notification', handleNotification);
       clearTimeout(demoTimer);
     };
-  }, [isEnabled]);
+  }, []);
 
+  // Handle dashboard click - reset notification state
   const handleDashboardClick = () => {
-    setHasNotification(false); // Reset notification state when clicked
+    setHasNotification(false);
     navigate("/dashboard");
   };
 
