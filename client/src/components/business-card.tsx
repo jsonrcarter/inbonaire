@@ -242,7 +242,7 @@ export function BusinessCard({ business, compact = false, onViewMenu, showOrderB
         </div>
 
         {/* Action buttons for restaurants */}
-        {(business.businessType === 'RESTAURANT' || showOrderButton) && onViewMenu && (
+        {business.businessType === 'RESTAURANT' && onViewMenu && (
           <div className="mt-4 pt-3 border-t border-border">
             <Button 
               variant="outline" 
@@ -250,6 +250,7 @@ export function BusinessCard({ business, compact = false, onViewMenu, showOrderB
               className="w-full"
               onClick={handleViewMenu}
             >
+              <ChefHat className="h-4 w-4 mr-2" />
               View Menu
             </Button>
           </div>
