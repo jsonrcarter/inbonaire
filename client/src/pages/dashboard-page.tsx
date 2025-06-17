@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   Bell,
   ShoppingCart,
@@ -19,7 +20,8 @@ import {
   Users,
   Mail,
   UserPlus,
-  Settings
+  Settings,
+  Heart
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -32,54 +34,46 @@ interface Friend {
 }
 
 export default function DashboardPage() {
-  const { user } = useAuth();
+  const { user, isLoading } = useAuth();
   const [, navigate] = useLocation();
   const [activeTab, setActiveTab] = useState("overview");
   const [selectedFriend, setSelectedFriend] = useState<Friend | null>(null);
 
-  // Show login prompt if no user is authenticated
-  if (!user) {
+  // Show loading state while authentication is being checked
+  if (isLoading) {
     return (
-      <div className="flex flex-col min-h-screen bg-background">
-        <AppHeader />
-        <div className="flex-1 flex items-center justify-center p-4">
-          <Card className="w-full max-w-md text-center">
-            <CardHeader>
-              <CardTitle className="flex items-center justify-center gap-2">
-                <Bell className="h-5 w-5" />
-                Dashboard Access
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <p className="text-muted-foreground">
-                Please log in to access your personalized dashboard with orders, events, and activity overview.
-              </p>
-              <Button 
-                onClick={() => navigate('/demo-login')} 
-                className="w-full"
-              >
-                Quick Demo Login
-              </Button>
-              <Button 
-                variant="outline" 
-                onClick={() => navigate('/auth')} 
-                className="w-full"
-              >
-                Full Registration
-              </Button>
-              <Button 
-                variant="ghost" 
-                onClick={() => navigate('/')} 
-                className="w-full"
-              >
-                Back to Home
-              </Button>
-            </CardContent>
-          </Card>
+      <div className="min-h-screen bg-background">
+        <AppHeader title="Dashboard" />
+        <div className="container mx-auto px-4 py-6 pb-20">
+          <div className="space-y-6">
+            <div className="space-y-4">
+              <Skeleton className="h-8 w-64" />
+              <Skeleton className="h-4 w-96" />
+            </div>
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+              {[...Array(4)].map((_, i) => (
+                <Skeleton key={i} className="h-20" />
+              ))}
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+              {[...Array(8)].map((_, i) => (
+                <Skeleton key={i} className="h-96" />
+              ))}
+            </div>
+          </div>
         </div>
       </div>
     );
   }
+
+  // Use demo data when no user is authenticated
+  const displayUser = user || {
+    fullName: "Demo User",
+    username: "demo",
+    email: "demo@inbonaire.com"
+  };
+
+  const showDemoPrompt = !user;
 
   return (
     <div className="min-h-screen bg-background">
@@ -100,8 +94,21 @@ export default function DashboardPage() {
       <div className="container mx-auto px-4 py-6 pb-20">
         {/* Welcome Message */}
         <div className="mb-6">
-          <h1 className="text-2xl font-bold mb-2">Welcome back, {user.fullName || user.username}!</h1>
-          <p className="text-muted-foreground">Here's your activity overview and recent updates.</p>
+          <h1 className="text-2xl font-bold mb-2">Welcome back, {displayUser.fullName || displayUser.username}!</h1>
+          <p className="text-muted-foreground">
+            {showDemoPrompt ? "Explore the demo dashboard below. " : ""}
+            Here's your activity overview and recent updates.
+          </p>
+          {showDemoPrompt && (
+            <div className="mt-3 flex gap-2">
+              <Button size="sm" onClick={() => navigate('/demo-login')}>
+                Quick Demo Login
+              </Button>
+              <Button size="sm" variant="outline" onClick={() => navigate('/auth')}>
+                Create Account
+              </Button>
+            </div>
+          )}
         </div>
 
         <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">

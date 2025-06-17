@@ -40,9 +40,13 @@ export function AppHeader({
   const { theme } = useTheme();
 
   const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const value = e.target.value;
-    setSearchQuery(value);
-    onSearch?.(value);
+    const query = e.target.value;
+    setSearchQuery(query);
+    try {
+      onSearch?.(query);
+    } catch (error) {
+      console.warn('Search handler error:', error);
+    }
   };
 
   const handleBack = () => {
@@ -75,7 +79,7 @@ export function AppHeader({
               <ArrowLeft className="h-4 w-4" />
             </Button>
           )}
-          
+
           <img 
             src="/assets/Inbonaire-02 3d.png" 
             alt="inBonaire" 
@@ -102,7 +106,7 @@ export function AppHeader({
               <LayoutDashboard className="h-4 w-4" />
             </Button>
           )}
-          
+
           {/* Menu button */}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -169,7 +173,7 @@ export function AppHeader({
             </DropdownMenuContent>
           </DropdownMenu>
 
-          
+
           <ThemeToggle />
           {user ? (
             <Button
@@ -200,9 +204,9 @@ export function AppHeader({
         </div>
       </div>
 
-      
 
-      
+
+
     </header>
   );
 }
