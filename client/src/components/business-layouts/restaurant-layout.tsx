@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { DietaryFilters } from "@/components/dietary-filters";
 import { OrderPopup } from "@/components/order-popup";
+import { PremiumTag } from "@/components/premium-tag";
 import { 
   ChefHat, 
   Clock, 

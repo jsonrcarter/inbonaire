@@ -12,6 +12,7 @@ import { WebSocketServer } from 'ws';
 import WebSocket from 'ws';
 import Stripe from 'stripe';
 import * as inventoryController from './controllers/inventory-controller';
+import { initializeAdCampaigns, getBusinessesWithPremiumStatus, activateAdCampaign, deactivateAdCampaign, getPremiumStatus } from "./ad-campaign-service";
 
 
 // Initialize Stripe with the secret key
@@ -580,6 +581,9 @@ async function seedDatabase() {
 }
 
 export async function registerRoutes(app: Express): Promise<Server> {
+  // Initialize ad campaigns for premium tag sync
+  initializeAdCampaigns();
+  
   // Setup authentication routes
   setupAuth(app);
 
@@ -814,6 +818,9 @@ app.post("/api/business/setup", async (req, res) => {
         isFavorite = await storage.checkFavorite(req.user.id, id);
       }
 
+      // Get premium status from ad campaign service
+      const premiumStatus = getPremiumStatus(id);
+
       const businessDetails = {
         ...business,
         categories: categories.map(c => c.category),
@@ -833,7 +840,9 @@ app.post("/api/business/setup", async (req, res) => {
         avgRating,
         reviewCount: reviews.length,
         deals,
-        isFavorite
+        isFavorite,
+        isPremium: premiumStatus.isPremium,
+        premiumStatus: premiumStatus.status
       };
 
       res.json(businessDetails);
