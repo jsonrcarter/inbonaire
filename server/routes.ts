@@ -1804,6 +1804,109 @@ app.post("/api/business/setup", async (req, res) => {
     }
   });
 
+  // Messages API Routes
+  app.get('/api/messages', authMiddleware, async (req, res) => {
+    try {
+      const userId = req.user.id;
+      
+      // Mock message data - in real implementation would fetch from database
+      const mockMessages = [
+        {
+          id: 1,
+          senderName: "Ocean View Restaurant",
+          businessName: "Ocean View Restaurant",
+          content: "Your table reservation for tonight at 7 PM is confirmed. Looking forward to serving you!",
+          type: "reservation",
+          isRead: false,
+          priority: "normal",
+          createdAt: new Date(Date.now() - 15 * 60 * 1000), // 15 minutes ago
+          userId: userId
+        },
+        {
+          id: 2,
+          senderName: "Bonaire Diving Center",
+          businessName: "Bonaire Diving Center",
+          content: "Thank you for your diving equipment rental. Please return the gear by 5 PM tomorrow.",
+          type: "rental",
+          isRead: false,
+          priority: "normal",
+          createdAt: new Date(Date.now() - 2 * 60 * 60 * 1000), // 2 hours ago
+          userId: userId
+        },
+        {
+          id: 3,
+          senderName: "Support Team",
+          businessName: "inBonaire Support",
+          content: "Welcome to inBonaire! We're here to help you discover the best of our beautiful island.",
+          type: "welcome",
+          isRead: true,
+          priority: "normal",
+          createdAt: new Date(Date.now() - 24 * 60 * 60 * 1000), // 1 day ago
+          userId: userId
+        },
+        {
+          id: 4,
+          senderName: "Tropical Market",
+          businessName: "Tropical Market",
+          content: "Your grocery order is ready for pickup. We close at 8 PM today.",
+          type: "order",
+          isRead: false,
+          priority: "high",
+          createdAt: new Date(Date.now() - 45 * 60 * 1000), // 45 minutes ago
+          userId: userId
+        }
+      ];
+      
+      // Sort by creation date, newest first
+      const sortedMessages = mockMessages.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+      
+      res.json(sortedMessages);
+    } catch (error) {
+      logger.error('Error fetching messages:', error);
+      res.status(500).json({ error: 'Failed to fetch messages' });
+    }
+  });
+
+  // Send message
+  app.post('/api/messages', authMiddleware, async (req, res) => {
+    try {
+      const { content, recipientId, businessId } = req.body;
+      
+      if (!content || content.trim().length === 0) {
+        return res.status(400).json({ error: 'Message content is required' });
+      }
+      
+      // In real implementation, would save to database and send notification
+      const newMessage = {
+        id: Date.now(),
+        senderId: req.user.id,
+        content: content.trim(),
+        recipientId,
+        businessId,
+        isRead: false,
+        createdAt: new Date(),
+        type: 'user_message'
+      };
+      
+      res.json({ success: true, message: newMessage });
+    } catch (error) {
+      logger.error('Error sending message:', error);
+      res.status(500).json({ error: 'Failed to send message' });
+    }
+  });
+
+  // Mark message as read
+  app.post('/api/messages/:id/read', authMiddleware, async (req, res) => {
+    try {
+      const messageId = parseInt(req.params.id);
+      // In real implementation, would update message status in database
+      res.json({ success: true });
+    } catch (error) {
+      logger.error('Error marking message as read:', error);
+      res.status(500).json({ error: 'Failed to mark message as read' });
+    }
+  });
+
   // Superadmin Analytics API Routes
   app.get('/api/superadmin/analytics/platform', authMiddleware, rbacMiddleware(['SUPERADMIN']), async (req, res) => {
     try {
