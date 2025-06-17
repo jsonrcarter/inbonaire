@@ -96,25 +96,25 @@ export default function DashboardPage() {
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
               <Card>
                 <CardContent className="p-4 text-center">
-                  <div className="text-2xl font-bold text-primary">0</div>
+                  <div className="text-2xl font-bold text-primary">12</div>
                   <div className="text-sm text-muted-foreground">Total Orders</div>
                 </CardContent>
               </Card>
               <Card>
                 <CardContent className="p-4 text-center">
-                  <div className="text-2xl font-bold text-green-600">0</div>
+                  <div className="text-2xl font-bold text-green-600">3</div>
                   <div className="text-sm text-muted-foreground">Active Reservations</div>
                 </CardContent>
               </Card>
               <Card>
                 <CardContent className="p-4 text-center">
-                  <div className="text-2xl font-bold text-blue-600">0</div>
+                  <div className="text-2xl font-bold text-blue-600">5</div>
                   <div className="text-sm text-muted-foreground">Upcoming Events</div>
                 </CardContent>
               </Card>
               <Card>
                 <CardContent className="p-4 text-center">
-                  <div className="text-2xl font-bold text-orange-600">0</div>
+                  <div className="text-2xl font-bold text-orange-600">8</div>
                   <div className="text-sm text-muted-foreground">Favorites</div>
                 </CardContent>
               </Card>
@@ -130,8 +130,18 @@ export default function DashboardPage() {
                   <ShoppingCart className="h-4 w-4 text-muted-foreground" />
                 </CardHeader>
                 <CardContent>
-                  <div className="text-2xl font-bold">0</div>
-                  <p className="text-xs text-muted-foreground">No recent orders</p>
+                  <div className="text-2xl font-bold">3</div>
+                  <p className="text-xs text-muted-foreground">2 active, 1 completed today</p>
+                  <div className="mt-2 space-y-1">
+                    <div className="flex justify-between items-center text-xs">
+                      <span className="text-muted-foreground">Ocean View Restaurant</span>
+                      <span className="text-green-600 font-medium">Preparing</span>
+                    </div>
+                    <div className="flex justify-between items-center text-xs">
+                      <span className="text-muted-foreground">Island Cafe</span>
+                      <span className="text-blue-600 font-medium">Confirmed</span>
+                    </div>
+                  </div>
                   <div className="mt-4">
                     <Button variant="outline" size="sm" className="w-full">
                       View All Orders
@@ -147,8 +157,18 @@ export default function DashboardPage() {
                   <Calendar className="h-4 w-4 text-muted-foreground" />
                 </CardHeader>
                 <CardContent>
-                  <div className="text-2xl font-bold">0</div>
-                  <p className="text-xs text-muted-foreground">No upcoming events</p>
+                  <div className="text-2xl font-bold">2</div>
+                  <p className="text-xs text-muted-foreground">1 registered, 1 attending</p>
+                  <div className="mt-2 space-y-1">
+                    <div className="flex justify-between items-center text-xs">
+                      <span className="text-muted-foreground">Beach Cleanup Festival</span>
+                      <span className="text-green-600 font-medium">Tomorrow</span>
+                    </div>
+                    <div className="flex justify-between items-center text-xs">
+                      <span className="text-muted-foreground">Local Art Exhibition</span>
+                      <span className="text-blue-600 font-medium">Dec 22</span>
+                    </div>
+                  </div>
                   <div className="mt-4">
                     <Button variant="outline" size="sm" className="w-full">
                       Browse Events
@@ -164,8 +184,18 @@ export default function DashboardPage() {
                   <TrendingUp className="h-4 w-4 text-muted-foreground" />
                 </CardHeader>
                 <CardContent>
-                  <div className="text-2xl font-bold">0</div>
-                  <p className="text-xs text-muted-foreground">No active challenges</p>
+                  <div className="text-2xl font-bold">3</div>
+                  <p className="text-xs text-muted-foreground">2 active, 1 completed</p>
+                  <div className="mt-2 space-y-1">
+                    <div className="flex justify-between items-center text-xs">
+                      <span className="text-muted-foreground">30-Day Eco Challenge</span>
+                      <span className="text-green-600 font-medium">Day 12/30</span>
+                    </div>
+                    <div className="flex justify-between items-center text-xs">
+                      <span className="text-muted-foreground">Local Business Tour</span>
+                      <span className="text-orange-600 font-medium">3/5 visits</span>
+                    </div>
+                  </div>
                   <div className="mt-4">
                     <Button variant="outline" size="sm" className="w-full">
                       Join Challenges
@@ -181,8 +211,18 @@ export default function DashboardPage() {
                   <Gift className="h-4 w-4 text-muted-foreground" />
                 </CardHeader>
                 <CardContent>
-                  <div className="text-2xl font-bold">0</div>
-                  <p className="text-xs text-muted-foreground">No active trades</p>
+                  <div className="text-2xl font-bold">2</div>
+                  <p className="text-xs text-muted-foreground">1 pending, 1 completed</p>
+                  <div className="mt-2 space-y-1">
+                    <div className="flex justify-between items-center text-xs">
+                      <span className="text-muted-foreground">Bicycle for Surfboard</span>
+                      <span className="text-yellow-600 font-medium">Pending</span>
+                    </div>
+                    <div className="flex justify-between items-center text-xs">
+                      <span className="text-muted-foreground">Books Exchange</span>
+                      <span className="text-green-600 font-medium">Completed</span>
+                    </div>
+                  </div>
                   <div className="mt-4">
                     <Button variant="outline" size="sm" className="w-full">
                       Start Trading
@@ -198,8 +238,18 @@ export default function DashboardPage() {
                   <Home className="h-4 w-4 text-muted-foreground" />
                 </CardHeader>
                 <CardContent>
-                  <div className="text-2xl font-bold">0</div>
-                  <p className="text-xs text-muted-foreground">No rental bookings</p>
+                  <div className="text-2xl font-bold">1</div>
+                  <p className="text-xs text-muted-foreground">1 active booking</p>
+                  <div className="mt-2 space-y-1">
+                    <div className="flex justify-between items-center text-xs">
+                      <span className="text-muted-foreground">Beach Villa Weekend</span>
+                      <span className="text-blue-600 font-medium">Dec 23-25</span>
+                    </div>
+                    <div className="flex justify-between items-center text-xs">
+                      <span className="text-muted-foreground">$120/night</span>
+                      <span className="text-green-600 font-medium">Confirmed</span>
+                    </div>
+                  </div>
                   <div className="mt-4">
                     <Button variant="outline" size="sm" className="w-full">
                       Find Rentals
@@ -215,8 +265,18 @@ export default function DashboardPage() {
                   <Clock className="h-4 w-4 text-muted-foreground" />
                 </CardHeader>
                 <CardContent>
-                  <div className="text-2xl font-bold">0</div>
-                  <p className="text-xs text-muted-foreground">No upcoming bookings</p>
+                  <div className="text-2xl font-bold">2</div>
+                  <p className="text-xs text-muted-foreground">1 confirmed, 1 pending</p>
+                  <div className="mt-2 space-y-1">
+                    <div className="flex justify-between items-center text-xs">
+                      <span className="text-muted-foreground">Sunset Dinner - Ocean View</span>
+                      <span className="text-green-600 font-medium">Today 7PM</span>
+                    </div>
+                    <div className="flex justify-between items-center text-xs">
+                      <span className="text-muted-foreground">Spa Treatment - Wellness</span>
+                      <span className="text-yellow-600 font-medium">Dec 20</span>
+                    </div>
+                  </div>
                   <div className="mt-4">
                     <Button variant="outline" size="sm" className="w-full">
                       Make Booking
@@ -232,11 +292,21 @@ export default function DashboardPage() {
                   <Users className="h-4 w-4 text-muted-foreground" />
                 </CardHeader>
                 <CardContent>
-                  <div className="text-2xl font-bold">0</div>
-                  <p className="text-xs text-muted-foreground">No friends added yet</p>
+                  <div className="text-2xl font-bold">15</div>
+                  <p className="text-xs text-muted-foreground">3 online, 2 new requests</p>
+                  <div className="mt-2 space-y-1">
+                    <div className="flex justify-between items-center text-xs">
+                      <span className="text-muted-foreground">Sarah M., Alex K., Mike R.</span>
+                      <span className="text-green-600 font-medium">Online</span>
+                    </div>
+                    <div className="flex justify-between items-center text-xs">
+                      <span className="text-muted-foreground">2 friend requests</span>
+                      <span className="text-blue-600 font-medium">New</span>
+                    </div>
+                  </div>
                   <div className="mt-4">
                     <Button variant="outline" size="sm" className="w-full">
-                      Find Friends
+                      View Friends
                     </Button>
                   </div>
                 </CardContent>
@@ -249,13 +319,59 @@ export default function DashboardPage() {
               <CardHeader>
                 <CardTitle>Recent Activity</CardTitle>
               </CardHeader>
-              <CardContent>
-                <div className="text-center py-8">
-                  <Clock className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
-                  <p className="text-muted-foreground">No recent activity to show</p>
-                  <p className="text-sm text-muted-foreground mt-2">
-                    Start exploring restaurants and events to see your activity here!
-                  </p>
+              <CardContent className="space-y-4">
+                {/* Activity Items */}
+                <div className="space-y-3">
+                  <div className="flex items-start space-x-3 p-3 rounded-lg bg-muted/50">
+                    <div className="w-2 h-2 bg-green-500 rounded-full mt-2"></div>
+                    <div className="flex-1">
+                      <p className="text-sm font-medium">Order completed</p>
+                      <p className="text-xs text-muted-foreground">Ocean View Restaurant - Seafood Platter delivered</p>
+                      <p className="text-xs text-muted-foreground">2 hours ago</p>
+                    </div>
+                  </div>
+                  
+                  <div className="flex items-start space-x-3 p-3 rounded-lg bg-muted/50">
+                    <div className="w-2 h-2 bg-blue-500 rounded-full mt-2"></div>
+                    <div className="flex-1">
+                      <p className="text-sm font-medium">Event registered</p>
+                      <p className="text-xs text-muted-foreground">Beach Cleanup Festival - Tomorrow 9AM</p>
+                      <p className="text-xs text-muted-foreground">1 day ago</p>
+                    </div>
+                  </div>
+                  
+                  <div className="flex items-start space-x-3 p-3 rounded-lg bg-muted/50">
+                    <div className="w-2 h-2 bg-orange-500 rounded-full mt-2"></div>
+                    <div className="flex-1">
+                      <p className="text-sm font-medium">Challenge progress</p>
+                      <p className="text-xs text-muted-foreground">30-Day Eco Challenge - Day 12 completed</p>
+                      <p className="text-xs text-muted-foreground">2 days ago</p>
+                    </div>
+                  </div>
+                  
+                  <div className="flex items-start space-x-3 p-3 rounded-lg bg-muted/50">
+                    <div className="w-2 h-2 bg-purple-500 rounded-full mt-2"></div>
+                    <div className="flex-1">
+                      <p className="text-sm font-medium">Booking confirmed</p>
+                      <p className="text-xs text-muted-foreground">Beach Villa Weekend - Dec 23-25</p>
+                      <p className="text-xs text-muted-foreground">3 days ago</p>
+                    </div>
+                  </div>
+                  
+                  <div className="flex items-start space-x-3 p-3 rounded-lg bg-muted/50">
+                    <div className="w-2 h-2 bg-yellow-500 rounded-full mt-2"></div>
+                    <div className="flex-1">
+                      <p className="text-sm font-medium">Friend request accepted</p>
+                      <p className="text-xs text-muted-foreground">Sarah M. is now your friend</p>
+                      <p className="text-xs text-muted-foreground">4 days ago</p>
+                    </div>
+                  </div>
+                </div>
+                
+                <div className="pt-4 border-t">
+                  <Button variant="outline" className="w-full">
+                    View All Activity
+                  </Button>
                 </div>
               </CardContent>
             </Card>
@@ -266,15 +382,79 @@ export default function DashboardPage() {
               <CardHeader>
                 <CardTitle>Messages</CardTitle>
               </CardHeader>
-              <CardContent>
-                <div className="text-center py-8">
-                  <MessageCircle className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
-                  <p className="text-muted-foreground">No messages yet</p>
-                  <p className="text-sm text-muted-foreground mt-2">
-                    Messages from businesses and other users will appear here
-                  </p>
-                  <Button className="mt-4" onClick={() => navigate('/chat')}>
-                    Start Chatting
+              <CardContent className="space-y-4">
+                {/* Message Conversations */}
+                <div className="space-y-3">
+                  <div className="flex items-start space-x-3 p-3 rounded-lg bg-muted/50 cursor-pointer hover:bg-muted/70 transition-colors">
+                    <div className="w-10 h-10 bg-blue-500 rounded-full flex items-center justify-center text-white text-sm font-medium">
+                      OV
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center justify-between">
+                        <p className="text-sm font-medium truncate">Ocean View Restaurant</p>
+                        <p className="text-xs text-muted-foreground">2 min ago</p>
+                      </div>
+                      <p className="text-xs text-muted-foreground truncate">Your order is ready for pickup! Thank you for choosing us.</p>
+                      <div className="w-2 h-2 bg-blue-500 rounded-full mt-1"></div>
+                    </div>
+                  </div>
+                  
+                  <div className="flex items-start space-x-3 p-3 rounded-lg bg-muted/50 cursor-pointer hover:bg-muted/70 transition-colors">
+                    <div className="w-10 h-10 bg-green-500 rounded-full flex items-center justify-center text-white text-sm font-medium">
+                      SM
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center justify-between">
+                        <p className="text-sm font-medium truncate">Sarah Martinez</p>
+                        <p className="text-xs text-muted-foreground">1 hour ago</p>
+                      </div>
+                      <p className="text-xs text-muted-foreground truncate">Hey! Are you going to the beach cleanup tomorrow?</p>
+                    </div>
+                  </div>
+                  
+                  <div className="flex items-start space-x-3 p-3 rounded-lg bg-muted/50 cursor-pointer hover:bg-muted/70 transition-colors">
+                    <div className="w-10 h-10 bg-purple-500 rounded-full flex items-center justify-center text-white text-sm font-medium">
+                      IC
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center justify-between">
+                        <p className="text-sm font-medium truncate">Island Cafe</p>
+                        <p className="text-xs text-muted-foreground">3 hours ago</p>
+                      </div>
+                      <p className="text-xs text-muted-foreground truncate">Your table reservation for tonight at 7PM is confirmed!</p>
+                    </div>
+                  </div>
+                  
+                  <div className="flex items-start space-x-3 p-3 rounded-lg bg-muted/50 cursor-pointer hover:bg-muted/70 transition-colors">
+                    <div className="w-10 h-10 bg-orange-500 rounded-full flex items-center justify-center text-white text-sm font-medium">
+                      AK
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center justify-between">
+                        <p className="text-sm font-medium truncate">Alex Kim</p>
+                        <p className="text-xs text-muted-foreground">1 day ago</p>
+                      </div>
+                      <p className="text-xs text-muted-foreground truncate">Thanks for the book recommendation! Just finished reading it.</p>
+                    </div>
+                  </div>
+                  
+                  <div className="flex items-start space-x-3 p-3 rounded-lg bg-muted/50 cursor-pointer hover:bg-muted/70 transition-colors">
+                    <div className="w-10 h-10 bg-red-500 rounded-full flex items-center justify-center text-white text-sm font-medium">
+                      WC
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center justify-between">
+                        <p className="text-sm font-medium truncate">Wellness Center</p>
+                        <p className="text-xs text-muted-foreground">2 days ago</p>
+                      </div>
+                      <p className="text-xs text-muted-foreground truncate">Reminder: Your spa appointment is scheduled for Dec 20th</p>
+                    </div>
+                  </div>
+                </div>
+                
+                <div className="pt-4 border-t">
+                  <Button className="w-full" onClick={() => navigate('/chat')}>
+                    View All Messages
                   </Button>
                 </div>
               </CardContent>
