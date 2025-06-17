@@ -29,7 +29,6 @@ import {
   Search
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { useQuery } from "@tanstack/react-query";
 import { format, isToday, isTomorrow } from "date-fns";
 
 export default function DashboardPage() {
@@ -38,37 +37,7 @@ export default function DashboardPage() {
   const [activeTab, setActiveTab] = useState("overview");
   const [messageText, setMessageText] = useState("");
 
-  // Dashboard data queries
-  const { data: dashboardData, isLoading: dashboardLoading } = useQuery({
-    queryKey: ['/api/dashboard/overview'],
-    enabled: !!user
-  });
-
-  const { data: notifications, isLoading: notificationsLoading } = useQuery({
-    queryKey: ['/api/notifications'],
-    enabled: !!user
-  });
-
-  const { data: messages, isLoading: messagesLoading } = useQuery({
-    queryKey: ['/api/messages'],
-    enabled: !!user
-  });
-
-  const { data: tradingData } = useQuery({
-    queryKey: ['/api/trading/items'],
-    enabled: !!user
-  });
-
-  const { data: rentalsData } = useQuery({
-    queryKey: ['/api/rentals/listings'],
-    enabled: !!user
-  });
-
-  const { data: challengesData } = useQuery({
-    queryKey: ['/api/challenges/active'],
-    enabled: !!user
-  });
-
+  // Show login prompt if no user is authenticated
   if (!user) {
     return (
       <div className="flex flex-col min-h-screen bg-background">
@@ -105,7 +74,7 @@ export default function DashboardPage() {
     );
   }
 
-  // Fetch real data from APIs
+  // Dashboard data queries
   const { data: dashboardData, isLoading: dashboardLoading } = useQuery({
     queryKey: ['/api/dashboard/overview'],
     enabled: !!user
@@ -113,6 +82,11 @@ export default function DashboardPage() {
 
   const { data: notifications, isLoading: notificationsLoading } = useQuery({
     queryKey: ['/api/notifications'],
+    enabled: !!user
+  });
+
+  const { data: messages, isLoading: messagesLoading } = useQuery({
+    queryKey: ['/api/dashboard/messages'],
     enabled: !!user
   });
 
@@ -138,11 +112,6 @@ export default function DashboardPage() {
 
   const { data: orders, isLoading: ordersLoading } = useQuery({
     queryKey: ['/api/orders'],
-    enabled: !!user
-  });
-
-  const { data: messages, isLoading: messagesLoading } = useQuery({
-    queryKey: ['/api/messages'],
     enabled: !!user
   });
 
@@ -219,34 +188,32 @@ export default function DashboardPage() {
           <TabsContent value="overview" className="space-y-6 mt-6">
 
         {/* Quick Stats */}
-        {dashboardData && (
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-            <Card>
-              <CardContent className="p-4 text-center">
-                <div className="text-2xl font-bold text-primary">{dashboardData.stats.totalOrders}</div>
-                <div className="text-sm text-muted-foreground">Total Orders</div>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardContent className="p-4 text-center">
-                <div className="text-2xl font-bold text-green-600">{dashboardData.stats.activeReservations}</div>
-                <div className="text-sm text-muted-foreground">Active Reservations</div>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardContent className="p-4 text-center">
-                <div className="text-2xl font-bold text-blue-600">{dashboardData.stats.upcomingEvents}</div>
-                <div className="text-sm text-muted-foreground">Upcoming Events</div>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardContent className="p-4 text-center">
-                <div className="text-2xl font-bold text-orange-600">{dashboardData.stats.favoriteBusinesses}</div>
-                <div className="text-sm text-muted-foreground">Favorites</div>
-              </CardContent>
-            </Card>
-          </div>
-        )}
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+          <Card>
+            <CardContent className="p-4 text-center">
+              <div className="text-2xl font-bold text-primary">{dashboardData?.stats?.totalOrders || 0}</div>
+              <div className="text-sm text-muted-foreground">Total Orders</div>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardContent className="p-4 text-center">
+              <div className="text-2xl font-bold text-green-600">{dashboardData?.stats?.activeReservations || 0}</div>
+              <div className="text-sm text-muted-foreground">Active Reservations</div>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardContent className="p-4 text-center">
+              <div className="text-2xl font-bold text-blue-600">{dashboardData?.stats?.upcomingEvents || 0}</div>
+              <div className="text-sm text-muted-foreground">Upcoming Events</div>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardContent className="p-4 text-center">
+              <div className="text-2xl font-bold text-orange-600">{dashboardData?.stats?.favoriteBusinesses || 0}</div>
+              <div className="text-sm text-muted-foreground">Favorites</div>
+            </CardContent>
+          </Card>
+        </div>
 
         {/* Activity Cards Grid */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
