@@ -120,6 +120,11 @@ inBonaire is a comprehensive local marketplace platform built for Bonaire, focus
 
 ## Changelog
 - June 15, 2025. Initial setup
+- June 17, 2025. Advertisement banner system implemented across all tabs with unified styling
+  - Removed all text content from advertisement banners for cleaner design
+  - Updated premium tag with crown icon
+  - Standardized "View More" button with orange color (50% transparency) and white text
+  - Integrated AdBanner component in food, events, shopping, and services pages
 
 ## User Preferences
 

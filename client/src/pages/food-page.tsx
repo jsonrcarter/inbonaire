@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { AppHeader } from "@/components/app-header";
+import { AdBanner } from "@/components/ad-banner";
 import { BusinessCard } from "@/components/business-card";
 import { CategoryFilters } from "@/components/category-filters";
 import { DealCard } from "@/components/deal-card";
@@ -234,55 +235,10 @@ export default function FoodPage() {
         <AppHeader onSearch={setSearchQuery} />
 
         <main className="container mx-auto px-4 pb-24">
-          {/* Food Sponsored Slideshow */}
-          <div className="relative rounded-lg overflow-hidden mb-6 mt-4">
-            <div className="absolute top-2 right-2 z-10">
-              <div className="text-xs font-medium px-2 py-1 bg-black/50 text-white rounded-sm">
-                Sponsored
-              </div>
-            </div>
-
-            <div className="embla" ref={emblaRef}>
-              <div className="embla__container flex">
-                {promotionalContent.map((promo, index) => (
-                  <div
-                    key={index}
-                    className="embla__slide flex-none w-full relative h-40 cursor-pointer"
-                    onClick={() => setShowSponsoredPopup(true)}
-                  >
-                    <div 
-                      className="absolute inset-0 bg-cover bg-center"
-                      style={{
-                        backgroundImage: `url(${promo.imageUrl})`
-                      }}
-                    />
-                    <div className="absolute inset-0 bg-black bg-opacity-20 flex flex-col justify-end p-4">
-                      <div className="flex justify-end items-center">
-                        <Button size="sm" variant="secondary">Learn More</Button>
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            <Button 
-              size="icon" 
-              variant="outline" 
-              className="absolute left-2 top-1/2 transform -translate-y-1/2 z-10 w-8 h-8 bg-white/80 hover:bg-white"
-              onClick={scrollPrev}
-            >
-              <ArrowLeft className="h-4 w-4" />
-            </Button>
-            <Button 
-              size="icon" 
-              variant="outline" 
-              className="absolute right-2 top-1/2 transform -translate-y-1/2 z-10 w-8 h-8 bg-white/80 hover:bg-white"
-              onClick={scrollNext}
-            >
-              <ArrowRight className="h-4 w-4" />
-            </Button>
-          </div>
+          {/* Advertisement Banner */}
+          <section className="mt-4">
+            <AdBanner />
+          </section>
 
           <div className="mb-2">
             <CustomBreadcrumbs 
