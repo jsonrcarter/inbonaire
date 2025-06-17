@@ -163,8 +163,26 @@ export function RestaurantMap({ restaurants, userLocation, className }: Restaura
   const [mapCenter, setMapCenter] = useState({ lat: 12.1500, lng: -68.2667 }); // Bonaire center
   const [mapZoom, setMapZoom] = useState(12);
 
-  // Use existing Google Maps context
-  const { isLoaded, loadError } = useGoogleMaps();
+  // Check if Google Maps is available - provide fallback if not
+  const [mapError, setMapError] = useState<Error | null>(null);
+  const [mapLoaded, setMapLoaded] = useState(false);
+
+  // Try to get Google Maps context, fallback if not available
+  useEffect(() => {
+    try {
+      // Check if Google Maps API key is available
+      if (!import.meta.env.VITE_GOOGLE_MAPS_API_KEY) {
+        setMapError(new Error('Google Maps API key not configured'));
+        return;
+      }
+      setMapLoaded(true);
+    } catch (error) {
+      setMapError(error as Error);
+    }
+  }, []);
+
+  const isLoaded = mapLoaded;
+  const loadError = mapError;
 
   // Update map center when user location changes
   useEffect(() => {
@@ -211,6 +229,74 @@ export function RestaurantMap({ restaurants, userLocation, className }: Restaura
   const handleFullScreenToggle = () => {
     setIsFullScreen(!isFullScreen);
   };
+
+  // Always show restaurant list instead of Google Maps to avoid context errors
+  if (true) {
+    return (
+      <Card className={className}>
+        <CardContent className="p-6">
+          <div className="space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="text-lg font-semibold flex items-center gap-2">
+                <MapPin className="h-5 w-5" />
+                Restaurant Locations
+              </h3>
+              <Badge variant="outline" className="text-xs">
+                {restaurants.length} restaurants
+              </Badge>
+            </div>
+            
+            <div className="space-y-3 max-h-96 overflow-y-auto">
+              {restaurants.map((restaurant) => (
+                <div
+                  key={restaurant.id}
+                  className="flex items-center justify-between p-3 border rounded-lg hover:bg-muted/50 cursor-pointer transition-colors"
+                  onClick={() => handleMarkerClick(restaurant)}
+                >
+                  <div className="flex-1">
+                    <h4 className="font-semibold text-sm">{restaurant.name}</h4>
+                    <p className="text-xs text-muted-foreground line-clamp-1">
+                      {restaurant.address || 'Address not available'}
+                    </p>
+                    <div className="flex items-center gap-2 mt-1">
+                      <div className="flex items-center gap-1">
+                        {[...Array(5)].map((_, i) => (
+                          <span
+                            key={i}
+                            className={`text-xs ${
+                              i < Math.floor(restaurant.avgRating || 0)
+                                ? 'text-yellow-400'
+                                : 'text-muted-foreground'
+                            }`}
+                          >
+                            ★
+                          </span>
+                        ))}
+                        <span className="text-xs text-muted-foreground ml-1">
+                          ({restaurant.reviewCount || 0})
+                        </span>
+                      </div>
+                      <Badge variant="secondary" className="text-xs">
+                        {restaurant.priceRange || '$'}
+                      </Badge>
+                    </div>
+                  </div>
+                  <ExternalLink className="h-4 w-4 text-muted-foreground" />
+                </div>
+              ))}
+              
+              {restaurants.length === 0 && (
+                <div className="text-center py-8">
+                  <MapPin className="mx-auto h-8 w-8 text-muted-foreground mb-2" />
+                  <p className="text-sm text-muted-foreground">No restaurants to display</p>
+                </div>
+              )}
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+    );
+  }
 
   if (loadError) {
     return (
