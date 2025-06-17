@@ -89,8 +89,89 @@ export function AppHeader({
           </span>
         </div>
 
-        {/* Right Section - Theme toggle + Profile thumbnail */}
+        {/* Right Section - Search bar + Menu button + Theme toggle + Profile thumbnail */}
         <div className="flex items-center space-x-2">
+          {/* Search bar */}
+          <div className="relative">
+            <Search className="absolute left-2 top-1/2 transform -translate-y-1/2 text-muted-foreground h-3 w-3" />
+            <Input
+              type="text"
+              placeholder="Search restaurants, deals..."
+              value={searchQuery}
+              onChange={handleSearchChange}
+              className={cn(
+                "pl-7 h-[35px] w-[200px] bg-background text-foreground text-xs",
+                "border-border placeholder:text-muted-foreground"
+              )}
+            />
+          </div>
+          
+          {/* Menu button */}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button 
+                variant="ghost" 
+                size="sm"
+                className="text-foreground hover:bg-accent h-8 w-8 p-0"
+              >
+                <Menu className="h-4 w-4" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-56">
+              <DropdownMenuItem onClick={() => navigate('/')}>
+                <Home className="h-4 w-4 mr-2" />
+                Home
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => navigate('/dashboard')}>
+                <LayoutDashboard className="h-4 w-4 mr-2" />
+                Dashboard
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => navigate('/food')}>
+                <Search className="h-4 w-4 mr-2" />
+                Food & Restaurants
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => navigate('/shopping')}>
+                <Search className="h-4 w-4 mr-2" />
+                Shopping
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => navigate('/services')}>
+                <Search className="h-4 w-4 mr-2" />
+                Services
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => navigate('/events')}>
+                <Search className="h-4 w-4 mr-2" />
+                Events
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onClick={() => navigate('/favorites')}>
+                <Heart className="h-4 w-4 mr-2" />
+                Favorites
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => navigate('/location-settings')}>
+                <MapPin className="h-4 w-4 mr-2" />
+                Location Settings
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onClick={() => navigate('/profile')}>
+                <Settings className="h-4 w-4 mr-2" />
+                Settings
+              </DropdownMenuItem>
+              <DropdownMenuItem>
+                <HelpCircle className="h-4 w-4 mr-2" />
+                Help & Support
+              </DropdownMenuItem>
+              {user && (
+                <>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem className="text-red-600">
+                    <LogOut className="h-4 w-4 mr-2" />
+                    Sign Out
+                  </DropdownMenuItem>
+                </>
+              )}
+            </DropdownMenuContent>
+          </DropdownMenu>
+
           {/* Test notification button (dev only) */}
           <Button
             variant="ghost"
@@ -130,91 +211,7 @@ export function AppHeader({
         </div>
       </div>
 
-      {/* Row 2 - Search bar with menu button */}
-      <div className="container mx-auto px-4 pb-3">
-        <div className="flex items-center justify-center">
-          <div className="flex items-center space-x-2">
-            {/* Menu button on left side of search bar */}
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button 
-                  variant="ghost" 
-                  size="sm"
-                  className="text-foreground hover:bg-accent h-10 w-10 p-0"
-                >
-                  <Menu className="h-4 w-4" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="start" className="w-56">
-                <DropdownMenuItem onClick={() => navigate('/')}>
-                  <Home className="h-4 w-4 mr-2" />
-                  Home
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => navigate('/dashboard')}>
-                  <LayoutDashboard className="h-4 w-4 mr-2" />
-                  Dashboard
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => navigate('/food')}>
-                  <Search className="h-4 w-4 mr-2" />
-                  Food & Restaurants
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => navigate('/shopping')}>
-                  <Search className="h-4 w-4 mr-2" />
-                  Shopping
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => navigate('/services')}>
-                  <Search className="h-4 w-4 mr-2" />
-                  Services
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => navigate('/events')}>
-                  <Search className="h-4 w-4 mr-2" />
-                  Events
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem onClick={() => navigate('/favorites')}>
-                  <Heart className="h-4 w-4 mr-2" />
-                  Favorites
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => navigate('/location-settings')}>
-                  <MapPin className="h-4 w-4 mr-2" />
-                  Location Settings
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem onClick={() => navigate('/profile')}>
-                  <Settings className="h-4 w-4 mr-2" />
-                  Settings
-                </DropdownMenuItem>
-                <DropdownMenuItem>
-                  <HelpCircle className="h-4 w-4 mr-2" />
-                  Help & Support
-                </DropdownMenuItem>
-                {user && (
-                  <>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuItem className="text-red-600">
-                      <LogOut className="h-4 w-4 mr-2" />
-                      Sign Out
-                    </DropdownMenuItem>
-                  </>
-                )}
-              </DropdownMenuContent>
-            </DropdownMenu>
-            <div className="relative w-[230px]">
-              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4" />
-              <Input
-                type="text"
-                placeholder="Search restaurants, deals..."
-                value={searchQuery}
-                onChange={handleSearchChange}
-                className={cn(
-                  "pl-10 h-10 w-full bg-background text-foreground",
-                  "border-border placeholder:text-muted-foreground"
-                )}
-              />
-            </div>
-          </div>
-        </div>
-      </div>
+      
     </header>
   );
 }
