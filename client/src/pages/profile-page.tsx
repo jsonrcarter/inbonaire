@@ -198,22 +198,7 @@ export default function ProfilePage() {
                   <span className="text-primary">→</span>
                 </Button>
 
-                <Button
-                  variant="ghost"
-                  className="w-full justify-between text-left h-12"
-                  onClick={() => navigate("/favorites")}
-                >
-                  <div className="flex items-center">
-                    <Heart className="h-5 w-5 mr-3 text-primary" />
-                    <span>Favorites</span>
-                  </div>
-                  <span className="text-primary">→</span>
-                </Button>
 
-                {/* Friend List Dropdown - Private to user */}
-                <div className="w-full">
-                  <FriendList compact />
-                </div>
 
                 <Button
                   variant="ghost"

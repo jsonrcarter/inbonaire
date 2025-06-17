@@ -14,7 +14,8 @@ import {
   Gift,
   Home,
   Clock,
-  Star
+  Star,
+  Users
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -219,6 +220,23 @@ export default function DashboardPage() {
                   <div className="mt-4">
                     <Button variant="outline" size="sm" className="w-full">
                       Make Booking
+                    </Button>
+                  </div>
+                </CardContent>
+              </Card>
+
+              {/* Friends Card */}
+              <Card className="cursor-pointer hover:shadow-md transition-shadow" onClick={() => navigate('/friends')}>
+                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                  <CardTitle className="text-sm font-medium">Friends</CardTitle>
+                  <Users className="h-4 w-4 text-muted-foreground" />
+                </CardHeader>
+                <CardContent>
+                  <div className="text-2xl font-bold">0</div>
+                  <p className="text-xs text-muted-foreground">No friends added yet</p>
+                  <div className="mt-4">
+                    <Button variant="outline" size="sm" className="w-full">
+                      Find Friends
                     </Button>
                   </div>
                 </CardContent>
