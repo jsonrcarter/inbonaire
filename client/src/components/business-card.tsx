@@ -2,6 +2,7 @@ import { Star, MapPin, Clock, Heart, ExternalLink, ChefHat } from "lucide-react"
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { PremiumTag } from "@/components/premium-tag";
 import { useLocation } from "wouter";
 import { formatCategory } from "@/lib/utils/constants";
 import { cn } from "@/lib/utils";
@@ -23,6 +24,8 @@ interface BusinessCardProps {
     isOpen?: boolean;
     hours?: string;
     address?: string;
+    isPremium?: boolean;
+    premiumStatus?: string;
   };
   compact?: boolean;
   onViewMenu?: (business: any) => void;
@@ -72,12 +75,15 @@ export function BusinessCard({ business, compact = false, onViewMenu, showOrderB
             <div className="flex-1 min-w-0">
               <div className="flex items-start justify-between">
                 <div className="flex-1">
-                  <h3 className={cn(
-                    "font-semibold text-sm truncate",
-                    "text-card-foreground"
-                  )}>
-                    {business.name}
-                  </h3>
+                  <div className="flex items-center gap-2">
+                    <h3 className={cn(
+                      "font-semibold text-sm truncate",
+                      "text-card-foreground"
+                    )}>
+                      {business.name}
+                    </h3>
+                    <PremiumTag isPremium={business.isPremium || false} size="sm" />
+                  </div>
 
                   {business.rating && (
                     <div className="flex items-center space-x-1 mt-1">

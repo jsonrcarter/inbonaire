@@ -133,7 +133,10 @@ export function RestaurantLayout({
 
       {/* Restaurant Name - Below Banner */}
       <div className="text-center py-4">
-        <h1 className="text-3xl font-bold">{business.name}</h1>
+        <div className="flex items-center justify-center gap-2">
+          <h1 className="text-3xl font-bold">{business.name}</h1>
+          <PremiumTag isPremium={business.isPremium || false} size="lg" />
+        </div>
       </div>
 
       {/* Action Buttons */}

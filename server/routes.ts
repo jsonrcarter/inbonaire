@@ -781,12 +781,17 @@ app.post("/api/business/setup", async (req, res) => {
             isFavorite = await storage.checkFavorite(req.user.id, business.id);
           }
 
+          // Get premium status from ad campaign service
+          const premiumStatus = getPremiumStatus(business.id);
+
           return {
             ...business,
             categories: categories.map(c => c.category),
             avgRating,
             reviewCount,
-            isFavorite
+            isFavorite,
+            isPremium: premiumStatus.isPremium,
+            premiumStatus: premiumStatus.status
           };
         }));
 
