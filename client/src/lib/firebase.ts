@@ -30,12 +30,7 @@ try {
     googleProvider = new GoogleAuthProvider();
     facebookProvider = new FacebookAuthProvider();
   } else {
-    console.warn("Firebase configuration missing. Social login features will be disabled.");
-  }
-} catch (error) {
-  console.warn("Firebase initialization failed:", error);
-}
-
+    console.warn("Firebase configuration missing. Social login features will bthe 
 export { auth, googleProvider, facebookProvider, isFirebaseConfigured };
 
 // Password reset function
