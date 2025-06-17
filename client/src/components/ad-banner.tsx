@@ -119,15 +119,17 @@ export function AdBanner() {
 
   // Determine which ads to show based on current page
   const getAdsForCurrentPage = () => {
-    if (location.includes('/events')) return adsByCategory.events;
-    if (location.includes('/services')) return adsByCategory.services;
-    if (location.includes('/shopping')) return adsByCategory.shopping;
-    if (location.includes('/food')) return adsByCategory.food;
+    console.log('Current location:', location); // Debug log
+    if (location.includes('events') || location === '/events') return adsByCategory.events;
+    if (location.includes('services') || location === '/services') return adsByCategory.services;
+    if (location.includes('shopping') || location === '/shopping') return adsByCategory.shopping;
+    if (location.includes('food') || location === '/food' || location === '/') return adsByCategory.food;
     // Default rotation for other pages
     return adsByCategory.food;
   };
 
   const currentAds = getAdsForCurrentPage();
+  console.log('Current ads:', currentAds); // Debug log
 
   // Auto-scroll every 10 seconds
   useEffect(() => {
