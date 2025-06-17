@@ -31,8 +31,39 @@ export default function DashboardPage() {
   const [, navigate] = useLocation();
 
   if (!user) {
-    navigate("/auth");
-    return null;
+    return (
+      <div className="flex flex-col min-h-screen bg-background">
+        <AppHeader />
+        <div className="flex-1 flex items-center justify-center p-4">
+          <Card className="w-full max-w-md text-center">
+            <CardHeader>
+              <CardTitle className="flex items-center justify-center gap-2">
+                <Bell className="h-5 w-5" />
+                Dashboard Access
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <p className="text-muted-foreground">
+                Please log in to access your personalized dashboard with orders, events, and activity overview.
+              </p>
+              <Button 
+                onClick={() => navigate('/auth')} 
+                className="w-full"
+              >
+                Log In to Continue
+              </Button>
+              <Button 
+                variant="outline" 
+                onClick={() => navigate('/')} 
+                className="w-full"
+              >
+                Back to Home
+              </Button>
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+    );
   }
 
   // Fetch real data from APIs
