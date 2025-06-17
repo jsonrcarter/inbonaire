@@ -141,6 +141,10 @@ export function AppHeader({
                   <Home className="h-4 w-4 mr-2" />
                   Home
                 </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => navigate('/dashboard')}>
+                  <LayoutDashboard className="h-4 w-4 mr-2" />
+                  Dashboard
+                </DropdownMenuItem>
                 <DropdownMenuItem onClick={() => navigate('/food')}>
                   <Search className="h-4 w-4 mr-2" />
                   Food & Restaurants
