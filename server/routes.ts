@@ -760,6 +760,39 @@ app.post("/api/business/setup", async (req, res) => {
     apiRequests: 0
   });
 
+  // Ad Campaign management routes
+  app.post("/api/ad-campaigns/activate/:businessId", async (req, res) => {
+    try {
+      const businessId = parseInt(req.params.businessId);
+      activateAdCampaign(businessId);
+      res.json({ success: true, message: "Ad campaign activated" });
+    } catch (error) {
+      console.error("Error activating ad campaign:", error);
+      res.status(500).json({ message: "Failed to activate ad campaign" });
+    }
+  });
+
+  app.post("/api/ad-campaigns/deactivate/:businessId", async (req, res) => {
+    try {
+      const businessId = parseInt(req.params.businessId);
+      deactivateAdCampaign(businessId);
+      res.json({ success: true, message: "Ad campaign deactivated" });
+    } catch (error) {
+      console.error("Error deactivating ad campaign:", error);
+      res.status(500).json({ message: "Failed to deactivate ad campaign" });
+    }
+  });
+
+  app.get("/api/ad-campaigns/premium-businesses", async (req, res) => {
+    try {
+      const premiumBusinesses = await getBusinessesWithPremiumStatus();
+      res.json(premiumBusinesses);
+    } catch (error) {
+      console.error("Error fetching premium businesses:", error);
+      res.status(500).json({ message: "Failed to fetch premium businesses" });
+    }
+  });
+
   // Business routes
   app.get("/api/businesses", async (req, res) => {
     try {

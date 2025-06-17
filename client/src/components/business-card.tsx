@@ -171,12 +171,15 @@ export function BusinessCard({ business, compact = false, onViewMenu, showOrderB
       <CardHeader className="pb-2">
         <div className="flex items-start justify-between">
           <div className="flex-1">
-            <h3 className={cn(
-              "font-semibold text-lg line-clamp-1",
-              "text-card-foreground"
-            )}>
-              {business.name}
-            </h3>
+            <div className="flex items-center gap-2">
+              <h3 className={cn(
+                "font-semibold text-lg line-clamp-1",
+                "text-card-foreground"
+              )}>
+                {business.name}
+              </h3>
+              <PremiumTag isPremium={business.isPremium || false} size="md" />
+            </div>
 
             <p className={cn(
               "text-sm text-muted-foreground line-clamp-2 mt-1"

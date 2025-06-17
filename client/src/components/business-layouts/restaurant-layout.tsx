@@ -41,6 +41,8 @@ interface RestaurantLayoutProps {
     imageUrl: string;
     rating?: number;
     priceRange: string;
+    isPremium?: boolean;
+    premiumStatus?: string;
   };
   menuItems?: MenuItem[];
   onReserveTable?: () => void;

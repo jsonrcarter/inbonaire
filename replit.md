@@ -125,6 +125,12 @@ inBonaire is a comprehensive local marketplace platform built for Bonaire, focus
   - Updated premium tag with crown icon
   - Standardized "View More" button with orange color (50% transparency) and white text
   - Integrated AdBanner component in food, events, shopping, and services pages
+- June 17, 2025. Premium tag sync system for active advertisements completed
+  - Built ad campaign service managing active business promotions
+  - Implemented dynamic premium status synchronization across business cards and layouts
+  - Added API routes for ad campaign activation/deactivation (/api/ad-campaigns/*)
+  - Premium tags now display crown icon based on real-time campaign status
+  - Enhanced business API responses to include premium status from active campaigns
 
 ## User Preferences
 
