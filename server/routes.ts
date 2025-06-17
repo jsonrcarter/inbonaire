@@ -895,15 +895,26 @@ app.post("/api/business/setup", async (req, res) => {
     try {
       const deals = await storage.getDeals();
 
-      // Enhance deals with business info
+      // Enhance deals with business info and premium status
       const enhancedDeals = await Promise.all(deals.map(async (deal) => {
         const business = await storage.getBusiness(deal.businessId);
+        const premiumStatus = getPremiumStatus(deal.businessId);
+        
+        // Mock dietary tags for demo (in production, get from business categories)
+        const dietaryTags = ["🌱 Vegan", "🌾 Gluten-Free", "🥜 Nut-Free"];
+        const randomDietaryTags = dietaryTags.slice(0, Math.floor(Math.random() * 3) + 1);
+        
         return {
           ...deal,
           business: business ? {
             id: business.id,
             name: business.name,
-            isPremium: business.isPremium
+            isPremium: premiumStatus.isPremium,
+            logo: business.imageUrl, // Use business image as logo
+            dietary: randomDietaryTags,
+            dealPrice: 15.99,
+            originalPrice: 22.99,
+            showDealPrice: Math.random() > 0.5 // Random for demo
           } : null
         };
       }));

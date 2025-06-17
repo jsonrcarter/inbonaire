@@ -1,0 +1,164 @@
+Refine Food Tab "View Deals" Popup with Enhanced Business Cards
+
+Updated UI Requirements
+Card Layout:
+
+Left Column (30% width):
+
+Round logo thumbnail (1:1 aspect ratio)
+
+Fallback: Generic plate icon 🍽️ if no logo
+
+Right Column (70% width):
+
+Restaurant Name: Bold header (e.g., font-weight: 700)
+
+Dietary Categories: Icons + text (e.g., 🌱 Vegan, 🌾 Gluten-Free)
+
+Deal Price: Conditional display (only if set by business)
+
+Format: $15.99 (strikethrough original: ~~$22.99~~)
+
+Bottom Row:
+
+"Visit Page" Button (replaces "View Deals")
+
+Component Behavior
+jsx
+// Sample React Implementation
+const DealCard = ({ restaurant }) => (
+  <div className="deal-card">
+    {/* Logo */}
+    <div className="logo-container">
+      {restaurant.logo ? (
+        <img 
+          src={restaurant.logo} 
+          alt={`${restaurant.name} logo`}
+          className="round-logo"
+        />
+      ) : (
+        <div className="fake-logo">🍽️</div>
+      )}
+    </div>
+
+    {/* Details */}
+    <div className="deal-details">
+      <h3 className="restaurant-name">{restaurant.name}</h3>
+      
+      {/* Dietary Tags */}
+      <div className="dietary-tags">
+        {restaurant.dietary.map(tag => (
+          <span key={tag} className="dietary-pill">{tag}</span>
+        ))}
+      </div>
+      
+      {/* Conditional Price */}
+      {restaurant.dealPrice && (
+        <p className="deal-price">
+          <span className="original-price">~~{restaurant.originalPrice}~~</span>
+          <strong> {restaurant.dealPrice}</strong>
+        </p>
+      )}
+      
+      {/* Visit Page Button */}
+      <button 
+        className="visit-button"
+        onClick={() => navigate(`/business/${restaurant.id}`)}
+      >
+        Visit Page
+      </button>
+    </div>
+  </div>
+);
+Fake Logo System (Development Only)
+javascript
+// Auto-generate during testing if no logo exists
+const fakeLogos = ["🍕", "🍣", "🍔", "🥗", "🌮"];
+const randomLogo = fakeLogos[Math.floor(Math.random() * fakeLogos.length)];
+
+// Usage in component
+{!restaurant.logo && <div className="fake-logo">{randomLogo}</div>}
+CSS Styling
+css
+/* Card Layout */
+.deal-card {
+  display: flex;
+  gap: 15px;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--card-bg);
+}
+
+/* Round Logo */
+.round-logo, .fake-logo {
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  object-fit: cover;
+  display: grid;
+  place-items: center;
+  background: #f0f0f0;
+  font-size: 24px;
+}
+
+[data-theme="dark"] .fake-logo {
+  background: #333;
+}
+
+/* Dietary Tags */
+.dietary-pill {
+  background: var(--accent-orange);
+  color: white;
+  padding: 3px 8px;
+  border-radius: 20px;
+  font-size: 0.8rem;
+  margin-right: 5px;
+}
+
+/* Price Styling */
+.original-price {
+  text-decoration: line-through;
+  color: #888;
+  margin-right: 8px;
+}
+
+/* Visit Button */
+.visit-button {
+  background: var(--accent-red);
+  color: white;
+  border: none;
+  padding: 8px 16px;
+  border-radius: 8px;
+  margin-top: 10px;
+  cursor: pointer;
+}
+Business Account Integration
+Dashboard Control:
+
+Business users toggle price visibility via:
+
+json
+// Business dashboard setting
+{
+  "showDealPrice": true,
+  "dealPrice": 15.99,
+  "originalPrice": 22.99
+}
+Data Flow:
+
+Deal cards automatically hide price if showDealPrice: false
+
+Validation & Testing
+Verify:
+
+Round logos display correctly (real + fake)
+
+Prices appear/disappear based on business settings
+
+"Visit Page" redirects to correct business profile
+
+Test:
+
+Dark mode contrast (text/buttons)
+
+Mobile responsiveness (flex → column layout)

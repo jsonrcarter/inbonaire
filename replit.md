@@ -131,6 +131,12 @@ inBonaire is a comprehensive local marketplace platform built for Bonaire, focus
   - Added API routes for ad campaign activation/deactivation (/api/ad-campaigns/*)
   - Premium tags now display crown icon based on real-time campaign status
   - Enhanced business API responses to include premium status from active campaigns
+- June 17, 2025. Enhanced "View Deals" popup with refined business cards implemented
+  - Redesigned deal cards with 30/70 layout: round logos left, details right
+  - Added dietary category tags with orange styling and emoji icons
+  - Implemented conditional pricing display (deal vs original price with strikethrough)
+  - Replaced "View Deals" with "Visit Page" button for direct business navigation
+  - Integrated fake logo system for development testing with food emojis
 
 ## User Preferences
 
