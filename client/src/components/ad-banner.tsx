@@ -158,8 +158,9 @@ export function AdBanner() {
       {/* Premium tag with crown icon */}
       <div className="absolute top-2 right-2 z-10">
         <div className="text-xs font-medium px-2 py-1 bg-gradient-to-r from-amber-500 to-amber-400 text-white rounded-sm flex items-center">
-          <svg className="h-3 w-3 mr-1" fill="currentColor" viewBox="0 0 20 20">
-            <path d="M5 2L7 6L10 2L13 6L15 2L17 6L18 8L18 14L16 16L4 16L2 14L2 8L3 6L5 2Z M4 8L4 14L16 14L16 8L14 7L12 4L10 5L8 4L6 7L4 8Z"/>
+          <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-3 w-3 mr-0.5">
+            <path d="M11.562 3.266a.5.5 0 0 1 .876 0L15.39 8.87a1 1 0 0 0 1.516.294L21.183 5.5a.5.5 0 0 1 .798.519l-2.834 10.246a1 1 0 0 1-.956.734H5.81a1 1 0 0 1-.957-.734L2.02 6.02a.5.5 0 0 1 .798-.519l4.276 3.664a1 1 0 0 0 1.516-.294z"></path>
+            <path d="M5 21h14"></path>
           </svg>
           Premium
         </div>
