@@ -89,8 +89,20 @@ export function AppHeader({
           </span>
         </div>
 
-        {/* Right Section - Menu button + Theme toggle + Profile thumbnail */}
+        {/* Right Section - Dashboard + Menu button + Theme toggle + Profile thumbnail */}
         <div className="flex items-center space-x-2">
+          {/* Dashboard button - only show if authenticated */}
+          {user && (
+            <Button 
+              variant="ghost" 
+              size="sm"
+              onClick={() => navigate('/dashboard')}
+              className="text-foreground hover:bg-accent h-8 w-8 p-0"
+            >
+              <LayoutDashboard className="h-4 w-4" />
+            </Button>
+          )}
+          
           {/* Menu button */}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>

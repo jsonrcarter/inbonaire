@@ -55,13 +55,20 @@ export default function DashboardPage() {
                 Please log in to access your personalized dashboard with orders, events, and activity overview.
               </p>
               <Button 
-                onClick={() => navigate('/auth')} 
+                onClick={() => navigate('/demo-login')} 
                 className="w-full"
               >
-                Log In to Continue
+                Quick Demo Login
               </Button>
               <Button 
                 variant="outline" 
+                onClick={() => navigate('/auth')} 
+                className="w-full"
+              >
+                Full Registration
+              </Button>
+              <Button 
+                variant="ghost" 
                 onClick={() => navigate('/')} 
                 className="w-full"
               >

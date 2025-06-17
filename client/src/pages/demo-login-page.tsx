@@ -33,7 +33,7 @@ export default function DemoLoginPage() {
         description: "You've been logged in as a demo user."
       });
       
-      navigate('/profile');
+      navigate('/dashboard');
     } catch (error) {
       // If login fails, try to create a new demo account
       try {
@@ -49,7 +49,7 @@ export default function DemoLoginPage() {
           description: "A new demo account has been created and you're now logged in."
         });
         
-        navigate('/profile');
+        navigate('/dashboard');
       } catch (registerError) {
         toast({
           title: "Error",
