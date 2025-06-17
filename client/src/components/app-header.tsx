@@ -89,23 +89,9 @@ export function AppHeader({
           </span>
         </div>
 
-        {/* Right Section - Dashboard + Theme toggle + Profile thumbnail */}
+        {/* Right Section - Theme toggle + Profile thumbnail */}
         <div className="flex items-center space-x-2">
           <ThemeToggle />
-          {user && (
-            <div className="relative">
-              <Button
-                variant="ghost"
-                size="sm"
-                className="p-0 h-8 w-8 rounded-full"
-                onClick={() => navigate('/dashboard')}
-              >
-                <LayoutDashboard className="h-4 w-4" />
-              </Button>
-              {/* Conditional notification badge based on real data */}
-              <div className="absolute -top-1 -right-1 h-3 w-3 bg-red-500 rounded-full border-2 border-background animate-pulse"></div>
-            </div>
-          )}
           {user ? (
             <Button
               variant="ghost"

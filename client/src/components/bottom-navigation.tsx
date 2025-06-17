@@ -32,22 +32,18 @@ export function BottomNavigation() {
               key={item.path}
               onClick={() => navigate(item.path)}
               className={cn(
-                "flex flex-col items-center justify-center space-y-1",
-                "transition-colors duration-200",
-                "text-muted-foreground hover:text-foreground",
-                isActive && "text-primary"
+                "flex flex-col items-center justify-center h-full transition-colors relative",
+                isActive 
+                  ? "text-primary" 
+                  : "text-muted-foreground hover:text-foreground"
               )}
             >
-              <item.icon className={cn(
-                "h-5 w-5",
-                isActive && "text-primary"
-              )} />
-              <span className={cn(
-                "text-xs font-medium",
-                isActive && "text-primary"
-              )}>
-                {item.label}
-              </span>
+              <item.icon className={cn("h-5 w-5 mb-1")} />
+              <span className="text-xs font-medium">{item.label}</span>
+              {/* Show notification indicator on dashboard tab */}
+              {item.path === "/dashboard" && (
+                <div className="absolute -top-1 -right-1 h-3 w-3 bg-red-500 rounded-full border-2 border-background animate-pulse"></div>
+              )}
             </button>
           );
         })}
