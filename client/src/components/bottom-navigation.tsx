@@ -38,14 +38,12 @@ export function BottomNavigation() {
                   : "text-muted-foreground hover:text-foreground"
               )}
             >
-              <div className="relative">
-                <item.icon className={cn("h-5 w-5 mb-1")} />
-                {/* Show notification indicator on dashboard tab */}
-                {item.path === "/dashboard" && (
-                  <div className="absolute -top-1 -left-1 h-5 w-5 bg-red-500 rounded-full border-2 border-background animate-pulse"></div>
-                )}
-              </div>
+              <item.icon className={cn("h-5 w-5 mb-1")} />
               <span className="text-xs font-medium">{item.label}</span>
+              {/* Show notification indicator on dashboard tab */}
+              {item.path === "/dashboard" && (
+                <div className="absolute -top-1 -right-1 h-3 w-3 bg-red-500 rounded-full border-2 border-background animate-pulse"></div>
+              )}
             </button>
           );
         })}
