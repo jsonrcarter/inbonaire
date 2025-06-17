@@ -237,17 +237,19 @@ export default function FoodPage() {
       <div className="pb-20 bg-background text-foreground">
         <AppHeader onSearch={setSearchQuery} />
 
-        {/* Search Section - Moved above AdBanner */}
+        {/* Search Section - Positioned to right corner */}
         <section className="container mx-auto px-4 mt-4">
-          <div className="relative">
-            <Input
-              type="text"
-              placeholder="Search for restaurants..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="pl-10 pr-4 rounded-full shadow-md"
-            />
-            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" />
+          <div className="flex justify-end">
+            <div className="relative w-[300px]">
+              <Input
+                type="text"
+                placeholder="Search for restaurants..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="pl-10 pr-4 rounded-full shadow-md w-full"
+              />
+              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" />
+            </div>
           </div>
         </section>
 
