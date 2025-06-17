@@ -1,34 +1,26 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { useAuth } from "@/hooks/use-auth";
 import { AppHeader } from "@/components/app-header";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Input } from "@/components/ui/input";
 import { useLocation } from "wouter";
 import { 
-  MessageCircle, 
-  Bell, 
-  Heart, 
-  Users, 
+  ShoppingCart, 
   Calendar, 
-  Trophy, 
-  ArrowRightLeft, 
-  Home as HomeIcon, 
+  MapPin, 
+  Clock, 
+  Star, 
+  TrendingUp, 
+  Plus, 
+  Trophy,
   BookOpen,
-  Search,
-  UserPlus,
-  Check,
-  X,
-  Clock,
-  Gift,
-  MapPin,
-  Package,
-  Star,
-  ChevronRight,
-  Plus
+  ArrowRightLeft,
+  Home as HomeIcon,
+  Bell,
+  ChefHat,
+  Users
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useQuery } from "@tanstack/react-query";
@@ -37,299 +29,185 @@ import { format, isToday, isTomorrow } from "date-fns";
 export default function DashboardPage() {
   const { user } = useAuth();
   const [, navigate] = useLocation();
-  const [searchQuery, setSearchQuery] = useState("");
 
   if (!user) {
     navigate("/auth");
     return null;
   }
 
-  // Mock data for development - in production this would come from APIs
-  const mockNotifications = [
-    {
-      id: 1,
-      type: "gift_request",
-      title: "Gift Request from Maria",
-      description: "Maria wants to send you a $25 restaurant voucher",
-      timestamp: new Date(),
-      status: "pending",
-      color: "purple"
-    },
-    {
-      id: 2,
-      type: "order_status",
-      title: "Order Status Update",
-      description: "Your order from Ocean View Restaurant is being prepared",
-      timestamp: new Date(Date.now() - 30 * 60 * 1000),
-      status: "preparing",
-      color: "blue"
-    },
-    {
-      id: 3,
-      type: "pool_update",
-      title: "Pool Order Update",
-      description: "3 new people joined your group order",
-      timestamp: new Date(Date.now() - 2 * 60 * 60 * 1000),
-      status: "info",
-      color: "green"
-    }
-  ];
+  // Fetch real data from APIs
+  const { data: dashboardData, isLoading: dashboardLoading } = useQuery({
+    queryKey: ['/api/dashboard/overview'],
+    enabled: !!user
+  });
 
-  const mockMessages = [
-    {
-      id: 1,
-      name: "Ocean View Restaurant",
-      lastMessage: "Your order will be ready in 15 minutes",
-      timestamp: new Date(),
-      unread: true,
-      avatar: "🍽️"
-    },
-    {
-      id: 2,
-      name: "Maria Santos",
-      lastMessage: "Thanks for the restaurant recommendation!",
-      timestamp: new Date(Date.now() - 45 * 60 * 1000),
-      unread: false,
-      avatar: "👩"
-    }
-  ];
+  const { data: notifications, isLoading: notificationsLoading } = useQuery({
+    queryKey: ['/api/notifications'],
+    enabled: !!user
+  });
 
-  const mockFavorites = [
-    {
-      id: 1,
-      name: "Ocean View Restaurant",
-      category: "Food",
-      image: "/api/placeholder/80/80",
-      rating: 4.8
-    },
-    {
-      id: 2,
-      name: "Bonaire Adventure Tours",
-      category: "Services",
-      image: "/api/placeholder/80/80",
-      rating: 4.9
-    }
-  ];
+  const { data: tradingItems, isLoading: tradingLoading } = useQuery({
+    queryKey: ['/api/trading/items'],
+    enabled: !!user
+  });
 
-  const mockEvents = [
-    {
-      id: 1,
-      title: "Sunset Jazz Night",
-      date: new Date(Date.now() + 24 * 60 * 60 * 1000),
-      location: "Waterfront Plaza",
-      time: "7:00 PM"
-    },
-    {
-      id: 2,
-      title: "Local Food Festival",
-      date: new Date(Date.now() + 3 * 24 * 60 * 60 * 1000),
-      location: "Central Park",
-      time: "11:00 AM"
-    }
-  ];
+  const { data: rentals, isLoading: rentalsLoading } = useQuery({
+    queryKey: ['/api/rentals/listings'],
+    enabled: !!user
+  });
 
-  const handleAcceptGift = async (giftId: number) => {
-    // Gift acceptance logic
-    console.log("Accepting gift:", giftId);
-    // In production: validate funds, charge sender, update status
-  };
+  const { data: bookings, isLoading: bookingsLoading } = useQuery({
+    queryKey: ['/api/bookings'],
+    enabled: !!user
+  });
 
-  const handleDeclineGift = async (giftId: number) => {
-    // Gift decline logic
-    console.log("Declining gift:", giftId);
-    // In production: send decline notification
-  };
+  const { data: challenges, isLoading: challengesLoading } = useQuery({
+    queryKey: ['/api/challenges/active'],
+    enabled: !!user
+  });
+
+  const { data: orders, isLoading: ordersLoading } = useQuery({
+    queryKey: ['/api/orders'],
+    enabled: !!user
+  });
 
   const formatTimeAgo = (date: Date) => {
     const now = new Date();
-    const diffInMinutes = Math.floor((now.getTime() - date.getTime()) / (1000 * 60));
+    const diffInMinutes = Math.floor((now.getTime() - new Date(date).getTime()) / (1000 * 60));
     
-    if (diffInMinutes < 1) return "Just now";
-    if (diffInMinutes < 60) return `${diffInMinutes}m ago`;
-    if (diffInMinutes < 1440) return `${Math.floor(diffInMinutes / 60)}h ago`;
-    return format(date, "MMM d");
+    if (diffInMinutes < 60) {
+      return `${diffInMinutes}m ago`;
+    } else if (diffInMinutes < 1440) {
+      return `${Math.floor(diffInMinutes / 60)}h ago`;
+    } else {
+      return `${Math.floor(diffInMinutes / 1440)}d ago`;
+    }
   };
+
+  const formatDateTime = (date: Date) => {
+    const dateObj = new Date(date);
+    if (isToday(dateObj)) {
+      return `Today at ${format(dateObj, 'h:mm a')}`;
+    } else if (isTomorrow(dateObj)) {
+      return `Tomorrow at ${format(dateObj, 'h:mm a')}`;
+    } else {
+      return format(dateObj, 'MMM dd at h:mm a');
+    }
+  };
+
+  // Count unread notifications
+  const unreadCount = notifications?.filter(n => !n.isRead).length || 0;
 
   return (
     <div className="min-h-screen bg-background">
-      <AppHeader />
-      
-      <div className="container mx-auto px-4 py-6">
-        {/* Header Section */}
-        <div className="flex items-center gap-4 mb-6">
-          <Button
-            variant="ghost"
-            size="sm"
-            className="p-0 h-16 w-16 rounded-full"
-            onClick={() => navigate('/profile')}
-          >
-            <Avatar className="h-16 w-16">
-              <AvatarImage src={user.profilePicture || undefined} alt={user.username} />
-              <AvatarFallback className="text-lg">
-                {user.username?.[0]?.toUpperCase() || 'U'}
-              </AvatarFallback>
-            </Avatar>
-          </Button>
-          <div>
-            <h1 className="text-2xl font-bold">Welcome back, {user.username}!</h1>
-            <p className="text-muted-foreground">Here's what's happening in your world</p>
+      <AppHeader 
+        title="Dashboard" 
+        rightContent={
+          <div className="relative">
+            <Button variant="ghost" size="sm" className="p-0 h-8 w-8 rounded-full">
+              <Bell className="h-4 w-4" />
+            </Button>
+            {unreadCount > 0 && (
+              <div className="absolute -top-1 -right-1 h-4 w-4 bg-red-500 rounded-full flex items-center justify-center">
+                <span className="text-xs text-white font-medium">{unreadCount}</span>
+              </div>
+            )}
           </div>
+        }
+      />
+      
+      <div className="p-4 space-y-6">
+        {/* Welcome Section */}
+        <div className="text-center space-y-2">
+          <h1 className="text-2xl font-bold">Welcome back, {user.fullName || user.username}!</h1>
+          <p className="text-muted-foreground">Here's what's happening with your activities</p>
         </div>
 
-        {/* Dashboard Cards Grid */}
+        {/* Quick Stats */}
+        {dashboardData && (
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+            <Card>
+              <CardContent className="p-4 text-center">
+                <div className="text-2xl font-bold text-primary">{dashboardData.stats.totalOrders}</div>
+                <div className="text-sm text-muted-foreground">Total Orders</div>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardContent className="p-4 text-center">
+                <div className="text-2xl font-bold text-green-600">{dashboardData.stats.activeReservations}</div>
+                <div className="text-sm text-muted-foreground">Active Reservations</div>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardContent className="p-4 text-center">
+                <div className="text-2xl font-bold text-blue-600">{dashboardData.stats.upcomingEvents}</div>
+                <div className="text-sm text-muted-foreground">Upcoming Events</div>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardContent className="p-4 text-center">
+                <div className="text-2xl font-bold text-orange-600">{dashboardData.stats.favoriteBusinesses}</div>
+                <div className="text-sm text-muted-foreground">Favorites</div>
+              </CardContent>
+            </Card>
+          </div>
+        )}
+
+        {/* Activity Cards Grid */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           
-          {/* Chat Card */}
+          {/* Orders Card */}
           <Card className="hover:shadow-lg transition-all duration-200">
             <CardHeader className="pb-3">
               <CardTitle className="flex items-center gap-2">
-                <MessageCircle className="h-5 w-5" />
-                Messages
-                {mockMessages.filter(m => m.unread).length > 0 && (
-                  <Badge variant="destructive" className="ml-auto">
-                    {mockMessages.filter(m => m.unread).length}
-                  </Badge>
-                )}
+                <ShoppingCart className="h-5 w-5" />
+                Recent Orders
+                <Badge variant="secondary" className="ml-auto">
+                  {orders?.length || 0}
+                </Badge>
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-3">
-              <div className="relative mb-3">
-                <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
-                <Input 
-                  placeholder="Search messages..." 
-                  className="pl-10"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                />
-              </div>
-              {mockMessages.slice(0, 3).map((message) => (
-                <div key={message.id} className="flex items-center gap-3 p-2 rounded-lg hover:bg-accent cursor-pointer">
-                  <div className="relative">
-                    <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center text-lg">
-                      {message.avatar}
-                    </div>
-                    {message.unread && (
-                      <div className="absolute -top-1 -right-1 h-3 w-3 bg-primary rounded-full"></div>
-                    )}
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="font-medium text-sm truncate">{message.name}</p>
-                    <p className="text-xs text-muted-foreground truncate">{message.lastMessage}</p>
-                  </div>
-                  <span className="text-xs text-muted-foreground">
-                    {formatTimeAgo(message.timestamp)}
-                  </span>
+              {ordersLoading ? (
+                <div className="flex items-center justify-center py-4">
+                  <div className="animate-spin w-6 h-6 border-2 border-primary border-t-transparent rounded-full" />
                 </div>
-              ))}
-              <Button variant="outline" className="w-full" size="sm">
-                View All Messages
-              </Button>
-            </CardContent>
-          </Card>
-
-          {/* Notifications Card */}
-          <Card className="hover:shadow-lg transition-all duration-200">
-            <CardHeader className="pb-3">
-              <CardTitle className="flex items-center gap-2">
-                <Bell className="h-5 w-5" />
-                Notifications
-                {mockNotifications.length > 0 && (
-                  <Badge variant="destructive" className="ml-auto">
-                    {mockNotifications.length}
-                  </Badge>
-                )}
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              {mockNotifications.map((notification) => (
-                <div 
-                  key={notification.id} 
-                  className={cn(
-                    "p-3 rounded-lg border-l-4",
-                    notification.color === "purple" && "border-l-purple-500 bg-purple-50 dark:bg-purple-950/20",
-                    notification.color === "blue" && "border-l-blue-500 bg-blue-50 dark:bg-blue-950/20",
-                    notification.color === "green" && "border-l-green-500 bg-green-50 dark:bg-green-950/20"
-                  )}
-                >
-                  <div className="flex items-start justify-between">
-                    <div className="flex-1">
-                      <p className="font-medium text-sm">{notification.title}</p>
-                      <p className="text-xs text-muted-foreground mt-1">{notification.description}</p>
-                      <span className="text-xs text-muted-foreground">
-                        {formatTimeAgo(notification.timestamp)}
-                      </span>
-                    </div>
-                    {notification.type === "gift_request" && (
-                      <div className="flex gap-1 ml-2">
-                        <Button 
-                          size="sm" 
-                          variant="outline" 
-                          className="h-7 w-7 p-0"
-                          onClick={() => handleAcceptGift(notification.id)}
-                        >
-                          <Check className="h-3 w-3" />
-                        </Button>
-                        <Button 
-                          size="sm" 
-                          variant="outline" 
-                          className="h-7 w-7 p-0"
-                          onClick={() => handleDeclineGift(notification.id)}
-                        >
-                          <X className="h-3 w-3" />
-                        </Button>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              ))}
-              <Button variant="outline" className="w-full" size="sm">
-                View All Notifications
-              </Button>
-            </CardContent>
-          </Card>
-
-          {/* Favorites Card */}
-          <Card className="hover:shadow-lg transition-all duration-200">
-            <CardHeader className="pb-3">
-              <CardTitle className="flex items-center gap-2">
-                <Heart className="h-5 w-5" />
-                Favorites
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              <Tabs defaultValue="all" className="w-full">
-                <TabsList className="grid w-full grid-cols-3">
-                  <TabsTrigger value="all" className="text-xs">All</TabsTrigger>
-                  <TabsTrigger value="food" className="text-xs">Food</TabsTrigger>
-                  <TabsTrigger value="services" className="text-xs">Services</TabsTrigger>
-                </TabsList>
-                <TabsContent value="all" className="space-y-2 mt-3">
-                  {mockFavorites.map((favorite) => (
-                    <div key={favorite.id} className="flex items-center gap-3 p-2 rounded-lg hover:bg-accent cursor-pointer">
-                      <img 
-                        src={favorite.image} 
-                        alt={favorite.name}
-                        className="h-12 w-12 rounded-lg object-cover"
-                      />
+              ) : orders && orders.length > 0 ? (
+                orders.slice(0, 3).map((order: any) => (
+                  <div key={order.id} className="p-3 rounded-lg border">
+                    <div className="flex items-start justify-between">
                       <div className="flex-1">
-                        <p className="font-medium text-sm">{favorite.name}</p>
-                        <div className="flex items-center gap-2">
-                          <Badge variant="secondary" className="text-xs">{favorite.category}</Badge>
-                          <div className="flex items-center gap-1">
-                            <Star className="h-3 w-3 fill-yellow-400 text-yellow-400" />
-                            <span className="text-xs">{favorite.rating}</span>
-                          </div>
+                        <p className="font-medium text-sm">Order #{order.orderNumber}</p>
+                        <p className="text-xs text-muted-foreground">
+                          {order.createdAt ? formatTimeAgo(order.createdAt) : 'Recently placed'}
+                        </p>
+                        <div className="flex items-center gap-2 mt-1">
+                          <Badge variant="outline" className={cn(
+                            "text-xs",
+                            order.status === 'COMPLETED' && "bg-green-50 text-green-700 border-green-200",
+                            order.status === 'PENDING' && "bg-yellow-50 text-yellow-700 border-yellow-200",
+                            order.status === 'PREPARING' && "bg-blue-50 text-blue-700 border-blue-200"
+                          )}>
+                            {order.status}
+                          </Badge>
+                          <span className="text-xs text-muted-foreground">${order.totalAmount}</span>
                         </div>
                       </div>
-                      <ChevronRight className="h-4 w-4 text-muted-foreground" />
+                      <Button size="sm" variant="outline" className="h-7 px-3 text-xs">
+                        Track
+                      </Button>
                     </div>
-                  ))}
-                </TabsContent>
-              </Tabs>
-              <Button variant="outline" className="w-full" size="sm">
-                <Plus className="h-4 w-4 mr-2" />
-                Add to Favorites
-              </Button>
+                  </div>
+                ))
+              ) : (
+                <div className="text-center py-4">
+                  <p className="text-sm text-muted-foreground">No orders yet</p>
+                  <Button size="sm" variant="outline" className="mt-2" onClick={() => navigate('/food')}>
+                    <ChefHat className="h-4 w-4 mr-2" />
+                    Browse Restaurants
+                  </Button>
+                </div>
+              )}
             </CardContent>
           </Card>
 
@@ -339,67 +217,50 @@ export default function DashboardPage() {
               <CardTitle className="flex items-center gap-2">
                 <Calendar className="h-5 w-5" />
                 Upcoming Events
+                <Badge variant="secondary" className="ml-auto">
+                  {dashboardData?.upcomingEvents?.length || 0}
+                </Badge>
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-3">
-              {mockEvents.map((event) => (
-                <div key={event.id} className="p-3 rounded-lg border hover:bg-accent cursor-pointer">
-                  <div className="flex items-start justify-between">
-                    <div className="flex-1">
-                      <p className="font-medium text-sm">{event.title}</p>
-                      <div className="flex items-center gap-2 mt-1">
-                        <MapPin className="h-3 w-3 text-muted-foreground" />
-                        <span className="text-xs text-muted-foreground">{event.location}</span>
-                      </div>
-                      <div className="flex items-center gap-2 mt-1">
-                        <Clock className="h-3 w-3 text-muted-foreground" />
-                        <span className="text-xs text-muted-foreground">
-                          {isToday(event.date) ? "Today" : 
-                           isTomorrow(event.date) ? "Tomorrow" : 
-                           format(event.date, "MMM d")} at {event.time}
-                        </span>
-                      </div>
-                    </div>
-                    <Button size="sm" variant="outline" className="h-7 px-2 text-xs">
-                      Add to Calendar
-                    </Button>
-                  </div>
+              {dashboardLoading ? (
+                <div className="flex items-center justify-center py-4">
+                  <div className="animate-spin w-6 h-6 border-2 border-primary border-t-transparent rounded-full" />
                 </div>
-              ))}
-              <Button variant="outline" className="w-full" size="sm">
-                View All Events
-              </Button>
-            </CardContent>
-          </Card>
-
-          {/* Invites Card */}
-          <Card className="hover:shadow-lg transition-all duration-200">
-            <CardHeader className="pb-3">
-              <CardTitle className="flex items-center gap-2">
-                <Users className="h-5 w-5" />
-                Invites
-                <Badge variant="secondary" className="ml-auto">2</Badge>
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <Tabs defaultValue="received" className="w-full">
-                <TabsList className="grid w-full grid-cols-3">
-                  <TabsTrigger value="received" className="text-xs">Received</TabsTrigger>
-                  <TabsTrigger value="accepted" className="text-xs">Accepted</TabsTrigger>
-                  <TabsTrigger value="sent" className="text-xs">Sent</TabsTrigger>
-                </TabsList>
-                <TabsContent value="received" className="space-y-2 mt-3">
-                  <div className="p-3 rounded-lg border">
-                    <p className="font-medium text-sm">Dinner at Ocean View</p>
-                    <p className="text-xs text-muted-foreground">From: Maria Santos</p>
-                    <div className="flex gap-2 mt-2">
-                      <Button size="sm" className="h-7 px-3 text-xs">Join</Button>
-                      <Button size="sm" variant="outline" className="h-7 px-3 text-xs">Decline</Button>
-                      <Button size="sm" variant="ghost" className="h-7 px-3 text-xs">Chat</Button>
+              ) : dashboardData?.upcomingEvents && dashboardData.upcomingEvents.length > 0 ? (
+                dashboardData.upcomingEvents.map((event: any) => (
+                  <div key={event.id} className="p-3 rounded-lg border">
+                    <div className="flex items-start justify-between">
+                      <div className="flex-1">
+                        <p className="font-medium text-sm">{event.title}</p>
+                        <div className="flex items-center gap-2 mt-1">
+                          <Clock className="h-3 w-3 text-muted-foreground" />
+                          <span className="text-xs text-muted-foreground">
+                            {formatDateTime(event.startDate)}
+                          </span>
+                        </div>
+                        {event.location && (
+                          <div className="flex items-center gap-2 mt-1">
+                            <MapPin className="h-3 w-3 text-muted-foreground" />
+                            <span className="text-xs text-muted-foreground">{event.location}</span>
+                          </div>
+                        )}
+                      </div>
+                      <Button size="sm" variant="outline" className="h-7 px-3 text-xs">
+                        View
+                      </Button>
                     </div>
                   </div>
-                </TabsContent>
-              </Tabs>
+                ))
+              ) : (
+                <div className="text-center py-4">
+                  <p className="text-sm text-muted-foreground">No upcoming events</p>
+                  <Button size="sm" variant="outline" className="mt-2" onClick={() => navigate('/events')}>
+                    <Calendar className="h-4 w-4 mr-2" />
+                    Browse Events
+                  </Button>
+                </div>
+              )}
             </CardContent>
           </Card>
 
@@ -409,27 +270,46 @@ export default function DashboardPage() {
               <CardTitle className="flex items-center gap-2">
                 <Trophy className="h-5 w-5" />
                 Challenges
-                <Badge variant="secondary" className="ml-auto">1 Active</Badge>
+                <Badge variant="secondary" className="ml-auto">
+                  {challenges?.length || 0} Active
+                </Badge>
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-3">
-              <div className="p-3 rounded-lg border">
-                <div className="flex items-center justify-between mb-2">
-                  <p className="font-medium text-sm">Try 5 New Restaurants</p>
-                  <Badge variant="outline" className="text-xs">3/5</Badge>
+              {challengesLoading ? (
+                <div className="flex items-center justify-center py-4">
+                  <div className="animate-spin w-6 h-6 border-2 border-primary border-t-transparent rounded-full" />
                 </div>
-                <div className="w-full bg-secondary rounded-full h-2 mb-2">
-                  <div className="bg-primary h-2 rounded-full" style={{ width: '60%' }}></div>
+              ) : challenges && challenges.length > 0 ? (
+                challenges.map((challenge: any) => (
+                  <div key={challenge.id} className="p-3 rounded-lg border">
+                    <div className="flex items-center justify-between mb-2">
+                      <p className="font-medium text-sm">{challenge.title}</p>
+                      <Badge variant="outline" className="text-xs">
+                        {challenge.progress}/{challenge.total}
+                      </Badge>
+                    </div>
+                    <div className="w-full bg-secondary rounded-full h-2 mb-2">
+                      <div 
+                        className="bg-primary h-2 rounded-full" 
+                        style={{ width: `${(challenge.progress / challenge.total) * 100}%` }}
+                      ></div>
+                    </div>
+                    <div className="flex gap-2">
+                      <Button size="sm" variant="outline" className="h-7 px-3 text-xs">Complete</Button>
+                      <Button size="sm" variant="ghost" className="h-7 px-3 text-xs">Forfeit</Button>
+                    </div>
+                  </div>
+                ))
+              ) : (
+                <div className="text-center py-4">
+                  <p className="text-sm text-muted-foreground">No active challenges</p>
+                  <Button size="sm" variant="outline" className="mt-2" onClick={() => navigate('/challenges')}>
+                    <Trophy className="h-4 w-4 mr-2" />
+                    Join Challenge
+                  </Button>
                 </div>
-                <div className="flex gap-2">
-                  <Button size="sm" variant="outline" className="h-7 px-3 text-xs">Complete</Button>
-                  <Button size="sm" variant="ghost" className="h-7 px-3 text-xs">Forfeit</Button>
-                </div>
-              </div>
-              <Button variant="outline" className="w-full" size="sm">
-                <Plus className="h-4 w-4 mr-2" />
-                Join New Challenge
-              </Button>
+              )}
             </CardContent>
           </Card>
 
@@ -439,41 +319,48 @@ export default function DashboardPage() {
               <CardTitle className="flex items-center gap-2">
                 <ArrowRightLeft className="h-5 w-5" />
                 Trading
-                <Badge variant="secondary" className="ml-auto">2 Active</Badge>
+                <Badge variant="secondary" className="ml-auto">
+                  {tradingItems?.length || 0} Active
+                </Badge>
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-3">
-              <div className="p-3 rounded-lg border">
-                <div className="flex items-start justify-between">
-                  <div className="flex-1">
-                    <p className="font-medium text-sm">iPhone 13 Case</p>
-                    <p className="text-xs text-muted-foreground">Posted 2 days ago</p>
-                    <div className="flex items-center gap-2 mt-1">
-                      <Badge variant="outline" className="text-xs bg-green-50 text-green-700 border-green-200">
-                        Accepted
-                      </Badge>
+              {tradingLoading ? (
+                <div className="flex items-center justify-center py-4">
+                  <div className="animate-spin w-6 h-6 border-2 border-primary border-t-transparent rounded-full" />
+                </div>
+              ) : tradingItems && tradingItems.length > 0 ? (
+                tradingItems.map((item: any) => (
+                  <div key={item.id} className="p-3 rounded-lg border">
+                    <div className="flex items-start justify-between">
+                      <div className="flex-1">
+                        <p className="font-medium text-sm">{item.title}</p>
+                        <p className="text-xs text-muted-foreground">
+                          Posted {formatTimeAgo(item.createdAt)}
+                        </p>
+                        <div className="flex items-center gap-2 mt-1">
+                          <Badge variant="outline" className={cn(
+                            "text-xs",
+                            item.status === 'ACCEPTED' && "bg-green-50 text-green-700 border-green-200",
+                            item.status === 'PENDING' && "bg-yellow-50 text-yellow-700 border-yellow-200"
+                          )}>
+                            {item.status}
+                          </Badge>
+                        </div>
+                      </div>
+                      {item.status === 'ACCEPTED' && (
+                        <Button size="sm" variant="outline" className="h-7 px-3 text-xs">
+                          Mark Shipped
+                        </Button>
+                      )}
                     </div>
                   </div>
-                  <div className="flex gap-1">
-                    <Button size="sm" variant="outline" className="h-7 px-3 text-xs">
-                      Mark Shipped
-                    </Button>
-                  </div>
+                ))
+              ) : (
+                <div className="text-center py-4">
+                  <p className="text-sm text-muted-foreground">No active trades</p>
                 </div>
-              </div>
-              <div className="p-3 rounded-lg border">
-                <div className="flex items-start justify-between">
-                  <div className="flex-1">
-                    <p className="font-medium text-sm">Diving Equipment</p>
-                    <p className="text-xs text-muted-foreground">Posted 1 week ago</p>
-                    <div className="flex items-center gap-2 mt-1">
-                      <Badge variant="outline" className="text-xs bg-yellow-50 text-yellow-700 border-yellow-200">
-                        Pending
-                      </Badge>
-                    </div>
-                  </div>
-                </div>
-              </div>
+              )}
               <Button variant="outline" className="w-full" size="sm">
                 <Plus className="h-4 w-4 mr-2" />
                 Post New Trade
@@ -490,46 +377,72 @@ export default function DashboardPage() {
               </CardTitle>
             </CardHeader>
             <CardContent>
-              <Tabs defaultValue="listings" className="w-full">
-                <TabsList className="grid w-full grid-cols-3">
-                  <TabsTrigger value="listings" className="text-xs">My Listings</TabsTrigger>
-                  <TabsTrigger value="active" className="text-xs">Active</TabsTrigger>
-                  <TabsTrigger value="requests" className="text-xs">Requests</TabsTrigger>
-                </TabsList>
-                <TabsContent value="listings" className="space-y-2 mt-3">
-                  <div className="p-3 rounded-lg border">
-                    <div className="flex items-start justify-between">
-                      <div className="flex-1">
-                        <p className="font-medium text-sm">Beach Apartment</p>
-                        <p className="text-xs text-muted-foreground">$120/night • Available</p>
-                        <div className="flex items-center gap-2 mt-1">
-                          <Badge variant="outline" className="text-xs bg-blue-50 text-blue-700 border-blue-200">
-                            Paid
-                          </Badge>
-                          <Button size="sm" variant="ghost" className="h-6 px-2 text-xs">
-                            Chat with Tenant
-                          </Button>
+              {rentalsLoading ? (
+                <div className="flex items-center justify-center py-4">
+                  <div className="animate-spin w-6 h-6 border-2 border-primary border-t-transparent rounded-full" />
+                </div>
+              ) : (
+                <Tabs defaultValue="listings" className="w-full">
+                  <TabsList className="grid w-full grid-cols-3">
+                    <TabsTrigger value="listings" className="text-xs">My Listings</TabsTrigger>
+                    <TabsTrigger value="active" className="text-xs">Active</TabsTrigger>
+                    <TabsTrigger value="requests" className="text-xs">Requests</TabsTrigger>
+                  </TabsList>
+                  <TabsContent value="listings" className="space-y-2 mt-3">
+                    {rentals?.listings && rentals.listings.length > 0 ? (
+                      rentals.listings.map((listing: any) => (
+                        <div key={listing.id} className="p-3 rounded-lg border">
+                          <div className="flex items-start justify-between">
+                            <div className="flex-1">
+                              <p className="font-medium text-sm">{listing.title}</p>
+                              <p className="text-xs text-muted-foreground">
+                                ${listing.pricePerNight}/night • {listing.status}
+                              </p>
+                              <div className="flex items-center gap-2 mt-1">
+                                <Badge variant="outline" className="text-xs bg-blue-50 text-blue-700 border-blue-200">
+                                  {listing.bookingStatus}
+                                </Badge>
+                                <Button size="sm" variant="ghost" className="h-6 px-2 text-xs">
+                                  Chat with Tenant
+                                </Button>
+                              </div>
+                            </div>
+                          </div>
                         </div>
+                      ))
+                    ) : (
+                      <div className="text-center py-4">
+                        <p className="text-sm text-muted-foreground">No listings</p>
                       </div>
+                    )}
+                  </TabsContent>
+                  <TabsContent value="active" className="space-y-2 mt-3">
+                    <div className="text-center py-4">
+                      <p className="text-sm text-muted-foreground">No active rentals</p>
                     </div>
-                  </div>
-                </TabsContent>
-                <TabsContent value="active" className="space-y-2 mt-3">
-                  <div className="text-center py-4">
-                    <p className="text-sm text-muted-foreground">No active rentals</p>
-                  </div>
-                </TabsContent>
-                <TabsContent value="requests" className="space-y-2 mt-3">
-                  <div className="p-3 rounded-lg border">
-                    <p className="font-medium text-sm">Downtown Studio Request</p>
-                    <p className="text-xs text-muted-foreground">From: John Doe • $80/night</p>
-                    <div className="flex gap-2 mt-2">
-                      <Button size="sm" className="h-7 px-3 text-xs">Accept</Button>
-                      <Button size="sm" variant="outline" className="h-7 px-3 text-xs">Decline</Button>
-                    </div>
-                  </div>
-                </TabsContent>
-              </Tabs>
+                  </TabsContent>
+                  <TabsContent value="requests" className="space-y-2 mt-3">
+                    {rentals?.requests && rentals.requests.length > 0 ? (
+                      rentals.requests.map((request: any) => (
+                        <div key={request.id} className="p-3 rounded-lg border">
+                          <p className="font-medium text-sm">{request.title}</p>
+                          <p className="text-xs text-muted-foreground">
+                            From: {request.requesterName} • ${request.pricePerNight}/night
+                          </p>
+                          <div className="flex gap-2 mt-2">
+                            <Button size="sm" className="h-7 px-3 text-xs">Accept</Button>
+                            <Button size="sm" variant="outline" className="h-7 px-3 text-xs">Decline</Button>
+                          </div>
+                        </div>
+                      ))
+                    ) : (
+                      <div className="text-center py-4">
+                        <p className="text-sm text-muted-foreground">No requests</p>
+                      </div>
+                    )}
+                  </TabsContent>
+                </Tabs>
+              )}
             </CardContent>
           </Card>
 
@@ -539,42 +452,51 @@ export default function DashboardPage() {
               <CardTitle className="flex items-center gap-2">
                 <BookOpen className="h-5 w-5" />
                 Bookings
-                <Badge variant="secondary" className="ml-auto">3</Badge>
+                <Badge variant="secondary" className="ml-auto">
+                  {bookings?.length || 0}
+                </Badge>
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-3">
-              <div className="p-3 rounded-lg border">
-                <div className="flex items-start justify-between">
-                  <div className="flex-1">
-                    <p className="font-medium text-sm">Ocean View Restaurant</p>
-                    <div className="flex items-center gap-2 mt-1">
-                      <Clock className="h-3 w-3 text-muted-foreground" />
-                      <span className="text-xs text-muted-foreground">Today at 7:30 PM</span>
-                    </div>
-                    <p className="text-xs text-muted-foreground">Table for 4 people</p>
-                  </div>
-                  <div className="flex gap-1">
-                    <Button size="sm" variant="outline" className="h-7 px-3 text-xs">
-                      Modify
-                    </Button>
-                    <Button size="sm" variant="ghost" className="h-7 px-3 text-xs">
-                      Cancel
-                    </Button>
-                  </div>
+              {bookingsLoading ? (
+                <div className="flex items-center justify-center py-4">
+                  <div className="animate-spin w-6 h-6 border-2 border-primary border-t-transparent rounded-full" />
                 </div>
-              </div>
-              <div className="p-3 rounded-lg border">
-                <div className="flex items-start justify-between">
-                  <div className="flex-1">
-                    <p className="font-medium text-sm">Spa Wellness Center</p>
-                    <div className="flex items-center gap-2 mt-1">
-                      <Clock className="h-3 w-3 text-muted-foreground" />
-                      <span className="text-xs text-muted-foreground">Tomorrow at 2:00 PM</span>
+              ) : bookings && bookings.length > 0 ? (
+                bookings.map((booking: any) => (
+                  <div key={booking.id} className="p-3 rounded-lg border">
+                    <div className="flex items-start justify-between">
+                      <div className="flex-1">
+                        <p className="font-medium text-sm">{booking.businessName}</p>
+                        <div className="flex items-center gap-2 mt-1">
+                          <Clock className="h-3 w-3 text-muted-foreground" />
+                          <span className="text-xs text-muted-foreground">
+                            {formatDateTime(booking.dateTime)}
+                          </span>
+                        </div>
+                        <p className="text-xs text-muted-foreground">
+                          {booking.type === 'restaurant' 
+                            ? `Table for ${booking.partySize} people`
+                            : booking.service
+                          }
+                        </p>
+                      </div>
+                      <div className="flex gap-1">
+                        <Button size="sm" variant="outline" className="h-7 px-3 text-xs">
+                          Modify
+                        </Button>
+                        <Button size="sm" variant="ghost" className="h-7 px-3 text-xs">
+                          Cancel
+                        </Button>
+                      </div>
                     </div>
-                    <p className="text-xs text-muted-foreground">Massage therapy session</p>
                   </div>
+                ))
+              ) : (
+                <div className="text-center py-4">
+                  <p className="text-sm text-muted-foreground">No bookings</p>
                 </div>
-              </div>
+              )}
               <Button variant="outline" className="w-full" size="sm">
                 <Plus className="h-4 w-4 mr-2" />
                 Make New Booking

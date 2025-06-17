@@ -1597,6 +1597,213 @@ app.post("/api/business/setup", async (req, res) => {
     }
   });
 
+  // Dashboard API Routes
+  app.get('/api/dashboard/overview', authMiddleware, async (req, res) => {
+    try {
+      const userId = req.user.id;
+      
+      // Get user's recent orders
+      const orders = await storage.getUserOrders(userId);
+      const recentOrders = orders.slice(0, 3);
+      
+      // Get user's upcoming events
+      const events = await storage.getEvents();
+      const upcomingEvents = events
+        .filter(event => new Date(event.startDate) > new Date())
+        .slice(0, 3);
+      
+      // Get user's favorited businesses
+      const favorites = await storage.getUserFavorites(userId);
+      
+      // Calculate activity stats
+      const stats = {
+        totalOrders: orders.length,
+        activeReservations: recentOrders.filter(o => o.status === 'CONFIRMED').length,
+        upcomingEvents: upcomingEvents.length,
+        favoriteBusinesses: favorites.length
+      };
+      
+      res.json({
+        recentOrders,
+        upcomingEvents,
+        favorites: favorites.slice(0, 5),
+        stats
+      });
+    } catch (error) {
+      logger.error('Error fetching dashboard overview:', error);
+      res.status(500).json({ error: 'Failed to fetch dashboard data' });
+    }
+  });
+
+  // Trading API Routes
+  app.get('/api/trading/items', authMiddleware, async (req, res) => {
+    try {
+      // Mock trading data for now - would connect to real trading system
+      const mockTradingItems = [
+        {
+          id: 1,
+          title: "iPhone 13 Case",
+          description: "Barely used protective case",
+          userId: req.user.id,
+          status: "ACCEPTED",
+          createdAt: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000),
+          interestedParties: 3
+        },
+        {
+          id: 2,
+          title: "Diving Equipment",
+          description: "Complete snorkeling set",
+          userId: req.user.id,
+          status: "PENDING",
+          createdAt: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000),
+          interestedParties: 1
+        }
+      ];
+      
+      res.json(mockTradingItems);
+    } catch (error) {
+      logger.error('Error fetching trading items:', error);
+      res.status(500).json({ error: 'Failed to fetch trading items' });
+    }
+  });
+
+  // Rentals API Routes
+  app.get('/api/rentals/listings', authMiddleware, async (req, res) => {
+    try {
+      // Mock rental data for now - would connect to real rental system
+      const mockRentals = {
+        listings: [
+          {
+            id: 1,
+            title: "Beach Apartment",
+            pricePerNight: 120,
+            status: "AVAILABLE",
+            currentTenant: "John Doe",
+            bookingStatus: "PAID"
+          }
+        ],
+        active: [],
+        requests: [
+          {
+            id: 1,
+            title: "Downtown Studio Request",
+            requesterName: "John Doe",
+            pricePerNight: 80,
+            status: "PENDING"
+          }
+        ]
+      };
+      
+      res.json(mockRentals);
+    } catch (error) {
+      logger.error('Error fetching rental listings:', error);
+      res.status(500).json({ error: 'Failed to fetch rental listings' });
+    }
+  });
+
+  // Bookings API Routes
+  app.get('/api/bookings', authMiddleware, async (req, res) => {
+    try {
+      // Mock booking data for now - would connect to real booking system
+      const mockBookings = [
+        {
+          id: 1,
+          businessName: "Ocean View Restaurant",
+          type: "restaurant",
+          dateTime: new Date(Date.now() + 6 * 60 * 60 * 1000), // 6 hours from now
+          partySize: 4,
+          status: "CONFIRMED"
+        },
+        {
+          id: 2,
+          businessName: "Spa Wellness Center",
+          type: "service",
+          dateTime: new Date(Date.now() + 30 * 60 * 60 * 1000), // 30 hours from now
+          service: "Massage therapy session",
+          status: "CONFIRMED"
+        }
+      ];
+      
+      res.json(mockBookings);
+    } catch (error) {
+      logger.error('Error fetching bookings:', error);
+      res.status(500).json({ error: 'Failed to fetch bookings' });
+    }
+  });
+
+  // Challenges API Routes
+  app.get('/api/challenges/active', authMiddleware, async (req, res) => {
+    try {
+      // Mock challenge data for now - would connect to real challenge system
+      const mockChallenges = [
+        {
+          id: 1,
+          title: "Try 5 New Restaurants",
+          description: "Discover new dining experiences",
+          progress: 3,
+          total: 5,
+          status: "ACTIVE",
+          reward: "10% off next order"
+        }
+      ];
+      
+      res.json(mockChallenges);
+    } catch (error) {
+      logger.error('Error fetching active challenges:', error);
+      res.status(500).json({ error: 'Failed to fetch challenges' });
+    }
+  });
+
+  // Notifications API Routes
+  app.get('/api/notifications', authMiddleware, async (req, res) => {
+    try {
+      // Mock notification data for now - would connect to real notification system
+      const mockNotifications = [
+        {
+          id: 1,
+          title: "Order Confirmed",
+          message: "Your order from Ocean View Restaurant has been confirmed",
+          type: "order",
+          isRead: false,
+          timestamp: new Date(Date.now() - 30 * 60 * 1000)
+        },
+        {
+          id: 2,
+          title: "New Deal Available",
+          message: "Special seafood discount at your favorite restaurant",
+          type: "deal",
+          isRead: false,
+          timestamp: new Date(Date.now() - 2 * 60 * 60 * 1000)
+        },
+        {
+          id: 3,
+          title: "Event Reminder",
+          message: "Beach cleanup event tomorrow at 9 AM",
+          type: "event",
+          isRead: true,
+          timestamp: new Date(Date.now() - 24 * 60 * 60 * 1000)
+        }
+      ];
+      
+      res.json(mockNotifications);
+    } catch (error) {
+      logger.error('Error fetching notifications:', error);
+      res.status(500).json({ error: 'Failed to fetch notifications' });
+    }
+  });
+
+  // Mark notification as read
+  app.post('/api/notifications/:id/read', authMiddleware, async (req, res) => {
+    try {
+      const notificationId = parseInt(req.params.id);
+      // In real implementation, would update notification status in database
+      res.json({ success: true });
+    } catch (error) {
+      logger.error('Error marking notification as read:', error);
+      res.status(500).json({ error: 'Failed to mark notification as read' });
+    }
+  });
+
   // Superadmin Analytics API Routes
   app.get('/api/superadmin/analytics/platform', authMiddleware, rbacMiddleware(['SUPERADMIN']), async (req, res) => {
     try {

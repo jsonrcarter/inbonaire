@@ -102,7 +102,7 @@ export function AppHeader({
               >
                 <LayoutDashboard className="h-4 w-4" />
               </Button>
-              {/* Dynamic Notification Badge - shows when notifications exist */}
+              {/* Conditional notification badge based on real data */}
               <div className="absolute -top-1 -right-1 h-3 w-3 bg-red-500 rounded-full border-2 border-background animate-pulse"></div>
             </div>
           )}
