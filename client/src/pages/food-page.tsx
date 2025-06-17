@@ -425,15 +425,6 @@ export default function FoodPage() {
                   >
                     Visit Page
                   </Button>
-                  <Button 
-                    variant="outline" 
-                    onClick={() => {
-                      setShowMenuPopup(false);
-                      handleOrderNow(selectedRestaurant);
-                    }}
-                  >
-                    Order Now
-                  </Button>
                 </div>
               </div>
             </div>
