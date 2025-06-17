@@ -14,6 +14,11 @@ import {
   retailProducts, 
   serviceOfferings 
 } from "@/lib/demo-data";
+import { SocialShare } from "@/components/social-share";
+import { ReviewCard } from "@/components/review-card";
+import { PostReviewModal } from "@/components/post-review-modal";
+import { InbonaireRating } from "@/components/inbonaire-rating";
+import { PremiumTag } from "@/components/premium-tag";
 
 interface MenuItem {
   id: number;
@@ -86,7 +91,8 @@ export default function BusinessDetailPage() {
         }
       })(),
       rating: business.avgRating,
-      priceRange: business.priceRange || 'MEDIUM'
+      priceRange: business.priceRange || 'MEDIUM',
+      isPremium: business.isPremium
     };
 
     switch (business.businessType) {
@@ -177,7 +183,7 @@ export default function BusinessDetailPage() {
   return (
     <div className="min-h-screen bg-background pb-20">
       <AppHeader showBackButton={true} />
-      
+
       {/* Render business type-specific layout */}
       {renderBusinessLayout()}
 

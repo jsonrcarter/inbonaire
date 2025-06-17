@@ -82,7 +82,9 @@ export function BusinessCard({ business, compact = false, onViewMenu, showOrderB
                     )}>
                       {business.name}
                     </h3>
-                    <PremiumTag isPremium={business.isPremium || false} size="sm" />
+                    {business.isPremium && (
+                      <PremiumTag isPremium={business.isPremium} size="sm" />
+                    )}
                   </div>
 
                   {business.rating && (
@@ -178,7 +180,9 @@ export function BusinessCard({ business, compact = false, onViewMenu, showOrderB
               )}>
                 {business.name}
               </h3>
-              <PremiumTag isPremium={business.isPremium || false} size="md" />
+              {business.isPremium && (
+                <PremiumTag isPremium={business.isPremium} size="md" />
+              )}
             </div>
 
             <p className={cn(
