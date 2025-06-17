@@ -39,13 +39,13 @@
 
   .dark {
     /* Dark mode variables */
-    --background: 0 0% 3.9%;  /* Very dark background */
+    --background: 218 62% 13%;  /* Custom dark blue background #0C1633 */
     --foreground: 0 0% 98%;   /* Very light text */
 
-    --card: 0 0% 3.9%;
+    --card: 218 62% 13%;
     --card-foreground: 0 0% 98%;
 
-    --popover: 0 0% 3.9%;
+    --popover: 218 62% 16%;
     --popover-foreground: 0 0% 98%;
 
     --primary: 39 100% 50%;  /* Orange (#FFA500) */
