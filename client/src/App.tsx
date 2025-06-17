@@ -74,6 +74,7 @@ const Router: React.FC = () => {
       <ProtectedRoute path="/location-settings" component={() => <LazyRoute Component={LocationSettingsPage} />} />
       <ProtectedRoute path="/theme-settings" component={() => <LazyRoute Component={ThemeSettingsPage} />} />
       <Route path="/search" component={() => <LazyRoute Component={SearchPage} />} />
+      <ProtectedRoute path="/dashboard" component={() => <LazyRoute Component={DashboardPage} />} />
 
       {/* Demo and feature routes */}
       <Route path="/ordering-demo" component={() => <LazyRoute Component={OrderingDemo} />} />
