@@ -89,12 +89,16 @@ export function BottomNavigation() {
             >
               <div className="relative">
                 <item.icon className={cn(
-                  "h-5 w-5 mb-1 transition-colors duration-500",
-                  item.path === "/dashboard" && hasNotification && "text-red-500 animate-slow-pulse"
+                  "h-5 w-5 mb-1 transition-colors duration-300",
+                  item.path === "/dashboard" && hasNotification 
+                    ? "text-red-500 animate-slow-pulse" 
+                    : isActive 
+                      ? "text-primary" 
+                      : "text-muted-foreground"
                 )} />
-                {/* Show notification indicator on dashboard tab */}
+                {/* Red notification dot indicator */}
                 {item.path === "/dashboard" && hasNotification && (
-                  <div className="absolute top-0 left-0 h-3 w-3 bg-red-500 rounded-full border border-background animate-slow-pulse"></div>
+                  <div className="absolute -top-1 -right-1 h-3 w-3 bg-red-500 rounded-full border-2 border-background animate-slow-pulse"></div>
                 )}
               </div>
               <span className="text-xs font-medium">{item.label}</span>

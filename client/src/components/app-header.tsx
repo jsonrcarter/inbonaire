@@ -91,6 +91,15 @@ export function AppHeader({
 
         {/* Right Section - Theme toggle + Profile thumbnail */}
         <div className="flex items-center space-x-2">
+          {/* Test notification button (dev only) */}
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => window.dispatchEvent(new CustomEvent('new-notification'))}
+            className="text-xs px-2 py-1 h-6 bg-red-500/10 text-red-600 hover:bg-red-500/20"
+          >
+            Test
+          </Button>
           <ThemeToggle />
           {user ? (
             <Button
