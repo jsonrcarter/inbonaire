@@ -5,6 +5,7 @@ import { AppHeader } from "@/components/app-header";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
   Bell,
   ShoppingCart,
@@ -15,14 +16,26 @@ import {
   Home,
   Clock,
   Star,
-  Users
+  Users,
+  Mail,
+  UserPlus,
+  Settings
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+
+interface Friend {
+  name: string;
+  status: string;
+  avatar: string;
+  location: string;
+  mutual: number;
+}
 
 export default function DashboardPage() {
   const { user } = useAuth();
   const [, navigate] = useLocation();
   const [activeTab, setActiveTab] = useState("overview");
+  const [selectedFriend, setSelectedFriend] = useState<Friend | null>(null);
 
   // Show login prompt if no user is authenticated
   if (!user) {
@@ -562,55 +575,188 @@ export default function DashboardPage() {
               </Card>
 
               {/* Bookings Card */}
-              <Card className="cursor-pointer hover:shadow-md transition-shadow" onClick={() => navigate('/bookings')}>
+              <Card className="h-96">
                 <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                  <CardTitle className="text-sm font-medium">Bookings</CardTitle>
-                  <Clock className="h-4 w-4 text-muted-foreground" />
+                  <CardTitle className="text-lg font-bold text-emerald-600">Bookings</CardTitle>
+                  <Calendar className="h-5 w-5 text-emerald-500" />
                 </CardHeader>
-                <CardContent>
-                  <div className="text-2xl font-bold">2</div>
-                  <p className="text-xs text-muted-foreground">1 confirmed, 1 pending</p>
-                  <div className="mt-2 space-y-1">
-                    <div className="flex justify-between items-center text-xs">
-                      <span className="text-muted-foreground">Sunset Dinner - Ocean View</span>
-                      <span className="text-green-600 font-medium">Today 7PM</span>
+                <CardContent className="p-0">
+                  <div className="h-80 overflow-y-auto px-4">
+                    <div className="space-y-3">
+                      <div className="border rounded-lg p-3 bg-gradient-to-r from-emerald-50 to-green-50">
+                        <div className="flex items-center space-x-3 mb-2">
+                          <div className="w-14 h-14 bg-gradient-to-br from-emerald-400 to-green-600 rounded-lg flex items-center justify-center text-white font-bold text-lg">🍽️</div>
+                          <div className="flex-1">
+                            <p className="font-medium text-sm">Ocean View Restaurant</p>
+                            <p className="text-xs text-muted-foreground">Table for 4 • Window seating</p>
+                            <p className="text-xs text-emerald-600 font-medium">Confirmed • Tonight 7:30 PM</p>
+                          </div>
+                          <div className="text-right">
+                            <div className="w-2 h-2 bg-emerald-500 rounded-full"></div>
+                          </div>
+                        </div>
+                        <div className="flex justify-between items-center text-xs">
+                          <span className="text-emerald-600">Reservation #R2401</span>
+                          <Button size="sm" className="h-6 px-2 text-xs">Modify</Button>
+                        </div>
+                      </div>
+                      
+                      <div className="border rounded-lg p-3 bg-gradient-to-r from-blue-50 to-cyan-50">
+                        <div className="flex items-center space-x-3 mb-2">
+                          <div className="w-14 h-14 bg-gradient-to-br from-blue-400 to-cyan-600 rounded-lg flex items-center justify-center text-white font-bold text-lg">🏨</div>
+                          <div className="flex-1">
+                            <p className="font-medium text-sm">Seaside Resort</p>
+                            <p className="text-xs text-muted-foreground">Deluxe room • Ocean view</p>
+                            <p className="text-xs text-blue-600 font-medium">Check-in • Dec 23-25</p>
+                          </div>
+                          <div className="text-right">
+                            <div className="w-2 h-2 bg-blue-500 rounded-full"></div>
+                          </div>
+                        </div>
+                        <div className="flex justify-between items-center text-xs">
+                          <span className="text-blue-600">3 nights • $360 total</span>
+                          <Button size="sm" className="h-6 px-2 text-xs">Details</Button>
+                        </div>
+                      </div>
+                      
+                      <div className="border rounded-lg p-3 bg-gradient-to-r from-orange-50 to-yellow-50">
+                        <div className="flex items-center space-x-3 mb-2">
+                          <div className="w-14 h-14 bg-gradient-to-br from-orange-400 to-yellow-600 rounded-lg flex items-center justify-center text-white font-bold text-lg">🚗</div>
+                          <div className="flex-1">
+                            <p className="font-medium text-sm">Car Rental</p>
+                            <p className="text-xs text-muted-foreground">Compact SUV • Automatic</p>
+                            <p className="text-xs text-orange-600 font-medium">Pickup • Dec 24 10 AM</p>
+                          </div>
+                          <div className="text-right">
+                            <div className="w-2 h-2 bg-orange-500 rounded-full"></div>
+                          </div>
+                        </div>
+                        <div className="flex justify-between items-center text-xs">
+                          <span className="text-orange-600">Island Explorer Rentals</span>
+                          <Button size="sm" className="h-6 px-2 text-xs">Contact</Button>
+                        </div>
+                      </div>
+                      
+                      <div className="border rounded-lg p-3 bg-gradient-to-r from-purple-50 to-pink-50">
+                        <div className="flex items-center space-x-3 mb-2">
+                          <div className="w-14 h-14 bg-gradient-to-br from-purple-400 to-pink-600 rounded-lg flex items-center justify-center text-white font-bold text-lg">🏄</div>
+                          <div className="flex-1">
+                            <p className="font-medium text-sm">Dive Tour</p>
+                            <p className="text-xs text-muted-foreground">Advanced certification • Equipment included</p>
+                            <p className="text-xs text-purple-600 font-medium">✓ Completed • Dec 20</p>
+                          </div>
+                          <div className="text-right">
+                            <div className="w-2 h-2 bg-purple-500 rounded-full"></div>
+                          </div>
+                        </div>
+                        <div className="flex justify-between items-center text-xs">
+                          <span className="text-purple-600">Bonaire Diving Adventures</span>
+                          <Button size="sm" variant="outline" className="h-6 px-2 text-xs">Review</Button>
+                        </div>
+                      </div>
                     </div>
-                    <div className="flex justify-between items-center text-xs">
-                      <span className="text-muted-foreground">Spa Treatment - Wellness</span>
-                      <span className="text-yellow-600 font-medium">Dec 20</span>
-                    </div>
-                  </div>
-                  <div className="mt-4">
-                    <Button variant="outline" size="sm" className="w-full">
-                      Make Booking
-                    </Button>
                   </div>
                 </CardContent>
               </Card>
 
               {/* Friends Card */}
-              <Card className="cursor-pointer hover:shadow-md transition-shadow" onClick={() => navigate('/friends')}>
+              <Card className="h-96">
                 <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                  <CardTitle className="text-sm font-medium">Friends</CardTitle>
-                  <Users className="h-4 w-4 text-muted-foreground" />
-                </CardHeader>
-                <CardContent>
-                  <div className="text-2xl font-bold">15</div>
-                  <p className="text-xs text-muted-foreground">3 online, 2 new requests</p>
-                  <div className="mt-2 space-y-1">
-                    <div className="flex justify-between items-center text-xs">
-                      <span className="text-muted-foreground">Sarah M., Alex K., Mike R.</span>
-                      <span className="text-green-600 font-medium">Online</span>
-                    </div>
-                    <div className="flex justify-between items-center text-xs">
-                      <span className="text-muted-foreground">2 friend requests</span>
-                      <span className="text-blue-600 font-medium">New</span>
+                  <CardTitle className="text-lg font-bold text-pink-600">Friends</CardTitle>
+                  <div className="relative">
+                    <Users className="h-5 w-5 text-pink-500" />
+                    <div className="absolute -top-1 -right-1 w-3 h-3 bg-green-500 rounded-full flex items-center justify-center">
+                      <span className="text-xs text-white font-bold">3</span>
                     </div>
                   </div>
-                  <div className="mt-4">
-                    <Button variant="outline" size="sm" className="w-full">
-                      View Friends
-                    </Button>
+                </CardHeader>
+                <CardContent className="p-0">
+                  <div className="h-80 overflow-y-auto px-4">
+                    <div className="space-y-3">
+                      <div 
+                        className="border rounded-lg p-3 bg-gradient-to-r from-pink-50 to-rose-50 cursor-pointer hover:bg-gradient-to-r hover:from-pink-100 hover:to-rose-100 transition-colors"
+                        onClick={() => setSelectedFriend({ name: 'Sarah Martinez', status: 'online', avatar: 'SM', location: 'Kralendijk', mutual: 8 })}
+                      >
+                        <div className="flex items-center space-x-3 mb-2">
+                          <div className="relative">
+                            <div className="w-12 h-12 bg-gradient-to-br from-pink-400 to-rose-600 rounded-full flex items-center justify-center text-white font-bold">SM</div>
+                            <div className="absolute -bottom-1 -right-1 w-4 h-4 bg-green-500 border-2 border-white rounded-full"></div>
+                          </div>
+                          <div className="flex-1">
+                            <p className="font-medium text-sm">Sarah Martinez</p>
+                            <p className="text-xs text-muted-foreground">Online • Kralendijk</p>
+                            <p className="text-xs text-pink-600 font-medium">8 mutual friends</p>
+                          </div>
+                        </div>
+                        <div className="flex justify-between items-center text-xs">
+                          <span className="text-pink-600">Active 2 min ago</span>
+                          <Button size="sm" className="h-6 px-2 text-xs">Message</Button>
+                        </div>
+                      </div>
+                      
+                      <div 
+                        className="border rounded-lg p-3 bg-gradient-to-r from-blue-50 to-cyan-50 cursor-pointer hover:bg-gradient-to-r hover:from-blue-100 hover:to-cyan-100 transition-colors"
+                        onClick={() => setSelectedFriend({ name: 'Alex Kumar', status: 'online', avatar: 'AK', location: 'Bonaire', mutual: 5 })}
+                      >
+                        <div className="flex items-center space-x-3 mb-2">
+                          <div className="relative">
+                            <div className="w-12 h-12 bg-gradient-to-br from-blue-400 to-cyan-600 rounded-full flex items-center justify-center text-white font-bold">AK</div>
+                            <div className="absolute -bottom-1 -right-1 w-4 h-4 bg-green-500 border-2 border-white rounded-full"></div>
+                          </div>
+                          <div className="flex-1">
+                            <p className="font-medium text-sm">Alex Kumar</p>
+                            <p className="text-xs text-muted-foreground">Online • Bonaire</p>
+                            <p className="text-xs text-blue-600 font-medium">5 mutual friends</p>
+                          </div>
+                        </div>
+                        <div className="flex justify-between items-center text-xs">
+                          <span className="text-blue-600">Active now</span>
+                          <Button size="sm" className="h-6 px-2 text-xs">Message</Button>
+                        </div>
+                      </div>
+                      
+                      <div 
+                        className="border rounded-lg p-3 bg-gradient-to-r from-purple-50 to-indigo-50 cursor-pointer hover:bg-gradient-to-r hover:from-purple-100 hover:to-indigo-100 transition-colors"
+                        onClick={() => setSelectedFriend({ name: 'Mike Rodriguez', status: 'away', avatar: 'MR', location: 'Rincon', mutual: 12 })}
+                      >
+                        <div className="flex items-center space-x-3 mb-2">
+                          <div className="relative">
+                            <div className="w-12 h-12 bg-gradient-to-br from-purple-400 to-indigo-600 rounded-full flex items-center justify-center text-white font-bold">MR</div>
+                            <div className="absolute -bottom-1 -right-1 w-4 h-4 bg-yellow-500 border-2 border-white rounded-full"></div>
+                          </div>
+                          <div className="flex-1">
+                            <p className="font-medium text-sm">Mike Rodriguez</p>
+                            <p className="text-xs text-muted-foreground">Away • Rincon</p>
+                            <p className="text-xs text-purple-600 font-medium">12 mutual friends</p>
+                          </div>
+                        </div>
+                        <div className="flex justify-between items-center text-xs">
+                          <span className="text-purple-600">Last seen 1h ago</span>
+                          <Button size="sm" variant="outline" className="h-6 px-2 text-xs">View Profile</Button>
+                        </div>
+                      </div>
+                      
+                      <div 
+                        className="border rounded-lg p-3 bg-gradient-to-r from-green-50 to-emerald-50 cursor-pointer hover:bg-gradient-to-r hover:from-green-100 hover:to-emerald-100 transition-colors"
+                        onClick={() => setSelectedFriend({ name: 'Emma Wilson', status: 'offline', avatar: 'EW', location: 'Antriol', mutual: 3 })}
+                      >
+                        <div className="flex items-center space-x-3 mb-2">
+                          <div className="relative">
+                            <div className="w-12 h-12 bg-gradient-to-br from-green-400 to-emerald-600 rounded-full flex items-center justify-center text-white font-bold">EW</div>
+                            <div className="absolute -bottom-1 -right-1 w-4 h-4 bg-gray-400 border-2 border-white rounded-full"></div>
+                          </div>
+                          <div className="flex-1">
+                            <p className="font-medium text-sm">Emma Wilson</p>
+                            <p className="text-xs text-muted-foreground">Offline • Antriol</p>
+                            <p className="text-xs text-green-600 font-medium">3 mutual friends</p>
+                          </div>
+                        </div>
+                        <div className="flex justify-between items-center text-xs">
+                          <span className="text-green-600">Last seen yesterday</span>
+                          <Button size="sm" variant="outline" className="h-6 px-2 text-xs">Send Gift</Button>
+                        </div>
+                      </div>
+                    </div>
                   </div>
                 </CardContent>
               </Card>
@@ -765,6 +911,66 @@ export default function DashboardPage() {
           </TabsContent>
         </Tabs>
       </div>
+
+      {/* Friend Details Dialog */}
+      <Dialog open={!!selectedFriend} onOpenChange={() => setSelectedFriend(null)}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Friend Details</DialogTitle>
+          </DialogHeader>
+          {selectedFriend && (
+            <div className="space-y-6">
+              <div className="flex items-center space-x-4">
+                <div className="relative">
+                  <div className="w-16 h-16 bg-gradient-to-br from-pink-400 to-rose-600 rounded-full flex items-center justify-center text-white font-bold text-lg">
+                    {selectedFriend.avatar}
+                  </div>
+                  <div className={`absolute -bottom-1 -right-1 w-5 h-5 border-2 border-white rounded-full ${
+                    selectedFriend.status === 'online' ? 'bg-green-500' : 
+                    selectedFriend.status === 'away' ? 'bg-yellow-500' : 'bg-gray-400'
+                  }`}></div>
+                </div>
+                <div className="flex-1">
+                  <h3 className="text-lg font-semibold">{selectedFriend.name}</h3>
+                  <p className="text-sm text-muted-foreground capitalize">{selectedFriend.status} • {selectedFriend.location}</p>
+                  <p className="text-sm text-pink-600">{selectedFriend.mutual} mutual friends</p>
+                </div>
+              </div>
+              
+              <div className="space-y-3">
+                <div className="grid grid-cols-2 gap-3">
+                  <Button className="flex items-center space-x-2">
+                    <MessageCircle className="h-4 w-4" />
+                    <span>Message</span>
+                  </Button>
+                  <Button variant="outline" className="flex items-center space-x-2">
+                    <UserPlus className="h-4 w-4" />
+                    <span>View Profile</span>
+                  </Button>
+                </div>
+                
+                <div className="grid grid-cols-2 gap-3">
+                  <Button variant="outline" className="flex items-center space-x-2">
+                    <Gift className="h-4 w-4" />
+                    <span>Send Gift</span>
+                  </Button>
+                  <Button variant="outline" className="flex items-center space-x-2">
+                    <Settings className="h-4 w-4" />
+                    <span>Settings</span>
+                  </Button>
+                </div>
+              </div>
+              
+              <div className="border-t pt-4">
+                <p className="text-sm text-muted-foreground">
+                  {selectedFriend.status === 'online' ? 'Active now' : 
+                   selectedFriend.status === 'away' ? 'Last seen 1 hour ago' : 'Last seen yesterday'}
+                </p>
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
