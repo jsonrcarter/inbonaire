@@ -96,10 +96,6 @@ export function BottomNavigation() {
                       ? "text-primary" 
                       : "text-muted-foreground"
                 )} />
-                {/* Red notification dot indicator */}
-                {item.path === "/dashboard" && hasNotification && (
-                  <div className="absolute -top-1 -right-1 h-3 w-3 bg-red-500 rounded-full border-2 border-background animate-slow-pulse"></div>
-                )}
               </div>
               <span className="text-xs font-medium">{item.label}</span>
             </button>
