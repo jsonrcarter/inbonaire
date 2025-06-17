@@ -135,7 +135,7 @@ inBonaire is a comprehensive local marketplace platform built for Bonaire, focus
   - Redesigned deal cards with 30/70 layout: round logos left, details right
   - Added dietary category tags with orange styling and emoji icons
   - Implemented conditional pricing display (deal vs original price with strikethrough)
-  - Replaced "View Deals" with "Visit Page" button for direct business navigation
+  - Made entire deal card clickable for direct business page navigation
   - Integrated fake logo system for development testing with food emojis
 
 ## User Preferences

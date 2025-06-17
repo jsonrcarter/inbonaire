@@ -36,11 +36,15 @@ export function DealCard({ deal }: DealCardProps) {
   };
 
   return (
-    <div className={cn(
-      "deal-card rounded-xl p-3 bg-card border border-border",
-      "flex gap-3 items-start transition-all duration-200",
-      "hover:shadow-md hover:scale-[1.02] flex-shrink-0 w-[320px]"
-    )}>
+    <div 
+      className={cn(
+        "deal-card rounded-xl p-3 bg-card border border-border",
+        "flex gap-3 items-start transition-all duration-200",
+        "hover:shadow-md hover:scale-[1.02] flex-shrink-0 w-[320px]",
+        "cursor-pointer"
+      )}
+      onClick={handleVisitPage}
+    >
       {/* Left Column - Round Logo (30% width) */}
       <div className="flex-shrink-0">
         {deal.business.logo ? (
@@ -105,25 +109,13 @@ export function DealCard({ deal }: DealCardProps) {
         </p>
 
         {/* Valid Until */}
-        <p className="text-xs text-primary font-medium mb-3">
+        <p className="text-xs text-primary font-medium">
           {deal.validUntil ? (
             `Valid until ${format(new Date(deal.validUntil), 'MMM d, yyyy')}`
           ) : (
             'Limited time offer'
           )}
         </p>
-
-        {/* Visit Page Button */}
-        <button 
-          className={cn(
-            "visit-button w-full bg-red-500 hover:bg-red-600",
-            "text-white border-none py-2 px-4 rounded-lg text-sm",
-            "transition-colors cursor-pointer"
-          )}
-          onClick={handleVisitPage}
-        >
-          Visit Page
-        </button>
       </div>
     </div>
   );
