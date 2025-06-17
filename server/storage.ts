@@ -7,6 +7,7 @@ import {
   events, Event, InsertEvent,
   reviews, Review, InsertReview,
   favorites, Favorite, InsertFavorite,
+  adCampaigns, insertAdCampaignSchema,
   notificationSubscriptions, NotificationSubscription, InsertNotificationSubscription,
   notificationPreferences, NotificationPreference, InsertNotificationPreference,
   // User profile system types

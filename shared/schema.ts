@@ -398,6 +398,15 @@ export const paymentStatusEnum = pgEnum('payment_status', [
   'REFUNDED'
 ]);
 
+// Ad campaign status enum
+export const adCampaignStatusEnum = pgEnum('ad_campaign_status', [
+  'DRAFT',
+  'ACTIVE',
+  'PAUSED',
+  'EXPIRED',
+  'CANCELLED'
+]);
+
 // Challenge types and status enums
 export const challengeTypeEnum = pgEnum('challenge_type', [
   'PHOTO_CONTEST',
@@ -415,6 +424,30 @@ export const challengeStatusEnum = pgEnum('challenge_status', [
   'UPCOMING',
   'CANCELLED'
 ]);
+
+// Ad campaigns schema
+export const adCampaigns = pgTable("ad_campaigns", {
+  id: serial("id").primaryKey(),
+  businessId: integer("business_id").notNull(),
+  title: text("title").notNull(),
+  description: text("description"),
+  status: adCampaignStatusEnum("status").default('DRAFT'),
+  startDate: timestamp("start_date").notNull(),
+  endDate: timestamp("end_date").notNull(),
+  budget: decimal("budget", { precision: 10, scale: 2 }),
+  impressions: integer("impressions").default(0),
+  clicks: integer("clicks").default(0),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertAdCampaignSchema = createInsertSchema(adCampaigns).omit({
+  id: true,
+  impressions: true,
+  clicks: true,
+  createdAt: true,
+  updatedAt: true,
+});
 
 // Challenges schema
 export const challenges = pgTable("challenges", {
@@ -686,9 +719,6 @@ export const insertPaymentSchema = createInsertSchema(payments).omit({
   id: true,
   createdAt: true,
   updatedAt: true,
-  payoutDate: true,
-  feeCalculatedAt: true,
-  taxDocumentGenerated: true,
 });
 
 // Message type enum
