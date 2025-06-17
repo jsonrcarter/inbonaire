@@ -321,6 +321,8 @@ export default function FoodPage() {
                       ...restaurant,
                       businessType: 'RESTAURANT'
                     }}
+                    onViewMenu={handleViewMenu}
+                    showOrderButton={true}
                   />
                 ))}
               </div>
