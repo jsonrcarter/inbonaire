@@ -119,17 +119,15 @@ export function AdBanner() {
 
   // Determine which ads to show based on current page
   const getAdsForCurrentPage = () => {
-    console.log('Current location:', location); // Debug log
-    if (location.includes('events') || location === '/events') return adsByCategory.events;
-    if (location.includes('services') || location === '/services') return adsByCategory.services;
-    if (location.includes('shopping') || location === '/shopping') return adsByCategory.shopping;
-    if (location.includes('food') || location === '/food' || location === '/') return adsByCategory.food;
-    // Default rotation for other pages
+    if (location === '/events') return adsByCategory.events;
+    if (location === '/services') return adsByCategory.services;
+    if (location === '/shopping') return adsByCategory.shopping;
+    if (location === '/' || location === '/food') return adsByCategory.food;
+    // Default to food ads for other pages
     return adsByCategory.food;
   };
 
   const currentAds = getAdsForCurrentPage();
-  console.log('Current ads:', currentAds); // Debug log
 
   // Auto-scroll every 10 seconds
   useEffect(() => {
@@ -150,8 +148,13 @@ export function AdBanner() {
     if (emblaApi) emblaApi.scrollNext();
   }, [emblaApi]);
 
+  // Don't render if no ads available
+  if (!currentAds || currentAds.length === 0) {
+    return null;
+  }
+
   return (
-    <div className="relative rounded-lg overflow-hidden mb-6">
+    <div className="relative rounded-lg overflow-hidden mb-6 bg-gray-100 border">
       {/* Premium tag only shows for paid advertisements */}
       <div className="absolute top-2 right-2 z-10">
         <div className="text-xs font-medium px-2 py-1 bg-gradient-to-r from-amber-500 to-amber-400 text-white rounded-sm flex items-center">
@@ -167,7 +170,7 @@ export function AdBanner() {
           {currentAds.map((ad) => (
             <div
               key={ad.id}
-              className="relative flex-[0_0_100%] min-w-0 h-[160px] sm:h-[180px] md:h-[200px] lg:h-[220px]"
+              className="relative flex-[0_0_100%] min-w-0 h-[180px] sm:h-[200px] md:h-[220px] lg:h-[240px]"
             >
               <div 
                 className="absolute inset-0 bg-cover bg-center"
@@ -176,9 +179,16 @@ export function AdBanner() {
                 }}
               />
 
-              <div className="absolute inset-0 bg-gradient-to-t from-black/20 via-transparent to-transparent flex flex-col justify-end p-4">
+              <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/20 to-transparent flex flex-col justify-between p-4">
+                <div className="flex justify-start">
+                  <div className="text-white">
+                    <h3 className="text-lg font-bold mb-1">{ad.title}</h3>
+                    <p className="text-sm opacity-90">{ad.description}</p>
+                    <p className="text-xs opacity-75 mt-1">{ad.businessName}</p>
+                  </div>
+                </div>
                 <div className="flex items-center justify-end">
-                  <Button size="sm" variant="secondary" className="bg-orange-500/50 hover:bg-orange-600/50 text-white border-none" asChild>
+                  <Button size="sm" variant="secondary" className="bg-orange-500/80 hover:bg-orange-600/80 text-white border-none font-medium" asChild>
                     <a href={ad.link}>View More</a>
                   </Button>
                 </div>
