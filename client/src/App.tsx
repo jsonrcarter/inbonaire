@@ -7,7 +7,6 @@ import { AuthProvider } from "@/hooks/use-auth";
 
 import { LanguageProvider } from "@/hooks/use-language";
 import { LocationProvider } from "@/hooks/use-location";
-import { TourProvider } from "@/hooks/use-user-tour";
 import { GoogleMapsProvider } from "@/components/google-maps-provider";
 import { ProtectedRoute } from "@/lib/protected-route";
 import { BusinessRoute } from "@/lib/business-route";
@@ -112,7 +111,6 @@ function App() {
           <div className="flex flex-col min-h-screen">
             <Router />
             <BottomNavigation />
-            <Toaster />
           </div>
         </React.Suspense>
       </AuthProvider>
