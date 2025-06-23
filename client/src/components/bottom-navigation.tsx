@@ -1,7 +1,7 @@
 import { Home, UtensilsCrossed, Calendar, ShoppingBag, Wrench, LayoutDashboard } from "lucide-react";
 import { useLocation } from "wouter";
 import { cn } from "@/lib/utils";
-import { useTheme } from "@/hooks/use-theme";
+// import { useTheme } from "@/hooks/use-theme";
 import { useState, useEffect } from "react";
 
 const navigationItems = [
@@ -14,7 +14,7 @@ const navigationItems = [
 
 export function BottomNavigation() {
   const [location, navigate] = useLocation();
-  const { theme } = useTheme();
+  // const { theme } = useTheme();
   const [hasNotification, setHasNotification] = useState(false);
 
   // Listen for notifications and messages

@@ -36,21 +36,19 @@ function Router() {
 export default function SimpleApp() {
   return (
     <QueryClientProvider client={queryClient}>
-      <ThemeProvider>
-        <LanguageProvider>
-          <LocationProvider>
-            <AuthProvider>
-              <TourProvider>
-                <div className="App" suppressHydrationWarning>
-                  <Router />
-                  <BottomNavigation />
-                  <Toaster />
-                </div>
-              </TourProvider>
-            </AuthProvider>
-          </LocationProvider>
-        </LanguageProvider>
-      </ThemeProvider>
+      <LanguageProvider>
+        <LocationProvider>
+          <AuthProvider>
+            <TourProvider>
+              <div className="App" suppressHydrationWarning>
+                <Router />
+                <BottomNavigation />
+                <Toaster />
+              </div>
+            </TourProvider>
+          </AuthProvider>
+        </LocationProvider>
+      </LanguageProvider>
     </QueryClientProvider>
   );
 }
