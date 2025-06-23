@@ -492,8 +492,11 @@ export class MemStorage implements IStorage {
   private orderItemCurrentId: number;
 
   constructor() {
-    this.sessionStore = new MemoryStore({
-      checkPeriod: 86400000 // 24 hours
+    this.sessionStore = new PostgresSessionStore({ 
+      pool, 
+      createTableIfMissing: true,
+      pruneSessionInterval: 60 * 15, // Clean up expired sessions every 15 minutes
+      ttl: 7 * 24 * 60 * 60 // 7 days TTL
     });
 
     this.users = new Map();
