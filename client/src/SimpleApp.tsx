@@ -1,45 +1,53 @@
+
 import React from "react";
-import { Switch, Route } from "wouter";
 import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
-import { AuthProvider } from "@/hooks/use-auth";
-import { BottomNavigation } from "@/components/bottom-navigation";
+import { Toaster } from "@/components/ui/toaster";
 
-// Static imports for critical pages
-import HomePage from "@/pages/home-page";
-import AuthPage from "@/pages/auth-page";
-import BusinessDashboardPage from "@/pages/business-dashboard-page";
-
-// Simple router without problematic providers
-function Router() {
+// Simple router component without wouter to avoid hook issues
+const SimpleRouter: React.FC = () => {
   return (
-    <Switch>
-      <Route path="/" component={HomePage} />
-      <Route path="/home" component={HomePage} />
-      <Route path="/auth" component={AuthPage} />
-      <Route path="/business-dashboard" component={BusinessDashboardPage} />
-      <Route>
-        <div className="flex items-center justify-center min-h-screen">
-          <div className="text-center">
-            <h2 className="text-2xl font-bold mb-4">Page Not Found</h2>
-            <p>The page you're looking for doesn't exist.</p>
+    <div className="min-h-screen bg-background text-foreground">
+      <div className="container mx-auto px-4 py-8">
+        <h1 className="text-2xl font-bold text-primary mb-4">inBonaire</h1>
+        <p className="text-muted-foreground mb-8">
+          Your local business discovery platform
+        </p>
+        
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+          <div className="p-6 border rounded-lg">
+            <h2 className="text-lg font-semibold mb-2">Food & Dining</h2>
+            <p className="text-sm text-muted-foreground">
+              Discover local restaurants and cafes
+            </p>
+          </div>
+          
+          <div className="p-6 border rounded-lg">
+            <h2 className="text-lg font-semibold mb-2">Events</h2>
+            <p className="text-sm text-muted-foreground">
+              Find local events and activities
+            </p>
+          </div>
+          
+          <div className="p-6 border rounded-lg">
+            <h2 className="text-lg font-semibold mb-2">Services</h2>
+            <p className="text-sm text-muted-foreground">
+              Connect with local service providers
+            </p>
           </div>
         </div>
-      </Route>
-    </Switch>
+      </div>
+    </div>
   );
-}
+};
 
-// Minimal App component for testing business registration
+// Simplified App component without problematic providers
 function SimpleApp() {
   return (
     <QueryClientProvider client={queryClient}>
-      <AuthProvider>
-        <div className="flex flex-col min-h-screen">
-          <Router />
-          <BottomNavigation />
-        </div>
-      </AuthProvider>
+      <div className="min-h-screen">
+        <SimpleRouter />
+      </div>
     </QueryClientProvider>
   );
 }
