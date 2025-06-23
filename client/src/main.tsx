@@ -1,7 +1,7 @@
 
 import React from 'react';
 import { createRoot } from "react-dom/client";
-import App from "./App";
+import WorkingApp from "./WorkingApp";
 import "./index.css";
 
 // Basic error boundary class component
@@ -49,6 +49,6 @@ if (!rootElement) throw new Error("Failed to find the root element");
 
 createRoot(rootElement).render(
   <ErrorBoundary>
-    <App />
+    <WorkingApp />
   </ErrorBoundary>
 );
