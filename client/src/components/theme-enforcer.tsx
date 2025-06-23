@@ -1,5 +1,4 @@
 import { useEffect } from "react";
-import { useTheme } from "@/hooks/use-theme";
 import { cn } from "@/lib/utils";
 
 interface ThemeEnforcerProps {
@@ -8,7 +7,8 @@ interface ThemeEnforcerProps {
 }
 
 export default function ThemeEnforcer({ children, className }: ThemeEnforcerProps) {
-  const { theme } = useTheme();
+  // Temporarily disable theme functionality to fix React hook error
+  const theme = 'light';
 
   useEffect(() => {
     // Ensure theme is properly applied to all elements

@@ -14,6 +14,7 @@ import { ProtectedRoute } from "@/lib/protected-route";
 import { BusinessRoute } from "@/lib/business-route";
 import { BottomNavigation } from "@/components/bottom-navigation";
 import { ErrorBoundary } from "@/components/error-recovery";
+import { useSimpleErrorRecovery } from "@/hooks/use-simple-error-recovery";
 
 // Static imports for critical pages
 import HomePage from "@/pages/home-page";
@@ -99,8 +100,29 @@ const Router: React.FC = () => {
   );
 };
 
-// Main App component
+// Main App component with integrated error recovery
 function App() {
+  const errorRecovery = useSimpleErrorRecovery();
+
+  // Set up global error handlers
+  React.useEffect(() => {
+    const handleError = (event: ErrorEvent) => {
+      errorRecovery.handleError(new Error(event.message));
+    };
+
+    const handleUnhandledRejection = (event: PromiseRejectionEvent) => {
+      errorRecovery.handleError(new Error(event.reason?.message || 'Network error occurred'));
+    };
+
+    window.addEventListener('error', handleError);
+    window.addEventListener('unhandledrejection', handleUnhandledRejection);
+
+    return () => {
+      window.removeEventListener('error', handleError);
+      window.removeEventListener('unhandledrejection', handleUnhandledRejection);
+    };
+  }, [errorRecovery]);
+
   return (
     <ErrorBoundary>
       <QueryClientProvider client={queryClient}>
