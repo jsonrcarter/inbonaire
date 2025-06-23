@@ -57,3 +57,6 @@ export const useTour = (): TourContextType => {
   }
   return context;
 };
+
+// Export alias for backward compatibility
+export const useUserTour = useTour;
