@@ -41,6 +41,7 @@ const PaymentSuccessPage = React.lazy(() => import("@/pages/payment-success-page
 const BusinessSubscriptionPage = React.lazy(() => import("@/pages/business-subscription-page"));
 const SubscriptionSuccessPage = React.lazy(() => import("@/pages/subscription-success-page"));
 const DashboardPage = React.lazy(() => import("@/pages/dashboard-page"));
+const BusinessDashboardPage = React.lazy(() => import("@/pages/business-dashboard-page"));
 
 // Simple loading component
 const LazyRoute: React.FC<{ Component: React.ComponentType }> = ({ Component }) => {
@@ -75,6 +76,7 @@ const Router: React.FC = () => {
       <ProtectedRoute path="/theme-settings" component={() => <LazyRoute Component={ThemeSettingsPage} />} />
       <Route path="/search" component={() => <LazyRoute Component={SearchPage} />} />
       <ProtectedRoute path="/dashboard" component={() => <LazyRoute Component={DashboardPage} />} />
+      <ProtectedRoute path="/business-dashboard" component={() => <LazyRoute Component={BusinessDashboardPage} />} />
 
       {/* Demo and feature routes */}
       <Route path="/ordering-demo" component={() => <LazyRoute Component={OrderingDemo} />} />

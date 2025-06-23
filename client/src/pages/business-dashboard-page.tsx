@@ -25,9 +25,9 @@ import {
 import { AppHeader } from '@/components/app-header';
 
 // Business Type Specific Components
-import { RestaurantDashboard } from '@/components/business/restaurant-dashboard';
-import { RetailDashboard } from '@/components/business/retail-dashboard';
-import { ServiceDashboard } from '@/components/business/service-dashboard';
+import { RestaurantDashboard } from '../components/business/restaurant-dashboard';
+import { RetailDashboard } from '../components/business/retail-dashboard';
+import { ServiceDashboard } from '../components/business/service-dashboard';
 
 export default function BusinessDashboardPage() {
   const { user } = useAuth();
@@ -84,7 +84,6 @@ export default function BusinessDashboardPage() {
       <AppHeader 
         title="Business Dashboard" 
         showSearch={false}
-        className="border-b"
       />
       
       <div className="container mx-auto p-4 space-y-6">
