@@ -495,8 +495,8 @@ export class MemStorage implements IStorage {
     this.sessionStore = new PostgresSessionStore({ 
       pool, 
       createTableIfMissing: true,
-      pruneSessionInterval: 60 * 15, // Clean up expired sessions every 15 minutes
-      ttl: 7 * 24 * 60 * 60 // 7 days TTL
+      pruneSessionInterval: 60 * 60, // Clean up expired sessions every hour
+      ttl: 30 * 24 * 60 * 60 // 30 days TTL to support persistent sessions
     });
 
     this.users = new Map();

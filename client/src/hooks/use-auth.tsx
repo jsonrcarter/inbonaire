@@ -20,6 +20,7 @@ type AuthContextType = {
 type LoginData = {
   username: string;
   password: string;
+  keepLoggedIn?: boolean;
 };
 
 export const AuthContext = createContext<AuthContextType | null>(null);
@@ -32,15 +33,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   } = useQuery<SelectUser | undefined, Error>({
     queryKey: ["/api/user"],
     queryFn: getQueryFn({ on401: "returnNull" }),
-    staleTime: 5 * 60 * 1000, // 5 minutes
-    gcTime: 10 * 60 * 1000, // 10 minutes (formerly cacheTime)
+    staleTime: 30 * 60 * 1000, // 30 minutes - longer for persistent sessions
+    gcTime: 60 * 60 * 1000, // 1 hour
     retry: (failureCount, error) => {
       // Don't retry on 401 errors (unauthorized)
       if (error?.message?.includes('401')) return false;
-      return failureCount < 2;
+      return failureCount < 1; // Reduce retries
     },
     refetchOnWindowFocus: false, // Prevent auto-logout on window focus
     refetchOnMount: false, // Don't refetch every mount
+    refetchOnReconnect: false, // Don't refetch on network reconnect
   });
 
   const loginMutation = useMutation({

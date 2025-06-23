@@ -37,10 +37,10 @@ export function setupAuth(app: Express) {
     cookie: {
       secure: process.env.NODE_ENV === 'production', // Use secure cookies in production
       httpOnly: true, // Prevent XSS attacks
-      maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
+      maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days default (can be extended to 30 days for persistent login)
       sameSite: 'lax' // CSRF protection
     },
-    rolling: true, // Reset expiration on activity
+    rolling: false, // Don't reset expiration on activity for persistent sessions
     name: 'inbonaire.sid' // Custom session name
   };
 
@@ -144,10 +144,27 @@ export function setupAuth(app: Express) {
     }
   });
 
-  app.post("/api/login", passport.authenticate("local"), (req, res) => {
-    // Remove password from the response
-    const userResponse = { ...req.user, password: undefined };
-    res.status(200).json(userResponse);
+  app.post("/api/login", (req, res, next) => {
+    passport.authenticate("local", (err, user, info) => {
+      if (err) return next(err);
+      if (!user) return res.status(401).send(info?.message || "Authentication failed");
+      
+      req.login(user, (loginErr) => {
+        if (loginErr) return next(loginErr);
+        
+        // Check if user wants to stay logged in
+        const keepLoggedIn = req.body.keepLoggedIn === true;
+        
+        if (keepLoggedIn && req.session) {
+          // Extend session to 30 days for persistent login
+          req.session.cookie.maxAge = 30 * 24 * 60 * 60 * 1000; // 30 days
+        }
+        
+        // Remove password from the response
+        const userResponse = { ...user, password: undefined };
+        res.status(200).json(userResponse);
+      });
+    })(req, res, next);
   });
 
   app.post("/api/logout", (req, res, next) => {

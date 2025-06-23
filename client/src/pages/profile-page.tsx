@@ -1,4 +1,3 @@
-
 import * as React from 'react';
 import { useAuth } from "@/hooks/use-auth";
 import { AppHeader } from "@/components/app-header";
@@ -12,25 +11,26 @@ import { FriendList } from "@/components/friend-list";
 import { AddFriendDialog } from "@/components/add-friend-dialog";
 import { FriendRequests } from "@/components/friend-requests";
 import InWallet from "@/components/inwallet";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 
 export default function ProfilePage() {
   const { user, logoutMutation, isLoading } = useAuth();
   const [, navigate] = useLocation();
   const [showAddFriendDialog, setShowAddFriendDialog] = React.useState(false);
   const [showInWallet, setShowInWallet] = React.useState(false);
-  
+
   const handleLogout = () => {
     logoutMutation.mutate();
     navigate("/");
   };
-  
+
   const getInitials = () => {
     if (user?.fullName) {
       return user.fullName.split(' ').map(n => n[0]).join('').toUpperCase();
     }
     return user?.username?.substring(0, 2).toUpperCase() || 'U';
   };
-  
+
   // Loading state
   if (isLoading) {
     return (
@@ -40,14 +40,14 @@ export default function ProfilePage() {
           showSearch={false} 
           showBackButton={true}
         />
-        
+
         <div className="container px-4 pb-20">
           <div className="mt-6 text-center">
             <Skeleton className="h-24 w-24 rounded-full mx-auto mb-4" />
             <Skeleton className="h-6 w-32 mx-auto mb-2" />
             <Skeleton className="h-4 w-48 mx-auto" />
           </div>
-          
+
           <div className="mt-8 space-y-4">
             <Card>
               <div className="p-4">
@@ -59,7 +59,7 @@ export default function ProfilePage() {
                 </div>
               </div>
             </Card>
-            
+
             <div className="space-y-4 mt-4">
               <Skeleton className="h-12 w-full rounded" />
               <Skeleton className="h-12 w-full rounded" />
@@ -69,7 +69,7 @@ export default function ProfilePage() {
       </div>
     );
   }
-  
+
   // Not logged in state
   if (!user) {
     return (
@@ -79,18 +79,18 @@ export default function ProfilePage() {
           showSearch={false} 
           showBackButton={true}
         />
-        
+
         <div className="container px-4 pb-20 flex flex-col items-center justify-center">
           <div className="mt-10 text-center max-w-md mx-auto">
             <Avatar className="h-24 w-24 mx-auto mb-6 bg-muted">
               <User className="h-12 w-12 text-muted-foreground" />
             </Avatar>
-            
+
             <h2 className="text-2xl font-bold mb-2 text-foreground">Sign in to inBonaire</h2>
             <p className="text-muted-foreground mb-8">
               Create an account or sign in to access your profile, favorites, and personalized settings.
             </p>
-            
+
             <div className="space-y-4">
               <Button 
                 className="w-full h-12" 
@@ -98,7 +98,7 @@ export default function ProfilePage() {
               >
                 Sign In or Create Account
               </Button>
-              
+
               <Button 
                 variant="outline" 
                 className="w-full h-12" 
@@ -112,7 +112,7 @@ export default function ProfilePage() {
       </div>
     );
   }
-  
+
   // Logged in state
   return (
     <div className="min-h-screen bg-background">
@@ -121,7 +121,7 @@ export default function ProfilePage() {
         showSearch={false} 
         showBackButton={true}
       />
-      
+
       <div className="container px-4 pb-20">
         <div className="mt-6 text-center">
           <div className="relative inline-block">
@@ -153,17 +153,17 @@ export default function ProfilePage() {
               onChange={async (e) => {
                 const file = e.target.files?.[0];
                 if (!file) return;
-                
+
                 const formData = new FormData();
                 formData.append('profilePicture', file);
-                
+
                 try {
                   const response = await fetch('/api/user/profile-picture', {
                     method: 'POST',
                     credentials: 'include',
                     body: formData
                   });
-                  
+
                   if (response.ok) {
                     window.location.reload();
                   }
@@ -180,7 +180,7 @@ export default function ProfilePage() {
             </p>
           )}
         </div>
-        
+
         <div className="mt-8 space-y-4">
           <Card>
             <div className="p-4">
@@ -240,15 +240,35 @@ export default function ProfilePage() {
           </Card>
 
           <div className="space-y-4">
-            <Button 
-              variant="destructive" 
-              className="w-full h-12" 
-              onClick={handleLogout}
-              disabled={logoutMutation.isPending}
-            >
-              <LogOut className="h-5 w-5 mr-2" />
-              {logoutMutation.isPending ? "Loading..." : "Logout"}
-            </Button>
+            <AlertDialog>
+              <AlertDialogTrigger asChild>
+                <Button 
+                  variant="destructive" 
+                  disabled={logoutMutation.isPending}
+                  className="w-full h-12"
+                >
+                  <LogOut className="h-5 w-5 mr-2" />
+                  {logoutMutation.isPending ? "Loading..." : "Logout"}
+                </Button>
+              </AlertDialogTrigger>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>Confirm Logout</AlertDialogTitle>
+                  <AlertDialogDescription>
+                    Are you sure you want to log out? You'll need to sign in again to access your account.
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>Cancel</AlertDialogCancel>
+                  <AlertDialogAction 
+                    onClick={handleLogout}
+                    className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                  >
+                    Yes, Logout
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
           </div>
         </div>
       </div>

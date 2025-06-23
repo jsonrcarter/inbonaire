@@ -39,6 +39,7 @@ import EnhancedRegistration from "@/components/enhanced-registration";
 const loginSchema = z.object({
   username: z.string().min(1, "Username is required"),
   password: z.string().min(1, "Password is required"),
+  keepLoggedIn: z.boolean().default(false),
 });
 
 const registerSchema = insertUserSchema
@@ -91,6 +92,7 @@ export default function AuthPage() {
     defaultValues: {
       username: "",
       password: "",
+      keepLoggedIn: false,
     },
   });
 
@@ -239,6 +241,29 @@ export default function AuthPage() {
                     </FormItem>
                   )}
                 />
+
+                  <FormField
+                    control={loginForm.control}
+                    name="keepLoggedIn"
+                    render={({ field }) => (
+                      <FormItem className="flex flex-row items-start space-x-3 space-y-0">
+                        <FormControl>
+                          <input
+                            type="checkbox"
+                            checked={field.value}
+                            onChange={field.onChange}
+                            className="mt-1"
+                          />
+                        </FormControl>
+                        <div className="space-y-1 leading-none">
+                          <FormLabel className="text-sm font-normal cursor-pointer text-gray-800 dark:text-gray-100">
+                            Keep me logged in for 30 days
+                          </FormLabel>
+                        </div>
+                      </FormItem>
+                    )}
+                  />
+                
                 <Button
                   type="submit"
                   className="w-full relative overflow-hidden transition-all hover:shadow-md group"
@@ -384,7 +409,7 @@ export default function AuthPage() {
               {/* Account Type Selection */}
               <div className="space-y-4">
                 <h3 className="text-lg font-semibold text-center text-gray-800 dark:text-gray-100">Choose Account Type</h3>
-                
+
                 {/* User Account Button */}
                 <Button
                   variant="outline"
@@ -452,7 +477,7 @@ export default function AuthPage() {
               Whether you're a visitor exploring Bonaire or a local business owner,
               inBonaire provides everything you need in one convenient app.
             </p>
-            
+
             <div className="grid grid-cols-2 gap-6 mb-8">
               <div className="text-left">
                 <h3 className="text-xl font-semibold mb-3 flex items-center">
@@ -473,7 +498,7 @@ export default function AuthPage() {
                   </li>
                 </ul>
               </div>
-              
+
               <div className="text-left">
                 <h3 className="text-xl font-semibold mb-3 flex items-center">
                   <Building2 className="mr-2 h-5 w-5" /> For Business Owners
@@ -494,7 +519,7 @@ export default function AuthPage() {
                 </ul>
               </div>
             </div>
-            
+
             <div className="inline-block border-2 border-white px-6 py-3 rounded-lg">
               Join our community today!
             </div>
