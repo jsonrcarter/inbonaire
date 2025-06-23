@@ -83,14 +83,31 @@ const CleanApp: React.FC = () => {
           <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
             <Switch>
               <Route path="/" component={() => <Redirect to="/food" />} />
-              <Route path="/food" component={FoodPage} />
-              <Route path="/shopping" component={ShoppingPage} />
-              <Route path="/services" component={ServicesPage} />
-              <Route path="/events" component={EventsPage} />
-              <Route path="/dashboard" component={DashboardPage} />
-              <Route path="/auth" component={AuthPage} />
-              <Route path="/profile" component={ProfilePage} />
-              <Route path="/business-dashboard" component={BusinessDashboardPage} />
+              <Route path="/food" component={FoodPageClean} />
+              <Route path="/shopping" component={() => (
+                <div className="text-center py-12">
+                  <h2 className="text-2xl font-bold text-gray-900 mb-4">🛒 Shopping</h2>
+                  <p className="text-gray-600">Coming soon - Browse local shops and retailers</p>
+                </div>
+              )} />
+              <Route path="/services" component={() => (
+                <div className="text-center py-12">
+                  <h2 className="text-2xl font-bold text-gray-900 mb-4">🔧 Services</h2>
+                  <p className="text-gray-600">Coming soon - Find local service providers</p>
+                </div>
+              )} />
+              <Route path="/events" component={() => (
+                <div className="text-center py-12">
+                  <h2 className="text-2xl font-bold text-gray-900 mb-4">🎉 Events</h2>
+                  <p className="text-gray-600">Coming soon - Discover local events and activities</p>
+                </div>
+              )} />
+              <Route path="/dashboard" component={() => (
+                <div className="text-center py-12">
+                  <h2 className="text-2xl font-bold text-gray-900 mb-4">📊 Dashboard</h2>
+                  <p className="text-gray-600">Coming soon - Your personal dashboard</p>
+                </div>
+              )} />
               <Route>
                 <div className="text-center py-12">
                   <h2 className="text-2xl font-bold text-gray-900 mb-4">Page Not Found</h2>
