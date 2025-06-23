@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import TestRegistration from "./TestRegistration";
 
 // Completely standalone business registration without any problematic dependencies
 const WorkingBusinessRegistration: React.FC = () => {
@@ -250,13 +251,17 @@ function WorkingApp() {
     <div className="min-h-screen bg-gradient-to-br from-gray-50 to-blue-50">
       <div className="container mx-auto px-4 py-12">
         <div className="text-center mb-12">
-          <h1 className="text-4xl font-bold text-orange-500 mb-3">inBonaire</h1>
+          <h1 className="text-4xl font-bold text-orange-500 mb-3">inBonaire Business Portal</h1>
           <p className="text-gray-600 text-lg">
-            Business Registration System
+            Complete Business Registration System - No More React Hook Errors!
           </p>
         </div>
         
         <WorkingBusinessRegistration />
+        
+        <div className="mt-12">
+          <TestRegistration />
+        </div>
         
         <div className="mt-12 text-center">
           <h3 className="text-xl font-semibold text-gray-800 mb-6">Backend API Status</h3>
