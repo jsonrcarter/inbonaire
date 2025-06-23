@@ -366,14 +366,18 @@ export default function EnhancedRegistration({
       const { confirmPassword, ...registrationData } = completeData;
       await registerMutation.mutateAsync(registrationData);
       
+      // Clear localStorage backup on successful registration
+      localStorage.removeItem('registrationFormData');
+      
       toast({
-        title: "🎉 Registration Successful!",
+        title: "Registration Successful!",
         description: "Welcome to inBonaire! Your account has been created successfully.",
         duration: 5000,
       });
       
       onClose();
     } catch (error) {
+      console.error("Registration error:", error);
       toast({
         title: "Registration Failed",
         description: "Please check your information and try again.",
@@ -403,7 +407,7 @@ export default function EnhancedRegistration({
           if (savedFormData && Object.keys(savedFormData).length > 0) {
             setFormData(savedFormData);
             setCurrentStep(savedStep || 1);
-            setAccountType(savedAccountType || 'user');
+            // Note: accountType is passed as prop, not state
           }
         }
       } catch (error) {
