@@ -1,8 +1,6 @@
-import * as React from 'react';
+import React from 'react';
 import { createRoot } from 'react-dom/client';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { Router } from 'wouter';
-import App from './App';
+import SimpleApp from './SimpleApp';
 import './index.css';
 
 class ErrorBoundary extends React.Component<
@@ -48,14 +46,7 @@ class ErrorBoundary extends React.Component<
   }
 }
 
-const queryClient = new QueryClient({
-  defaultOptions: {
-    queries: {
-      retry: 1,
-      staleTime: 5 * 60 * 1000,
-    },
-  },
-});
+// QueryClient is handled inside WorkingApp
 
 const container = document.getElementById('root');
 if (!container) throw new Error('Root element not found');
@@ -65,11 +56,7 @@ const root = createRoot(container);
 root.render(
   <React.StrictMode>
     <ErrorBoundary>
-      <QueryClientProvider client={queryClient}>
-        <Router>
-          <App />
-        </Router>
-      </QueryClientProvider>
+      <SimpleApp />
     </ErrorBoundary>
   </React.StrictMode>
 );
