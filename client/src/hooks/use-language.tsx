@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import * as React from 'react';
 import {
   Language,
   getDefaultLanguage,
@@ -21,19 +21,11 @@ interface LanguageContextType {
 }
 
 // Create context with default values
-const LanguageContext = createContext<LanguageContextType>({
-  language: 'en',
-  setLanguage: () => {},
-  t: (path, defaultValue) => defaultValue || path,
-  formatDate: () => '',
-  formatCurrency: () => '',
-  isRTL: false,
-  languages: []
-});
+const LanguageContext = React.createContext<LanguageContextType | undefined>(undefined);
 
 // Props for the LanguageProvider component
 interface LanguageProviderProps {
-  children: ReactNode;
+  children: React.ReactNode;
 }
 
 // RTL languages
@@ -42,8 +34,8 @@ const rtlLanguages: Language[] = []; // Add RTL languages like Arabic or Hebrew 
 // Provider component
 export const LanguageProvider: React.FC<LanguageProviderProps> = ({ children }) => {
   // Initialize with default language
-  const [language, setLanguageState] = useState<Language>(getDefaultLanguage());
-  const [isRTL, setIsRTL] = useState<boolean>(rtlLanguages.includes(language));
+  const [language, setLanguageState] = React.useState<Language>(getDefaultLanguage());
+  const [isRTL, setIsRTL] = React.useState<boolean>(rtlLanguages.includes(language));
 
   // Enhanced translation function with default value option
   const t = (path: TranslationPath, defaultValue?: string): string => {
@@ -85,7 +77,7 @@ export const LanguageProvider: React.FC<LanguageProviderProps> = ({ children }) 
   };
 
   // Set initial HTML lang and dir attributes
-  useEffect(() => {
+  React.useEffect(() => {
     document.documentElement.setAttribute('lang', language);
 
     // Set RTL direction if needed
@@ -103,7 +95,7 @@ export const LanguageProvider: React.FC<LanguageProviderProps> = ({ children }) 
     }
   }, [language]);
 
-  useEffect(() => {
+  React.useEffect(() => {
     const savedLanguage = localStorage.getItem('language');
     if (savedLanguage && languages.includes(savedLanguage as Language) && savedLanguage !== language) {
       setLanguage(savedLanguage as Language);
@@ -130,7 +122,7 @@ export const LanguageProvider: React.FC<LanguageProviderProps> = ({ children }) 
 
 // Custom hook for using the language context
 export const useLanguage = (): LanguageContextType => {
-  const context = useContext(LanguageContext);
+  const context = React.useContext(LanguageContext);
 
   if (context === undefined) {
     throw new Error('useLanguage must be used within a LanguageProvider');

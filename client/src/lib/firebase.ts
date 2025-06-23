@@ -17,23 +17,29 @@ const firebaseConfig = {
   appId: import.meta.env.VITE_FIREBASE_APP_ID || "demo-app-id",
 };
 
-// Initialize Firebase only if configured
+// Initialize Firebase with fallback
 let app: any = null;
 let auth: any = null;
 let googleProvider: GoogleAuthProvider | null = null;
 let facebookProvider: FacebookAuthProvider | null = null;
 
 try {
-  if (isFirebaseConfigured) {
-    app = initializeApp(firebaseConfig);
-    auth = getAuth(app);
-    googleProvider = new GoogleAuthProvider();
-    facebookProvider = new FacebookAuthProvider();
-  } else {
-    console.warn("Firebase configuration missing. Social login features will be disabled.");
+  app = initializeApp(firebaseConfig);
+  auth = getAuth(app);
+  googleProvider = new GoogleAuthProvider();
+  facebookProvider = new FacebookAuthProvider();
+  
+  if (!isFirebaseConfigured) {
+    console.warn("Firebase using demo configuration. Social login may not work in production.");
   }
 } catch (error) {
   console.error("Firebase initialization error:", error);
+  // Create mock auth object for development
+  auth = {
+    currentUser: null,
+    onAuthStateChanged: () => () => {},
+    signOut: () => Promise.resolve()
+  };
 }
 
 export { auth, googleProvider, facebookProvider, isFirebaseConfigured };
