@@ -1,5 +1,4 @@
-import * as React from 'react';
-const { createContext, useContext, useState, useEffect } = React;
+import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { User as SelectUser, InsertUser } from "@shared/schema";
 
 type AuthContextType = {
