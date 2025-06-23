@@ -102,7 +102,13 @@ export function BusinessTypeSelector({ selectedType, onSelect, disabled = false 
                   ? `ring-2 ring-primary ${option.color}` 
                   : `${option.color} hover:shadow-md`
               } ${disabled ? 'opacity-50 cursor-not-allowed' : ''}`}
-              onClick={() => !disabled && onSelect(option.type)}
+              onClick={(event) => {
+                if (!disabled) {
+                  // Prevent event bubbling that might cause form issues
+                  event?.stopPropagation();
+                  onSelect(option.type);
+                }
+              }}
             >
               {isSelected && (
                 <div className="absolute -top-2 -right-2 bg-primary text-primary-foreground rounded-full p-1">

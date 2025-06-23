@@ -33,16 +33,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   } = useQuery<SelectUser | undefined, Error>({
     queryKey: ["/api/user"],
     queryFn: getQueryFn({ on401: "returnNull" }),
-    staleTime: 30 * 60 * 1000, // 30 minutes - longer for persistent sessions
+    staleTime: 5 * 60 * 1000, // 5 minutes - more frequent checks during registration
     gcTime: 60 * 60 * 1000, // 1 hour
     retry: (failureCount, error) => {
       // Don't retry on 401 errors (unauthorized)
       if (error?.message?.includes('401')) return false;
-      return failureCount < 1; // Reduce retries
+      return failureCount < 3; // Increase retries for better stability
     },
     refetchOnWindowFocus: false, // Prevent auto-logout on window focus
-    refetchOnMount: false, // Don't refetch every mount
-    refetchOnReconnect: false, // Don't refetch on network reconnect
+    refetchOnMount: true, // Allow refetch on mount for better session detection
+    refetchOnReconnect: true, // Allow refetch on network reconnect
+    refetchInterval: false, // Disable automatic polling
   });
 
   const loginMutation = useMutation({

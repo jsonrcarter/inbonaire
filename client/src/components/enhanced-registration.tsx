@@ -283,9 +283,12 @@ export default function EnhancedRegistration({
     };
 
     const typeFeatures = features[businessType];
-    Object.entries(typeFeatures).forEach(([key, value]) => {
-      step3Form.setValue(key as any, value);
-    });
+    // Use setTimeout to batch updates and prevent form conflicts
+    setTimeout(() => {
+      Object.entries(typeFeatures).forEach(([key, value]) => {
+        step3Form.setValue(key as any, value, { shouldValidate: false });
+      });
+    }, 0);
   };
 
   // Handle next step
@@ -379,9 +382,41 @@ export default function EnhancedRegistration({
     }
   };
 
+  // Save form data to localStorage for persistence
+  useEffect(() => {
+    if (isOpen && Object.keys(formData).length > 0) {
+      localStorage.setItem('registrationFormData', JSON.stringify({
+        formData,
+        currentStep,
+        accountType
+      }));
+    }
+  }, [formData, currentStep, accountType, isOpen]);
+
+  // Restore form data from localStorage when opening
+  useEffect(() => {
+    if (isOpen) {
+      try {
+        const savedData = localStorage.getItem('registrationFormData');
+        if (savedData) {
+          const { formData: savedFormData, currentStep: savedStep, accountType: savedAccountType } = JSON.parse(savedData);
+          if (savedFormData && Object.keys(savedFormData).length > 0) {
+            setFormData(savedFormData);
+            setCurrentStep(savedStep || 1);
+            setAccountType(savedAccountType || 'user');
+          }
+        }
+      } catch (error) {
+        console.error("Error restoring form data:", error);
+      }
+    }
+  }, [isOpen]);
+
   // Reset form when modal closes
   useEffect(() => {
     if (!isOpen) {
+      // Clear localStorage backup
+      localStorage.removeItem('registrationFormData');
       setCurrentStep(1);
       setFormData({});
       step1Form.reset();
@@ -745,9 +780,13 @@ export default function EnhancedRegistration({
                     <BusinessTypeSelector
                       selectedType={field.value}
                       onSelect={(type) => {
-                        field.onChange(type);
-                        configureBusinessFeatures(type);
-                        step3Form.setValue("businessCategory", ""); // Reset category
+                        try {
+                          field.onChange(type);
+                          configureBusinessFeatures(type);
+                          step3Form.setValue("businessCategory", "", { shouldValidate: false }); // Reset category
+                        } catch (error) {
+                          console.error("Error selecting business type:", error);
+                        }
                       }}
                     />
                     <FormMessage />
