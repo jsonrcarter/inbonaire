@@ -1,37 +1,41 @@
+import * as React from 'react';
+import { createRoot } from 'react-dom/client';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { Router } from 'wouter';
+import App from './App';
+import './index.css';
 
-import React from 'react';
-import { createRoot } from "react-dom/client";
-import WorkingApp from "./WorkingApp";
-import "./index.css";
-
-// Basic error boundary class component
 class ErrorBoundary extends React.Component<
   { children: React.ReactNode },
-  { hasError: boolean; error: Error | null }
+  { hasError: boolean }
 > {
-  constructor(props: { children: React.ReactNode }) {
+  constructor(props: any) {
     super(props);
-    this.state = { hasError: false, error: null };
+    this.state = { hasError: false };
   }
 
-  static getDerivedStateFromError(error: Error) {
-    return { hasError: true, error };
+  static getDerivedStateFromError() {
+    return { hasError: true };
   }
 
-  componentDidCatch(error: Error, errorInfo: React.ErrorInfo) {
-    console.error("Application error:", error, errorInfo);
+  componentDidCatch(error: any, errorInfo: any) {
+    console.error('Fatal application error:', error, errorInfo);
   }
 
   render() {
     if (this.state.hasError) {
       return (
-        <div className="min-h-screen bg-red-50 flex items-center justify-center p-4">
-          <div className="bg-white p-8 rounded-lg shadow-lg max-w-md">
-            <h1 className="text-xl font-bold text-red-600 mb-4">Application Error</h1>
-            <p className="text-gray-600 mb-4">Something went wrong loading the application.</p>
-            <button 
-              onClick={() => window.location.reload()} 
-              className="bg-red-500 text-white px-4 py-2 rounded hover:bg-red-600"
+        <div className="min-h-screen flex items-center justify-center bg-gray-50">
+          <div className="text-center">
+            <h1 className="text-2xl font-bold text-gray-900 mb-4">
+              Something went wrong
+            </h1>
+            <p className="text-gray-600 mb-4">
+              The application encountered an unexpected error.
+            </p>
+            <button
+              onClick={() => window.location.reload()}
+              className="px-4 py-2 bg-blue-500 text-white rounded hover:bg-blue-600"
             >
               Reload Page
             </button>
@@ -44,11 +48,28 @@ class ErrorBoundary extends React.Component<
   }
 }
 
-const rootElement = document.getElementById("root");
-if (!rootElement) throw new Error("Failed to find the root element");
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      retry: 1,
+      staleTime: 5 * 60 * 1000,
+    },
+  },
+});
 
-createRoot(rootElement).render(
-  <ErrorBoundary>
-    <WorkingApp />
-  </ErrorBoundary>
+const container = document.getElementById('root');
+if (!container) throw new Error('Root element not found');
+
+const root = createRoot(container);
+
+root.render(
+  <React.StrictMode>
+    <ErrorBoundary>
+      <QueryClientProvider client={queryClient}>
+        <Router>
+          <App />
+        </Router>
+      </QueryClientProvider>
+    </ErrorBoundary>
+  </React.StrictMode>
 );
