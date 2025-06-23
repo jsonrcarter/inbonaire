@@ -41,7 +41,6 @@ export function setupAuth(app: Express) {
       sameSite: 'lax' // CSRF protection
       rolling: false, // Don't reset expiration on activity for persistent sessions
     },
-    rolling: false, // Don't reset expiration on activity for persistent sessions
     name: 'inbonaire.sid' // Custom session name
   };
 

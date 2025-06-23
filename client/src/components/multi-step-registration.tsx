@@ -271,13 +271,13 @@ export default function MultiStepRegistration({
       // Remove confirmPassword before submission
       const { confirmPassword, ...registrationData } = completeData;
       await registerMutation.mutateAsync(registrationData);
-      
+
       toast({
         title: "Registration Successful!",
         description: "Welcome to inBonaire! Your account has been created.",
         variant: "default",
       });
-      
+
       onClose();
     } catch (error) {
       toast({
@@ -313,7 +313,7 @@ export default function MultiStepRegistration({
         return (
           <Form {...step1Form}>
             <form className="space-y-4">
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <FormField
                   control={step1Form.control}
                   name="makeId"
@@ -372,7 +372,7 @@ export default function MultiStepRegistration({
                 )}
               />
 
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <FormField
                   control={step1Form.control}
                   name="password"
@@ -428,7 +428,7 @@ export default function MultiStepRegistration({
                 )}
               />
 
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <FormField
                   control={step2Form.control}
                   name="phoneNumber"
@@ -520,7 +520,7 @@ export default function MultiStepRegistration({
 
       case 3:
         if (accountType !== 'business') return null;
-        
+
         return (
           <Form {...step3Form}>
             <form className="space-y-4">
@@ -541,7 +541,7 @@ export default function MultiStepRegistration({
                 )}
               />
 
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <FormField
                   control={step3Form.control}
                   name="businessType"
@@ -727,7 +727,7 @@ export default function MultiStepRegistration({
 
               <div className="space-y-4">
                 <h4 className="text-sm font-medium">Communication Preferences</h4>
-                
+
                 <FormField
                   control={step4Form.control}
                   name="marketingEmails"
@@ -777,7 +777,7 @@ export default function MultiStepRegistration({
 
               <div className="space-y-4 border-t pt-4">
                 <h4 className="text-sm font-medium">Legal Agreements</h4>
-                
+
                 <FormField
                   control={step4Form.control}
                   name="termsAccepted"
@@ -857,7 +857,7 @@ export default function MultiStepRegistration({
               <X className="h-4 w-4" />
             </Button>
           </div>
-          
+
           <div className="space-y-2">
             <div className="flex items-center justify-between text-sm text-muted-foreground">
               <span>Step {currentStep} of {totalSteps}</span>

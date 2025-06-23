@@ -407,7 +407,7 @@ export default function EnhancedRegistration({
         return (
           <Form {...step1Form}>
             <form className="space-y-4">
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <FormField
                   control={step1Form.control}
                   name="makeId"
@@ -419,13 +419,14 @@ export default function EnhancedRegistration({
                       </FormLabel>
                       <div className="flex gap-2">
                         <FormControl>
-                          <Input placeholder="123456" {...field} maxLength={6} />
+                          <Input placeholder="123456" {...field} maxLength={6} className="min-w-0 flex-1" />
                         </FormControl>
                         <Button 
                           type="button" 
                           variant="outline" 
                           size="sm"
                           onClick={generateMakeId}
+                          className="shrink-0"
                         >
                           Generate
                         </Button>
@@ -441,7 +442,7 @@ export default function EnhancedRegistration({
                     <FormItem>
                       <FormLabel>Username</FormLabel>
                       <FormControl>
-                        <Input placeholder="johndoe" {...field} />
+                        <Input placeholder="johndoe" {...field} className="w-full" />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -466,7 +467,7 @@ export default function EnhancedRegistration({
                 )}
               />
 
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <FormField
                   control={step1Form.control}
                   name="password"
@@ -477,7 +478,7 @@ export default function EnhancedRegistration({
                         Password
                       </FormLabel>
                       <FormControl>
-                        <Input type="password" placeholder="••••••••" {...field} />
+                        <Input type="password" placeholder="••••••••" {...field} className="w-full" />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -490,7 +491,7 @@ export default function EnhancedRegistration({
                     <FormItem>
                       <FormLabel>Confirm Password</FormLabel>
                       <FormControl>
-                        <Input type="password" placeholder="••••••••" {...field} />
+                        <Input type="password" placeholder="••••••••" {...field} className="w-full" />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -522,7 +523,7 @@ export default function EnhancedRegistration({
                 )}
               />
 
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <FormField
                   control={step2Form.control}
                   name="phoneNumber"
@@ -533,7 +534,7 @@ export default function EnhancedRegistration({
                         Phone Number
                       </FormLabel>
                       <FormControl>
-                        <Input placeholder="+1234567890" {...field} />
+                        <Input placeholder="+1234567890" {...field} className="w-full" />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -549,7 +550,7 @@ export default function EnhancedRegistration({
                         Date of Birth
                       </FormLabel>
                       <FormControl>
-                        <Input type="date" {...field} />
+                        <Input type="date" {...field} className="w-full" />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -567,7 +568,7 @@ export default function EnhancedRegistration({
                       <RadioGroup
                         onValueChange={field.onChange}
                         defaultValue={field.value}
-                        className="grid grid-cols-2 gap-4"
+                        className="grid grid-cols-1 sm:grid-cols-2 gap-4"
                       >
                         <div className="flex items-center space-x-2">
                           <RadioGroupItem value="male" id="male" />
@@ -619,7 +620,7 @@ export default function EnhancedRegistration({
                           </Button>
                         </FormControl>
                       </PopoverTrigger>
-                      <PopoverContent className="w-[400px] p-0">
+                      <PopoverContent className="w-[min(400px,90vw)] p-0">
                         <Command>
                           <CommandInput placeholder="Search country..." />
                           <CommandEmpty>No country found.</CommandEmpty>
@@ -654,7 +655,7 @@ export default function EnhancedRegistration({
                 )}
               />
 
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <FormField
                   control={step2Form.control}
                   name="preferredLanguage"
@@ -666,7 +667,7 @@ export default function EnhancedRegistration({
                       </FormLabel>
                       <Select onValueChange={field.onChange} defaultValue={field.value}>
                         <FormControl>
-                          <SelectTrigger>
+                          <SelectTrigger className="w-full">
                             <SelectValue placeholder="Select language" />
                           </SelectTrigger>
                         </FormControl>
@@ -694,7 +695,7 @@ export default function EnhancedRegistration({
                       </FormLabel>
                       <Select onValueChange={field.onChange} defaultValue={field.value}>
                         <FormControl>
-                          <SelectTrigger>
+                          <SelectTrigger className="w-full">
                             <SelectValue placeholder="Select theme" />
                           </SelectTrigger>
                         </FormControl>
@@ -771,7 +772,7 @@ export default function EnhancedRegistration({
                 />
               )}
 
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <FormField
                   control={step3Form.control}
                   name="businessPhone"
@@ -782,7 +783,7 @@ export default function EnhancedRegistration({
                         Business Phone
                       </FormLabel>
                       <FormControl>
-                        <Input placeholder="+1234567890" {...field} />
+                        <Input placeholder="+1234567890" {...field} className="w-full" />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -799,7 +800,7 @@ export default function EnhancedRegistration({
                         Website (Optional)
                       </FormLabel>
                       <FormControl>
-                        <Input placeholder="https://yourbusiness.com" {...field} />
+                        <Input placeholder="https://yourbusiness.com" {...field} className="w-full" />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -921,15 +922,15 @@ export default function EnhancedRegistration({
                       </FormItem>
                     )}
                   />
-                  <div className="grid grid-cols-3 gap-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     <FormField
                       control={step4Form.control}
                       name="cardNumber"
                       render={({ field }) => (
-                        <FormItem className="col-span-2">
+                        <FormItem className="sm:col-span-2">
                           <FormLabel>Card Number</FormLabel>
                           <FormControl>
-                            <Input placeholder="1234 5678 9012 3456" {...field} />
+                            <Input placeholder="1234 5678 9012 3456" {...field} className="w-full" />
                           </FormControl>
                           <FormMessage />
                         </FormItem>
@@ -942,14 +943,14 @@ export default function EnhancedRegistration({
                         <FormItem>
                           <FormLabel>Expiry</FormLabel>
                           <FormControl>
-                            <Input placeholder="MM/YY" {...field} />
+                            <Input placeholder="MM/YY" {...field} className="w-full" />
                           </FormControl>
                           <FormMessage />
                         </FormItem>
                       )}
                     />
                   </div>
-                  <div className="grid grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <FormField
                       control={step4Form.control}
                       name="cvv"
@@ -957,7 +958,7 @@ export default function EnhancedRegistration({
                         <FormItem>
                           <FormLabel>CVV</FormLabel>
                           <FormControl>
-                            <Input placeholder="123" {...field} />
+                            <Input placeholder="123" {...field} className="w-full" />
                           </FormControl>
                           <FormMessage />
                         </FormItem>
@@ -987,7 +988,7 @@ export default function EnhancedRegistration({
                   exit={{ opacity: 0, height: 0 }}
                   className="space-y-4"
                 >
-                  <div className="grid grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <FormField
                       control={step4Form.control}
                       name="bankAccount"
@@ -995,7 +996,7 @@ export default function EnhancedRegistration({
                         <FormItem>
                           <FormLabel>Account Number</FormLabel>
                           <FormControl>
-                            <Input placeholder="123456789" {...field} />
+                            <Input placeholder="123456789" {...field} className="w-full" />
                           </FormControl>
                           <FormMessage />
                         </FormItem>
@@ -1008,7 +1009,7 @@ export default function EnhancedRegistration({
                         <FormItem>
                           <FormLabel>Routing Number</FormLabel>
                           <FormControl>
-                            <Input placeholder="123456789" {...field} />
+                            <Input placeholder="123456789" {...field} className="w-full" />
                           </FormControl>
                           <FormMessage />
                         </FormItem>
@@ -1306,7 +1307,7 @@ export default function EnhancedRegistration({
 
   return (
     <Dialog open={isOpen} onOpenChange={() => {}}>
-      <DialogContent className="sm:max-w-[600px] max-h-[90vh] overflow-y-auto">
+      <DialogContent className="w-[95vw] max-w-[600px] max-h-[90vh] overflow-y-auto mx-auto">
         <DialogHeader>
           <div className="flex items-center justify-between">
             <DialogTitle className="flex items-center gap-2">
