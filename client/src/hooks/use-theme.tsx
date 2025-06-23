@@ -1,4 +1,3 @@
-
 import React, { createContext, useContext, useEffect, useState } from 'react';
 
 type Theme = 'light' | 'dark';
@@ -33,14 +32,14 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   // Apply theme to DOM
   useEffect(() => {
     const root = document.documentElement;
-    
+
     // Remove existing theme classes
     root.classList.remove('light', 'dark');
-    
+
     // Add current theme
     root.classList.add(theme);
     root.setAttribute('data-theme', theme);
-    
+
     // Save to localStorage
     try {
       localStorage.setItem('inbonaire-theme', theme);

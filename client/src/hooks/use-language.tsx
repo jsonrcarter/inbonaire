@@ -44,7 +44,7 @@ export const LanguageProvider: React.FC<LanguageProviderProps> = ({ children }) 
   // Initialize with default language
   const [language, setLanguageState] = useState<Language>(getDefaultLanguage());
   const [isRTL, setIsRTL] = useState<boolean>(rtlLanguages.includes(language));
-  
+
   // Enhanced translation function with default value option
   const t = (path: TranslationPath, defaultValue?: string): string => {
     const translation = getTranslation(path, language);
@@ -54,26 +54,26 @@ export const LanguageProvider: React.FC<LanguageProviderProps> = ({ children }) 
     }
     return translation;
   };
-  
+
   // Date formatter based on current language
   const formatDateWithLang = (date: Date): string => {
     return formatDate(date, language);
   };
-  
+
   // Currency formatter based on current language
   const formatCurrencyWithLang = (amount: number): string => {
     return formatCurrency(amount, language);
   };
-  
+
   // Set language and save to localStorage
   const setLanguage = (newLanguage: Language) => {
     localStorage.setItem('language', newLanguage);
     setLanguageState(newLanguage);
     setIsRTL(rtlLanguages.includes(newLanguage));
-    
+
     // Update HTML lang attribute for accessibility
     document.documentElement.setAttribute('lang', newLanguage);
-    
+
     // Set RTL attribute on HTML for RTL languages
     if (rtlLanguages.includes(newLanguage)) {
       document.documentElement.setAttribute('dir', 'rtl');
@@ -83,11 +83,11 @@ export const LanguageProvider: React.FC<LanguageProviderProps> = ({ children }) 
       document.body.classList.remove('rtl');
     }
   };
-  
+
   // Set initial HTML lang and dir attributes
   useEffect(() => {
     document.documentElement.setAttribute('lang', language);
-    
+
     // Set RTL direction if needed
     if (rtlLanguages.includes(language)) {
       document.documentElement.setAttribute('dir', 'rtl');
@@ -96,13 +96,27 @@ export const LanguageProvider: React.FC<LanguageProviderProps> = ({ children }) 
       document.documentElement.setAttribute('dir', 'ltr');
       document.body.classList.remove('rtl');
     }
-    
+
     // Log missing translations in development mode
     if (import.meta.env.DEV) {
       logMissingTranslations();
     }
   }, [language]);
-  
+
+  useEffect(() => {
+    const savedLanguage = localStorage.getItem('language');
+    if (savedLanguage && savedLanguage !== language) {
+      setLanguage(savedLanguage);
+    }
+  }, []);
+
+  // Apply user's preferred language from profile  
+  useEffect(() => {
+    if (user?.preferredLanguage && user.preferredLanguage !== language) {
+      setLanguage(user.preferredLanguage);
+    }
+  }, [user?.preferredLanguage]);
+
   // Provide context value
   const contextValue: LanguageContextType = {
     language,
@@ -113,7 +127,7 @@ export const LanguageProvider: React.FC<LanguageProviderProps> = ({ children }) 
     isRTL,
     languages
   };
-  
+
   return (
     <LanguageContext.Provider value={contextValue}>
       {children}
@@ -124,10 +138,10 @@ export const LanguageProvider: React.FC<LanguageProviderProps> = ({ children }) 
 // Custom hook for using the language context
 export const useLanguage = (): LanguageContextType => {
   const context = useContext(LanguageContext);
-  
+
   if (context === undefined) {
     throw new Error('useLanguage must be used within a LanguageProvider');
   }
-  
+
   return context;
 };

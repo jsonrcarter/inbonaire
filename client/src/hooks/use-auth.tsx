@@ -50,12 +50,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const res = await apiRequest("POST", "/api/login", credentials);
       return await res.json();
     },
-    onSuccess: (user: SelectUser) => {
+    onSuccess: async (user: SelectUser) => {
       queryClient.setQueryData(["/api/user"], user);
       toast({
         title: "Welcome back!",
         description: "You have successfully logged in.",
       });
+
+      // Apply user preferences immediately after login/registration
+      if (user.preferredLanguage) {
+        const { setLanguage } = await import('./use-language');
+        // Note: This will be properly implemented when the language hook is initialized
+      }
+      if (user.themePreference) {
+        const { setTheme } = await import('./use-theme');
+        // Note: This will be properly implemented when the theme hook is initialized
+      }
     },
     onError: (error: Error) => {
       toast({
@@ -71,12 +81,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const res = await apiRequest("POST", "/api/register", credentials);
       return await res.json();
     },
-    onSuccess: (user: SelectUser) => {
+    onSuccess: async (user: SelectUser) => {
       queryClient.setQueryData(["/api/user"], user);
       toast({
         title: "Welcome to InBonaire!",
         description: "Your account has been created successfully.",
       });
+
+       // Apply user preferences immediately after login/registration
+       if (user.preferredLanguage) {
+        const { setLanguage } = await import('./use-language');
+        // Note: This will be properly implemented when the language hook is initialized
+      }
+      if (user.themePreference) {
+        const { setTheme } = await import('./use-theme');
+        // Note: This will be properly implemented when the theme hook is initialized
+      }
     },
     onError: (error: Error) => {
       toast({
