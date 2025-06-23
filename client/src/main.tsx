@@ -1,6 +1,6 @@
 import React from 'react';
 import { createRoot } from 'react-dom/client';
-import SimpleApp from './SimpleApp';
+import CleanApp from './CleanApp';
 import './index.css';
 
 class ErrorBoundary extends React.Component<
@@ -56,7 +56,7 @@ const root = createRoot(container);
 root.render(
   <React.StrictMode>
     <ErrorBoundary>
-      <SimpleApp />
+      <CleanApp />
     </ErrorBoundary>
   </React.StrictMode>
 );
