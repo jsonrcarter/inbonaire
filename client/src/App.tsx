@@ -4,15 +4,61 @@ import { QueryClientProvider } from "@tanstack/react-query";
 
 // Business Registration Component
 const BusinessRegistration: React.FC = () => {
+  const [step, setStep] = useState<'type' | 'details'>('type');
   const [formData, setFormData] = useState({
     username: '',
     email: '',
     password: '',
     fullName: '',
-    businessType: 'RESTAURANT'
+    businessType: ''
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [message, setMessage] = useState('');
+
+  const businessTypes = [
+    {
+      type: 'RESTAURANT',
+      title: 'Restaurant & Food',
+      icon: '🍽️',
+      features: [
+        'Menu Management System',
+        'Online Ordering & Delivery',
+        'Table Reservation System',
+        'Real-time Order Tracking',
+        'Customer Reviews & Ratings',
+        'Kitchen Inventory Management'
+      ],
+      description: 'Perfect for restaurants, cafes, food trucks, and catering services'
+    },
+    {
+      type: 'RETAIL',
+      title: 'Retail Store',
+      icon: '🏪',
+      features: [
+        'Product Catalog Management',
+        'Inventory Tracking & Alerts',
+        'Barcode Scanning System',
+        'Customer Loyalty Programs',
+        'Sales Analytics & Reports',
+        'Multi-location Support'
+      ],
+      description: 'Ideal for shops, boutiques, markets, and retail businesses'
+    },
+    {
+      type: 'SERVICE',
+      title: 'Service Provider',
+      icon: '🔧',
+      features: [
+        'Appointment Booking System',
+        'Service Package Management',
+        'Customer Communication Tools',
+        'Project & Task Tracking',
+        'Invoice & Payment Processing',
+        'Staff Scheduling & Management'
+      ],
+      description: 'Great for contractors, consultants, salons, and professional services'
+    }
+  ];
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -39,8 +85,9 @@ const BusinessRegistration: React.FC = () => {
           email: '',
           password: '',
           fullName: '',
-          businessType: 'RESTAURANT'
+          businessType: ''
         });
+        setStep('type');
       } else {
         const error = await response.json();
         setMessage(`❌ Registration failed: ${error.message || 'Unknown error'}`);
@@ -52,34 +99,79 @@ const BusinessRegistration: React.FC = () => {
     }
   };
 
-  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
+  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setFormData(prev => ({
       ...prev,
       [e.target.name]: e.target.value
     }));
   };
 
+  const handleBusinessTypeSelect = (businessType: string) => {
+    setFormData(prev => ({ ...prev, businessType }));
+    setStep('details');
+  };
+
+  if (step === 'type') {
+    return (
+      <div className="max-w-4xl mx-auto bg-white p-6 rounded-lg shadow-lg">
+        <h2 className="text-2xl font-bold text-gray-800 mb-2 text-center">Choose Your Business Type</h2>
+        <p className="text-gray-600 text-center mb-8">Select the option that best describes your business</p>
+        
+        <div className="grid md:grid-cols-3 gap-6">
+          {businessTypes.map((business) => (
+            <div
+              key={business.type}
+              onClick={() => handleBusinessTypeSelect(business.type)}
+              className="border-2 border-gray-200 rounded-lg p-6 cursor-pointer hover:border-orange-500 hover:shadow-lg transition-all duration-200 transform hover:-translate-y-1"
+            >
+              <div className="text-center mb-4">
+                <div className="text-4xl mb-2">{business.icon}</div>
+                <h3 className="text-xl font-bold text-gray-800">{business.title}</h3>
+                <p className="text-sm text-gray-600 mt-2">{business.description}</p>
+              </div>
+              
+              <div className="space-y-2">
+                <h4 className="font-semibold text-gray-700 text-sm">Key Features:</h4>
+                <ul className="space-y-1">
+                  {business.features.map((feature, index) => (
+                    <li key={index} className="text-xs text-gray-600 flex items-center">
+                      <span className="text-green-500 mr-2">✓</span>
+                      {feature}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+              
+              <div className="mt-4 pt-4 border-t border-gray-100">
+                <button className="w-full bg-orange-500 text-white py-2 px-4 rounded-md hover:bg-orange-600 transition-colors">
+                  Select {business.title}
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  const selectedBusiness = businessTypes.find(b => b.type === formData.businessType);
+
   return (
     <div className="max-w-md mx-auto bg-white p-6 rounded-lg shadow-lg">
-      <h2 className="text-2xl font-bold text-gray-800 mb-6">Business Registration</h2>
+      <div className="flex items-center mb-6">
+        <button
+          onClick={() => setStep('type')}
+          className="text-gray-500 hover:text-gray-700 mr-3"
+        >
+          ← Back
+        </button>
+        <div>
+          <h2 className="text-2xl font-bold text-gray-800">Register {selectedBusiness?.title}</h2>
+          <p className="text-sm text-gray-600">{selectedBusiness?.description}</p>
+        </div>
+      </div>
       
       <form onSubmit={handleSubmit} className="space-y-4">
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">
-            Business Type
-          </label>
-          <select
-            name="businessType"
-            value={formData.businessType}
-            onChange={handleInputChange}
-            className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-orange-500"
-            required
-          >
-            <option value="RESTAURANT">Restaurant</option>
-            <option value="RETAIL">Retail Store</option>
-            <option value="SERVICE">Service Provider</option>
-          </select>
-        </div>
 
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-1">
