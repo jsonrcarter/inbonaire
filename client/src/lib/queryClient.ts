@@ -75,17 +75,60 @@ export const getQueryFn: <T>(options: {
     return response.text();
   };
 
+// Performance monitoring for API requests
+const performanceMetrics = new Map<string, number[]>();
+
 export const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
       queryFn: getQueryFn({ on401: "throw" }),
       refetchInterval: false,
       refetchOnWindowFocus: false,
-      staleTime: Infinity,
-      retry: false,
+      staleTime: 5 * 60 * 1000, // 5 minutes for better performance
+      gcTime: 10 * 60 * 1000, // 10 minutes cache time
+      retry: (failureCount, error) => {
+        if (error?.message?.includes('401') || error?.message?.includes('404')) {
+          return false;
+        }
+        return failureCount < 2;
+      },
+      retryDelay: (attemptIndex) => Math.min(1000 * 2 ** attemptIndex, 5000),
     },
     mutations: {
-      retry: false,
+      retry: 1,
+      onError: (error) => {
+        console.error('Mutation error:', error);
+      },
     },
   },
 });
+
+// Get performance metrics for monitoring
+export function getPerformanceMetrics() {
+  const summary = new Map<string, { avg: number; min: number; max: number; count: number }>();
+  
+  for (const [key, metrics] of performanceMetrics.entries()) {
+    const avg = metrics.reduce((sum, val) => sum + val, 0) / metrics.length;
+    const min = Math.min(...metrics);
+    const max = Math.max(...metrics);
+    
+    summary.set(key, { avg, min, max, count: metrics.length });
+  }
+  
+  return summary;
+}
+
+// Prefetch critical data for performance
+export function prefetchCriticalData() {
+  queryClient.prefetchQuery({
+    queryKey: ["/api/businesses", { type: "RESTAURANT" }],
+    queryFn: () => fetch("/api/businesses?type=RESTAURANT").then(r => r.json()),
+    staleTime: 10 * 60 * 1000,
+  });
+
+  queryClient.prefetchQuery({
+    queryKey: ["/api/deals"],
+    queryFn: () => fetch("/api/deals").then(r => r.json()),
+    staleTime: 5 * 60 * 1000,
+  });
+}
