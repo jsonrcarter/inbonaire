@@ -62,7 +62,7 @@ export const businessCategoryEnum = pgEnum('business_category', [
   'FAST_FOOD', 
   'INTERNATIONAL',
   'VEGAN',
-  
+
   // Shop categories
   'CLOTHING',
   'SOUVENIRS',
@@ -72,7 +72,7 @@ export const businessCategoryEnum = pgEnum('business_category', [
   'PRODUCTS',
   'SERVICES',
   'OTHER',
-  
+
   // Spa & Wellness categories
   'SPA_WELLNESS',
   'MASSAGE',
@@ -81,14 +81,14 @@ export const businessCategoryEnum = pgEnum('business_category', [
   'FITNESS',
   'DIVE_SHOPS',
   'TOUR_GUIDES',
-  
+
   // Rental categories
   'RENTAL',
   'EQUIPMENT_RENTAL',
   'EVENT_SPACE',
   'COMMERCIAL_GEAR',
   'CAR_RENTAL',
-  
+
   // Repair categories
   'REPAIR',
   'MECHANICS',
@@ -96,7 +96,7 @@ export const businessCategoryEnum = pgEnum('business_category', [
   'ELECTRICIANS',
   'PLUMBING',
   'ELECTRONICS',
-  
+
   // Other service categories
   'OTHER_SERVICES',
   'TAILORING',
@@ -140,14 +140,14 @@ export const businesses = pgTable("businesses", {
   safetyCertified: boolean("safety_certified").default(false),
   safetyExpiresAt: timestamp("safety_expires_at"),
   responseTime: text("response_time"), // "Within 1 hour", "Same day", etc.
-  
+
   // Business type-specific features
   hasMenuManagement: boolean("has_menu_management").default(false),
   hasTableReservation: boolean("has_table_reservation").default(false),
   hasInventoryManagement: boolean("has_inventory_management").default(false),
   hasBookingCalendar: boolean("has_booking_calendar").default(false),
   hasStaffAssignment: boolean("has_staff_assignment").default(false),
-  
+
   // Layout preferences
   layoutStyle: text("layout_style"), // "restaurant", "retail", "service"
   displayMode: text("display_mode").default("grid"), // "grid", "list", "card"
@@ -809,8 +809,7 @@ export const platformAnalytics = pgTable("platform_analytics", {
   totalRevenue: decimal("total_revenue", { precision: 12, scale: 2 }).default('0'),
   platformFees: decimal("platform_fees", { precision: 12, scale: 2 }).default('0'),
   totalSessions: integer("total_sessions").default(0),
-  avgSessionDuration: integer("avg_session_duration").default(0), // in seconds
-  bestsellingCategories: json("bestselling_categories"), // Performance by category
+  avgSessionDuration: integer("avg_session_duration").default(0), // in seconds  bestsellingCategories: json("bestselling_categories"), // Performance by category
   topMerchants: json("top_merchants"), // Top performing merchants
   trendingProducts: json("trending_products"), // Trending products across platform
   marketingEffectiveness: json("marketing_effectiveness"), // Data on marketing campaigns
@@ -951,7 +950,7 @@ export const financialSummaries = pgTable("financial_summaries", {
   subscriptionRevenue: decimal("subscription_revenue", { precision: 12, scale: 2 }).default('0'),
   promotionRevenue: decimal("promotion_revenue", { precision: 12, scale: 2 }).default('0'),
   perOrderFees: decimal("per_order_fees", { precision: 12, scale: 2 }).default('0'),
-  refundAmount: decimal("refund_amount", { precision: 12, scale: 2 }).default('0'),
+  refundAmount: decimal("refundAmount", { precision: 12, scale: 2 }).default('0'),
   taxesCollected: decimal("taxes_collected", { precision: 12, scale: 2 }).default('0'),
   processingFees: decimal("processing_fees", { precision: 12, scale: 2 }).default('0'),
   avgMerchantPayout: decimal("avg_merchant_payout", { precision: 10, scale: 2 }),

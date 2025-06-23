@@ -42,7 +42,24 @@ export function BusinessAuthForm() {
     setLoading(true);
     
     try {
-      await signInWithEmailAndPassword(auth, email, password);
+      // Sign in with Firebase first
+      const userCredential = await signInWithEmailAndPassword(auth, email, password);
+      const idToken = await userCredential.user.getIdToken();
+      
+      // Verify with your backend
+      const response = await fetch('/api/business-auth/verify', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        credentials: 'include',
+        body: JSON.stringify({ idToken }),
+      });
+
+      if (!response.ok) {
+        throw new Error('Backend authentication failed');
+      }
+
       toast({
         title: t('success'),
         description: t('business.auth.signInSuccess'),
@@ -76,12 +93,35 @@ export function BusinessAuthForm() {
     setLoading(true);
     
     try {
-      await createUserWithEmailAndPassword(auth, email, password);
+      // Create Firebase user first
+      const userCredential = await createUserWithEmailAndPassword(auth, email, password);
+      
+      // Update the user's display name
+      await userCredential.user.updateProfile({
+        displayName: name
+      });
+      
+      // Get ID token and verify with backend
+      const idToken = await userCredential.user.getIdToken();
+      
+      const response = await fetch('/api/business-auth/verify', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        credentials: 'include',
+        body: JSON.stringify({ idToken }),
+      });
+
+      if (!response.ok) {
+        throw new Error('Backend registration failed');
+      }
+
       toast({
         title: t('success'),
         description: t('business.auth.signUpSuccess'),
       });
-      setLocation('/business/dashboard');
+      setLocation('/business/setup');
     } catch (error) {
       console.error(error);
       toast({
@@ -99,12 +139,36 @@ export function BusinessAuthForm() {
     setLoading(true);
     try {
       const provider = new GoogleAuthProvider();
-      await signInWithPopup(auth, provider);
+      const result = await signInWithPopup(auth, provider);
+      const idToken = await result.user.getIdToken();
+      
+      // Verify with your backend
+      const response = await fetch('/api/business-auth/verify', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        credentials: 'include',
+        body: JSON.stringify({ idToken }),
+      });
+
+      if (!response.ok) {
+        throw new Error('Backend authentication failed');
+      }
+
+      const userData = await response.json();
+      
       toast({
         title: t('success'),
         description: t('business.auth.signInSuccess'),
       });
-      setLocation('/business/dashboard');
+      
+      // If user exists, go to dashboard, otherwise setup
+      if (userData.user.role === 'BUSINESS') {
+        setLocation('/business/dashboard');
+      } else {
+        setLocation('/business/setup');
+      }
     } catch (error) {
       console.error(error);
       toast({
