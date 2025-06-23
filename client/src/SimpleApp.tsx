@@ -1,54 +1,47 @@
-import * as React from "react";
-import { QueryClientProvider } from "@tanstack/react-query";
+import React from "react";
+import { Switch, Route } from "wouter";
 import { queryClient } from "./lib/queryClient";
-import { Toaster } from "@/components/ui/toaster";
-
-import { LanguageProvider } from "@/hooks/use-language";
-import { LocationProvider } from "@/hooks/use-location";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { AuthProvider } from "@/hooks/use-auth";
-import { TourProvider } from "@/hooks/use-user-tour";
 import { BottomNavigation } from "@/components/bottom-navigation";
 
-// Import core pages
+// Static imports for critical pages
 import HomePage from "@/pages/home-page";
-import { Route, Switch } from "wouter";
 import AuthPage from "@/pages/auth-page";
-import NotFound from "@/pages/not-found";
-import FoodPage from "@/pages/food-page";
-import EventsPage from "@/pages/events-page";
-import ShoppingPage from "@/pages/shopping-page";
-import ServicesPage from "@/pages/services-page";
+import BusinessDashboardPage from "@/pages/business-dashboard-page";
 
+// Simple router without problematic providers
 function Router() {
   return (
     <Switch>
       <Route path="/" component={HomePage} />
-      <Route path="/food" component={FoodPage} />
-      <Route path="/events" component={EventsPage} />
-      <Route path="/shopping" component={ShoppingPage} />
-      <Route path="/services" component={ServicesPage} />
+      <Route path="/home" component={HomePage} />
       <Route path="/auth" component={AuthPage} />
-      <Route component={NotFound} />
+      <Route path="/business-dashboard" component={BusinessDashboardPage} />
+      <Route>
+        <div className="flex items-center justify-center min-h-screen">
+          <div className="text-center">
+            <h2 className="text-2xl font-bold mb-4">Page Not Found</h2>
+            <p>The page you're looking for doesn't exist.</p>
+          </div>
+        </div>
+      </Route>
     </Switch>
   );
 }
 
-export default function SimpleApp() {
+// Minimal App component for testing business registration
+function SimpleApp() {
   return (
     <QueryClientProvider client={queryClient}>
-      <LanguageProvider>
-        <LocationProvider>
-          <AuthProvider>
-            <TourProvider>
-              <div className="App" suppressHydrationWarning>
-                <Router />
-                <BottomNavigation />
-                <Toaster />
-              </div>
-            </TourProvider>
-          </AuthProvider>
-        </LocationProvider>
-      </LanguageProvider>
+      <AuthProvider>
+        <div className="flex flex-col min-h-screen">
+          <Router />
+          <BottomNavigation />
+        </div>
+      </AuthProvider>
     </QueryClientProvider>
   );
 }
+
+export default SimpleApp;
