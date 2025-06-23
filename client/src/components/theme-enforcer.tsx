@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-// import { useTheme } from "@/hooks/use-theme";
+import { useTheme } from "@/hooks/use-theme";
 import { cn } from "@/lib/utils";
 
 interface ThemeEnforcerProps {
@@ -8,7 +8,7 @@ interface ThemeEnforcerProps {
 }
 
 export default function ThemeEnforcer({ children, className }: ThemeEnforcerProps) {
-  // const { theme } = useTheme();
+  const { theme } = useTheme();
 
   useEffect(() => {
     // Ensure theme is properly applied to all elements
