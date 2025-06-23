@@ -34,7 +34,7 @@ interface BusinessCardProps {
 
 export function BusinessCard({ business, compact = false, onViewMenu, showOrderButton = false }: BusinessCardProps) {
   const [, navigate] = useLocation();
-  // const { theme } = useTheme();
+  // // const { theme } = useTheme();
 
   const handleCardClick = () => {
     navigate(`/business/${business.id}`);

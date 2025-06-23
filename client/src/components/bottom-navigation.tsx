@@ -14,7 +14,7 @@ const navigationItems = [
 
 export function BottomNavigation() {
   const [location, navigate] = useLocation();
-  // const { theme } = useTheme();
+  // // const { theme } = useTheme();
   const [hasNotification, setHasNotification] = useState(false);
 
   // Listen for notifications and messages

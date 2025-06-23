@@ -1,243 +1,131 @@
-import * as React from "react";
-import { useLocation } from "wouter";
-import { useAuth } from "@/hooks/use-auth";
-import { useBusinessAccount } from "@/hooks/use-business-account";
-import { useToast } from "@/hooks/use-toast";
-import { 
-  Card, 
-  CardContent, 
-  CardDescription, 
-  CardHeader, 
-  CardTitle, 
-  CardFooter
-} from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import React, { useState, useEffect } from 'react';
+import { useAuth } from '@/hooks/use-auth';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { 
   Store, 
-  Settings, 
-  Lock, 
-  Unlock, 
-  Clock, 
-  Heart, 
-  Award, 
-  Star, 
-  Clock3, 
-  ShieldCheck,
-  Save,
+  Package, 
+  Users, 
+  TrendingUp, 
+  Calendar,
+  Settings,
+  Bell,
+  DollarSign,
+  BarChart3,
+  ShoppingCart,
+  Wrench,
+  UtensilsCrossed,
   Edit,
-  Eye
-} from "lucide-react";
-import { Badge } from "@/components/ui/badge";
-import { AppHeader } from "@/components/app-header";
-import { CRPTabContent } from "@/components/business/crp-tab-content";
-import { InventorySimple } from "@/components/business/inventory-simple";
-import { 
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-  DialogFooter,
-} from "@/components/ui/dialog";
-import {
-  RadioGroup,
-  RadioGroupItem,
-} from "@/components/ui/radio-group";
-import { Label } from "@/components/ui/label";
-import { Progress } from "@/components/ui/progress";
-import { Separator } from "@/components/ui/separator";
-import { Switch } from "@/components/ui/switch";
+  Plus,
+  Eye,
+  MapPin
+} from 'lucide-react';
+import { AppHeader } from '@/components/app-header';
+
+// Business Type Specific Components
+import { RestaurantDashboard } from '@/components/business/restaurant-dashboard';
+import { RetailDashboard } from '@/components/business/retail-dashboard';
+import { ServiceDashboard } from '@/components/business/service-dashboard';
 
 export default function BusinessDashboardPage() {
-  const [, navigate] = useLocation();
   const { user } = useAuth();
-  const { business, businessAccount, isLoading, error, hasBusinessAccount } = useBusinessAccount();
-  const [activeTab, setActiveTab] = React.useState("overview");
+  const [businessData, setBusinessData] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
 
-  if (isLoading) {
+  useEffect(() => {
+    const fetchBusinessData = async () => {
+      try {
+        const response = await fetch('/api/business/dashboard');
+        if (response.ok) {
+          const data = await response.json();
+          setBusinessData(data);
+        }
+      } catch (error) {
+        console.error('Error fetching business data:', error);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    if (user?.role === 'BUSINESS') {
+      fetchBusinessData();
+    }
+  }, [user]);
+
+  if (loading) {
     return (
-      <div className="min-h-screen bg-background">
-        <AppHeader />
-        <div className="container mx-auto py-6">
-          <div className="animate-pulse space-y-4">
-            <div className="h-12 bg-muted rounded"></div>
-            <div className="h-32 bg-muted rounded"></div>
-          </div>
-        </div>
+      <div className="flex items-center justify-center min-h-screen">
+        <div className="animate-spin w-8 h-8 border-4 border-primary border-t-transparent rounded-full" />
       </div>
     );
   }
 
-  if (error) {
+  if (!user || user.role !== 'BUSINESS') {
     return (
-      <div className="container mx-auto py-6">
-        <Alert variant="destructive">
-          <AlertTitle>Error</AlertTitle>
-          <AlertDescription>
-            {error.message || "An error occurred while loading your business account."}
-          </AlertDescription>
-        </Alert>
+      <div className="flex items-center justify-center min-h-screen">
+        <Card className="w-96">
+          <CardHeader>
+            <CardTitle>Access Denied</CardTitle>
+            <CardDescription>
+              You need a business account to access this dashboard.
+            </CardDescription>
+          </CardHeader>
+        </Card>
       </div>
     );
   }
 
-  if (!user) {
-    return (
-      <div className="container mx-auto py-6">
-        <Alert>
-          <AlertTitle>Authentication Required</AlertTitle>
-          <AlertDescription>
-            Please sign in to access your business dashboard.
-            <Button 
-              variant="link" 
-              className="px-0 text-primary"
-              onClick={() => navigate("/auth")}
-            >
-              Sign in now
-            </Button>
-          </AlertDescription>
-        </Alert>
-      </div>
-    );
-  }
-
-  if (!hasBusinessAccount) {
-    return (
-      <div className="container mx-auto py-6">
-        <Alert>
-          <AlertTitle>No Business Account Found</AlertTitle>
-          <AlertDescription>
-            You don't have a business account yet. Create one to access the dashboard.
-            <Button 
-              variant="link" 
-              className="px-0 text-primary"
-              onClick={() => navigate("/business-setup")}
-            >
-              Create Business Account
-            </Button>
-          </AlertDescription>
-        </Alert>
-      </div>
-    );
-  }
+  const businessType = businessData?.businessType || 'RESTAURANT';
 
   return (
     <div className="min-h-screen bg-background">
-      <AppHeader />
-
-      <div className="container mx-auto py-6 space-y-6">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="flex items-center gap-4">
-            <div className="w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center text-primary">
-              <Store className="h-8 w-8" />
+      <AppHeader 
+        title="Business Dashboard" 
+        showSearch={false}
+        className="border-b"
+      />
+      
+      <div className="container mx-auto p-4 space-y-6">
+        {/* Business Overview Header */}
+        <div className="flex items-center justify-between">
+          <div className="flex items-center space-x-4">
+            <div className="p-2 bg-primary/10 rounded-lg">
+              {businessType === 'RESTAURANT' && <UtensilsCrossed className="h-6 w-6 text-primary" />}
+              {businessType === 'SHOP' && <Store className="h-6 w-6 text-primary" />}
+              {businessType === 'SERVICE' && <Wrench className="h-6 w-6 text-primary" />}
             </div>
             <div>
-              <h1 className="text-2xl font-bold">{business?.name || "Business Dashboard"}</h1>
-              <p className="text-muted-foreground">Manage your business</p>
+              <h1 className="text-2xl font-bold">{businessData?.name || 'My Business'}</h1>
+              <p className="text-muted-foreground">
+                {businessType.toLowerCase().charAt(0).toUpperCase() + businessType.toLowerCase().slice(1)} Dashboard
+              </p>
             </div>
           </div>
-
-          <div className="flex items-center gap-2">
-            <Badge variant="outline" className="text-xs">
-              {businessAccount?.subscriptionTier || "Basic Plan"}
+          <div className="flex items-center space-x-2">
+            <Badge variant={businessData?.isOpen ? 'default' : 'secondary'}>
+              {businessData?.isOpen ? 'Open' : 'Closed'}
             </Badge>
-            <Button size="sm" onClick={() => navigate("/business-settings")}>
+            <Button size="sm" variant="outline">
               <Settings className="h-4 w-4 mr-2" />
               Settings
             </Button>
           </div>
         </div>
 
-        <Tabs defaultValue="overview" value={activeTab} onValueChange={setActiveTab}>
-          <TabsList className="grid w-full grid-cols-5">
-            <TabsTrigger value="overview">Overview</TabsTrigger>
-            <TabsTrigger value="orders">Orders</TabsTrigger>
-            <TabsTrigger value="inventory">Inventory</TabsTrigger>
-            <TabsTrigger value="analytics">Analytics</TabsTrigger>
-            <TabsTrigger value="crp">CRP</TabsTrigger>
-          </TabsList>
-
-          <TabsContent value="overview" className="space-y-4">
-            <Card>
-              <CardHeader>
-                <CardTitle>Business Overview</CardTitle>
-                <CardDescription>View your business performance at a glance</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <div className="grid gap-4 md:grid-cols-3">
-                  <Card>
-                    <CardContent className="p-6">
-                      <div className="flex items-center gap-4">
-                        <div>
-                          <p className="text-sm text-muted-foreground">Monthly Revenue</p>
-                          <p className="text-2xl font-bold">$1,250.00</p>
-                        </div>
-                      </div>
-                    </CardContent>
-                  </Card>
-
-                  <Card>
-                    <CardContent className="p-6">
-                      <div className="flex items-center gap-4">
-                        <div>
-                          <p className="text-sm text-muted-foreground">Total Orders</p>
-                          <p className="text-2xl font-bold">42</p>
-                        </div>
-                      </div>
-                    </CardContent>
-                  </Card>
-
-                  <Card>
-                    <CardContent className="p-6">
-                      <div className="flex items-center gap-4">
-                        <div>
-                          <p className="text-sm text-muted-foreground">Active Customers</p>
-                          <p className="text-2xl font-bold">124</p>
-                        </div>
-                      </div>
-                    </CardContent>
-                  </Card>
-                </div>
-              </CardContent>
-            </Card>
-          </TabsContent>
-
-          <TabsContent value="orders">
-            <Card>
-              <CardHeader>
-                <CardTitle>Recent Orders</CardTitle>
-                <CardDescription>Manage your recent orders</CardDescription>
-              </CardHeader>
-              <CardContent>
-                {/* Orders content will be implemented separately */}
-              </CardContent>
-            </Card>
-          </TabsContent>
-
-          <TabsContent value="analytics">
-            <Card>
-              <CardHeader>
-                <CardTitle>Analytics</CardTitle>
-                <CardDescription>View detailed business analytics</CardDescription>
-              </CardHeader>
-              <CardContent>
-                {/* Analytics content will be implemented separately */}
-              </CardContent>
-            </Card>
-          </TabsContent>
-
-          <TabsContent value="inventory">
-            <InventorySimple businessAccount={businessAccount || {}} />
-          </TabsContent>
-
-          <TabsContent value="crp">
-            <CRPTabContent businessAccount={businessAccount || {}} />
-          </TabsContent>
-        </Tabs>
+        {/* Business Type Specific Dashboard */}
+        {businessType === 'RESTAURANT' && (
+          <RestaurantDashboard businessData={businessData} />
+        )}
+        
+        {businessType === 'SHOP' && (
+          <RetailDashboard businessData={businessData} />
+        )}
+        
+        {businessType === 'SERVICE' && (
+          <ServiceDashboard businessData={businessData} />
+        )}
       </div>
     </div>
   );

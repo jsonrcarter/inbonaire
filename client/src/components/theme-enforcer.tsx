@@ -8,7 +8,7 @@ interface ThemeEnforcerProps {
 }
 
 export default function ThemeEnforcer({ children, className }: ThemeEnforcerProps) {
-  const { theme } = useTheme();
+  // const { theme } = useTheme();
 
   useEffect(() => {
     // Ensure theme is properly applied to all elements

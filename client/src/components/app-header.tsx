@@ -37,7 +37,7 @@ export function AppHeader({
   const [searchQuery, setSearchQuery] = useState("");
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const { user } = useAuth();
-  // const { theme } = useTheme();
+  // // const { theme } = useTheme();
 
   const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const query = e.target.value;
