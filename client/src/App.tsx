@@ -102,9 +102,9 @@ function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <ThemeProvider>
-        <LanguageProvider>
-          <LocationProvider>
-            <AuthProvider>
+        <AuthProvider>
+          <LanguageProvider>
+            <LocationProvider>
               <TourProvider>
                 <React.Suspense fallback={
                   <div className="flex items-center justify-center min-h-screen">
@@ -120,9 +120,9 @@ function App() {
                   </div>
                 </React.Suspense>
               </TourProvider>
-            </AuthProvider>
-          </LocationProvider>
-        </LanguageProvider>
+            </LocationProvider>
+          </LanguageProvider>
+        </AuthProvider>
       </ThemeProvider>
     </QueryClientProvider>
   );
