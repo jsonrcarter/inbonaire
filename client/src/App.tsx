@@ -104,17 +104,25 @@ function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
-        <React.Suspense fallback={
-          <div className="flex items-center justify-center min-h-screen">
-            <div className="animate-spin w-8 h-8 border-4 border-primary border-t-transparent rounded-full" aria-label="Loading"/>
-          </div>
-        }>
-          <div className="flex flex-col min-h-screen">
-            <Router />
-            <BottomNavigation />
-            <Toaster />
-          </div>
-        </React.Suspense>
+        <LanguageProvider>
+          <LocationProvider>
+            <TourProvider>
+              <React.Suspense fallback={
+                <div className="flex items-center justify-center min-h-screen">
+                  <div className="animate-spin w-8 h-8 border-4 border-primary border-t-transparent rounded-full" aria-label="Loading"/>
+                </div>
+              }>
+                <div className="flex flex-col min-h-screen">
+                  <GoogleMapsProvider>
+                    <Router />
+                    <BottomNavigation />
+                  </GoogleMapsProvider>
+                  <Toaster />
+                </div>
+              </React.Suspense>
+            </TourProvider>
+          </LocationProvider>
+        </LanguageProvider>
       </AuthProvider>
     </QueryClientProvider>
   );
