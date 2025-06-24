@@ -79,19 +79,15 @@ app.use((req, res, next) => {
   // Proper error handling for the server
   httpServer.on('error', (error: any) => {
     if (error.code === 'EADDRINUSE') {
-      console.error(`Port ${PORT} is already in use. Trying again...`);
-      setTimeout(() => {
-        httpServer.close();
-        httpServer.listen(PORT, '0.0.0.0');
-      }, 1000);
+      console.error(`Port ${PORT} is already in use. Exiting...`);
+      process.exit(1);
+    } else {
+      console.error('Server error:', error);
+      process.exit(1);
     }
   });
 
-  httpServer.listen({
-    port: PORT,
-    host: "0.0.0.0",
-    reusePort: true,
-  }, () => {
+  httpServer.listen(PORT, "0.0.0.0", () => {
     log(`serving on port ${PORT}`);
   });
 })();
