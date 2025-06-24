@@ -93,50 +93,28 @@ export function BusinessAuthForm() {
     setLoading(true);
     
     try {
-      if (auth) {
-        // Try Firebase registration first
-        const userCredential = await createUserWithEmailAndPassword(auth, email, password);
-        
-        // Update the user's display name
-        await userCredential.user.updateProfile({
-          displayName: name
-        });
-        
-        // Get ID token and verify with backend
-        const idToken = await userCredential.user.getIdToken();
-        
-        const response = await fetch('/api/business-auth/verify', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          credentials: 'include',
-          body: JSON.stringify({ idToken }),
-        });
+      // Create Firebase user first
+      const userCredential = await createUserWithEmailAndPassword(auth, email, password);
+      
+      // Update the user's display name
+      await userCredential.user.updateProfile({
+        displayName: name
+      });
+      
+      // Get ID token and verify with backend
+      const idToken = await userCredential.user.getIdToken();
+      
+      const response = await fetch('/api/business-auth/verify', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        credentials: 'include',
+        body: JSON.stringify({ idToken }),
+      });
 
-        if (!response.ok) {
-          throw new Error('Backend registration failed');
-        }
-      } else {
-        // Fallback: Direct registration with backend
-        const response = await fetch('/api/register', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          credentials: 'include',
-          body: JSON.stringify({
-            email,
-            password,
-            username: email.split('@')[0],
-            fullName: name,
-            role: 'BUSINESS'
-          }),
-        });
-
-        if (!response.ok) {
-          throw new Error('Registration failed');
-        }
+      if (!response.ok) {
+        throw new Error('Backend registration failed');
       }
 
       toast({
@@ -145,10 +123,10 @@ export function BusinessAuthForm() {
       });
       setLocation('/business/setup');
     } catch (error) {
-      console.error('Registration error:', error);
+      console.error(error);
       toast({
         title: t('error'),
-        description: 'Registration failed. Please try again.',
+        description: t('business.auth.signUpFailed'),
         variant: "destructive"
       });
     } finally {
@@ -160,10 +138,6 @@ export function BusinessAuthForm() {
   const handleGoogleSignIn = async () => {
     setLoading(true);
     try {
-      if (!auth) {
-        throw new Error('Firebase not properly initialized');
-      }
-
       const provider = new GoogleAuthProvider();
       const result = await signInWithPopup(auth, provider);
       const idToken = await result.user.getIdToken();
@@ -179,8 +153,7 @@ export function BusinessAuthForm() {
       });
 
       if (!response.ok) {
-        const errorData = await response.text();
-        throw new Error(`Backend authentication failed: ${errorData}`);
+        throw new Error('Backend authentication failed');
       }
 
       const userData = await response.json();
@@ -190,15 +163,17 @@ export function BusinessAuthForm() {
         description: t('business.auth.signInSuccess'),
       });
       
-      // Navigate to setup for new business accounts
-      setLocation('/business/setup');
+      // If user exists, go to dashboard, otherwise setup
+      if (userData.user.role === 'BUSINESS') {
+        setLocation('/business/dashboard');
+      } else {
+        setLocation('/business/setup');
+      }
     } catch (error) {
-      console.error('Google sign in error:', error);
-      
-      // Fallback: try manual business registration
+      console.error(error);
       toast({
         title: t('error'),
-        description: 'Google sign-in unavailable. Please use email registration.',
+        description: t('business.auth.googleSignInFailed'),
         variant: "destructive"
       });
     } finally {

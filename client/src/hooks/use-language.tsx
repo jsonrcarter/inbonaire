@@ -1,9 +1,15 @@
-import React from 'react';
+import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import {
+  Language,
+  getDefaultLanguage,
+  getTranslation,
+  TranslationPath,
+  LanguageOption,
+  languages
+} from '@/lib/i18n/translations';
+import { formatDate, formatCurrency, logMissingTranslations } from '@/lib/i18n/validation';
 
-// Types
-export type Language = 'en' | 'es' | 'nl' | 'pt';
-export type TranslationPath = string;
-
+// Define context shape with enhanced functionalities
 interface LanguageContextType {
   language: Language;
   setLanguage: (language: Language) => void;
@@ -11,26 +17,108 @@ interface LanguageContextType {
   formatDate: (date: Date) => string;
   formatCurrency: (amount: number) => string;
   isRTL: boolean;
-  languages: Language[];
+  languages: LanguageOption[];
 }
 
+// Create context with default values
+const LanguageContext = createContext<LanguageContextType>({
+  language: 'en',
+  setLanguage: () => {},
+  t: (path, defaultValue) => defaultValue || path,
+  formatDate: () => '',
+  formatCurrency: () => '',
+  isRTL: false,
+  languages: []
+});
+
+// Props for the LanguageProvider component
 interface LanguageProviderProps {
-  children: React.ReactNode;
+  children: ReactNode;
 }
 
-// Context
-const LanguageContext = React.createContext<LanguageContextType | null>(null);
+// RTL languages
+const rtlLanguages: Language[] = []; // Add RTL languages like Arabic or Hebrew when needed
 
-// Simplified provider without React hooks to fix critical errors
+// Provider component
 export const LanguageProvider: React.FC<LanguageProviderProps> = ({ children }) => {
+  // Initialize with default language
+  const [language, setLanguageState] = useState<Language>(getDefaultLanguage());
+  const [isRTL, setIsRTL] = useState<boolean>(rtlLanguages.includes(language));
+
+  // Enhanced translation function with default value option
+  const t = (path: TranslationPath, defaultValue?: string): string => {
+    const translation = getTranslation(path, language);
+    // If the translation returns the last key segment, it means it wasn't found
+    if (translation === path.split('.').pop() && defaultValue) {
+      return defaultValue;
+    }
+    return translation;
+  };
+
+  // Date formatter based on current language
+  const formatDateWithLang = (date: Date): string => {
+    return formatDate(date, language);
+  };
+
+  // Currency formatter based on current language
+  const formatCurrencyWithLang = (amount: number): string => {
+    return formatCurrency(amount, language);
+  };
+
+  // Set language and save to localStorage
+  const setLanguage = (newLanguage: Language) => {
+    localStorage.setItem('language', newLanguage);
+    setLanguageState(newLanguage);
+    setIsRTL(rtlLanguages.includes(newLanguage));
+
+    // Update HTML lang attribute for accessibility
+    document.documentElement.setAttribute('lang', newLanguage);
+
+    // Set RTL attribute on HTML for RTL languages
+    if (rtlLanguages.includes(newLanguage)) {
+      document.documentElement.setAttribute('dir', 'rtl');
+      document.body.classList.add('rtl');
+    } else {
+      document.documentElement.setAttribute('dir', 'ltr');
+      document.body.classList.remove('rtl');
+    }
+  };
+
+  // Set initial HTML lang and dir attributes
+  useEffect(() => {
+    document.documentElement.setAttribute('lang', language);
+
+    // Set RTL direction if needed
+    if (rtlLanguages.includes(language)) {
+      document.documentElement.setAttribute('dir', 'rtl');
+      document.body.classList.add('rtl');
+    } else {
+      document.documentElement.setAttribute('dir', 'ltr');
+      document.body.classList.remove('rtl');
+    }
+
+    // Log missing translations in development mode
+    if (import.meta.env.DEV) {
+      logMissingTranslations();
+    }
+  }, [language]);
+
+  useEffect(() => {
+    const savedLanguage = localStorage.getItem('language');
+    if (savedLanguage && languages.includes(savedLanguage as Language) && savedLanguage !== language) {
+      setLanguage(savedLanguage as Language);
+    }
+  }, [language]);
+
+  // Provide context value
   const contextValue: LanguageContextType = {
-    language: 'en',
-    languages: ['en', 'es', 'nl', 'pt'],
-    setLanguage: () => {},
-    t: (path: string, defaultValue?: string) => defaultValue || path.split('.').pop() || path,
-    formatDate: (date: Date) => date.toLocaleDateString(),
-    formatCurrency: (amount: number) => `$${amount.toFixed(2)}`,
-    isRTL: false
+    language,
+    setLanguage,
+    t,
+    formatDate: formatDateWithLang,
+    formatCurrency: formatCurrencyWithLang,
+    isRTL,
+    languages
   };
 
   return (
@@ -40,19 +128,13 @@ export const LanguageProvider: React.FC<LanguageProviderProps> = ({ children }) 
   );
 };
 
-// Hook
+// Custom hook for using the language context
 export const useLanguage = (): LanguageContextType => {
-  const context = React.useContext(LanguageContext);
-  if (!context) {
-    return {
-      language: 'en',
-      languages: ['en', 'es', 'nl', 'pt'],
-      setLanguage: () => {},
-      t: (path: string, defaultValue?: string) => defaultValue || path,
-      formatDate: (date: Date) => date.toLocaleDateString(),
-      formatCurrency: (amount: number) => `$${amount.toFixed(2)}`,
-      isRTL: false
-    };
+  const context = useContext(LanguageContext);
+
+  if (context === undefined) {
+    throw new Error('useLanguage must be used within a LanguageProvider');
   }
+
   return context;
 };

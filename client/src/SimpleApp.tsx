@@ -2,7 +2,7 @@ import * as React from "react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { queryClient } from "./lib/queryClient";
 import { Toaster } from "@/components/ui/toaster";
-
+import { ThemeProvider } from "@/hooks/use-theme";
 import { LanguageProvider } from "@/hooks/use-language";
 import { LocationProvider } from "@/hooks/use-location";
 import { AuthProvider } from "@/hooks/use-auth";
@@ -36,19 +36,21 @@ function Router() {
 export default function SimpleApp() {
   return (
     <QueryClientProvider client={queryClient}>
-      <LanguageProvider>
-        <LocationProvider>
-          <AuthProvider>
-            <TourProvider>
-              <div className="App" suppressHydrationWarning>
-                <Router />
-                <BottomNavigation />
-                <Toaster />
-              </div>
-            </TourProvider>
-          </AuthProvider>
-        </LocationProvider>
-      </LanguageProvider>
+      <ThemeProvider>
+        <LanguageProvider>
+          <LocationProvider>
+            <AuthProvider>
+              <TourProvider>
+                <div className="App" suppressHydrationWarning>
+                  <Router />
+                  <BottomNavigation />
+                  <Toaster />
+                </div>
+              </TourProvider>
+            </AuthProvider>
+          </LocationProvider>
+        </LanguageProvider>
+      </ThemeProvider>
     </QueryClientProvider>
   );
 }

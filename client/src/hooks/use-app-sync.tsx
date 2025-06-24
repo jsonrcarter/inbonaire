@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useState, ReactNode } from "react
 import { useAuth } from "@/hooks/use-auth";
 import { useLocation as useLocationData } from "@/hooks/use-location";
 import { useLanguage } from "@/hooks/use-language";
-// import { useTheme } from "@/hooks/use-theme";
+import { useTheme } from "@/hooks/use-theme";
 import { queryClient } from "@/lib/queryClient";
 
 interface AppSyncContextType {
@@ -20,7 +20,7 @@ export function AppSyncProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
   const { currentLocation } = useLocationData();
   const { language } = useLanguage();
-  // const { theme } = useTheme();
+  const { theme } = useTheme();
   const [lastSync, setLastSync] = useState<Date | null>(null);
   const [syncStatus, setSyncStatus] = useState<'idle' | 'syncing' | 'success' | 'error'>('idle');
 

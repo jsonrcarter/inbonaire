@@ -4,7 +4,7 @@ import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { AuthProvider } from "@/hooks/use-auth";
-
+import { ThemeProvider } from "@/hooks/use-theme";
 import { LanguageProvider } from "@/hooks/use-language";
 import { LocationProvider } from "@/hooks/use-location";
 import { TourProvider } from "@/hooks/use-user-tour";
@@ -41,7 +41,6 @@ const PaymentSuccessPage = React.lazy(() => import("@/pages/payment-success-page
 const BusinessSubscriptionPage = React.lazy(() => import("@/pages/business-subscription-page"));
 const SubscriptionSuccessPage = React.lazy(() => import("@/pages/subscription-success-page"));
 const DashboardPage = React.lazy(() => import("@/pages/dashboard-page"));
-const BusinessDashboardPage = React.lazy(() => import("@/pages/business-dashboard-page"));
 
 // Simple loading component
 const LazyRoute: React.FC<{ Component: React.ComponentType }> = ({ Component }) => {
@@ -76,7 +75,6 @@ const Router: React.FC = () => {
       <ProtectedRoute path="/theme-settings" component={() => <LazyRoute Component={ThemeSettingsPage} />} />
       <Route path="/search" component={() => <LazyRoute Component={SearchPage} />} />
       <ProtectedRoute path="/dashboard" component={() => <LazyRoute Component={DashboardPage} />} />
-      <ProtectedRoute path="/business-dashboard" component={() => <LazyRoute Component={BusinessDashboardPage} />} />
 
       {/* Demo and feature routes */}
       <Route path="/ordering-demo" component={() => <LazyRoute Component={OrderingDemo} />} />
@@ -103,27 +101,29 @@ const Router: React.FC = () => {
 function App() {
   return (
     <QueryClientProvider client={queryClient}>
-      <AuthProvider>
-        <LanguageProvider>
-          <LocationProvider>
-            <TourProvider>
-              <React.Suspense fallback={
-                <div className="flex items-center justify-center min-h-screen">
-                  <div className="animate-spin w-8 h-8 border-4 border-primary border-t-transparent rounded-full" aria-label="Loading"/>
-                </div>
-              }>
-                <div className="flex flex-col min-h-screen">
-                  <GoogleMapsProvider>
-                    <Router />
-                    <BottomNavigation />
-                  </GoogleMapsProvider>
-                  <Toaster />
-                </div>
-              </React.Suspense>
-            </TourProvider>
-          </LocationProvider>
-        </LanguageProvider>
-      </AuthProvider>
+      <ThemeProvider>
+        <AuthProvider>
+          <LanguageProvider>
+            <LocationProvider>
+              <TourProvider>
+                <React.Suspense fallback={
+                  <div className="flex items-center justify-center min-h-screen">
+                    <div className="animate-spin w-8 h-8 border-4 border-primary border-t-transparent rounded-full" aria-label="Loading"/>
+                  </div>
+                }>
+                  <div className="flex flex-col min-h-screen">
+                    <GoogleMapsProvider>
+                      <Router />
+                      <BottomNavigation />
+                    </GoogleMapsProvider>
+                    <Toaster />
+                  </div>
+                </React.Suspense>
+              </TourProvider>
+            </LocationProvider>
+          </LanguageProvider>
+        </AuthProvider>
+      </ThemeProvider>
     </QueryClientProvider>
   );
 }
