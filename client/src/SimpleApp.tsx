@@ -1,55 +1,54 @@
-
-import React from "react";
-import { queryClient } from "./lib/queryClient";
+import * as React from "react";
 import { QueryClientProvider } from "@tanstack/react-query";
+import { queryClient } from "./lib/queryClient";
 import { Toaster } from "@/components/ui/toaster";
 
-// Simple router component without wouter to avoid hook issues
-const SimpleRouter: React.FC = () => {
-  return (
-    <div className="min-h-screen bg-background text-foreground">
-      <div className="container mx-auto px-4 py-8">
-        <h1 className="text-2xl font-bold text-primary mb-4">inBonaire</h1>
-        <p className="text-muted-foreground mb-8">
-          Your local business discovery platform
-        </p>
-        
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-          <div className="p-6 border rounded-lg">
-            <h2 className="text-lg font-semibold mb-2">Food & Dining</h2>
-            <p className="text-sm text-muted-foreground">
-              Discover local restaurants and cafes
-            </p>
-          </div>
-          
-          <div className="p-6 border rounded-lg">
-            <h2 className="text-lg font-semibold mb-2">Events</h2>
-            <p className="text-sm text-muted-foreground">
-              Find local events and activities
-            </p>
-          </div>
-          
-          <div className="p-6 border rounded-lg">
-            <h2 className="text-lg font-semibold mb-2">Services</h2>
-            <p className="text-sm text-muted-foreground">
-              Connect with local service providers
-            </p>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-};
+import { LanguageProvider } from "@/hooks/use-language";
+import { LocationProvider } from "@/hooks/use-location";
+import { AuthProvider } from "@/hooks/use-auth";
+import { TourProvider } from "@/hooks/use-user-tour";
+import { BottomNavigation } from "@/components/bottom-navigation";
 
-// Simplified App component without problematic providers
-function SimpleApp() {
+// Import core pages
+import HomePage from "@/pages/home-page";
+import { Route, Switch } from "wouter";
+import AuthPage from "@/pages/auth-page";
+import NotFound from "@/pages/not-found";
+import FoodPage from "@/pages/food-page";
+import EventsPage from "@/pages/events-page";
+import ShoppingPage from "@/pages/shopping-page";
+import ServicesPage from "@/pages/services-page";
+
+function Router() {
   return (
-    <QueryClientProvider client={queryClient}>
-      <div className="min-h-screen">
-        <SimpleRouter />
-      </div>
-    </QueryClientProvider>
+    <Switch>
+      <Route path="/" component={HomePage} />
+      <Route path="/food" component={FoodPage} />
+      <Route path="/events" component={EventsPage} />
+      <Route path="/shopping" component={ShoppingPage} />
+      <Route path="/services" component={ServicesPage} />
+      <Route path="/auth" component={AuthPage} />
+      <Route component={NotFound} />
+    </Switch>
   );
 }
 
-export default SimpleApp;
+export default function SimpleApp() {
+  return (
+    <QueryClientProvider client={queryClient}>
+      <LanguageProvider>
+        <LocationProvider>
+          <AuthProvider>
+            <TourProvider>
+              <div className="App" suppressHydrationWarning>
+                <Router />
+                <BottomNavigation />
+                <Toaster />
+              </div>
+            </TourProvider>
+          </AuthProvider>
+        </LocationProvider>
+      </LanguageProvider>
+    </QueryClientProvider>
+  );
+}

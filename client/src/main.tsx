@@ -1,7 +1,6 @@
-
-import React from 'react';
+import * as React from 'react';
 import { createRoot } from "react-dom/client";
-import SimpleApp from "./SimpleApp";
+import App from "./App";
 import EmergencyFallback from "./EmergencyFallback";
 import "./index.css";
 
@@ -16,15 +15,20 @@ class ErrorBoundary extends React.Component<
   }
 
   static getDerivedStateFromError(error: Error) {
+    // Update state so the next render will show the fallback UI
     return { hasError: true, error };
   }
 
   componentDidCatch(error: Error, errorInfo: React.ErrorInfo) {
+    // Log the error to console
     console.error("Fatal application error:", error, errorInfo);
+    console.error("Error stack:", error.stack);
+    console.error("Component stack:", errorInfo.componentStack);
   }
 
   render() {
     if (this.state.hasError) {
+      // Show emergency fallback on error
       return <EmergencyFallback />;
     }
 
@@ -35,8 +39,9 @@ class ErrorBoundary extends React.Component<
 const rootElement = document.getElementById("root");
 if (!rootElement) throw new Error("Failed to find the root element");
 
+// Directly render the app with our error boundary
 createRoot(rootElement).render(
   <ErrorBoundary>
-    <SimpleApp />
+    <App />
   </ErrorBoundary>
 );
