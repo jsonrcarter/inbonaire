@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -19,7 +19,7 @@ export function BusinessAuthForm() {
   const { t } = useLanguage();
   const { toast } = useToast();
   const [, setLocation] = useLocation();
-
+  
   // Form state
   const [email, setEmail] = React.useState('');
   const [password, setPassword] = React.useState('');
@@ -29,7 +29,7 @@ export function BusinessAuthForm() {
   // Handle sign in with email/password
   const handleSignIn = async (e: React.FormEvent) => {
     e.preventDefault();
-
+    
     if (!email || !password) {
       toast({
         title: t('error'),
@@ -38,14 +38,14 @@ export function BusinessAuthForm() {
       });
       return;
     }
-
+    
     setLoading(true);
-
+    
     try {
       // Sign in with Firebase first
       const userCredential = await signInWithEmailAndPassword(auth, email, password);
       const idToken = await userCredential.user.getIdToken();
-
+      
       // Verify with your backend
       const response = await fetch('/api/business-auth/verify', {
         method: 'POST',
@@ -80,7 +80,7 @@ export function BusinessAuthForm() {
   // Handle sign up
   const handleSignUp = async (e: React.FormEvent) => {
     e.preventDefault();
-
+    
     if (!email || !password || !name) {
       toast({
         title: t('error'),
@@ -89,22 +89,22 @@ export function BusinessAuthForm() {
       });
       return;
     }
-
+    
     setLoading(true);
-
+    
     try {
       if (auth) {
         // Try Firebase registration first
         const userCredential = await createUserWithEmailAndPassword(auth, email, password);
-
+        
         // Update the user's display name
         await userCredential.user.updateProfile({
           displayName: name
         });
-
+        
         // Get ID token and verify with backend
         const idToken = await userCredential.user.getIdToken();
-
+        
         const response = await fetch('/api/business-auth/verify', {
           method: 'POST',
           headers: {
@@ -167,7 +167,7 @@ export function BusinessAuthForm() {
       const provider = new GoogleAuthProvider();
       const result = await signInWithPopup(auth, provider);
       const idToken = await result.user.getIdToken();
-
+      
       // Verify with your backend
       const response = await fetch('/api/business-auth/verify', {
         method: 'POST',
@@ -184,17 +184,17 @@ export function BusinessAuthForm() {
       }
 
       const userData = await response.json();
-
+      
       toast({
         title: t('success'),
         description: t('business.auth.signInSuccess'),
       });
-
+      
       // Navigate to setup for new business accounts
       setLocation('/business/setup');
     } catch (error) {
       console.error('Google sign in error:', error);
-
+      
       // Fallback: try manual business registration
       toast({
         title: t('error'),
@@ -217,7 +217,7 @@ export function BusinessAuthForm() {
           <TabsTrigger value="login">{t('business.auth.signIn')}</TabsTrigger>
           <TabsTrigger value="register">{t('business.auth.signUp')}</TabsTrigger>
         </TabsList>
-
+        
         {/* Login Tab */}
         <TabsContent value="login">
           <form onSubmit={handleSignIn}>
@@ -281,7 +281,7 @@ export function BusinessAuthForm() {
             </CardFooter>
           </form>
         </TabsContent>
-
+        
         {/* Register Tab */}
         <TabsContent value="register">
           <form onSubmit={handleSignUp}>
