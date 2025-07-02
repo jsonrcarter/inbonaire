@@ -1,0 +1,392 @@
+
+{
+  "inBonaire_Platform": {
+    "overview": {
+      "name": "inBonaire",
+      "description": "A comprehensive local marketplace platform built for Bonaire, focusing on restaurants, businesses, and community engagement",
+      "version": "1.0.0",
+      "target_market": "Bonaire local businesses and consumers",
+      "platform_type": "Web-based Progressive Web App (PWA)"
+    },
+    "technical_architecture": {
+      "frontend": {
+        "framework": "React 18 with TypeScript",
+        "styling": "Tailwind CSS with shadcn/ui components",
+        "state_management": "TanStack Query (React Query) for server state",
+        "routing": "Wouter for client-side routing",
+        "build_tool": "Vite with hot module replacement",
+        "theme_system": "Custom theme provider with light/dark mode support",
+        "internationalization": "Custom i18n with English, Spanish, Dutch, and Papiamento",
+        "maps_integration": "Google Maps API",
+        "authentication": "Firebase Auth with Passport.js backend",
+        "real_time": "WebSocket connections for live updates"
+      },
+      "backend": {
+        "runtime": "Node.js with Express.js",
+        "language": "TypeScript with ES modules",
+        "database": "PostgreSQL via Neon serverless",
+        "orm": "Drizzle ORM for type-safe database operations",
+        "authentication": "Passport.js with local and social strategies",
+        "real_time": "WebSocket server for live updates",
+        "file_handling": "Express-fileupload with local/cloud storage support",
+        "logging": "Winston logger with security event tracking",
+        "rbac": "Role-based access control system"
+      },
+      "database_architecture": {
+        "primary_database": "PostgreSQL (configured for Neon serverless)",
+        "orm": "Drizzle with schema-first approach",
+        "migrations": "Drizzle-kit for database migrations",
+        "connection": "Pooled connections via @neondatabase/serverless"
+      }
+    },
+    "consumer_app_features": {
+      "core_tabs": {
+        "home_tab": {
+          "features": [
+            "Deals of the Week highlighting promotions from subscribed businesses",
+            "Featured businesses carousel",
+            "Restaurant grid with scrollable cards",
+            "Quick access to favorite businesses",
+            "Location-based business discovery",
+            "Interactive map integration",
+            "Search functionality across all categories"
+          ],
+          "business_card_details": [
+            "Name and thumbnail image",
+            "Average cost rating ($0-30, $30-60, $60+)",
+            "Category tags (Local Cuisine, Dining, Soul Food, Fast Food, International)",
+            "Premium subscription badges",
+            "Distance from user location",
+            "Operating hours and contact info"
+          ]
+        },
+        "food_tab": {
+          "features": [
+            "Restaurant discovery with advanced filtering",
+            "Price range filters ($, $$, $$$)",
+            "Cuisine type filtering",
+            "Dietary preference filters (vegan, vegetarian, gluten-free)",
+            "Interactive map showing restaurant locations",
+            "Real-time availability and booking system",
+            "Menu browsing and ordering system",
+            "Review and rating system",
+            "Photo galleries of dishes and venues"
+          ],
+          "ordering_system": [
+            "In-app menu browsing",
+            "Customizable order options",
+            "Real-time order tracking",
+            "Payment processing with $3 platform fee",
+            "Order history and favorites",
+            "Special dietary request handling"
+          ]
+        },
+        "events_tab": {
+          "features": [
+            "Bonaire events calendar",
+            "Event categories (food festivals, live music, cultural activities)",
+            "Date and location filtering",
+            "Ticket purchasing integration",
+            "Event reminders and notifications",
+            "Social sharing capabilities",
+            "Event photo galleries"
+          ]
+        },
+        "shopping_tab": {
+          "features": [
+            "Local stores directory",
+            "Store categories (clothing, groceries, electronics)",
+            "Product browsing and search",
+            "Store hours and contact information",
+            "Inventory availability checking",
+            "Online ordering for participating stores",
+            "Store promotions and deals"
+          ]
+        },
+        "services_tab": {
+          "features": [
+            "Service provider directory",
+            "Service categories (spa, repairs, cleaning, automotive)",
+            "Pricing range indicators",
+            "Booking and appointment scheduling",
+            "Service provider ratings and reviews",
+            "Contact information and location mapping",
+            "Service history tracking"
+          ]
+        }
+      },
+      "user_experience_features": {
+        "authentication": [
+          "Mandatory user registration via email/social media",
+          "Firebase authentication integration",
+          "Profile customization and preferences",
+          "Keep logged in option",
+          "Two-factor authentication support"
+        ],
+        "search_and_discovery": [
+          "Global search across all categories",
+          "Advanced filtering options",
+          "Location-based results",
+          "Saved searches and alerts",
+          "Recommendation engine",
+          "Recently viewed items"
+        ],
+        "social_features": [
+          "Friend system with friend requests",
+          "Shared favorites and recommendations",
+          "Review and rating system",
+          "Social media integration",
+          "Community challenges and rewards"
+        ],
+        "personalization": [
+          "Favorites and wishlist system",
+          "Personalized recommendations",
+          "Custom notification preferences",
+          "Theme customization (light/dark mode)",
+          "Language selection (EN, ES, NL, Papiamento)",
+          "Location preferences"
+        ]
+      },
+      "additional_features": {
+        "interactive_map": "Real-time location pins for all businesses with Google Maps integration",
+        "offline_mode": "Access to saved favorites and business details without internet",
+        "push_notifications": "Alerts for new deals, event reminders, and saved favorites",
+        "wallet_integration": "In-app wallet for payments and loyalty rewards",
+        "barcode_scanning": "Product lookup and price comparison",
+        "inventory_tracking": "Real-time stock availability",
+        "booking_system": "Appointment and reservation management"
+      }
+    },
+    "business_model": {
+      "subscription_tiers": {
+        "restaurants": {
+          "monthly_fee": "$35",
+          "features": [
+            "Full menu listing",
+            "Photo galleries",
+            "Order management",
+            "Customer messaging",
+            "Analytics dashboard",
+            "Promotional tools"
+          ]
+        },
+        "mini_supermarkets": {
+          "monthly_fee": "$60",
+          "features": [
+            "Inventory management",
+            "Product catalog",
+            "Online ordering",
+            "Delivery coordination",
+            "Customer analytics",
+            "Bulk order handling"
+          ]
+        },
+        "other_businesses": {
+          "monthly_fee": "$25",
+          "features": [
+            "Basic business listing",
+            "Contact information",
+            "Service descriptions",
+            "Customer reviews",
+            "Basic analytics"
+          ]
+        },
+        "premium_add_ons": {
+          "cost": "+$7.50/month",
+          "features": [
+            "Advanced analytics",
+            "Featured listing placement",
+            "Priority customer support",
+            "Enhanced promotional tools"
+          ]
+        }
+      },
+      "transaction_fees": {
+        "per_order_fee": "$3.00",
+        "description": "Deducted from each transaction processed through the platform"
+      }
+    }
+  },
+  "inBonaire_Teams": {
+    "overview": {
+      "name": "inBonaire Teams (Business Companion App)",
+      "description": "Dedicated business management platform seamlessly integrated with inBonaire consumer app",
+      "target_users": "Bonaire business owners and managers",
+      "integration": "Real-time sync with inBonaire consumer platform"
+    },
+    "core_features": {
+      "business_registration": {
+        "features": [
+          "Verified business profile creation",
+          "Menu and service catalog upload",
+          "Business hours management",
+          "Banking details integration for payments",
+          "Subscription tier management",
+          "Multi-location business support"
+        ]
+      },
+      "dashboard_management": {
+        "features": [
+          "Real-time business analytics",
+          "Order volume tracking",
+          "Revenue monitoring",
+          "Customer engagement metrics",
+          "Subscription status overview",
+          "Performance insights"
+        ]
+      },
+      "order_management": {
+        "real_time_orders": [
+          "Live order notifications",
+          "Customer details and special requests",
+          "Order timestamps and status tracking",
+          "Accept/reject order functionality",
+          "Preparation time estimates"
+        ],
+        "order_history": [
+          "Complete order archive",
+          "Revenue tracking by date",
+          "Customer order patterns",
+          "Popular item analysis",
+          "Refund and dispute management"
+        ]
+      },
+      "customer_communication": {
+        "messaging_system": [
+          "End-to-end encrypted chat",
+          "Real-time message sync with consumer app",
+          "Order-specific communication threads",
+          "Automated status updates",
+          "Push notification alerts"
+        ]
+      },
+      "payment_processing": {
+        "features": [
+          "Integrated payment gateway",
+          "Automatic fee deduction ($3.00 per order)",
+          "Direct bank account deposits",
+          "Transaction history and reporting",
+          "Invoice generation",
+          "Payout dashboard with pending/processed payments"
+        ]
+      },
+      "inventory_management": {
+        "features": [
+          "Real-time stock tracking",
+          "Low stock alerts",
+          "Barcode scanning integration",
+          "Supplier management",
+          "Automatic reorder points",
+          "Waste tracking and analytics"
+        ]
+      },
+      "analytics_and_reporting": {
+        "business_insights": [
+          "Sales performance tracking",
+          "Customer behavior analysis",
+          "Peak hours identification",
+          "Popular items/services reporting",
+          "Seasonal trend analysis"
+        ],
+        "financial_reporting": [
+          "Revenue summaries",
+          "Platform fee breakdowns",
+          "Tax reporting assistance",
+          "Profit margin analysis",
+          "Comparative period reports"
+        ]
+      },
+      "customer_relationship_program": {
+        "features": [
+          "Loyalty program management",
+          "Customer segmentation",
+          "Targeted promotions",
+          "Birthday and anniversary tracking",
+          "Reward point system",
+          "Customer feedback collection"
+        ]
+      }
+    },
+    "technical_specifications": {
+      "security": [
+        "End-to-end encryption for all communications",
+        "Two-factor authentication (2FA) for business accounts",
+        "Secure payment data handling",
+        "Regular security audits",
+        "GDPR compliance measures"
+      ],
+      "real_time_sync": [
+        "WebSocket connections for instant updates",
+        "Automatic data synchronization between apps",
+        "Conflict resolution for concurrent edits",
+        "Offline capability with sync on reconnection"
+      ],
+      "compliance": [
+        "Caribbean financial regulations adherence",
+        "PCI DSS compliance for payment processing",
+        "Local business registration integration",
+        "Tax reporting compliance"
+      ]
+    }
+  },
+  "integration_features": {
+    "cross_platform_sync": {
+      "real_time_updates": [
+        "Order status changes sync instantly",
+        "Menu updates reflect immediately",
+        "Inventory changes update availability",
+        "Business hours changes sync across platforms"
+      ],
+      "data_consistency": [
+        "Single source of truth for business data",
+        "Automatic conflict resolution",
+        "Version control for critical changes",
+        "Audit trail for all modifications"
+      ]
+    },
+    "websocket_integration": {
+      "features": [
+        "Live order notifications",
+        "Real-time chat messaging",
+        "Instant status updates",
+        "Live analytics updates",
+        "System health monitoring"
+      ]
+    }
+  },
+  "deployment_and_infrastructure": {
+    "hosting": "Replit deployment platform",
+    "database": "Neon PostgreSQL serverless",
+    "cdn": "Integrated asset delivery",
+    "monitoring": "Real-time performance tracking",
+    "backup": "Automated database backups",
+    "scaling": "Auto-scaling based on demand"
+  },
+  "future_roadmap": {
+    "planned_features": [
+      "AI-powered recommendation engine",
+      "Advanced inventory forecasting",
+      "Multi-language customer support",
+      "Expanded payment options",
+      "Integration with accounting software",
+      "Mobile app versions for iOS and Android",
+      "API for third-party integrations",
+      "Advanced reporting and business intelligence"
+    ]
+  },
+  "support_and_maintenance": {
+    "customer_support": [
+      "24/7 technical support",
+      "Business onboarding assistance",
+      "Training resources and documentation",
+      "Community forums",
+      "Video tutorials"
+    ],
+    "maintenance": [
+      "Regular security updates",
+      "Feature updates and improvements",
+      "Bug fixes and performance optimization",
+      "Database maintenance and optimization"
+    ]
+  }
+}
