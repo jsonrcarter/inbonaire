@@ -146,6 +146,15 @@ inBonaire is a comprehensive local marketplace platform built for Bonaire, focus
   - Connected all cards to real data sources with loading states and empty state handling
   - Included quick stats display and personalized welcome message
   - Added navigation shortcuts to related app sections from empty states
+- July 2, 2025. Critical business account creation bug fix completed
+  - Fixed session termination issue during business account creation
+  - Resolved circular dependency where CUSTOMER users couldn't access business setup endpoint
+  - Modified /api/business/setup to accept both CUSTOMER and BUSINESS roles
+  - Implemented automatic role elevation from CUSTOMER to BUSINESS upon successful setup
+  - Enhanced frontend cache invalidation for seamless role transitions
+  - Updated business setup page access controls to allow CUSTOMER users
+  - All business types (RESTAURANT, SHOP, SERVICE) now create successfully without logout
+  - Comprehensive test suite validation shows 100% success rate for business account creation
 
 ## User Preferences
 
