@@ -62,13 +62,13 @@ export default function BusinessSetupPage() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   
-  // Redirect if user is not authenticated or not a business account
+  // Redirect if user is not authenticated
   useEffect(() => {
     if (!user) {
       navigate("/auth");
-    } else if (user.role !== "BUSINESS") {
-      navigate("/");
     }
+    // Allow both CUSTOMER and BUSINESS users to access business setup
+    // CUSTOMER users will be elevated to BUSINESS role upon successful setup
   }, [user, navigate]);
   
   const form = useForm<BusinessSetupValues>({
@@ -121,17 +121,24 @@ export default function BusinessSetupPage() {
       
       return businessRes.json();
     },
-    onSuccess: () => {
+    onSuccess: (data) => {
       toast({
         title: "Business setup complete",
         description: "Your business profile has been created successfully.",
       });
       
-      // Invalidate queries to refresh data
+      // Invalidate queries to refresh data, especially user auth data if role was updated
       queryClient.invalidateQueries({ queryKey: ["/api/user/business"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/user"] });
       
-      // Navigate to business dashboard
-      navigate("/business-dashboard");
+      // If role was updated, wait a moment for cache to clear before navigation
+      if (data.userRoleUpdated) {
+        setTimeout(() => {
+          navigate("/business-dashboard");
+        }, 100);
+      } else {
+        navigate("/business-dashboard");
+      }
     },
     onError: (error: Error) => {
       toast({

@@ -697,9 +697,9 @@ app.post("/api/business/setup", async (req, res) => {
     try {
       const userId = req.user.id;
 
-      // Check if user is a business account
-      if (req.user.role !== 'BUSINESS') {
-        return res.status(403).json({ message: "Only business accounts can access this endpoint" });
+      // Allow both CUSTOMER and BUSINESS roles to create/update business accounts
+      if (req.user.role !== 'BUSINESS' && req.user.role !== 'CUSTOMER') {
+        return res.status(403).json({ message: "Only customer and business accounts can access this endpoint" });
       }
 
       const { business: businessData, businessAccount: businessAccountData } = req.body;
@@ -709,12 +709,13 @@ app.post("/api/business/setup", async (req, res) => {
 
       let business;
       let businessAccount;
+      let userUpdated = false;
 
       if (existingBusinessAccount) {
         // Update existing business
         business = await storage.updateBusiness(existingBusinessAccount.businessId, businessData);
 
-        //        // Update existing business account
+        // Update existing business account
         businessAccount = await storage.updateBusinessAccount(existingBusinessAccount.id, businessAccountData);
       } else {
         // Create new business
@@ -726,11 +727,18 @@ app.post("/api/business/setup", async (req, res) => {
           businessId: business.id,
           ...businessAccountData
         });
+
+        // Upgrade user role to BUSINESS if they were a CUSTOMER
+        if (req.user.role === 'CUSTOMER') {
+          await storage.updateUser(userId, { role: 'BUSINESS' });
+          userUpdated = true;
+        }
       }
 
       res.status(200).json({
         business,
-        businessAccount
+        businessAccount,
+        userRoleUpdated: userUpdated
       });
     } catch (error) {
       console.error("Error setting up business:", error);
