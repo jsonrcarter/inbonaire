@@ -169,34 +169,46 @@ export default function BusinessDashboardPage() {
               </CardHeader>
               <CardContent>
                 <div className="grid gap-4 md:grid-cols-3">
-                  <Card>
+                  <Card className="border-slate-200 bg-slate-50/50">
                     <CardContent className="p-6">
-                      <div className="flex items-center gap-4">
+                      <div className="flex items-center justify-between">
                         <div>
-                          <p className="text-sm text-muted-foreground">Monthly Revenue</p>
-                          <p className="text-2xl font-bold">$1,250.00</p>
+                          <p className="text-sm text-slate-600 font-medium">Monthly Revenue</p>
+                          <p className="text-2xl font-bold text-slate-800">$1,250.00</p>
+                          <p className="text-xs text-slate-500 mt-1">+12% from last month</p>
+                        </div>
+                        <div className="w-12 h-12 rounded-lg bg-slate-100 flex items-center justify-center">
+                          <span className="text-slate-600 text-xl">💰</span>
                         </div>
                       </div>
                     </CardContent>
                   </Card>
 
-                  <Card>
+                  <Card className="border-slate-200 bg-slate-50/50">
                     <CardContent className="p-6">
-                      <div className="flex items-center gap-4">
+                      <div className="flex items-center justify-between">
                         <div>
-                          <p className="text-sm text-muted-foreground">Total Orders</p>
-                          <p className="text-2xl font-bold">42</p>
+                          <p className="text-sm text-slate-600 font-medium">Total Orders</p>
+                          <p className="text-2xl font-bold text-slate-800">42</p>
+                          <p className="text-xs text-slate-500 mt-1">+8 this week</p>
+                        </div>
+                        <div className="w-12 h-12 rounded-lg bg-slate-100 flex items-center justify-center">
+                          <span className="text-slate-600 text-xl">📋</span>
                         </div>
                       </div>
                     </CardContent>
                   </Card>
 
-                  <Card>
+                  <Card className="border-slate-200 bg-slate-50/50">
                     <CardContent className="p-6">
-                      <div className="flex items-center gap-4">
+                      <div className="flex items-center justify-between">
                         <div>
-                          <p className="text-sm text-muted-foreground">Active Customers</p>
-                          <p className="text-2xl font-bold">124</p>
+                          <p className="text-sm text-slate-600 font-medium">Active Customers</p>
+                          <p className="text-2xl font-bold text-slate-800">124</p>
+                          <p className="text-xs text-slate-500 mt-1">+15 new this month</p>
+                        </div>
+                        <div className="w-12 h-12 rounded-lg bg-slate-100 flex items-center justify-center">
+                          <span className="text-slate-600 text-xl">👥</span>
                         </div>
                       </div>
                     </CardContent>
