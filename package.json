@@ -50,6 +50,7 @@
     "@stripe/react-stripe-js": "^3.7.0",
     "@stripe/stripe-js": "^7.3.1",
     "@tanstack/react-query": "^5.60.5",
+    "@tanstack/react-query-devtools": "^5.81.5",
     "@types/google-maps-react": "^2.0.4",
     "@types/passport-facebook": "^3.0.3",
     "@types/passport-google-oauth20": "^2.0.16",

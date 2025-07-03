@@ -1,4 +1,4 @@
-import React from 'react';
+import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 
 type Theme = 'light' | 'dark';
 
@@ -8,17 +8,17 @@ interface ThemeContextType {
   setTheme: (theme: Theme) => void;
 }
 
-const ThemeContext = React.createContext<ThemeContextType>({
+const ThemeContext = createContext<ThemeContextType>({
   theme: 'light',
   toggleTheme: () => {},
   setTheme: () => {}
 });
 
-export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const [theme, setThemeState] = React.useState<Theme>('light');
+export function ThemeProvider({ children }: { children: ReactNode }) {
+  const [theme, setThemeState] = useState<Theme>('light');
 
   // Initialize theme from localStorage on mount
-  React.useEffect(() => {
+  useEffect(() => {
     try {
       const savedTheme = localStorage.getItem('inbonaire-theme') as Theme | null;
       if (savedTheme === 'light' || savedTheme === 'dark') {
@@ -30,7 +30,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   // Apply theme to DOM
-  React.useEffect(() => {
+  useEffect(() => {
     const root = document.documentElement;
 
     // Remove existing theme classes
@@ -64,6 +64,6 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 }
 
 export function useTheme() {
-  const context = React.useContext(ThemeContext);
+  const context = useContext(ThemeContext);
   return context;
 }
