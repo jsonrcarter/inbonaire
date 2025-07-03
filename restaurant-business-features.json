@@ -1,0 +1,352 @@
+
+{
+  "restaurant_business_account": {
+    "overview": {
+      "description": "Comprehensive restaurant management system integrated with inBonaire consumer platform",
+      "pricing": "$35/month",
+      "target_users": "Restaurants, cafes, bars, food trucks on Bonaire",
+      "business_type": "RESTAURANT"
+    },
+    "core_features": {
+      "menu_management": {
+        "description": "Full digital menu creation and management system",
+        "capabilities": [
+          "Create and organize menu categories",
+          "Add menu items with descriptions, prices, and images",
+          "Set dietary tags (vegan, vegetarian, gluten-free, etc.)",
+          "Mark items as available/unavailable in real-time",
+          "Upload PDF menus as fallback option",
+          "Bulk CSV product uploads for large inventories"
+        ],
+        "integration_points": [
+          "Menu items display on business detail pages",
+          "Real-time availability shown to customers",
+          "Search functionality across all menu items",
+          "Integration with ordering system"
+        ],
+        "database_tables": ["menu_categories", "menu_items", "menu_item_dietary_tags", "pdf_menus"]
+      },
+      "order_management": {
+        "description": "Complete order processing and fulfillment system",
+        "order_types": {
+          "dine_in": {
+            "description": "Table service orders",
+            "features": ["Table number assignment", "Kitchen display integration", "Order timing management"]
+          },
+          "pickup": {
+            "description": "Customer pickup orders",
+            "features": ["Ready time estimation", "Customer notifications", "Order preparation tracking"]
+          },
+          "delivery": {
+            "description": "Delivery service orders",
+            "features": ["Delivery radius settings", "Address validation", "Delivery fee calculation", "Delivery tracking"]
+          }
+        },
+        "payment_processing": {
+          "methods": ["Credit/Debit cards", "Digital wallets", "In-app wallet", "Group payment pools"],
+          "fees": {
+            "platform_fee": "$3.50 per transaction",
+            "stripe_processing": "Standard Stripe rates"
+          }
+        },
+        "integration_points": [
+          "Real-time order notifications to business dashboard",
+          "Customer order tracking in consumer app",
+          "WebSocket integration for live updates",
+          "Payment processing through Stripe"
+        ],
+        "database_tables": ["new_orders", "payments", "order_items"]
+      },
+      "business_profile": {
+        "description": "Comprehensive business presence on the platform",
+        "components": {
+          "basic_info": {
+            "fields": ["Business name", "Description", "Address", "Phone", "Email", "Website"],
+            "visibility": "Public on business listing and detail pages"
+          },
+          "media_gallery": {
+            "features": ["Photo uploads", "Image optimization", "Thumbnail generation", "Gallery management"],
+            "limits": "Up to 20 images per business",
+            "formats": "JPEG, PNG, GIF, WEBP"
+          },
+          "business_hours": {
+            "features": ["Daily hours configuration", "Closed day settings", "Holiday schedules"],
+            "integration": "Displayed on business cards and detail pages"
+          },
+          "categories": {
+            "options": ["LOCAL_CUISINE", "DINING", "SOUL_FOOD", "FAST_FOOD", "INTERNATIONAL", "VEGAN"],
+            "impact": "Affects search filtering and discovery"
+          }
+        },
+        "premium_features": {
+          "premium_badge": "Visual indicator of premium status",
+          "enhanced_visibility": "Priority placement in search results",
+          "promotional_tools": "Featured posts and promotions"
+        },
+        "integration_points": [
+          "Business cards in Food tab",
+          "Search and filter results",
+          "Map integration with location pins",
+          "Reviews and ratings display"
+        ],
+        "database_tables": ["businesses", "business_categories", "business_hours", "business_media"]
+      },
+      "analytics_dashboard": {
+        "description": "Comprehensive business performance tracking",
+        "metrics": {
+          "revenue_tracking": {
+            "daily": "Daily revenue breakdown",
+            "monthly": "Monthly revenue summaries",
+            "yearly": "Annual performance reports"
+          },
+          "order_analytics": {
+            "volume": "Order count trends",
+            "average_value": "Average order value tracking",
+            "peak_times": "Busiest ordering periods"
+          },
+          "customer_insights": {
+            "repeat_customers": "Customer retention metrics",
+            "demographics": "Customer base analysis",
+            "feedback": "Review and rating trends"
+          },
+          "menu_performance": {
+            "bestsellers": "Most popular menu items",
+            "low_performers": "Items needing attention",
+            "category_analysis": "Performance by menu category"
+          }
+        },
+        "integration_points": [
+          "Real-time data from order system",
+          "Payment processing analytics",
+          "Customer interaction tracking",
+          "Superadmin platform analytics aggregation"
+        ],
+        "database_tables": ["business_analytics", "platform_analytics", "payment_analytics"]
+      },
+      "inventory_management": {
+        "description": "Stock tracking and management system",
+        "features": {
+          "item_tracking": {
+            "capabilities": ["Current stock levels", "Minimum threshold alerts", "Supplier information", "SKU and barcode management"],
+            "categories": ["COFFEE", "BEVERAGES", "FOOD", "INGREDIENTS", "PACKAGING", "CLEANING", "OFFICE", "OTHER"]
+          },
+          "transaction_logging": {
+            "types": ["RESTOCK", "CONSUMPTION", "ADJUSTMENT", "WASTE"],
+            "tracking": "Full audit trail of stock movements"
+          },
+          "alerts": {
+            "low_stock": "Automatic notifications when items fall below threshold",
+            "restock_reminders": "Supplier reorder suggestions"
+          }
+        },
+        "integration_points": [
+          "Menu item availability updates",
+          "Order fulfillment validation",
+          "Cost analysis for pricing decisions",
+          "Business dashboard widgets"
+        ],
+        "database_tables": ["inventory_items", "inventory_transactions"]
+      },
+      "customer_messaging": {
+        "description": "Direct communication with customers",
+        "features": {
+          "order_communication": "Messages related to specific orders",
+          "general_inquiries": "Customer service and information requests",
+          "automated_notifications": "Order status updates and confirmations",
+          "file_sharing": "Image and document sharing capabilities"
+        },
+        "message_types": ["TEXT", "IMAGE", "FILE", "SYSTEM", "LOCATION"],
+        "integration_points": [
+          "Customer app messaging interface",
+          "Order status notifications",
+          "Business dashboard message center",
+          "Real-time WebSocket communication"
+        ],
+        "database_tables": ["messages", "conversations"]
+      }
+    },
+    "booking_system": {
+      "description": "Table reservation and appointment management",
+      "features": {
+        "table_reservations": {
+          "capabilities": ["Time slot management", "Party size configuration", "Special requests handling"],
+          "settings": ["Advance booking days", "Cancellation policy", "Auto-confirmation"]
+        },
+        "availability_management": {
+          "features": ["Daily availability settings", "Blocked time periods", "Recurring schedules"],
+          "staff_integration": "Staff assignment for reservations"
+        }
+      },
+      "integration_points": [
+        "Customer booking interface on business detail page",
+        "Calendar integration",
+        "Notification system for confirmations"
+      ],
+      "database_tables": ["bookings", "business_services", "business_availability", "business_booking_settings"]
+    },
+    "promotional_tools": {
+      "description": "Marketing and promotion management",
+      "features": {
+        "deals_promotions": {
+          "types": ["Percentage discounts", "BOGO offers", "Fixed amount off", "Special menus"],
+          "scheduling": "Start and end date configuration",
+          "visibility": "Featured in Deals section of consumer app"
+        },
+        "featured_posts": {
+          "capabilities": ["Image posts", "Link sharing", "Display order management"],
+          "pricing": {
+            "daily_special": "$5.50 for 1 day",
+            "weekly_special": "$17.50 for 7 days", 
+            "paid_promotion": "$40.00 for 1 month"
+          }
+        },
+        "community_challenges": {
+          "types": ["Photo contests", "Check-in challenges", "Review campaigns", "Social sharing"],
+          "management": "Create and manage customer engagement campaigns"
+        }
+      },
+      "integration_points": [
+        "Deals tab in consumer app",
+        "Business detail page promotions",
+        "Challenge board integration",
+        "Social media sharing capabilities"
+      ],
+      "database_tables": ["deals", "business_featured_posts", "business_promotions", "community_challenges"]
+    },
+    "payment_integration": {
+      "description": "Comprehensive payment processing and financial management",
+      "features": {
+        "payment_methods": {
+          "supported": ["Credit/debit cards", "Digital wallets", "Bank transfers", "Group payments"],
+          "processing": "Stripe integration for secure transactions"
+        },
+        "financial_tracking": {
+          "revenue": "Real-time revenue tracking",
+          "fees": "Platform fee breakdown ($3.50 per transaction)",
+          "payouts": "Automated merchant payouts",
+          "reporting": "Monthly financial summaries"
+        },
+        "subscription_management": {
+          "billing": "$35/month recurring",
+          "features": "Full restaurant feature access",
+          "upgrades": "Premium tier options available"
+        }
+      },
+      "integration_points": [
+        "Customer payment interface",
+        "Business financial dashboard",
+        "Superadmin financial tracking",
+        "Tax reporting integration"
+      ],
+      "database_tables": ["payments", "financial_summaries", "payment_analytics"]
+    },
+    "app_integration": {
+      "consumer_app_sync": {
+        "description": "Seamless integration with customer-facing features",
+        "integration_points": {
+          "food_tab": {
+            "business_cards": "Restaurant listings with photos, ratings, and basic info",
+            "filtering": "Category, price range, and dietary filters",
+            "search": "Name and menu item search functionality",
+            "map_integration": "Location-based discovery with Google Maps"
+          },
+          "business_detail_page": {
+            "menu_display": "Full menu with categories and item details",
+            "ordering_system": "Direct ordering with cart functionality",
+            "reservation_booking": "Table booking interface",
+            "reviews_ratings": "Customer feedback display",
+            "photo_gallery": "Business images and atmosphere photos"
+          },
+          "deals_section": {
+            "promotions": "Active deals and special offers",
+            "featured_content": "Sponsored posts and announcements"
+          },
+          "events_integration": {
+            "business_events": "Restaurant-hosted events and specials",
+            "community_participation": "Involvement in local food events"
+          }
+        }
+      },
+      "real_time_features": {
+        "websocket_integration": {
+          "order_updates": "Live order status changes",
+          "inventory_sync": "Real-time availability updates",
+          "message_delivery": "Instant customer communication"
+        },
+        "push_notifications": {
+          "order_alerts": "New order notifications for businesses",
+          "customer_updates": "Order status updates for customers",
+          "promotional": "Deal announcements and special offers"
+        }
+      },
+      "data_synchronization": {
+        "business_data": {
+          "menu_items": "Real-time menu availability",
+          "business_hours": "Current open/closed status",
+          "location_data": "Address and contact information"
+        },
+        "order_data": {
+          "status_tracking": "Order progression from placement to completion",
+          "payment_status": "Transaction confirmations and processing"
+        },
+        "analytics_sync": {
+          "performance_metrics": "Business performance data",
+          "customer_insights": "Aggregated customer behavior data"
+        }
+      }
+    },
+    "user_roles_permissions": {
+      "business_account": {
+        "role": "BUSINESS",
+        "permissions": [
+          "Manage business profile and settings",
+          "Create and edit menu items",
+          "Process and fulfill orders",
+          "View business analytics",
+          "Communicate with customers",
+          "Manage inventory",
+          "Create promotions and deals",
+          "Manage bookings and reservations"
+        ]
+      },
+      "staff_management": {
+        "features": ["Staff user creation", "Permission delegation", "Activity tracking"],
+        "roles": ["Manager", "Kitchen staff", "Service staff"],
+        "integration": "Booking system staff assignment"
+      }
+    },
+    "technical_specifications": {
+      "api_endpoints": {
+        "business_setup": "POST /api/business/setup",
+        "menu_management": "GET/POST/PUT/DELETE /api/business/menu-items/*",
+        "order_processing": "GET/POST/PATCH /api/orders/*",
+        "analytics": "GET /api/business/analytics/*",
+        "inventory": "GET/POST/PUT/DELETE /api/business/:businessId/inventory/*",
+        "messages": "GET/POST /api/messages/*"
+      },
+      "database_integration": {
+        "primary_tables": [
+          "businesses", "business_accounts", "menu_items", "new_orders", 
+          "payments", "business_analytics", "inventory_items", "messages"
+        ],
+        "relationship_mapping": "Business ID links all restaurant data"
+      },
+      "security": {
+        "authentication": "Session-based with role validation",
+        "authorization": "RBAC system with business-specific permissions",
+        "data_protection": "Encrypted sensitive data storage"
+      }
+    },
+    "mobile_optimization": {
+      "responsive_design": "Mobile-first approach for all interfaces",
+      "offline_capabilities": "Basic functionality available offline",
+      "performance": "Optimized for mobile network conditions",
+      "native_features": "Camera integration for photo uploads"
+    },
+    "compliance_standards": {
+      "data_privacy": "GDPR-compliant data handling",
+      "financial_regulations": "PCI DSS compliance for payment processing",
+      "local_requirements": "Bonaire business registration integration"
+    }
+  }
+}
