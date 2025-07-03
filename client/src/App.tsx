@@ -1,131 +1,148 @@
-import React from "react";
-import { Switch, Route } from "wouter";
-import { queryClient } from "./lib/queryClient";
-import { QueryClientProvider } from "@tanstack/react-query";
+import { Route, Switch, Redirect } from "wouter";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
 import { Toaster } from "@/components/ui/toaster";
-import { AuthProvider } from "@/hooks/use-auth";
 import { ThemeProvider } from "@/hooks/use-theme";
 import { LanguageProvider } from "@/hooks/use-language";
-import { LocationProvider } from "@/hooks/use-location";
-import { TourProvider } from "@/hooks/use-user-tour";
+import { TeamsIntegrationProvider } from "@/hooks/use-teams-integration";
 import { GoogleMapsProvider } from "@/components/google-maps-provider";
+import { WebSocketProvider } from "@/hooks/use-websocket";
+import { AuthProvider, useAuth } from "@/hooks/use-auth";
 import { ProtectedRoute } from "@/lib/protected-route";
-import { BusinessRoute } from "@/lib/business-route";
 import { BottomNavigation } from "@/components/bottom-navigation";
+import { NotificationProvider } from "@/hooks/use-notifications";
+import { UserTour } from "@/components/user-tour";
+import { PerformanceMonitor } from "@/components/performance-monitor";
+import { ThemeEnforcer } from "@/components/theme-enforcer";
 
-// Static imports for critical pages
+// Pages
 import HomePage from "@/pages/home-page";
 import FoodPage from "@/pages/food-page";
+import EventsPage from "@/pages/events-page";
+import ServicesPage from "@/pages/services-page";
+import ShoppingPage from "@/pages/shopping-page";
 import AuthPage from "@/pages/auth-page";
+import DashboardPage from "@/pages/dashboard-page";
+import ProfilePage from "@/pages/profile-page";
+import BusinessDetailPage from "@/pages/business-detail-page";
+import CheckoutPage from "@/pages/checkout-page";
+import PaymentSuccessPage from "@/pages/payment-success-page";
+import FavoritesPage from "@/pages/favorites-page";
+import ChatPage from "@/pages/chat-page";
+import SearchPage from "@/pages/search-page";
+import NotFound from "@/pages/not-found";
+import BusinessSetupPage from "@/pages/business-setup-page";
+import BusinessDashboardPage from "@/pages/business-dashboard-page";
+import BusinessOrdersPage from "@/pages/business-orders-page";
+import BusinessAnalyticsPage from "@/pages/business-analytics-page";
+import BusinessInventoryPage from "@/pages/business-inventory-page";
+import BusinessMessagesPage from "@/pages/business-messages-page";
+import BusinessSubscriptionPage from "@/pages/business-subscription-page";
+import ChallengesRedesigned from "@/pages/challenges-redesigned";
+import ChallengeBoardPage from "@/pages/challenge-board-page";
+import DemoLoginPage from "@/pages/demo-login-page";
+import OrderingDemo from "@/pages/ordering-demo";
+import PaymentDemoPage from "@/pages/payment-demo-page";
+import SyncDemoPage from "@/pages/sync-demo-page";
+import SubscriptionSuccessPage from "@/pages/subscription-success-page";
+import LanguageSettingsPage from "@/pages/language-settings-page";
+import LocationSettingsPage from "@/pages/location-settings-page";
+import NotificationSettingsPage from "@/pages/notification-settings-page";
+import ThemeSettingsPage from "@/pages/theme-settings-page";
 
-// Lazy imports for better performance
-const EventsPage = React.lazy(() => import("@/pages/events-page"));
-const ShoppingPage = React.lazy(() => import("@/pages/shopping-page"));
-const ServicesPage = React.lazy(() => import("@/pages/services-page"));
-const BusinessDetailPage = React.lazy(() => import("@/pages/business-detail-page"));
-const ProfilePage = React.lazy(() => import("@/pages/profile-page"));
-const NotificationSettingsPage = React.lazy(() => import("@/pages/notification-settings-page"));
-const LanguageSettingsPage = React.lazy(() => import("@/pages/language-settings-page"));
-const LocationSettingsPage = React.lazy(() => import("@/pages/location-settings-page"));
-const ThemeSettingsPage = React.lazy(() => import("@/pages/theme-settings-page"));
-const SearchPage = React.lazy(() => import("@/pages/search-page"));
-const ChatPage = React.lazy(() => import("@/pages/chat-page"));
-const ChallengeBoardPage = React.lazy(() => import("@/pages/challenge-board-page"));
-// Business pages temporarily removed
-const OrderingDemo = React.lazy(() => import("@/pages/ordering-demo"));
-const SyncDemoPage = React.lazy(() => import("@/pages/sync-demo-page"));
-const DemoLoginPage = React.lazy(() => import("@/pages/demo-login-page"));
-const PaymentDemoPage = React.lazy(() => import("@/pages/payment-demo-page"));
-const CheckoutPage = React.lazy(() => import("@/pages/checkout-page"));
-const PaymentSuccessPage = React.lazy(() => import("@/pages/payment-success-page"));
-const BusinessSubscriptionPage = React.lazy(() => import("@/pages/business-subscription-page"));
-const SubscriptionSuccessPage = React.lazy(() => import("@/pages/subscription-success-page"));
-const DashboardPage = React.lazy(() => import("@/pages/dashboard-page"));
+// Business Auth
+import BusinessAuth from "@/pages/business/auth";
 
-// Simple loading component
-const LazyRoute: React.FC<{ Component: React.ComponentType }> = ({ Component }) => {
-  return (
-    <React.Suspense fallback={
-      <div className="flex items-center justify-center min-h-screen">
-        <div className="animate-spin w-8 h-8 border-4 border-primary border-t-transparent rounded-full" aria-label="Loading"/>
-      </div>
-    }>
-      <Component />
-    </React.Suspense>
-  );
-};
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      retry: 1,
+      refetchOnWindowFocus: false,
+    },
+  },
+});
 
-// Router component
-const Router: React.FC = () => {
-  return (
-    <Switch>
-      <Route path="/" component={FoodPage} />
-      <Route path="/events" component={() => <LazyRoute Component={EventsPage} />} />
-      <Route path="/shopping" component={() => <LazyRoute Component={ShoppingPage} />} />
-      <Route path="/services" component={() => <LazyRoute Component={ServicesPage} />} />
-      <Route path="/auth" component={AuthPage} />
-      <Route path="/demo-login" component={() => <LazyRoute Component={DemoLoginPage} />} />
-      <Route path="/business/:id" component={() => <LazyRoute Component={BusinessDetailPage} />} />
+// Dashboard route component that redirects based on user role
+function DashboardRoute() {
+  const { user, isLoading } = useAuth();
 
-      {/* Profile and Settings routes */}
-      <ProtectedRoute path="/profile" component={() => <LazyRoute Component={ProfilePage} />} />
-      <ProtectedRoute path="/notification-settings" component={() => <LazyRoute Component={NotificationSettingsPage} />} />
-      <ProtectedRoute path="/language-settings" component={() => <LazyRoute Component={LanguageSettingsPage} />} />
-      <ProtectedRoute path="/location-settings" component={() => <LazyRoute Component={LocationSettingsPage} />} />
-      <ProtectedRoute path="/theme-settings" component={() => <LazyRoute Component={ThemeSettingsPage} />} />
-      <Route path="/search" component={() => <LazyRoute Component={SearchPage} />} />
-      <ProtectedRoute path="/dashboard" component={() => <LazyRoute Component={DashboardPage} />} />
+  if (isLoading) {
+    return <div className="min-h-screen bg-background flex items-center justify-center">Loading...</div>;
+  }
 
-      {/* Demo and feature routes */}
-      <Route path="/ordering-demo" component={() => <LazyRoute Component={OrderingDemo} />} />
-      <Route path="/sync-demo" component={() => <LazyRoute Component={SyncDemoPage} />} />
-      <Route path="/challenges" component={() => <LazyRoute Component={ChallengeBoardPage} />} />
-      <Route path="/chat" component={() => <LazyRoute Component={ChatPage} />} />
+  if (user?.role === "BUSINESS") {
+    return <Redirect to="/business-dashboard" />;
+  }
 
-      {/* Payment and Checkout routes */}
-      <Route path="/payment-demo" component={() => <LazyRoute Component={PaymentDemoPage} />} />
-      <ProtectedRoute path="/checkout" component={() => <LazyRoute Component={CheckoutPage} />} />
-      <ProtectedRoute path="/payment-success" component={() => <LazyRoute Component={PaymentSuccessPage} />} />
-      <ProtectedRoute path="/business-subscription" component={() => <LazyRoute Component={BusinessSubscriptionPage} />} />
-      <ProtectedRoute path="/subscription-success" component={() => <LazyRoute Component={SubscriptionSuccessPage} />} />
+  return <DashboardPage />;
+}
 
-      {/* Business routes temporarily removed */}
-
-      {/* Fallback for unknown routes */}
-      <Route component={() => <div>Page not found</div>} />
-    </Switch>
-  );
-};
-
-// Main App component
-function App() {
+export default function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <ThemeProvider>
-        <AuthProvider>
-          <LanguageProvider>
-            <LocationProvider>
-              <TourProvider>
-                <React.Suspense fallback={
-                  <div className="flex items-center justify-center min-h-screen">
-                    <div className="animate-spin w-8 h-8 border-4 border-primary border-t-transparent rounded-full" aria-label="Loading"/>
-                  </div>
-                }>
-                  <div className="flex flex-col min-h-screen">
-                    <GoogleMapsProvider>
-                      <Router />
+        <LanguageProvider>
+          <NotificationProvider>
+            <AuthProvider>
+              <TeamsIntegrationProvider>
+                <GoogleMapsProvider>
+                  <WebSocketProvider>
+                    <ThemeEnforcer />
+                    <PerformanceMonitor />
+                    <div className="min-h-screen bg-background">
+                      <Switch>
+                        <Route path="/" component={HomePage} />
+                        <Route path="/food" component={FoodPage} />
+                        <Route path="/events" component={EventsPage} />
+                        <Route path="/services" component={ServicesPage} />
+                        <Route path="/shopping" component={ShoppingPage} />
+                        <Route path="/auth" component={AuthPage} />
+                        <Route path="/dashboard" component={DashboardRoute} />
+                        <Route path="/profile" component={ProfilePage} />
+                        <Route path="/business/:id" component={BusinessDetailPage} />
+                        <Route path="/checkout" component={CheckoutPage} />
+                        <Route path="/payment-success" component={PaymentSuccessPage} />
+                        <Route path="/favorites" component={FavoritesPage} />
+                        <Route path="/chat" component={ChatPage} />
+                        <Route path="/search" component={SearchPage} />
+                        <Route path="/challenges" component={ChallengesRedesigned} />
+                        <Route path="/challenge-board" component={ChallengeBoardPage} />
+                        <Route path="/demo-login" component={DemoLoginPage} />
+                        <Route path="/ordering-demo" component={OrderingDemo} />
+                        <Route path="/payment-demo" component={PaymentDemoPage} />
+                        <Route path="/sync-demo" component={SyncDemoPage} />
+                        <Route path="/subscription-success" component={SubscriptionSuccessPage} />
+
+                        {/* Settings Routes */}
+                        <Route path="/settings/language" component={LanguageSettingsPage} />
+                        <Route path="/settings/location" component={LocationSettingsPage} />
+                        <Route path="/settings/notifications" component={NotificationSettingsPage} />
+                        <Route path="/settings/theme" component={ThemeSettingsPage} />
+
+                        {/* Business Routes */}
+                        <Route path="/business-auth" component={BusinessAuth} />
+                        <Route path="/business-setup" component={BusinessSetupPage} />
+                        <Route path="/business-dashboard" component={BusinessDashboardPage} />
+                        <Route path="/business-orders" component={BusinessOrdersPage} />
+                        <Route path="/business-analytics" component={BusinessAnalyticsPage} />
+                        <Route path="/business-inventory" component={BusinessInventoryPage} />
+                        <Route path="/business-messages" component={BusinessMessagesPage} />
+                        <Route path="/business-subscription" component={BusinessSubscriptionPage} />
+
+                        <Route component={NotFound} />
+                      </Switch>
                       <BottomNavigation />
-                    </GoogleMapsProvider>
+                      <UserTour />
+                    </div>
                     <Toaster />
-                  </div>
-                </React.Suspense>
-              </TourProvider>
-            </LocationProvider>
-          </LanguageProvider>
-        </AuthProvider>
+                    <ReactQueryDevtools initialIsOpen={false} />
+                  </WebSocketProvider>
+                </GoogleMapsProvider>
+              </TeamsIntegrationProvider>
+            </AuthProvider>
+          </NotificationProvider>
+        </LanguageProvider>
       </ThemeProvider>
     </QueryClientProvider>
   );
 }
-
-export default App;

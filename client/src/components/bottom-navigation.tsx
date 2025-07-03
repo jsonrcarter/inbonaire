@@ -1,4 +1,4 @@
-import { Home, UtensilsCrossed, Calendar, ShoppingBag, Wrench, LayoutDashboard } from "lucide-react";
+import { Home, UtensilsCrossed, Calendar, LayoutDashboard, User, Store, ShoppingCart, Package, BarChart3 } from "lucide-react";
 import { useLocation } from "wouter";
 import { cn } from "@/lib/utils";
 import { useTheme } from "@/hooks/use-theme";
@@ -13,94 +13,143 @@ const navigationItems = [
 ];
 
 export function BottomNavigation() {
-  const [location, navigate] = useLocation();
-  const { theme } = useTheme();
-  const [hasNotification, setHasNotification] = useState(false);
+  const [location] = useLocation();
+  const { user } = useAuth();
 
-  // Listen for notifications and messages
-  useEffect(() => {
-    // Listen for custom notification events
-    const handleNotification = () => {
-      setHasNotification(true);
-    };
+  // Don't show navigation if not authenticated
+  if (!user) {
+    return null;
+  }
 
-    window.addEventListener('new-notification', handleNotification);
-
-    // Listen for WebSocket messages (chat messages, etc.)
-    const handleWebSocketMessage = (event: MessageEvent) => {
-      try {
-        const data = JSON.parse(event.data);
-        if (data.type === 'new_message' || data.type === 'notification') {
-          setHasNotification(true);
-        }
-      } catch (error) {
-        // Ignore parsing errors
-      }
-    };
-
-    // Listen for push notifications
-    if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.addEventListener('message', (event) => {
-        if (event.data && event.data.type === 'notification') {
-          setHasNotification(true);
-        }
-      });
+  const isActive = (path: string) => {
+    if (path === '/') {
+      return location === path;
     }
-
-    // Demo notification after 5 seconds
-    const demoTimer = setTimeout(() => {
-      setHasNotification(true);
-    }, 5000);
-
-    return () => {
-      window.removeEventListener('new-notification', handleNotification);
-      clearTimeout(demoTimer);
-    };
-  }, []);
-
-  // Handle dashboard click - reset notification state
-  const handleDashboardClick = () => {
-    setHasNotification(false);
-    navigate("/dashboard");
+    return location.startsWith(path);
   };
 
-  return (
-    <nav className={cn(
-      "fixed bottom-0 left-0 right-0 z-50",
-      "bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60",
-      "border-t border-border",
-      "safe-area-inset-bottom"
-    )}>
-      <div className="grid grid-cols-5 h-16">
-        {navigationItems.map((item) => {
-          const isActive = location === item.path || 
-            (item.path !== "/" && location.startsWith(item.path));
+  // Show business navigation for business users
+  if (user.role === "BUSINESS") {
+    return (
+      <nav className="fixed bottom-0 left-0 right-0 bg-card border-t border-border z-40">
+        <div className="flex items-center justify-around h-16 max-w-md mx-auto px-4">
+          <Link
+            href="/business-dashboard"
+            className={cn(
+              "flex flex-col items-center justify-center space-y-1 text-xs transition-colors min-w-0 flex-1",
+              isActive('/business-dashboard') ? "text-primary" : "text-muted-foreground"
+            )}
+          >
+            <Store className="h-5 w-5" />
+            <span>Dashboard</span>
+          </Link>
 
-          return (
-            <button
-              key={item.path}
-              onClick={item.path === "/dashboard" ? handleDashboardClick : () => navigate(item.path)}
-              className={cn(
-                "flex flex-col items-center justify-center h-full transition-colors relative",
-                isActive 
-                  ? "text-primary" 
-                  : "text-muted-foreground hover:text-foreground"
-              )}
-            >
-              <div className="relative">
-                <item.icon className={cn(
-                  "h-5 w-5 mb-1 transition-colors duration-300",
-                  item.path === "/dashboard" && hasNotification 
-                    ? "text-red-500 animate-slow-pulse" 
-                    : isActive 
-                      ? "text-primary" 
-                      : "text-muted-foreground"
-                )} />
-              </div>
-              <span className="text-xs font-medium">{item.label}</span>
-            </button>
-          );
-        })}
+          <Link
+            href="/business-orders"
+            className={cn(
+              "flex flex-col items-center justify-center space-y-1 text-xs transition-colors min-w-0 flex-1",
+              isActive('/business-orders') ? "text-primary" : "text-muted-foreground"
+            )}
+          >
+            <ShoppingCart className="h-5 w-5" />
+            <span>Orders</span>
+          </Link>
+
+          <Link
+            href="/business-inventory"
+            className={cn(
+              "flex flex-col items-center justify-center space-y-1 text-xs transition-colors min-w-0 flex-1",
+              isActive('/business-inventory') ? "text-primary" : "text-muted-foreground"
+            )}
+          >
+            <Package className="h-5 w-5" />
+            <span>Inventory</span>
+          </Link>
+
+          <Link
+            href="/business-analytics"
+            className={cn(
+              "flex flex-col items-center justify-center space-y-1 text-xs transition-colors min-w-0 flex-1",
+              isActive('/business-analytics') ? "text-primary" : "text-muted-foreground"
+            )}
+          >
+            <BarChart3 className="h-5 w-5" />
+            <span>Analytics</span>
+          </Link>
+
+          <Link
+            href="/profile"
+            className={cn(
+              "flex flex-col items-center justify-center space-y-1 text-xs transition-colors min-w-0 flex-1",
+              isActive('/profile') ? "text-primary" : "text-muted-foreground"
+            )}
+          >
+            <User className="h-5 w-5" />
+            <span>Profile</span>
+          </Link>
+        </div>
+      </nav>
+    );
+  }
+
+  // Show consumer navigation for regular users
+  return (
+    <nav className="fixed bottom-0 left-0 right-0 bg-card border-t border-border z-40">
+      <div className="flex items-center justify-around h-16 max-w-md mx-auto px-4">
+        <Link
+          href="/"
+          className={cn(
+            "flex flex-col items-center justify-center space-y-1 text-xs transition-colors min-w-0 flex-1",
+            isActive('/') ? "text-primary" : "text-muted-foreground"
+          )}
+        >
+          <Home className="h-5 w-5" />
+          <span>Home</span>
+        </Link>
+
+        <Link
+          href="/food"
+          className={cn(
+            "flex flex-col items-center justify-center space-y-1 text-xs transition-colors min-w-0 flex-1",
+            isActive('/food') ? "text-primary" : "text-muted-foreground"
+          )}
+        >
+          <UtensilsCrossed className="h-5 w-5" />
+          <span>Food</span>
+        </Link>
+
+        <Link
+          href="/events"
+          className={cn(
+            "flex flex-col items-center justify-center space-y-1 text-xs transition-colors min-w-0 flex-1",
+            isActive('/events') ? "text-primary" : "text-muted-foreground"
+          )}
+        >
+          <Calendar className="h-5 w-5" />
+          <span>Events</span>
+        </Link>
+
+        <Link
+          href="/dashboard"
+          className={cn(
+            "flex flex-col items-center justify-center space-y-1 text-xs transition-colors min-w-0 flex-1",
+            isActive('/dashboard') ? "text-primary" : "text-muted-foreground"
+          )}
+        >
+          <LayoutDashboard className="h-5 w-5" />
+          <span>Dashboard</span>
+        </Link>
+
+        <Link
+          href="/profile"
+          className={cn(
+            "flex flex-col items-center justify-center space-y-1 text-xs transition-colors min-w-0 flex-1",
+            isActive('/profile') ? "text-primary" : "text-muted-foreground"
+          )}
+        >
+          <User className="h-5 w-5" />
+          <span>Profile</span>
+        </Link>
       </div>
     </nav>
   );

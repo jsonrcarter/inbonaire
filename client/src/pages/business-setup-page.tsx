@@ -41,13 +41,13 @@ const businessSetupSchema = z.object({
   phone: z.string().min(1, "Phone number is required"),
   website: z.string().optional(),
   address: z.string().min(1, "Business address is required"),
-  
+
   // Business account settings
   acceptsOrders: z.boolean().default(false),
   deliveryAvailable: z.boolean().default(false),
   deliveryRadius: z.string().optional(),
   minOrderAmount: z.string().optional(),
-  
+
   // Payment information
   bankName: z.string().optional(),
   accountNumber: z.string().optional(),
@@ -61,7 +61,7 @@ export default function BusinessSetupPage() {
   const { user } = useAuth();
   const { toast } = useToast();
   const queryClient = useQueryClient();
-  
+
   // Redirect if user is not authenticated
   useEffect(() => {
     if (!user) {
@@ -70,7 +70,7 @@ export default function BusinessSetupPage() {
     // Allow both CUSTOMER and BUSINESS users to access business setup
     // CUSTOMER users will be elevated to BUSINESS role upon successful setup
   }, [user, navigate]);
-  
+
   const form = useForm<BusinessSetupValues>({
     resolver: zodResolver(businessSetupSchema),
     defaultValues: {
@@ -90,7 +90,7 @@ export default function BusinessSetupPage() {
       routingNumber: "",
     },
   });
-  
+
   const setupMutation = useMutation({
     mutationFn: async (data: BusinessSetupValues) => {
       // First, update/create the business
@@ -114,11 +114,11 @@ export default function BusinessSetupPage() {
           routingNumber: data.routingNumber,
         }
       });
-      
+
       if (!businessRes.ok) {
         throw new Error("Failed to set up business");
       }
-      
+
       return businessRes.json();
     },
     onSuccess: (data) => {
@@ -126,11 +126,11 @@ export default function BusinessSetupPage() {
         title: "Business setup complete",
         description: "Your business profile has been created successfully.",
       });
-      
+
       // Invalidate queries to refresh data, especially user auth data if role was updated
       queryClient.invalidateQueries({ queryKey: ["/api/user/business"] });
       queryClient.invalidateQueries({ queryKey: ["/api/user"] });
-      
+
       // If role was updated, wait a moment for cache to clear before navigation
       if (data.userRoleUpdated) {
         setTimeout(() => {
@@ -148,15 +148,15 @@ export default function BusinessSetupPage() {
       });
     },
   });
-  
+
   const onSubmit = (values: BusinessSetupValues) => {
     setupMutation.mutate(values);
   };
-  
+
   return (
     <div className="min-h-screen bg-gray-50 pb-20">
       <AppHeader title="Business Setup" showBackButton showSearch={false} />
-      
+
       <div className="container max-w-md mx-auto p-4">
         <div className="mb-6">
           <h1 className="text-2xl font-bold text-center mb-2">Complete Your Business Profile</h1>
@@ -164,12 +164,12 @@ export default function BusinessSetupPage() {
             Set up your business information to start accepting orders and managing your presence on inBonaire.
           </p>
         </div>
-        
+
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
             <div className="space-y-4">
               <h2 className="text-lg font-semibold">Business Information</h2>
-              
+
               <FormField
                 control={form.control}
                 name="name"
@@ -183,7 +183,7 @@ export default function BusinessSetupPage() {
                   </FormItem>
                 )}
               />
-              
+
               <FormField
                 control={form.control}
                 name="description"
@@ -201,7 +201,7 @@ export default function BusinessSetupPage() {
                   </FormItem>
                 )}
               />
-              
+
               <FormField
                 control={form.control}
                 name="businessType"
@@ -227,7 +227,7 @@ export default function BusinessSetupPage() {
                   </FormItem>
                 )}
               />
-              
+
               <div className="grid grid-cols-2 gap-4">
                 <FormField
                   control={form.control}
@@ -242,7 +242,7 @@ export default function BusinessSetupPage() {
                     </FormItem>
                   )}
                 />
-                
+
                 <FormField
                   control={form.control}
                   name="phone"
@@ -257,7 +257,7 @@ export default function BusinessSetupPage() {
                   )}
                 />
               </div>
-              
+
               <FormField
                 control={form.control}
                 name="website"
@@ -271,7 +271,7 @@ export default function BusinessSetupPage() {
                   </FormItem>
                 )}
               />
-              
+
               <FormField
                 control={form.control}
                 name="address"
@@ -289,12 +289,12 @@ export default function BusinessSetupPage() {
                 )}
               />
             </div>
-            
+
             <Separator />
-            
+
             <div className="space-y-4">
               <h2 className="text-lg font-semibold">Order Settings</h2>
-              
+
               <FormField
                 control={form.control}
                 name="acceptsOrders"
@@ -315,7 +315,7 @@ export default function BusinessSetupPage() {
                   </FormItem>
                 )}
               />
-              
+
               {form.watch("acceptsOrders") && (
                 <>
                   <FormField
@@ -338,7 +338,7 @@ export default function BusinessSetupPage() {
                       </FormItem>
                     )}
                   />
-                  
+
                   {form.watch("deliveryAvailable") && (
                     <FormField
                       control={form.control}
@@ -357,7 +357,7 @@ export default function BusinessSetupPage() {
                       )}
                     />
                   )}
-                  
+
                   <FormField
                     control={form.control}
                     name="minOrderAmount"
@@ -377,15 +377,15 @@ export default function BusinessSetupPage() {
                 </>
               )}
             </div>
-            
+
             <Separator />
-            
+
             <div className="space-y-4">
               <h2 className="text-lg font-semibold">Payment Information (Optional)</h2>
               <p className="text-sm text-muted-foreground">
                 Add your payment details to receive payouts for customer orders. You can also add this information later.
               </p>
-              
+
               <FormField
                 control={form.control}
                 name="bankName"
@@ -399,7 +399,7 @@ export default function BusinessSetupPage() {
                   </FormItem>
                 )}
               />
-              
+
               <div className="grid grid-cols-2 gap-4">
                 <FormField
                   control={form.control}
@@ -414,7 +414,7 @@ export default function BusinessSetupPage() {
                     </FormItem>
                   )}
                 />
-                
+
                 <FormField
                   control={form.control}
                   name="routingNumber"
@@ -430,7 +430,7 @@ export default function BusinessSetupPage() {
                 />
               </div>
             </div>
-            
+
             <Button 
               type="submit" 
               className="w-full"
