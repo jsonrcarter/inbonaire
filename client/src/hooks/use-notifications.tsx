@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, createContext, useContext, ReactNode } from 'react';
 import { useAuth } from './use-auth';
 import { 
   requestNotificationPermission,
@@ -208,4 +208,27 @@ export function useNotifications() {
     updatePreferences,
     error: preferencesError
   };
+}
+
+// Create notification context
+const NotificationContext = createContext<ReturnType<typeof useNotifications> | null>(null);
+
+// NotificationProvider component
+export function NotificationProvider({ children }: { children: ReactNode }) {
+  const notificationValue = useNotifications();
+  
+  return (
+    <NotificationContext.Provider value={notificationValue}>
+      {children}
+    </NotificationContext.Provider>
+  );
+}
+
+// Hook to use notification context
+export function useNotificationContext() {
+  const context = useContext(NotificationContext);
+  if (!context) {
+    throw new Error('useNotificationContext must be used within a NotificationProvider');
+  }
+  return context;
 }
