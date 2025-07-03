@@ -34,6 +34,7 @@ import { Badge } from "@/components/ui/badge";
 import { AppHeader } from "@/components/app-header";
 import { CRPTabContent } from "@/components/business/crp-tab-content";
 import { InventorySimple } from "@/components/business/inventory-simple";
+import { ServiceDashboard } from "@/components/business/service-dashboard";
 import { 
   Dialog,
   DialogContent,
@@ -125,32 +126,38 @@ export default function BusinessDashboardPage() {
     );
   }
 
+  // Check if this is a service business to render the appropriate dashboard
+  const isServiceBusiness = business?.businessType === 'SERVICE';
+
   return (
     <div className="min-h-screen bg-background">
       <AppHeader />
 
-      <div className="container mx-auto py-6 space-y-6">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="flex items-center gap-4">
-            <div className="w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center text-primary">
-              <Store className="h-8 w-8" />
+      {isServiceBusiness ? (
+        <ServiceDashboard businessAccount={businessAccount} business={business} />
+      ) : (
+        <div className="container mx-auto py-6 space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex items-center gap-4">
+              <div className="w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center text-primary">
+                <Store className="h-8 w-8" />
+              </div>
+              <div>
+                <h1 className="text-2xl font-bold">{business?.name || "Business Dashboard"}</h1>
+                <p className="text-muted-foreground">Manage your business</p>
+              </div>
             </div>
-            <div>
-              <h1 className="text-2xl font-bold">{business?.name || "Business Dashboard"}</h1>
-              <p className="text-muted-foreground">Manage your business</p>
-            </div>
-          </div>
 
-          <div className="flex items-center gap-2">
-            <Badge variant="outline" className="text-xs">
-              {businessAccount?.subscriptionTier || "Basic Plan"}
-            </Badge>
-            <Button size="sm" onClick={() => navigate("/business-settings")}>
-              <Settings className="h-4 w-4 mr-2" />
-              Settings
-            </Button>
+            <div className="flex items-center gap-2">
+              <Badge variant="outline" className="text-xs">
+                {businessAccount?.subscriptionTier || "Basic Plan"}
+              </Badge>
+              <Button size="sm" onClick={() => navigate("/business-settings")}>
+                <Settings className="h-4 w-4 mr-2" />
+                Settings
+              </Button>
+            </div>
           </div>
-        </div>
 
         <Tabs defaultValue="overview" value={activeTab} onValueChange={setActiveTab}>
           <TabsList className="grid w-full grid-cols-5">
@@ -250,7 +257,8 @@ export default function BusinessDashboardPage() {
             <CRPTabContent businessAccount={businessAccount || {}} />
           </TabsContent>
         </Tabs>
-      </div>
+        </div>
+      )}
     </div>
   );
 }

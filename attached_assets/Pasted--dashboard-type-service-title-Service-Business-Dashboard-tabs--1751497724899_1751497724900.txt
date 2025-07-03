@@ -1,0 +1,151 @@
+{
+  "dashboard": {
+    "type": "service",
+    "title": "Service Business Dashboard",
+    "tabs": [
+      {
+        "id": "overview",
+        "title": "Overview",
+        "icon": "Home",
+        "components": [
+          "StatsCard",
+          "RecentBookings",
+          "QuickActions"
+        ]
+      },
+      {
+        "id": "services",
+        "title": "Services Offered",
+        "icon": "Package",
+        "subTabs": [
+          {
+            "id": "list",
+            "title": "All Services",
+            "component": "ServicesList"
+          },
+          {
+            "id": "categories",
+            "title": "Categories",
+            "component": "ServiceCategories"
+          },
+          {
+            "id": "pricing",
+            "title": "Pricing",
+            "component": "ServicePricing"
+          }
+        ]
+      },
+      {
+        "id": "availability",
+        "title": "Availability",
+        "icon": "Calendar",
+        "subTabs": [
+          {
+            "id": "calendar",
+            "title": "Booking Calendar",
+            "component": "BookingCalendar"
+          },
+          {
+            "id": "schedules",
+            "title": "Working Hours",
+            "component": "BusinessHours"
+          },
+          {
+            "id": "exceptions",
+            "title": "Holiday/Closed Dates",
+            "component": "ScheduleExceptions"
+          }
+        ]
+      },
+      {
+        "id": "appointments",
+        "title": "Appointments",
+        "icon": "Clock",
+        "subTabs": [
+          {
+            "id": "upcoming",
+            "title": "Upcoming",
+            "component": "UpcomingAppointments"
+          },
+          {
+            "id": "past",
+            "title": "Past",
+            "component": "PastAppointments"
+          },
+          {
+            "id": "requests",
+            "title": "Requests",
+            "component": "PendingRequests"
+          }
+        ]
+      },
+      {
+        "id": "staff",
+        "title": "Team & Staff",
+        "icon": "Users",
+        "subTabs": [
+          {
+            "id": "directory",
+            "title": "Staff Directory",
+            "component": "StaffList"
+          },
+          {
+            "id": "roles",
+            "title": "Roles & Permissions",
+            "component": "StaffRoles"
+          }
+        ]
+      },
+      {
+        "id": "media",
+        "title": "Gallery",
+        "icon": "Image",
+        "subTabs": [
+          {
+            "id": "photos",
+            "title": "Images",
+            "component": "PhotoGallery"
+          },
+          {
+            "id": "videos",
+            "title": "Videos",
+            "component": "VideoGallery"
+          }
+        ]
+      },
+      {
+        "id": "reviews",
+        "title": "Reviews",
+        "icon": "Star",
+        "component": "ReviewsList"
+      },
+      {
+        "id": "businessInfo",
+        "title": "Business Info",
+        "icon": "Settings",
+        "subTabs": [
+          {
+            "id": "profile",
+            "title": "Profile",
+            "component": "BusinessProfileForm"
+          },
+          {
+            "id": "contact",
+            "title": "Contact Details",
+            "component": "ContactForm"
+          },
+          {
+            "id": "location",
+            "title": "Location",
+            "component": "LocationMap"
+          },
+          {
+            "id": "payment",
+            "title": "Payment & Banking",
+            "component": "BankDetails"
+          }
+        ]
+      }
+    ]
+  }
+}
