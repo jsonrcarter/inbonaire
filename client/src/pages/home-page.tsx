@@ -5,13 +5,15 @@ import { CategoryFilters } from "@/components/category-filters";
 import { VeganFilter } from "@/components/vegan-filter";
 import { DealCard } from "@/components/deal-card";
 import { AdBanner } from "@/components/ad-banner";
+import { FeaturedBusinessesCarousel } from "@/components/featured-businesses-carousel";
+import { QuickFavorites } from "@/components/quick-favorites";
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useAuth } from '@/hooks/use-auth';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
-import { Sliders, Map, Navigation, Search } from "lucide-react";
+import { Sliders, Map, Navigation, Search, MapPin, Filter, ChefHat } from "lucide-react";
 import { RESTAURANT_CATEGORIES } from "@/lib/utils/constants";
 
 import { CustomBreadcrumbs } from "@/components/custom-breadcrumbs";
@@ -37,6 +39,35 @@ export default function HomePage() {
   const [isMapDrawerOpen, setIsMapDrawerOpen] = useState(false);
   const [isFullMapOpen, setIsFullMapOpen] = useState(false);
   const [selectedBusinessId, setSelectedBusinessId] = useState<number | null>(null);
+  const [userLocation, setUserLocation] = useState<{ lat: number; lng: number } | null>(null);
+
+  // Get user location for distance calculations
+  useEffect(() => {
+    if (navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(
+        (position) => {
+          setUserLocation({
+            lat: position.coords.latitude,
+            lng: position.coords.longitude
+          });
+        },
+        (error) => {
+          console.warn('Geolocation error:', error);
+          // Default to Bonaire center coordinates
+          setUserLocation({
+            lat: 12.1784,
+            lng: -68.2385
+          });
+        }
+      );
+    } else {
+      // Default to Bonaire center coordinates
+      setUserLocation({
+        lat: 12.1784,
+        lng: -68.2385
+      });
+    }
+  }, []);
 
   // Fetch restaurants
   const { data: restaurants = [], isLoading: restaurantsLoading } = useQuery({
@@ -141,25 +172,55 @@ export default function HomePage() {
         <AppHeader onSearch={setSearchQuery} />
 
         <main className="container mx-auto px-4 pb-20">
-          {/* Breadcrumbs */}
-          <div className="my-2">
-            <CustomBreadcrumbs 
-              items={[
-                { label: 'Food' }
-              ]}
-            />
-          </div>
+          {/* Enhanced Search Bar with Location */}
+          <section className="my-4">
+            <div className="relative">
+              <div className="flex items-center space-x-2 bg-card border border-border rounded-lg p-3">
+                <Search className="h-5 w-5 text-muted-foreground" />
+                <Input
+                  placeholder="Search restaurants, cuisines, or dishes..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="border-0 bg-transparent focus-visible:ring-0 text-base"
+                />
+                <div className="flex items-center space-x-2">
+                  {userLocation && (
+                    <Button variant="ghost" size="sm" className="text-muted-foreground">
+                      <MapPin className="h-4 w-4 mr-1" />
+                      Bonaire
+                    </Button>
+                  )}
+                  <Button variant="ghost" size="sm">
+                    <Filter className="h-4 w-4" />
+                  </Button>
+                </div>
+              </div>
+            </div>
+          </section>
 
           {/* Ad Banner */}
-          <section className="mt-2 mb-4">
+          <section className="mb-6">
             <AdBanner />
           </section>
 
-          {/* Deals Section */}
-          <section className="mb-4">
+          {/* Quick Favorites Section */}
+          <QuickFavorites className="mb-6" />
+
+          {/* Featured Businesses Carousel */}
+          <FeaturedBusinessesCarousel className="mb-6" />
+
+          {/* Deals of the Week Section */}
+          <section className="mb-6">
             <div className="flex justify-between items-center mb-3">
               <h2 className="text-lg font-bold">Deals of the Week</h2>
-              <a href="#" className="text-sm text-primary font-medium">View All</a>
+              <Button 
+                variant="ghost" 
+                size="sm"
+                onClick={() => navigate('/food')}
+                className="text-primary hover:text-primary/80"
+              >
+                View All
+              </Button>
             </div>
 
             <div className="overflow-x-auto pb-2 -mx-4 px-4">
@@ -173,9 +234,14 @@ export default function HomePage() {
                     <DealCard key={deal.id} deal={deal} />
                   ))
                 ) : (
-                  <div className="w-full py-8 text-center text-muted-foreground">
-                    No deals available at this time
-                  </div>
+                  <Card className="p-6 text-center min-w-[300px]">
+                    <div className="space-y-2">
+                      <h3 className="font-medium">No active deals</h3>
+                      <p className="text-sm text-muted-foreground">
+                        Check back soon for exciting offers from local businesses!
+                      </p>
+                    </div>
+                  </Card>
                 )}
               </div>
             </div>
@@ -212,29 +278,79 @@ export default function HomePage() {
             />
           </section>
 
-          {/* Restaurant Grid */}
+          {/* Local Restaurants Grid */}
           <section className="mb-6">
-            {restaurantsLoading ? (
-              <div className="py-8 text-center text-muted-foreground">
-                Loading restaurants...
+            <div className="flex justify-between items-center mb-4">
+              <h2 className="text-lg font-bold">Local Restaurants</h2>
+              <div className="flex items-center space-x-2">
+                <VeganFilter 
+                  isActive={veganFilterActive}
+                  onClick={toggleVeganFilter}
+                />
+                <Button 
+                  variant="outline" 
+                  size="sm" 
+                  className="flex items-center" 
+                  onClick={toggleMapDrawer}
+                >
+                  <Map className="h-4 w-4 mr-1" />
+                  {isMapDrawerOpen ? "Hide Map" : "View Map"}
+                </Button>
               </div>
-            ) : filteredRestaurants.length > 0 ? (
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-                {filteredRestaurants.map((restaurant: any) => (
-                  <BusinessCard 
-                    key={restaurant.id} 
-                    business={{
-                      ...restaurant,
-                      businessType: 'RESTAURANT'
-                    }}
-                  />
-                ))}
-              </div>
-            ) : (
-              <div className="py-8 text-center text-muted-foreground">
-                No restaurants found for your search
-              </div>
-            )}
+            </div>
+
+            <CategoryFilters 
+              categories={[
+                { id: "ALL", label: "All" },
+                ...RESTAURANT_CATEGORIES
+              ]}
+              selectedCategory={selectedCategory}
+              onSelectCategory={setSelectedCategory}
+            />
+
+            <div className="mt-4">
+              {restaurantsLoading ? (
+                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+                  {[1, 2, 3, 4].map((i) => (
+                    <div key={i} className="h-64 bg-muted animate-pulse rounded-lg" />
+                  ))}
+                </div>
+              ) : filteredRestaurants.length > 0 ? (
+                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+                  {filteredRestaurants.map((restaurant: any) => (
+                    <BusinessCard 
+                      key={restaurant.id} 
+                      business={{
+                        ...restaurant,
+                        businessType: 'RESTAURANT'
+                      }}
+                      userLocation={userLocation || undefined}
+                    />
+                  ))}
+                </div>
+              ) : (
+                <Card className="p-8 text-center">
+                  <div className="space-y-3">
+                    <ChefHat className="h-12 w-12 mx-auto text-muted-foreground" />
+                    <h3 className="font-medium">No restaurants found</h3>
+                    <p className="text-sm text-muted-foreground">
+                      {searchQuery ? `No results for "${searchQuery}"` : 'Try adjusting your filters or search for different cuisines'}
+                    </p>
+                    <Button 
+                      variant="outline" 
+                      size="sm"
+                      onClick={() => {
+                        setSearchQuery("");
+                        setSelectedCategory("ALL");
+                        setVeganFilterActive(false);
+                      }}
+                    >
+                      Clear Filters
+                    </Button>
+                  </div>
+                </Card>
+              )}
+            </div>
           </section>
 
           {/* Explore Bonaire Map Section */}
