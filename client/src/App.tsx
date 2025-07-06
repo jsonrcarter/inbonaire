@@ -2,7 +2,7 @@ import { Route, Switch, Redirect } from "wouter";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
 import { Toaster } from "@/components/ui/toaster";
-import { ThemeProvider } from "@/hooks/use-theme";
+
 import { LanguageProvider } from "@/hooks/use-language";
 import { TeamsIntegrationProvider } from "@/hooks/use-teams-integration";
 import { GoogleMapsProvider } from "@/components/google-maps-provider";
@@ -13,7 +13,7 @@ import { BottomNavigation } from "@/components/bottom-navigation";
 import { NotificationProvider } from "@/hooks/use-notifications";
 
 import { PerformanceMonitor } from "@/components/performance-monitor";
-import ThemeEnforcer from "@/components/theme-enforcer";
+
 
 // Pages
 import HomePage from "@/pages/home-page";
@@ -80,14 +80,12 @@ function DashboardRoute() {
 export default function App() {
   return (
     <QueryClientProvider client={queryClient}>
-      <ThemeProvider>
         <LanguageProvider>
           <AuthProvider>
             <NotificationProvider>
               <TeamsIntegrationProvider>
                 <GoogleMapsProvider>
                   <WebSocketProvider>
-                    <ThemeEnforcer>
                       <PerformanceMonitor />
                       <div className="min-h-screen bg-background">
                       <Switch>
@@ -135,14 +133,12 @@ export default function App() {
                       </div>
                       <Toaster />
                       <ReactQueryDevtools initialIsOpen={false} />
-                    </ThemeEnforcer>
                   </WebSocketProvider>
                 </GoogleMapsProvider>
               </TeamsIntegrationProvider>
             </NotificationProvider>
           </AuthProvider>
         </LanguageProvider>
-      </ThemeProvider>
     </QueryClientProvider>
   );
 }
