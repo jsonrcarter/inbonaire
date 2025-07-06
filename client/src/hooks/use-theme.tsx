@@ -1,4 +1,5 @@
-import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import * as React from 'react';
+const { createContext, useContext, useState, useEffect } = React;
 
 type Theme = 'light' | 'dark';
 
@@ -14,7 +15,7 @@ const ThemeContext = createContext<ThemeContextType>({
   setTheme: () => {}
 });
 
-export function ThemeProvider({ children }: { children: ReactNode }) {
+export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const [theme, setThemeState] = useState<Theme>('light');
 
   // Initialize theme from localStorage on mount
