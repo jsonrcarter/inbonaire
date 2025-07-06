@@ -157,7 +157,7 @@ const getCategoryIcon = (categories: string[]) => {
 
 export function RestaurantMap({ restaurants, userLocation, className }: RestaurantMapProps) {
   const [, navigate] = useLocation();
-  const { theme } = useTheme();
+  // Theme removed - light mode only
   const [selectedRestaurant, setSelectedRestaurant] = useState<Restaurant | null>(null);
   const [isFullScreen, setIsFullScreen] = useState(false);
   const [mapCenter, setMapCenter] = useState({ lat: 12.1500, lng: -68.2667 }); // Bonaire center
@@ -345,7 +345,7 @@ export function RestaurantMap({ restaurants, userLocation, className }: Restaura
         zoom={mapZoom}
         onLoad={onMapLoad}
         options={{
-          styles: theme === 'dark' ? darkMapStyle : lightMapStyle,
+          styles: lightMapStyle, // Always use light theme
           disableDefaultUI: false,
           mapTypeControl: false,
           streetViewControl: false,

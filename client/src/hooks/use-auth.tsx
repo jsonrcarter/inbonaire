@@ -63,10 +63,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const { setLanguage } = await import('./use-language');
         // Note: This will be properly implemented when the language hook is initialized
       }
-      if (user.themePreference) {
-        const { setTheme } = await import('./use-theme');
-        // Note: This will be properly implemented when the theme hook is initialized
-      }
+      // Theme functionality removed - app runs in light mode only
     },
     onError: (error: Error) => {
       toast({
@@ -94,10 +91,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const { setLanguage } = await import('./use-language');
         // Note: This will be properly implemented when the language hook is initialized
       }
-      if (user.themePreference) {
-        const { setTheme } = await import('./use-theme');
-        // Note: This will be properly implemented when the theme hook is initialized
-      }
+      // Theme functionality removed - app runs in light mode only
     },
     onError: (error: Error) => {
       toast({

@@ -1,7 +1,7 @@
 import { Home, UtensilsCrossed, Calendar, LayoutDashboard, User, Store, ShoppingCart, Package, BarChart3, ShoppingBag, Wrench } from "lucide-react";
 import { useLocation, Link } from "wouter";
 import { cn } from "@/lib/utils";
-import { useTheme } from "@/hooks/use-theme";
+// Theme removed - light mode only
 import { useAuth } from "@/hooks/use-auth";
 import { useState, useEffect } from "react";
 
