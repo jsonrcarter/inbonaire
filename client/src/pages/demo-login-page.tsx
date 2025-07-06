@@ -9,6 +9,7 @@ export default function DemoLoginPage() {
   const [, navigate] = useLocation();
   const { toast } = useToast();
   const [isCreatingDemoAccount, setIsCreatingDemoAccount] = React.useState(false);
+  const [isCreatingRestaurant, setIsCreatingRestaurant] = React.useState(false);
 
   React.useEffect(() => {
     // If already logged in, redirect to profile
@@ -62,6 +63,51 @@ export default function DemoLoginPage() {
     }
   };
 
+  // Create a demo restaurant business account
+  const createDemoRestaurant = async () => {
+    setIsCreatingRestaurant(true);
+    
+    try {
+      // Try to log in with demo restaurant account first
+      await loginMutation.mutateAsync({
+        username: 'demo_restaurant',
+        password: 'Demo123!'
+      });
+      
+      toast({
+        title: "Restaurant Demo Login Successful",
+        description: "You've been logged in as a demo restaurant owner."
+      });
+      
+      navigate('/business-dashboard');
+    } catch (error) {
+      // If login fails, try to create a new demo restaurant account
+      try {
+        await registerMutation.mutateAsync({
+          username: 'demo_restaurant',
+          email: 'restaurant@demo.com',
+          password: 'Demo123!',
+          fullName: 'Demo Restaurant Owner'
+        });
+        
+        toast({
+          title: "Demo Restaurant Created",
+          description: "A new demo restaurant account has been created."
+        });
+
+        navigate('/business-dashboard');
+      } catch (registerError) {
+        toast({
+          title: "Error",
+          description: "Could not create or log in to demo restaurant account.",
+          variant: "destructive"
+        });
+      }
+    } finally {
+      setIsCreatingRestaurant(false);
+    }
+  };
+
   return (
     <div className="min-h-screen flex flex-col items-center justify-center bg-background p-4">
       <div className="w-full max-w-md space-y-8 bg-card p-8 rounded-lg shadow-md">
@@ -77,9 +123,19 @@ export default function DemoLoginPage() {
             className="w-full"
             size="lg"
             onClick={createDemoAccount}
-            disabled={isCreatingDemoAccount}
+            disabled={isCreatingDemoAccount || isCreatingRestaurant}
           >
-            {isCreatingDemoAccount ? "Creating demo account..." : "Login as Demo User"}
+            {isCreatingDemoAccount ? "Creating demo account..." : "Login as Demo Customer"}
+          </Button>
+
+          <Button 
+            className="w-full"
+            size="lg"
+            variant="outline"
+            onClick={createDemoRestaurant}
+            disabled={isCreatingDemoAccount || isCreatingRestaurant}
+          >
+            {isCreatingRestaurant ? "Creating restaurant account..." : "Login as Demo Restaurant"}
           </Button>
           
           <div className="text-center">
