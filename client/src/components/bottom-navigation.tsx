@@ -17,11 +17,6 @@ export function BottomNavigation() {
   const [location] = useLocation();
   const { user } = useAuth();
 
-  // Don't show navigation if not authenticated
-  if (!user) {
-    return null;
-  }
-
   const isActive = (path: string) => {
     if (path === '/') {
       return location === path;
@@ -30,7 +25,7 @@ export function BottomNavigation() {
   };
 
   // Show business navigation for business users
-  if (user.role === "BUSINESS") {
+  if (user && user.role === "BUSINESS") {
     return (
       <nav className="fixed bottom-0 left-0 right-0 bg-card border-t border-border z-40">
         <div className="flex items-center justify-around h-16 max-w-md mx-auto px-4">
@@ -93,7 +88,7 @@ export function BottomNavigation() {
     );
   }
 
-  // Show consumer navigation for regular users
+  // Show consumer navigation for regular users or non-authenticated users
   return (
     <nav className="fixed bottom-0 left-0 right-0 bg-card border-t border-border z-40">
       <div className="flex items-center justify-around h-16 max-w-md mx-auto px-4">
@@ -102,17 +97,6 @@ export function BottomNavigation() {
           className={cn(
             "flex flex-col items-center justify-center space-y-1 text-xs transition-colors min-w-0 flex-1",
             isActive('/') ? "text-primary" : "text-muted-foreground"
-          )}
-        >
-          <Home className="h-5 w-5" />
-          <span>Home</span>
-        </Link>
-
-        <Link
-          href="/food"
-          className={cn(
-            "flex flex-col items-center justify-center space-y-1 text-xs transition-colors min-w-0 flex-1",
-            isActive('/food') ? "text-primary" : "text-muted-foreground"
           )}
         >
           <UtensilsCrossed className="h-5 w-5" />
@@ -131,26 +115,40 @@ export function BottomNavigation() {
         </Link>
 
         <Link
-          href="/dashboard"
+          href="/shopping"
           className={cn(
             "flex flex-col items-center justify-center space-y-1 text-xs transition-colors min-w-0 flex-1",
-            isActive('/dashboard') ? "text-primary" : "text-muted-foreground"
+            isActive('/shopping') ? "text-primary" : "text-muted-foreground"
           )}
         >
-          <LayoutDashboard className="h-5 w-5" />
-          <span>Dashboard</span>
+          <ShoppingBag className="h-5 w-5" />
+          <span>Shopping</span>
         </Link>
 
         <Link
-          href="/profile"
+          href="/services"
           className={cn(
             "flex flex-col items-center justify-center space-y-1 text-xs transition-colors min-w-0 flex-1",
-            isActive('/profile') ? "text-primary" : "text-muted-foreground"
+            isActive('/services') ? "text-primary" : "text-muted-foreground"
           )}
         >
-          <User className="h-5 w-5" />
-          <span>Profile</span>
+          <Wrench className="h-5 w-5" />
+          <span>Services</span>
         </Link>
+
+        {/* Only show dashboard tab when user is logged in */}
+        {user && (
+          <Link
+            href="/dashboard"
+            className={cn(
+              "flex flex-col items-center justify-center space-y-1 text-xs transition-colors min-w-0 flex-1",
+              isActive('/dashboard') ? "text-primary" : "text-muted-foreground"
+            )}
+          >
+            <LayoutDashboard className="h-5 w-5" />
+            <span>Dashboard</span>
+          </Link>
+        )}
       </div>
     </nav>
   );
