@@ -82,8 +82,8 @@ export default function App() {
     <QueryClientProvider client={queryClient}>
       <ThemeProvider>
         <LanguageProvider>
-          <NotificationProvider>
-            <AuthProvider>
+          <AuthProvider>
+            <NotificationProvider>
               <TeamsIntegrationProvider>
                 <GoogleMapsProvider>
                   <WebSocketProvider>
@@ -139,8 +139,8 @@ export default function App() {
                   </WebSocketProvider>
                 </GoogleMapsProvider>
               </TeamsIntegrationProvider>
-            </AuthProvider>
-          </NotificationProvider>
+            </NotificationProvider>
+          </AuthProvider>
         </LanguageProvider>
       </ThemeProvider>
     </QueryClientProvider>
