@@ -6,7 +6,7 @@ import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { MapPin, ExternalLink, Navigation, Maximize2, X } from 'lucide-react';
 import { useLocation } from 'wouter';
-// Theme removed - light mode only
+import { useTheme } from '@/hooks/use-theme';
 import { useGoogleMaps } from '@/components/google-maps-provider';
 
 interface Restaurant {
@@ -157,7 +157,7 @@ const getCategoryIcon = (categories: string[]) => {
 
 export function RestaurantMap({ restaurants, userLocation, className }: RestaurantMapProps) {
   const [, navigate] = useLocation();
-  // Theme removed - light mode only
+  const { theme } = useTheme();
   const [selectedRestaurant, setSelectedRestaurant] = useState<Restaurant | null>(null);
   const [isFullScreen, setIsFullScreen] = useState(false);
   const [mapCenter, setMapCenter] = useState({ lat: 12.1500, lng: -68.2667 }); // Bonaire center
@@ -345,7 +345,7 @@ export function RestaurantMap({ restaurants, userLocation, className }: Restaura
         zoom={mapZoom}
         onLoad={onMapLoad}
         options={{
-          styles: lightMapStyle, // Always use light theme
+          styles: theme === 'dark' ? darkMapStyle : lightMapStyle,
           disableDefaultUI: false,
           mapTypeControl: false,
           streetViewControl: false,

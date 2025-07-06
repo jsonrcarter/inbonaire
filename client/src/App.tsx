@@ -11,7 +11,6 @@ import { AuthProvider, useAuth } from "@/hooks/use-auth";
 import { ProtectedRoute } from "@/lib/protected-route";
 import { BottomNavigation } from "@/components/bottom-navigation";
 import { NotificationProvider } from "@/hooks/use-notifications";
-// Temporarily removed theme system to fix React hook crashes
 
 import { PerformanceMonitor } from "@/components/performance-monitor";
 
@@ -49,7 +48,7 @@ import SubscriptionSuccessPage from "@/pages/subscription-success-page";
 import LanguageSettingsPage from "@/pages/language-settings-page";
 import LocationSettingsPage from "@/pages/location-settings-page";
 import NotificationSettingsPage from "@/pages/notification-settings-page";
-// Theme settings page removed - light mode only
+import ThemeSettingsPage from "@/pages/theme-settings-page";
 
 // Business Auth
 import BusinessAuth from "@/pages/business/auth";
@@ -116,7 +115,7 @@ export default function App() {
                         <Route path="/settings/language" component={LanguageSettingsPage} />
                         <Route path="/settings/location" component={LocationSettingsPage} />
                         <Route path="/settings/notifications" component={NotificationSettingsPage} />
-                        {/* Theme settings removed - light mode only */}
+                        <Route path="/settings/theme" component={ThemeSettingsPage} />
 
                         {/* Business Routes */}
                         <Route path="/business-auth" component={BusinessAuth} />

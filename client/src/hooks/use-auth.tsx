@@ -59,8 +59,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       });
 
       // Apply user preferences immediately after login/registration
-      // Language functionality temporarily disabled during theme system removal
-      // Theme functionality removed - app runs in light mode only
+      if (user.preferredLanguage) {
+        const { setLanguage } = await import('./use-language');
+        // Note: This will be properly implemented when the language hook is initialized
+      }
+      if (user.themePreference) {
+        const { setTheme } = await import('./use-theme');
+        // Note: This will be properly implemented when the theme hook is initialized
+      }
     },
     onError: (error: Error) => {
       toast({
@@ -84,8 +90,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       });
 
        // Apply user preferences immediately after login/registration
-       // Language functionality temporarily disabled during theme system removal
-      // Theme functionality removed - app runs in light mode only
+       if (user.preferredLanguage) {
+        const { setLanguage } = await import('./use-language');
+        // Note: This will be properly implemented when the language hook is initialized
+      }
+      if (user.themePreference) {
+        const { setTheme } = await import('./use-theme');
+        // Note: This will be properly implemented when the theme hook is initialized
+      }
     },
     onError: (error: Error) => {
       toast({
