@@ -31,7 +31,7 @@ export function PerformanceMonitor() {
           const navEntry = entry as PerformanceNavigationTiming;
           setMetrics(prev => ({
             ...prev,
-            pageLoadTime: navEntry.loadEventEnd - navEntry.navigationStart
+            pageLoadTime: navEntry.loadEventEnd - navEntry.fetchStart
           }));
         }
         

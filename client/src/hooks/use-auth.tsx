@@ -59,10 +59,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       });
 
       // Apply user preferences immediately after login/registration
-      if (user.preferredLanguage) {
-        const { setLanguage } = await import('./use-language');
-        // Note: This will be properly implemented when the language hook is initialized
-      }
+      // Language functionality temporarily disabled during theme system removal
       // Theme functionality removed - app runs in light mode only
     },
     onError: (error: Error) => {
@@ -87,10 +84,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       });
 
        // Apply user preferences immediately after login/registration
-       if (user.preferredLanguage) {
-        const { setLanguage } = await import('./use-language');
-        // Note: This will be properly implemented when the language hook is initialized
-      }
+       // Language functionality temporarily disabled during theme system removal
       // Theme functionality removed - app runs in light mode only
     },
     onError: (error: Error) => {

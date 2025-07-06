@@ -231,9 +231,12 @@ export default function UserTour({
 
       return () => {
         clearTimeout(timer);
-        target.classList.remove('tour-spotlight');
-        target.style.position = '';
-        target.style.zIndex = '';
+        // Add null checks for cleanup
+        if (target && target.classList) {
+          target.classList.remove('tour-spotlight');
+          target.style.position = '';
+          target.style.zIndex = '';
+        }
       };
     }
   }, [currentStep, currentStepData, isActive]);
