@@ -11,6 +11,7 @@ import { AuthProvider, useAuth } from "@/hooks/use-auth";
 import { ProtectedRoute } from "@/lib/protected-route";
 import { BottomNavigation } from "@/components/bottom-navigation";
 import { NotificationProvider } from "@/hooks/use-notifications";
+import { SimpleThemeProvider } from "@/hooks/use-theme-simple";
 
 import { PerformanceMonitor } from "@/components/performance-monitor";
 
@@ -80,6 +81,7 @@ function DashboardRoute() {
 export default function App() {
   return (
     <QueryClientProvider client={queryClient}>
+      <SimpleThemeProvider>
         <LanguageProvider>
           <AuthProvider>
             <NotificationProvider>
@@ -139,6 +141,7 @@ export default function App() {
             </NotificationProvider>
           </AuthProvider>
         </LanguageProvider>
+      </SimpleThemeProvider>
     </QueryClientProvider>
   );
 }
