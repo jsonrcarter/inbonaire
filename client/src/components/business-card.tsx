@@ -6,7 +6,7 @@ import { PremiumTag } from "@/components/premium-tag";
 import { useLocation } from "wouter";
 import { formatCategory } from "@/lib/utils/constants";
 import { cn } from "@/lib/utils";
-import { useTheme } from "@/hooks/use-theme";
+// Theme removed - light mode only
 
 interface BusinessCardProps {
   business: {
@@ -34,7 +34,7 @@ interface BusinessCardProps {
 
 export function BusinessCard({ business, compact = false, onViewMenu, showOrderButton = false }: BusinessCardProps) {
   const [, navigate] = useLocation();
-  const { theme } = useTheme();
+  // Theme removed - light mode only
 
   const handleCardClick = () => {
     navigate(`/business/${business.id}`);

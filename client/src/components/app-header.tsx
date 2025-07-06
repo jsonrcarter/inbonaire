@@ -13,9 +13,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useLocation } from "wouter";
 import { useAuth } from "@/hooks/use-auth";
-import { ThemeToggle } from "@/components/theme-toggle";
 import { LanguageSelector } from "@/components/language-selector";
-import { useTheme } from "@/hooks/use-theme";
 import { cn } from "@/lib/utils";
 
 interface AppHeaderProps {
@@ -37,7 +35,7 @@ export function AppHeader({
   const [searchQuery, setSearchQuery] = useState("");
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const { user } = useAuth();
-  const { theme } = useTheme();
+  // Theme removed - app runs in light mode only
 
   const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const query = e.target.value;
@@ -174,7 +172,7 @@ export function AppHeader({
           </DropdownMenu>
 
 
-          <ThemeToggle />
+          {/* Theme toggle removed - light mode only */}
           {user ? (
             <Button
               variant="ghost"

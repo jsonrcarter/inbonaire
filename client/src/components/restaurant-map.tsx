@@ -6,7 +6,7 @@ import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { MapPin, ExternalLink, Navigation, Maximize2, X } from 'lucide-react';
 import { useLocation } from 'wouter';
-import { useTheme } from '@/hooks/use-theme';
+// Theme removed - light mode only
 import { useGoogleMaps } from '@/components/google-maps-provider';
 
 interface Restaurant {
