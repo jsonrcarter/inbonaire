@@ -63,46 +63,38 @@ export default function DemoLoginPage() {
     }
   };
 
-  // Create a demo restaurant business account
+  // Create a demo restaurant business account using the dedicated API
   const createDemoRestaurant = async () => {
     setIsCreatingRestaurant(true);
     
     try {
-      // Try to log in with demo restaurant account first
-      await loginMutation.mutateAsync({
-        username: 'demo_restaurant',
-        password: 'Demo123!'
+      const response = await fetch('/api/demo/business-login', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        }
       });
-      
-      toast({
-        title: "Restaurant Demo Login Successful",
-        description: "You've been logged in as a demo restaurant owner."
-      });
-      
-      navigate('/business-dashboard');
-    } catch (error) {
-      // If login fails, try to create a new demo restaurant account
-      try {
-        await registerMutation.mutateAsync({
-          username: 'demo_restaurant',
-          email: 'restaurant@demo.com',
-          password: 'Demo123!',
-          fullName: 'Demo Restaurant Owner'
-        });
+
+      if (response.ok) {
+        const data = await response.json();
         
         toast({
-          title: "Demo Restaurant Created",
-          description: "A new demo restaurant account has been created."
+          title: "Demo Restaurant Ready!",
+          description: "You've been logged in as a demo restaurant owner."
         });
-
+        
+        // Refresh auth state
+        window.location.reload();
         navigate('/business-dashboard');
-      } catch (registerError) {
-        toast({
-          title: "Error",
-          description: "Could not create or log in to demo restaurant account.",
-          variant: "destructive"
-        });
+      } else {
+        throw new Error('Failed to create demo restaurant account');
       }
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "Could not create demo restaurant account.",
+        variant: "destructive"
+      });
     } finally {
       setIsCreatingRestaurant(false);
     }

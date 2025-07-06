@@ -2967,6 +2967,73 @@ app.post("/api/user/profile-picture", async (req, res) => {
   const httpServer = createServer(app);
 
   // Add WebSocket server on a distinct path to avoid conflicting with Vite's HMR
+  // Demo business login route - creates a complete restaurant business account
+  app.post("/api/demo/business-login", async (req, res) => {
+    try {
+      // Check if demo business user already exists
+      let demoUser = await storage.getUserByUsername("demo_restaurant_owner");
+      
+      if (!demoUser) {
+        // Create demo business user
+        const hashedPassword = await hashPassword("Demo123!");
+        demoUser = await storage.createUser({
+          username: "demo_restaurant_owner",
+          email: "restaurant@demo.com",
+          password: hashedPassword,
+          fullName: "Demo Restaurant Owner",
+          role: "BUSINESS",
+          emailVerified: true
+        });
+      }
+
+      // Check if demo business already exists
+      let demoBusiness = await storage.getBusinessByOwnerId(demoUser.id);
+      
+      if (!demoBusiness) {
+        // Create demo restaurant business
+        demoBusiness = await storage.createBusiness({
+          name: "Demo Ocean Restaurant",
+          description: "A beautiful ocean-view restaurant serving fresh seafood and local cuisine. Perfect for romantic dinners and family gatherings.",
+          address: "Kaya Grandi 15, Kralendijk, Bonaire",
+          phone: "+599 717-5555",
+          website: "https://demo-ocean.com",
+          email: "info@demo-ocean.com",
+          imageUrl: "https://images.unsplash.com/photo-1555396273-367ea4eb4db5",
+          latitude: "12.1490",
+          longitude: "-68.2775",
+          priceRange: "MEDIUM",
+          businessType: "RESTAURANT",
+          isPremium: false,
+          ownerId: demoUser.id
+        });
+
+        // Add restaurant categories
+        await storage.createBusinessCategory({
+          businessId: demoBusiness.id,
+          category: "DINING"
+        });
+      }
+
+      // Log in the user
+      req.login(demoUser, (err) => {
+        if (err) {
+          return res.status(500).json({ message: "Login failed" });
+        }
+        
+        res.json({ 
+          success: true, 
+          user: demoUser,
+          business: demoBusiness,
+          message: "Demo restaurant account ready" 
+        });
+      });
+
+    } catch (error) {
+      console.error("Demo business login error:", error);
+      res.status(500).json({ message: "Failed to create demo business account" });
+    }
+  });
+
   const wss = new WebSocketServer({ server: httpServer, path: '/ws' });
 
   // Store connected clients for Teams sync
