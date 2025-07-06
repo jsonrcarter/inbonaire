@@ -1,0 +1,208 @@
+{
+  "issue_summary": {
+    "title": "React Hook Error: 'Cannot read properties of null (reading 'useState')'",
+    "severity": "Critical",
+    "impact": "Application completely fails to load, preventing all user functionality including business account creation",
+    "status": "Active",
+    "reported_date": "2025-07-06",
+    "affects_deployment": true
+  },
+  
+  "error_details": {
+    "primary_error": "TypeError: Cannot read properties of null (reading 'useState')",
+    "error_location": "ThemeProvider component in /src/hooks/use-theme.tsx:28:34",
+    "secondary_errors": [
+      "Warning: Invalid hook call. Hooks can only be called inside of the body of a function component",
+      "Uncaught SyntaxError: The requested module '/src/components/theme-enforcer.tsx' does not provide an export named 'ThemeEnforcer'"
+    ],
+    "error_chain": [
+      "ThemeProvider fails to initialize useState hook",
+      "QueryClientProvider fails to render due to ThemeProvider error", 
+      "Entire App component crashes",
+      "ErrorBoundary catches and displays fallback UI"
+    ]
+  },
+
+  "root_cause_analysis": {
+    "primary_cause": "React Hook Rules Violation",
+    "contributing_factors": [
+      {
+        "factor": "Import/Export Mismatch",
+        "description": "ThemeEnforcer component uses default export but App.tsx attempts named import",
+        "evidence": "Uncaught SyntaxError: The requested module does not provide an export named 'ThemeEnforcer'"
+      },
+      {
+        "factor": "React Context Dependency Issue", 
+        "description": "useState hook returning null instead of proper hook function",
+        "evidence": "Cannot read properties of null (reading 'useState') at line 28 in ThemeProvider"
+      },
+      {
+        "factor": "Potential Circular Dependencies",
+        "description": "Multiple theme-related files importing from each other",
+        "evidence": "use-theme.tsx, use-theme-fixed.tsx, theme-enforcer.tsx all cross-referencing"
+      },
+      {
+        "factor": "React Version Consistency",
+        "description": "While package.json shows react@18.3.1 and react-dom@18.3.1, runtime behavior suggests version mismatch",
+        "evidence": "Hook calls failing in production environment despite working versions"
+      }
+    ]
+  },
+
+  "affected_components": {
+    "directly_affected": [
+      "ThemeProvider (/src/hooks/use-theme.tsx)",
+      "ThemeEnforcer (/src/components/theme-enforcer.tsx)", 
+      "App (/src/App.tsx)",
+      "ErrorBoundary (/src/main.tsx)"
+    ],
+    "indirectly_affected": [
+      "All page components that depend on theme context",
+      "Business setup functionality (appears broken due to app crashes)",
+      "Authentication flows",
+      "Navigation components"
+    ],
+    "components_using_theme": [
+      "app-header.tsx",
+      "business-card.tsx", 
+      "restaurant-map.tsx",
+      "theme-toggle.tsx",
+      "bottom-navigation.tsx",
+      "theme-settings-page.tsx"
+    ]
+  },
+
+  "business_impact": {
+    "user_experience": "Users cannot access the application at all - complete application failure",
+    "business_functionality": {
+      "business_account_creation": "Blocked - backend works perfectly but frontend crashes prevent UI access",
+      "user_registration": "Blocked - API functional but UI inaccessible", 
+      "general_browsing": "Blocked - application does not load",
+      "authentication": "Blocked - login/signup forms not accessible"
+    },
+    "revenue_impact": "High - no users can use the platform for any business transactions"
+  },
+
+  "technical_investigation": {
+    "backend_status": "Fully functional - all API endpoints tested and working correctly",
+    "api_test_results": {
+      "user_registration": "✅ Working - POST /api/register returns 201 with user data",
+      "business_setup": "✅ Working - POST /api/business/setup successfully creates business accounts",
+      "session_management": "✅ Working - cookies maintained, role updates successful",
+      "user_role_elevation": "✅ Working - CUSTOMER -> BUSINESS role transition seamless"
+    },
+    "frontend_status": "Critical failure - React application cannot initialize",
+    "browser_console_errors": [
+      "React hook rules violation in ThemeProvider",
+      "useState hook returning null instead of function",
+      "Import/export syntax errors for ThemeEnforcer",
+      "Component tree unable to mount due to hook failures"
+    ]
+  },
+
+  "attempted_solutions": {
+    "provider_reordering": {
+      "action": "Moved AuthProvider before NotificationProvider to fix dependency order",
+      "result": "Partial success - fixed NotificationProvider error but ThemeProvider still failing"
+    },
+    "import_standardization": {
+      "action": "Changed React imports from destructured to namespace imports",
+      "result": "No improvement - hook errors persist"
+    },
+    "component_removal": {
+      "action": "Temporarily removed ThemeProvider and ThemeEnforcer from App.tsx",
+      "result": "Errors persist - cached versions or other dependencies still causing issues"
+    },
+    "development_server_restart": {
+      "action": "Restarted workflow multiple times to clear caches",
+      "result": "No improvement - suggests deeper structural issue"
+    }
+  },
+
+  "recommended_solutions": {
+    "immediate_fixes": [
+      {
+        "priority": 1,
+        "action": "Replace ThemeProvider with minimal working implementation",
+        "rationale": "Isolate and fix the useState hook error by creating fresh component without dependencies"
+      },
+      {
+        "priority": 2, 
+        "action": "Fix ThemeEnforcer export/import mismatch",
+        "rationale": "Change to consistent default export/import pattern"
+      },
+      {
+        "priority": 3,
+        "action": "Remove duplicate theme files (use-theme-fixed.tsx)",
+        "rationale": "Eliminate potential circular dependencies and confusion"
+      }
+    ],
+    "architectural_improvements": [
+      {
+        "action": "Consolidate theme management into single hook file",
+        "benefit": "Reduces complexity and potential for circular dependencies"
+      },
+      {
+        "action": "Implement proper error boundaries for provider components", 
+        "benefit": "Prevent cascade failures when individual providers fail"
+      },
+      {
+        "action": "Add comprehensive React hook testing",
+        "benefit": "Catch hook rule violations before deployment"
+      }
+    ]
+  },
+
+  "deployment_blockers": {
+    "critical_issues": [
+      "Application completely non-functional in production",
+      "Frontend build likely to fail due to React errors",
+      "No user access possible until React hooks are fixed"
+    ],
+    "deployment_readiness": false,
+    "estimated_fix_time": "2-4 hours for complete resolution"
+  },
+
+  "user_impact_analysis": {
+    "reported_symptoms": {
+      "business_account_creation": "User reports getting 'kicked out' or 'reset' when selecting business category",
+      "actual_cause": "Frontend React crash makes it appear like logout/reset, but backend session remains intact",
+      "misconception": "User believes backend API is broken, but testing shows APIs work perfectly"
+    },
+    "user_frustration_level": "High - unable to complete primary business registration flow",
+    "workaround_available": false
+  },
+
+  "monitoring_and_prevention": {
+    "detection_methods": [
+      "Browser console error monitoring",
+      "React error boundary reporting", 
+      "Frontend application health checks"
+    ],
+    "prevention_strategies": [
+      "Implement React hook linting rules",
+      "Add comprehensive component testing",
+      "Set up automated frontend error detection",
+      "Regular dependency version auditing"
+    ]
+  },
+
+  "next_steps": {
+    "immediate": [
+      "Create minimal working ThemeProvider replacement",
+      "Remove problematic theme-related components temporarily",
+      "Test application loads successfully",
+      "Verify business account creation works end-to-end"
+    ],
+    "short_term": [
+      "Rebuild theme system with proper hook patterns",
+      "Add comprehensive error handling",
+      "Implement automated testing for React components"
+    ],
+    "long_term": [
+      "Audit entire codebase for React hook rule violations",
+      "Implement continuous integration checks for React best practices",
+      "Add monitoring for frontend application stability"
+    ]
+  }
+}
