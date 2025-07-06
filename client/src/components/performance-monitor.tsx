@@ -12,7 +12,7 @@ interface PerformanceMetrics {
   memoryUsage: number;
 }
 
-export default function PerformanceMonitor() {
+export function PerformanceMonitor() {
   const [metrics, setMetrics] = useState<PerformanceMetrics>({
     pageLoadTime: 0,
     apiResponseTime: 0,

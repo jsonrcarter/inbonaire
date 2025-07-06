@@ -1,7 +1,10 @@
 
 import { useCallback } from 'react';
-import { useTeamsSync } from '@/components/teams-sync-provider';
+import { useTeamsSync, TeamsSyncProvider } from '@/components/teams-sync-provider';
 import { useAuth } from './use-auth';
+
+// Re-export the provider as TeamsIntegrationProvider for App.tsx
+export { TeamsSyncProvider as TeamsIntegrationProvider } from '@/components/teams-sync-provider';
 
 export function useTeamsIntegration() {
   const { sendToTeams, isTeamsConnected } = useTeamsSync();
