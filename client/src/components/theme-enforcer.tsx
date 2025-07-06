@@ -1,22 +1,24 @@
-import { useEffect } from 'react';
-import { useTheme } from '@/hooks/use-theme-minimal';
 
-export function ThemeEnforcer() {
-  const { theme } = useTheme();
+import * as React from 'react';
 
-  useEffect(() => {
-    const root = document.documentElement;
-
-    // Remove existing theme classes
-    root.classList.remove('light', 'dark');
-
-    // Add current theme class
-    if (theme === 'dark') {
-      root.classList.add('dark');
-    } else {
-      root.classList.add('light');
+export default function ThemeEnforcer() {
+  React.useEffect(() => {
+    try {
+      const root = document.documentElement;
+      if (!root.classList.contains('light') && !root.classList.contains('dark')) {
+        const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+        root.classList.add(prefersDark ? 'dark' : 'light');
+      }
+    } catch (error) {
+      console.warn('Theme enforcement failed:', error);
     }
-  }, [theme]);
+  }, []);
 
   return null;
+}
+
+// Named export for compatibility
+export { ThemeEnforcer };
+export function ThemeEnforcer() {
+  return React.createElement(ThemeEnforcer);
 }
