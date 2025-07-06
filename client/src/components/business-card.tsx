@@ -1,4 +1,4 @@
-import { Star, MapPin, Clock, Heart, ExternalLink, ChefHat, DollarSign } from "lucide-react";
+import { Star, MapPin, Clock, Heart, ExternalLink, ChefHat } from "lucide-react";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -8,54 +8,6 @@ import { formatCategory } from "@/lib/utils/constants";
 import { cn } from "@/lib/utils";
 import { useTheme } from "@/hooks/use-theme-minimal";
 
-// Category emoji utility function
-const getCategoryEmoji = (category: string) => {
-  const emojiMap: { [key: string]: string } = {
-    'LOCAL_CUISINE': '🏝️',
-    'DINING': '🍽️',
-    'SOUL_FOOD': '❤️',
-    'FAST_FOOD': '🍔',
-    'INTERNATIONAL': '🌍',
-    'SEAFOOD': '🦞',
-    'ITALIAN': '🍝',
-    'ASIAN': '🥢',
-    'MEXICAN': '🌮',
-    'AMERICAN': '🇺🇸',
-    'PIZZA': '🍕',
-    'DESSERTS': '🍰',
-    'COFFEE': '☕',
-    'BAR': '🍺',
-    'VEGAN': '🌱',
-    'HEALTHY': '🥗'
-  };
-  return emojiMap[category] || '🍴';
-};
-
-// Cost rating utility function
-const getCostRating = (averageCost?: number) => {
-  if (!averageCost) return { level: '$', range: '$0-30', icon: 1 };
-  if (averageCost <= 30) return { level: '$', range: '$0-30', icon: 1 };
-  if (averageCost <= 60) return { level: '$$', range: '$30-60', icon: 2 };
-  return { level: '$$$', range: '$60+', icon: 3 };
-};
-
-// Distance calculation utility
-const calculateDistance = (lat1?: number, lng1?: number, lat2?: number, lng2?: number) => {
-  if (!lat1 || !lng1 || !lat2 || !lng2) return null;
-  
-  const R = 6371; // Earth's radius in kilometers
-  const dLat = (lat2 - lat1) * Math.PI / 180;
-  const dLng = (lng2 - lng1) * Math.PI / 180;
-  const a = Math.sin(dLat/2) * Math.sin(dLat/2) +
-    Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
-    Math.sin(dLng/2) * Math.sin(dLng/2);
-  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
-  const distance = R * c;
-  
-  if (distance < 1) return `${Math.round(distance * 1000)}m`;
-  return `${distance.toFixed(1)}km`;
-};
-
 interface BusinessCardProps {
   business: {
     id: number;
@@ -64,10 +16,7 @@ interface BusinessCardProps {
     rating?: number;
     reviewCount?: number;
     priceRange?: string;
-    averageCost?: number;
     distance?: string;
-    latitude?: number;
-    longitude?: number;
     estimatedWait?: string;
     imageUrl?: string;
     categories?: string[];
@@ -81,20 +30,11 @@ interface BusinessCardProps {
   compact?: boolean;
   onViewMenu?: (business: any) => void;
   showOrderButton?: boolean;
-  userLocation?: { lat: number; lng: number };
 }
 
-export function BusinessCard({ business, compact = false, onViewMenu, showOrderButton = false, userLocation }: BusinessCardProps) {
+export function BusinessCard({ business, compact = false, onViewMenu, showOrderButton = false }: BusinessCardProps) {
   const [, navigate] = useLocation();
   const { theme } = useTheme();
-  
-  // Calculate dynamic distance if user location is available
-  const calculatedDistance = userLocation && business.latitude && business.longitude 
-    ? calculateDistance(userLocation.lat, userLocation.lng, business.latitude, business.longitude)
-    : business.distance;
-    
-  // Get cost rating
-  const costRating = getCostRating(business.averageCost);
 
   const handleCardClick = () => {
     navigate(`/business/${business.id}`);
@@ -147,35 +87,14 @@ export function BusinessCard({ business, compact = false, onViewMenu, showOrderB
                     )}
                   </div>
 
-                  <div className="flex items-center justify-between mt-1">
-                    {business.rating && (
-                      <div className="flex items-center space-x-1">
-                        <Star className="h-3 w-3 fill-yellow-400 text-yellow-400" />
-                        <span className="text-xs text-muted-foreground">
-                          {business.rating} ({business.reviewCount || 0})
-                        </span>
-                      </div>
-                    )}
-                    
-                    <div className="flex items-center space-x-2">
-                      {/* Cost Rating */}
-                      <div className="flex items-center">
-                        <span className="text-xs font-medium text-foreground" title={costRating.range}>
-                          {costRating.level}
-                        </span>
-                      </div>
-                      
-                      {/* Distance */}
-                      {calculatedDistance && (
-                        <div className="flex items-center space-x-1">
-                          <MapPin className="h-3 w-3 text-muted-foreground" />
-                          <span className="text-xs text-muted-foreground">
-                            {calculatedDistance}
-                          </span>
-                        </div>
-                      )}
+                  {business.rating && (
+                    <div className="flex items-center space-x-1 mt-1">
+                      <Star className="h-3 w-3 fill-yellow-400 text-yellow-400" />
+                      <span className="text-xs text-muted-foreground">
+                        {business.rating} ({business.reviewCount || 0})
+                      </span>
                     </div>
-                  </div>
+                  )}
                 </div>
 
                 <Button 
@@ -193,10 +112,10 @@ export function BusinessCard({ business, compact = false, onViewMenu, showOrderB
                   {business.categories.slice(0, 2).map((category) => (
                     <Badge 
                       key={category} 
-                      variant="outline" 
-                      className="text-xs px-2 py-1 bg-orange-50 text-orange-700 border-orange-200 hover:bg-orange-100"
+                      variant="secondary" 
+                      className="text-xs px-2 py-0 bg-muted text-muted-foreground"
                     >
-                      {getCategoryEmoji(category)} {formatCategory(category)}
+                      {formatCategory(category)}
                     </Badge>
                   ))}
                 </div>
