@@ -13,7 +13,7 @@ import { BottomNavigation } from "@/components/bottom-navigation";
 import { NotificationProvider } from "@/hooks/use-notifications";
 import { ThemeProvider } from "@/hooks/use-theme-minimal";
 
-import { PerformanceMonitor } from "@/components/performance-monitor";
+// import { PerformanceMonitor } from "@/components/performance-monitor";
 
 
 // Pages
@@ -82,13 +82,13 @@ export default function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <ThemeProvider>
-        <LanguageProvider>
-          <AuthProvider>
+        <AuthProvider>
+          <LanguageProvider>
             <NotificationProvider>
               <TeamsIntegrationProvider>
                 <GoogleMapsProvider>
                   <WebSocketProvider>
-                      <PerformanceMonitor />
+                      {/* <PerformanceMonitor /> */}
                       <div className="min-h-screen bg-background">
                       <Switch>
                         <Route path="/" component={HomePage} />
@@ -139,8 +139,8 @@ export default function App() {
                 </GoogleMapsProvider>
               </TeamsIntegrationProvider>
             </NotificationProvider>
-          </AuthProvider>
-        </LanguageProvider>
+          </LanguageProvider>
+        </AuthProvider>
       </ThemeProvider>
     </QueryClientProvider>
   );
