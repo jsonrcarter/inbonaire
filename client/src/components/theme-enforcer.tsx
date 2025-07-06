@@ -29,26 +29,43 @@ export default function ThemeEnforcer({ children, className }: ThemeEnforcerProp
     
     // Ensure proper contrast ratios (WCAG compliance)
     const updateContrastRatios = () => {
-      const elements = document.querySelectorAll('[data-theme-sensitive]');
-      elements.forEach(el => {
-        const element = el as HTMLElement;
-        if (theme === 'dark') {
-          element.style.setProperty('--text-contrast', '0.95');
-          element.style.setProperty('--bg-contrast', '0.05');
-        } else {
-          element.style.setProperty('--text-contrast', '0.05');
-          element.style.setProperty('--bg-contrast', '0.95');
-        }
-      });
+      try {
+        const elements = document.querySelectorAll('[data-theme-sensitive]');
+        elements.forEach(el => {
+          const element = el as HTMLElement;
+          if (element && element.style) {
+            if (theme === 'dark') {
+              element.style.setProperty('--text-contrast', '0.95');
+              element.style.setProperty('--bg-contrast', '0.05');
+            } else {
+              element.style.setProperty('--text-contrast', '0.05');
+              element.style.setProperty('--bg-contrast', '0.95');
+            }
+          }
+        });
+      } catch (error) {
+        console.warn('Theme contrast update error:', error);
+      }
     };
 
     updateContrastRatios();
     
     // Listen for dynamic content changes
-    const observer = new MutationObserver(updateContrastRatios);
-    observer.observe(document.body, { childList: true, subtree: true });
+    let observer: MutationObserver | null = null;
+    try {
+      if (document.body) {
+        observer = new MutationObserver(updateContrastRatios);
+        observer.observe(document.body, { childList: true, subtree: true });
+      }
+    } catch (error) {
+      console.warn('Theme observer setup error:', error);
+    }
 
-    return () => observer.disconnect();
+    return () => {
+      if (observer) {
+        observer.disconnect();
+      }
+    };
   }, [theme]);
 
   return (

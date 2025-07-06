@@ -64,7 +64,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // Note: This will be properly implemented when the language hook is initialized
       }
       if (user.themePreference) {
-        const { setTheme } = await import('./use-theme');
+        const { setTheme } = await import('./use-theme-minimal');
         // Note: This will be properly implemented when the theme hook is initialized
       }
     },
@@ -95,7 +95,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // Note: This will be properly implemented when the language hook is initialized
       }
       if (user.themePreference) {
-        const { setTheme } = await import('./use-theme');
+        const { setTheme } = await import('./use-theme-minimal');
         // Note: This will be properly implemented when the theme hook is initialized
       }
     },
