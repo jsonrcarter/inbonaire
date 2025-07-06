@@ -11,9 +11,9 @@ import { AuthProvider, useAuth } from "@/hooks/use-auth";
 import { ProtectedRoute } from "@/lib/protected-route";
 import { BottomNavigation } from "@/components/bottom-navigation";
 import { NotificationProvider } from "@/hooks/use-notifications";
-import { UserTour } from "@/components/user-tour";
+
 import { PerformanceMonitor } from "@/components/performance-monitor";
-import { ThemeEnforcer } from "@/components/theme-enforcer";
+import ThemeEnforcer from "@/components/theme-enforcer";
 
 // Pages
 import HomePage from "@/pages/home-page";
@@ -87,9 +87,9 @@ export default function App() {
               <TeamsIntegrationProvider>
                 <GoogleMapsProvider>
                   <WebSocketProvider>
-                    <ThemeEnforcer />
-                    <PerformanceMonitor />
-                    <div className="min-h-screen bg-background">
+                    <ThemeEnforcer>
+                      <PerformanceMonitor />
+                      <div className="min-h-screen bg-background">
                       <Switch>
                         <Route path="/" component={HomePage} />
                         <Route path="/food" component={FoodPage} />
@@ -132,10 +132,10 @@ export default function App() {
                         <Route component={NotFound} />
                       </Switch>
                       <BottomNavigation />
-                      <UserTour />
-                    </div>
-                    <Toaster />
-                    <ReactQueryDevtools initialIsOpen={false} />
+                      </div>
+                      <Toaster />
+                      <ReactQueryDevtools initialIsOpen={false} />
+                    </ThemeEnforcer>
                   </WebSocketProvider>
                 </GoogleMapsProvider>
               </TeamsIntegrationProvider>
