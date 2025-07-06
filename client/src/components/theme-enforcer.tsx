@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { useTheme } from "@/hooks/use-theme";
+import { useTheme } from "@/hooks/use-theme-minimal";
 import { cn } from "@/lib/utils";
 
 interface ThemeEnforcerProps {

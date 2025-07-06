@@ -6,7 +6,7 @@ import { PremiumTag } from "@/components/premium-tag";
 import { useLocation } from "wouter";
 import { formatCategory } from "@/lib/utils/constants";
 import { cn } from "@/lib/utils";
-import { useTheme } from "@/hooks/use-theme";
+import { useTheme } from "@/hooks/use-theme-minimal";
 
 interface BusinessCardProps {
   business: {

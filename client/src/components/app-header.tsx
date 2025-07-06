@@ -15,7 +15,7 @@ import { useLocation } from "wouter";
 import { useAuth } from "@/hooks/use-auth";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { LanguageSelector } from "@/components/language-selector";
-import { useTheme } from "@/hooks/use-theme";
+import { useTheme } from "@/hooks/use-theme-minimal";
 import { cn } from "@/lib/utils";
 
 interface AppHeaderProps {

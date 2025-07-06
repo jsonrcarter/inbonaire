@@ -1,6 +1,6 @@
 import * as React from "react";
 import { Moon, Sun } from "lucide-react";
-import { useTheme } from "@/hooks/use-theme";
+import { useTheme } from "@/hooks/use-theme-minimal";
 import { Button } from "@/components/ui/button";
 
 export function ThemeToggle() {

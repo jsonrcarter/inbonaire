@@ -169,6 +169,15 @@ inBonaire is a comprehensive local marketplace platform built for Bonaire, focus
   - Added conditional rendering logic to detect SERVICE business type and display specialized dashboard
   - Resolved Firebase configuration syntax error blocking application startup
   - Service businesses now have dedicated dashboard while other business types use standard dashboard
+- July 6, 2025. Critical Business Account Creation React Hook Bug Fixed
+  - Resolved critical React hook rules violation causing "Cannot read properties of null (reading 'useState')" error
+  - Identified that missing ThemeProvider wrapper in App.tsx was causing useState to return null
+  - Created minimal working ThemeProvider replacement (use-theme-minimal.tsx) using proper React namespace imports
+  - Added ThemeProvider to App.tsx component tree and updated all theme imports across components
+  - Fixed cascade failure where frontend crashes made business account creation appear broken
+  - Confirmed backend APIs work perfectly - issue was purely frontend React component mounting failure
+  - Business account creation "Select Specific Category" step no longer causes app crashes/resets
+  - App now loads successfully without React hook violations blocking user functionality
 
 ## User Preferences
 
