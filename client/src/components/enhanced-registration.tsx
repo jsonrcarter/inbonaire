@@ -1204,9 +1204,9 @@ export default function EnhancedRegistration({
                     <span>{allData.fullName}</span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-muted-foreground">Country:</span>
+                    <span className="text-muted-foreground">Location:</span>
                     <span>
-                      {countries.find(c => c.code === allData.country)?.flag} {countries.find(c => c.code === allData.country)?.name}
+                      🇧🇶 Bonaire, Caribbean Netherlands
                     </span>
                   </div>
                   <div className="flex justify-between">
