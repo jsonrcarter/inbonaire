@@ -69,7 +69,7 @@ const MemoryStore = createMemoryStore(expressSession);
 export interface IStorage {
   // Database reset method
   clearAllData(): Promise<void>;
-  
+
   // File Upload
   uploadFile(filePath: string, buffer: Buffer): Promise<string>;
 
@@ -237,10 +237,10 @@ export interface IStorage {
 
   // Business Analytics methods (inBonairePro)
   getBusinessAnalytics(businessId: number, startDate: Date, endDate: Date): Promise<BusinessAnalytic[]>;
-  getBusinessAnalyticsByCategory(businessId: number): Promise<any>;
   getBusinessAnalyticsSummary(businessId: number): Promise<BusinessAnalytic | undefined>;
   createBusinessAnalytics(analytics: InsertBusinessAnalytic): Promise<BusinessAnalytic>;
   updateBusinessAnalytics(id: number, data: Partial<InsertBusinessAnalytic>): Promise<BusinessAnalytic>;
+  getBusinessAnalyticsByCategory(businessId: number): Promise<any>;
 
   // RBAC Permission methods
   getPermission(id: number): Promise<Permission | undefined>;
@@ -333,15 +333,15 @@ export interface IStorage {
   deletePdfMenu(id: number): Promise<void>;
 
   // Media Analytics methods
-  getMediaAnalytics(mediaId: number): Promise<MediaAnalytic | undefined>;
-  getPdfAnalytics(pdfId: number): Promise<MediaAnalytic | undefined>;
+  getMediaAnalytics(mediaId: number): Promise<MediaAnalytic[]>;
+  getPdfAnalytics(pdfId: number): Promise<MediaAnalytic[]>;
   incrementMediaViews(mediaId: number): Promise<void>;
   incrementMediaDownloads(mediaId: number): Promise<void>;
   incrementMediaShares(mediaId: number): Promise<void>;
   incrementPdfViews(pdfId: number): Promise<void>;
   incrementPdfDownloads(pdfId: number): Promise<void>;
   getBusinessMediaAnalytics(businessId: number): Promise<any[]>;
-  
+
   // Inventory Management methods
   getInventoryItems(businessId: number): Promise<InventoryItem[]>;
   getInventoryItem(businessId: number, itemId: number): Promise<InventoryItem | undefined>;
@@ -429,14 +429,14 @@ export class MemStorage implements IStorage {
   private paymentAnalytics: Map<number, PaymentAnalytic>;
   private inventoryItems: Map<number, InventoryItem>;
   private inventoryTransactions: Map<number, InventoryTransaction>;
-  
+
   // Booking system maps
   private bookings: Map<number, Booking>;
   private businessServices: Map<number, BusinessService>;
-  
+
   // Order system maps
   private orderItems: Map<number, any>;
-  
+
   sessionStore: any; // MemoryStore instance
 
   private userCurrentId: number;
@@ -483,20 +483,17 @@ export class MemStorage implements IStorage {
   // Inventory management IDs
   private inventoryItemCurrentId: number;
   private inventoryTransactionCurrentId: number;
-  
+
   // Booking system IDs
   private bookingCurrentId: number;
   private businessServiceCurrentId: number;
-  
+
   // Order system IDs
   private orderItemCurrentId: number;
 
   constructor() {
-    this.sessionStore = new PostgresSessionStore({ 
-      pool, 
-      createTableIfMissing: true,
-      pruneSessionInterval: 60 * 60, // Clean up expired sessions every hour
-      ttl: 30 * 24 * 60 * 60 // 30 days TTL to support persistent sessions
+    this.sessionStore = new MemoryStore({
+      checkPeriod: 86400000 // prune expired sessions every 24 hours
     });
 
     this.users = new Map();
@@ -544,15 +541,15 @@ export class MemStorage implements IStorage {
     // Superadmin analytics and financial tracking maps
     this.platformAnalytics = new Map();
     this.paymentAnalytics = new Map();
-    
+
     // Inventory management maps
     this.inventoryItems = new Map();
     this.inventoryTransactions = new Map();
-    
+
     // Booking system maps
     this.bookings = new Map();
     this.businessServices = new Map();
-    
+
     // Order system maps
     this.orderItems = new Map();
 
@@ -601,15 +598,15 @@ export class MemStorage implements IStorage {
     // Superadmin analytics and financial tracking IDs
     this.platformAnalyticCurrentId = 1;
     this.paymentAnalyticCurrentId = 1;
-    
+
     // Inventory management IDs
     this.inventoryItemCurrentId = 1;
     this.inventoryTransactionCurrentId = 1;
-    
+
     // Booking system IDs
     this.bookingCurrentId = 1;
     this.businessServiceCurrentId = 1;
-    
+
     // Order system IDs
     this.orderItemCurrentId = 1;
 
@@ -619,7 +616,7 @@ export class MemStorage implements IStorage {
   async clearAllData(): Promise<void> {
     // Store the superadmin user, if it exists
     let superadmin: User | undefined = Array.from(this.users.values()).find(user => user.role === 'SUPERADMIN');
-  
+
     // Clear all maps
     this.users = new Map();
     this.businesses = new Map();
@@ -657,7 +654,7 @@ export class MemStorage implements IStorage {
     this.financialSummaries = new Map();
     this.platformAnalytics = new Map();
     this.paymentAnalytics = new Map();
-  
+
     // Reset all IDs
     this.userCurrentId = 1;
     this.businessCurrentId = 1;
@@ -695,7 +692,7 @@ export class MemStorage implements IStorage {
     this.financialSummaryCurrentId = 1;
     this.platformAnalyticCurrentId = 1;
     this.paymentAnalyticCurrentId = 1;
-  
+
     // Restore the superadmin user
     if (superadmin) {
       this.users.set(this.userCurrentId++, superadmin);
@@ -824,6 +821,13 @@ export class MemStorage implements IStorage {
     return this.businesses.get(id);
   }
 
+  // Added getBusinessByOwnerId based on the error
+  async getBusinessByOwnerId(ownerId: number): Promise<Business | undefined> {
+    return Array.from(this.businesses.values()).find(
+      (business) => business.ownerId === ownerId,
+    );
+  }
+
   async getBusinessesByType(type: string, limit: number = 100): Promise<Business[]> {
     return Array.from(this.businesses.values())
       .filter(business => business.businessType === type)
@@ -846,7 +850,8 @@ export class MemStorage implements IStorage {
     const newBusiness: Business = { 
       ...business, 
       id, 
-      createdAt: now 
+      createdAt: now,
+      updatedAt: now
     };
     this.businesses.set(id, newBusiness);
     return newBusiness;
@@ -858,7 +863,8 @@ export class MemStorage implements IStorage {
 
     const updatedBusiness: Business = {
       ...business,
-      ...data
+      ...data,
+      updatedAt: new Date()
     };
     this.businesses.set(id, updatedBusiness);
     return updatedBusiness;
@@ -3397,7 +3403,7 @@ export class MemStorage implements IStorage {
           methodCounts.debitCard++;
           methodAmounts.debitCard += amount;
           break;
-        case 'WALLET':
+        case 'Wallet':
           methodCounts.wallet++;
           methodAmounts.wallet += amount;
           break;
@@ -3657,7 +3663,7 @@ export class MemStorage implements IStorage {
       ...data,
       updatedAt: new Date()
     };
-    
+
     this.inventoryItems.set(itemId, updatedItem);
     return updatedItem;
   }
@@ -3691,15 +3697,15 @@ export class MemStorage implements IStorage {
       reference: transaction.reference || null,
       createdAt: now
     };
-    
+
     this.inventoryTransactions.set(id, newTransaction);
-    
+
     // Update the item's current stock based on the transaction type
     const item = this.inventoryItems.get(transaction.itemId);
     if (item) {
       const currentStock = item.currentStock || 0;
       let newStock = currentStock;
-      
+
       switch (transaction.transactionType) {
         case 'RESTOCK':
           newStock = currentStock + transaction.quantity;
@@ -3721,7 +3727,7 @@ export class MemStorage implements IStorage {
           break;
       }
     }
-    
+
     return newTransaction;
   }
 }
@@ -3911,7 +3917,7 @@ export class DatabaseStorage implements IStorage {
     const result = await db.select({
       avg: sql<number>`avg(${reviews.rating})`
     }).from(reviews).where(eq(reviews.businessId, businessId));
-    
+
     return result[0]?.avg || 0;
   }
 
@@ -3934,7 +3940,7 @@ export class DatabaseStorage implements IStorage {
       .from(favorites)
       .innerJoin(businesses, eq(favorites.businessId, businesses.id))
       .where(eq(favorites.userId, userId));
-    
+
     return favoriteBusinesses.map(fb => fb.business);
   }
 
@@ -4060,7 +4066,7 @@ export class DatabaseStorage implements IStorage {
   async createBooking(booking: InsertBooking): Promise<Booking> {
     const id = this.bookingCurrentId++;
     const now = new Date();
-    
+
     const newBooking: Booking = {
       id,
       businessId: booking.businessId,
@@ -4086,7 +4092,7 @@ export class DatabaseStorage implements IStorage {
       createdAt: now,
       updatedAt: now
     };
-    
+
     this.bookings.set(id, newBooking);
     return newBooking;
   }
@@ -4094,13 +4100,13 @@ export class DatabaseStorage implements IStorage {
   async updateBookingStatus(id: number, status: string): Promise<Booking> {
     const booking = this.bookings.get(id);
     if (!booking) throw new Error("Booking not found");
-    
+
     const updatedBooking = {
       ...booking,
       status: status as any,
       updatedAt: new Date()
     };
-    
+
     this.bookings.set(id, updatedBooking);
     return updatedBooking;
   }
@@ -4117,7 +4123,7 @@ export class DatabaseStorage implements IStorage {
   async createBusinessService(service: InsertBusinessService): Promise<BusinessService> {
     const id = this.businessServiceCurrentId++;
     const now = new Date();
-    
+
     const newService: BusinessService = {
       id,
       businessId: service.businessId,
@@ -4132,7 +4138,7 @@ export class DatabaseStorage implements IStorage {
       createdAt: now,
       updatedAt: now
     };
-    
+
     this.businessServices.set(id, newService);
     return newService;
   }
@@ -4141,7 +4147,7 @@ export class DatabaseStorage implements IStorage {
   async createBooking(booking: InsertBooking): Promise<Booking> {
     const id = this.bookingCurrentId++;
     const now = new Date();
-    
+
     const newBooking: Booking = {
       id,
       businessId: booking.businessId,
@@ -4158,7 +4164,7 @@ export class DatabaseStorage implements IStorage {
       createdAt: now,
       updatedAt: now
     };
-    
+
     this.bookings.set(id, newBooking);
     return newBooking;
   }
@@ -4178,7 +4184,7 @@ export class DatabaseStorage implements IStorage {
   async updateBookingStatus(id: number, status: string): Promise<Booking> {
     const booking = this.bookings.get(id);
     if (!booking) throw new Error("Booking not found");
-    
+
     const updatedBooking = { ...booking, status, updatedAt: new Date() };
     this.bookings.set(id, updatedBooking);
     return updatedBooking;
@@ -4188,14 +4194,14 @@ export class DatabaseStorage implements IStorage {
   async createOrder(orderData: any): Promise<any> {
     const id = this.orderCurrentId++;
     const now = new Date();
-    
+
     const newOrder = {
       id,
       ...orderData,
       createdAt: now,
       updatedAt: now
     };
-    
+
     this.orders.set(id, newOrder);
     return newOrder;
   }
@@ -4207,7 +4213,7 @@ export class DatabaseStorage implements IStorage {
   async updateOrder(id: number, data: any): Promise<any> {
     const order = this.orders.get(id);
     if (!order) throw new Error("Order not found");
-    
+
     const updatedOrder = { ...order, ...data, updatedAt: new Date() };
     this.orders.set(id, updatedOrder);
     return updatedOrder;
@@ -4224,7 +4230,7 @@ export class DatabaseStorage implements IStorage {
   async getGroupOrderMembers(mainOrderId: number): Promise<any[]> {
     const mainOrder = this.orders.get(mainOrderId);
     if (!mainOrder) return [];
-    
+
     return Array.from(this.orders.values()).filter(order => 
       order.groupOrderToken === mainOrder.groupOrderToken && order.id !== mainOrderId
     );
@@ -4233,14 +4239,14 @@ export class DatabaseStorage implements IStorage {
   async createOrderItem(orderItem: any): Promise<any> {
     const id = this.orderItemCurrentId++;
     const now = new Date();
-    
+
     const newOrderItem = {
       id,
       ...orderItem,
       createdAt: now,
       updatedAt: now
     };
-    
+
     this.orderItems.set(id, newOrderItem);
     return newOrderItem;
   }
@@ -4248,14 +4254,14 @@ export class DatabaseStorage implements IStorage {
   async createPayment(payment: any): Promise<any> {
     const id = this.paymentCurrentId++;
     const now = new Date();
-    
+
     const newPayment = {
       id,
       ...payment,
       createdAt: now,
       updatedAt: now
     };
-    
+
     this.payments.set(id, newPayment);
     return newPayment;
   }
