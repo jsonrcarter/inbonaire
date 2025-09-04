@@ -73,9 +73,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { cn } from "@/lib/utils";
 import { BusinessTypeSelector, SubCategorySelector } from "@/components/business-type-selector";
 
-// Countries list with flags
-// App is now focused only on Bonaire
-const BONAIRE_LOCATION = { code: "bq", name: "Bonaire", flag: "🇧🇶" };
+// App is now focused only on Bonaire - location is fixed
 
 // Languages with native names
 const languages = [
@@ -102,7 +100,6 @@ const step2Schema = z.object({
   phoneNumber: z.string().min(10, "Please enter a valid phone number"),
   dateOfBirth: z.string().min(1, "Date of birth is required"),
   gender: z.enum(["male", "female", "other", "prefer-not-to-say"]),
-  country: z.string().min(1, "Please select your country"),
   preferredLanguage: z.string().min(1, "Please select your preferred language"),
   themePreference: z.enum(["light", "dark", "system"]),
 });
@@ -160,8 +157,7 @@ export default function EnhancedRegistration({
 }: EnhancedRegistrationProps) {
   const [currentStep, setCurrentStep] = useState(1);
   const [formData, setFormData] = useState<any>({});
-  const [countryOpen, setCountryOpen] = useState(false);
-  const [selectedCountry, setSelectedCountry] = useState("");
+  
   const { registerMutation } = useAuth();
   const { toast } = useToast();
 
@@ -187,7 +183,6 @@ export default function EnhancedRegistration({
       phoneNumber: "",
       dateOfBirth: "",
       gender: "prefer-not-to-say",
-      country: "",
       preferredLanguage: "en",
       themePreference: "light",
     },
@@ -344,6 +339,7 @@ export default function EnhancedRegistration({
   const handleSubmit = async () => {
     const completeData = {
       ...formData,
+      country: "bq", // Fixed to Bonaire
       role: accountType === 'business' ? 'BUSINESS' : 'CUSTOMER',
     };
 
@@ -618,28 +614,19 @@ export default function EnhancedRegistration({
                 )}
               />
 
-              <FormField
-                control={step2Form.control}
-                name="country"
-                render={({ field }) => (
-                  <FormItem className="flex flex-col">
-                    <FormLabel className="flex items-center gap-2">
-                      <MapPin className="h-4 w-4" />
-                      Location
-                    </FormLabel>
-                    <FormControl>
-                      <div className="flex items-center gap-3 p-3 border rounded-lg bg-muted/30">
-                        <span className="text-2xl">{BONAIRE_LOCATION.flag}</span>
-                        <div>
-                          <p className="font-medium">{BONAIRE_LOCATION.name}</p>
-                          <p className="text-sm text-muted-foreground">Caribbean Netherlands</p>
-                        </div>
-                      </div>
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+              <div className="space-y-2">
+                <label className="flex items-center gap-2 text-sm font-medium">
+                  <MapPin className="h-4 w-4" />
+                  Location
+                </label>
+                <div className="flex items-center gap-3 p-3 border rounded-lg bg-muted/30">
+                  <span className="text-2xl">🇧🇶</span>
+                  <div>
+                    <p className="font-medium">Bonaire</p>
+                    <p className="text-sm text-muted-foreground">Caribbean Netherlands</p>
+                  </div>
+                </div>
+              </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <FormField
@@ -1205,9 +1192,7 @@ export default function EnhancedRegistration({
                   </div>
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">Location:</span>
-                    <span>
-                      🇧🇶 Bonaire, Caribbean Netherlands
-                    </span>
+                    <span>🇧🇶 Bonaire, Caribbean Netherlands</span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">Language:</span>
