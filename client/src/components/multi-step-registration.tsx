@@ -67,13 +67,12 @@ const step1Schema = z.object({
   path: ["confirmPassword"],
 });
 
-// Step 2 Schema - Personal Details
+// Step 2 Schema - Personal Details (Bonaire-only)
 const step2Schema = z.object({
   fullName: z.string().min(2, "Full name must be at least 2 characters"),
   phoneNumber: z.string().min(10, "Please enter a valid phone number"),
   dateOfBirth: z.string().min(1, "Date of birth is required"),
   gender: z.enum(["male", "female", "other", "prefer-not-to-say"]),
-  country: z.string().min(2, "Country is required"),
   preferredLanguage: z.enum(["en", "es", "nl", "pt"]).default("en"),
   themePreference: z.enum(["light", "dark", "system"]).default("light"),
 });
@@ -96,30 +95,20 @@ const step3BusinessSchema = z.object({
   }),
 });
 
-// Step 4 Schema - Payment & Banking Information
+// Step 4 Schema - Final Preferences & Agreements
 const step4Schema = z.object({
-  cardNumber: z.string().optional(),
-  expiryDate: z.string().optional(),
-  cvv: z.string().optional(),
-  cardholderName: z.string().optional(),
-  billingAddress: z.string().optional(),
-  bankAccount: z.string().optional(),
-  paymentMethod: z.enum(["card", "bank", "skip"]).default("skip"),
-});
-
-// Step 5 Schema - Final Preferences & Agreements
-const step5Schema = z.object({
   marketingEmails: z.boolean().default(false),
   smsNotifications: z.boolean().default(true),
   termsAccepted: z.boolean().refine(val => val === true, "You must accept the terms and conditions"),
   privacyAccepted: z.boolean().refine(val => val === true, "You must accept the privacy policy"),
 });
 
+// No step 5 needed anymore
+
 type Step1Data = z.infer<typeof step1Schema>;
 type Step2Data = z.infer<typeof step2Schema>;
 type Step3Data = z.infer<typeof step3BusinessSchema>;
 type Step4Data = z.infer<typeof step4Schema>;
-type Step5Data = z.infer<typeof step5Schema>;
 
 interface MultiStepRegistrationProps {
   isOpen: boolean;
@@ -137,7 +126,7 @@ export default function MultiStepRegistration({
   const { registerMutation } = useAuth();
   const { toast } = useToast();
 
-  const totalSteps = accountType === 'business' ? 6 : 5; // Enhanced steps with payment and overview
+  const totalSteps = accountType === 'business' ? 4 : 4; // Simplified steps for Bonaire-only
   const progress = (currentStep / totalSteps) * 100;
 
   // Form instances for each step
@@ -159,7 +148,8 @@ export default function MultiStepRegistration({
       phoneNumber: "",
       dateOfBirth: "",
       gender: "prefer-not-to-say",
-      location: "",
+      preferredLanguage: "en",
+      themePreference: "light",
     },
   });
 
@@ -186,7 +176,6 @@ export default function MultiStepRegistration({
   const step4Form = useForm<Step4Data>({
     resolver: zodResolver(step4Schema),
     defaultValues: {
-      preferredLanguage: "en",
       marketingEmails: false,
       smsNotifications: true,
       termsAccepted: false,
@@ -235,9 +224,7 @@ export default function MultiStepRegistration({
           isValid = await step3Form.trigger();
           if (isValid) stepData = step3Form.getValues();
         } else {
-          // Skip to step 4 for user accounts
-          setCurrentStep(4);
-          return;
+          isValid = true; // Skip to next step for user accounts
         }
         break;
     }
@@ -498,17 +485,89 @@ export default function MultiStepRegistration({
                 )}
               />
 
+              {/* Fixed Location - Bonaire Only */}
+              <div className="space-y-2">
+                <label className="text-sm font-medium flex items-center gap-2">
+                  <MapPin className="h-4 w-4" />
+                  Location
+                </label>
+                <div className="flex items-center gap-3 p-3 border rounded-lg bg-muted/30">
+                  <span className="text-2xl">🇧🇶</span>
+                  <div>
+                    <p className="font-semibold">Bonaire</p>
+                    <p className="text-sm text-muted-foreground">Caribbean Netherlands</p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Language Preference */}
               <FormField
                 control={step2Form.control}
-                name="location"
+                name="preferredLanguage"
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel className="flex items-center gap-2">
-                      <MapPin className="h-4 w-4" />
-                      Location
+                      <Globe className="h-4 w-4" />
+                      Preferred Language
                     </FormLabel>
                     <FormControl>
-                      <Input placeholder="Bonaire, Caribbean Netherlands" {...field} />
+                      <RadioGroup
+                        onValueChange={field.onChange}
+                        defaultValue={field.value}
+                        className="grid grid-cols-2 gap-4"
+                      >
+                        <div className="flex items-center space-x-2">
+                          <RadioGroupItem value="en" id="en" />
+                          <Label htmlFor="en">English</Label>
+                        </div>
+                        <div className="flex items-center space-x-2">
+                          <RadioGroupItem value="es" id="es" />
+                          <Label htmlFor="es">Español</Label>
+                        </div>
+                        <div className="flex items-center space-x-2">
+                          <RadioGroupItem value="nl" id="nl" />
+                          <Label htmlFor="nl">Nederlands</Label>
+                        </div>
+                        <div className="flex items-center space-x-2">
+                          <RadioGroupItem value="pt" id="pt" />
+                          <Label htmlFor="pt">Português</Label>
+                        </div>
+                      </RadioGroup>
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              {/* Theme Preference */}
+              <FormField
+                control={step2Form.control}
+                name="themePreference"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel className="flex items-center gap-2">
+                      <Palette className="h-4 w-4" />
+                      Theme Preference
+                    </FormLabel>
+                    <FormControl>
+                      <RadioGroup
+                        onValueChange={field.onChange}
+                        defaultValue={field.value}
+                        className="grid grid-cols-3 gap-4"
+                      >
+                        <div className="flex items-center space-x-2">
+                          <RadioGroupItem value="light" id="light" />
+                          <Label htmlFor="light">Light</Label>
+                        </div>
+                        <div className="flex items-center space-x-2">
+                          <RadioGroupItem value="dark" id="dark" />
+                          <Label htmlFor="dark">Dark</Label>
+                        </div>
+                        <div className="flex items-center space-x-2">
+                          <RadioGroupItem value="system" id="system" />
+                          <Label htmlFor="system">System</Label>
+                        </div>
+                      </RadioGroup>
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -690,41 +749,6 @@ export default function MultiStepRegistration({
         return (
           <Form {...step4Form}>
             <form onSubmit={step4Form.handleSubmit(handleSubmit)} className="space-y-6">
-              <FormField
-                control={step4Form.control}
-                name="preferredLanguage"
-                render={({ field }) => (
-                  <FormItem className="space-y-3">
-                    <FormLabel>Preferred Language</FormLabel>
-                    <FormControl>
-                      <RadioGroup
-                        onValueChange={field.onChange}
-                        defaultValue={field.value}
-                        className="grid grid-cols-2 gap-4"
-                      >
-                        <div className="flex items-center space-x-2">
-                          <RadioGroupItem value="en" id="en" />
-                          <Label htmlFor="en">English</Label>
-                        </div>
-                        <div className="flex items-center space-x-2">
-                          <RadioGroupItem value="es" id="es" />
-                          <Label htmlFor="es">Español</Label>
-                        </div>
-                        <div className="flex items-center space-x-2">
-                          <RadioGroupItem value="nl" id="nl" />
-                          <Label htmlFor="nl">Nederlands</Label>
-                        </div>
-                        <div className="flex items-center space-x-2">
-                          <RadioGroupItem value="pt" id="pt" />
-                          <Label htmlFor="pt">Português</Label>
-                        </div>
-                      </RadioGroup>
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
               <div className="space-y-4">
                 <h4 className="text-sm font-medium">Communication Preferences</h4>
 
@@ -825,6 +849,35 @@ export default function MultiStepRegistration({
                     </FormItem>
                   )}
                 />
+              </div>
+
+              <div className="flex gap-3 pt-6">
+                <Button 
+                  type="button" 
+                  variant="outline" 
+                  onClick={handlePrevious}
+                  className="flex-1"
+                >
+                  <ChevronLeft className="h-4 w-4 mr-2" />
+                  Previous
+                </Button>
+                <Button 
+                  type="submit" 
+                  className="flex-1"
+                  disabled={registerMutation.isPending}
+                >
+                  {registerMutation.isPending ? (
+                    <>
+                      <div className="h-4 w-4 mr-2 animate-spin rounded-full border-2 border-background border-t-transparent" />
+                      Creating...
+                    </>
+                  ) : (
+                    <>
+                      <Sparkles className="h-4 w-4 mr-2" />
+                      Create Account
+                    </>
+                  )}
+                </Button>
               </div>
             </form>
           </Form>

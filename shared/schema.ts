@@ -321,7 +321,7 @@ export const addresses = pgTable("addresses", {
   city: text("city").notNull(),
   postalCode: text("postal_code"),
   state: text("state"),
-  country: text("country").notNull(),
+  country: text("country").notNull().default('Caribbean Netherlands'), // Fixed to Bonaire - can be re-enabled for future expansion
   isDefault: boolean("is_default").default(false),
   latitude: text("latitude"),
   longitude: text("longitude"),
