@@ -131,19 +131,16 @@ export default function BusinessSetupPage() {
       queryClient.invalidateQueries({ queryKey: ["/api/user/business"] });
       queryClient.invalidateQueries({ queryKey: ["/api/user"] });
 
-      // If role was updated, wait a moment for cache to clear before navigation
-      if (data.userRoleUpdated) {
-        setTimeout(() => {
-          navigate("/business-dashboard");
-        }, 100);
-      } else {
+      // Small delay to allow queries to refresh, then navigate
+      setTimeout(() => {
         navigate("/business-dashboard");
-      }
+      }, 1000);
     },
-    onError: (error: Error) => {
+    onError: (error) => {
+      console.error("Business setup error:", error);
       toast({
         title: "Setup failed",
-        description: error.message,
+        description: error.message || "Failed to set up business profile. Please try again.",
         variant: "destructive",
       });
     },
@@ -191,10 +188,10 @@ export default function BusinessSetupPage() {
                   <FormItem>
                     <FormLabel>Business Description</FormLabel>
                     <FormControl>
-                      <Textarea 
-                        placeholder="Describe your business to potential customers" 
+                      <Textarea
+                        placeholder="Describe your business to potential customers"
                         className="min-h-24"
-                        {...field} 
+                        {...field}
                       />
                     </FormControl>
                     <FormMessage />
@@ -208,8 +205,8 @@ export default function BusinessSetupPage() {
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>Business Type</FormLabel>
-                    <Select 
-                      onValueChange={field.onChange} 
+                    <Select
+                      onValueChange={field.onChange}
                       defaultValue={field.value}
                     >
                       <FormControl>
@@ -279,9 +276,9 @@ export default function BusinessSetupPage() {
                   <FormItem>
                     <FormLabel>Business Address</FormLabel>
                     <FormControl>
-                      <Textarea 
-                        placeholder="Enter your full business address" 
-                        {...field} 
+                      <Textarea
+                        placeholder="Enter your full business address"
+                        {...field}
                       />
                     </FormControl>
                     <FormMessage />
@@ -431,8 +428,8 @@ export default function BusinessSetupPage() {
               </div>
             </div>
 
-            <Button 
-              type="submit" 
+            <Button
+              type="submit"
               className="w-full"
               disabled={setupMutation.isPending}
             >

@@ -704,6 +704,11 @@ app.post("/api/business/setup", async (req, res) => {
 
       const { business: businessData, businessAccount: businessAccountData } = req.body;
 
+      // Validate required business data
+      if (!businessData.name || !businessData.businessType || !businessData.email) {
+        return res.status(400).json({ message: "Business name, type, and email are required" });
+      }
+
       // Check if user already has a business account
       const existingBusinessAccount = await storage.getBusinessAccountByUserId(userId);
 
@@ -719,30 +724,48 @@ app.post("/api/business/setup", async (req, res) => {
         businessAccount = await storage.updateBusinessAccount(existingBusinessAccount.id, businessAccountData);
       } else {
         // Create new business
-        business = await storage.createBusiness(businessData);
+        business = await storage.createBusiness({
+          ...businessData,
+          ownerId: userId
+        });
 
         // Create new business account
         businessAccount = await storage.createBusinessAccount({
           userId,
           businessId: business.id,
-          ...businessAccountData
+          acceptsOrders: businessAccountData.acceptsOrders || false,
+          deliveryAvailable: businessAccountData.deliveryAvailable || false,
+          deliveryRadius: businessAccountData.deliveryRadius || null,
+          minOrderAmount: businessAccountData.minOrderAmount || null,
+          bankName: businessAccountData.bankName || null,
+          accountNumber: businessAccountData.accountNumber || null,
+          routingNumber: businessAccountData.routingNumber || null
         });
 
         // Upgrade user role to BUSINESS if they were a CUSTOMER
         if (req.user.role === 'CUSTOMER') {
           await storage.updateUser(userId, { role: 'BUSINESS' });
+          
+          // Update the user object in the session to reflect the new role
+          req.user.role = 'BUSINESS';
           userUpdated = true;
         }
       }
 
+      // Return success response with updated data
       res.status(200).json({
+        success: true,
         business,
         businessAccount,
-        userRoleUpdated: userUpdated
+        userRoleUpdated: userUpdated,
+        message: existingBusinessAccount ? "Business updated successfully" : "Business created successfully"
       });
     } catch (error) {
       console.error("Error setting up business:", error);
-      res.status(500).json({ message: "Error setting up business" });
+      res.status(500).json({ 
+        message: "Error setting up business",
+        error: process.env.NODE_ENV === 'development' ? error.message : undefined
+      });
     }
   });
 
