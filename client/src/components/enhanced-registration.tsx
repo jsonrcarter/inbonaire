@@ -635,37 +635,7 @@ export default function EnhancedRegistration({
                           <p className="text-sm text-muted-foreground">Caribbean Netherlands</p>
                         </div>
                       </div>
-                    </FormControl>erTrigger>
-                      <PopoverContent className="w-[min(400px,90vw)] p-0">
-                        <Command>
-                          <CommandInput placeholder="Search country..." />
-                          <CommandEmpty>No country found.</CommandEmpty>
-                          <CommandGroup className="max-h-64 overflow-auto">
-                            {countries.map((country) => (
-                              <CommandItem
-                                value={country.name}
-                                key={country.code}
-                                onSelect={() => {
-                                  field.onChange(country.code);
-                                  setCountryOpen(false);
-                                }}
-                              >
-                                <Check
-                                  className={cn(
-                                    "mr-2 h-4 w-4",
-                                    country.code === field.value
-                                      ? "opacity-100"
-                                      : "opacity-0"
-                                  )}
-                                />
-                                <span className="mr-2">{country.flag}</span>
-                                {country.name}
-                              </CommandItem>
-                            ))}
-                          </CommandGroup>
-                        </Command>
-                      </PopoverContent>
-                    </Popover>
+                    </FormControl>
                     <FormMessage />
                   </FormItem>
                 )}
