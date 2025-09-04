@@ -110,8 +110,7 @@ export default function FoodPage() {
     { id: "SEAFOOD", label: "Seafood" },
     { id: "ITALIAN", label: "Italian" },
     { id: "ASIAN", label: "Asian" },
-    { id: "MEXICAN", label: "Mexican" },
-    { id: "VEGETARIAN", label: "Vegetarian" }
+    { id: "MEXICAN", label: "Mexican" }
   ];
 
   // Sample menu items for popup
