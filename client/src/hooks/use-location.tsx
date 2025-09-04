@@ -1,20 +1,16 @@
 import * as React from 'react';
 import { useToast } from '@/hooks/use-toast';
 
-// Supported locations with flag emojis and details
-export const SUPPORTED_LOCATIONS = {
-  'aw': { name: 'Aruba', flag: '🇦🇼', country: 'Aruba', coordinates: { lat: 12.5211, lng: -70.0362 }, timezone: 'America/Aruba' },
-  'bq': { name: 'Bonaire', flag: '🇧🇶', country: 'Caribbean Netherlands', coordinates: { lat: 12.1696, lng: -68.2904 }, timezone: 'America/Kralendijk' },
-  'cw': { name: 'Curaçao', flag: '🇨🇼', country: 'Curaçao', coordinates: { lat: 12.1696, lng: -68.9900 }, timezone: 'America/Curacao' },
-  'sx': { name: 'Sint Maarten', flag: '🇸🇽', country: 'Sint Maarten', coordinates: { lat: 18.0425, lng: -63.0548 }, timezone: 'America/Lower_Princes' },
-  'nl': { name: 'Netherlands', flag: '🇳🇱', country: 'Netherlands', coordinates: { lat: 52.1326, lng: 5.2913 }, timezone: 'Europe/Amsterdam' },
-  'us': { name: 'United States', flag: '🇺🇸', country: 'United States', coordinates: { lat: 39.8283, lng: -98.5795 }, timezone: 'America/New_York' },
-} as const;
-
-export type LocationCode = keyof typeof SUPPORTED_LOCATIONS;
+// Single location for Bonaire only
+export const BONAIRE_LOCATION = {
+  name: 'Bonaire',
+  flag: '🇧🇶',
+  country: 'Caribbean Netherlands',
+  coordinates: { lat: 12.1696, lng: -68.2904 },
+  timezone: 'America/Kralendijk'
+};
 
 export interface UserLocation {
-  code: LocationCode;
   name: string;
   flag: string;
   coordinates: { lat: number; lng: number };
@@ -24,45 +20,38 @@ export interface UserLocation {
 
 export interface LocationContextType {
   currentLocation: UserLocation | null;
-  recentLocations: UserLocation[];
   isDetecting: boolean;
   isGPSEnabled: boolean;
-  setLocation: (locationCode: LocationCode, detectedViaGPS?: boolean) => void;
   detectLocation: () => Promise<void>;
   toggleGPS: () => void;
-  clearRecentLocations: () => void;
 }
 
 const LocationContext = React.createContext<LocationContextType | null>(null);
 
 const STORAGE_KEYS = {
   CURRENT_LOCATION: 'inbonaire_current_location',
-  RECENT_LOCATIONS: 'inbonaire_recent_locations',
   GPS_ENABLED: 'inbonaire_gps_enabled',
 };
 
-// Default to Bonaire as the original location
+// Default to Bonaire
 const DEFAULT_LOCATION: UserLocation = {
-  code: 'bq',
-  name: SUPPORTED_LOCATIONS.bq.name,
-  flag: SUPPORTED_LOCATIONS.bq.flag,
-  coordinates: SUPPORTED_LOCATIONS.bq.coordinates,
+  name: BONAIRE_LOCATION.name,
+  flag: BONAIRE_LOCATION.flag,
+  coordinates: BONAIRE_LOCATION.coordinates,
   detectedViaGPS: false,
   timestamp: Date.now(),
 };
 
 export function LocationProvider({ children }: { children: React.ReactNode }) {
   const { toast } = useToast();
-  
+
   const [currentLocation, setCurrentLocation] = React.useState<UserLocation | null>(null);
-  const [recentLocations, setRecentLocations] = React.useState<UserLocation[]>([]);
   const [isDetecting, setIsDetecting] = React.useState(false);
-  const [isGPSEnabled, setIsGPSEnabled] = React.useState(false);
+  const [isGPSEnabled, setIsGPSEnabled] = React.useState(true);
 
   // Load saved location data on mount
   React.useEffect(() => {
     const savedLocation = localStorage.getItem(STORAGE_KEYS.CURRENT_LOCATION);
-    const savedRecent = localStorage.getItem(STORAGE_KEYS.RECENT_LOCATIONS);
     const savedGPSEnabled = localStorage.getItem(STORAGE_KEYS.GPS_ENABLED);
 
     if (savedLocation) {
@@ -75,15 +64,7 @@ export function LocationProvider({ children }: { children: React.ReactNode }) {
       setCurrentLocation(DEFAULT_LOCATION);
     }
 
-    if (savedRecent) {
-      try {
-        setRecentLocations(JSON.parse(savedRecent));
-      } catch {
-        setRecentLocations([]);
-      }
-    }
-
-    setIsGPSEnabled(savedGPSEnabled === 'true');
+    setIsGPSEnabled(savedGPSEnabled !== 'false');
   }, []);
 
   // Save location data when it changes
@@ -94,60 +75,22 @@ export function LocationProvider({ children }: { children: React.ReactNode }) {
   }, [currentLocation]);
 
   React.useEffect(() => {
-    localStorage.setItem(STORAGE_KEYS.RECENT_LOCATIONS, JSON.stringify(recentLocations));
-  }, [recentLocations]);
-
-  React.useEffect(() => {
     localStorage.setItem(STORAGE_KEYS.GPS_ENABLED, isGPSEnabled.toString());
   }, [isGPSEnabled]);
 
-  // Function to determine location from GPS coordinates
-  const getLocationFromCoordinates = (lat: number, lng: number): LocationCode => {
-    const locations = Object.entries(SUPPORTED_LOCATIONS);
-    let closestLocation: LocationCode = 'bq'; // Default to Bonaire
-    let minDistance = Infinity;
-
-    locations.forEach(([code, location]) => {
-      const distance = Math.sqrt(
-        Math.pow(lat - location.coordinates.lat, 2) + 
-        Math.pow(lng - location.coordinates.lng, 2)
-      );
-      if (distance < minDistance) {
-        minDistance = distance;
-        closestLocation = code as LocationCode;
-      }
-    });
-
-    return closestLocation;
-  };
-
-  // Set location function
-  const setLocation = React.useCallback((locationCode: LocationCode, detectedViaGPS = false) => {
-    const locationData = SUPPORTED_LOCATIONS[locationCode];
-    const newLocation: UserLocation = {
-      code: locationCode,
-      name: locationData.name,
-      flag: locationData.flag,
-      coordinates: locationData.coordinates,
-      detectedViaGPS,
-      timestamp: Date.now(),
+  // Function to check if coordinates are within Bonaire area (rough bounds)
+  const isInBonaire = (lat: number, lng: number): boolean => {
+    // Bonaire rough boundaries (extended to be inclusive)
+    const bounds = {
+      north: 12.35,
+      south: 12.0,
+      east: -68.15,
+      west: -68.45
     };
 
-    setCurrentLocation(newLocation);
-
-    // Add to recent locations (avoid duplicates and limit to 5)
-    setRecentLocations(prev => {
-      const filtered = prev.filter(loc => loc.code !== locationCode);
-      return [newLocation, ...filtered].slice(0, 5);
-    });
-
-    if (!detectedViaGPS) {
-      toast({
-        title: `${locationData.flag} Location Set`,
-        description: `Now showing businesses and services in ${locationData.name}`,
-      });
-    }
-  }, [toast]);
+    return lat >= bounds.south && lat <= bounds.north && 
+           lng >= bounds.west && lng <= bounds.east;
+  };
 
   // GPS detection function
   const detectLocation = React.useCallback(async () => {
@@ -185,25 +128,40 @@ export function LocationProvider({ children }: { children: React.ReactNode }) {
       });
 
       const { latitude, longitude } = position.coords;
-      const detectedLocationCode = getLocationFromCoordinates(latitude, longitude);
-      
-      setLocation(detectedLocationCode, true);
-      
-      toast({
-        title: "📍 Location Detected",
-        description: `You're in ${SUPPORTED_LOCATIONS[detectedLocationCode].name}!`,
-      });
+
+      const newLocation: UserLocation = {
+        name: BONAIRE_LOCATION.name,
+        flag: BONAIRE_LOCATION.flag,
+        coordinates: { lat: latitude, lng: longitude },
+        detectedViaGPS: true,
+        timestamp: Date.now(),
+      };
+
+      setCurrentLocation(newLocation);
+
+      if (isInBonaire(latitude, longitude)) {
+        toast({
+          title: "📍 Location Detected",
+          description: "Your location in Bonaire has been detected!",
+        });
+      } else {
+        toast({
+          title: "📍 Location Detected",
+          description: "Location detected. Note: You appear to be outside Bonaire, some features may be limited.",
+          variant: "destructive",
+        });
+      }
     } catch (error) {
       console.error('GPS detection failed:', error);
       toast({
         title: "Location Detection Failed",
-        description: "Unable to detect your location. Please select manually.",
+        description: "Unable to detect your location. Using default Bonaire location.",
         variant: "destructive",
       });
     } finally {
       setIsDetecting(false);
     }
-  }, [isGPSEnabled, setLocation, toast]);
+  }, [isGPSEnabled, toast]);
 
   // Toggle GPS function
   const toggleGPS = React.useCallback(() => {
@@ -216,33 +174,18 @@ export function LocationProvider({ children }: { children: React.ReactNode }) {
     });
   }, [isGPSEnabled, toast]);
 
-  // Clear recent locations
-  const clearRecentLocations = React.useCallback(() => {
-    setRecentLocations([]);
-    toast({
-      title: "Recent Locations Cleared",
-      description: "Your location history has been cleared.",
-    });
-  }, [toast]);
-
   const value = React.useMemo(() => ({
     currentLocation,
-    recentLocations,
     isDetecting,
     isGPSEnabled,
-    setLocation,
     detectLocation,
     toggleGPS,
-    clearRecentLocations,
   }), [
     currentLocation,
-    recentLocations,
     isDetecting,
     isGPSEnabled,
-    setLocation,
     detectLocation,
     toggleGPS,
-    clearRecentLocations,
   ]);
 
   return (

@@ -1,3 +1,4 @@
+
 import * as React from 'react';
 import { useLocation } from '@/hooks/use-location';
 
@@ -7,18 +8,15 @@ export interface LocationAwareBusiness {
   location: string;
   coordinates?: { lat: number; lng: number };
   serviceRadius?: number; // km
-  country?: string;
-  region?: string;
 }
 
 export interface LocationFilterOptions {
-  radius?: number; // km, default 50km
-  includeNearby?: boolean;
-  strictLocationMatch?: boolean;
+  radius?: number; // km, default 25km (suitable for Bonaire)
+  sortByDistance?: boolean;
 }
 
 /**
- * Hook to filter businesses based on user's current location
+ * Hook to filter and sort businesses based on user's GPS location within Bonaire
  */
 export function useLocationFiltering<T extends LocationAwareBusiness>(
   businesses: T[],
@@ -26,9 +24,8 @@ export function useLocationFiltering<T extends LocationAwareBusiness>(
 ) {
   const { currentLocation } = useLocation();
   const {
-    radius = 50,
-    includeNearby = true,
-    strictLocationMatch = false,
+    radius = 25, // Smaller default radius since we're only covering Bonaire
+    sortByDistance = true,
   } = options;
 
   // Calculate distance between two coordinates
@@ -47,22 +44,17 @@ export function useLocationFiltering<T extends LocationAwareBusiness>(
     []
   );
 
-  // Filter businesses based on location
+  // Filter businesses based on GPS location if available
   const filteredBusinesses = React.useMemo(() => {
     if (!currentLocation || !businesses.length) {
       return businesses;
     }
 
-    return businesses.filter((business) => {
-      // Strict location matching (same region/country)
-      if (strictLocationMatch) {
-        return business.location.toLowerCase().includes(currentLocation.name.toLowerCase()) ||
-               business.country?.toLowerCase() === currentLocation.name.toLowerCase() ||
-               business.region?.toLowerCase() === currentLocation.name.toLowerCase();
-      }
+    // If GPS location is available, use coordinate-based filtering
+    if (currentLocation.detectedViaGPS && currentLocation.coordinates && businesses.some(b => b.coordinates)) {
+      return businesses.filter((business) => {
+        if (!business.coordinates) return true; // Include businesses without coordinates
 
-      // Coordinate-based filtering
-      if (business.coordinates && currentLocation.coordinates) {
         const distance = calculateDistance(
           currentLocation.coordinates.lat,
           currentLocation.coordinates.lng,
@@ -79,21 +71,18 @@ export function useLocationFiltering<T extends LocationAwareBusiness>(
         if (business.serviceRadius && distance <= business.serviceRadius) {
           return true;
         }
-      }
 
-      // Fallback to location name matching
-      if (includeNearby) {
-        return business.location.toLowerCase().includes(currentLocation.name.toLowerCase()) ||
-               business.country?.toLowerCase() === currentLocation.name.toLowerCase();
-      }
+        return false;
+      });
+    }
 
-      return false;
-    });
-  }, [businesses, currentLocation, radius, includeNearby, strictLocationMatch, calculateDistance]);
+    // If no GPS, return all businesses (since we're only in Bonaire anyway)
+    return businesses;
+  }, [businesses, currentLocation, radius, calculateDistance]);
 
-  // Sort by proximity if coordinates are available
+  // Sort by proximity if GPS coordinates are available
   const sortedBusinesses = React.useMemo(() => {
-    if (!currentLocation?.coordinates) {
+    if (!sortByDistance || !currentLocation?.detectedViaGPS || !currentLocation?.coordinates) {
       return filteredBusinesses;
     }
 
@@ -116,12 +105,12 @@ export function useLocationFiltering<T extends LocationAwareBusiness>(
 
       return distanceA - distanceB;
     });
-  }, [filteredBusinesses, currentLocation, calculateDistance]);
+  }, [filteredBusinesses, currentLocation, calculateDistance, sortByDistance]);
 
   // Get distance for a specific business
   const getBusinessDistance = React.useCallback(
     (business: T): number | null => {
-      if (!currentLocation?.coordinates || !business.coordinates) {
+      if (!currentLocation?.detectedViaGPS || !currentLocation?.coordinates || !business.coordinates) {
         return null;
       }
 
@@ -150,6 +139,7 @@ export function useLocationFiltering<T extends LocationAwareBusiness>(
     currentLocation,
     getBusinessDistance,
     formatDistance,
-    isLocationFiltered: !!currentLocation && filteredBusinesses.length < businesses.length,
+    isLocationFiltered: !!currentLocation?.detectedViaGPS && currentLocation.coordinates && filteredBusinesses.length < businesses.length,
+    isGPSActive: !!currentLocation?.detectedViaGPS,
   };
 }

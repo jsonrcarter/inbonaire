@@ -74,22 +74,8 @@ import { cn } from "@/lib/utils";
 import { BusinessTypeSelector, SubCategorySelector } from "@/components/business-type-selector";
 
 // Countries list with flags
-const countries = [
-  { code: "aw", name: "Aruba", flag: "🇦🇼" },
-  { code: "bq", name: "Bonaire", flag: "🇧🇶" },
-  { code: "cw", name: "Curaçao", flag: "🇨🇼" },
-  { code: "us", name: "United States", flag: "🇺🇸" },
-  { code: "ca", name: "Canada", flag: "🇨🇦" },
-  { code: "nl", name: "Netherlands", flag: "🇳🇱" },
-  { code: "ve", name: "Venezuela", flag: "🇻🇪" },
-  { code: "co", name: "Colombia", flag: "🇨🇴" },
-  { code: "br", name: "Brazil", flag: "🇧🇷" },
-  { code: "gb", name: "United Kingdom", flag: "🇬🇧" },
-  { code: "de", name: "Germany", flag: "🇩🇪" },
-  { code: "fr", name: "France", flag: "🇫🇷" },
-  { code: "es", name: "Spain", flag: "🇪🇸" },
-  { code: "it", name: "Italy", flag: "🇮🇹" },
-];
+// App is now focused only on Bonaire
+const BONAIRE_LOCATION = { code: "bq", name: "Bonaire", flag: "🇧🇶" };
 
 // Languages with native names
 const languages = [
@@ -639,26 +625,17 @@ export default function EnhancedRegistration({
                   <FormItem className="flex flex-col">
                     <FormLabel className="flex items-center gap-2">
                       <MapPin className="h-4 w-4" />
-                      Country
+                      Location
                     </FormLabel>
-                    <Popover open={countryOpen} onOpenChange={setCountryOpen}>
-                      <PopoverTrigger asChild>
-                        <FormControl>
-                          <Button
-                            variant="outline"
-                            role="combobox"
-                            className={cn(
-                              "justify-between",
-                              !field.value && "text-muted-foreground"
-                            )}
-                          >
-                            {field.value
-                              ? countries.find((country) => country.code === field.value)?.flag + " " + countries.find((country) => country.code === field.value)?.name
-                              : "Select country"}
-                            <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                          </Button>
-                        </FormControl>
-                      </PopoverTrigger>
+                    <FormControl>
+                      <div className="flex items-center gap-3 p-3 border rounded-lg bg-muted/30">
+                        <span className="text-2xl">{BONAIRE_LOCATION.flag}</span>
+                        <div>
+                          <p className="font-medium">{BONAIRE_LOCATION.name}</p>
+                          <p className="text-sm text-muted-foreground">Caribbean Netherlands</p>
+                        </div>
+                      </div>
+                    </FormControl>erTrigger>
                       <PopoverContent className="w-[min(400px,90vw)] p-0">
                         <Command>
                           <CommandInput placeholder="Search country..." />
