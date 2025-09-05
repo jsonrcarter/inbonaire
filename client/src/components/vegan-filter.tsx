@@ -1,7 +1,11 @@
 import { Leaf } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { Tooltip, TooltipProvider, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip";
 import { QuestionMarkCircledIcon } from "@radix-ui/react-icons";
+
+// This file is deprecated - use DietaryFilters component instead
+// The new DietaryFilters component in dietary-filters.tsx provides
+// comprehensive filtering with Vegan, Gluten-Free, and Healthy Choice options
 
 interface VeganFilterProps {
   isActive: boolean;
@@ -30,7 +34,7 @@ export function VeganFilter({ isActive, onClick, className }: VeganFilterProps) 
           </span>
         )}
       </button>
-      
+
       <TooltipProvider>
         <Tooltip>
           <TooltipTrigger asChild>
