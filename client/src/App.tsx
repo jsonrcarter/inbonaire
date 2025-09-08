@@ -10,6 +10,7 @@ import { AuthProvider } from '@/hooks/use-auth';
 import { ThemeProvider } from '@/hooks/use-theme-minimal';
 import { LanguageProvider } from '@/hooks/use-language';
 import { NotificationProvider } from '@/hooks/use-notifications';
+import { LocationProvider } from '@/hooks/use-location';
 
 // Import pages
 import HomePage from '@/pages/home-page';
@@ -44,7 +45,8 @@ export default function App() {
       <AuthProvider>
         <ThemeProvider>
           <LanguageProvider>
-            <NotificationProvider>
+            <LocationProvider>
+              <NotificationProvider>
               <Router>
                 <div className="min-h-screen bg-background text-foreground">
                   <Switch>
@@ -77,7 +79,8 @@ export default function App() {
                   <Toaster />
                 </div>
               </Router>
-            </NotificationProvider>
+              </NotificationProvider>
+            </LocationProvider>
           </LanguageProvider>
         </ThemeProvider>
       </AuthProvider>
