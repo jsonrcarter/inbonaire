@@ -50,7 +50,8 @@ export default function App() {
               <Router>
                 <div className="min-h-screen bg-background text-foreground">
                   <Switch>
-                    <Route path="/" component={HomePage} />
+                    <Route path="/" component={FoodPage} />
+                    <Route path="/home" component={HomePage} />
                     <Route path="/food" component={FoodPage} />
                     <Route path="/shopping" component={ShoppingPage} />
                     <Route path="/services" component={ServicesPage} />
