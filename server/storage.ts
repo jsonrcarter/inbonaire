@@ -54,6 +54,8 @@ import {
   // Friend system
   friendships, InsertFriendship,
   friendGifts, InsertFriendGift,
+  // Products (retail)
+  products, Product, InsertProduct,
   // Community Challenge Board
   communityChallenges, CommunityChallenge, InsertCommunityChallenge,
   challengeParticipations, ChallengeParticipation, InsertChallengeParticipation,
@@ -318,6 +320,14 @@ export interface IStorage {
   updateMenuItemOrder(itemIds: number[], categoryId: number): Promise<void>;
   deleteMenuItem(id: number): Promise<void>;
 
+  // Product methods (for retail businesses)
+  getProduct(businessId: number, productId: number): Promise<Product | undefined>;
+  getProducts(businessId: number): Promise<Product[]>;
+  getProductsByCategory(businessId: number, category: string): Promise<Product[]>;
+  createProduct(product: InsertProduct): Promise<Product>;
+  updateProduct(id: number, data: Partial<InsertProduct>): Promise<Product>;
+  deleteProduct(businessId: number, productId: number): Promise<boolean>;
+
   // Menu Item Dietary Tag methods
   getMenuItemDietaryTags(menuItemId: number): Promise<MenuItemDietaryTag[]>;
   createMenuItemDietaryTag(tag: InsertMenuItemDietaryTag): Promise<MenuItemDietaryTag>;
@@ -429,6 +439,8 @@ export class MemStorage implements IStorage {
   private paymentAnalytics: Map<number, PaymentAnalytic>;
   private inventoryItems: Map<number, InventoryItem>;
   private inventoryTransactions: Map<number, InventoryTransaction>;
+  // Product management maps
+  private products: Map<number, Product>;
 
   // Booking system maps
   private bookings: Map<number, Booking>;
@@ -483,6 +495,8 @@ export class MemStorage implements IStorage {
   // Inventory management IDs
   private inventoryItemCurrentId: number;
   private inventoryTransactionCurrentId: number;
+  // Product management IDs
+  private productCurrentId: number;
 
   // Booking system IDs
   private bookingCurrentId: number;
@@ -545,6 +559,8 @@ export class MemStorage implements IStorage {
     // Inventory management maps
     this.inventoryItems = new Map();
     this.inventoryTransactions = new Map();
+    // Product management maps
+    this.products = new Map();
 
     // Booking system maps
     this.bookings = new Map();
@@ -602,6 +618,8 @@ export class MemStorage implements IStorage {
     // Inventory management IDs
     this.inventoryItemCurrentId = 1;
     this.inventoryTransactionCurrentId = 1;
+    // Product management IDs
+    this.productCurrentId = 1;
 
     // Booking system IDs
     this.bookingCurrentId = 1;
@@ -2745,6 +2763,62 @@ export class MemStorage implements IStorage {
       .forEach(tag => this.menuItemDietaryTags.delete(tag.id));
 
     this.menuItems.delete(id);
+  }
+
+  // Product methods (for retail businesses)
+  async getProduct(businessId: number, productId: number): Promise<Product | undefined> {
+    const product = this.products.get(productId);
+    if (product && product.businessId === businessId) {
+      return product;
+    }
+    return undefined;
+  }
+
+  async getProducts(businessId: number): Promise<Product[]> {
+    return Array.from(this.products.values())
+      .filter(product => product.businessId === businessId)
+      .sort((a, b) => a.displayOrder - b.displayOrder);
+  }
+
+  async getProductsByCategory(businessId: number, category: string): Promise<Product[]> {
+    return Array.from(this.products.values())
+      .filter(product => product.businessId === businessId && product.category === category)
+      .sort((a, b) => a.displayOrder - b.displayOrder);
+  }
+
+  async createProduct(product: InsertProduct): Promise<Product> {
+    const id = this.productCurrentId++;
+    const now = new Date();
+    const newProduct: Product = {
+      ...product,
+      id,
+      createdAt: now,
+      updatedAt: now
+    };
+    this.products.set(id, newProduct);
+    return newProduct;
+  }
+
+  async updateProduct(id: number, data: Partial<InsertProduct>): Promise<Product> {
+    const product = this.products.get(id);
+    if (!product) throw new Error(`Product not found: ${id}`);
+
+    const updatedProduct: Product = {
+      ...product,
+      ...data,
+      updatedAt: new Date()
+    };
+    this.products.set(id, updatedProduct);
+    return updatedProduct;
+  }
+
+  async deleteProduct(businessId: number, productId: number): Promise<boolean> {
+    const product = await this.getProduct(businessId, productId);
+    if (!product) {
+      return false;
+    }
+    this.products.delete(productId);
+    return true;
   }
 
   // Menu Item Dietary Tag methods

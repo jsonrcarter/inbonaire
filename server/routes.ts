@@ -12,6 +12,7 @@ import { WebSocketServer } from 'ws';
 import WebSocket from 'ws';
 import Stripe from 'stripe';
 import * as inventoryController from './controllers/inventory-controller';
+import * as productController from './controllers/product-controller';
 import { initializeAdCampaigns, getBusinessesWithPremiumStatus, activateAdCampaign, deactivateAdCampaign, getPremiumStatus } from "./ad-campaign-service";
 
 
@@ -2508,6 +2509,56 @@ app.post("/api/user/profile-picture", async (req, res) => {
     authMiddleware, 
     rbacMiddleware(['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN']), 
     inventoryController.getInventoryStats
+  );
+
+  // ===== Product Management API Routes =====
+  // Get all products for a business
+  app.get('/api/business/:businessId/products', 
+    authMiddleware, 
+    rbacMiddleware(['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN']), 
+    productController.getProducts
+  );
+  
+  // Get product details
+  app.get('/api/business/:businessId/products/:productId', 
+    authMiddleware, 
+    rbacMiddleware(['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN']), 
+    productController.getProduct
+  );
+  
+  // Create new product
+  app.post('/api/business/:businessId/products', 
+    authMiddleware, 
+    rbacMiddleware(['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN']), 
+    productController.createProduct
+  );
+  
+  // Update product
+  app.put('/api/business/:businessId/products/:productId', 
+    authMiddleware, 
+    rbacMiddleware(['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN']), 
+    productController.updateProduct
+  );
+  
+  // Delete product
+  app.delete('/api/business/:businessId/products/:productId', 
+    authMiddleware, 
+    rbacMiddleware(['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN']), 
+    productController.deleteProduct
+  );
+  
+  // Get products by category
+  app.get('/api/business/:businessId/products/category/:category', 
+    authMiddleware, 
+    rbacMiddleware(['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN']), 
+    productController.getProductsByCategory
+  );
+  
+  // Update product stock
+  app.patch('/api/business/:businessId/products/:productId/stock', 
+    authMiddleware, 
+    rbacMiddleware(['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN']), 
+    productController.updateProductStock
   );
 
   // ===== Booking System API Routes =====
