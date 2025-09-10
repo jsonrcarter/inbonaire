@@ -25,6 +25,7 @@ import {
   AlertTriangle,
   Star
 } from 'lucide-react';
+import { EnhancedOrderPopup } from '@/components/enhanced-order-popup';
 import { cn } from '@/lib/utils';
 
 interface OrderMenuProps {
@@ -65,6 +66,7 @@ export function OrderMenu({ businessId, businessName }: OrderMenuProps) {
   const [deliveryAddress, setDeliveryAddress] = useState('');
   const [specialInstructions, setSpecialInstructions] = useState('');
   const [showGroupOrder, setShowGroupOrder] = useState(false);
+  const [showEnhancedOrderPopup, setShowEnhancedOrderPopup] = useState(false);
   
   const { user } = useAuth();
   const { toast } = useToast();
@@ -229,23 +231,22 @@ export function OrderMenu({ businessId, businessName }: OrderMenuProps) {
       return;
     }
 
-    const orderData = {
-      businessId,
-      items: cart.map(item => ({
-        menuItemId: item.id,
-        quantity: item.quantity,
-        price: item.price,
-        name: item.name
-      })),
-      serviceType: serviceType.toUpperCase(),
-      specialInstructions: specialInstructions || null,
-      deliveryAddress: serviceType === 'delivery' ? deliveryAddress : null,
-      subtotal: subtotal.toFixed(2),
-      deliveryFee: deliveryFee.toFixed(2),
-      totalAmount: total.toFixed(2)
-    };
+    // Open the enhanced order popup instead of submitting directly
+    setShowEnhancedOrderPopup(true);
+  };
 
-    submitOrderMutation.mutate(orderData);
+  // Handle order completion from enhanced popup
+  const handleOrderComplete = (order: any) => {
+    toast({
+      title: "Order Placed Successfully!",
+      description: `Your order #${order.orderNumber} has been sent to ${businessName}`,
+      duration: 5000
+    });
+    setCart([]);
+    setServiceType('');
+    setDeliveryAddress('');
+    setSpecialInstructions('');
+    setShowEnhancedOrderPopup(false);
   };
 
   // Generate shareable group order link
@@ -573,6 +574,22 @@ export function OrderMenu({ businessId, businessName }: OrderMenuProps) {
           )}
         </TabsContent>
       </Tabs>
+
+      {/* Enhanced Order Popup */}
+      <EnhancedOrderPopup
+        isOpen={showEnhancedOrderPopup}
+        onClose={() => setShowEnhancedOrderPopup(false)}
+        cart={cart.reduce((cartObj, item) => {
+          cartObj[item.id] = item.quantity;
+          return cartObj;
+        }, {} as { [key: number]: number })}
+        menuItems={cart}
+        businessName={businessName}
+        businessAddress="Bonaire Location" // TODO: Get from business data
+        businessPhone="(+599) 123-4567" // TODO: Get from business data
+        businessId={businessId}
+        onOrderComplete={handleOrderComplete}
+      />
     </div>
   );
 }

@@ -620,6 +620,47 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // User contact info endpoint for auto-filling order information
+  app.get("/api/user/contact-info", async (req, res) => {
+    if (!req.isAuthenticated()) return res.sendStatus(401);
+
+    try {
+      const userId = req.user.id;
+      const user = await storage.getUser(userId);
+
+      if (!user) {
+        return res.status(404).json({ message: "User not found" });
+      }
+
+      // For now, we'll return basic user info. In the future, this could be expanded
+      // to include phone numbers from a separate contacts table
+      const contactInfo = {
+        name: user.fullName || user.username,
+        email: user.email,
+        phone: "", // TODO: Add phone number support to user schema or separate contacts table
+      };
+
+      res.json(contactInfo);
+    } catch (error) {
+      console.error("Error fetching user contact info:", error);
+      res.status(500).json({ message: "Error fetching contact info" });
+    }
+  });
+
+  // User addresses endpoint for auto-filling delivery information
+  app.get("/api/user/addresses", async (req, res) => {
+    if (!req.isAuthenticated()) return res.sendStatus(401);
+
+    try {
+      const userId = req.user.id;
+      const addresses = await storage.getAddressesByUser(userId);
+      res.json(addresses);
+    } catch (error) {
+      console.error("Error fetching user addresses:", error);
+      res.status(500).json({ message: "Error fetching addresses" });
+    }
+  });
+
   // Menu item management endpoints
 app.post("/api/business/menu-items", async (req, res) => {
   if (!req.isAuthenticated()) return res.sendStatus(401);
