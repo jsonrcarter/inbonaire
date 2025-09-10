@@ -361,8 +361,11 @@ export const shoppingCartItems = pgTable("shopping_cart_items", {
   id: serial("id").primaryKey(),
   userId: integer("user_id").notNull(),
   businessId: integer("business_id").notNull(),
-  menuItemId: integer("menu_item_id").notNull(),
+  menuItemId: integer("menu_item_id"), // Optional - for restaurant items
+  productId: integer("product_id"), // Optional - for retail products
+  serviceId: integer("service_id"), // Optional - for service bookings
   quantity: integer("quantity").default(1).notNull(),
+  selectedSize: text("selected_size"), // For products with size options
   specialInstructions: text("special_instructions"),
   modifiers: json("modifiers"), // JSON array of selected options
   addedAt: timestamp("added_at").defaultNow(),
@@ -1202,6 +1205,39 @@ export const insertPdfMenuSchema = createInsertSchema(pdfMenus).omit({
   pageCount: true,
   version: true,
   scanStatus: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+// Product size options enum
+export const productSizeEnum = pgEnum('product_size', ['SMALL', 'MEDIUM', 'LARGE']);
+
+// Products schema (for retail businesses)
+export const products = pgTable("products", {
+  id: serial("id").primaryKey(),
+  businessId: integer("business_id").notNull(),
+  name: text("name").notNull(),
+  description: text("description"),
+  price: decimal("price", { precision: 10, scale: 2 }).notNull(),
+  imageUrl: text("image_url"),
+  category: text("category"),
+  sku: text("sku"),
+  stockQuantity: integer("stock_quantity").default(0),
+  inStock: boolean("in_stock").default(true),
+  rating: decimal("rating", { precision: 3, scale: 2 }).default('0.00'),
+  purchaseCount: integer("purchase_count").default(0),
+  tags: json("tags"), // Array of tags like ["local", "handmade"]
+  variants: json("variants"), // Array of variants like colors, sizes
+  enableSizeOptions: boolean("enable_size_options").default(false),
+  availableSizes: json("available_sizes"), // Array of available sizes if enabled
+  isActive: boolean("is_active").default(true),
+  displayOrder: integer("display_order").default(999),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertProductSchema = createInsertSchema(products).omit({
+  id: true,
   createdAt: true,
   updatedAt: true,
 });
