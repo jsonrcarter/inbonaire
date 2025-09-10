@@ -760,6 +760,8 @@ export class MemStorage implements IStorage {
       failedLoginAttempts: 0,
       lockedUntil: null,
       preferredLanguage: insertUser.preferredLanguage || 'en',
+      shareFavorites: true,
+      allowGiftsFromFriends: true,
       stripeCustomerId: null,
       stripeSubscriptionId: null,
       stripeSubscriptionStatus: null,
@@ -4266,13 +4268,64 @@ export class DatabaseStorage implements IStorage {
     return newPayment;
   }
 
-  // Add remaining stub methods for all interface requirements
-  async getBusinessAccount(businessId: number): Promise<BusinessAccount | undefined> { return undefined; }
-  async createBusinessAccount(account: InsertBusinessAccount): Promise<BusinessAccount> { throw new Error("Not implemented"); }
-  async updateBusinessAccount(id: number, data: Partial<InsertBusinessAccount>): Promise<BusinessAccount> { throw new Error("Not implemented"); }
+  // Challenge system methods (missing implementations)
+  async getChallenges(status?: string, type?: string): Promise<CommunityChallenge[]> {
+    // Return empty array for now
+    return [];
+  }
 
-  // Add more stub methods as needed for full interface compliance
-  [key: string]: any;
+  async getChallenge(id: number): Promise<CommunityChallenge | undefined> {
+    return undefined;
+  }
+
+  async getChallengesByBusiness(businessId: number): Promise<CommunityChallenge[]> {
+    return [];
+  }
+
+  async createChallenge(challenge: InsertCommunityChallenge): Promise<CommunityChallenge> {
+    throw new Error("Challenge creation not implemented in memory storage");
+  }
+
+  async updateChallenge(id: number, data: Partial<InsertCommunityChallenge>): Promise<CommunityChallenge> {
+    throw new Error("Challenge update not implemented in memory storage");
+  }
+
+  async deleteChallenge(id: number): Promise<void> {
+    // Stub implementation
+  }
+
+  async participateInChallenge(participation: InsertChallengeParticipation): Promise<ChallengeParticipation> {
+    throw new Error("Challenge participation not implemented in memory storage");
+  }
+
+  async getChallengeParticipation(challengeId: number, userId: number): Promise<ChallengeParticipation | undefined> {
+    return undefined;
+  }
+
+  async getChallengeParticipants(challengeId: number): Promise<ChallengeParticipation[]> {
+    return [];
+  }
+
+  async getUserChallengeParticipations(userId: number): Promise<ChallengeParticipation[]> {
+    return [];
+  }
+
+  async updateChallengeParticipation(id: number, data: Partial<InsertChallengeParticipation>): Promise<ChallengeParticipation> {
+    throw new Error("Challenge participation update not implemented in memory storage");
+  }
+
+  // Business account methods
+  async getBusinessAccount(businessId: number): Promise<BusinessAccount | undefined> { 
+    return this.businessAccounts.get(businessId);
+  }
+  
+  async createBusinessAccount(account: InsertBusinessAccount): Promise<BusinessAccount> { 
+    throw new Error("Business account creation not implemented in memory storage"); 
+  }
+  
+  async updateBusinessAccount(id: number, data: Partial<InsertBusinessAccount>): Promise<BusinessAccount> { 
+    throw new Error("Business account update not implemented in memory storage"); 
+  }
 }
 
 export const storage = new MemStorage();
