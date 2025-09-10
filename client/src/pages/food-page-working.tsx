@@ -117,7 +117,6 @@ export default function FoodPage() {
           />
         </div>
 
-{/* Temporarily commented out Deals section to isolate .contains error
         <section className="mb-4">
           <div className="flex justify-between items-center mb-3">
             <h2 className="text-lg font-bold">Deals of the Week</h2>
@@ -136,7 +135,6 @@ export default function FoodPage() {
             </div>
           </div>
         </section>
-*/}
         
         {/* Restaurant Filters */}
         <section className="my-4">
@@ -170,13 +168,13 @@ export default function FoodPage() {
             <div className="py-8 text-center text-muted-foreground">Loading restaurants...</div>
           ) : filteredRestaurants.length > 0 ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-              {/* Temporarily commented out BusinessCard to isolate .contains error */}
               {filteredRestaurants.map((restaurant: any) => (
-                <div key={restaurant.id} className="p-4 border rounded-lg">
-                  <h3 className="font-semibold">{restaurant.name}</h3>
-                  <p className="text-sm text-gray-600">{restaurant.description}</p>
-                  <p className="text-xs text-gray-500">Restaurant placeholder</p>
-                </div>
+                <BusinessCard
+                  key={restaurant.id}
+                  business={restaurant}
+                  onViewMenu={() => {/* handleViewMenu(restaurant) */}}
+                  showOrderButton={true}
+                />
               ))}
             </div>
           ) : (
