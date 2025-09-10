@@ -12,20 +12,32 @@ import {
   Heart,
   Star,
   ShoppingCart,
-  Plus
+  Plus,
+  Eye
 } from "lucide-react";
+import { ProductDetailsPopup } from "@/components/product-details-popup";
 
 interface Product {
   id: number;
+  businessId: number;
   name: string;
   description: string;
-  price: string;
-  image: string;
+  basePrice: number;
+  images: string[];
   category: string;
   inStock: boolean;
-  sku?: string;
+  stockQuantity: number;
   rating?: number;
+  reviewCount?: number;
+  sizes?: { name: string; price: number; inStock: boolean }[];
   tags?: string[];
+  sku?: string;
+  weight?: string;
+  dimensions?: string;
+  specifications?: { [key: string]: string };
+  // Legacy support for existing layouts
+  price?: string;
+  image?: string;
 }
 
 interface RetailLayoutProps {
@@ -51,6 +63,8 @@ export function RetailLayout({
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("all");
+  const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
+  const [isProductPopupOpen, setIsProductPopupOpen] = useState(false);
 
   const categories = ["all", ...Array.from(new Set(products.map(p => p.category)))];
   
@@ -60,6 +74,32 @@ export function RetailLayout({
     const matchesCategory = selectedCategory === "all" || product.category === selectedCategory;
     return matchesSearch && matchesCategory;
   });
+
+  const handleProductClick = (product: Product) => {
+    setSelectedProduct(product);
+    setIsProductPopupOpen(true);
+  };
+
+  const handleAddToCart = (productId: number, size?: string, quantity?: number, giftRecipient?: number) => {
+    const product = products.find(p => p.id === productId);
+    if (product && onAddToCart) {
+      // Transform to legacy format for existing onAddToCart handler
+      const legacyProduct = {
+        ...product,
+        price: product.price || product.basePrice.toString(),
+        image: product.image || product.images?.[0] || ""
+      };
+      onAddToCart(legacyProduct);
+    }
+  };
+
+  const getDisplayPrice = (product: Product) => {
+    return product.price || `${product.basePrice}`;
+  };
+
+  const getDisplayImage = (product: Product) => {
+    return product.image || product.images?.[0] || 'https://images.unsplash.com/photo-1441986300917-64674bd600d8?w=400&h=400&fit=crop&auto=format&q=80';
+  };
 
   return (
     <div className="max-w-7xl mx-auto space-y-6">
@@ -139,12 +179,12 @@ export function RetailLayout({
         {viewMode === "grid" ? (
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
             {filteredProducts.map(product => (
-              <Card key={product.id} className="retail-item overflow-hidden">
+              <Card key={product.id} className="retail-item overflow-hidden cursor-pointer" onClick={() => handleProductClick(product)}>
                 <div className="aspect-square relative">
                   <img 
-                    src={product.image}
+                    src={getDisplayImage(product)}
                     alt={product.name}
-                    className="w-full h-full object-cover"
+                    className="w-full h-full object-cover transition-transform hover:scale-105"
                     loading="lazy"
                     onError={(e) => {
                       const target = e.target as HTMLImageElement;
@@ -156,19 +196,35 @@ export function RetailLayout({
                       <Badge variant="destructive">Out of Stock</Badge>
                     </div>
                   )}
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    className="absolute top-2 right-2"
-                    onClick={() => onAddToWishlist?.(product)}
-                  >
-                    <Heart className="h-3 w-3" />
-                  </Button>
+                  <div className="absolute top-2 right-2 flex gap-1">
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      className="opacity-80 hover:opacity-100"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onAddToWishlist?.(product);
+                      }}
+                    >
+                      <Heart className="h-3 w-3" />
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      className="opacity-80 hover:opacity-100"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleProductClick(product);
+                      }}
+                    >
+                      <Eye className="h-3 w-3" />
+                    </Button>
+                  </div>
                 </div>
                 <CardContent className="p-3">
                   <h3 className="font-medium text-sm mb-1 line-clamp-2">{product.name}</h3>
                   <div className="flex items-center justify-between">
-                    <span className="font-bold text-lg">${product.price}</span>
+                    <span className="font-bold text-lg">${getDisplayPrice(product)}</span>
                     {product.rating && (
                       <div className="flex items-center gap-1">
                         <Star className="h-3 w-3 fill-yellow-400 text-yellow-400" />
@@ -176,18 +232,38 @@ export function RetailLayout({
                       </div>
                     )}
                   </div>
-                  {product.inStock && (
-                    <p className="text-xs text-green-600 mt-1">In Stock</p>
+                  {product.inStock ? (
+                    <p className="text-xs text-green-600 mt-1">In Stock ({product.stockQuantity || 0} available)</p>
+                  ) : (
+                    <p className="text-xs text-red-600 mt-1">Out of Stock</p>
                   )}
-                  <Button
-                    size="sm"
-                    className="w-full mt-2"
-                    disabled={!product.inStock}
-                    onClick={() => onAddToCart?.(product)}
-                  >
-                    <Plus className="h-3 w-3 mr-1" />
-                    Add to Cart
-                  </Button>
+                  <div className="flex gap-2 mt-2">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="flex-1"
+                      disabled={!product.inStock}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleProductClick(product);
+                      }}
+                    >
+                      <Eye className="h-3 w-3 mr-1" />
+                      View
+                    </Button>
+                    <Button
+                      size="sm"
+                      className="flex-1"
+                      disabled={!product.inStock}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleAddToCart(product.id);
+                      }}
+                    >
+                      <Plus className="h-3 w-3 mr-1" />
+                      Add
+                    </Button>
+                  </div>
                 </CardContent>
               </Card>
             ))}
@@ -195,14 +271,14 @@ export function RetailLayout({
         ) : (
           <div className="space-y-4">
             {filteredProducts.map(product => (
-              <Card key={product.id} className="retail-item">
+              <Card key={product.id} className="retail-item cursor-pointer hover:shadow-md transition-shadow" onClick={() => handleProductClick(product)}>
                 <CardContent className="p-4">
                   <div className="flex gap-4">
                     <div className="w-24 h-24 relative flex-shrink-0">
                       <img 
-                        src={product.image}
+                        src={getDisplayImage(product)}
                         alt={product.name}
-                        className="w-full h-full object-cover rounded"
+                        className="w-full h-full object-cover rounded transition-transform hover:scale-105"
                         loading="lazy"
                         onError={(e) => {
                           const target = e.target as HTMLImageElement;
@@ -232,16 +308,16 @@ export function RetailLayout({
                             </div>
                           )}
                           <div className="flex items-center gap-4">
-                            <span className="font-bold text-xl">${product.price}</span>
+                            <span className="font-bold text-xl">${getDisplayPrice(product)}</span>
                             {product.rating && (
                               <div className="flex items-center gap-1">
                                 <Star className="h-4 w-4 fill-yellow-400 text-yellow-400" />
-                                <span className="text-sm">{product.rating}</span>
+                                <span className="text-sm">{product.rating} ({product.reviewCount || 0})</span>
                               </div>
                             )}
                             {product.inStock ? (
                               <Badge variant="outline" className="text-green-600">
-                                In Stock
+                                In Stock ({product.stockQuantity || 0})
                               </Badge>
                             ) : (
                               <Badge variant="destructive">
@@ -254,17 +330,34 @@ export function RetailLayout({
                           <Button
                             size="sm"
                             variant="outline"
-                            onClick={() => onAddToWishlist?.(product)}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onAddToWishlist?.(product);
+                            }}
                           >
                             <Heart className="h-4 w-4" />
                           </Button>
                           <Button
                             size="sm"
+                            variant="outline"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleProductClick(product);
+                            }}
+                          >
+                            <Eye className="h-4 w-4 mr-1" />
+                            View
+                          </Button>
+                          <Button
+                            size="sm"
                             disabled={!product.inStock}
-                            onClick={() => onAddToCart?.(product)}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleAddToCart(product.id);
+                            }}
                           >
                             <ShoppingCart className="h-4 w-4 mr-1" />
-                            Add to Cart
+                            Add
                           </Button>
                         </div>
                       </div>
@@ -291,6 +384,15 @@ export function RetailLayout({
           </Card>
         )}
       </div>
+
+      {/* Product Details Popup */}
+      <ProductDetailsPopup
+        isOpen={isProductPopupOpen}
+        onClose={() => setIsProductPopupOpen(false)}
+        product={selectedProduct}
+        onAddToCart={handleAddToCart}
+        onAddToWishlist={onAddToWishlist}
+      />
     </div>
   );
 }
