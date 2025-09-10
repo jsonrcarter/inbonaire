@@ -7,19 +7,15 @@ channel = "stable-24_05"
 
 [deployment]
 deploymentTarget = "autoscale"
-build = ["npm", "run", "build"]
-run = ["npm", "run", "start"]
+build = ["sh", "-c", "npm run build"]
+run = ["sh", "-c", "npm run start"]
 
 [[ports]]
 localPort = 5000
 externalPort = 80
 
-[[ports]]
-localPort = 45493
-externalPort = 3000
-
 [workflows]
-runButton = "Run Dev Server"
+runButton = "Fresh Development Server"
 
 [[workflows.workflow]]
 name = "Project"
@@ -47,6 +43,15 @@ waitForPort = 5000
 
 [[workflows.workflow]]
 name = "Run Dev Server"
+author = 39181788
+mode = "sequential"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "npm run dev"
+
+[[workflows.workflow]]
+name = "Fresh Development Server"
 author = 39181788
 mode = "sequential"
 

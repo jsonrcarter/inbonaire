@@ -62,12 +62,12 @@ app.use((req, res, next) => {
   const env = process.env.NODE_ENV || app.get("env");
   console.log("Environment:", env);
 
-  if (env === "development" || env === undefined) {
+  if (env === "development") {
     await setupVite(app, server);
     console.log("Using Vite development server");
   } else {
     serveStatic(app);
-    console.log("Using static file serving");
+    console.log("Using static file serving for production");
   }
 
   // ALWAYS serve the app on port 5000
