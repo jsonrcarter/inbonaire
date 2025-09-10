@@ -1,0 +1,663 @@
+import React, { useState, useEffect } from "react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Separator } from "@/components/ui/separator";
+import { Skeleton } from "@/components/ui/skeleton";
+import { 
+  ShoppingCart, 
+  Plus, 
+  Minus, 
+  Users, 
+  Share2, 
+  CreditCard,
+  MapPin,
+  Clock,
+  Phone,
+  Mail,
+  Trash2,
+  Copy,
+  UserPlus,
+  ChevronRight,
+  AlertTriangle,
+  CheckCircle,
+  Lock,
+  User
+} from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/hooks/use-auth";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { apiRequest } from "@/lib/queryClient";
+
+interface OrderItem {
+  id: number;
+  name: string;
+  price: string;
+  quantity: number;
+  specialInstructions?: string;
+}
+
+interface ClientInfo {
+  name: string;
+  phone: string;
+  email: string;
+  address: string;
+  specialInstructions: string;
+}
+
+interface EnhancedOrderPopupProps {
+  isOpen: boolean;
+  onClose: () => void;
+  cart: { [key: number]: number };
+  menuItems: any[];
+  businessName: string;
+  businessAddress: string;
+  businessPhone: string;
+  businessId: number;
+  onOrderComplete?: (order: any) => void;
+}
+
+export function EnhancedOrderPopup({ 
+  isOpen, 
+  onClose, 
+  cart, 
+  menuItems, 
+  businessName, 
+  businessAddress, 
+  businessPhone,
+  businessId,
+  onOrderComplete 
+}: EnhancedOrderPopupProps) {
+  const [orderType, setOrderType] = useState<"pickup" | "delivery">("pickup");
+  const [paymentMethod, setPaymentMethod] = useState<"card" | "cash">("card");
+  const [isPoolOrder, setIsPoolOrder] = useState(false);
+  const [poolCode, setPoolCode] = useState("");
+  const [clientInfo, setClientInfo] = useState<ClientInfo>({
+    name: "",
+    phone: "",
+    email: "",
+    address: "",
+    specialInstructions: ""
+  });
+  const [isClientInfoLocked, setIsClientInfoLocked] = useState(false);
+  const [isAutoFillLoading, setIsAutoFillLoading] = useState(false);
+  const [clientInfoSource, setClientInfoSource] = useState<"manual" | "auto" | "missing">("missing");
+  const [currentStep, setCurrentStep] = useState(0);
+  const [inviteEmails, setInviteEmails] = useState<string[]>([]);
+  const [newInviteEmail, setNewInviteEmail] = useState("");
+  
+  const { user } = useAuth();
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+
+  // Steps configuration
+  const steps = [
+    { id: "order", label: "Order Details", required: true },
+    { id: "info", label: "Client Info", required: true },
+    { id: "payment", label: "Payment", required: true }
+  ];
+
+  // Fetch user addresses for auto-fill
+  const { data: userAddresses } = useQuery({
+    queryKey: ["/api/user/addresses"],
+    queryFn: () => apiRequest("/api/user/addresses"),
+    enabled: !!user && isOpen
+  });
+
+  // Auto-fill client information when popup opens
+  useEffect(() => {
+    if (isOpen && user) {
+      autoFillClientInfo();
+    }
+  }, [isOpen, user]);
+
+  // Determine if current user can edit client info (only MANAGER/OWNER roles)
+  useEffect(() => {
+    const canEditClientInfo = user?.role === "MANAGER" || user?.role === "ADMIN" || user?.role === "SUPERADMIN";
+    setIsClientInfoLocked(!canEditClientInfo && clientInfoSource === "auto");
+  }, [user?.role, clientInfoSource]);
+
+  const autoFillClientInfo = async () => {
+    if (!user) {
+      setClientInfoSource("missing");
+      toast({
+        title: "⚠️ Client information missing",
+        description: "Please enter client details manually.",
+        variant: "destructive"
+      });
+      return;
+    }
+
+    setIsAutoFillLoading(true);
+    
+    try {
+      // Auto-fill from user account
+      const updatedClientInfo: ClientInfo = {
+        name: user.fullName || "",
+        email: user.email || "",
+        phone: "", // We'll try to get this from a separate API
+        address: "",
+        specialInstructions: clientInfo.specialInstructions
+      };
+
+      // Try to get phone number from user profile/contact info
+      try {
+        const contactInfo = await apiRequest("/api/user/contact-info");
+        if (contactInfo.phone) {
+          updatedClientInfo.phone = contactInfo.phone;
+        }
+      } catch (error) {
+        // Phone number not available, continue without it
+      }
+
+      // Try to get default address
+      if (userAddresses && userAddresses.length > 0) {
+        const defaultAddress = userAddresses.find((addr: any) => addr.isDefault) || userAddresses[0];
+        if (defaultAddress) {
+          updatedClientInfo.address = `${defaultAddress.addressLine1}${defaultAddress.addressLine2 ? ', ' + defaultAddress.addressLine2 : ''}, ${defaultAddress.city}`;
+        }
+      }
+
+      setClientInfo(updatedClientInfo);
+      setClientInfoSource("auto");
+      
+      toast({
+        title: "✅ Client information loaded",
+        description: "Customer details have been auto-filled from their account.",
+      });
+    } catch (error) {
+      console.error("Error auto-filling client info:", error);
+      setClientInfoSource("missing");
+      toast({
+        title: "⚠️ Client information missing",
+        description: "Please enter client details manually.",
+        variant: "destructive"
+      });
+    } finally {
+      setIsAutoFillLoading(false);
+    }
+  };
+
+  const orderItems: OrderItem[] = Object.entries(cart).map(([itemId, quantity]) => {
+    const item = menuItems.find(m => m.id === parseInt(itemId));
+    return {
+      id: parseInt(itemId),
+      name: item?.name || "",
+      price: item?.price || "0",
+      quantity: quantity
+    };
+  });
+
+  const subtotal = orderItems.reduce((sum, item) => {
+    return sum + (parseFloat(item.price) * item.quantity);
+  }, 0);
+
+  const deliveryFee = orderType === "delivery" ? 3.50 : 0;
+  const tax = (subtotal + deliveryFee) * 0.1; // 10% tax
+  const total = subtotal + deliveryFee + tax;
+
+  // Validation function
+  const validateCurrentStep = () => {
+    const currentStepData = steps[currentStep];
+    
+    switch (currentStepData.id) {
+      case "order":
+        if (orderItems.length === 0) {
+          toast({
+            title: "Invalid Order",
+            description: "Please add items to your cart before proceeding.",
+            variant: "destructive"
+          });
+          return false;
+        }
+        return true;
+
+      case "info":
+        if (!clientInfo.name.trim()) {
+          toast({
+            title: "Missing Information",
+            description: "Customer name is required.",
+            variant: "destructive"
+          });
+          return false;
+        }
+        if (!clientInfo.phone.trim()) {
+          toast({
+            title: "Missing Information", 
+            description: "Phone number is required.",
+            variant: "destructive"
+          });
+          return false;
+        }
+        if (orderType === "delivery" && !clientInfo.address.trim()) {
+          toast({
+            title: "Missing Information",
+            description: "Delivery address is required for delivery orders.",
+            variant: "destructive"
+          });
+          return false;
+        }
+        return true;
+
+      case "payment":
+        if (!paymentMethod) {
+          toast({
+            title: "Missing Information",
+            description: "Please select a payment method.",
+            variant: "destructive"
+          });
+          return false;
+        }
+        return true;
+
+      default:
+        return true;
+    }
+  };
+
+  // Handle Next button click
+  const handleNext = () => {
+    if (!validateCurrentStep()) {
+      return;
+    }
+
+    if (currentStep < steps.length - 1) {
+      setCurrentStep(currentStep + 1);
+    } else {
+      // Final step - process order
+      processOrder();
+    }
+  };
+
+  // Handle keyboard navigation
+  useEffect(() => {
+    const handleKeyPress = (event: KeyboardEvent) => {
+      if (event.key === "Enter" && isOpen) {
+        event.preventDefault();
+        handleNext();
+      }
+    };
+
+    if (isOpen) {
+      document.addEventListener("keydown", handleKeyPress);
+      return () => {
+        document.removeEventListener("keydown", handleKeyPress);
+      };
+    }
+  }, [isOpen, currentStep, clientInfo, orderType, paymentMethod]);
+
+  const createOrderMutation = useMutation({
+    mutationFn: async (orderData: any) => {
+      return apiRequest("/api/orders", {
+        method: "POST",
+        body: JSON.stringify(orderData)
+      });
+    },
+    onSuccess: (order) => {
+      toast({
+        title: "Order Placed Successfully!",
+        description: `Order #${order.orderNumber} has been submitted.`,
+      });
+      onOrderComplete?.(order);
+      onClose();
+      queryClient.invalidateQueries({ queryKey: ["/api/orders"] });
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Order Failed",
+        description: error.message || "Failed to place order. Please try again.",
+        variant: "destructive"
+      });
+    }
+  });
+
+  const processOrder = async () => {
+    const orderData = {
+      businessId,
+      userId: user?.id,
+      serviceType: orderType.toUpperCase(),
+      orderItems: orderItems.map(item => ({
+        menuItemId: item.id,
+        quantity: item.quantity,
+        price: parseFloat(item.price)
+      })),
+      subtotal,
+      taxAmount: tax,
+      deliveryFee,
+      totalAmount: total,
+      paymentMethodId: paymentMethod === "card" ? 1 : null, // Mock payment method
+      specialInstructions: clientInfo.specialInstructions,
+      deliveryAddress: orderType === "delivery" ? {
+        name: clientInfo.name,
+        phone: clientInfo.phone,
+        address: clientInfo.address
+      } : null,
+      clientInfo: {
+        name: clientInfo.name,
+        phone: clientInfo.phone,
+        email: clientInfo.email
+      }
+    };
+
+    createOrderMutation.mutate(orderData);
+  };
+
+  const handleClientInfoChange = (field: keyof ClientInfo, value: string) => {
+    if (isClientInfoLocked) {
+      toast({
+        title: "Information Locked",
+        description: "Only managers can edit auto-filled client information.",
+        variant: "destructive"
+      });
+      return;
+    }
+    
+    setClientInfo(prev => ({
+      ...prev,
+      [field]: value
+    }));
+    
+    if (clientInfoSource === "auto") {
+      setClientInfoSource("manual");
+    }
+  };
+
+  return (
+    <Dialog open={isOpen} onOpenChange={onClose}>
+      <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <ShoppingCart className="h-5 w-5" />
+            Order Processing - {businessName}
+            <Badge variant="outline" className="ml-auto">
+              Step {currentStep + 1} of {steps.length}
+            </Badge>
+          </DialogTitle>
+        </DialogHeader>
+
+        <div className="space-y-6">
+          {/* Progress Steps */}
+          <div className="flex items-center justify-between">
+            {steps.map((step, index) => (
+              <div key={step.id} className="flex items-center">
+                <div className={`flex items-center justify-center w-8 h-8 rounded-full text-sm font-medium ${
+                  index <= currentStep 
+                    ? "bg-primary text-primary-foreground" 
+                    : "bg-muted text-muted-foreground"
+                }`}>
+                  {index < currentStep ? <CheckCircle className="h-4 w-4" /> : index + 1}
+                </div>
+                <span className={`ml-2 text-sm ${
+                  index <= currentStep ? "text-foreground" : "text-muted-foreground"
+                }`}>
+                  {step.label}
+                </span>
+                {index < steps.length - 1 && (
+                  <ChevronRight className="h-4 w-4 mx-4 text-muted-foreground" />
+                )}
+              </div>
+            ))}
+          </div>
+
+          <Separator />
+
+          {/* Step Content */}
+          {currentStep === 0 && (
+            <Card>
+              <CardHeader>
+                <CardTitle>Order Items</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                {orderItems.map((item) => (
+                  <div key={item.id} className="flex items-center justify-between p-3 border rounded-lg">
+                    <div className="flex-1">
+                      <h4 className="font-medium">{item.name}</h4>
+                      <p className="text-sm text-muted-foreground">
+                        ${item.price} each
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm">Qty: {item.quantity}</span>
+                      <span className="font-medium">
+                        ${(parseFloat(item.price) * item.quantity).toFixed(2)}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+
+                <Separator />
+
+                <div className="space-y-2">
+                  <div className="flex justify-between">
+                    <span>Subtotal:</span>
+                    <span>${subtotal.toFixed(2)}</span>
+                  </div>
+                  {deliveryFee > 0 && (
+                    <div className="flex justify-between">
+                      <span>Delivery Fee:</span>
+                      <span>${deliveryFee.toFixed(2)}</span>
+                    </div>
+                  )}
+                  <div className="flex justify-between">
+                    <span>Tax (10%):</span>
+                    <span>${tax.toFixed(2)}</span>
+                  </div>
+                  <Separator />
+                  <div className="flex justify-between font-bold text-lg">
+                    <span>Total:</span>
+                    <span>${total.toFixed(2)}</span>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-4 mt-4">
+                  <Button
+                    variant={orderType === "pickup" ? "default" : "outline"}
+                    onClick={() => setOrderType("pickup")}
+                    className="h-20 flex flex-col items-center gap-2"
+                  >
+                    <Clock className="h-5 w-5" />
+                    Pickup
+                  </Button>
+                  <Button
+                    variant={orderType === "delivery" ? "default" : "outline"}
+                    onClick={() => setOrderType("delivery")}
+                    className="h-20 flex flex-col items-center gap-2"
+                  >
+                    <MapPin className="h-5 w-5" />
+                    Delivery
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+          )}
+
+          {currentStep === 1 && (
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <User className="h-5 w-5" />
+                  Client Information
+                  {clientInfoSource === "auto" && (
+                    <Badge variant="secondary" className="ml-2">
+                      <CheckCircle className="h-3 w-3 mr-1" />
+                      Auto-filled
+                    </Badge>
+                  )}
+                  {isClientInfoLocked && (
+                    <Badge variant="outline" className="ml-2">
+                      <Lock className="h-3 w-3 mr-1" />
+                      Locked
+                    </Badge>
+                  )}
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                {isAutoFillLoading && (
+                  <div className="space-y-2">
+                    <Skeleton className="h-4 w-full" />
+                    <Skeleton className="h-4 w-3/4" />
+                  </div>
+                )}
+                
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="name">Full Name *</Label>
+                    <Input
+                      id="name"
+                      value={clientInfo.name}
+                      onChange={(e) => handleClientInfoChange("name", e.target.value)}
+                      placeholder="Customer full name"
+                      disabled={isClientInfoLocked}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="phone">Phone Number *</Label>
+                    <Input
+                      id="phone"
+                      value={clientInfo.phone}
+                      onChange={(e) => handleClientInfoChange("phone", e.target.value)}
+                      placeholder="Customer phone number"
+                      disabled={isClientInfoLocked}
+                    />
+                  </div>
+                </div>
+                
+                <div className="space-y-2">
+                  <Label htmlFor="email">Email Address</Label>
+                  <Input
+                    id="email"
+                    type="email"
+                    value={clientInfo.email}
+                    onChange={(e) => handleClientInfoChange("email", e.target.value)}
+                    placeholder="customer@example.com"
+                    disabled={isClientInfoLocked}
+                  />
+                </div>
+
+                {orderType === "delivery" && (
+                  <div className="space-y-2">
+                    <Label htmlFor="address">Delivery Address *</Label>
+                    <Textarea
+                      id="address"
+                      value={clientInfo.address}
+                      onChange={(e) => handleClientInfoChange("address", e.target.value)}
+                      placeholder="Full delivery address"
+                      rows={3}
+                      disabled={isClientInfoLocked}
+                    />
+                  </div>
+                )}
+
+                <div className="space-y-2">
+                  <Label htmlFor="instructions">Special Instructions</Label>
+                  <Textarea
+                    id="instructions"
+                    value={clientInfo.specialInstructions}
+                    onChange={(e) => handleClientInfoChange("specialInstructions", e.target.value)}
+                    placeholder="Any special requests or instructions..."
+                    rows={2}
+                  />
+                </div>
+
+                {clientInfoSource === "missing" && (
+                  <div className="flex items-center gap-2 p-3 bg-yellow-50 border border-yellow-200 rounded-lg">
+                    <AlertTriangle className="h-4 w-4 text-yellow-600" />
+                    <span className="text-sm text-yellow-800">
+                      Client information could not be auto-filled. Please enter manually.
+                    </span>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          )}
+
+          {currentStep === 2 && (
+            <Card>
+              <CardHeader>
+                <CardTitle>Payment Method</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="grid grid-cols-2 gap-4">
+                  <Button
+                    variant={paymentMethod === "card" ? "default" : "outline"}
+                    onClick={() => setPaymentMethod("card")}
+                    className="h-20 flex flex-col items-center gap-2"
+                  >
+                    <CreditCard className="h-5 w-5" />
+                    Credit Card
+                  </Button>
+                  <Button
+                    variant={paymentMethod === "cash" ? "default" : "outline"}
+                    onClick={() => setPaymentMethod("cash")}
+                    className="h-20 flex flex-col items-center gap-2"
+                  >
+                    <Users className="h-5 w-5" />
+                    Cash
+                  </Button>
+                </div>
+
+                <div className="p-4 bg-muted/50 rounded-lg">
+                  <h4 className="font-medium mb-2">Order Summary</h4>
+                  <div className="space-y-1 text-sm">
+                    <div className="flex justify-between">
+                      <span>Service Type:</span>
+                      <span className="capitalize">{orderType}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span>Customer:</span>
+                      <span>{clientInfo.name}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span>Payment:</span>
+                      <span className="capitalize">{paymentMethod}</span>
+                    </div>
+                    <Separator className="my-2" />
+                    <div className="flex justify-between font-bold">
+                      <span>Total Amount:</span>
+                      <span>${total.toFixed(2)}</span>
+                    </div>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          )}
+
+          {/* Navigation Footer */}
+          <div className="flex items-center justify-between pt-4 border-t">
+            <Button 
+              variant="outline" 
+              onClick={() => setCurrentStep(Math.max(0, currentStep - 1))}
+              disabled={currentStep === 0}
+            >
+              Previous
+            </Button>
+            
+            <Button 
+              onClick={handleNext}
+              disabled={createOrderMutation.isPending}
+              size="lg"
+              className="min-w-[120px] text-lg font-medium"
+            >
+              {createOrderMutation.isPending ? (
+                "Processing..."
+              ) : currentStep === steps.length - 1 ? (
+                "Complete Order"
+              ) : (
+                <>
+                  Next
+                  <ChevronRight className="h-4 w-4 ml-1" />
+                </>
+              )}
+            </Button>
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
