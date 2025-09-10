@@ -1620,3 +1620,13 @@ export type InsertChallengeLike = z.infer<typeof insertChallengeLikeSchema>;
 
 export type ChallengeLeaderboard = typeof challengeLeaderboards.$inferSelect;
 export type InsertChallengeLeaderboard = z.infer<typeof insertChallengeLeaderboardSchema>;
+
+// Friend system types (missing exports)
+export type Friendship = typeof friendships.$inferSelect;
+export type InsertFriendship = z.infer<typeof insertFriendshipSchema>;
+
+export type FriendGift = typeof friendGifts.$inferSelect;
+export type InsertFriendGift = z.infer<typeof insertFriendGiftSchema>;
+
+// Export orders alias to match storage imports
+export const orders = newOrders;
