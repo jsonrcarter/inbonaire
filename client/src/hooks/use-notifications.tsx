@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, createContext, useContext, ReactNode } from 'react';
-import { useAuth } from './use-auth';
+import { useAuth } from '@/hooks/use-auth-minimal';
 import { 
   requestNotificationPermission,
   registerServiceWorker,
@@ -113,7 +113,7 @@ export function useNotifications() {
   const enableNotifications = useCallback(async () => {
     try {
       setIsLoading(true);
-      
+
       // Request permission
       const permissionGranted = await requestNotificationPermission();
       if (!permissionGranted) {
@@ -124,29 +124,29 @@ export function useNotifications() {
         });
         return false;
       }
-      
+
       // Get VAPID key and subscribe
       if (!vapidKey) {
         throw new Error('VAPID public key not available');
       }
-      
+
       const subscription = await subscribeToPushNotifications(vapidKey);
       if (!subscription) {
         throw new Error('Failed to create subscription');
       }
-      
+
       // Send subscription to server
       await sendSubscriptionToServer(subscription);
-      
+
       // Update state
       setIsEnabled(true);
       queryClient.invalidateQueries({ queryKey: ['/api/notifications/preferences'] });
-      
+
       toast({
         title: 'Notifications Enabled',
         description: 'You will now receive notifications about new deals and events.',
       });
-      
+
       return true;
     } catch (error) {
       console.error('Error enabling notifications:', error);
@@ -166,19 +166,19 @@ export function useNotifications() {
   const disableNotifications = useCallback(async () => {
     try {
       setIsLoading(true);
-      
+
       // Remove subscription from server
       await removeSubscriptionFromServer();
-      
+
       // Update state
       setIsEnabled(false);
       queryClient.invalidateQueries({ queryKey: ['/api/notifications/preferences'] });
-      
+
       toast({
         title: 'Notifications Disabled',
         description: 'You will no longer receive notifications.',
       });
-      
+
       return true;
     } catch (error) {
       console.error('Error disabling notifications:', error);
@@ -216,7 +216,7 @@ const NotificationContext = createContext<ReturnType<typeof useNotifications> | 
 // NotificationProvider component
 export function NotificationProvider({ children }: { children: ReactNode }) {
   const notificationValue = useNotifications();
-  
+
   return (
     <NotificationContext.Provider value={notificationValue}>
       {children}
