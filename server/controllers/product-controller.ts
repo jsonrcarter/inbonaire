@@ -3,6 +3,7 @@ import { storage } from '../storage';
 import { logger } from '../logger';
 import { z } from 'zod';
 import { insertProductSchema } from '@shared/schema';
+import { syncManager } from '../sync-manager';
 
 // Product validation schema
 const productSchema = z.object({
@@ -104,6 +105,9 @@ export const createProduct = async (req: Request, res: Response): Promise<void> 
     
     logger.info(`New product created: ${newProduct.name} for business ID ${newProduct.businessId}`);
     
+    // Sync product creation via WebSocket
+    syncManager.syncProductCreated(newProduct.businessId, newProduct);
+    
     res.status(201).json(newProduct);
   } catch (error) {
     logger.error('Error creating product:', error);
@@ -144,6 +148,9 @@ export const updateProduct = async (req: Request, res: Response): Promise<void> 
     const updatedProduct = await storage.updateProduct(productId, updateData);
     
     logger.info(`Product updated: ${updatedProduct.name} (ID: ${productId})`);
+    
+    // Sync product update via WebSocket
+    syncManager.syncProductUpdated(businessId, updatedProduct);
     
     res.status(200).json(updatedProduct);
   } catch (error) {

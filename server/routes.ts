@@ -14,6 +14,7 @@ import Stripe from 'stripe';
 import * as inventoryController from './controllers/inventory-controller';
 import * as productController from './controllers/product-controller';
 import { initializeAdCampaigns, getBusinessesWithPremiumStatus, activateAdCampaign, deactivateAdCampaign, getPremiumStatus } from "./ad-campaign-service";
+import { syncManager } from './sync-manager';
 
 
 // Initialize Stripe with the secret key
@@ -635,6 +636,9 @@ app.post("/api/business/menu-items", async (req, res) => {
       ...req.body,
       businessId: businessAccount.businessId
     });
+
+    // Sync menu item creation via WebSocket
+    syncManager.syncMenuUpdated(businessAccount.businessId, menuItem);
 
     res.status(201).json(menuItem);
   } catch (error) {
@@ -2630,6 +2634,10 @@ app.post("/api/user/profile-picture", async (req, res) => {
         ...req.body,
         businessId
       });
+
+      // Sync service creation via WebSocket
+      syncManager.syncServiceCreated(businessId, service);
+
       res.status(201).json(service);
     } catch (error) {
       console.error('Error creating business service:', error);

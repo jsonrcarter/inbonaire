@@ -10,7 +10,7 @@ interface SyncClient {
 }
 
 interface SyncMessage {
-  type: 'order_created' | 'order_updated' | 'inventory_updated' | 'business_status_changed' | 'menu_updated';
+  type: 'order_created' | 'order_updated' | 'inventory_updated' | 'business_status_changed' | 'menu_updated' | 'product_created' | 'product_updated' | 'service_created' | 'service_updated';
   data: any;
   businessId?: number;
   customerId?: number;
@@ -206,6 +206,52 @@ class SyncManager {
     });
 
     // Notify relevant customers (those with active orders, favorites, etc.)
+    // This would require additional customer targeting logic
+  }
+
+  // Sync product updates
+  syncProductCreated(businessId: number, productData: any) {
+    this.broadcastToBusiness(businessId, {
+      type: 'product_created',
+      data: productData,
+      timestamp: new Date()
+    });
+
+    // Also notify customers viewing this business's products
+    // This would require additional customer targeting logic
+  }
+
+  syncProductUpdated(businessId: number, productData: any) {
+    this.broadcastToBusiness(businessId, {
+      type: 'product_updated',
+      data: productData,
+      timestamp: new Date()
+    });
+
+    // Also notify customers viewing this business's products
+    // This would require additional customer targeting logic
+  }
+
+  // Sync service updates
+  syncServiceCreated(businessId: number, serviceData: any) {
+    this.broadcastToBusiness(businessId, {
+      type: 'service_created',
+      data: serviceData,
+      timestamp: new Date()
+    });
+
+    // Also notify customers viewing this business's services
+    // This would require additional customer targeting logic
+  }
+
+  syncServiceUpdated(businessId: number, serviceData: any) {
+    this.broadcastToBusiness(businessId, {
+      type: 'service_updated',
+      data: serviceData,
+      timestamp: new Date()
+    });
+
+    // Also notify customers viewing this business's services
     // This would require additional customer targeting logic
   }
 
