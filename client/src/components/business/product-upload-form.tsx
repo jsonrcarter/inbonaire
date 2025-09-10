@@ -1,0 +1,468 @@
+import { useState } from "react";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useForm } from "react-hook-form";
+import { z } from "zod";
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from "@/components/ui/form";
+import { 
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue
+} from "@/components/ui/select";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
+import { Switch } from "@/components/ui/switch";
+import { Badge } from "@/components/ui/badge";
+import { Loader2, Plus, X } from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { apiRequest } from "@/lib/queryClient";
+
+// Form validation schema based on our products table
+const productSchema = z.object({
+  name: z.string().min(1, "Name is required"),
+  description: z.string().min(1, "Description is required"),
+  basePrice: z.coerce.number().min(0, "Price must be a positive number"),
+  category: z.string().min(1, "Category is required"),
+  images: z.array(z.string().url()).default([]),
+  inStock: z.boolean().default(true),
+  stockQuantity: z.coerce.number().int().min(0, "Stock quantity must be positive").default(0),
+  sizes: z.array(z.object({
+    name: z.string(),
+    price: z.number(),
+    inStock: z.boolean()
+  })).default([]),
+  tags: z.array(z.string()).default([]),
+  sku: z.string().optional(),
+  weight: z.string().optional(),
+  dimensions: z.string().optional(),
+  specifications: z.record(z.string()).default({}),
+});
+
+const PRODUCT_CATEGORIES = [
+  "CLOTHING", "ELECTRONICS", "HOME_GARDEN", "HEALTH_BEAUTY", 
+  "SPORTS_OUTDOORS", "BOOKS_MEDIA", "TOYS_GAMES", "FOOD_BEVERAGES",
+  "ACCESSORIES", "GIFTS", "OTHER"
+];
+
+const COMMON_TAGS = [
+  "new", "bestseller", "sale", "limited-edition", "eco-friendly", 
+  "premium", "handmade", "imported", "local", "organic"
+];
+
+interface ProductUploadFormProps {
+  businessId: number;
+}
+
+export function ProductUploadForm({ businessId }: ProductUploadFormProps) {
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [newImageUrl, setNewImageUrl] = useState("");
+  const [newSpecKey, setNewSpecKey] = useState("");
+  const [newSpecValue, setNewSpecValue] = useState("");
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+
+  const form = useForm<z.infer<typeof productSchema>>({
+    resolver: zodResolver(productSchema),
+    defaultValues: {
+      name: "",
+      description: "",
+      basePrice: 0,
+      category: "",
+      images: [],
+      inStock: true,
+      stockQuantity: 0,
+      sizes: [],
+      tags: [],
+      sku: "",
+      weight: "",
+      dimensions: "",
+      specifications: {},
+    },
+  });
+
+  const createProductMutation = useMutation({
+    mutationFn: async (data: z.infer<typeof productSchema>) => {
+      const productData = {
+        ...data,
+        businessId,
+        displayOrder: 0,
+        rating: 0,
+        reviewCount: 0,
+        purchaseCount: 0,
+      };
+      return apiRequest(`/api/business/${businessId}/products`, {
+        method: "POST",
+        body: JSON.stringify(productData),
+      });
+    },
+    onSuccess: () => {
+      toast({
+        title: "Product Added",
+        description: "Your product has been successfully added to your shop.",
+      });
+      form.reset();
+      queryClient.invalidateQueries({ queryKey: ["/api/business", businessId, "products"] });
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to add product. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const handleSubmit = async (values: z.infer<typeof productSchema>) => {
+    setIsSubmitting(true);
+    try {
+      await createProductMutation.mutateAsync(values);
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const addImage = () => {
+    if (newImageUrl) {
+      const currentImages = form.getValues("images");
+      form.setValue("images", [...currentImages, newImageUrl]);
+      setNewImageUrl("");
+    }
+  };
+
+  const removeImage = (index: number) => {
+    const currentImages = form.getValues("images");
+    form.setValue("images", currentImages.filter((_, i) => i !== index));
+  };
+
+  const addTag = (tag: string) => {
+    const currentTags = form.getValues("tags");
+    if (!currentTags.includes(tag)) {
+      form.setValue("tags", [...currentTags, tag]);
+    }
+  };
+
+  const removeTag = (tag: string) => {
+    const currentTags = form.getValues("tags");
+    form.setValue("tags", currentTags.filter(t => t !== tag));
+  };
+
+  const addSpecification = () => {
+    if (newSpecKey && newSpecValue) {
+      const currentSpecs = form.getValues("specifications");
+      form.setValue("specifications", {
+        ...currentSpecs,
+        [newSpecKey]: newSpecValue
+      });
+      setNewSpecKey("");
+      setNewSpecValue("");
+    }
+  };
+
+  const removeSpecification = (key: string) => {
+    const currentSpecs = form.getValues("specifications");
+    const { [key]: removed, ...rest } = currentSpecs;
+    form.setValue("specifications", rest);
+  };
+
+  return (
+    <Form {...form}>
+      <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-6">
+        {/* Basic Information */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <FormField
+            control={form.control}
+            name="name"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Product Name*</FormLabel>
+                <FormControl>
+                  <Input placeholder="e.g., Wireless Bluetooth Headphones" {...field} />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+
+          <FormField
+            control={form.control}
+            name="category"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Category*</FormLabel>
+                <Select onValueChange={field.onChange} defaultValue={field.value}>
+                  <FormControl>
+                    <SelectTrigger>
+                      <SelectValue placeholder="Select category" />
+                    </SelectTrigger>
+                  </FormControl>
+                  <SelectContent>
+                    {PRODUCT_CATEGORIES.map((category) => (
+                      <SelectItem key={category} value={category}>
+                        {category.replace(/_/g, " ").toLowerCase().replace(/\b\w/g, l => l.toUpperCase())}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+        </div>
+
+        <FormField
+          control={form.control}
+          name="description"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Description*</FormLabel>
+              <FormControl>
+                <Textarea 
+                  placeholder="Describe your product, its features, and benefits..."
+                  rows={4}
+                  {...field} 
+                />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
+        {/* Pricing and Inventory */}
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+          <FormField
+            control={form.control}
+            name="basePrice"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Base Price ($)*</FormLabel>
+                <FormControl>
+                  <Input type="number" step="0.01" min="0" placeholder="0.00" {...field} />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+
+          <FormField
+            control={form.control}
+            name="stockQuantity"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Stock Quantity*</FormLabel>
+                <FormControl>
+                  <Input type="number" min="0" placeholder="100" {...field} />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+
+          <FormField
+            control={form.control}
+            name="sku"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>SKU</FormLabel>
+                <FormControl>
+                  <Input placeholder="ABC-123" {...field} />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+
+          <FormField
+            control={form.control}
+            name="weight"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Weight</FormLabel>
+                <FormControl>
+                  <Input placeholder="2.5 lbs" {...field} />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+        </div>
+
+        <FormField
+          control={form.control}
+          name="dimensions"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Dimensions</FormLabel>
+              <FormControl>
+                <Input placeholder="10 x 8 x 4 inches" {...field} />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
+        {/* Product Images */}
+        <div className="space-y-3">
+          <FormLabel>Product Images</FormLabel>
+          <div className="flex gap-2">
+            <Input
+              placeholder="https://example.com/product-image.jpg"
+              value={newImageUrl}
+              onChange={(e) => setNewImageUrl(e.target.value)}
+            />
+            <Button type="button" onClick={addImage} disabled={!newImageUrl}>
+              <Plus className="h-4 w-4" />
+            </Button>
+          </div>
+          {form.watch("images").length > 0 && (
+            <div className="space-y-2">
+              {form.watch("images").map((image, index) => (
+                <div key={index} className="flex items-center justify-between p-3 border rounded">
+                  <span className="text-sm truncate flex-1">{image}</span>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => removeImage(index)}
+                  >
+                    <X className="h-4 w-4" />
+                  </Button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Product Tags */}
+        <div className="space-y-3">
+          <FormLabel>Product Tags</FormLabel>
+          <div className="flex flex-wrap gap-2">
+            {COMMON_TAGS.map((tag) => (
+              <Button
+                key={tag}
+                type="button"
+                variant={form.watch("tags").includes(tag) ? "default" : "outline"}
+                size="sm"
+                onClick={() => form.watch("tags").includes(tag) ? removeTag(tag) : addTag(tag)}
+              >
+                {form.watch("tags").includes(tag) ? <X className="h-3 w-3 mr-1" /> : <Plus className="h-3 w-3 mr-1" />}
+                {tag}
+              </Button>
+            ))}
+          </div>
+          {form.watch("tags").length > 0 && (
+            <div className="flex flex-wrap gap-2 mt-2">
+              {form.watch("tags").map((tag) => (
+                <Badge key={tag} variant="secondary" className="flex items-center gap-1">
+                  {tag}
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="h-4 w-4 p-0"
+                    onClick={() => removeTag(tag)}
+                  >
+                    <X className="h-3 w-3" />
+                  </Button>
+                </Badge>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Product Specifications */}
+        <div className="space-y-3">
+          <FormLabel>Product Specifications</FormLabel>
+          <div className="grid grid-cols-2 gap-2">
+            <Input
+              placeholder="Specification name"
+              value={newSpecKey}
+              onChange={(e) => setNewSpecKey(e.target.value)}
+            />
+            <div className="flex gap-2">
+              <Input
+                placeholder="Specification value"
+                value={newSpecValue}
+                onChange={(e) => setNewSpecValue(e.target.value)}
+              />
+              <Button type="button" onClick={addSpecification} disabled={!newSpecKey || !newSpecValue}>
+                <Plus className="h-4 w-4" />
+              </Button>
+            </div>
+          </div>
+          {Object.keys(form.watch("specifications")).length > 0 && (
+            <div className="space-y-2">
+              {Object.entries(form.watch("specifications")).map(([key, value]) => (
+                <div key={key} className="flex items-center justify-between p-3 border rounded">
+                  <div className="flex gap-2">
+                    <span className="font-medium text-sm">{key}:</span>
+                    <span className="text-sm">{value}</span>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => removeSpecification(key)}
+                  >
+                    <X className="h-4 w-4" />
+                  </Button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Stock Status Toggle */}
+        <FormField
+          control={form.control}
+          name="inStock"
+          render={({ field }) => (
+            <FormItem className="flex flex-row items-center justify-between rounded-lg border p-4">
+              <div className="space-y-0.5">
+                <FormLabel className="text-base">In Stock</FormLabel>
+                <div className="text-sm text-muted-foreground">
+                  Toggle whether this product is currently available for purchase
+                </div>
+              </div>
+              <FormControl>
+                <Switch
+                  checked={field.value}
+                  onCheckedChange={field.onChange}
+                />
+              </FormControl>
+            </FormItem>
+          )}
+        />
+
+        {/* Submit Button */}
+        <div className="flex gap-4">
+          <Button 
+            type="submit" 
+            disabled={isSubmitting || createProductMutation.isPending}
+            className="flex-1"
+          >
+            {(isSubmitting || createProductMutation.isPending) && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            Add Product
+          </Button>
+          <Button 
+            type="button" 
+            variant="outline" 
+            onClick={() => form.reset()}
+            disabled={isSubmitting || createProductMutation.isPending}
+          >
+            Clear Form
+          </Button>
+        </div>
+      </form>
+    </Form>
+  );
+}

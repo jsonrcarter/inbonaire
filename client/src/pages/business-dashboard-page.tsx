@@ -34,6 +34,7 @@ import { Badge } from "@/components/ui/badge";
 import { AppHeader } from "@/components/app-header";
 import { CRPTabContent } from "@/components/business/crp-tab-content";
 import { InventorySimple } from "@/components/business/inventory-simple";
+import { BusinessUpload } from "@/components/business/business-upload";
 import { ServiceDashboard } from "@/components/business/service-dashboard";
 import { 
   Dialog,
@@ -160,10 +161,11 @@ export default function BusinessDashboardPage() {
           </div>
 
         <Tabs defaultValue="overview" value={activeTab} onValueChange={setActiveTab}>
-          <TabsList className="grid w-full grid-cols-5">
+          <TabsList className="grid w-full grid-cols-6">
             <TabsTrigger value="overview">Overview</TabsTrigger>
             <TabsTrigger value="orders">Orders</TabsTrigger>
             <TabsTrigger value="inventory">Inventory</TabsTrigger>
+            <TabsTrigger value="upload">Upload</TabsTrigger>
             <TabsTrigger value="analytics">Analytics</TabsTrigger>
             <TabsTrigger value="crp">CRP</TabsTrigger>
           </TabsList>
@@ -251,6 +253,10 @@ export default function BusinessDashboardPage() {
 
           <TabsContent value="inventory">
             <InventorySimple businessAccount={businessAccount || {}} />
+          </TabsContent>
+
+          <TabsContent value="upload">
+            <BusinessUpload business={business} businessAccount={businessAccount} />
           </TabsContent>
 
           <TabsContent value="crp">
