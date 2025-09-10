@@ -77,7 +77,7 @@
     window.addEventListener('DOMContentLoaded', (event) => {
       setTimeout(() => {
         const root = document.getElementById('root');
-        if (root && root.children.length === 1 && root.firstChild.classList.contains('fallback-container')) {
+        if (root && root.children.length === 1 && root.firstChild && root.firstChild.classList && root.firstChild.classList.contains('fallback-container')) {
           console.log('Application taking longer than expected to load');
         }
       }, 5000);

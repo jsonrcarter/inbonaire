@@ -45,7 +45,7 @@ app.use((req, res, next) => {
 });
 
 (async () => {
-  const server = await registerRoutes(app);
+  await registerRoutes(app);
 
   app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
     const status = err.status || err.statusCode || 500;
@@ -55,6 +55,9 @@ app.use((req, res, next) => {
     throw err;
   });
 
+  // Create HTTP server before Vite setup
+  const httpServer = createServer(app);
+  
   // importantly only setup vite in development and after
   // setting up all the other routes so the catch-all route
   // doesn't interfere with the other routes
@@ -63,7 +66,7 @@ app.use((req, res, next) => {
   console.log("Environment:", env);
 
   if (env === "development") {
-    await setupVite(app, server);
+    await setupVite(app, httpServer);
     console.log("Using Vite development server");
   } else {
     serveStatic(app);
@@ -74,7 +77,6 @@ app.use((req, res, next) => {
   // this serves both the API and the client.
   // It is the only port that is not firewalled.
   const PORT = process.env.PORT || 5000;
-  const httpServer = createServer(app);
 
   // Proper error handling for the server
   httpServer.on('error', (error: any) => {

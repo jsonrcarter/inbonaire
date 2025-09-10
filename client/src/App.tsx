@@ -6,7 +6,7 @@ import { Toaster } from '@/components/ui/toaster';
 import { BottomNavigation } from '@/components/bottom-navigation';
 
 // Import providers
-import { AuthProvider } from '@/hooks/use-auth-minimal';
+import { AuthProvider } from '@/hooks/use-auth';
 import { ThemeProvider } from '@/hooks/use-theme-minimal';
 import { LanguageProvider } from '@/hooks/use-language';
 import { NotificationProvider } from '@/hooks/use-notifications';
@@ -14,7 +14,7 @@ import { LocationProvider } from '@/hooks/use-location';
 
 // Import pages
 import HomePage from '@/pages/home-page';
-import FoodPage from '@/pages/food-page';
+import FoodPageWorking from '@/pages/food-page-working';
 import ShoppingPage from '@/pages/shopping-page';
 import ServicesPage from '@/pages/services-page';
 import EventsPage from '@/pages/events-page';
@@ -50,9 +50,9 @@ export default function App() {
               <Router>
                 <div className="min-h-screen bg-background text-foreground">
                   <Switch>
-                    <Route path="/" component={FoodPage} />
+                    <Route path="/" component={FoodPageWorking} />
                     <Route path="/home" component={HomePage} />
-                    <Route path="/food" component={FoodPage} />
+                    <Route path="/food" component={FoodPageWorking} />
                     <Route path="/shopping" component={ShoppingPage} />
                     <Route path="/services" component={ServicesPage} />
                     <Route path="/events" component={EventsPage} />

@@ -5,7 +5,7 @@ export default function ThemeEnforcer() {
   React.useEffect(() => {
     try {
       const root = document.documentElement;
-      if (!root.classList.contains('light') && !root.classList.contains('dark')) {
+      if (root && root.classList && !root.classList.contains('light') && !root.classList.contains('dark')) {
         const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
         root.classList.add(prefersDark ? 'dark' : 'light');
       }
@@ -19,6 +19,3 @@ export default function ThemeEnforcer() {
 
 // Named export for compatibility
 export { ThemeEnforcer };
-export function ThemeEnforcer() {
-  return React.createElement(ThemeEnforcer);
-}

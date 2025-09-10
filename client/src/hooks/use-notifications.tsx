@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, createContext, useContext, ReactNode } from 'react';
-import { useAuth } from '@/hooks/use-auth-minimal';
+import { useAuth } from '@/hooks/use-auth';
 import { 
   requestNotificationPermission,
   registerServiceWorker,
@@ -224,11 +224,20 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
   );
 }
 
-// Hook to use notification context
+// Hook to use notification context with safe defaults
 export function useNotificationContext() {
   const context = useContext(NotificationContext);
   if (!context) {
-    throw new Error('useNotificationContext must be used within a NotificationProvider');
+    console.warn('useNotificationContext used outside NotificationProvider - using safe defaults');
+    return {
+      isEnabled: false,
+      isLoading: false,
+      preferences: null,
+      enableNotifications: () => Promise.resolve(false),
+      disableNotifications: () => Promise.resolve(false),
+      updatePreferences: () => {},
+      error: null
+    };
   }
   return context;
 }

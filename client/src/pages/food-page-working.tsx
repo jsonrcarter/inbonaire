@@ -62,7 +62,10 @@ export default function FoodPage() {
 
   // Filter restaurants
   const filteredRestaurants = restaurants.filter((restaurant: any) => {
-    if (searchQuery && !restaurant.name.toLowerCase().includes(searchQuery.toLowerCase())) return false;
+    if (searchQuery) {
+      const name = typeof restaurant.name === 'string' ? restaurant.name : '';
+      if (!name.toLowerCase().includes(searchQuery.toLowerCase())) return false;
+    }
     
     if (selectedCategory !== "ALL" && restaurant.categories && Array.isArray(restaurant.categories)) {
       if (!restaurant.categories.includes(selectedCategory)) return false;
@@ -72,8 +75,8 @@ export default function FoodPage() {
       const isVeganCertified = restaurant.isVeganCertified === true;
       const hasVeganOptions = restaurant.hasVeganOptions === true;
       const containsVeganKeywords = 
-        (restaurant.name && restaurant.name.toLowerCase().includes("vegan")) || 
-        (restaurant.description && restaurant.description.toLowerCase().includes("vegan")) ||
+        (restaurant.name && typeof restaurant.name === 'string' && restaurant.name.toLowerCase().includes("vegan")) || 
+        (restaurant.description && typeof restaurant.description === 'string' && restaurant.description.toLowerCase().includes("vegan")) ||
         (restaurant.tags && Array.isArray(restaurant.tags) && restaurant.tags.includes("vegan"));
       if (!(isVeganCertified || hasVeganOptions || containsVeganKeywords)) return false;
     }
@@ -82,8 +85,8 @@ export default function FoodPage() {
       const isGlutenFreeCertified = restaurant.isGlutenFreeCertified === true;
       const hasGlutenFreeOptions = restaurant.hasGlutenFreeOptions === true;
       const containsGlutenFreeKeywords = 
-        (restaurant.name && restaurant.name.toLowerCase().includes("gluten")) || 
-        (restaurant.description && restaurant.description.toLowerCase().includes("gluten")) ||
+        (restaurant.name && typeof restaurant.name === 'string' && restaurant.name.toLowerCase().includes("gluten")) || 
+        (restaurant.description && typeof restaurant.description === 'string' && restaurant.description.toLowerCase().includes("gluten")) ||
         (restaurant.tags && Array.isArray(restaurant.tags) && restaurant.tags.includes("gluten-free"));
       if (!(isGlutenFreeCertified || hasGlutenFreeOptions || containsGlutenFreeKeywords)) return false;
     }
@@ -92,9 +95,9 @@ export default function FoodPage() {
       const isHealthyCertified = restaurant.isHealthyCertified === true;
       const hasHealthyOptions = restaurant.hasHealthyOptions === true;
       const containsHealthyKeywords = 
-        (restaurant.name && restaurant.name.toLowerCase().includes("healthy")) || 
-        (restaurant.description && restaurant.description.toLowerCase().includes("healthy")) ||
-        (restaurant.description && restaurant.description.toLowerCase().includes("organic")) ||
+        (restaurant.name && typeof restaurant.name === 'string' && restaurant.name.toLowerCase().includes("healthy")) || 
+        (restaurant.description && typeof restaurant.description === 'string' && restaurant.description.toLowerCase().includes("healthy")) ||
+        (restaurant.description && typeof restaurant.description === 'string' && restaurant.description.toLowerCase().includes("organic")) ||
         (restaurant.tags && Array.isArray(restaurant.tags) && 
          (restaurant.tags.includes("healthy") || restaurant.tags.includes("organic") || restaurant.tags.includes("fresh")));
       if (!(isHealthyCertified || hasHealthyOptions || containsHealthyKeywords)) return false;
@@ -105,17 +108,20 @@ export default function FoodPage() {
 
   return (
     <div className="min-h-screen bg-background text-foreground pb-20">
+{/* Temporarily commented out to isolate .contains error
       <AppHeader onSearch={setSearchQuery} />
+*/}
       
       <main className="container mx-auto px-4 pb-20">
-        {/* Breadcrumbs */}
+{/* Temporarily commented out to isolate .contains error
         <div className="my-2">
           <CustomBreadcrumbs 
             items={[{ label: 'Food' }]}
           />
         </div>
+*/}
 
-        {/* Deals Section */}
+{/* Temporarily commented out Deals section to isolate .contains error
         <section className="mb-4">
           <div className="flex justify-between items-center mb-3">
             <h2 className="text-lg font-bold">Deals of the Week</h2>
@@ -134,6 +140,7 @@ export default function FoodPage() {
             </div>
           </div>
         </section>
+*/}
         
         {/* Restaurant Filters */}
         <section className="my-4">
@@ -145,7 +152,7 @@ export default function FoodPage() {
             </Button>
           </div>
           
-          {/* Dietary Filters */}
+{/* Temporarily commented out to isolate .contains error 
           <DietaryFilters
             veganActive={veganFilterActive}
             glutenFreeActive={glutenFreeFilterActive}
@@ -154,12 +161,15 @@ export default function FoodPage() {
             onToggleGlutenFree={toggleGlutenFreeFilter}
             onToggleHealthyChoice={toggleHealthyChoiceFilter}
           />
+*/}
           
+{/* Temporarily commented out to isolate .contains error
           <CategoryFilters 
             categories={[{ id: "ALL", label: "All" }, ...RESTAURANT_CATEGORIES]}
             selectedCategory={selectedCategory}
             onSelectCategory={setSelectedCategory}
           />
+*/}
         </section>
         
         {/* Restaurant Grid */}
@@ -168,11 +178,13 @@ export default function FoodPage() {
             <div className="py-8 text-center text-muted-foreground">Loading restaurants...</div>
           ) : filteredRestaurants.length > 0 ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+              {/* Temporarily commented out BusinessCard to isolate .contains error */}
               {filteredRestaurants.map((restaurant: any) => (
-                <BusinessCard 
-                  key={restaurant.id} 
-                  business={{ ...restaurant, businessType: 'RESTAURANT' }}
-                />
+                <div key={restaurant.id} className="p-4 border rounded-lg">
+                  <h3 className="font-semibold">{restaurant.name}</h3>
+                  <p className="text-sm text-gray-600">{restaurant.description}</p>
+                  <p className="text-xs text-gray-500">Restaurant placeholder</p>
+                </div>
               ))}
             </div>
           ) : (
