@@ -108,18 +108,14 @@ export default function FoodPage() {
 
   return (
     <div className="min-h-screen bg-background text-foreground pb-20">
-{/* Temporarily commented out to isolate .contains error
       <AppHeader onSearch={setSearchQuery} />
-*/}
       
       <main className="container mx-auto px-4 pb-20">
-{/* Temporarily commented out to isolate .contains error
         <div className="my-2">
           <CustomBreadcrumbs 
             items={[{ label: 'Food' }]}
           />
         </div>
-*/}
 
 {/* Temporarily commented out Deals section to isolate .contains error
         <section className="mb-4">
@@ -152,7 +148,6 @@ export default function FoodPage() {
             </Button>
           </div>
           
-{/* Temporarily commented out to isolate .contains error 
           <DietaryFilters
             veganActive={veganFilterActive}
             glutenFreeActive={glutenFreeFilterActive}
@@ -161,15 +156,12 @@ export default function FoodPage() {
             onToggleGlutenFree={toggleGlutenFreeFilter}
             onToggleHealthyChoice={toggleHealthyChoiceFilter}
           />
-*/}
           
-{/* Temporarily commented out to isolate .contains error
           <CategoryFilters 
             categories={[{ id: "ALL", label: "All" }, ...RESTAURANT_CATEGORIES]}
             selectedCategory={selectedCategory}
             onSelectCategory={setSelectedCategory}
           />
-*/}
         </section>
         
         {/* Restaurant Grid */}
