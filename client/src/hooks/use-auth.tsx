@@ -58,15 +58,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         description: "You have successfully logged in.",
       });
 
-      // Apply user preferences immediately after login/registration
-      if (user.preferredLanguage) {
-        const { setLanguage } = await import('./use-language');
-        // Note: This will be properly implemented when the language hook is initialized
-      }
-      if (user.themePreference) {
-        const { setTheme } = await import('./use-theme-minimal');
-        // Note: This will be properly implemented when the theme hook is initialized
-      }
+      // User preferences will be applied by their respective providers when they detect user changes
     },
     onError: (error: Error) => {
       toast({
@@ -89,15 +81,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         description: "Your account has been created successfully.",
       });
 
-       // Apply user preferences immediately after login/registration
-       if (user.preferredLanguage) {
-        const { setLanguage } = await import('./use-language');
-        // Note: This will be properly implemented when the language hook is initialized
-      }
-      if (user.themePreference) {
-        const { setTheme } = await import('./use-theme-minimal');
-        // Note: This will be properly implemented when the theme hook is initialized
-      }
+      // User preferences will be applied by their respective providers when they detect user changes
     },
     onError: (error: Error) => {
       toast({

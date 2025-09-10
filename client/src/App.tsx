@@ -6,7 +6,7 @@ import { Toaster } from '@/components/ui/toaster';
 import { BottomNavigation } from '@/components/bottom-navigation';
 
 // Import providers
-import { AuthProvider } from '@/hooks/use-auth';
+import { AuthProvider } from '@/hooks/use-auth-minimal';
 import { ThemeProvider } from '@/hooks/use-theme-minimal';
 import { LanguageProvider } from '@/hooks/use-language';
 import { NotificationProvider } from '@/hooks/use-notifications';
