@@ -144,12 +144,8 @@ export default function FoodPage() {
         
         {/* Restaurant Filters */}
         <section className="my-4">
-          <div className="mb-2 flex justify-between items-center">
+          <div className="mb-2">
             <h2 className="text-lg font-bold">Restaurants</h2>
-            <Button variant="outline" size="sm" className="flex items-center" onClick={toggleMapDrawer}>
-              <Map className="h-4 w-4 mr-1" />
-              {isMapDrawerOpen ? "Hide Map" : "View Map"}
-            </Button>
           </div>
           
           <DietaryFilters
