@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { AppHeader } from "@/components/app-header";
+import { AdBanner } from "@/components/ad-banner";
 import { BusinessCard } from "@/components/business-card";
 import { CategoryFilters } from "@/components/category-filters";
 import { DietaryFilters } from "@/components/dietary-filters";
@@ -111,6 +112,11 @@ export default function FoodPage() {
       <AppHeader onSearch={setSearchQuery} />
       
       <main className="container mx-auto px-4 pb-20">
+        {/* Advertisement Banner */}
+        <section className="mt-4 mb-4">
+          <AdBanner />
+        </section>
+
         <div className="my-2">
           <CustomBreadcrumbs 
             items={[{ label: 'Food' }]}
