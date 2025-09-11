@@ -102,11 +102,11 @@ export default function FoodPage() {
 
   // Restaurant categories
   const RESTAURANT_CATEGORIES = [
-    { id: "FINE_DINING", label: "Fine Dining" },
-    { id: "CASUAL_DINING", label: "Casual Dining" },
-    { id: "FAST_FOOD", label: "Fast Food" },
-    { id: "COFFEE_SHOP", label: "Coffee & Bakery" },
-    { id: "BAR_GRILL", label: "Bar & Grill" },
+    { id: "LOCAL_SOUL_FOOD", label: "Local Soul Food" },
+    { id: "FINE_DINING", label: "Fine dining" },
+    { id: "INTERNATIONAL", label: "International" },
+    { id: "FAST_FOOD", label: "Fast food" },
+    { id: "FOOD_TRUCK", label: "Food truck" },
     { id: "SEAFOOD", label: "Seafood" },
     { id: "ITALIAN", label: "Italian" },
     { id: "ASIAN", label: "Asian" },
