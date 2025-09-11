@@ -269,7 +269,7 @@ export default function FoodPage() {
           {/* Deals Section - Updated button text */}
           <section className="mb-4">
             <div className="flex justify-between items-center mb-3">
-              <h2 className="text-lg font-bold">Deals of the Week</h2>
+              <h2 className="text-lg font-bold">Special Deals</h2>
             </div>
 
             <div className="overflow-x-auto pb-2 -mx-4 px-4">

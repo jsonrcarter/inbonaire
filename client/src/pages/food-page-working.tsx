@@ -122,7 +122,7 @@ export default function FoodPage() {
 
         <section className="mb-4">
           <div className="flex justify-between items-center mb-3">
-            <h2 className="text-lg font-bold">Deals of the Week</h2>
+            <h2 className="text-lg font-bold">Special Deals</h2>
             <a href="#" className="text-sm text-primary font-medium">View All</a>
           </div>
           
