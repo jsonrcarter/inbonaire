@@ -60,6 +60,10 @@ export default function EventsPage() {
   const [showFilters, setShowFilters] = useState(false);
   const [selectedChallenge, setSelectedChallenge] = useState<any>(null);
   const [showChallengeDetails, setShowChallengeDetails] = useState(false);
+  const [selectedEvent, setSelectedEvent] = useState<any>(null);
+  const [showEventDetails, setShowEventDetails] = useState(false);
+  const [selectedHappyHour, setSelectedHappyHour] = useState<any>(null);
+  const [showHappyHourDetails, setShowHappyHourDetails] = useState(false);
   const [, navigate] = useLocation();
 
   // Join challenge mutation
@@ -528,7 +532,14 @@ export default function EventsPage() {
     ) : null;
 
     return (
-      <Card key={event.id} className="overflow-hidden hover:shadow-lg transition-all duration-300 cursor-pointer">
+      <Card 
+        key={event.id} 
+        className="overflow-hidden hover:shadow-lg transition-all duration-300 cursor-pointer"
+        onClick={() => {
+          setSelectedEvent(event);
+          setShowEventDetails(true);
+        }}
+      >
         <div className="relative flex">
           {/* Left Side - Image (40% width) */}
           <div className="relative w-2/5 overflow-hidden">
@@ -978,7 +989,14 @@ export default function EventsPage() {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {mockHappyHourEvents.map((event, index) => (
                   
-                    <Card key={event.id || index} className="overflow-hidden min-h-fit">
+                    <Card 
+                      key={event.id || index} 
+                      className="overflow-hidden min-h-fit cursor-pointer hover:shadow-lg transition-all duration-300"
+                      onClick={() => {
+                        setSelectedHappyHour(event);
+                        setShowHappyHourDetails(true);
+                      }}
+                    >
                       <CardContent className="p-0">
                         <div className="relative">
                           {/* Image */}
@@ -1137,6 +1155,261 @@ export default function EventsPage() {
                 </Button>
               </div>
             </div>
+          </DialogContent>
+        </Dialog>
+
+        {/* Happy Hour Details Modal */}
+        <Dialog open={showHappyHourDetails} onOpenChange={setShowHappyHourDetails}>
+          <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto bg-background text-foreground border">
+            {selectedHappyHour && (
+              <>
+                <DialogHeader>
+                  <DialogTitle className="text-xl text-foreground font-bold">
+                    {selectedHappyHour.title}
+                  </DialogTitle>
+                </DialogHeader>
+
+                <div className="flex flex-col md:flex-row gap-6">
+                  {/* Left Side - Image (with fade-out on right edge for md+ screens) */}
+                  <div className="relative h-48 md:h-auto md:w-80 md:flex-shrink-0 rounded-lg overflow-hidden">
+                    <img 
+                      src={selectedHappyHour.imageUrl} 
+                      alt={selectedHappyHour.title}
+                      className="w-full h-full object-cover"
+                    />
+                    {/* Fade-out gradient on right edge (only on md+ screens) */}
+                    <div className="hidden md:block absolute inset-y-0 right-0 w-16 bg-gradient-to-l from-background to-transparent pointer-events-none"></div>
+                    <div className="absolute top-3 left-3">
+                      <Badge 
+                        variant="secondary"
+                        className="text-sm px-3 py-1"
+                      >
+                        {selectedHappyHour.category}
+                      </Badge>
+                    </div>
+                  </div>
+
+                  {/* Right Side - All Details */}
+                  <div className="flex-1 space-y-6">
+                    <div>
+                      <h3 className="font-semibold mb-2 text-foreground">About This Happy Hour</h3>
+                      <p className="text-muted-foreground">{selectedHappyHour.description}</p>
+                    </div>
+
+                    <div className="p-4 bg-muted/50 rounded-lg border">
+                      <div className="flex items-center gap-3 mb-2">
+                        <div className="text-foreground font-medium">{selectedHappyHour.businessName}</div>
+                      </div>
+                      <Button 
+                        variant="outline" 
+                        size="sm"
+                        className="border-border text-foreground hover:bg-muted mt-2"
+                        onClick={() => {
+                          if (selectedHappyHour.businessId) {
+                            window.location.href = `/business/${selectedHappyHour.businessId}`;
+                          }
+                        }}
+                      >
+                        Visit Business
+                      </Button>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-4">
+                      <div className="space-y-3">
+                        <div>
+                          <h4 className="font-medium text-sm text-foreground">Time</h4>
+                          <p className="text-sm text-muted-foreground flex items-center gap-1">
+                            <Clock className="h-4 w-4" />
+                            {selectedHappyHour.time}
+                          </p>
+                        </div>
+                        <div>
+                          <h4 className="font-medium text-sm text-foreground">Location</h4>
+                          <p className="text-sm text-muted-foreground flex items-center gap-1">
+                            <MapPin className="h-4 w-4" />
+                            {selectedHappyHour.location}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="space-y-3">
+                        <div>
+                          <h4 className="font-medium text-sm text-foreground">Special</h4>
+                          <p className="text-sm font-medium text-green-600 dark:text-green-400">
+                            Happy Hour Prices!
+                          </p>
+                        </div>
+                        <div>
+                          <h4 className="font-medium text-sm text-foreground">Day</h4>
+                          <p className="text-sm text-muted-foreground">
+                            {format(selectedHappyHour.date, "EEEE, MMM d")}
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-3 pt-4 border-t">
+                      <Button 
+                        className="flex-1"
+                        onClick={() => {
+                          if (selectedHappyHour.businessId) {
+                            setShowHappyHourDetails(false);
+                            window.location.href = `/business/${selectedHappyHour.businessId}`;
+                          }
+                        }}
+                      >
+                        <Beer className="h-4 w-4 mr-2" />
+                        View Menu
+                      </Button>
+                      <Button 
+                        variant="outline" 
+                        onClick={() => {
+                          setSelectedEventTitle(selectedHappyHour.title);
+                          setShowHappyHourDetails(false);
+                          setShowInviteDialog(true);
+                        }}
+                      >
+                        <UserPlus className="h-4 w-4 mr-2" />
+                        Invite Friends
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+              </>
+            )}
+          </DialogContent>
+        </Dialog>
+
+        {/* Event Details Modal */}
+        <Dialog open={showEventDetails} onOpenChange={setShowEventDetails}>
+          <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto bg-background text-foreground border">
+            {selectedEvent && (
+              <>
+                <DialogHeader>
+                  <DialogTitle className="text-xl text-foreground font-bold">
+                    {selectedEvent.title}
+                  </DialogTitle>
+                </DialogHeader>
+
+                <div className="flex flex-col md:flex-row gap-6">
+                  {/* Left Side - Image (with fade-out on right edge for md+ screens) */}
+                  <div className="relative h-48 md:h-auto md:w-80 md:flex-shrink-0 rounded-lg overflow-hidden">
+                    <img 
+                      src={selectedEvent.imageUrl} 
+                      alt={selectedEvent.title}
+                      className="w-full h-full object-cover"
+                    />
+                    {/* Fade-out gradient on right edge (only on md+ screens) */}
+                    <div className="hidden md:block absolute inset-y-0 right-0 w-16 bg-gradient-to-l from-background to-transparent pointer-events-none"></div>
+                    <div className="absolute top-3 left-3">
+                      <Badge 
+                        variant="secondary"
+                        className="text-sm px-3 py-1"
+                      >
+                        {selectedEvent.category}
+                      </Badge>
+                    </div>
+                  </div>
+
+                  {/* Right Side - All Details */}
+                  <div className="flex-1 space-y-6">
+                    <div>
+                      <h3 className="font-semibold mb-2 text-foreground">About This Event</h3>
+                      <p className="text-muted-foreground">{selectedEvent.description}</p>
+                    </div>
+
+                    <div className="p-4 bg-muted/50 rounded-lg border">
+                      <div className="flex items-center gap-3 mb-2">
+                        <div className="text-foreground font-medium">{selectedEvent.businessName}</div>
+                      </div>
+                      <Button 
+                        variant="outline" 
+                        size="sm"
+                        className="border-border text-foreground hover:bg-muted mt-2"
+                        onClick={() => {
+                          if (selectedEvent.businessId) {
+                            window.location.href = `/business/${selectedEvent.businessId}`;
+                          }
+                        }}
+                      >
+                        Visit Business
+                      </Button>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-4">
+                      <div className="space-y-3">
+                        <div>
+                          <h4 className="font-medium text-sm text-foreground">Date & Time</h4>
+                          <p className="text-sm text-muted-foreground flex items-center gap-1">
+                            <Calendar className="h-4 w-4" />
+                            {format(selectedEvent.date, "MMM d, yyyy")} at {selectedEvent.time}
+                          </p>
+                        </div>
+                        <div>
+                          <h4 className="font-medium text-sm text-foreground">Location</h4>
+                          <p className="text-sm text-muted-foreground flex items-center gap-1">
+                            <MapPin className="h-4 w-4" />
+                            {selectedEvent.location}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="space-y-3">
+                        {selectedEvent.price && (
+                          <div>
+                            <h4 className="font-medium text-sm text-foreground">Price</h4>
+                            <p className="text-sm font-medium text-green-600 dark:text-green-400">
+                              ${selectedEvent.price}
+                            </p>
+                          </div>
+                        )}
+                        <div>
+                          <h4 className="font-medium text-sm text-foreground">Availability</h4>
+                          <p className="text-sm text-muted-foreground">
+                            {selectedEvent.ticketsAvailable ? 'Tickets Available' : 'Sold Out'}
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-3 pt-4 border-t">
+                      {selectedEvent.ticketsAvailable ? (
+                        <Button 
+                          className="flex-1"
+                          onClick={() => {
+                            setShowEventDetails(false);
+                            toast({
+                              title: "Ticket Purchase",
+                              description: `Redirecting to purchase tickets for ${selectedEvent.title}`,
+                            });
+                          }}
+                        >
+                          <Ticket className="h-4 w-4 mr-2" />
+                          {selectedEvent.price ? `Buy Ticket - $${selectedEvent.price}` : 'Get Free Ticket'}
+                        </Button>
+                      ) : (
+                        <Button 
+                          className="flex-1"
+                          variant="secondary"
+                          disabled
+                        >
+                          Sold Out
+                        </Button>
+                      )}
+                      <Button 
+                        variant="outline" 
+                        onClick={() => {
+                          setSelectedEventTitle(selectedEvent.title);
+                          setShowEventDetails(false);
+                          setShowInviteDialog(true);
+                        }}
+                      >
+                        <UserPlus className="h-4 w-4 mr-2" />
+                        Invite Friends
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+              </>
+            )}
           </DialogContent>
         </Dialog>
 

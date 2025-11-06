@@ -3,6 +3,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DietaryFilters } from "@/components/dietary-filters";
 import { OrderPopup } from "@/components/order-popup";
 import { PremiumTag } from "@/components/premium-tag";
@@ -60,6 +61,8 @@ export function RestaurantLayout({
   const [glutenFreeFilterActive, setGlutenFreeFilterActive] = useState(false);
   const [healthyChoiceFilterActive, setHealthyChoiceFilterActive] = useState(false);
   const [isOrderPopupOpen, setIsOrderPopupOpen] = useState(false);
+  const [selectedMenuItem, setSelectedMenuItem] = useState<MenuItem | null>(null);
+  const [showMenuItemDetails, setShowMenuItemDetails] = useState(false);
 
   const updateCart = (itemId: number, change: number) => {
     setCart(prev => {
@@ -434,7 +437,14 @@ export function RestaurantLayout({
                     {filteredMenuItems
                       .filter(item => item.category === category)
                       .map(item => (
-                        <div key={item.id} className="restaurant-item border rounded-lg p-4 hover:shadow-md transition-shadow">
+                        <div 
+                          key={item.id} 
+                          className="restaurant-item border rounded-lg p-4 hover:shadow-md transition-shadow cursor-pointer"
+                          onClick={() => {
+                            setSelectedMenuItem(item);
+                            setShowMenuItemDetails(true);
+                          }}
+                        >
                           <div className="flex gap-4">
                             <img 
                               src={item.image}
@@ -727,6 +737,119 @@ export function RestaurantLayout({
           </div>
         </CardContent>
       </Card>
+
+      {/* Menu Item Details Dialog */}
+      <Dialog open={showMenuItemDetails} onOpenChange={setShowMenuItemDetails}>
+        <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto bg-background text-foreground border">
+          {selectedMenuItem && (
+            <>
+              <DialogHeader>
+                <DialogTitle className="text-xl text-foreground font-bold">
+                  {selectedMenuItem.name}
+                </DialogTitle>
+              </DialogHeader>
+
+              <div className="flex flex-col md:flex-row gap-6">
+                {/* Left Side - Image (with fade-out on right edge for md+ screens) */}
+                <div className="relative h-48 md:h-auto md:w-80 md:flex-shrink-0 rounded-lg overflow-hidden">
+                  <img 
+                    src={selectedMenuItem.image} 
+                    alt={selectedMenuItem.name}
+                    className="w-full h-full object-cover"
+                  />
+                  {/* Fade-out gradient on right edge (only on md+ screens) */}
+                  <div className="hidden md:block absolute inset-y-0 right-0 w-16 bg-gradient-to-l from-background to-transparent pointer-events-none"></div>
+                  {selectedMenuItem.popular && (
+                    <div className="absolute top-3 left-3">
+                      <Badge className="text-sm px-3 py-1">
+                        Popular
+                      </Badge>
+                    </div>
+                  )}
+                </div>
+
+                {/* Right Side - All Details */}
+                <div className="flex-1 space-y-6">
+                  <div>
+                    <h3 className="font-semibold mb-2 text-foreground">Description</h3>
+                    <p className="text-muted-foreground">{selectedMenuItem.description}</p>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="space-y-3">
+                      <div>
+                        <h4 className="font-medium text-sm text-foreground">Price</h4>
+                        <p className="text-2xl font-bold text-green-600 dark:text-green-400">
+                          ${selectedMenuItem.price}
+                        </p>
+                      </div>
+                      <div>
+                        <h4 className="font-medium text-sm text-foreground">Category</h4>
+                        <p className="text-sm text-muted-foreground capitalize">
+                          {selectedMenuItem.category}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="space-y-3">
+                      {selectedMenuItem.dietary && selectedMenuItem.dietary.length > 0 && (
+                        <div>
+                          <h4 className="font-medium text-sm text-foreground mb-2">Dietary Info</h4>
+                          <div className="flex flex-wrap gap-1">
+                            {selectedMenuItem.dietary.map(diet => (
+                              <Badge key={diet} variant="outline" className="text-xs capitalize">
+                                {diet}
+                              </Badge>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-3 pt-4 border-t">
+                    <div className="flex items-center gap-2">
+                      <Button 
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          if (cart[selectedMenuItem.id] > 0) {
+                            updateCart(selectedMenuItem.id, -1);
+                          }
+                        }}
+                        disabled={!cart[selectedMenuItem.id] || cart[selectedMenuItem.id] === 0}
+                      >
+                        <Minus className="h-4 w-4" />
+                      </Button>
+                      <span className="w-8 text-center font-medium">
+                        {cart[selectedMenuItem.id] || 0}
+                      </span>
+                      <Button 
+                        variant="outline"
+                        size="sm"
+                        onClick={() => updateCart(selectedMenuItem.id, 1)}
+                      >
+                        <Plus className="h-4 w-4" />
+                      </Button>
+                    </div>
+                    <Button 
+                      className="flex-1"
+                      onClick={() => {
+                        if (!cart[selectedMenuItem.id] || cart[selectedMenuItem.id] === 0) {
+                          updateCart(selectedMenuItem.id, 1);
+                        }
+                        setShowMenuItemDetails(false);
+                      }}
+                    >
+                      <ShoppingCart className="h-4 w-4 mr-2" />
+                      {cart[selectedMenuItem.id] > 0 ? 'Update Cart' : 'Add to Cart'}
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
 
       {/* Order Popup */}
       <OrderPopup

@@ -33,6 +33,7 @@ interface ServiceItem {
   popular?: boolean;
   requirements?: string;
   benefits?: string[];
+  photos?: string[]; // For rental listings - max 7 photos
 }
 
 interface NewProduct {
@@ -419,7 +420,7 @@ export function ServiceLayout({
 
       {/* Service Details Dialog - Large Popup Similar to Community Challenges */}
       <Dialog open={showServiceDetails} onOpenChange={setShowServiceDetails}>
-        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto bg-background text-foreground border">
+        <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto bg-background text-foreground border">
           {selectedService && (
             <>
               <DialogHeader>
@@ -428,15 +429,17 @@ export function ServiceLayout({
                 </DialogTitle>
               </DialogHeader>
 
-              <div className="space-y-6">
-                {/* Service Image */}
+              <div className="flex flex-col md:flex-row gap-6">
+                {/* Left Side - Image (with fade-out on right edge for md+ screens) */}
                 {selectedService.imageUrl && (
-                  <div className="relative h-48 rounded-lg overflow-hidden">
+                  <div className="relative h-48 md:h-auto md:w-80 md:flex-shrink-0 rounded-lg overflow-hidden">
                     <img 
                       src={selectedService.imageUrl} 
                       alt={selectedService.name}
                       className="w-full h-full object-cover"
                     />
+                    {/* Fade-out gradient on right edge (only on md+ screens) */}
+                    <div className="hidden md:block absolute inset-y-0 right-0 w-16 bg-gradient-to-l from-background to-transparent pointer-events-none"></div>
                     {selectedService.popular && (
                       <div className="absolute top-3 left-3">
                         <Badge className="text-sm px-3 py-1">
@@ -447,13 +450,33 @@ export function ServiceLayout({
                   </div>
                 )}
 
-                {/* Full Description */}
-                <div>
-                  <h3 className="font-semibold mb-2 text-foreground">About This Service</h3>
-                  <p className="text-muted-foreground">
-                    {selectedService.fullDescription || selectedService.description}
-                  </p>
-                </div>
+                {/* Right Side - All Details */}
+                <div className="flex-1 space-y-6">
+                  {/* Full Description */}
+                  <div>
+                    <h3 className="font-semibold mb-2 text-foreground">About This Service</h3>
+                    <p className="text-muted-foreground">
+                      {selectedService.fullDescription || selectedService.description}
+                    </p>
+                  </div>
+
+                  {/* Photo Gallery - Only for Rental Services (max 7 photos) */}
+                  {selectedService.photos && selectedService.photos.length > 0 && 
+                   selectedService.category.toLowerCase().includes('rental') && (
+                    <div>
+                      <h3 className="font-semibold mb-2 text-foreground">Photo Gallery</h3>
+                      <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
+                        {selectedService.photos.slice(0, 7).map((photo, index) => (
+                          <img 
+                            key={index}
+                            src={photo}
+                            alt={`${selectedService.name} photo ${index + 1}`}
+                            className="w-full h-24 object-cover rounded-lg hover:scale-105 transition-transform cursor-pointer"
+                          />
+                        ))}
+                      </div>
+                    </div>
+                  )}
 
                 {/* Service Details Grid */}
                 <div className="grid grid-cols-2 gap-4">
@@ -510,33 +533,34 @@ export function ServiceLayout({
                   </div>
                 )}
 
-                {/* Requirements */}
-                {selectedService.requirements && (
-                  <div>
-                    <h3 className="font-semibold mb-2 text-foreground">Requirements</h3>
-                    <p className="text-sm text-muted-foreground">{selectedService.requirements}</p>
-                  </div>
-                )}
+                  {/* Requirements */}
+                  {selectedService.requirements && (
+                    <div>
+                      <h3 className="font-semibold mb-2 text-foreground">Requirements</h3>
+                      <p className="text-sm text-muted-foreground">{selectedService.requirements}</p>
+                    </div>
+                  )}
 
-                {/* Action Buttons */}
-                <div className="flex items-center gap-3 pt-4 border-t">
-                  <Button 
-                    className="flex-1"
-                    onClick={() => {
-                      handleBookNow(selectedService);
-                      setShowServiceDetails(false);
-                    }}
-                    data-testid="service-book-button"
-                  >
-                    <Calendar className="h-4 w-4 mr-2" />
-                    Book Now
-                  </Button>
-                  <Button 
-                    variant="outline" 
-                    onClick={() => setShowServiceDetails(false)}
-                  >
-                    Close
-                  </Button>
+                  {/* Action Buttons */}
+                  <div className="flex items-center gap-3 pt-4 border-t">
+                    <Button 
+                      className="flex-1"
+                      onClick={() => {
+                        handleBookNow(selectedService);
+                        setShowServiceDetails(false);
+                      }}
+                      data-testid="service-book-button"
+                    >
+                      <Calendar className="h-4 w-4 mr-2" />
+                      Book Now
+                    </Button>
+                    <Button 
+                      variant="outline" 
+                      onClick={() => setShowServiceDetails(false)}
+                    >
+                      Close
+                    </Button>
+                  </div>
                 </div>
               </div>
             </>
@@ -546,7 +570,7 @@ export function ServiceLayout({
 
       {/* Product Details Dialog */}
       <Dialog open={showProductDetails} onOpenChange={setShowProductDetails}>
-        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto bg-background text-foreground border">
+        <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto bg-background text-foreground border">
           {selectedProduct && (
             <>
               <DialogHeader>
@@ -555,54 +579,61 @@ export function ServiceLayout({
                 </DialogTitle>
               </DialogHeader>
 
-              <div className="space-y-6">
-                {/* Product Image */}
-                <div className="relative h-64 rounded-lg overflow-hidden">
+              <div className="flex flex-col md:flex-row gap-6">
+                {/* Left Side - Image (with fade-out on right edge for md+ screens) */}
+                <div className="relative h-48 md:h-auto md:w-80 md:flex-shrink-0 rounded-lg overflow-hidden">
                   <img 
                     src={selectedProduct.imageUrl} 
                     alt={selectedProduct.name}
                     className="w-full h-full object-cover"
                   />
-                </div>
-
-                {/* Product Description */}
-                <div>
-                  <h3 className="font-semibold mb-2 text-foreground">About This Product</h3>
-                  <p className="text-muted-foreground">{selectedProduct.description}</p>
-                </div>
-
-                {/* Product Details */}
-                <div className="p-4 bg-muted/50 rounded-lg border">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <h4 className="font-medium text-sm text-foreground mb-1">Price</h4>
-                      <p className="text-2xl font-bold text-green-600 dark:text-green-400">
-                        ${selectedProduct.price}
-                      </p>
-                    </div>
+                  {/* Fade-out gradient on right edge (only on md+ screens) */}
+                  <div className="hidden md:block absolute inset-y-0 right-0 w-16 bg-gradient-to-l from-background to-transparent pointer-events-none"></div>
+                  <div className="absolute top-3 left-3">
                     <Badge className="text-sm px-3 py-1">New Product</Badge>
                   </div>
                 </div>
 
-                {/* Action Buttons */}
-                <div className="flex items-center gap-3 pt-4 border-t">
-                  <Button 
-                    className="flex-1"
-                    onClick={() => {
-                      // Add to cart logic here
-                      setShowProductDetails(false);
-                    }}
-                    data-testid="product-add-to-cart"
-                  >
-                    <ShoppingCart className="h-4 w-4 mr-2" />
-                    Add to Cart
-                  </Button>
-                  <Button 
-                    variant="outline" 
-                    onClick={() => setShowProductDetails(false)}
-                  >
-                    Close
-                  </Button>
+                {/* Right Side - All Details */}
+                <div className="flex-1 space-y-6">
+                  {/* Product Description */}
+                  <div>
+                    <h3 className="font-semibold mb-2 text-foreground">About This Product</h3>
+                    <p className="text-muted-foreground">{selectedProduct.description}</p>
+                  </div>
+
+                  {/* Product Details */}
+                  <div className="p-4 bg-muted/50 rounded-lg border">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <h4 className="font-medium text-sm text-foreground mb-1">Price</h4>
+                        <p className="text-2xl font-bold text-green-600 dark:text-green-400">
+                          ${selectedProduct.price}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Action Buttons */}
+                  <div className="flex items-center gap-3 pt-4 border-t">
+                    <Button 
+                      className="flex-1"
+                      onClick={() => {
+                        // Add to cart logic here
+                        setShowProductDetails(false);
+                      }}
+                      data-testid="product-add-to-cart"
+                    >
+                      <ShoppingCart className="h-4 w-4 mr-2" />
+                      Add to Cart
+                    </Button>
+                    <Button 
+                      variant="outline" 
+                      onClick={() => setShowProductDetails(false)}
+                    >
+                      Close
+                    </Button>
+                  </div>
                 </div>
               </div>
             </>
