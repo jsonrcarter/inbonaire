@@ -78,9 +78,9 @@ export function EnhancedOrderPopup({
   onOrderComplete 
 }: EnhancedOrderPopupProps) {
   const [orderType, setOrderType] = useState<"pickup" | "delivery">("pickup");
-  const [paymentMethod, setPaymentMethod] = useState<"card" | "cash">("card");
-  const [isPoolOrder, setIsPoolOrder] = useState(false);
+  const [paymentMethod, setPaymentMethod] = useState<"inwallet" | "pool" | "card" | "cash">("card");
   const [poolCode, setPoolCode] = useState("");
+  const [poolQRCode, setPoolQRCode] = useState("");
   const [clientInfo, setClientInfo] = useState<ClientInfo>({
     name: "",
     phone: "",
@@ -92,8 +92,6 @@ export function EnhancedOrderPopup({
   const [isAutoFillLoading, setIsAutoFillLoading] = useState(false);
   const [clientInfoSource, setClientInfoSource] = useState<"manual" | "auto" | "missing">("missing");
   const [currentStep, setCurrentStep] = useState(0);
-  const [inviteEmails, setInviteEmails] = useState<string[]>([]);
-  const [newInviteEmail, setNewInviteEmail] = useState("");
   const [deliveryLocationType, setDeliveryLocationType] = useState<"manual" | "gps" | "home">("manual");
   const [manualDeliveryAddress, setManualDeliveryAddress] = useState("");
   const [gpsLocation, setGpsLocation] = useState<{lat: number, lng: number} | null>(null);
@@ -450,6 +448,68 @@ export function EnhancedOrderPopup({
     }
   };
 
+  // Generate pool code for Pool Payment
+  const generatePoolCode = async () => {
+    const code = Math.random().toString(36).substring(2, 8).toUpperCase();
+    setPoolCode(code);
+    
+    // Generate QR code
+    try {
+      const QRCode = (await import('qrcode')).default;
+      const poolLink = `${window.location.origin}/pool/${code}`;
+      const qrDataUrl = await QRCode.toDataURL(poolLink, {
+        width: 200,
+        margin: 1
+      });
+      setPoolQRCode(qrDataUrl);
+      
+      toast({
+        title: "Pool Payment Created",
+        description: `Pool code: ${code}`,
+      });
+    } catch (error) {
+      console.error("Error generating QR code:", error);
+      toast({
+        title: "QR Code Error",
+        description: "Failed to generate QR code, but pool code is ready.",
+        variant: "destructive"
+      });
+    }
+  };
+
+  // Copy pool code to clipboard
+  const copyPoolCode = () => {
+    navigator.clipboard.writeText(poolCode);
+    toast({
+      title: "Copied!",
+      description: "Pool code copied to clipboard.",
+    });
+  };
+
+  // Share pool payment link
+  const sharePoolLink = async () => {
+    const poolLink = `${window.location.origin}/pool/${poolCode}`;
+    
+    if (navigator.share) {
+      try {
+        await navigator.share({
+          title: 'Join Pool Payment',
+          text: `Join my pool payment with code: ${poolCode}`,
+          url: poolLink
+        });
+      } catch (error) {
+        console.error('Error sharing:', error);
+      }
+    } else {
+      // Fallback: copy link
+      navigator.clipboard.writeText(poolLink);
+      toast({
+        title: "Link Copied!",
+        description: "Pool payment link copied to clipboard.",
+      });
+    }
+  };
+
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
@@ -724,26 +784,223 @@ export function EnhancedOrderPopup({
               <CardHeader>
                 <CardTitle>Payment Method</CardTitle>
               </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="grid grid-cols-2 gap-4">
-                  <Button
-                    variant={paymentMethod === "card" ? "default" : "outline"}
+              <CardContent className="space-y-6">
+                {/* Payment Method Tiles */}
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                  {/* InWallet */}
+                  <Card
+                    className={`cursor-pointer transition-all hover:shadow-lg ${
+                      paymentMethod === "inwallet" ? "ring-2 ring-primary" : ""
+                    }`}
+                    onClick={() => setPaymentMethod("inwallet")}
+                    data-testid="payment-tile-inwallet"
+                  >
+                    <CardContent className="p-4 flex flex-col items-center gap-2 text-center">
+                      <Wallet className="h-8 w-8 text-purple-600" />
+                      <p className="font-medium text-sm">InWallet</p>
+                      <Badge variant="secondary" className="text-xs">Pay Now</Badge>
+                    </CardContent>
+                  </Card>
+
+                  {/* Pool Payment */}
+                  <Card
+                    className={`cursor-pointer transition-all hover:shadow-lg ${
+                      paymentMethod === "pool" ? "ring-2 ring-primary" : ""
+                    }`}
+                    onClick={() => {
+                      setPaymentMethod("pool");
+                      if (!poolCode) {
+                        generatePoolCode();
+                      }
+                    }}
+                    data-testid="payment-tile-pool"
+                  >
+                    <CardContent className="p-4 flex flex-col items-center gap-2 text-center">
+                      <Users className="h-8 w-8 text-blue-600" />
+                      <p className="font-medium text-sm">Pool Payment</p>
+                      <Badge variant="secondary" className="text-xs">Place Order</Badge>
+                    </CardContent>
+                  </Card>
+
+                  {/* Credit/Debit Card */}
+                  <Card
+                    className={`cursor-pointer transition-all hover:shadow-lg ${
+                      paymentMethod === "card" ? "ring-2 ring-primary" : ""
+                    }`}
                     onClick={() => setPaymentMethod("card")}
-                    className="h-20 flex flex-col items-center gap-2"
+                    data-testid="payment-tile-card"
                   >
-                    <CreditCard className="h-5 w-5" />
-                    Credit Card
-                  </Button>
-                  <Button
-                    variant={paymentMethod === "cash" ? "default" : "outline"}
+                    <CardContent className="p-4 flex flex-col items-center gap-2 text-center">
+                      <CreditCard className="h-8 w-8 text-green-600" />
+                      <p className="font-medium text-sm">Card</p>
+                      <Badge variant="secondary" className="text-xs">Pay Now</Badge>
+                    </CardContent>
+                  </Card>
+
+                  {/* Cash/Tap */}
+                  <Card
+                    className={`cursor-pointer transition-all hover:shadow-lg ${
+                      paymentMethod === "cash" ? "ring-2 ring-primary" : ""
+                    }`}
                     onClick={() => setPaymentMethod("cash")}
-                    className="h-20 flex flex-col items-center gap-2"
+                    data-testid="payment-tile-cash"
                   >
-                    <Users className="h-5 w-5" />
-                    Cash
-                  </Button>
+                    <CardContent className="p-4 flex flex-col items-center gap-2 text-center">
+                      <span className="text-3xl">💵</span>
+                      <p className="font-medium text-sm">Cash/Tap</p>
+                      <Badge variant="secondary" className="text-xs">Place Order</Badge>
+                    </CardContent>
+                  </Card>
                 </div>
 
+                {/* Payment Method Details */}
+                {paymentMethod === "inwallet" && (
+                  <Card className="border-purple-200 bg-purple-50/50">
+                    <CardHeader>
+                      <CardTitle className="text-base flex items-center gap-2">
+                        <Wallet className="h-5 w-5 text-purple-600" />
+                        InWallet Payment
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent className="space-y-3">
+                      <p className="text-sm text-muted-foreground">
+                        Pay securely using your InWallet balance. Instant confirmation.
+                      </p>
+                      <div className="p-3 bg-white rounded border">
+                        <div className="flex justify-between items-center">
+                          <span className="text-sm">Available Balance:</span>
+                          <span className="font-bold text-lg text-purple-600">$250.00</span>
+                        </div>
+                        <div className="flex justify-between items-center mt-2">
+                          <span className="text-sm">Order Total:</span>
+                          <span className="font-bold text-lg">${total.toFixed(2)}</span>
+                        </div>
+                      </div>
+                      <Badge variant="outline" className="w-full justify-center">
+                        Sufficient balance available
+                      </Badge>
+                    </CardContent>
+                  </Card>
+                )}
+
+                {paymentMethod === "pool" && (
+                  <Card className="border-blue-200 bg-blue-50/50">
+                    <CardHeader>
+                      <CardTitle className="text-base flex items-center gap-2">
+                        <Users className="h-5 w-5 text-blue-600" />
+                        Pool Payment
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent className="space-y-4">
+                      <p className="text-sm text-muted-foreground">
+                        Share this order with friends. Everyone can add items and split the cost.
+                      </p>
+                      
+                      {poolCode && (
+                        <div className="space-y-3">
+                          {/* QR Code */}
+                          {poolQRCode && (
+                            <div className="flex justify-center p-4 bg-white rounded border">
+                              <img src={poolQRCode} alt="Pool Payment QR Code" className="w-40 h-40" />
+                            </div>
+                          )}
+                          
+                          {/* Pool Code */}
+                          <div className="p-3 bg-white rounded border">
+                            <Label className="text-xs text-muted-foreground">Pool Code</Label>
+                            <div className="flex items-center gap-2 mt-1">
+                              <Input
+                                value={poolCode}
+                                readOnly
+                                className="font-mono font-bold text-center text-lg"
+                                data-testid="input-pool-code"
+                              />
+                              <Button size="sm" variant="outline" onClick={copyPoolCode} data-testid="button-copy-pool-code">
+                                <Copy className="h-4 w-4" />
+                              </Button>
+                            </div>
+                          </div>
+                          
+                          {/* Status */}
+                          <div className="p-3 bg-white rounded border">
+                            <div className="flex justify-between items-center">
+                              <span className="text-sm">Status:</span>
+                              <Badge variant="outline" className="bg-green-50">Active</Badge>
+                            </div>
+                            <div className="flex justify-between items-center mt-2">
+                              <span className="text-sm">Participants:</span>
+                              <span className="font-medium">1/10</span>
+                            </div>
+                          </div>
+
+                          {/* Share Buttons */}
+                          <div className="grid grid-cols-2 gap-2">
+                            <Button variant="outline" className="w-full" data-testid="button-invite-friends">
+                              <UserPlus className="h-4 w-4 mr-2" />
+                              Invite Friends
+                            </Button>
+                            <Button variant="outline" className="w-full" onClick={sharePoolLink} data-testid="button-share-pool">
+                              <Share2 className="h-4 w-4 mr-2" />
+                              Share Link
+                            </Button>
+                          </div>
+                        </div>
+                      )}
+                    </CardContent>
+                  </Card>
+                )}
+
+                {paymentMethod === "card" && (
+                  <Card className="border-green-200 bg-green-50/50">
+                    <CardHeader>
+                      <CardTitle className="text-base flex items-center gap-2">
+                        <CreditCard className="h-5 w-5 text-green-600" />
+                        Credit/Debit Card
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent className="space-y-3">
+                      <p className="text-sm text-muted-foreground">
+                        Secure payment via Stripe. You'll be redirected to complete payment.
+                      </p>
+                      <div className="p-3 bg-white rounded border flex items-center gap-2">
+                        <Lock className="h-4 w-4 text-green-600" />
+                        <span className="text-sm">256-bit SSL encrypted</span>
+                      </div>
+                      <p className="text-xs text-muted-foreground">
+                        Supports Visa, Mastercard, American Express, and more.
+                      </p>
+                    </CardContent>
+                  </Card>
+                )}
+
+                {paymentMethod === "cash" && (
+                  <Card className="border-orange-200 bg-orange-50/50">
+                    <CardHeader>
+                      <CardTitle className="text-base flex items-center gap-2">
+                        <span className="text-xl">💵</span>
+                        Cash or Tap to Pay
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent className="space-y-3">
+                      <p className="text-sm text-muted-foreground">
+                        Pay with cash or contactless tap when you {orderType === "delivery" ? "receive your delivery" : "pick up your order"}.
+                      </p>
+                      <div className="p-3 bg-white rounded border">
+                        <div className="flex justify-between items-center">
+                          <span className="text-sm">Total to pay:</span>
+                          <span className="font-bold text-lg">${total.toFixed(2)}</span>
+                        </div>
+                      </div>
+                      <Badge variant="outline" className="w-full justify-center">
+                        No prepayment required
+                      </Badge>
+                    </CardContent>
+                  </Card>
+                )}
+
+                <Separator />
+
+                {/* Order Summary */}
                 <div className="p-4 bg-muted/50 rounded-lg">
                   <h4 className="font-medium mb-2">Order Summary</h4>
                   <div className="space-y-1 text-sm">
@@ -753,11 +1010,15 @@ export function EnhancedOrderPopup({
                     </div>
                     <div className="flex justify-between">
                       <span>Customer:</span>
-                      <span>{clientInfo.name}</span>
+                      <span>{clientInfo.name || "Guest"}</span>
                     </div>
                     <div className="flex justify-between">
                       <span>Payment:</span>
-                      <span className="capitalize">{paymentMethod}</span>
+                      <span className="capitalize">
+                        {paymentMethod === "inwallet" ? "InWallet" : 
+                         paymentMethod === "pool" ? "Pool Payment" :
+                         paymentMethod === "card" ? "Card" : "Cash/Tap"}
+                      </span>
                     </div>
                     <Separator className="my-2" />
                     <div className="flex justify-between font-bold">
