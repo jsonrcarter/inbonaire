@@ -28,7 +28,10 @@ import {
   AlertTriangle,
   CheckCircle,
   Lock,
-  User
+  User,
+  Home,
+  Wallet,
+  QrCode
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/use-auth";
@@ -91,6 +94,10 @@ export function EnhancedOrderPopup({
   const [currentStep, setCurrentStep] = useState(0);
   const [inviteEmails, setInviteEmails] = useState<string[]>([]);
   const [newInviteEmail, setNewInviteEmail] = useState("");
+  const [deliveryLocationType, setDeliveryLocationType] = useState<"manual" | "gps" | "home">("manual");
+  const [manualDeliveryAddress, setManualDeliveryAddress] = useState("");
+  const [gpsLocation, setGpsLocation] = useState<{lat: number, lng: number} | null>(null);
+  const [isLoadingGPS, setIsLoadingGPS] = useState(false);
   
   const { user } = useAuth();
   const { toast } = useToast();
@@ -371,6 +378,78 @@ export function EnhancedOrderPopup({
     }
   };
 
+  // Get current GPS location
+  const getCurrentLocation = () => {
+    setIsLoadingGPS(true);
+    
+    if (!navigator.geolocation) {
+      toast({
+        title: "Geolocation Not Supported",
+        description: "Your browser doesn't support geolocation.",
+        variant: "destructive"
+      });
+      setIsLoadingGPS(false);
+      return;
+    }
+
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        const { latitude, longitude } = position.coords;
+        setGpsLocation({ lat: latitude, lng: longitude });
+        setDeliveryLocationType("gps");
+        
+        // Reverse geocode to get address
+        fetch(`https://maps.googleapis.com/maps/api/geocode/json?latlng=${latitude},${longitude}&key=${import.meta.env.VITE_GOOGLE_MAPS_API_KEY}`)
+          .then(res => res.json())
+          .then(data => {
+            if (data.results && data.results[0]) {
+              setManualDeliveryAddress(data.results[0].formatted_address);
+              setClientInfo(prev => ({ ...prev, address: data.results[0].formatted_address }));
+            }
+          })
+          .catch(error => console.error("Reverse geocoding error:", error))
+          .finally(() => setIsLoadingGPS(false));
+        
+        toast({
+          title: "Location Found",
+          description: "Your current location has been set as the delivery address.",
+        });
+      },
+      (error) => {
+        console.error("Geolocation error:", error);
+        toast({
+          title: "Location Error",
+          description: "Could not retrieve your location. Please enter manually.",
+          variant: "destructive"
+        });
+        setIsLoadingGPS(false);
+      }
+    );
+  };
+
+  // Use home address from user account
+  const useHomeAddress = () => {
+    if (userAddresses && userAddresses.length > 0) {
+      const defaultAddress = userAddresses.find((addr: any) => addr.isDefault) || userAddresses[0];
+      if (defaultAddress) {
+        const fullAddress = `${defaultAddress.addressLine1}${defaultAddress.addressLine2 ? ', ' + defaultAddress.addressLine2 : ''}, ${defaultAddress.city}`;
+        setManualDeliveryAddress(fullAddress);
+        setClientInfo(prev => ({ ...prev, address: fullAddress }));
+        setDeliveryLocationType("home");
+        toast({
+          title: "Home Address Selected",
+          description: "Your registered home address has been set.",
+        });
+      }
+    } else {
+      toast({
+        title: "No Home Address",
+        description: "No home address found in your account. Please add one in your profile.",
+        variant: "destructive"
+      });
+    }
+  };
+
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
@@ -463,6 +542,7 @@ export function EnhancedOrderPopup({
                     variant={orderType === "pickup" ? "default" : "outline"}
                     onClick={() => setOrderType("pickup")}
                     className="h-20 flex flex-col items-center gap-2"
+                    data-testid="button-order-type-pickup"
                   >
                     <Clock className="h-5 w-5" />
                     Pickup
@@ -471,11 +551,70 @@ export function EnhancedOrderPopup({
                     variant={orderType === "delivery" ? "default" : "outline"}
                     onClick={() => setOrderType("delivery")}
                     className="h-20 flex flex-col items-center gap-2"
+                    data-testid="button-order-type-delivery"
                   >
                     <MapPin className="h-5 w-5" />
                     Delivery
                   </Button>
                 </div>
+
+                {/* Delivery Location Options */}
+                {orderType === "delivery" && (
+                  <Card className="mt-4 border-2 border-primary/20">
+                    <CardHeader>
+                      <CardTitle className="text-base">Delivery Location</CardTitle>
+                    </CardHeader>
+                    <CardContent className="space-y-4">
+                      <div className="space-y-2">
+                        <Label htmlFor="manual-address">Manual Address Entry</Label>
+                        <Textarea
+                          id="manual-address"
+                          value={manualDeliveryAddress}
+                          onChange={(e) => {
+                            setManualDeliveryAddress(e.target.value);
+                            setDeliveryLocationType("manual");
+                            setClientInfo(prev => ({ ...prev, address: e.target.value }));
+                          }}
+                          placeholder="Enter your delivery address..."
+                          rows={2}
+                          data-testid="input-manual-delivery-address"
+                        />
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-3">
+                        <Button
+                          variant={deliveryLocationType === "gps" ? "default" : "outline"}
+                          onClick={getCurrentLocation}
+                          disabled={isLoadingGPS}
+                          className="h-16 flex flex-col items-center gap-1"
+                          data-testid="button-gps-location"
+                        >
+                          <MapPin className="h-4 w-4" />
+                          <span className="text-xs">
+                            {isLoadingGPS ? "Getting..." : "Use GPS"}
+                          </span>
+                        </Button>
+                        
+                        <Button
+                          variant={deliveryLocationType === "home" ? "default" : "outline"}
+                          onClick={useHomeAddress}
+                          className="h-16 flex flex-col items-center gap-1"
+                          data-testid="button-home-address"
+                        >
+                          <Home className="h-4 w-4" />
+                          <span className="text-xs">Home Address</span>
+                        </Button>
+                      </div>
+
+                      {gpsLocation && deliveryLocationType === "gps" && (
+                        <div className="p-2 bg-primary/10 rounded text-xs">
+                          <p className="font-medium">GPS Coordinates:</p>
+                          <p>Lat: {gpsLocation.lat.toFixed(6)}, Lng: {gpsLocation.lng.toFixed(6)}</p>
+                        </div>
+                      )}
+                    </CardContent>
+                  </Card>
+                )}
               </CardContent>
             </Card>
           )}
