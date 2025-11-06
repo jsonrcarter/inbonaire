@@ -204,7 +204,7 @@ export default function ServicesPage() {
                       variant={selectedCategory === category.id ? "default" : "outline"}
                       size="sm"
                       onClick={() => handleCategorySelect(category.id)}
-                      className="rounded-full flex items-center"
+                      className="rounded-full flex items-center whitespace-nowrap"
                     >
                       {getSubcategoryIcon(category.id)}
                       {category.label}
