@@ -96,8 +96,11 @@ export function EnhancedOrderPopup({
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
-  // Steps configuration
-  const steps = [
+  // Steps configuration - hide Client Info tab when user is logged in
+  const steps = user ? [
+    { id: "order", label: "Order Details", required: true },
+    { id: "payment", label: "Payment", required: true }
+  ] : [
     { id: "order", label: "Order Details", required: true },
     { id: "info", label: "Client Info", required: true },
     { id: "payment", label: "Payment", required: true }
