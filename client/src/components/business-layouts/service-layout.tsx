@@ -3,6 +3,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { PremiumTag } from "@/components/premium-tag";
 import { 
   Calendar, 
   Clock, 
@@ -12,18 +14,33 @@ import {
   User,
   Heart,
   CheckCircle,
-  DollarSign
+  DollarSign,
+  ChevronLeft,
+  ChevronRight,
+  ShoppingCart
 } from "lucide-react";
 
 interface ServiceItem {
   id: number;
   name: string;
   description: string;
+  fullDescription?: string;
   price: string;
   duration: string;
   category: string;
+  imageUrl?: string;
   staff?: string[];
   popular?: boolean;
+  requirements?: string;
+  benefits?: string[];
+}
+
+interface NewProduct {
+  id: number;
+  name: string;
+  description: string;
+  price: string;
+  imageUrl: string;
 }
 
 interface ServiceLayoutProps {
@@ -34,10 +51,15 @@ interface ServiceLayoutProps {
     address: string;
     phone: string;
     imageUrl: string;
+    profileImageUrl?: string;
     rating?: number;
     priceRange: string;
+    isPremium?: boolean;
+    premiumStatus?: string;
   };
   services?: ServiceItem[];
+  newProducts?: NewProduct[];
+  photoGallery?: string[];
   onBookService?: (service: ServiceItem) => void;
   onViewCalendar?: () => void;
 }
@@ -45,11 +67,27 @@ interface ServiceLayoutProps {
 export function ServiceLayout({ 
   business, 
   services = [],
+  newProducts = [],
+  photoGallery = [],
   onBookService,
   onViewCalendar 
 }: ServiceLayoutProps) {
   const [selectedService, setSelectedService] = useState<ServiceItem | null>(null);
+  const [showServiceDetails, setShowServiceDetails] = useState(false);
+  const [selectedProduct, setSelectedProduct] = useState<NewProduct | null>(null);
+  const [showProductDetails, setShowProductDetails] = useState(false);
+  const [currentProductIndex, setCurrentProductIndex] = useState(0);
   
+  // Rename categories
+  const getCategoryDisplayName = (category: string) => {
+    const categoryMap: Record<string, string> = {
+      'massage': 'Primary Services',
+      'skincare': 'Secondary Services',
+      'packages': 'Deals'
+    };
+    return categoryMap[category.toLowerCase()] || category;
+  };
+
   const categories = Array.from(new Set(services.map(service => service.category)));
 
   const handleBookNow = (service: ServiceItem) => {
@@ -57,40 +95,82 @@ export function ServiceLayout({
     onBookService?.(service);
   };
 
+  const handleViewDetails = (service: ServiceItem) => {
+    setSelectedService(service);
+    setShowServiceDetails(true);
+  };
+
+  const nextProduct = () => {
+    if (newProducts.length > 0) {
+      setCurrentProductIndex((prev) => (prev + 1) % newProducts.length);
+    }
+  };
+
+  const prevProduct = () => {
+    if (newProducts.length > 0) {
+      setCurrentProductIndex((prev) => (prev - 1 + newProducts.length) % newProducts.length);
+    }
+  };
+
+  // Mock new products if none provided
+  const displayProducts = newProducts.length > 0 ? newProducts : [
+    {
+      id: 1,
+      name: "Aromatherapy Oil Set",
+      description: "Premium essential oils for relaxation",
+      price: "45.00",
+      imageUrl: "https://images.unsplash.com/photo-1608571423902-eed4a5ad8108?w=400&h=400&fit=crop"
+    },
+    {
+      id: 2,
+      name: "Spa Gift Certificate",
+      description: "Perfect gift for someone special",
+      price: "100.00",
+      imageUrl: "https://images.unsplash.com/photo-1540555700478-4be289fbecef?w=400&h=400&fit=crop"
+    }
+  ];
+
+  // Mock photo gallery if none provided
+  const displayGallery = photoGallery.length > 0 ? photoGallery : [
+    "https://images.unsplash.com/photo-1600334089648-b0d9d3028eb2?w=400&h=300&fit=crop",
+    "https://images.unsplash.com/photo-1544161515-4ab6ce6db874?w=400&h=300&fit=crop",
+    "https://images.unsplash.com/photo-1507652313519-d4e9174996dd?w=400&h=300&fit=crop",
+    "https://images.unsplash.com/photo-1519823551278-64ac92734fb1?w=400&h=300&fit=crop",
+    "https://images.unsplash.com/photo-1552693673-1bf958298935?w=400&h=300&fit=crop",
+    "https://images.unsplash.com/photo-1540555700478-4be289fbecef?w=400&h=300&fit=crop"
+  ];
+
   return (
     <div className="max-w-6xl mx-auto space-y-6">
-      {/* Hero Section */}
+      {/* Hero Section with Profile Photo */}
       <div className="relative h-64 md:h-80 rounded-xl overflow-hidden">
         <img 
           src={business.imageUrl}
           alt={business.name}
           className="w-full h-full object-cover"
         />
-        <div className="absolute inset-0 bg-black/40 flex items-end">
-          <div className="p-6 text-white">
-            <h1 className="text-3xl font-bold mb-2">{business.name}</h1>
-            <p className="text-lg opacity-90 mb-4">{business.description}</p>
-            <div className="flex items-center gap-4 text-sm">
-              <div className="flex items-center gap-1">
-                <MapPin className="h-4 w-4" />
-                <span>{business.address}</span>
-              </div>
-              <div className="flex items-center gap-1">
-                <Phone className="h-4 w-4" />
-                <span>{business.phone}</span>
-              </div>
-              {business.rating && (
-                <div className="flex items-center gap-1">
-                  <Star className="h-4 w-4 fill-yellow-400 text-yellow-400" />
-                  <span>{business.rating}</span>
-                </div>
-              )}
-            </div>
+
+        {/* Profile Photo Thumbnail - Centered */}
+        <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2">
+          <div className="w-24 h-24 rounded-full border-4 border-white overflow-hidden shadow-lg">
+            <img 
+              src={business.profileImageUrl || "https://images.unsplash.com/photo-1507652313519-d4e9174996dd?w=200&h=200&fit=crop&auto=format&q=80"}
+              alt={`${business.name} profile`}
+              className="w-full h-full object-cover"
+            />
           </div>
         </div>
       </div>
 
-      {/* Quick Actions */}
+      {/* Business Name - Below Banner */}
+      <div className="text-center py-4">
+        <div className="flex items-center justify-center gap-2">
+          <h1 className="text-3xl font-bold">{business.name}</h1>
+          <PremiumTag isPremium={business.isPremium || false} size="lg" />
+        </div>
+      </div>
+
+      {/* Action Buttons */}
       <div className="flex flex-wrap gap-3">
         <Button 
           onClick={onViewCalendar}
@@ -106,74 +186,16 @@ export function ServiceLayout({
         </Button>
       </div>
 
-      {/* Services Section */}
-      {services.length > 0 && (
-        <Card>
-          <CardHeader>
-            <div className="flex items-center gap-2">
-              <CheckCircle className="h-5 w-5" />
-              <CardTitle>Our Services</CardTitle>
-            </div>
-            <CardDescription>
-              Professional services tailored to your needs
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            {categories.length > 1 ? (
-              <Tabs defaultValue={categories[0]} className="w-full">
-                <TabsList className="grid w-full grid-cols-3">
-                  {categories.slice(0, 3).map(category => (
-                    <TabsTrigger 
-                      key={category} 
-                      value={category}
-                      className="capitalize"
-                    >
-                      {category.replace('_', ' ')}
-                    </TabsTrigger>
-                  ))}
-                </TabsList>
-                
-                {categories.map(category => (
-                  <TabsContent key={category} value={category} className="mt-6">
-                    <div className="grid gap-4">
-                      {services
-                        .filter(service => service.category === category)
-                        .map(service => (
-                          <ServiceCard 
-                            key={service.id}
-                            service={service}
-                            onBook={() => handleBookNow(service)}
-                          />
-                        ))}
-                    </div>
-                  </TabsContent>
-                ))}
-              </Tabs>
-            ) : (
-              <div className="grid gap-4">
-                {services.map(service => (
-                  <ServiceCard 
-                    key={service.id}
-                    service={service}
-                    onBook={() => handleBookNow(service)}
-                  />
-                ))}
-              </div>
-            )}
-          </CardContent>
-        </Card>
-      )}
-
-      {/* Business Info */}
+      {/* About Us and Business Hours Cards */}
       <div className="grid md:grid-cols-2 gap-6">
-        {/* About */}
+        {/* About Us */}
         <Card>
           <CardHeader>
             <CardTitle>About Us</CardTitle>
           </CardHeader>
-          <CardContent>
-            <p className="text-muted-foreground mb-4">
-              {business.description}
+          <CardContent className="space-y-4">
+            <p className="text-muted-foreground leading-relaxed">
+              {business.description || "Professional services tailored to your wellness and beauty needs. Our experienced staff provides personalized care in a relaxing environment."}
             </p>
             <div className="space-y-2">
               <div className="flex items-center gap-2">
@@ -192,7 +214,7 @@ export function ServiceLayout({
           </CardContent>
         </Card>
 
-        {/* Hours */}
+        {/* Business Hours */}
         <Card>
           <CardHeader>
             <div className="flex items-center gap-2">
@@ -219,6 +241,170 @@ export function ServiceLayout({
         </Card>
       </div>
 
+      {/* New Products/Services Card */}
+      {displayProducts.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle>New Products & Services</CardTitle>
+            <CardDescription>
+              Check out our latest offerings
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="relative">
+              {/* Product Display Grid - 1x2 */}
+              <div className="grid grid-cols-2 gap-4 mb-4">
+                {displayProducts.slice(currentProductIndex, currentProductIndex + 2).map((product, idx) => (
+                  <div
+                    key={product.id}
+                    className="cursor-pointer hover:scale-105 transition-transform"
+                    onClick={() => {
+                      setSelectedProduct(product);
+                      setShowProductDetails(true);
+                    }}
+                    data-testid={`product-card-${product.id}`}
+                  >
+                    <div className="aspect-square rounded-lg overflow-hidden mb-2">
+                      <img 
+                        src={product.imageUrl}
+                        alt={product.name}
+                        className="w-full h-full object-cover"
+                      />
+                    </div>
+                    <h4 className="font-medium text-sm mb-1">{product.name}</h4>
+                    <p className="text-xs text-muted-foreground mb-2 line-clamp-2">{product.description}</p>
+                    <div className="flex items-center justify-between">
+                      <span className="font-bold text-primary">${product.price}</span>
+                      <Button 
+                        size="sm" 
+                        variant="outline"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setSelectedProduct(product);
+                          setShowProductDetails(true);
+                        }}
+                      >
+                        <ShoppingCart className="h-3 w-3 mr-1" />
+                        Add
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Manual Scroll Arrows */}
+              {displayProducts.length > 2 && (
+                <div className="flex justify-center gap-2">
+                  <Button 
+                    variant="outline" 
+                    size="sm"
+                    onClick={prevProduct}
+                    data-testid="products-prev"
+                  >
+                    <ChevronLeft className="h-4 w-4" />
+                  </Button>
+                  <div className="flex items-center px-3 text-sm text-muted-foreground">
+                    {Math.floor(currentProductIndex / 2) + 1} / {Math.ceil(displayProducts.length / 2)}
+                  </div>
+                  <Button 
+                    variant="outline" 
+                    size="sm"
+                    onClick={nextProduct}
+                    data-testid="products-next"
+                  >
+                    <ChevronRight className="h-4 w-4" />
+                  </Button>
+                </div>
+              )}
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Services Section */}
+      {services.length > 0 && (
+        <Card>
+          <CardHeader>
+            <div className="flex items-center gap-2">
+              <CheckCircle className="h-5 w-5" />
+              <CardTitle>Our Services</CardTitle>
+            </div>
+            <CardDescription>
+              Professional services tailored to your needs
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            {categories.length > 1 ? (
+              <Tabs defaultValue={categories[0]} className="w-full">
+                <TabsList className="grid w-full grid-cols-3">
+                  {categories.slice(0, 3).map(category => (
+                    <TabsTrigger 
+                      key={category} 
+                      value={category}
+                      className="capitalize"
+                      data-testid={`tab-${category}`}
+                    >
+                      {getCategoryDisplayName(category)}
+                    </TabsTrigger>
+                  ))}
+                </TabsList>
+                
+                {categories.map(category => (
+                  <TabsContent key={category} value={category} className="mt-6">
+                    <div className="grid gap-4">
+                      {services
+                        .filter(service => service.category === category)
+                        .map(service => (
+                          <ServiceCard 
+                            key={service.id}
+                            service={service}
+                            onBook={() => handleBookNow(service)}
+                            onViewDetails={() => handleViewDetails(service)}
+                          />
+                        ))}
+                    </div>
+                  </TabsContent>
+                ))}
+              </Tabs>
+            ) : (
+              <div className="grid gap-4">
+                {services.map(service => (
+                  <ServiceCard 
+                    key={service.id}
+                    service={service}
+                    onBook={() => handleBookNow(service)}
+                    onViewDetails={() => handleViewDetails(service)}
+                  />
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Photo Gallery */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Photo Gallery</CardTitle>
+          <CardDescription>
+            See our facility and services
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+            {displayGallery.map((photoUrl, index) => (
+              <img 
+                key={index}
+                src={photoUrl}
+                alt={`Gallery ${index + 1}`}
+                className="w-full h-32 md:h-40 object-cover rounded-lg hover:scale-105 transition-transform cursor-pointer"
+                data-testid={`gallery-image-${index}`}
+              />
+            ))}
+          </div>
+        </CardContent>
+      </Card>
+
       {services.length === 0 && (
         <Card>
           <CardContent className="p-8 text-center">
@@ -230,6 +416,199 @@ export function ServiceLayout({
           </CardContent>
         </Card>
       )}
+
+      {/* Service Details Dialog - Large Popup Similar to Community Challenges */}
+      <Dialog open={showServiceDetails} onOpenChange={setShowServiceDetails}>
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto bg-background text-foreground border">
+          {selectedService && (
+            <>
+              <DialogHeader>
+                <DialogTitle className="text-xl text-foreground font-bold">
+                  {selectedService.name}
+                </DialogTitle>
+              </DialogHeader>
+
+              <div className="space-y-6">
+                {/* Service Image */}
+                {selectedService.imageUrl && (
+                  <div className="relative h-48 rounded-lg overflow-hidden">
+                    <img 
+                      src={selectedService.imageUrl} 
+                      alt={selectedService.name}
+                      className="w-full h-full object-cover"
+                    />
+                    {selectedService.popular && (
+                      <div className="absolute top-3 left-3">
+                        <Badge className="text-sm px-3 py-1">
+                          Popular
+                        </Badge>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* Full Description */}
+                <div>
+                  <h3 className="font-semibold mb-2 text-foreground">About This Service</h3>
+                  <p className="text-muted-foreground">
+                    {selectedService.fullDescription || selectedService.description}
+                  </p>
+                </div>
+
+                {/* Service Details Grid */}
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-3">
+                    <div>
+                      <h4 className="font-medium text-sm text-foreground">Duration</h4>
+                      <p className="text-sm text-muted-foreground flex items-center gap-1">
+                        <Clock className="h-4 w-4" />
+                        {selectedService.duration}
+                      </p>
+                    </div>
+                    <div>
+                      <h4 className="font-medium text-sm text-foreground">Category</h4>
+                      <p className="text-sm text-muted-foreground capitalize">
+                        {getCategoryDisplayName(selectedService.category)}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="space-y-3">
+                    <div>
+                      <h4 className="font-medium text-sm text-foreground">Price</h4>
+                      <p className="text-sm font-medium text-green-600 dark:text-green-400 flex items-center gap-1">
+                        <DollarSign className="h-4 w-4" />
+                        ${selectedService.price}
+                      </p>
+                    </div>
+                    {selectedService.staff && selectedService.staff.length > 0 && (
+                      <div>
+                        <h4 className="font-medium text-sm text-foreground">Staff</h4>
+                        <div className="flex gap-1 flex-wrap">
+                          {selectedService.staff.map(staffMember => (
+                            <Badge key={staffMember} variant="outline" className="text-xs">
+                              {staffMember}
+                            </Badge>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Benefits */}
+                {selectedService.benefits && selectedService.benefits.length > 0 && (
+                  <div>
+                    <h3 className="font-semibold mb-2 text-foreground">Benefits</h3>
+                    <ul className="space-y-1">
+                      {selectedService.benefits.map((benefit, index) => (
+                        <li key={index} className="text-sm text-muted-foreground flex items-start gap-2">
+                          <span className="text-green-500 mt-1">✓</span>
+                          {benefit}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                {/* Requirements */}
+                {selectedService.requirements && (
+                  <div>
+                    <h3 className="font-semibold mb-2 text-foreground">Requirements</h3>
+                    <p className="text-sm text-muted-foreground">{selectedService.requirements}</p>
+                  </div>
+                )}
+
+                {/* Action Buttons */}
+                <div className="flex items-center gap-3 pt-4 border-t">
+                  <Button 
+                    className="flex-1"
+                    onClick={() => {
+                      handleBookNow(selectedService);
+                      setShowServiceDetails(false);
+                    }}
+                    data-testid="service-book-button"
+                  >
+                    <Calendar className="h-4 w-4 mr-2" />
+                    Book Now
+                  </Button>
+                  <Button 
+                    variant="outline" 
+                    onClick={() => setShowServiceDetails(false)}
+                  >
+                    Close
+                  </Button>
+                </div>
+              </div>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Product Details Dialog */}
+      <Dialog open={showProductDetails} onOpenChange={setShowProductDetails}>
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto bg-background text-foreground border">
+          {selectedProduct && (
+            <>
+              <DialogHeader>
+                <DialogTitle className="text-xl text-foreground font-bold">
+                  {selectedProduct.name}
+                </DialogTitle>
+              </DialogHeader>
+
+              <div className="space-y-6">
+                {/* Product Image */}
+                <div className="relative h-64 rounded-lg overflow-hidden">
+                  <img 
+                    src={selectedProduct.imageUrl} 
+                    alt={selectedProduct.name}
+                    className="w-full h-full object-cover"
+                  />
+                </div>
+
+                {/* Product Description */}
+                <div>
+                  <h3 className="font-semibold mb-2 text-foreground">About This Product</h3>
+                  <p className="text-muted-foreground">{selectedProduct.description}</p>
+                </div>
+
+                {/* Product Details */}
+                <div className="p-4 bg-muted/50 rounded-lg border">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <h4 className="font-medium text-sm text-foreground mb-1">Price</h4>
+                      <p className="text-2xl font-bold text-green-600 dark:text-green-400">
+                        ${selectedProduct.price}
+                      </p>
+                    </div>
+                    <Badge className="text-sm px-3 py-1">New Product</Badge>
+                  </div>
+                </div>
+
+                {/* Action Buttons */}
+                <div className="flex items-center gap-3 pt-4 border-t">
+                  <Button 
+                    className="flex-1"
+                    onClick={() => {
+                      // Add to cart logic here
+                      setShowProductDetails(false);
+                    }}
+                    data-testid="product-add-to-cart"
+                  >
+                    <ShoppingCart className="h-4 w-4 mr-2" />
+                    Add to Cart
+                  </Button>
+                  <Button 
+                    variant="outline" 
+                    onClick={() => setShowProductDetails(false)}
+                  >
+                    Close
+                  </Button>
+                </div>
+              </div>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
@@ -237,11 +616,16 @@ export function ServiceLayout({
 interface ServiceCardProps {
   service: ServiceItem;
   onBook: () => void;
+  onViewDetails: () => void;
 }
 
-function ServiceCard({ service, onBook }: ServiceCardProps) {
+function ServiceCard({ service, onBook, onViewDetails }: ServiceCardProps) {
   return (
-    <div className="service-item border rounded-lg p-4 hover:shadow-md transition-shadow">
+    <div 
+      className="service-item border rounded-lg p-4 hover:shadow-md transition-shadow cursor-pointer"
+      onClick={onViewDetails}
+      data-testid={`service-card-${service.id}`}
+    >
       <div className="flex items-start justify-between">
         <div className="flex-1">
           <div className="flex items-center gap-2 mb-2">
@@ -283,7 +667,13 @@ function ServiceCard({ service, onBook }: ServiceCardProps) {
         
         <div className="text-right ml-4">
           <div className="text-2xl font-bold mb-2">${service.price}</div>
-          <Button onClick={onBook}>
+          <Button 
+            onClick={(e) => {
+              e.stopPropagation();
+              onBook();
+            }}
+            data-testid={`service-book-${service.id}`}
+          >
             Book Now
           </Button>
         </div>
