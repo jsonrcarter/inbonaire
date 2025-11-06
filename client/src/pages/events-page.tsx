@@ -1142,7 +1142,7 @@ export default function EventsPage() {
 
         {/* Challenge Details Modal */}
         <Dialog open={showChallengeDetails} onOpenChange={setShowChallengeDetails}>
-          <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto bg-background text-foreground border">
+          <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto bg-background text-foreground border">
             {selectedChallenge && (
               <>
                 <DialogHeader>
@@ -1151,13 +1151,16 @@ export default function EventsPage() {
                   </DialogTitle>
                 </DialogHeader>
 
-                <div className="space-y-6">
-                  <div className="relative h-48 rounded-lg overflow-hidden">
+                <div className="flex flex-col md:flex-row gap-6">
+                  {/* Left Side - Image (with fade-out on right edge for md+ screens) */}
+                  <div className="relative h-48 md:h-auto md:w-80 md:flex-shrink-0 rounded-lg overflow-hidden">
                     <img 
                       src={selectedChallenge.imageUrl} 
                       alt={selectedChallenge.title}
                       className="w-full h-full object-cover"
                     />
+                    {/* Fade-out gradient on right edge (only on md+ screens) */}
+                    <div className="hidden md:block absolute inset-y-0 right-0 w-16 bg-gradient-to-l from-background to-transparent pointer-events-none"></div>
                     <div className="absolute top-3 left-3">
                       <Badge 
                         variant={selectedChallenge.status === 'ACTIVE' ? 'default' : 'secondary'}
@@ -1168,114 +1171,117 @@ export default function EventsPage() {
                     </div>
                   </div>
 
-                  <div>
-                    <h3 className="font-semibold mb-2 text-foreground">About This Challenge</h3>
-                    <p className="text-muted-foreground">{selectedChallenge.fullDescription}</p>
-                  </div>
-
-                  <div className="flex items-center justify-between p-4 bg-muted/50 rounded-lg border">
-                    <div className="flex items-center gap-3">
-                      <Avatar className="h-12 w-12">
-                        <AvatarImage src={selectedChallenge.organizer?.avatar} />
-                        <AvatarFallback className="bg-primary/10 text-foreground">
-                          {selectedChallenge.organizer?.name?.charAt(0)}
-                        </AvatarFallback>
-                      </Avatar>
-                      <div>
-                        <p className="font-medium text-foreground">{selectedChallenge.organizer?.name}</p>
-                        <p className="text-sm text-muted-foreground">{selectedChallenge.organizer?.title}</p>
-                      </div>
-                    </div>
-                    <Button 
-                      variant="outline" 
-                      size="sm"
-                      className="border-border text-foreground hover:bg-muted"
-                      onClick={() => window.location.href = `/business/${selectedChallenge.businessId}`}
-                    >
-                      Visit {selectedChallenge.businessName}
-                    </Button>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-4">
-                    <div className="space-y-3">
-                      <div>
-                        <h4 className="font-medium text-sm text-foreground">Location</h4>
-                        <p className="text-sm text-muted-foreground">{selectedChallenge.location}</p>
-                      </div>
-                      <div>
-                        <h4 className="font-medium text-sm text-foreground">Participants</h4>
-                        <p className="text-sm text-muted-foreground">
-                          {selectedChallenge.participants}/{selectedChallenge.maxParticipants} joined
-                        </p>
-                      </div>
-                    </div>
-                    <div className="space-y-3">
-                      <div>
-                        <h4 className="font-medium text-sm text-foreground">Prize</h4>
-                        <p className="text-sm font-medium text-green-600 dark:text-green-400">{selectedChallenge.prize}</p>
-                      </div>
-                      <div>
-                        <h4 className="font-medium text-sm text-foreground">Ends</h4>
-                        <p className="text-sm text-muted-foreground">
-                          {format(selectedChallenge.endDate, "MMM d, yyyy 'at' h:mm a")}
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-
-                  {selectedChallenge.rules && (
+                  {/* Right Side - All Details */}
+                  <div className="flex-1 space-y-6">
                     <div>
-                      <h3 className="font-semibold mb-2 text-foreground">Rules & Requirements</h3>
-                      <ul className="space-y-1">
-                        {selectedChallenge.rules.map((rule: string, index: number) => (
-                          <li key={index} className="text-sm text-muted-foreground flex items-start gap-2">
-                            <span className="text-primary mt-1 font-bold">•</span>
-                            {rule}
-                          </li>
-                        ))}
-                      </ul>
+                      <h3 className="font-semibold mb-2 text-foreground">About This Challenge</h3>
+                      <p className="text-muted-foreground">{selectedChallenge.fullDescription}</p>
                     </div>
-                  )}
 
-                  {selectedChallenge.prizes && (
-                    <div>
-                      <h3 className="font-semibold mb-2 text-foreground">Prizes & Rewards</h3>
-                      <ul className="space-y-1">
-                        {selectedChallenge.prizes.map((prize: string, index: number) => (
-                          <li key={index} className="text-sm text-muted-foreground flex items-start gap-2">
-                            <span className="text-yellow-500 dark:text-yellow-400 mt-1 font-bold">★</span>
-                            {prize}
-                          </li>
-                        ))}
-                      </ul>
+                    <div className="flex items-center justify-between p-4 bg-muted/50 rounded-lg border">
+                      <div className="flex items-center gap-3">
+                        <Avatar className="h-12 w-12">
+                          <AvatarImage src={selectedChallenge.organizer?.avatar} />
+                          <AvatarFallback className="bg-primary/10 text-foreground">
+                            {selectedChallenge.organizer?.name?.charAt(0)}
+                          </AvatarFallback>
+                        </Avatar>
+                        <div>
+                          <p className="font-medium text-foreground">{selectedChallenge.organizer?.name}</p>
+                          <p className="text-sm text-muted-foreground">{selectedChallenge.organizer?.title}</p>
+                        </div>
+                      </div>
+                      <Button 
+                        variant="outline" 
+                        size="sm"
+                        className="border-border text-foreground hover:bg-muted"
+                        onClick={() => window.location.href = `/business/${selectedChallenge.businessId}`}
+                      >
+                        Visit {selectedChallenge.businessName}
+                      </Button>
                     </div>
-                  )}
 
-                  <div className="flex items-center gap-3 pt-4 border-t">
-                    <Button 
-                      className="flex-1"
-                      variant={selectedChallenge.isParticipating ? "secondary" : "default"}
-                      onClick={() => {
-                        if (!selectedChallenge.isParticipating) {
-                          joinChallengeMutation.mutate(selectedChallenge.id);
-                        }
-                      }}
-                      disabled={joinChallengeMutation.isPending || selectedChallenge.status !== 'ACTIVE'}
-                    >
-                      <Target className="h-4 w-4 mr-2" />
-                      {selectedChallenge.isParticipating ? 'You\'re Participating' : 'Join Challenge'}
-                    </Button>
-                    <Button 
-                      variant="outline" 
-                      onClick={() => {
-                        setSelectedEventTitle(selectedChallenge.title);
-                        setShowChallengeDetails(false);
-                        setShowInviteDialog(true);
-                      }}
-                    >
-                      <UserPlus className="h-4 w-4 mr-2" />
-                      Invite Friends
-                    </Button>
+                    <div className="grid grid-cols-2 gap-4">
+                      <div className="space-y-3">
+                        <div>
+                          <h4 className="font-medium text-sm text-foreground">Location</h4>
+                          <p className="text-sm text-muted-foreground">{selectedChallenge.location}</p>
+                        </div>
+                        <div>
+                          <h4 className="font-medium text-sm text-foreground">Participants</h4>
+                          <p className="text-sm text-muted-foreground">
+                            {selectedChallenge.participants}/{selectedChallenge.maxParticipants} joined
+                          </p>
+                        </div>
+                      </div>
+                      <div className="space-y-3">
+                        <div>
+                          <h4 className="font-medium text-sm text-foreground">Prize</h4>
+                          <p className="text-sm font-medium text-green-600 dark:text-green-400">{selectedChallenge.prize}</p>
+                        </div>
+                        <div>
+                          <h4 className="font-medium text-sm text-foreground">Ends</h4>
+                          <p className="text-sm text-muted-foreground">
+                            {format(selectedChallenge.endDate, "MMM d, yyyy 'at' h:mm a")}
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+
+                    {selectedChallenge.rules && (
+                      <div>
+                        <h3 className="font-semibold mb-2 text-foreground">Rules & Requirements</h3>
+                        <ul className="space-y-1">
+                          {selectedChallenge.rules.map((rule: string, index: number) => (
+                            <li key={index} className="text-sm text-muted-foreground flex items-start gap-2">
+                              <span className="text-primary mt-1 font-bold">•</span>
+                              {rule}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+
+                    {selectedChallenge.prizes && (
+                      <div>
+                        <h3 className="font-semibold mb-2 text-foreground">Prizes & Rewards</h3>
+                        <ul className="space-y-1">
+                          {selectedChallenge.prizes.map((prize: string, index: number) => (
+                            <li key={index} className="text-sm text-muted-foreground flex items-start gap-2">
+                              <span className="text-yellow-500 dark:text-yellow-400 mt-1 font-bold">★</span>
+                              {prize}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+
+                    <div className="flex items-center gap-3 pt-4 border-t">
+                      <Button 
+                        className="flex-1"
+                        variant={selectedChallenge.isParticipating ? "secondary" : "default"}
+                        onClick={() => {
+                          if (!selectedChallenge.isParticipating) {
+                            joinChallengeMutation.mutate(selectedChallenge.id);
+                          }
+                        }}
+                        disabled={joinChallengeMutation.isPending || selectedChallenge.status !== 'ACTIVE'}
+                      >
+                        <Target className="h-4 w-4 mr-2" />
+                        {selectedChallenge.isParticipating ? 'You\'re Participating' : 'Join Challenge'}
+                      </Button>
+                      <Button 
+                        variant="outline" 
+                        onClick={() => {
+                          setSelectedEventTitle(selectedChallenge.title);
+                          setShowChallengeDetails(false);
+                          setShowInviteDialog(true);
+                        }}
+                      >
+                        <UserPlus className="h-4 w-4 mr-2" />
+                        Invite Friends
+                      </Button>
+                    </div>
                   </div>
                 </div>
               </>
