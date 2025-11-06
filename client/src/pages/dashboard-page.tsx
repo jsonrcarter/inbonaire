@@ -10,6 +10,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Skeleton } from "@/components/ui/skeleton";
 import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
+import { motion, AnimatePresence } from "framer-motion";
 import {
   Bell,
   ShoppingCart,
@@ -30,7 +31,8 @@ import {
   Clock,
   Star,
   Check,
-  X
+  X,
+  Menu
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -54,6 +56,11 @@ export default function DashboardPage() {
   const [showDetailDialog, setShowDetailDialog] = useState(false);
   const [selectedItem, setSelectedItem] = useState<any>(null);
   const [detailType, setDetailType] = useState<'order' | 'challenge' | 'booking' | 'favorite' | 'notification' | 'friend' | null>(null);
+  
+  // Messaging state
+  const [messageSidebarOpen, setMessageSidebarOpen] = useState(true);
+  const [activeChat, setActiveChat] = useState("Ocean View Restaurant");
+  const [messageInput, setMessageInput] = useState("");
 
   useEffect(() => {
     const handleError = (event: ErrorEvent) => {
@@ -440,87 +447,179 @@ export default function DashboardPage() {
               </Card>
             </TabsContent>
 
-            {/* Simplified Messages Tab */}
-            <TabsContent value="messages" className="space-y-4">
-              <Card>
-                <CardHeader className="pb-3 border-b">
-                  <div className="flex items-center justify-between">
-                    <CardTitle className="text-lg">Messages</CardTitle>
-                    <Button size="sm" data-testid="button-new-chat">
-                      <MessageCircle className="h-4 w-4 mr-2" />
-                      New Chat
-                    </Button>
-                  </div>
-                </CardHeader>
-                <CardContent className="p-0">
-                  <div className="divide-y">
-                    {[
-                      { name: "Ocean View Restaurant", avatar: "OV", msg: "Your order is ready for pickup!", time: "2 min", unread: true, color: "bg-blue-500" },
-                      { name: "Sarah Martinez", avatar: "SM", msg: "Hey! Are you going to the beach cleanup tomorrow?", time: "1h", unread: false, color: "bg-green-500" },
-                      { name: "Island Cafe", avatar: "IC", msg: "Your table reservation for tonight at 7PM is confirmed!", time: "3h", unread: false, color: "bg-purple-500" },
-                      { name: "Alex Kumar", avatar: "AK", msg: "Thanks for the book recommendation!", time: "1d", unread: false, color: "bg-orange-500" },
-                      { name: "Wellness Center", avatar: "WC", msg: "Reminder: Your spa appointment is scheduled", time: "2d", unread: false, color: "bg-red-500" }
-                    ].map((conv, idx) => (
-                      <div key={idx} className={cn("flex items-center gap-3 p-4 hover:bg-muted/50 cursor-pointer transition-colors", conv.unread && "bg-primary/5")} data-testid={`message-conversation-${idx}`}>
-                        <div className={`w-12 h-12 ${conv.color} rounded-full flex items-center justify-center text-white text-sm font-medium flex-shrink-0`}>
-                          {conv.avatar}
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-center justify-between gap-2 mb-1">
-                            <p className="text-sm font-medium truncate">{conv.name}</p>
-                            <p className="text-xs text-muted-foreground flex-shrink-0">{conv.time}</p>
+            {/* Modern Messages Tab with ChatLayout Design */}
+            <TabsContent value="messages" className="p-0 m-0">
+              <div className="flex h-[calc(100vh-250px)] min-h-[600px] bg-background border rounded-lg overflow-hidden">
+                {/* Sidebar - Contact List */}
+                <AnimatePresence>
+                  {messageSidebarOpen && (
+                    <motion.div
+                      initial={{ x: -300 }}
+                      animate={{ x: 0 }}
+                      exit={{ x: -300 }}
+                      transition={{ type: "spring", stiffness: 120 }}
+                      className="w-72 bg-slate-800 dark:bg-slate-900 text-white flex flex-col flex-shrink-0"
+                    >
+                      {/* Sidebar Header */}
+                      <div className="flex items-center justify-between px-4 py-4 border-b border-slate-700">
+                        <div className="flex items-center gap-3">
+                          <div className="h-10 w-10 bg-gradient-to-br from-blue-500 to-blue-600 rounded-full flex items-center justify-center text-white text-sm font-bold">
+                            {displayUser.fullName?.charAt(0) || "U"}
                           </div>
-                          <p className="text-xs text-muted-foreground truncate">{conv.msg}</p>
+                          <h2 className="font-semibold text-lg truncate">{displayUser.fullName || "User"}</h2>
                         </div>
-                        {conv.unread && (
-                          <div className="w-2 h-2 bg-blue-500 rounded-full flex-shrink-0"></div>
-                        )}
+                        <div className="flex items-center gap-2">
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="text-gray-400 hover:text-white hover:bg-slate-700"
+                            data-testid="button-new-chat"
+                          >
+                            <MessageCircle size={18} />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => setMessageSidebarOpen(false)}
+                            className="text-gray-400 hover:text-white hover:bg-slate-700 lg:hidden"
+                            data-testid="button-close-sidebar"
+                          >
+                            <X size={20} />
+                          </Button>
+                        </div>
+                      </div>
+
+                      {/* Search Contacts */}
+                      <div className="p-3">
+                        <input
+                          type="text"
+                          placeholder="Search contacts..."
+                          className="w-full bg-slate-700 dark:bg-slate-800 placeholder-gray-400 text-sm rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-400"
+                          data-testid="input-search-contacts"
+                        />
+                      </div>
+
+                      {/* Contact List */}
+                      <div className="flex-1 overflow-y-auto">
+                        {[
+                          { name: "Ocean View Restaurant", message: "Your order is ready for pickup!", unread: 2, avatar: "https://i.pravatar.cc/40?img=1" },
+                          { name: "Sarah Martinez", message: "Hey! Are you going to the beach cleanup tomorrow?", unread: 0, avatar: "https://i.pravatar.cc/40?img=2" },
+                          { name: "Island Cafe", message: "Your table reservation for tonight at 7PM is confirmed!", unread: 4, avatar: "https://i.pravatar.cc/40?img=3" },
+                          { name: "Alex Kumar", message: "Thanks for the book recommendation!", unread: 0, avatar: "https://i.pravatar.cc/40?img=4" },
+                          { name: "Wellness Center", message: "Reminder: Your spa appointment is scheduled", unread: 0, avatar: "https://i.pravatar.cc/40?img=5" }
+                        ].map((contact, idx) => (
+                          <div
+                            key={idx}
+                            className={cn(
+                              "flex items-center justify-between px-4 py-3 hover:bg-slate-700 dark:hover:bg-slate-800 cursor-pointer transition-colors",
+                              activeChat === contact.name && "bg-slate-700 dark:bg-slate-800"
+                            )}
+                            onClick={() => setActiveChat(contact.name)}
+                            data-testid={`message-conversation-${idx}`}
+                          >
+                            <div className="flex items-center gap-3">
+                              <img src={contact.avatar} alt={contact.name} className="h-10 w-10 rounded-full" />
+                              <div>
+                                <div className="font-medium text-sm">{contact.name}</div>
+                                <div className="text-xs text-gray-400 truncate w-32">{contact.message}</div>
+                              </div>
+                            </div>
+                            {contact.unread > 0 && (
+                              <div className="bg-blue-500 text-xs font-bold text-white px-2 py-0.5 rounded-full">
+                                {contact.unread}
+                              </div>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+
+                      {/* Sidebar Footer */}
+                      <div className="p-3 border-t border-slate-700 flex justify-between text-sm text-gray-300">
+                        <button className="hover:text-white transition-colors" data-testid="button-add-contact">+ Add contact</button>
+                        <button className="hover:text-white transition-colors" data-testid="button-chat-settings">Settings</button>
+                      </div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+
+                {/* Chat Window */}
+                <div className="flex-1 flex flex-col min-w-0">
+                  {/* Chat Header */}
+                  <div className="flex items-center justify-between px-4 py-3 border-b bg-background">
+                    <div className="flex items-center gap-3">
+                      <Button 
+                        variant="ghost" 
+                        size="icon" 
+                        onClick={() => setMessageSidebarOpen(!messageSidebarOpen)}
+                        data-testid="button-toggle-sidebar"
+                      >
+                        <Menu />
+                      </Button>
+                      <img src="https://i.pravatar.cc/45?img=7" alt={activeChat} className="h-10 w-10 rounded-full" data-testid="img-active-chat-avatar" />
+                      <div>
+                        <div className="font-semibold" data-testid="text-active-chat-name">{activeChat}</div>
+                        <div className="text-xs text-muted-foreground" data-testid="text-active-chat-status">Online</div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Messages Area */}
+                  <div className="flex-1 overflow-y-auto p-6 space-y-4 bg-muted/20">
+                    {[
+                      { from: "them", text: "Your order is ready for pickup! Thank you for choosing Ocean View Restaurant." },
+                      { from: "me", text: "Great! I'll be there in 10 minutes." },
+                      { from: "them", text: "Perfect! We'll have it ready at the counter for you." },
+                      { from: "them", text: "Don't forget to bring your order confirmation." },
+                      { from: "me", text: "Will do, thanks!" }
+                    ].map((msg, i) => (
+                      <div key={i} className={`flex ${msg.from === "me" ? "justify-start" : "justify-end"}`}>
+                        <motion.div
+                          initial={{ opacity: 0, y: 10 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          transition={{ delay: i * 0.05 }}
+                          className={cn(
+                            "max-w-xs px-4 py-2 rounded-2xl text-sm",
+                            msg.from === "me"
+                              ? "bg-blue-600 text-white rounded-bl-none"
+                              : "bg-muted text-foreground rounded-br-none"
+                          )}
+                          data-testid={`message-bubble-${i}`}
+                        >
+                          {msg.text}
+                        </motion.div>
                       </div>
                     ))}
                   </div>
-                </CardContent>
-              </Card>
 
-              {/* Message Composition Area */}
-              <Card>
-                <CardHeader className="pb-3">
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 bg-blue-500 rounded-full flex items-center justify-center text-white text-sm font-medium">
-                      OV
-                    </div>
-                    <div>
-                      <p className="text-sm font-medium">Ocean View Restaurant</p>
-                      <p className="text-xs text-muted-foreground">Online • Active now</p>
-                    </div>
-                  </div>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                  <div className="space-y-3 max-h-96 overflow-y-auto">
-                    <div className="flex gap-3">
-                      <div className="w-8 h-8 bg-blue-500 rounded-full flex items-center justify-center text-white text-xs font-medium flex-shrink-0">
-                        OV
-                      </div>
-                      <div>
-                        <div className="bg-muted rounded-lg p-3 max-w-sm">
-                          <p className="text-sm">Your order is ready for pickup! Thank you for choosing Ocean View Restaurant.</p>
-                        </div>
-                        <p className="text-xs text-muted-foreground mt-1">2:45 PM</p>
-                      </div>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2 pt-3 border-t">
+                  {/* Message Input */}
+                  <div className="border-t bg-background px-4 py-3 flex items-center gap-3">
                     <input
                       type="text"
-                      placeholder="Type your message..."
-                      className="flex-1 px-3 py-2 border rounded-lg bg-background focus:outline-none focus:ring-2 focus:ring-ring text-sm"
+                      placeholder="Write a message..."
+                      value={messageInput}
+                      onChange={(e) => setMessageInput(e.target.value)}
+                      onKeyPress={(e) => {
+                        if (e.key === 'Enter' && messageInput.trim()) {
+                          setMessageInput("");
+                        }
+                      }}
+                      className="flex-1 border rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400 bg-background"
                       data-testid="input-message"
                     />
-                    <Button size="sm" data-testid="button-send-message">
-                      <Send className="h-4 w-4" />
+                    <Button 
+                      className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 text-sm flex items-center gap-2"
+                      data-testid="button-send-message"
+                      onClick={() => {
+                        if (messageInput.trim()) {
+                          setMessageInput("");
+                        }
+                      }}
+                    >
+                      <MessageCircle size={16} /> Send
                     </Button>
                   </div>
-                </CardContent>
-              </Card>
+                </div>
+              </div>
             </TabsContent>
           </Tabs>
         </div>

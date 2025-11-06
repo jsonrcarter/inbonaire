@@ -1,0 +1,154 @@
+// src/components/ChatLayout.tsx
+import React, { useState } from "react";
+import { motion, AnimatePresence } from "framer-motion";
+import { Sun, Moon, Menu, X, MessageCircle } from "lucide-react";
+import { Button } from "@/components/ui/button";
+
+export default function ChatLayout() {
+  const [darkMode, setDarkMode] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [activeChat, setActiveChat] = useState("Harvey Specter");
+
+  const contacts = [
+    { name: "Rachel Zane", message: "I was thinking that we could have ch...", unread: 2, avatar: "https://i.pravatar.cc/40?img=1" },
+    { name: "Donna Paulsen", message: "Mike, I know everything! I'm Donna...", unread: 0, avatar: "https://i.pravatar.cc/40?img=2" },
+    { name: "Jessica Pearson", message: "Have you finished the draft on the H...", unread: 4, avatar: "https://i.pravatar.cc/40?img=3" },
+    { name: "Harvey Specter", message: "When you're backed against the wall...", unread: 0, avatar: "https://i.pravatar.cc/40?img=4" },
+  ];
+
+  const messages = [
+    { from: "them", text: "How the hell am I supposed to get a jury to believe you when I am not even sure that I do?" },
+    { from: "me", text: "Oh yeah, did Michael Jordan tell you that?" },
+    { from: "them", text: "When you're backed against the wall, break the god damn thing down." },
+    { from: "them", text: "Excuses don't win championships." },
+    { from: "me", text: "What are you talking about? You do what they say or they shoot you." },
+    { from: "them", text: "Wrong. You take the gun, or you pull out a bigger one." },
+  ];
+
+  return (
+    <div className={`${darkMode ? "bg-gray-900 text-white" : "bg-gray-100 text-gray-900"} h-screen flex`}>
+      {/* Sidebar */}
+      <AnimatePresence>
+        {sidebarOpen && (
+          <motion.div
+            initial={{ x: -300 }}
+            animate={{ x: 0 }}
+            exit={{ x: -300 }}
+            transition={{ type: "spring", stiffness: 120 }}
+            className={`w-72 bg-slate-800 text-white flex flex-col`}
+          >
+            {/* Header */}
+            <div className="flex items-center justify-between px-4 py-4 border-b border-slate-700">
+              <div className="flex items-center gap-3">
+                <img src="https://i.pravatar.cc/50?img=6" alt="User" className="h-10 w-10 rounded-full" />
+                <h2 className="font-semibold text-lg">Mike Ross</h2>
+              </div>
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={() => setSidebarOpen(false)}
+                className="text-gray-400 hover:text-white"
+              >
+                <X size={20} />
+              </Button>
+            </div>
+
+            {/* Search */}
+            <div className="p-3">
+              <input
+                type="text"
+                placeholder="Search contacts..."
+                className="w-full bg-slate-700 placeholder-gray-400 text-sm rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-400"
+              />
+            </div>
+
+            {/* Contact List */}
+            <div className="flex-1 overflow-y-auto">
+              {contacts.map((c, i) => (
+                <div
+                  key={i}
+                  className={`flex items-center justify-between px-4 py-2 hover:bg-slate-700 cursor-pointer ${activeChat === c.name ? "bg-slate-700" : ""}`}
+                  onClick={() => setActiveChat(c.name)}
+                >
+                  <div className="flex items-center gap-3">
+                    <img src={c.avatar} alt={c.name} className="h-10 w-10 rounded-full" />
+                    <div>
+                      <div className="font-medium text-sm">{c.name}</div>
+                      <div className="text-xs text-gray-400 truncate w-32">{c.message}</div>
+                    </div>
+                  </div>
+                  {c.unread > 0 && (
+                    <div className="bg-blue-500 text-xs font-bold text-white px-2 py-0.5 rounded-full">
+                      {c.unread}
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+
+            {/* Footer */}
+            <div className="p-3 border-t border-slate-700 flex justify-between text-sm text-gray-300">
+              <button className="hover:text-white">+ Add contact</button>
+              <button className="hover:text-white">Settings</button>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Chat Window */}
+      <div className="flex-1 flex flex-col">
+        {/* Header */}
+        <div className="flex items-center justify-between px-4 py-3 border-b bg-white dark:bg-gray-800 dark:border-gray-700">
+          <div className="flex items-center gap-3">
+            <Button variant="ghost" size="icon" onClick={() => setSidebarOpen(!sidebarOpen)} className="lg:hidden">
+              <Menu />
+            </Button>
+            <img src="https://i.pravatar.cc/45?img=7" alt="Harvey" className="h-10 w-10 rounded-full" />
+            <div>
+              <div className="font-semibold">{activeChat}</div>
+              <div className="text-xs text-gray-500 dark:text-gray-400">Online</div>
+            </div>
+          </div>
+
+          <div className="flex gap-3 text-gray-500">
+            <Button variant="ghost" size="icon" onClick={() => setDarkMode(!darkMode)}>
+              {darkMode ? <Sun size={18} /> : <Moon size={18} />}
+            </Button>
+          </div>
+        </div>
+
+        {/* Messages */}
+        <div className="flex-1 overflow-y-auto p-6 space-y-4 bg-gray-50 dark:bg-gray-900 transition-colors">
+          {messages.map((m, i) => (
+            <div key={i} className={`flex ${m.from === "me" ? "justify-start" : "justify-end"}`}>
+              <motion.div
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: i * 0.05 }}
+                className={`max-w-xs px-4 py-2 rounded-2xl text-sm ${
+                  m.from === "me"
+                    ? "bg-blue-600 text-white rounded-bl-none"
+                    : "bg-gray-300 dark:bg-gray-700 text-gray-900 dark:text-white rounded-br-none"
+                }`}
+              >
+                {m.text}
+              </motion.div>
+            </div>
+          ))}
+        </div>
+
+        {/* Message Input */}
+        <div className="border-t dark:border-gray-700 bg-white dark:bg-gray-800 px-4 py-3 flex items-center gap-3">
+          <input
+            type="text"
+            placeholder="Write a message..."
+            className="flex-1 border dark:border-gray-700 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400 dark:bg-gray-700 dark:text-white"
+          />
+          <Button className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 text-sm flex items-center gap-2">
+            <MessageCircle size={16} /> Send
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}
