@@ -119,6 +119,18 @@ inBonaire is a comprehensive local marketplace platform built for Bonaire, focus
 - **Performance**: Connection pooling and query optimization
 
 ## Changelog
+- November 6, 2025. Comprehensive contactless payment system implemented across entire platform
+  - Integrated Stripe Payment Request API for Apple Pay, Google Pay, and Samsung Pay support
+  - Built ContactlessPayment component with PaymentRequestButtonElement for digital wallet integration
+  - Added QR code-based contactless payment functionality using qrcode library for scan-to-pay
+  - Enhanced PaymentDialog with fully integrated contactless payment option via Stripe Elements
+  - ContactlessPayment component embedded directly in PaymentDialog payment tab with proper Elements context
+  - Created standalone contactless-payment-page for dedicated payment flows outside main checkout
+  - Contactless payment method appears first in payment selection grid (card remains default for backward compatibility)
+  - System supports both digital wallet tap-to-pay (Apple Pay/Google Pay/Samsung Pay) and QR code scan-to-pay
+  - All contactless payments route through /api/create-payment-intent with Stripe PaymentIntent confirmation
+  - Payment success handling includes proper callbacks to onPaymentComplete with transaction data
+  - Maintained full backward compatibility with existing card, cash, and wallet payment methods
 - June 15, 2025. Initial setup
 - June 17, 2025. Advertisement banner system implemented across all tabs with unified styling
   - Removed all text content from advertisement banners for cleaner design

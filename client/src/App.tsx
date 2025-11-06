@@ -40,6 +40,8 @@ import OrderingDemo from '@/pages/ordering-demo';
 import PaymentDemoPage from '@/pages/payment-demo-page';
 import SyncDemoPage from '@/pages/sync-demo-page';
 import SubscriptionSuccessPage from '@/pages/subscription-success-page';
+import ContactlessPaymentPage from '@/pages/contactless-payment-page';
+import QRPaymentPage from '@/pages/qr-payment-page';
 
 export default function App() {
   return (
@@ -76,6 +78,8 @@ export default function App() {
                     <Route path="/payment-demo" component={PaymentDemoPage} />
                     <Route path="/sync-demo" component={SyncDemoPage} />
                     <Route path="/subscription-success" component={SubscriptionSuccessPage} />
+                    <Route path="/contactless-payment" component={ContactlessPaymentPage} />
+                    <Route path="/qr-payment" component={QRPaymentPage} />
                     <Route component={NotFound} />
                   </Switch>
 

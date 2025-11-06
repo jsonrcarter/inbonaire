@@ -1,4 +1,6 @@
 import React, { useState, useEffect } from 'react';
+import { loadStripe } from '@stripe/stripe-js';
+import { Elements } from '@stripe/react-stripe-js';
 import {
   Dialog,
   DialogContent,
@@ -18,6 +20,12 @@ import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { useToast } from "@/hooks/use-toast";
+import { ContactlessPayment } from "@/components/contactless-payment";
+
+// Initialize Stripe
+const stripePromise = import.meta.env.VITE_STRIPE_PUBLIC_KEY 
+  ? loadStripe(import.meta.env.VITE_STRIPE_PUBLIC_KEY)
+  : null;
 
 // Payment method icons
 const PaymentIcons = {
@@ -291,6 +299,13 @@ export function PaymentDialog({
 
   // Handle payment submission
   const handleProcessPayment = () => {
+    // If contactless payment is selected, the ContactlessPayment component handles it
+    if (paymentMethod === 'contactless') {
+      // Payment is handled by the ContactlessPayment component
+      // This button is disabled when contactless is selected
+      return;
+    }
+    
     // If wallet payment is selected, use wallet payment flow
     if (paymentMethod === 'wallet') {
       if (walletBalance < total) {
@@ -565,6 +580,30 @@ export function PaymentDialog({
                 className="grid grid-cols-2 gap-4"
               >
                 <Label
+                  htmlFor="contactless-payment"
+                  className={`flex items-center justify-between p-4 rounded-lg border-2 ${
+                    paymentMethod === 'contactless'
+                      ? 'border-primary bg-primary/5'
+                      : 'border-gray-200 dark:border-gray-800'
+                  } cursor-pointer transition-colors`}
+                >
+                  <div className="flex items-center gap-3">
+                    <div className="text-primary">
+                      <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M18 8a6 6 0 0 0 -6 -6" />
+                        <path d="M18 16a10 10 0 0 0 -10 -10" />
+                        <path d="M18 24a14 14 0 0 0 -14 -14" />
+                      </svg>
+                    </div>
+                    <div>
+                      <p className="font-medium">Contactless</p>
+                      <p className="text-xs text-gray-500">Apple/Google Pay</p>
+                    </div>
+                  </div>
+                  <RadioGroupItem value="contactless" id="contactless-payment" />
+                </Label>
+
+                <Label
                   htmlFor="card-payment"
                   className={`flex items-center justify-between p-4 rounded-lg border-2 ${
                     paymentMethod === 'card'
@@ -617,24 +656,6 @@ export function PaymentDialog({
                   </div>
                   <RadioGroupItem value="wallet" id="wallet-payment" />
                 </Label>
-
-                <Label
-                  htmlFor="qr-payment"
-                  className={`flex items-center justify-between p-4 rounded-lg border-2 ${
-                    paymentMethod === 'qr'
-                      ? 'border-primary bg-primary/5'
-                      : 'border-gray-200 dark:border-gray-800'
-                  } cursor-pointer transition-colors`}
-                >
-                  <div className="flex items-center gap-3">
-                    <div className="text-primary">{PaymentIcons.qr}</div>
-                    <div>
-                      <p className="font-medium">QR Code</p>
-                      <p className="text-xs text-gray-500">Scan to pay</p>
-                    </div>
-                  </div>
-                  <RadioGroupItem value="qr" id="qr-payment" />
-                </Label>
               </RadioGroup>
 
               {/* Payment method specific inputs */}
@@ -666,6 +687,37 @@ export function PaymentDialog({
                       Change: {formatCurrency(change)}
                     </p>
                   )}
+                </div>
+              )}
+
+              {paymentMethod === 'contactless' && stripePromise && (
+                <div className="space-y-3">
+                  <Elements stripe={stripePromise}>
+                    <ContactlessPayment
+                      amount={total}
+                      currency="usd"
+                      description={`Order payment - ${orderInfo?.orderId || 'Table ' + tableInfo?.tableNumber || 'New order'}`}
+                      orderId={orderInfo?.orderId}
+                      onSuccess={(paymentData) => {
+                        const completedPayment: PaymentData = {
+                          paymentMethod: 'contactless',
+                          orderId: orderInfo?.orderId,
+                          tableNumber: tableInfo?.tableNumber,
+                          amount: subtotal,
+                          tip: tipAmount,
+                          total,
+                          timestamp: new Date(),
+                          receiptType: emitReceipt ? receiptType : 'none',
+                          receiptEmail: emitReceipt && receiptType === 'email' ? receiptEmail : undefined,
+                        };
+                        onPaymentComplete(completedPayment);
+                        onClose();
+                      }}
+                      onError={(error) => {
+                        console.error('Contactless payment error:', error);
+                      }}
+                    />
+                  </Elements>
                 </div>
               )}
 
@@ -831,12 +883,19 @@ export function PaymentDialog({
           <Button variant="outline" onClick={onClose}>
             Cancel
           </Button>
-          <Button 
-            onClick={handleProcessPayment}
-            disabled={isProcessing}
-          >
-            {isProcessing ? "Processing..." : `Pay ${formatCurrency(total)}`}
-          </Button>
+          {paymentMethod !== 'contactless' && (
+            <Button 
+              onClick={handleProcessPayment}
+              disabled={isProcessing}
+            >
+              {isProcessing ? "Processing..." : `Pay ${formatCurrency(total)}`}
+            </Button>
+          )}
+          {paymentMethod === 'contactless' && (
+            <p className="text-sm text-muted-foreground px-3">
+              Complete payment using the contactless options above
+            </p>
+          )}
         </DialogFooter>
       </DialogContent>
     </Dialog>
