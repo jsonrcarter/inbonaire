@@ -26,7 +26,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { ScrollArea } from "@/components/ui/scroll-area";
 
 export default function ServicesPage() {
-  const [activeTab, setActiveTab] = useState("ALL_SERVICES");
+  const [activeTab, setActiveTab] = useState("SPA_WELLNESS");
   const [selectedCategory, setSelectedCategory] = useState("");
   const [, navigate] = useLocation();
   const { user } = useAuth();
@@ -51,7 +51,7 @@ export default function ServicesPage() {
       behavior: 'smooth'
     });
   };
-  
+
   // Fetch services
   const { data: services = [], isLoading } = useQuery({
     queryKey: ["/api/businesses", { type: "SERVICE" }],
@@ -84,19 +84,19 @@ export default function ServicesPage() {
       'SPA_MASSAGE': Heart,
       'FITNESS_GYM': Dumbbell,
       'BEAUTY_SERVICES': Palette,
-      
+
       // Rental Services
       'CAR_RENTAL': Car,
       'EQUIPMENT_RENTAL': Wrench,
       'PROPERTY_RENTAL': Home,
       'EVENT_RENTAL': Briefcase,
-      
+
       // Repair Services
       'AUTO_REPAIR': Car,
       'HOME_REPAIR': Home,
       'ELECTRONICS_REPAIR': Wrench,
       'APPLIANCE_REPAIR': Wrench,
-      
+
       // Other Services
       'CATERING': Utensils,
       'CLEANING': Home,
@@ -105,22 +105,19 @@ export default function ServicesPage() {
       'PHOTOGRAPHY': Camera,
       'CONSULTING': Briefcase,
     };
-    
+
     const IconComponent = iconMap[categoryId];
     return IconComponent ? <IconComponent className="h-4 w-4 mr-2" /> : null;
   };
-  
+
   // Filter services based on selected category and tab
   const filteredServices = useMemo(() => {
     return services.filter((service: any) => {
-      // For ALL_SERVICES tab, show all services
-      if (activeTab === "ALL_SERVICES") return true;
-      
       // For specific tab with a subcategory selected
       if (selectedCategory) {
         return service.categories.includes(selectedCategory);
       }
-      
+
       // For specific tab with no subcategory selected, show all services in that main category
       return service.mainCategory === activeTab;
     });
@@ -139,7 +136,7 @@ export default function ServicesPage() {
   // Handle tab change
   const handleTabChange = (value: string) => {
     setActiveTab(value);
-    
+
     // Auto-select first subcategory for non-ALL_SERVICES tabs
     if (value !== "ALL_SERVICES") {
       const subcats = getSubcategoriesForTab(value);
@@ -168,17 +165,17 @@ export default function ServicesPage() {
   const handleCategorySelect = (category: string) => {
     setSelectedCategory(category);
   };
-  
+
   return (
     <div className="min-h-screen bg-background text-foreground pb-20 relative">
       <AppHeader />
-      
+
       <div className="container mx-auto px-4 pb-20">
         {/* Advertisement Banner */}
         <section className="mt-4 mb-6">
           <AdBanner />
         </section>
-        
+
         <div className="mt-4">
           <div className="mb-3 flex justify-between items-center">
             <h2 className="text-xl font-bold">Services</h2>
@@ -192,13 +189,12 @@ export default function ServicesPage() {
               </Button>
             )}
           </div>
-          
+
           {/* Main Category Tabs */}
-          <Tabs defaultValue="ALL_SERVICES" value={activeTab} onValueChange={handleTabChange} className="w-full mb-4">
-            <TabsList className="grid grid-cols-5 mb-4">
-              <TabsTrigger value="ALL_SERVICES">All</TabsTrigger>
+          <Tabs defaultValue="SPA_WELLNESS" value={activeTab} onValueChange={handleTabChange} className="w-full mb-4">
+            <TabsList className="grid grid-cols-4 mb-4">
               <TabsTrigger value="SPA_WELLNESS">Wellness</TabsTrigger>
-              <TabsTrigger value="RENTAL">Rental</TabsTrigger>
+              <TabsTrigger value="RENTAL">Rentals</TabsTrigger>
               <TabsTrigger value="REPAIR">Repair</TabsTrigger>
               <TabsTrigger value="OTHER_SERVICES">Other</TabsTrigger>
             </TabsList>
@@ -223,7 +219,7 @@ export default function ServicesPage() {
               </ScrollArea>
             )}
           </Tabs>
-          
+
           <div className="mb-12">
             {isLoading ? (
               <div className="py-8 text-center text-muted-foreground">
