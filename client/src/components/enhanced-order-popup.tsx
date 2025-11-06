@@ -112,9 +112,8 @@ export function EnhancedOrderPopup({
   ];
 
   // Fetch user addresses for auto-fill
-  const { data: userAddresses } = useQuery({
+  const { data: userAddresses } = useQuery<any[]>({
     queryKey: ["/api/user/addresses"],
-    queryFn: () => apiRequest("/api/user/addresses"),
     enabled: !!user && isOpen
   });
 
@@ -156,9 +155,12 @@ export function EnhancedOrderPopup({
 
       // Try to get phone number from user profile/contact info
       try {
-        const contactInfo = await apiRequest("/api/user/contact-info");
-        if (contactInfo.phone) {
-          updatedClientInfo.phone = contactInfo.phone;
+        const response = await fetch("/api/user/contact-info");
+        if (response.ok) {
+          const contactInfo = await response.json();
+          if (contactInfo.phone) {
+            updatedClientInfo.phone = contactInfo.phone;
+          }
         }
       } catch (error) {
         // Phone number not available, continue without it
@@ -302,15 +304,22 @@ export function EnhancedOrderPopup({
 
   const createOrderMutation = useMutation({
     mutationFn: async (orderData: any) => {
-      return apiRequest("/api/orders", {
+      const response = await fetch("/api/orders", {
         method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
         body: JSON.stringify(orderData)
       });
+      if (!response.ok) {
+        throw new Error("Failed to create order");
+      }
+      return response.json();
     },
     onSuccess: (order) => {
       toast({
         title: "Order Placed Successfully!",
-        description: `Order #${order.orderNumber} has been submitted.`,
+        description: `Order #${order.orderNumber || order.id} has been submitted.`,
       });
       onOrderComplete?.(order);
       onClose();
