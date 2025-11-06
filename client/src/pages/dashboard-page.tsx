@@ -44,6 +44,7 @@ export default function DashboardPage() {
   const [hasError, setHasError] = useState(false);
   const [favoritesOpen, setFavoritesOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [friendsOpen, setFriendsOpen] = useState(false);
 
   useEffect(() => {
     const handleError = (event: ErrorEvent) => {
@@ -164,34 +165,6 @@ export default function DashboardPage() {
             </TabsList>
 
             <TabsContent value="overview" className="space-y-6 mt-6">
-              {/* Quick Stats */}
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                <Card>
-                  <CardContent className="p-4 text-center">
-                    <div className="text-2xl font-bold text-primary" data-testid="stat-orders">12</div>
-                    <div className="text-sm text-muted-foreground">Total Orders</div>
-                  </CardContent>
-                </Card>
-                <Card>
-                  <CardContent className="p-4 text-center">
-                    <div className="text-2xl font-bold text-green-600" data-testid="stat-reservations">3</div>
-                    <div className="text-sm text-muted-foreground">Active Reservations</div>
-                  </CardContent>
-                </Card>
-                <Card>
-                  <CardContent className="p-4 text-center">
-                    <div className="text-2xl font-bold text-blue-600" data-testid="stat-events">5</div>
-                    <div className="text-sm text-muted-foreground">Upcoming Events</div>
-                  </CardContent>
-                </Card>
-                <Card>
-                  <CardContent className="p-4 text-center">
-                    <div className="text-2xl font-bold text-orange-600" data-testid="stat-favorites">8</div>
-                    <div className="text-sm text-muted-foreground">Favorites</div>
-                  </CardContent>
-                </Card>
-              </div>
-
               {/* Collapsible Sections */}
               <div className="space-y-4">
                 {/* Favorites Dropdown */}
@@ -272,6 +245,56 @@ export default function DashboardPage() {
                     </CollapsibleContent>
                   </Card>
                 </Collapsible>
+
+                {/* Friends Dropdown */}
+                <Collapsible open={friendsOpen} onOpenChange={setFriendsOpen}>
+                  <Card>
+                    <CollapsibleTrigger className="w-full">
+                      <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-4 cursor-pointer hover:bg-muted/50 transition-colors" data-testid="section-friends">
+                        <div className="flex items-center gap-2">
+                          <Users className="h-5 w-5 text-purple-500" />
+                          <CardTitle className="text-lg font-bold text-purple-600">Friends</CardTitle>
+                          <span className="text-sm text-muted-foreground">(12 friends)</span>
+                        </div>
+                        {friendsOpen ? <ChevronDown className="h-5 w-5" /> : <ChevronRight className="h-5 w-5" />}
+                      </CardHeader>
+                    </CollapsibleTrigger>
+                    <CollapsibleContent>
+                      <CardContent className="pt-0">
+                        <div className="space-y-2">
+                          {[
+                            { name: "Sarah Martinez", status: "Online", mutual: 8, avatar: "SM", location: "Kralendijk", color: "bg-green-500" },
+                            { name: "Alex Kumar", status: "Online", mutual: 5, avatar: "AK", location: "Rincon", color: "bg-blue-500" },
+                            { name: "Maria Santos", status: "Away", mutual: 12, avatar: "MS", location: "Kralendijk", color: "bg-yellow-500" },
+                            { name: "John Davis", status: "Offline", mutual: 3, avatar: "JD", location: "Bonaire", color: "bg-gray-400" },
+                            { name: "Lisa Chen", status: "Online", mutual: 15, avatar: "LC", location: "Kralendijk", color: "bg-purple-500" }
+                          ].map((friend, idx) => (
+                            <div key={idx} className="flex items-center space-x-3 p-2 rounded-lg hover:bg-muted/50 cursor-pointer" data-testid={`friend-${idx}`}>
+                              <div className={`w-10 h-10 ${friend.color} rounded-full flex items-center justify-center text-white font-bold text-sm flex-shrink-0 relative`}>
+                                {friend.avatar}
+                                {friend.status === "Online" && (
+                                  <div className="absolute bottom-0 right-0 w-3 h-3 bg-green-500 rounded-full border-2 border-white"></div>
+                                )}
+                              </div>
+                              <div className="flex-1">
+                                <div className="flex items-center gap-2">
+                                  <p className="font-medium text-sm">{friend.name}</p>
+                                  <span className={`text-xs ${friend.status === "Online" ? "text-green-600" : friend.status === "Away" ? "text-yellow-600" : "text-gray-400"}`}>
+                                    • {friend.status}
+                                  </span>
+                                </div>
+                                <p className="text-xs text-muted-foreground">{friend.location} • {friend.mutual} mutual friends</p>
+                              </div>
+                              <Button size="sm" variant="ghost" data-testid={`button-message-friend-${idx}`}>
+                                <Send className="h-4 w-4" />
+                              </Button>
+                            </div>
+                          ))}
+                        </div>
+                      </CardContent>
+                    </CollapsibleContent>
+                  </Card>
+                </Collapsible>
               </div>
 
               {/* Orders Section - Always Open with 1x1 Tiles */}
@@ -284,29 +307,29 @@ export default function DashboardPage() {
                   </div>
                 </CardHeader>
                 <CardContent>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-3">
                     {[
                       { name: "Ocean View", emoji: "🍽️", order: "#OV-1234", price: "$45.99", status: "Preparing", progress: 75, item: "Seafood Platter", color: "green", bg: "from-green-50 to-blue-50" },
                       { name: "Island Cafe", emoji: "☕", order: "#IC-5678", price: "$12.50", status: "Confirmed", progress: 25, item: "Coffee & Pastry", color: "blue", bg: "from-yellow-50 to-orange-50" }
                     ].map((order, idx) => (
-                      <Card key={idx} className="overflow-hidden hover:shadow-lg transition-shadow aspect-square" data-testid={`order-tile-${idx}`}>
-                        <div className={`h-full bg-gradient-to-r ${order.bg} p-3 flex flex-col`}>
-                          <div className="flex items-center gap-2 mb-2">
-                            <div className="w-10 h-10 bg-primary rounded-lg flex items-center justify-center text-white font-bold text-lg flex-shrink-0">
+                      <Card key={idx} className="overflow-hidden hover:shadow-lg transition-shadow" data-testid={`order-tile-${idx}`}>
+                        <div className={`bg-gradient-to-r ${order.bg} p-2 flex flex-col`}>
+                          <div className="flex items-center gap-1.5 mb-1.5">
+                            <div className="w-8 h-8 bg-primary rounded-lg flex items-center justify-center text-white font-bold text-base flex-shrink-0">
                               {order.emoji}
                             </div>
                             <div className="flex-1 min-w-0">
-                              <p className="font-medium text-sm truncate">{order.name}</p>
-                              <p className="text-xs text-muted-foreground">{order.order}</p>
+                              <p className="font-medium text-xs truncate">{order.name}</p>
+                              <p className="text-[10px] text-muted-foreground">{order.order}</p>
                             </div>
                           </div>
-                          <div className="flex-1 flex flex-col justify-center">
-                            <p className="text-xl font-bold text-center mb-1">{order.price}</p>
-                            <p className="text-xs text-center text-muted-foreground mb-2">{order.item}</p>
+                          <div className="mb-1.5">
+                            <p className="text-base font-bold text-center">{order.price}</p>
+                            <p className="text-[10px] text-center text-muted-foreground truncate">{order.item}</p>
                           </div>
-                          <div className="space-y-1">
-                            <Progress value={order.progress} className="h-2" data-testid={`order-progress-${idx}`} />
-                            <p className={`text-xs text-${order.color}-600 font-medium text-center`}>{order.status} • {order.progress}%</p>
+                          <div className="space-y-0.5">
+                            <Progress value={order.progress} className="h-1.5" data-testid={`order-progress-${idx}`} />
+                            <p className={`text-[10px] text-${order.color}-600 font-medium text-center`}>{order.status} • {order.progress}%</p>
                           </div>
                         </div>
                       </Card>
@@ -325,29 +348,29 @@ export default function DashboardPage() {
                   </div>
                 </CardHeader>
                 <CardContent>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-3">
                     {[
                       { title: "30-Day Eco", emoji: "🌱", desc: "Reduce plastic use", day: "Day 12/30", progress: 40, points: "8 tasks", color: "green", bg: "from-green-400 to-emerald-600" },
                       { title: "Local Business", emoji: "🏪", desc: "Visit 5 businesses", day: "3/5", progress: 60, points: "2 more to go", color: "blue", bg: "from-blue-400 to-purple-600" },
                       { title: "Knowledge Quest", emoji: "📚", desc: "Learn Bonaire culture", day: "Completed", progress: 100, points: "500 points", color: "purple", bg: "from-purple-400 to-pink-600" }
                     ].map((challenge, idx) => (
-                      <Card key={idx} className="overflow-hidden hover:shadow-lg transition-shadow aspect-square" data-testid={`challenge-tile-${idx}`}>
-                        <div className="h-full bg-gradient-to-r from-orange-50 to-yellow-50 p-3 flex flex-col">
-                          <div className="flex items-center gap-2 mb-2">
-                            <div className={`w-12 h-12 bg-gradient-to-br ${challenge.bg} rounded-lg flex items-center justify-center text-white font-bold text-2xl flex-shrink-0`}>
+                      <Card key={idx} className="overflow-hidden hover:shadow-lg transition-shadow" data-testid={`challenge-tile-${idx}`}>
+                        <div className="bg-gradient-to-r from-orange-50 to-yellow-50 p-2 flex flex-col">
+                          <div className="flex items-center gap-1.5 mb-1.5">
+                            <div className={`w-9 h-9 bg-gradient-to-br ${challenge.bg} rounded-lg flex items-center justify-center text-white font-bold text-lg flex-shrink-0`}>
                               {challenge.emoji}
                             </div>
                             <div className="flex-1 min-w-0">
-                              <p className="font-bold text-sm truncate">{challenge.title}</p>
-                              <p className="text-xs text-muted-foreground truncate">{challenge.desc}</p>
+                              <p className="font-bold text-xs truncate">{challenge.title}</p>
+                              <p className="text-[10px] text-muted-foreground truncate">{challenge.desc}</p>
                             </div>
                           </div>
-                          <div className="flex-1 flex flex-col justify-center">
-                            <p className={`text-sm text-${challenge.color}-600 font-medium text-center mb-2`}>{challenge.day}</p>
+                          <div className="mb-1.5">
+                            <p className={`text-xs text-${challenge.color}-600 font-medium text-center`}>{challenge.day}</p>
                           </div>
-                          <div className="space-y-1">
-                            <Progress value={challenge.progress} className="h-2" data-testid={`challenge-progress-${idx}`} />
-                            <div className="flex justify-between items-center text-xs">
+                          <div className="space-y-0.5">
+                            <Progress value={challenge.progress} className="h-1.5" data-testid={`challenge-progress-${idx}`} />
+                            <div className="flex justify-between items-center text-[10px]">
                               <span>{challenge.progress}%</span>
                               <span className={`text-${challenge.color}-600`}>{challenge.points}</span>
                             </div>
@@ -369,30 +392,30 @@ export default function DashboardPage() {
                   </div>
                 </CardHeader>
                 <CardContent>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-3">
                     {[
                       { name: "Ocean View", emoji: "🍽️", type: "Table for 4", time: "Tonight 7:30 PM", status: "Confirmed", ref: "#R2401", color: "emerald", bg: "from-emerald-50 to-green-50" },
                       { name: "Seaside Resort", emoji: "🏨", type: "Deluxe room", time: "Dec 23-25", status: "Check-in", ref: "3 nights • $360", color: "blue", bg: "from-blue-50 to-cyan-50" },
                       { name: "Car Rental", emoji: "🚗", type: "Compact SUV", time: "Dec 24 10 AM", status: "Pickup", ref: "Explorer Rentals", color: "orange", bg: "from-orange-50 to-yellow-50" },
                       { name: "Dive Tour", emoji: "🏄", type: "Advanced cert", time: "Dec 20", status: "Completed", ref: "Review needed", color: "purple", bg: "from-purple-50 to-pink-50" }
                     ].map((booking, idx) => (
-                      <Card key={idx} className="overflow-hidden hover:shadow-lg transition-shadow aspect-square" data-testid={`booking-tile-${idx}`}>
-                        <div className={`h-full bg-gradient-to-r ${booking.bg} p-3 flex flex-col`}>
-                          <div className="flex items-center gap-2 mb-2">
-                            <div className={`w-12 h-12 bg-gradient-to-br from-${booking.color}-400 to-${booking.color}-600 rounded-lg flex items-center justify-center text-white font-bold text-lg flex-shrink-0`}>
+                      <Card key={idx} className="overflow-hidden hover:shadow-lg transition-shadow" data-testid={`booking-tile-${idx}`}>
+                        <div className={`bg-gradient-to-r ${booking.bg} p-2 flex flex-col`}>
+                          <div className="flex items-center gap-1.5 mb-1.5">
+                            <div className={`w-9 h-9 bg-gradient-to-br from-${booking.color}-400 to-${booking.color}-600 rounded-lg flex items-center justify-center text-white font-bold text-base flex-shrink-0`}>
                               {booking.emoji}
                             </div>
                             <div className="flex-1 min-w-0">
-                              <p className="font-medium text-sm truncate">{booking.name}</p>
-                              <p className="text-xs text-muted-foreground truncate">{booking.type}</p>
+                              <p className="font-medium text-xs truncate">{booking.name}</p>
+                              <p className="text-[10px] text-muted-foreground truncate">{booking.type}</p>
                             </div>
                           </div>
-                          <div className="flex-1 flex flex-col justify-center">
-                            <p className={`text-xs text-${booking.color}-600 font-medium text-center mb-1`}>{booking.status}</p>
-                            <p className="text-sm text-center font-medium">{booking.time}</p>
+                          <div className="mb-1.5">
+                            <p className={`text-[10px] text-${booking.color}-600 font-medium text-center`}>{booking.status}</p>
+                            <p className="text-xs text-center font-medium truncate">{booking.time}</p>
                           </div>
-                          <div className="mt-2">
-                            <p className="text-xs text-muted-foreground text-center">{booking.ref}</p>
+                          <div>
+                            <p className="text-[10px] text-muted-foreground text-center truncate">{booking.ref}</p>
                           </div>
                         </div>
                       </Card>
