@@ -77,7 +77,6 @@ export function ServiceLayout({
   const [showServiceDetails, setShowServiceDetails] = useState(false);
   const [selectedProduct, setSelectedProduct] = useState<NewProduct | null>(null);
   const [showProductDetails, setShowProductDetails] = useState(false);
-  const [currentProductIndex, setCurrentProductIndex] = useState(0);
   
   // Rename categories
   const getCategoryDisplayName = (category: string) => {
@@ -99,18 +98,6 @@ export function ServiceLayout({
   const handleViewDetails = (service: ServiceItem) => {
     setSelectedService(service);
     setShowServiceDetails(true);
-  };
-
-  const nextProduct = () => {
-    if (newProducts.length > 0) {
-      setCurrentProductIndex((prev) => (prev + 1) % newProducts.length);
-    }
-  };
-
-  const prevProduct = () => {
-    if (newProducts.length > 0) {
-      setCurrentProductIndex((prev) => (prev - 1 + newProducts.length) % newProducts.length);
-    }
   };
 
   // Mock new products if none provided
@@ -252,71 +239,46 @@ export function ServiceLayout({
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="relative">
-              {/* Product Display Grid - 1x2 */}
-              <div className="grid grid-cols-2 gap-4 mb-4">
-                {displayProducts.slice(currentProductIndex, currentProductIndex + 2).map((product, idx) => (
+            {/* Horizontal Scroll Container - Max 4 visible items, 60% smaller thumbnails */}
+            <div className="overflow-x-auto pb-2 max-w-[556px]">
+              <div className="flex gap-3 w-max">
+                {displayProducts.map((product) => (
                   <div
                     key={product.id}
-                    className="cursor-pointer hover:scale-105 transition-transform"
+                    className="flex-shrink-0 w-32 cursor-pointer hover:scale-105 transition-transform"
                     onClick={() => {
                       setSelectedProduct(product);
                       setShowProductDetails(true);
                     }}
                     data-testid={`product-card-${product.id}`}
                   >
-                    <div className="aspect-square rounded-lg overflow-hidden mb-2">
+                    <div className="w-32 h-32 rounded-lg overflow-hidden mb-2">
                       <img 
                         src={product.imageUrl}
                         alt={product.name}
                         className="w-full h-full object-cover"
                       />
                     </div>
-                    <h4 className="font-medium text-sm mb-1">{product.name}</h4>
-                    <p className="text-xs text-muted-foreground mb-2 line-clamp-2">{product.description}</p>
-                    <div className="flex items-center justify-between">
-                      <span className="font-bold text-primary">${product.price}</span>
+                    <h4 className="font-medium text-xs mb-1 line-clamp-1">{product.name}</h4>
+                    <p className="text-[10px] text-muted-foreground mb-2 line-clamp-2">{product.description}</p>
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="font-bold text-primary text-xs">${product.price}</span>
                       <Button 
                         size="sm" 
                         variant="outline"
+                        className="h-6 px-2 text-[10px]"
                         onClick={(e) => {
                           e.stopPropagation();
                           setSelectedProduct(product);
                           setShowProductDetails(true);
                         }}
                       >
-                        <ShoppingCart className="h-3 w-3 mr-1" />
-                        Add
+                        <ShoppingCart className="h-3 w-3" />
                       </Button>
                     </div>
                   </div>
                 ))}
               </div>
-
-              {/* Manual Scroll Arrows */}
-              {displayProducts.length > 2 && (
-                <div className="flex justify-center gap-2">
-                  <Button 
-                    variant="outline" 
-                    size="sm"
-                    onClick={prevProduct}
-                    data-testid="products-prev"
-                  >
-                    <ChevronLeft className="h-4 w-4" />
-                  </Button>
-                  <div className="flex items-center px-3 text-sm text-muted-foreground">
-                    {Math.floor(currentProductIndex / 2) + 1} / {Math.ceil(displayProducts.length / 2)}
-                  </div>
-                  <Button 
-                    variant="outline" 
-                    size="sm"
-                    onClick={nextProduct}
-                    data-testid="products-next"
-                  >
-                    <ChevronRight className="h-4 w-4" />
-                  </Button>
-                </div>
-              )}
             </div>
           </CardContent>
         </Card>
