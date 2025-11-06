@@ -2669,8 +2669,34 @@ app.post("/api/user/profile-picture", async (req, res) => {
 
   // Create a new service for a business
   app.post('/api/business/:businessId/services', async (req, res) => {
+    // Require authentication
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ error: 'Authentication required' });
+    }
+
     try {
       const businessId = parseInt(req.params.businessId);
+      const userId = req.user.id;
+
+      // Verify user has business role
+      if (!['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN'].includes(req.user.role)) {
+        return res.status(403).json({ error: 'Business account required to create listings' });
+      }
+
+      // Verify business exists
+      const business = await storage.getBusiness(businessId);
+      if (!business) {
+        return res.status(404).json({ error: 'Business not found' });
+      }
+
+      // Verify user owns this business through businessAccount
+      const businessAccount = await storage.getBusinessAccountByUserId(userId);
+      if (!businessAccount || businessAccount.businessId !== businessId) {
+        if (!['ADMIN', 'SUPERADMIN'].includes(req.user.role)) {
+          return res.status(403).json({ error: 'You do not have permission to add listings to this business' });
+        }
+      }
+
       const service = await storage.createBusinessService({
         ...req.body,
         businessId
