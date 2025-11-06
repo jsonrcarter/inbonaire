@@ -1,12 +1,15 @@
-import React, { useState } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Textarea } from "@/components/ui/textarea";
 import { DietaryFilters } from "@/components/dietary-filters";
 import { OrderPopup } from "@/components/order-popup";
 import { PremiumTag } from "@/components/premium-tag";
+import { useAuth } from "@/hooks/use-auth";
+import { useToast } from "@/hooks/use-toast";
 import { 
   ChefHat, 
   Clock, 
@@ -18,7 +21,8 @@ import {
   ShoppingCart,
   Calendar,
   Navigation,
-  Globe
+  Globe,
+  X as CloseIcon
 } from "lucide-react";
 
 interface MenuItem {
@@ -50,12 +54,64 @@ interface RestaurantLayoutProps {
   onOrderItem?: (item: MenuItem, quantity: number) => void;
 }
 
+// Gallery Content Component with auto-scroll to selected photo
+function GalleryContent({ photos, selectedIndex, isOpen }: { 
+  photos: { url: string; title: string }[], 
+  selectedIndex: number,
+  isOpen: boolean 
+}) {
+  const photoRefs = useRef<(HTMLDivElement | null)[]>([]);
+
+  useEffect(() => {
+    if (isOpen && photoRefs.current[selectedIndex]) {
+      setTimeout(() => {
+        photoRefs.current[selectedIndex]?.scrollIntoView({ 
+          behavior: 'smooth', 
+          block: 'start' 
+        });
+      }, 100);
+    }
+  }, [isOpen, selectedIndex]);
+
+  return (
+    <div className="relative h-full">
+      <DialogHeader className="px-6 pt-6 pb-4">
+        <DialogTitle className="text-xl text-foreground font-bold">
+          Photo Gallery
+        </DialogTitle>
+      </DialogHeader>
+      
+      {/* Scrollable photos container */}
+      <div className="overflow-y-auto px-6 pb-6 space-y-6 max-h-[calc(90vh-100px)]">
+        {photos.map((photo, index) => (
+          <div 
+            key={index} 
+            ref={(el) => { photoRefs.current[index] = el; }}
+            className="space-y-2"
+          >
+            <h3 className="text-lg font-semibold">{photo.title}</h3>
+            <img 
+              src={photo.url} 
+              alt={photo.title}
+              className="w-full h-auto rounded-lg"
+              data-testid={`gallery-popup-photo-${index}`}
+            />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export function RestaurantLayout({ 
   business, 
   menuItems = [], 
   onReserveTable,
   onOrderItem 
 }: RestaurantLayoutProps) {
+  const { user } = useAuth();
+  const { toast } = useToast();
+  
   const [cart, setCart] = useState<{[key: number]: number}>({});
   const [veganFilterActive, setVeganFilterActive] = useState(false);
   const [glutenFreeFilterActive, setGlutenFreeFilterActive] = useState(false);
@@ -63,6 +119,21 @@ export function RestaurantLayout({
   const [isOrderPopupOpen, setIsOrderPopupOpen] = useState(false);
   const [selectedMenuItem, setSelectedMenuItem] = useState<MenuItem | null>(null);
   const [showMenuItemDetails, setShowMenuItemDetails] = useState(false);
+  const [showPhotoGallery, setShowPhotoGallery] = useState(false);
+  const [selectedPhotoIndex, setSelectedPhotoIndex] = useState(0);
+  const [showReviewForm, setShowReviewForm] = useState(false);
+  const [reviewRating, setReviewRating] = useState(5);
+  const [reviewText, setReviewText] = useState("");
+
+  // Photo gallery with titles
+  const photoGallery = [
+    { url: "https://images.unsplash.com/photo-1414235077428-338989a2e8c0?w=800&h=600&fit=crop&auto=format&q=80", title: "Restaurant Interior" },
+    { url: "https://images.unsplash.com/photo-1478145046317-39f10e56b5e9?w=800&h=600&fit=crop&auto=format&q=80", title: "Signature Dish" },
+    { url: "https://images.unsplash.com/photo-1484980972926-edee96e0960d?w=800&h=600&fit=crop&auto=format&q=80", title: "Fresh Ingredients" },
+    { url: "https://images.unsplash.com/photo-1551632436-cbf8dd35adfa?w=800&h=600&fit=crop&auto=format&q=80", title: "Chef Preparing Food" },
+    { url: "https://images.unsplash.com/photo-1550966871-3ed3cdb5ed0c?w=800&h=600&fit=crop&auto=format&q=80", title: "Restaurant Atmosphere" },
+    { url: "https://images.unsplash.com/photo-1559339352-11d035aa65de?w=800&h=600&fit=crop&auto=format&q=80", title: "Outdoor Seating" }
+  ];
 
   const updateCart = (itemId: number, change: number) => {
     setCart(prev => {
@@ -536,36 +607,19 @@ export function RestaurantLayout({
         </CardHeader>
         <CardContent>
           <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-            <img 
-              src="https://images.unsplash.com/photo-1414235077428-338989a2e8c0?w=400&h=300&fit=crop&auto=format&q=80"
-              alt="Restaurant interior"
-              className="w-full h-32 md:h-40 object-cover rounded-lg hover:scale-105 transition-transform cursor-pointer"
-            />
-            <img 
-              src="https://images.unsplash.com/photo-1478145046317-39f10e56b5e9?w=400&h=300&fit=crop&auto=format&q=80"
-              alt="Signature dish"
-              className="w-full h-32 md:h-40 object-cover rounded-lg hover:scale-105 transition-transform cursor-pointer"
-            />
-            <img 
-              src="https://images.unsplash.com/photo-1484980972926-edee96e0960d?w=400&h=300&fit=crop&auto=format&q=80"
-              alt="Fresh ingredients"
-              className="w-full h-32 md:h-40 object-cover rounded-lg hover:scale-105 transition-transform cursor-pointer"
-            />
-            <img 
-              src="https://images.unsplash.com/photo-1551632436-cbf8dd35adfa?w=400&h=300&fit=crop&auto=format&q=80"
-              alt="Chef preparing food"
-              className="w-full h-32 md:h-40 object-cover rounded-lg hover:scale-105 transition-transform cursor-pointer"
-            />
-            <img 
-              src="https://images.unsplash.com/photo-1550966871-3ed3cdb5ed0c?w=400&h=300&fit=crop&auto=format&q=80"
-              alt="Restaurant atmosphere"
-              className="w-full h-32 md:h-40 object-cover rounded-lg hover:scale-105 transition-transform cursor-pointer"
-            />
-            <img 
-              src="https://images.unsplash.com/photo-1559339352-11d035aa65de?w=400&h=300&fit=crop&auto=format&q=80"
-              alt="Outdoor seating"
-              className="w-full h-32 md:h-40 object-cover rounded-lg hover:scale-105 transition-transform cursor-pointer"
-            />
+            {photoGallery.map((photo, index) => (
+              <img 
+                key={index}
+                src={photo.url}
+                alt={photo.title}
+                className="w-full h-32 md:h-40 object-cover rounded-lg hover:scale-105 transition-transform cursor-pointer"
+                onClick={() => {
+                  setSelectedPhotoIndex(index);
+                  setShowPhotoGallery(true);
+                }}
+                data-testid={`gallery-photo-${index}`}
+              />
+            ))}
           </div>
         </CardContent>
       </Card>
@@ -667,10 +721,24 @@ export function RestaurantLayout({
       {/* Customer Reviews */}
       <Card>
         <CardHeader>
-          <CardTitle>Customer Reviews</CardTitle>
-          <CardDescription>
-            What our guests are saying
-          </CardDescription>
+          <div className="flex items-center justify-between">
+            <div>
+              <CardTitle>Customer Reviews</CardTitle>
+              <CardDescription>
+                What our guests are saying
+              </CardDescription>
+            </div>
+            {user && (
+              <Button 
+                size="sm" 
+                onClick={() => setShowReviewForm(true)}
+                data-testid="button-write-review"
+              >
+                <Star className="h-4 w-4 mr-2" />
+                Write a Review
+              </Button>
+            )}
+          </div>
         </CardHeader>
         <CardContent>
           <div className="space-y-4">
@@ -848,6 +916,107 @@ export function RestaurantLayout({
               </div>
             </>
           )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Photo Gallery Popup */}
+      <Dialog open={showPhotoGallery} onOpenChange={setShowPhotoGallery}>
+        <DialogContent className="max-w-4xl max-h-[90vh] overflow-hidden bg-background text-foreground border p-0">
+          <GalleryContent 
+            photos={photoGallery} 
+            selectedIndex={selectedPhotoIndex}
+            isOpen={showPhotoGallery}
+          />
+        </DialogContent>
+      </Dialog>
+
+      {/* Write Review Dialog */}
+      <Dialog open={showReviewForm} onOpenChange={setShowReviewForm}>
+        <DialogContent className="max-w-2xl bg-background text-foreground border">
+          <DialogHeader>
+            <DialogTitle className="text-xl text-foreground font-bold">
+              Write a Review for {business.name}
+            </DialogTitle>
+          </DialogHeader>
+
+          <div className="space-y-4">
+            {/* Star Rating */}
+            <div>
+              <label className="text-sm font-medium mb-2 block">Rating</label>
+              <div className="flex gap-2">
+                {[1, 2, 3, 4, 5].map((star) => (
+                  <button
+                    key={star}
+                    type="button"
+                    onClick={() => setReviewRating(star)}
+                    className="focus:outline-none transition-transform hover:scale-110"
+                    data-testid={`star-rating-${star}`}
+                  >
+                    <Star 
+                      className={`h-8 w-8 ${
+                        star <= reviewRating 
+                          ? "fill-yellow-400 text-yellow-400" 
+                          : "text-gray-300"
+                      }`}
+                    />
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Review Text */}
+            <div>
+              <label className="text-sm font-medium mb-2 block">Your Review</label>
+              <Textarea
+                placeholder="Share your experience at this restaurant..."
+                value={reviewText}
+                onChange={(e) => setReviewText(e.target.value)}
+                rows={5}
+                className="resize-none"
+                data-testid="input-review-text"
+              />
+            </div>
+
+            {/* Action Buttons */}
+            <div className="flex gap-3 pt-4">
+              <Button
+                variant="outline"
+                className="flex-1"
+                onClick={() => {
+                  setShowReviewForm(false);
+                  setReviewRating(5);
+                  setReviewText("");
+                }}
+                data-testid="button-cancel-review"
+              >
+                Cancel
+              </Button>
+              <Button
+                className="flex-1"
+                onClick={() => {
+                  if (reviewText.trim()) {
+                    toast({
+                      title: "Review Submitted!",
+                      description: "Thank you for sharing your experience.",
+                    });
+                    setShowReviewForm(false);
+                    setReviewRating(5);
+                    setReviewText("");
+                  } else {
+                    toast({
+                      title: "Please write a review",
+                      description: "Your review text cannot be empty.",
+                      variant: "destructive"
+                    });
+                  }
+                }}
+                disabled={!reviewText.trim()}
+                data-testid="button-submit-review"
+              >
+                Submit Review
+              </Button>
+            </div>
+          </div>
         </DialogContent>
       </Dialog>
 
