@@ -7,8 +7,8 @@ import { useState, useEffect } from "react";
 
 const navigationItems = [
   { icon: UtensilsCrossed, label: "Food", path: "/" },
-  { icon: Calendar, label: "Events", path: "/events" },
   { icon: ShoppingBag, label: "Shopping", path: "/shopping" },
+  { icon: Calendar, label: "Events", path: "/events" },
   { icon: Wrench, label: "Services", path: "/services" },
   { icon: LayoutDashboard, label: "Dashboard", path: "/dashboard" },
 ];
@@ -104,17 +104,6 @@ export function BottomNavigation() {
         </Link>
 
         <Link
-          href="/events"
-          className={cn(
-            "flex flex-col items-center justify-center space-y-1 text-xs transition-colors min-w-0 flex-1",
-            isActive('/events') ? "text-primary" : "text-muted-foreground"
-          )}
-        >
-          <Calendar className="h-5 w-5" />
-          <span>Events</span>
-        </Link>
-
-        <Link
           href="/shopping"
           className={cn(
             "flex flex-col items-center justify-center space-y-1 text-xs transition-colors min-w-0 flex-1",
@@ -123,6 +112,17 @@ export function BottomNavigation() {
         >
           <ShoppingBag className="h-5 w-5" />
           <span>Shopping</span>
+        </Link>
+
+        <Link
+          href="/events"
+          className={cn(
+            "flex flex-col items-center justify-center space-y-1 text-xs transition-colors min-w-0 flex-1",
+            isActive('/events') ? "text-primary" : "text-muted-foreground"
+          )}
+        >
+          <Calendar className="h-5 w-5" />
+          <span>Events</span>
         </Link>
 
         <Link
