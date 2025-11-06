@@ -113,20 +113,16 @@ export default function ServicesPage() {
   // Filter services based on selected category and tab
   const filteredServices = useMemo(() => {
     return services.filter((service: any) => {
-      // For ALL_SERVICES tab with no subcategory selected, show all services
-      if (activeTab === "ALL_SERVICES" && !selectedCategory) return true;
+      // For ALL_SERVICES tab, show all services
+      if (activeTab === "ALL_SERVICES") return true;
       
-      // For specific tab with no subcategory selected, show all services in that main category
-      if (activeTab !== "ALL_SERVICES" && !selectedCategory) {
-        return service.mainCategory === activeTab;
-      }
-      
-      // For both ALL_SERVICES tab and specific tabs when a subcategory is selected
+      // For specific tab with a subcategory selected
       if (selectedCategory) {
         return service.categories.includes(selectedCategory);
       }
       
-      return true;
+      // For specific tab with no subcategory selected, show all services in that main category
+      return service.mainCategory === activeTab;
     });
   }, [services, activeTab, selectedCategory]);
 
@@ -143,7 +139,29 @@ export default function ServicesPage() {
   // Handle tab change
   const handleTabChange = (value: string) => {
     setActiveTab(value);
-    setSelectedCategory(""); // Reset subcategory when changing main category
+    
+    // Auto-select first subcategory for non-ALL_SERVICES tabs
+    if (value !== "ALL_SERVICES") {
+      const subcats = getSubcategoriesForTab(value);
+      if (subcats.length > 0) {
+        setSelectedCategory(subcats[0].id);
+      } else {
+        setSelectedCategory("");
+      }
+    } else {
+      setSelectedCategory("");
+    }
+  };
+
+  // Helper to get subcategories for a specific tab
+  const getSubcategoriesForTab = (tab: string) => {
+    switch(tab) {
+      case "SPA_WELLNESS": return SPA_WELLNESS_CATEGORIES;
+      case "RENTAL": return RENTAL_SERVICE_CATEGORIES;
+      case "REPAIR": return REPAIR_CATEGORIES;
+      case "OTHER_SERVICES": return OTHER_SERVICE_CATEGORIES;
+      default: return [];
+    }
   };
 
   // Handle category selection
@@ -189,15 +207,6 @@ export default function ServicesPage() {
             {activeTab !== "ALL_SERVICES" && subcategories.length > 0 && (
               <ScrollArea className="w-full whitespace-nowrap pb-4">
                 <div className="flex space-x-2 pb-2">
-                  <Button
-                    variant={selectedCategory === "" ? "default" : "outline"}
-                    size="sm"
-                    onClick={() => handleCategorySelect("")}
-                    className="rounded-full flex items-center"
-                  >
-                    <Briefcase className="h-4 w-4 mr-2" />
-                    All {formatCategory(activeTab)}
-                  </Button>
                   {subcategories.map((category) => (
                     <Button
                       key={category.id}
