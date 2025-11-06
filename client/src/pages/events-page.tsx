@@ -528,13 +528,13 @@ export default function EventsPage() {
     ) : null;
 
     return (
-      <Card key={event.id} className="overflow-hidden hover:shadow-lg transition-all duration-300">
+      <Card key={event.id} className="overflow-hidden hover:shadow-lg transition-all duration-300 cursor-pointer">
         <div className="relative flex">
           {/* Left Side - Image (40% width) */}
           <div className="relative w-2/5 overflow-hidden">
             <img 
               src={event.imageUrl} 
-              alt={event.title} 
+              alt={event.title}
               className="w-full object-cover aspect-square"
             />
             {/* Right fade overlay on image */}
@@ -545,33 +545,23 @@ export default function EventsPage() {
                 {distance < 1 ? `${Math.round(distance * 1000)}m` : `${distance.toFixed(1)}km`}
               </Badge>
             )}
+            <Badge 
+              variant="secondary"
+              className="absolute bottom-2 left-2 text-xs px-2 py-1"
+            >
+              {event.category}
+            </Badge>
           </div>
 
           {/* Right Side - Content (60% width) */}
           <div className="w-3/5 p-3 flex flex-col justify-between min-h-0">
             <div className="space-y-2 flex-1">
-              <h3 className="font-bold text-sm leading-tight">{event.title}</h3>
-              <p className="text-xs text-muted-foreground">{event.description}</p>
-
-              <div className="space-y-1">
-                <div className="flex items-center text-xs text-muted-foreground">
-                  <Calendar className="h-3 w-3 mr-1 flex-shrink-0" />
-                  <span className="truncate">{format(event.date, "MMM d")} at {event.time}</span>
-                </div>
-                <div className="flex items-center text-xs text-muted-foreground">
-                  <MapPin className="h-3 w-3 mr-1 flex-shrink-0" />
-                  <span className="truncate">{event.location}</span>
-                </div>
-              </div>
-            </div>
-
-            {/* Footer Actions */}
-            <div className="flex items-center justify-between pt-2 mt-2">
-              <div className="flex items-center space-x-1">
+              <div className="flex items-start justify-between">
+                <h3 className="font-semibold text-sm leading-tight flex-1 pr-2">{event.title}</h3>
                 <Button 
                   size="sm" 
                   variant="ghost" 
-                  className="p-1 h-6 w-6"
+                  className="h-6 w-6 p-0 flex-shrink-0"
                   onClick={(e) => {
                     e.stopPropagation();
                     toast({
@@ -582,37 +572,92 @@ export default function EventsPage() {
                     });
                   }}
                 >
-                  <Heart className={cn("h-4 w-4", event.isFavorite ? "fill-red-500 text-red-500" : "")} />
+                  <Heart className={cn("h-4 w-4", event.isFavorite && "fill-red-500 text-red-500")} />
                 </Button>
+              </div>
 
+              <p className="text-xs text-muted-foreground">
+                {event.description}
+              </p>
+
+              <div className="text-xs text-muted-foreground space-y-1">
+                <div className="flex items-center">
+                  <Calendar className="h-3 w-3 mr-1 flex-shrink-0" />
+                  <span className="truncate">{format(event.date, "MMM d")} at {event.time}</span>
+                </div>
+                <div className="flex items-center">
+                  <MapPin className="h-3 w-3 mr-1 flex-shrink-0" />
+                  <span className="truncate">{event.location}</span>
+                </div>
+              </div>
+
+              <div className="text-xs text-muted-foreground">
+                <span 
+                  className="font-medium cursor-pointer hover:text-primary" 
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    window.location.href = `/business/${event.businessId || 1}`;
+                  }}
+                >
+                  {event.businessName}
+                </span>
+              </div>
+
+              {event.price && (
+                <div className="text-xs text-green-600 font-medium">
+                  ${event.price}
+                </div>
+              )}
+            </div>
+
+            {/* Footer Actions */}
+            <div className="space-y-2 mt-2">
+              <div className="flex items-center gap-1">
+                {showTickets && event.ticketsAvailable ? (
+                  <Button 
+                    size="sm" 
+                    variant="default"
+                    className="h-6 px-2 text-xs flex-1"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleBuyTickets(event);
+                    }}
+                  >
+                    <Ticket className="h-3 w-3 mr-1" />
+                    {event.price ? `Buy - $${event.price}` : 'Get Free Ticket'}
+                  </Button>
+                ) : !event.ticketsAvailable ? (
+                  <Button 
+                    size="sm" 
+                    variant="secondary"
+                    className="h-6 px-2 text-xs flex-1"
+                    disabled
+                  >
+                    Sold Out
+                  </Button>
+                ) : (
+                  <Button 
+                    size="sm" 
+                    variant="default"
+                    className="h-6 px-2 text-xs flex-1"
+                  >
+                    <Ticket className="h-3 w-3 mr-1" />
+                    Free Event
+                  </Button>
+                )}
                 <Button 
                   size="sm" 
-                  variant="ghost" 
-                  className="p-1 h-6 w-6"
+                  variant="outline"
+                  className="h-6 px-2 text-xs"
                   onClick={(e) => {
                     e.stopPropagation();
                     setSelectedEventTitle(event.title);
                     setShowInviteDialog(true);
                   }}
                 >
-                  <UserPlus className="h-4 w-4" />
+                  <UserPlus className="h-3 w-3" />
                 </Button>
               </div>
-
-              {showTickets && event.ticketsAvailable && (
-                <div className="text-right">
-                  {event.price && (
-                    <div className="text-xs font-medium">${event.price}</div>
-                  )}
-                  <Button size="sm" className="h-6 text-xs px-2">
-                    {event.price ? 'Buy' : 'Free'}
-                  </Button>
-                </div>
-              )}
-
-              {!event.ticketsAvailable && (
-                <Badge variant="secondary" className="text-xs">Sold Out</Badge>
-              )}
             </div>
           </div>
         </div>
