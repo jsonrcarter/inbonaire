@@ -193,10 +193,22 @@ export default function ServicesPage() {
           {/* Main Category Tabs */}
           <Tabs defaultValue="SPA_WELLNESS" value={activeTab} onValueChange={handleTabChange} className="w-full mb-4">
             <TabsList className="grid grid-cols-4 mb-4">
-              <TabsTrigger value="SPA_WELLNESS">Wellness</TabsTrigger>
-              <TabsTrigger value="RENTAL">Rentals</TabsTrigger>
-              <TabsTrigger value="REPAIR">Repair</TabsTrigger>
-              <TabsTrigger value="OTHER_SERVICES">Other</TabsTrigger>
+              <TabsTrigger value="SPA_WELLNESS" className="flex items-center gap-1">
+                <Heart className="h-4 w-4" />
+                Wellness
+              </TabsTrigger>
+              <TabsTrigger value="RENTAL" className="flex items-center gap-1">
+                <Car className="h-4 w-4" />
+                Rentals
+              </TabsTrigger>
+              <TabsTrigger value="REPAIR" className="flex items-center gap-1">
+                <Wrench className="h-4 w-4" />
+                Repair
+              </TabsTrigger>
+              <TabsTrigger value="OTHER_SERVICES" className="flex items-center gap-1">
+                <Briefcase className="h-4 w-4" />
+                Other
+              </TabsTrigger>
             </TabsList>
 
             {/* Subcategory filters - only show if not on ALL_SERVICES tab */}
