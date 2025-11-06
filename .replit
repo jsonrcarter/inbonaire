@@ -22,6 +22,10 @@ externalPort = 3001
 localPort = 45837
 externalPort = 3000
 
+[[ports]]
+localPort = 46645
+externalPort = 3002
+
 [workflows]
 runButton = "Clean Development Server"
 

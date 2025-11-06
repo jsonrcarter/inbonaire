@@ -859,13 +859,6 @@ export default function EnhancedRegistration({
                           </Label>
                         </div>
                         <div className="flex items-center space-x-2">
-                          <RadioGroupItem value="bank" id="bank" />
-                          <Label htmlFor="bank" className="flex items-center gap-2">
-                            <Building2 className="h-4 w-4" />
-                            Bank Account
-                          </Label>
-                        </div>
-                        <div className="flex items-center space-x-2">
                           <RadioGroupItem value="skip" id="skip" />
                           <Label htmlFor="skip" className="flex items-center gap-2">
                             <X className="h-4 w-4" />
@@ -958,43 +951,6 @@ export default function EnhancedRegistration({
                 </motion.div>
               )}
 
-              {step4Form.watch("paymentMethod") === "bank" && (
-                <motion.div
-                  initial={{ opacity: 0, height: 0 }}
-                  animate={{ opacity: 1, height: "auto" }}
-                  exit={{ opacity: 0, height: 0 }}
-                  className="space-y-4"
-                >
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <FormField
-                      control={step4Form.control}
-                      name="bankAccount"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>Account Number</FormLabel>
-                          <FormControl>
-                            <Input placeholder="123456789" {...field} className="w-full" />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                    <FormField
-                      control={step4Form.control}
-                      name="routingNumber"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>Routing Number</FormLabel>
-                          <FormControl>
-                            <Input placeholder="123456789" {...field} className="w-full" />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                  </div>
-                </motion.div>
-              )}
             </form>
           </Form>
         );
