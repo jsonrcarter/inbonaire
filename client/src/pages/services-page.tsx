@@ -203,18 +203,21 @@ export default function ServicesPage() {
             {activeTab !== "ALL_SERVICES" && subcategories.length > 0 && (
               <ScrollArea className="w-full whitespace-nowrap pb-4">
                 <div className="flex space-x-2 pb-2">
-                  {subcategories.map((category) => (
-                    <Button
-                      key={category.id}
-                      variant={selectedCategory === category.id ? "default" : "outline"}
-                      size="sm"
-                      onClick={() => handleCategorySelect(category.id)}
-                      className="rounded-full flex items-center whitespace-nowrap"
-                    >
-                      {getSubcategoryIcon(category.id)}
-                      {category.label}
-                    </Button>
-                  ))}
+                  {subcategories.map((category) => {
+                    const IconComponent = getSubcategoryIcon(category.id);
+                    return (
+                      <Button
+                        key={category.id}
+                        variant={selectedCategory === category.id ? "default" : "outline"}
+                        size="sm"
+                        onClick={() => handleCategorySelect(category.id)}
+                        className="rounded-full flex items-center whitespace-nowrap"
+                      >
+                        {IconComponent}
+                        {category.label}
+                      </Button>
+                    );
+                  })}
                 </div>
               </ScrollArea>
             )}
