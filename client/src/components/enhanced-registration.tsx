@@ -72,6 +72,7 @@ import { useToast } from "@/hooks/use-toast";
 import { motion, AnimatePresence } from "framer-motion";
 import { cn } from "@/lib/utils";
 import { BusinessTypeSelector, SubCategorySelector } from "@/components/business-type-selector";
+import { TermsDialog } from "@/components/terms-dialog";
 
 // App is now focused only on Bonaire - location is fixed
 
@@ -157,6 +158,8 @@ export default function EnhancedRegistration({
 }: EnhancedRegistrationProps) {
   const [currentStep, setCurrentStep] = useState(1);
   const [formData, setFormData] = useState<any>({});
+  const [termsDialogOpen, setTermsDialogOpen] = useState(false);
+  const [privacyDialogOpen, setPrivacyDialogOpen] = useState(false);
   
   const { registerMutation } = useAuth();
   const { toast } = useToast();
@@ -1059,7 +1062,15 @@ export default function EnhancedRegistration({
                       <div className="space-y-1 leading-none">
                         <FormLabel className="text-sm">
                           I accept the{" "}
-                          <Button variant="link" className="p-0 h-auto text-primary underline">
+                          <Button 
+                            variant="link" 
+                            className="p-0 h-auto text-primary underline"
+                            type="button"
+                            onClick={(e) => {
+                              e.preventDefault();
+                              setTermsDialogOpen(true);
+                            }}
+                          >
                             Terms and Conditions
                           </Button>
                         </FormLabel>
@@ -1237,8 +1248,11 @@ export default function EnhancedRegistration({
   }
 
   return (
-    <Dialog open={isOpen} onOpenChange={() => {}}>
-      <DialogContent className="w-[95vw] max-w-[600px] max-h-[90vh] overflow-y-auto mx-auto">
+    <>
+      <TermsDialog open={termsDialogOpen} onOpenChange={setTermsDialogOpen} />
+      
+      <Dialog open={isOpen} onOpenChange={() => {}}>
+        <DialogContent className="w-[95vw] max-w-[600px] max-h-[90vh] overflow-y-auto mx-auto">
         <DialogHeader>
           <div className="flex items-center justify-between">
             <DialogTitle className="flex items-center gap-2">
@@ -1325,5 +1339,6 @@ export default function EnhancedRegistration({
         </div>
       </DialogContent>
     </Dialog>
+    </>
   );
 }
