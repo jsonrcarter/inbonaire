@@ -102,7 +102,7 @@ export default function FoodPage() {
 
   // Restaurant categories
   const RESTAURANT_CATEGORIES = [
-    { id: "LOCAL_SOUL_FOOD", label: "Local Soul Food" },
+    { id: "LOCAL_SOUL_FOOD", label: "Local cuisine" },
     { id: "FINE_DINING", label: "Fine dining" },
     { id: "INTERNATIONAL", label: "International" },
     { id: "FAST_FOOD", label: "Fast food" },
