@@ -25,6 +25,13 @@ export default function ProfilePage() {
   const [showInWallet, setShowInWallet] = React.useState(false);
   const [showWishlist, setShowWishlist] = React.useState(false);
 
+  // Redirect to auth page if not logged in
+  React.useEffect(() => {
+    if (!isLoading && !user) {
+      navigate('/auth');
+    }
+  }, [user, isLoading, navigate]);
+
   // Mock data for Overview tab
   const mockFavorites = [
     { id: 1, name: "Ocean View Restaurant", category: "Restaurant", rating: 4.8 },

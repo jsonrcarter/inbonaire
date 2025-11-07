@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useAuth } from "@/hooks/use-auth";
 import { useLocation } from "wouter";
 import { AppHeader } from "@/components/app-header";
@@ -35,6 +35,13 @@ export default function DashboardPage() {
   const { user, isLoading, logoutMutation } = useAuth();
   const [, navigate] = useLocation();
   const [activeTab, setActiveTab] = useState("profile");
+
+  // Redirect to auth page if not logged in
+  useEffect(() => {
+    if (!isLoading && !user) {
+      navigate('/auth');
+    }
+  }, [user, isLoading, navigate]);
 
   // Personalize settings state
   const [showFavorites, setShowFavorites] = useState<"private" | "friends" | "public">("public");

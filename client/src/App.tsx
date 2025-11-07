@@ -44,6 +44,11 @@ import SubscriptionSuccessPage from '@/pages/subscription-success-page';
 import ContactlessPaymentPage from '@/pages/contactless-payment-page';
 import QRPaymentPage from '@/pages/qr-payment-page';
 
+// Import ProtectedRoute component
+import { AdminRoute } from "@/lib/admin-route";
+import { ProtectedRoute } from "@/lib/protected-route";
+import { FirebaseBusinessRoute } from "@/lib/firebase-business-route";
+
 export default function App() {
   return (
     <QueryClientProvider client={queryClient}>
@@ -64,8 +69,8 @@ export default function App() {
                     <Route path="/events" component={EventsPage} />
                     <Route path="/auth" component={AuthPage} />
                     <Route path="/profile/:userId" component={PublicProfilePage} />
-                    <Route path="/profile" component={ProfilePage} />
-                    <Route path="/dashboard" component={DashboardPage} />
+                    <Route path="/profile" component={ProtectedRoute(ProfilePage)} />
+                    <Route path="/dashboard" component={ProtectedRoute(DashboardPage)} />
                     <Route path="/business-setup" component={BusinessSetupPage} />
                     <Route path="/business-dashboard" component={BusinessDashboardPage} />
                     <Route path="/business/:id" component={BusinessDetailPage} />
