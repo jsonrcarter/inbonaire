@@ -205,7 +205,8 @@ export function AppHeader({
               variant="ghost"
               size="sm"
               className="p-0 h-8 w-8 rounded-full"
-              onClick={() => navigate('/profile')}
+              onClick={() => navigate(`/profile/${user.id}`)}
+              data-testid="button-profile-avatar"
             >
               <Avatar className="h-8 w-8">
                 <AvatarImage src={user.profilePicture || undefined} alt={user.username} />

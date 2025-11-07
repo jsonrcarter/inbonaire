@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { useLocation } from 'wouter';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
@@ -14,6 +15,7 @@ import {
 } from 'lucide-react';
 
 export function FriendRequests() {
+  const [, navigate] = useLocation();
   const {
     pendingRequests,
     isLoadingRequests,
@@ -99,7 +101,11 @@ export function FriendRequests() {
                 key={request.id}
                 className="flex items-center gap-3 p-3 border rounded-lg"
               >
-                <Avatar className="h-10 w-10">
+                <Avatar 
+                  className="h-10 w-10 cursor-pointer"
+                  onClick={() => navigate(`/profile/${request.requesterId}`)}
+                  data-testid={`avatar-friend-request-${request.id}`}
+                >
                   <AvatarImage 
                     src={request.requesterProfilePicture} 
                     alt={request.requesterFullName} 

@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { useLocation } from 'wouter';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -38,6 +39,7 @@ interface SearchUser {
 }
 
 export function AddFriendDialog({ open, onOpenChange }: AddFriendDialogProps) {
+  const [, navigate] = useLocation();
   const {
     searchUsers,
     sendFriendRequest,
@@ -183,7 +185,14 @@ export function AddFriendDialog({ open, onOpenChange }: AddFriendDialogProps) {
                           )}
                           onClick={() => status === 'none' && setSelectedUser(user)}
                         >
-                          <Avatar className="h-8 w-8">
+                          <Avatar 
+                            className="h-8 w-8 cursor-pointer"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              navigate(`/profile/${user.id}`);
+                            }}
+                            data-testid={`avatar-search-result-${user.id}`}
+                          >
                             <AvatarImage src={user.profilePicture} alt={user.fullName} />
                             <AvatarFallback className="text-xs">
                               {getInitials(user.fullName)}
@@ -214,7 +223,11 @@ export function AddFriendDialog({ open, onOpenChange }: AddFriendDialogProps) {
           {selectedUser && (
             <div className="space-y-3 p-3 border rounded-lg bg-muted/20">
               <div className="flex items-center gap-3">
-                <Avatar className="h-10 w-10">
+                <Avatar 
+                  className="h-10 w-10 cursor-pointer"
+                  onClick={() => navigate(`/profile/${selectedUser.id}`)}
+                  data-testid={`avatar-selected-user-${selectedUser.id}`}
+                >
                   <AvatarImage src={selectedUser.profilePicture} alt={selectedUser.fullName} />
                   <AvatarFallback>
                     {getInitials(selectedUser.fullName)}
