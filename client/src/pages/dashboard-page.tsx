@@ -35,32 +35,33 @@ export default function DashboardPage() {
   const { user, isLoading, logoutMutation } = useAuth();
   const [, navigate] = useLocation();
   const [activeTab, setActiveTab] = useState("profile");
-  
+
   // Personalize settings state
   const [showFavorites, setShowFavorites] = useState<"private" | "friends" | "public">("public");
   const [showBirthday, setShowBirthday] = useState(true);
   const [showReviews, setShowReviews] = useState(true);
+  const [showWishlist, setShowWishlist] = useState(true); // Added state for wishlist visibility
   const [showChallenges, setShowChallenges] = useState(true);
   const [showEvents, setShowEvents] = useState(true);
-  
+
   // Mock data for demonstration
   const mockFavorites = [
     { name: "Ocean View Restaurant", category: "Restaurant", rating: 4.8 },
     { name: "Island Wellness Spa", category: "Spa", rating: 4.9 },
     { name: "Beach Villa Rentals", category: "Accommodation", rating: 4.8 }
   ];
-  
+
   const mockReviews = [
     { business: "Ocean View Restaurant", rating: 5, comment: "Amazing seafood and great service!", date: "2 days ago" },
     { business: "Island Cafe", rating: 4, comment: "Great coffee and cozy atmosphere", date: "1 week ago" }
   ];
-  
+
   const mockChallenges = [
     { name: "Island Explorer", status: "Completed", progress: 100 },
     { name: "Food Critic", status: "In Progress", progress: 65 },
     { name: "Event Enthusiast", status: "In Progress", progress: 40 }
   ];
-  
+
   const mockEvents = [
     { name: "Beach Cleanup Festival", date: "Tomorrow 9AM", location: "Sorobon Beach" },
     { name: "Food & Music Festival", date: "Next Saturday", location: "Downtown Kralendijk" }
@@ -91,7 +92,7 @@ export default function DashboardPage() {
   return (
     <div className="min-h-screen bg-background">
       <AppHeader />
-      
+
       <div className="container mx-auto px-4 py-6 pb-24 max-w-4xl">
         <div className="mb-6">
           <h1 className="text-2xl font-bold mb-2">
@@ -430,7 +431,7 @@ export default function DashboardPage() {
                 {/* Privacy Settings */}
                 <div className="space-y-4">
                   <h4 className="font-semibold">Privacy Settings</h4>
-                  
+
                   {/* Favorites Display */}
                   <div className="space-y-2">
                     <Label>Display My Favorites</Label>
@@ -510,6 +511,21 @@ export default function DashboardPage() {
                       checked={showReviews}
                       onCheckedChange={setShowReviews}
                       data-testid="switch-show-reviews"
+                    />
+                  </div>
+
+                  {/* Wishlist Display */}
+                  <div className="flex items-center justify-between">
+                    <div className="space-y-0.5">
+                      <Label>Show My Wishlist</Label>
+                      <p className="text-sm text-muted-foreground">
+                        Control the visibility of your wishlist to others
+                      </p>
+                    </div>
+                    <Switch
+                      checked={showWishlist}
+                      onCheckedChange={setShowWishlist}
+                      data-testid="switch-show-wishlist"
                     />
                   </div>
 
