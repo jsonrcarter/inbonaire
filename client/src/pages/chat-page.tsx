@@ -29,13 +29,29 @@ import { cn } from '@/lib/utils';
 import { formatDistanceToNow } from 'date-fns';
 
 export default function ChatPage() {
-  const [, navigate] = useLocation();
+  const [location, navigate] = useLocation();
   const { user } = useAuth();
   const { friends } = useFriends();
   const { t } = useLanguage();
   const [selectedChat, setSelectedChat] = useState<number | null>(null);
   const [message, setMessage] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
+
+  // Check for userId in URL parameters and auto-select chat
+  React.useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const userId = params.get('userId');
+    
+    if (userId) {
+      // Find the chat matching this userId
+      const userIdNum = parseInt(userId, 10);
+      const matchingChat = chats.find(chat => chat.userId === userIdNum);
+      
+      if (matchingChat) {
+        setSelectedChat(matchingChat.id);
+      }
+    }
+  }, [location]);
 
   // Mock chat data for demonstration
   const chats = [

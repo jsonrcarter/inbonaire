@@ -38,10 +38,11 @@ export default function BirthdayReminderCard({
   };
 
   const handleStartChat = () => {
-    onStartChat(friend.id);
+    // Navigate to chat page with the friend's user ID
+    navigate(`/chat?userId=${friend.id}`);
     toast({
-      title: "Chat Started!",
-      description: `Chat conversation started with ${friend.name}`,
+      title: "Opening Chat",
+      description: `Starting conversation with ${friend.name}`,
     });
   };
 

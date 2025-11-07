@@ -432,11 +432,8 @@ export default function EventsPage() {
   };
 
   const handleStartChat = (friendId: number) => {
-    const friend = friendsWithBirthdays.find(f => f.id === friendId);
-    toast({
-      title: "Chat Started",
-      description: `Started chat with ${friend?.name}`,
-    });
+    // Navigate to chat page with the friend's user ID
+    navigate(`/chat?userId=${friendId}`);
   };
 
   const handleToggleFavorite = (id: number) => {
