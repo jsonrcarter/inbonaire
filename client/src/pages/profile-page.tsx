@@ -4,7 +4,7 @@ import { AppHeader } from "@/components/app-header";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { LogOut, Heart, Bell, Globe, Camera, User, MapPin, Users, Wallet } from "lucide-react";
+import { LogOut, Heart, Bell, Globe, Camera, User, MapPin, Users, Wallet, Star, Trophy, Calendar, MessageSquare, ChevronDown, ShoppingBag, Settings } from "lucide-react";
 import { useLocation } from "wouter";
 import { Skeleton } from "@/components/ui/skeleton";
 import { FriendList } from "@/components/friend-list";
@@ -13,12 +13,46 @@ import { FriendRequests } from "@/components/friend-requests";
 import InWallet from "@/components/inwallet";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Badge } from "@/components/ui/badge";
+import { Separator } from "@/components/ui/separator";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 
 export default function ProfilePage() {
   const { user, logoutMutation, isLoading } = useAuth();
   const [, navigate] = useLocation();
   const [showAddFriendDialog, setShowAddFriendDialog] = React.useState(false);
   const [showInWallet, setShowInWallet] = React.useState(false);
+  const [showWishlist, setShowWishlist] = React.useState(false);
+
+  // Mock data for Overview tab
+  const mockFavorites = [
+    { id: 1, name: "Ocean View Restaurant", category: "Restaurant", rating: 4.8 },
+    { id: 2, name: "Island Wellness Spa", category: "Spa", rating: 4.9 },
+    { id: 3, name: "Beach Villa Rentals", category: "Accommodation", rating: 4.8 }
+  ];
+
+  const mockWishlist = [
+    { id: 1, name: "Sunset Cruise", category: "Activity", price: "$75" },
+    { id: 2, name: "Diving Equipment", category: "Shopping", price: "$250" },
+    { id: 3, name: "Yoga Classes", category: "Wellness", price: "$45" }
+  ];
+
+  const mockChallenges = [
+    { id: 1, name: "Island Explorer", status: "Completed", progress: 100 },
+    { id: 2, name: "Food Critic", status: "In Progress", progress: 65 },
+    { id: 3, name: "Event Enthusiast", status: "In Progress", progress: 40 }
+  ];
+
+  const mockOrders = [
+    { id: 1, business: "Ocean View Restaurant", item: "Seafood Platter", date: "2 days ago", status: "Delivered" },
+    { id: 2, business: "Island Cafe", item: "Coffee & Pastries", date: "1 week ago", status: "Delivered" }
+  ];
+
+  const mockNotifications = [
+    { id: 1, type: "event", message: "Beach Cleanup Festival tomorrow at 9AM", time: "2 hours ago" },
+    { id: 2, type: "deal", message: "New deal: 20% off at Island Wellness Spa", time: "1 day ago" },
+    { id: 3, type: "friend", message: "John accepted your friend request", time: "2 days ago" }
+  ];
 
   const handleLogout = () => {
     logoutMutation.mutate();
@@ -182,11 +216,11 @@ export default function ProfilePage() {
           )}
         </div>
 
-        <Tabs defaultValue="personal" className="mt-8">
-          <TabsList className="grid w-full grid-cols-3">
-            <TabsTrigger value="personal" data-testid="tab-personal">
+        <Tabs defaultValue="overview" className="mt-8">
+          <TabsList className="grid w-full grid-cols-4">
+            <TabsTrigger value="overview" data-testid="tab-overview">
               <User className="h-4 w-4 mr-2" />
-              Personal
+              Overview
             </TabsTrigger>
             <TabsTrigger value="friends" data-testid="tab-friends">
               <Users className="h-4 w-4 mr-2" />
@@ -196,9 +230,189 @@ export default function ProfilePage() {
               <Heart className="h-4 w-4 mr-2" />
               Requests
             </TabsTrigger>
+            <TabsTrigger value="settings" data-testid="tab-settings">
+              <Settings className="h-4 w-4 mr-2" />
+              Settings
+            </TabsTrigger>
           </TabsList>
 
-          <TabsContent value="personal" className="mt-4 space-y-4">
+          {/* Overview Tab */}
+          <TabsContent value="overview" className="mt-4 space-y-4">
+            {/* Quick Stats */}
+            <div className="grid grid-cols-2 gap-4">
+              <div className="p-4 bg-muted/50 rounded-lg text-center" data-testid="stat-favorites">
+                <Heart className="h-6 w-6 mx-auto mb-2 text-red-500" />
+                <p className="text-2xl font-bold">{mockFavorites.length}</p>
+                <p className="text-xs text-muted-foreground">Favorites</p>
+              </div>
+              <div className="p-4 bg-muted/50 rounded-lg text-center" data-testid="stat-orders">
+                <ShoppingBag className="h-6 w-6 mx-auto mb-2 text-blue-500" />
+                <p className="text-2xl font-bold">{mockOrders.length}</p>
+                <p className="text-xs text-muted-foreground">Orders</p>
+              </div>
+              <div className="p-4 bg-muted/50 rounded-lg text-center" data-testid="stat-challenges">
+                <Trophy className="h-6 w-6 mx-auto mb-2 text-yellow-500" />
+                <p className="text-2xl font-bold">{mockChallenges.length}</p>
+                <p className="text-xs text-muted-foreground">Challenges</p>
+              </div>
+              <div className="p-4 bg-muted/50 rounded-lg text-center" data-testid="stat-notifications">
+                <Bell className="h-6 w-6 mx-auto mb-2 text-green-500" />
+                <p className="text-2xl font-bold">{mockNotifications.length}</p>
+                <p className="text-xs text-muted-foreground">Notifications</p>
+              </div>
+            </div>
+
+            {/* Favorites Section with Wishlist Dropdown */}
+            <Card>
+              <div className="p-4 space-y-3">
+                <div className="flex items-center justify-between">
+                  <h4 className="font-semibold flex items-center gap-2">
+                    <Heart className="h-4 w-4 text-red-500" />
+                    Favorites
+                  </h4>
+                  <Badge variant="secondary">{mockFavorites.length}</Badge>
+                </div>
+                <div className="space-y-2">
+                  {mockFavorites.map((fav) => (
+                    <div key={fav.id} className="flex items-center justify-between p-3 bg-muted/50 rounded-lg" data-testid={`favorite-item-${fav.id}`}>
+                      <div>
+                        <p className="font-medium text-sm">{fav.name}</p>
+                        <p className="text-xs text-muted-foreground">{fav.category}</p>
+                      </div>
+                      <div className="flex items-center gap-1">
+                        <Star className="h-4 w-4 text-yellow-500 fill-yellow-500" />
+                        <span className="text-sm font-medium">{fav.rating}</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Wishlist Dropdown */}
+                <Collapsible open={showWishlist} onOpenChange={setShowWishlist}>
+                  <CollapsibleTrigger asChild>
+                    <Button variant="outline" className="w-full justify-between" data-testid="button-wishlist-toggle">
+                      <div className="flex items-center gap-2">
+                        <Star className="h-4 w-4" />
+                        <span>Wishlist ({mockWishlist.length})</span>
+                      </div>
+                      <ChevronDown className={`h-4 w-4 transition-transform ${showWishlist ? 'rotate-180' : ''}`} />
+                    </Button>
+                  </CollapsibleTrigger>
+                  <CollapsibleContent className="space-y-2 mt-2">
+                    {mockWishlist.map((item) => (
+                      <div key={item.id} className="flex items-center justify-between p-3 bg-muted/30 rounded-lg border" data-testid={`wishlist-item-${item.id}`}>
+                        <div>
+                          <p className="font-medium text-sm">{item.name}</p>
+                          <p className="text-xs text-muted-foreground">{item.category}</p>
+                        </div>
+                        <p className="text-sm font-medium text-primary">{item.price}</p>
+                      </div>
+                    ))}
+                  </CollapsibleContent>
+                </Collapsible>
+              </div>
+            </Card>
+
+            {/* Challenges Section */}
+            <Card>
+              <div className="p-4 space-y-3">
+                <div className="flex items-center justify-between">
+                  <h4 className="font-semibold flex items-center gap-2">
+                    <Trophy className="h-4 w-4 text-yellow-500" />
+                    Challenges
+                  </h4>
+                  <Badge variant="secondary">{mockChallenges.length}</Badge>
+                </div>
+                <div className="space-y-2">
+                  {mockChallenges.map((challenge) => (
+                    <div key={challenge.id} className="p-3 bg-muted/50 rounded-lg" data-testid={`challenge-item-${challenge.id}`}>
+                      <div className="flex items-center justify-between mb-2">
+                        <p className="font-medium text-sm">{challenge.name}</p>
+                        <Badge variant={challenge.status === "Completed" ? "default" : "secondary"}>
+                          {challenge.status}
+                        </Badge>
+                      </div>
+                      <div className="w-full bg-muted rounded-full h-2">
+                        <div 
+                          className="bg-primary h-2 rounded-full transition-all" 
+                          style={{ width: `${challenge.progress}%` }}
+                        />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </Card>
+
+            {/* Orders Section */}
+            <Card>
+              <div className="p-4 space-y-3">
+                <div className="flex items-center justify-between">
+                  <h4 className="font-semibold flex items-center gap-2">
+                    <ShoppingBag className="h-4 w-4 text-blue-500" />
+                    Recent Orders
+                  </h4>
+                  <Badge variant="secondary">{mockOrders.length}</Badge>
+                </div>
+                <div className="space-y-2">
+                  {mockOrders.map((order) => (
+                    <div key={order.id} className="p-3 bg-muted/50 rounded-lg" data-testid={`order-item-${order.id}`}>
+                      <div className="flex items-center justify-between mb-1">
+                        <p className="font-medium text-sm">{order.business}</p>
+                        <Badge variant="outline" className="text-xs">{order.status}</Badge>
+                      </div>
+                      <p className="text-sm text-muted-foreground">{order.item}</p>
+                      <p className="text-xs text-muted-foreground mt-1">{order.date}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </Card>
+
+            {/* Notifications Section */}
+            <Card>
+              <div className="p-4 space-y-3">
+                <div className="flex items-center justify-between">
+                  <h4 className="font-semibold flex items-center gap-2">
+                    <Bell className="h-4 w-4 text-green-500" />
+                    Notifications
+                  </h4>
+                  <Badge variant="secondary">{mockNotifications.length}</Badge>
+                </div>
+                <div className="space-y-2">
+                  {mockNotifications.map((notif) => (
+                    <div key={notif.id} className="p-3 bg-muted/50 rounded-lg" data-testid={`notification-item-${notif.id}`}>
+                      <p className="text-sm font-medium">{notif.message}</p>
+                      <p className="text-xs text-muted-foreground mt-1">{notif.time}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </Card>
+          </TabsContent>
+
+          {/* Friends Tab */}
+          <TabsContent value="friends" className="mt-4">
+            <FriendList />
+            <div className="mt-4">
+              <Button 
+                onClick={() => setShowAddFriendDialog(true)} 
+                className="w-full"
+                data-testid="button-add-friend"
+              >
+                <Users className="h-4 w-4 mr-2" />
+                Add Friends
+              </Button>
+            </div>
+          </TabsContent>
+
+          {/* Requests Tab */}
+          <TabsContent value="requests" className="mt-4">
+            <FriendRequests />
+          </TabsContent>
+
+          {/* Settings Tab */}
+          <TabsContent value="settings" className="mt-4 space-y-4">
             <Card>
               <div className="p-4">
                 <h3 className="text-lg font-semibold mb-4">Account Settings</h3>
@@ -290,24 +504,6 @@ export default function ProfilePage() {
                 </AlertDialogContent>
               </AlertDialog>
             </div>
-          </TabsContent>
-
-          <TabsContent value="friends" className="mt-4">
-            <FriendList />
-            <div className="mt-4">
-              <Button 
-                onClick={() => setShowAddFriendDialog(true)} 
-                className="w-full"
-                data-testid="button-add-friend"
-              >
-                <Users className="h-4 w-4 mr-2" />
-                Add Friends
-              </Button>
-            </div>
-          </TabsContent>
-
-          <TabsContent value="requests" className="mt-4">
-            <FriendRequests />
           </TabsContent>
         </Tabs>
       </div>
