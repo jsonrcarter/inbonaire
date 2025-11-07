@@ -4,7 +4,7 @@ import { AppHeader } from "@/components/app-header";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { LogOut, Heart, Bell, Globe, Camera, User, MapPin, Users, Wallet, Star, Trophy, Calendar, MessageSquare, ChevronDown, ShoppingBag, Settings } from "lucide-react";
+import { LogOut, Heart, Bell, Globe, Camera, User, MapPin, Users, Wallet, Star, Trophy, Calendar, MessageSquare, ChevronDown, ShoppingBag, Settings, Gift, UserPlus, Clock } from "lucide-react";
 import { useLocation } from "wouter";
 import { Skeleton } from "@/components/ui/skeleton";
 import { FriendList } from "@/components/friend-list";
@@ -16,6 +16,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { Progress } from "@/components/ui/progress";
 
 export default function ProfilePage() {
   const { user, logoutMutation, isLoading } = useAuth();
@@ -44,8 +45,29 @@ export default function ProfilePage() {
   ];
 
   const mockOrders = [
-    { id: 1, business: "Ocean View Restaurant", item: "Seafood Platter", date: "2 days ago", status: "Delivered" },
-    { id: 2, business: "Island Cafe", item: "Coffee & Pastries", date: "1 week ago", status: "Delivered" }
+    { id: 1, business: "Ocean View Restaurant", item: "Seafood Platter", date: "2 days ago", status: "Delivered", progress: 100 },
+    { id: 2, business: "Island Cafe", item: "Coffee & Pastries", date: "1 week ago", status: "Out for Delivery", progress: 75 },
+    { id: 3, business: "Beach Shop", item: "Snorkel Gear", date: "3 days ago", status: "Processing", progress: 30 }
+  ];
+
+  const mockEvents = [
+    { id: 1, name: "Beach Cleanup Festival", date: "Tomorrow 9AM", location: "Sorobon Beach" },
+    { id: 2, name: "Food & Music Festival", date: "Next Saturday", location: "Downtown Kralendijk" }
+  ];
+
+  const mockBookings = [
+    { id: 1, name: "Spa Appointment", date: "Friday 2PM", location: "Island Wellness Spa" },
+    { id: 2, name: "Diving Session", date: "Sunday 8AM", location: "Bonaire Marine Park" }
+  ];
+
+  const mockGifts = [
+    { id: 1, from: "Sarah", item: "Gift Card - Ocean View", date: "1 day ago", value: "$50" },
+    { id: 2, from: "Mike", item: "Free Yoga Class", date: "3 days ago", value: "$25" }
+  ];
+
+  const mockFriendRequests = [
+    { id: 1, username: "john_doe", fullName: "John Doe", time: "2 hours ago" },
+    { id: 2, username: "lisa_marie", fullName: "Lisa Marie", time: "1 day ago" }
   ];
 
   const mockNotifications = [
@@ -344,7 +366,7 @@ export default function ProfilePage() {
               </div>
             </Card>
 
-            {/* Orders Section */}
+            {/* Orders Section with Progress Bars */}
             <Card>
               <div className="p-4 space-y-3">
                 <div className="flex items-center justify-between">
@@ -354,17 +376,127 @@ export default function ProfilePage() {
                   </h4>
                   <Badge variant="secondary">{mockOrders.length}</Badge>
                 </div>
-                <div className="space-y-2">
+                <div className="space-y-3">
                   {mockOrders.map((order) => (
-                    <div key={order.id} className="p-3 bg-muted/50 rounded-lg" data-testid={`order-item-${order.id}`}>
+                    <div key={order.id} className="p-3 bg-muted/50 rounded-lg space-y-2" data-testid={`order-item-${order.id}`}>
                       <div className="flex items-center justify-between mb-1">
                         <p className="font-medium text-sm">{order.business}</p>
                         <Badge variant="outline" className="text-xs">{order.status}</Badge>
                       </div>
                       <p className="text-sm text-muted-foreground">{order.item}</p>
-                      <p className="text-xs text-muted-foreground mt-1">{order.date}</p>
+                      <Progress value={order.progress} className="h-2" />
+                      <div className="flex items-center justify-between">
+                        <p className="text-xs text-muted-foreground">{order.date}</p>
+                        <p className="text-xs font-medium">{order.progress}%</p>
+                      </div>
                     </div>
                   ))}
+                </div>
+              </div>
+            </Card>
+
+            {/* Upcoming Events & Bookings Section */}
+            <Card>
+              <div className="p-4 space-y-3">
+                <div className="flex items-center justify-between">
+                  <h4 className="font-semibold flex items-center gap-2">
+                    <Calendar className="h-4 w-4 text-purple-500" />
+                    Upcoming Events & Bookings
+                  </h4>
+                  <Badge variant="secondary">{mockEvents.length + mockBookings.length}</Badge>
+                </div>
+                <div className="space-y-2">
+                  {mockEvents.map((event) => (
+                    <div key={event.id} className="p-3 bg-purple-500/10 rounded-lg" data-testid={`event-item-${event.id}`}>
+                      <div className="flex items-start gap-2">
+                        <Calendar className="h-4 w-4 text-purple-500 mt-0.5" />
+                        <div className="flex-1">
+                          <p className="font-medium text-sm">{event.name}</p>
+                          <p className="text-xs text-muted-foreground">{event.date} • {event.location}</p>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                  {mockBookings.map((booking) => (
+                    <div key={booking.id} className="p-3 bg-blue-500/10 rounded-lg" data-testid={`booking-item-${booking.id}`}>
+                      <div className="flex items-start gap-2">
+                        <Clock className="h-4 w-4 text-blue-500 mt-0.5" />
+                        <div className="flex-1">
+                          <p className="font-medium text-sm">{booking.name}</p>
+                          <p className="text-xs text-muted-foreground">{booking.date} • {booking.location}</p>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </Card>
+
+            {/* Gifts Section */}
+            <Card>
+              <div className="p-4 space-y-3">
+                <div className="flex items-center justify-between">
+                  <h4 className="font-semibold flex items-center gap-2">
+                    <Gift className="h-4 w-4 text-pink-500" />
+                    Gifts
+                  </h4>
+                  <Badge variant="secondary">{mockGifts.length}</Badge>
+                </div>
+                <div className="space-y-2">
+                  {mockGifts.map((gift) => (
+                    <div key={gift.id} className="p-3 bg-pink-500/10 rounded-lg" data-testid={`gift-item-${gift.id}`}>
+                      <div className="flex items-center justify-between mb-1">
+                        <div className="flex items-center gap-2">
+                          <Gift className="h-4 w-4 text-pink-500" />
+                          <p className="font-medium text-sm">From {gift.from}</p>
+                        </div>
+                        <p className="text-sm font-medium text-pink-500">{gift.value}</p>
+                      </div>
+                      <p className="text-sm text-muted-foreground">{gift.item}</p>
+                      <p className="text-xs text-muted-foreground mt-1">{gift.date}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </Card>
+
+            {/* Friend Requests Preview */}
+            <Card>
+              <div className="p-4 space-y-3">
+                <div className="flex items-center justify-between">
+                  <h4 className="font-semibold flex items-center gap-2">
+                    <UserPlus className="h-4 w-4 text-orange-500" />
+                    Friend Requests
+                  </h4>
+                  <Badge variant="secondary">{mockFriendRequests.length}</Badge>
+                </div>
+                <div className="space-y-2">
+                  {mockFriendRequests.map((request) => (
+                    <div key={request.id} className="p-3 bg-orange-500/10 rounded-lg" data-testid={`friend-request-item-${request.id}`}>
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                          <Avatar className="h-8 w-8">
+                            <AvatarFallback className="text-xs">
+                              {request.fullName.split(' ').map(n => n[0]).join('')}
+                            </AvatarFallback>
+                          </Avatar>
+                          <div>
+                            <p className="font-medium text-sm">{request.fullName}</p>
+                            <p className="text-xs text-muted-foreground">@{request.username}</p>
+                          </div>
+                        </div>
+                        <p className="text-xs text-muted-foreground">{request.time}</p>
+                      </div>
+                    </div>
+                  ))}
+                  <Button 
+                    variant="outline" 
+                    className="w-full mt-2" 
+                    onClick={() => navigate('/profile')} 
+                    data-testid="button-view-all-requests"
+                  >
+                    View All Requests
+                  </Button>
                 </div>
               </div>
             </Card>
