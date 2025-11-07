@@ -98,6 +98,7 @@ export function BottomNavigation() {
             "flex flex-col items-center justify-center space-y-1 text-xs transition-colors min-w-0 flex-1",
             isActive('/') ? "text-primary" : "text-muted-foreground"
           )}
+          data-testid="nav-food"
         >
           <UtensilsCrossed className="h-5 w-5" />
           <span>Food</span>
@@ -109,6 +110,7 @@ export function BottomNavigation() {
             "flex flex-col items-center justify-center space-y-1 text-xs transition-colors min-w-0 flex-1",
             isActive('/shopping') ? "text-primary" : "text-muted-foreground"
           )}
+          data-testid="nav-shopping"
         >
           <ShoppingBag className="h-5 w-5" />
           <span>Shopping</span>
@@ -120,6 +122,7 @@ export function BottomNavigation() {
             "flex flex-col items-center justify-center space-y-1 text-xs transition-colors min-w-0 flex-1",
             isActive('/events') ? "text-primary" : "text-muted-foreground"
           )}
+          data-testid="nav-events"
         >
           <Calendar className="h-5 w-5" />
           <span>Events</span>
@@ -131,24 +134,23 @@ export function BottomNavigation() {
             "flex flex-col items-center justify-center space-y-1 text-xs transition-colors min-w-0 flex-1",
             isActive('/services') ? "text-primary" : "text-muted-foreground"
           )}
+          data-testid="nav-services"
         >
           <Wrench className="h-5 w-5" />
           <span>Services</span>
         </Link>
 
-        {/* Only show dashboard tab when user is logged in */}
-        {user && (
-          <Link
-            href="/dashboard"
-            className={cn(
-              "flex flex-col items-center justify-center space-y-1 text-xs transition-colors min-w-0 flex-1",
-              isActive('/dashboard') ? "text-primary" : "text-muted-foreground"
-            )}
-          >
-            <LayoutDashboard className="h-5 w-5" />
-            <span>Dashboard</span>
-          </Link>
-        )}
+        <Link
+          href="/profile"
+          className={cn(
+            "flex flex-col items-center justify-center space-y-1 text-xs transition-colors min-w-0 flex-1",
+            isActive('/profile') ? "text-primary" : "text-muted-foreground"
+          )}
+          data-testid="nav-profile"
+        >
+          <User className="h-5 w-5" />
+          <span>Account</span>
+        </Link>
       </div>
     </nav>
   );

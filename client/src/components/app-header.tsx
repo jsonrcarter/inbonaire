@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Search, ArrowLeft, Menu, Bell, User, Home, MapPin, Heart, Settings, HelpCircle, LogOut, LayoutDashboard } from "lucide-react";
+import { Search, ArrowLeft, Menu, Bell, User, Home, MapPin, Heart, Settings, HelpCircle, LogOut, LayoutDashboard, MessageCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -38,6 +38,8 @@ export function AppHeader({
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const { user } = useAuth();
   const { theme } = useTheme();
+  const [hasNewMessages, setHasNewMessages] = useState(true); // Demo: set to true to show notification
+  const [isVibrating, setIsVibrating] = useState(false);
 
   const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const query = e.target.value;
@@ -58,6 +60,22 @@ export function AppHeader({
       onSearch(searchQuery);
     }
   }, [searchQuery, onSearch]);
+
+  // Vibration animation for new messages - every 12 seconds
+  useEffect(() => {
+    if (!hasNewMessages) return;
+    
+    const vibrationInterval = setInterval(() => {
+      setIsVibrating(true);
+      setTimeout(() => setIsVibrating(false), 500); // Vibrate for 500ms
+    }, 12000); // Every 12 seconds
+    
+    // Initial vibration
+    setIsVibrating(true);
+    setTimeout(() => setIsVibrating(false), 500);
+    
+    return () => clearInterval(vibrationInterval);
+  }, [hasNewMessages]);
 
   return (
     <header className={cn(
@@ -93,17 +111,24 @@ export function AppHeader({
           </span>
         </div>
 
-        {/* Right Section - Dashboard + Menu button + Theme toggle + Profile thumbnail */}
+        {/* Right Section - Messages + Menu button + Theme toggle + Profile thumbnail */}
         <div className="flex items-center space-x-2">
-          {/* Dashboard button - only show if authenticated */}
+          {/* Messages button - only show if authenticated */}
           {user && (
             <Button 
               variant="ghost" 
               size="sm"
-              onClick={() => navigate('/dashboard')}
-              className="text-foreground hover:bg-accent h-8 w-8 p-0"
+              onClick={() => navigate('/messages')}
+              className={cn(
+                "text-foreground hover:bg-accent h-8 w-8 p-0 relative",
+                isVibrating && "animate-shake"
+              )}
+              data-testid="button-messages"
             >
-              <LayoutDashboard className="h-4 w-4" />
+              <MessageCircle className="h-4 w-4" />
+              {hasNewMessages && (
+                <span className="absolute -top-0.5 -right-0.5 h-2 w-2 bg-red-500 rounded-full" data-testid="indicator-new-messages" />
+              )}
             </Button>
           )}
 
