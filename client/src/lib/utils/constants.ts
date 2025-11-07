@@ -32,45 +32,134 @@ export const RENTAL_CATEGORIES = [
 ];
 
 export const SERVICE_CATEGORIES = [
-  { id: "ALL_SERVICES", label: "All Services" },
-  { id: "SPA_WELLNESS", label: "Spa & Wellness" },
-  { id: "RENTAL", label: "Rental" },
-  { id: "REPAIR", label: "Repair" },
-  { id: "OTHER_SERVICES", label: "Other" }
+  { id: "WELLNESS", label: "Wellness" },
+  { id: "RENTAL", label: "Rentals" },
+  { id: "TECHNICIANS", label: "Technicians" },
+  { id: "SPECIALISTS", label: "Specialists" }
 ];
 
-export const SPA_WELLNESS_CATEGORIES = [
-  { id: "MASSAGE", label: "Massage" },
-  { id: "YOGA", label: "Yoga" },
-  { id: "BEAUTY", label: "Beauty Treatments" },
+// Wellness Sub-tabs
+export const WELLNESS_SUB_TABS = [
+  { id: "BEAUTY", label: "Beauty" },
   { id: "FITNESS", label: "Fitness" },
-  { id: "OTHER", label: "Other" }
+  { id: "CARE", label: "Care" }
 ];
 
-export const RENTAL_SERVICE_CATEGORIES = [
-  { id: "EQUIPMENT_RENTAL", label: "Equipment Rental" },
-  { id: "EVENT_SPACE", label: "Event Space" },
-  { id: "COMMERCIAL_GEAR", label: "Commercial Gear" },
-  { id: "CAR_RENTAL", label: "Car Rental" }
+// Wellness - Beauty Categories
+export const BEAUTY_CATEGORIES = [
+  { id: "SPA", label: "Spa" },
+  { id: "SALON", label: "Salon" },
+  { id: "BARBERSHOP", label: "Barbershop" },
+  { id: "MAKEUP_ARTIST", label: "Makeup Artist" }
 ];
 
-export const REPAIR_CATEGORIES = [
-  { id: "MECHANICS", label: "Mechanics" },
-  { id: "CONTRACTORS", label: "Builders/Contractors" },
-  { id: "ELECTRICIANS", label: "Electricians" },
-  { id: "PLUMBING", label: "Plumbing" },
-  { id: "ELECTRONICS", label: "Electronics" }
+// Wellness - Fitness Categories
+export const FITNESS_CATEGORIES = [
+  { id: "GYM", label: "Gym" },
+  { id: "PHYSIOTHERAPIST", label: "Physiotherapist" },
+  { id: "PRIVATE_TRAINER", label: "Private Trainer" },
+  { id: "FITNESS_EQUIPMENT", label: "Fitness Equipment" }
 ];
 
-export const OTHER_SERVICE_CATEGORIES = [
-  { id: "TAILORING", label: "Sewing/Tailoring" },
-  { id: "CHILDCARE", label: "Babysitting" },
-  { id: "PETCARE", label: "Petsitting" },
-  { id: "PHOTOGRAPHY", label: "Photography/Videography" },
-  { id: "HOME_DECOR", label: "Home Decor/Assembly" },
-  { id: "CLEANING", label: "Cleaning Services" },
-  { id: "DIGITAL", label: "Digital Services" }
+// Wellness - Care Categories
+export const CARE_CATEGORIES = [
+  { id: "ELDERLY_CARE", label: "Elderly Care" },
+  { id: "DENTAL", label: "Dental Services" },
+  { id: "PSYCHOLOGIST", label: "Psychologist" },
+  { id: "BABYSITTING", label: "Babysitting" },
+  { id: "MASSAGE", label: "Massage Therapy" }
 ];
+
+// Rentals Sub-tabs
+export const RENTAL_SUB_TABS = [
+  { id: "VEHICLES", label: "Vehicles" },
+  { id: "HOUSING", label: "Housing" },
+  { id: "EQUIPMENT", label: "Equipment" }
+];
+
+// Rentals - Vehicles Categories
+export const VEHICLE_RENTAL_CATEGORIES = [
+  { id: "CAR_RENTAL", label: "Car Rental" },
+  { id: "MOTORBIKE_RENTAL", label: "Motorbike Rental" },
+  { id: "OTHER_VEHICLE", label: "Other Vehicles" }
+];
+
+// Rentals - Housing Categories
+export const HOUSING_RENTAL_CATEGORIES = [
+  { id: "LONG_TERM", label: "Long-term Rent" },
+  { id: "SHORT_TERM", label: "Short-term Rent" },
+  { id: "COMMERCIAL", label: "Commercial Rent" }
+];
+
+// Rentals - Equipment Categories
+export const EQUIPMENT_RENTAL_CATEGORIES = [
+  { id: "HEAVY_EQUIPMENT", label: "Heavy Equipment" },
+  { id: "PARTY_RENTAL", label: "Party Rental" },
+  { id: "OTHER_EQUIPMENT", label: "Other Equipment" }
+];
+
+// Technicians Sub-tabs
+export const TECHNICIAN_SUB_TABS = [
+  { id: "TECHNICIANS", label: "Technicians" },
+  { id: "BUILDERS", label: "Builders" }
+];
+
+// Technicians - Technicians Categories
+export const TECHNICIAN_CATEGORIES = [
+  { id: "AUTO_MECHANIC", label: "Auto Mechanic" },
+  { id: "ELECTRICIAN", label: "Electrician" },
+  { id: "IT_SPECIALIST", label: "IT Specialist" },
+  { id: "OTHER_TECH", label: "Other Technicians" }
+];
+
+// Technicians - Builders Categories
+export const BUILDER_CATEGORIES = [
+  { id: "BUILDER", label: "Builder" },
+  { id: "CONTRACTOR", label: "Contractor" },
+  { id: "CONSTRUCTION", label: "Construction Company" },
+  { id: "PLUMBER", label: "Plumber" },
+  { id: "LANDSCAPER", label: "Landscaper" },
+  { id: "POOL_CLEANER", label: "Pool Cleaner" }
+];
+
+// Specialists Sub-tabs
+export const SPECIALIST_SUB_TABS = [
+  { id: "EDUCATION", label: "Education" },
+  { id: "LAW_FINANCE", label: "Law & Finance" },
+  { id: "MEDIA", label: "Media" }
+];
+
+// Specialists - Education Categories
+export const EDUCATION_CATEGORIES = [
+  { id: "TUTOR", label: "Tutor Services" },
+  { id: "MUSIC_LESSONS", label: "Music Lessons" },
+  { id: "DANCE_LESSONS", label: "Dance Lessons" },
+  { id: "SELF_DEFENSE", label: "Self-Defense Classes" },
+  { id: "MARTIAL_ARTS", label: "Martial Arts" }
+];
+
+// Specialists - Law & Finance Categories
+export const LAW_FINANCE_CATEGORIES = [
+  { id: "ACCOUNTING", label: "Accounting Services" },
+  { id: "LAW_OFFICE", label: "Law Office" },
+  { id: "FINANCIAL", label: "Financial Firms" }
+];
+
+// Specialists - Media Categories
+export const MEDIA_CATEGORIES = [
+  { id: "PHOTOGRAPHY", label: "Photography" },
+  { id: "DJ_ENTERTAINMENT", label: "DJ & Entertainment" },
+  { id: "RADIO", label: "Radio Station" },
+  { id: "VIDEOGRAPHY", label: "Videography" },
+  { id: "TV_STATION", label: "TV Station" },
+  { id: "INTERNET_PROVIDER", label: "Internet Provider" }
+];
+
+// Legacy exports for backward compatibility
+export const SPA_WELLNESS_CATEGORIES = WELLNESS_SUB_TABS;
+export const RENTAL_SERVICE_CATEGORIES = RENTAL_SUB_TABS;
+export const REPAIR_CATEGORIES = TECHNICIAN_CATEGORIES;
+export const OTHER_SERVICE_CATEGORIES = EDUCATION_CATEGORIES;
 
 export const DAYS_OF_WEEK = [
   "Sunday",

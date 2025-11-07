@@ -57,6 +57,7 @@ export default function EventsPage() {
   const [selectedCategory, setSelectedCategory] = useState('All Events');
   const [locationFilter, setLocationFilter] = useState('all');
   const [dateFilter, setDateFilter] = useState('all');
+  const [friendSearchQuery, setFriendSearchQuery] = useState('');
   const [userLocation, setUserLocation] = useState<{lat: number, lng: number} | null>(null);
   const [showFilters, setShowFilters] = useState(false);
   const [selectedChallenge, setSelectedChallenge] = useState<any>(null);
