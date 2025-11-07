@@ -379,6 +379,11 @@ export default function EventsPage() {
     { id: 5, name: "Sofia Garcia", profilePicture: "/api/placeholder/40/40" }
   ];
 
+  // Filter friends based on search query
+  const filteredFriendsList = friendsList.filter(friend =>
+    friend.name.toLowerCase().includes(friendSearchQuery.toLowerCase())
+  );
+
   // Event-specific sponsored content
   const eventPromotions = [
     {

@@ -375,6 +375,375 @@ async function seedDatabase() {
       category: "TOUR_GUIDES"
     });
 
+    // WELLNESS - Beauty Services
+    const islandSalon = await storage.createBusiness({
+      name: "Island Hair Salon",
+      description: "Full-service hair salon offering cuts, coloring, styling, and treatments for all hair types.",
+      address: "Kaya Grandi 56, Kralendijk",
+      phone: "+599 717-3344",
+      website: "https://islandsalon.example.com",
+      email: "book@islandsalon.example.com",
+      imageUrl: "https://images.unsplash.com/photo-1562322140-8baeececf3df",
+      latitude: "12.1491",
+      longitude: "-68.2771",
+      priceRange: "MEDIUM",
+      businessType: "SERVICE",
+      isPremium: true,
+      mainCategory: "WELLNESS",
+      subCategory: "BEAUTY",
+      verificationStatus: "VERIFIED"
+    });
+
+    await storage.createBusinessCategory({
+      businessId: islandSalon.id,
+      category: "BEAUTY"
+    });
+
+    const bonaireBarbershop = await storage.createBusiness({
+      name: "Bonaire Barbershop",
+      description: "Traditional barbershop specializing in men's cuts, beard trims, and hot towel shaves.",
+      address: "Kaya Simon Bolivar 8, Kralendijk",
+      phone: "+599 717-5566",
+      website: "https://bonairebarbershop.example.com",
+      email: "shop@bonairebarbershop.example.com",
+      imageUrl: "https://images.unsplash.com/photo-1585747860715-2ba37e788b70",
+      latitude: "12.1486",
+      longitude: "-68.2767",
+      priceRange: "LOW",
+      businessType: "SERVICE",
+      isPremium: false,
+      mainCategory: "WELLNESS",
+      subCategory: "BEAUTY"
+    });
+
+    await storage.createBusinessCategory({
+      businessId: bonaireBarbershop.id,
+      category: "BEAUTY"
+    });
+
+    const glowMakeupStudio = await storage.createBusiness({
+      name: "Glow Makeup Studio",
+      description: "Professional makeup services for weddings, events, and special occasions.",
+      address: "Kaya Nikiboko Norte 67, Kralendijk",
+      phone: "+599 717-7788",
+      website: "https://glowmakeup.example.com",
+      email: "bookings@glowmakeup.example.com",
+      imageUrl: "https://images.unsplash.com/photo-1522335789203-aabd1fc54bc9",
+      latitude: "12.1478",
+      longitude: "-68.2785",
+      priceRange: "HIGH",
+      businessType: "SERVICE",
+      isPremium: true,
+      mainCategory: "WELLNESS",
+      subCategory: "BEAUTY"
+    });
+
+    await storage.createBusinessCategory({
+      businessId: glowMakeupStudio.id,
+      category: "BEAUTY"
+    });
+
+    // WELLNESS - Fitness Services
+    const islandFitnessGym = await storage.createBusiness({
+      name: "Island Fitness Gym",
+      description: "Modern gym facility with cardio equipment, free weights, and group fitness classes.",
+      address: "Kaya Grandi 88, Kralendijk",
+      phone: "+599 717-4455",
+      website: "https://islandfitness.example.com",
+      email: "info@islandfitness.example.com",
+      imageUrl: "https://images.unsplash.com/photo-1534438327276-14e5300c3a48",
+      latitude: "12.1502",
+      longitude: "-68.2772",
+      priceRange: "MEDIUM",
+      businessType: "SERVICE",
+      isPremium: true,
+      mainCategory: "WELLNESS",
+      subCategory: "FITNESS",
+      verificationStatus: "VERIFIED"
+    });
+
+    await storage.createBusinessCategory({
+      businessId: islandFitnessGym.id,
+      category: "FITNESS"
+    });
+
+    const bonairePhysio = await storage.createBusiness({
+      name: "Bonaire Physiotherapy Center",
+      description: "Professional physiotherapy services for injury recovery, pain management, and rehabilitation.",
+      address: "Kaya Caracas 14, Kralendijk",
+      phone: "+599 717-6677",
+      website: "https://bonairephysio.example.com",
+      email: "therapy@bonairephysio.example.com",
+      imageUrl: "https://images.unsplash.com/photo-1611532736579-6b16e2b50449",
+      latitude: "12.1495",
+      longitude: "-68.2779",
+      priceRange: "HIGH",
+      businessType: "SERVICE",
+      isPremium: false,
+      mainCategory: "WELLNESS",
+      subCategory: "FITNESS"
+    });
+
+    await storage.createBusinessCategory({
+      businessId: bonairePhysio.id,
+      category: "FITNESS"
+    });
+
+    const personalTrainingBonaire = await storage.createBusiness({
+      name: "Personal Training Bonaire",
+      description: "One-on-one personal training sessions customized to your fitness goals and needs.",
+      address: "Kaya Industria 42, Kralendijk",
+      phone: "+599 717-8899",
+      website: "https://ptbonaire.example.com",
+      email: "train@ptbonaire.example.com",
+      imageUrl: "https://images.unsplash.com/photo-1571019613454-1cb2f99b2d8b",
+      latitude: "12.1518",
+      longitude: "-68.2748",
+      priceRange: "HIGH",
+      businessType: "SERVICE",
+      isPremium: true,
+      mainCategory: "WELLNESS",
+      subCategory: "FITNESS"
+    });
+
+    await storage.createBusinessCategory({
+      businessId: personalTrainingBonaire.id,
+      category: "FITNESS"
+    });
+
+    // WELLNESS - Care Services
+    const happyKidsDaycare = await storage.createBusiness({
+      name: "Happy Kids Daycare",
+      description: "Licensed daycare center providing safe, nurturing care for children ages 6 months to 5 years.",
+      address: "Kaya Amsterdam 22, Kralendijk",
+      phone: "+599 717-9900",
+      website: "https://happykidsbonaire.example.com",
+      email: "care@happykidsbonaire.example.com",
+      imageUrl: "https://images.unsplash.com/photo-1503454537195-1dcabb73ffb9",
+      latitude: "12.1485",
+      longitude: "-68.2790",
+      priceRange: "MEDIUM",
+      businessType: "SERVICE",
+      isPremium: false,
+      mainCategory: "WELLNESS",
+      subCategory: "CARE",
+      verificationStatus: "VERIFIED",
+      safetyCertified: true
+    });
+
+    await storage.createBusinessCategory({
+      businessId: happyKidsDaycare.id,
+      category: "CHILDCARE"
+    });
+
+    const bonairePetCare = await storage.createBusiness({
+      name: "Bonaire Pet Care & Grooming",
+      description: "Professional pet grooming, boarding, and veterinary services for your furry friends.",
+      address: "Kaya Korona 45, Kralendijk",
+      phone: "+599 717-1122",
+      website: "https://bonairepetcare.example.com",
+      email: "pets@bonairepetcare.example.com",
+      imageUrl: "https://images.unsplash.com/photo-1548199973-03cce0bbc87b",
+      latitude: "12.1510",
+      longitude: "-68.2755",
+      priceRange: "MEDIUM",
+      businessType: "SERVICE",
+      isPremium: true,
+      mainCategory: "WELLNESS",
+      subCategory: "CARE"
+    });
+
+    await storage.createBusinessCategory({
+      businessId: bonairePetCare.id,
+      category: "PETCARE"
+    });
+
+    // TECHNICIANS - Repair Services
+    const islandMechanics = await storage.createBusiness({
+      name: "Island Auto Mechanics",
+      description: "Full-service auto repair shop for all makes and models, specializing in diagnostics and repairs.",
+      address: "Kaya Industria 88, Kralendijk",
+      phone: "+599 717-2233",
+      website: "https://islandmechanics.example.com",
+      email: "service@islandmechanics.example.com",
+      imageUrl: "https://images.unsplash.com/photo-1486262715619-67b85e0b08d3",
+      latitude: "12.1525",
+      longitude: "-68.2742",
+      priceRange: "MEDIUM",
+      businessType: "SERVICE",
+      isPremium: true,
+      mainCategory: "TECHNICIANS",
+      subCategory: "TECHNICIANS",
+      verificationStatus: "VERIFIED"
+    });
+
+    await storage.createBusinessCategory({
+      businessId: islandMechanics.id,
+      category: "MECHANICS"
+    });
+
+    const bonairePlumbing = await storage.createBusiness({
+      name: "Bonaire Plumbing Services",
+      description: "Licensed plumbing services for residential and commercial properties, available 24/7 for emergencies.",
+      address: "Kaya Soeur Bartola 34, Kralendijk",
+      phone: "+599 717-3344",
+      website: "https://bonaireplumbing.example.com",
+      email: "fix@bonaireplumbing.example.com",
+      imageUrl: "https://images.unsplash.com/photo-1607472586893-edb57bdc0e39",
+      latitude: "12.1488",
+      longitude: "-68.2782",
+      priceRange: "MEDIUM",
+      businessType: "SERVICE",
+      isPremium: false,
+      mainCategory: "TECHNICIANS",
+      subCategory: "TECHNICIANS"
+    });
+
+    await storage.createBusinessCategory({
+      businessId: bonairePlumbing.id,
+      category: "PLUMBING"
+    });
+
+    const caribbeanElectrical = await storage.createBusiness({
+      name: "Caribbean Electrical Solutions",
+      description: "Professional electrical installation, repair, and maintenance services for homes and businesses.",
+      address: "Kaya Princesa Marie 67, Kralendijk",
+      phone: "+599 717-4455",
+      website: "https://caribbeanelectrical.example.com",
+      email: "power@caribbeanelectrical.example.com",
+      imageUrl: "https://images.unsplash.com/photo-1621905251918-48416bd8575a",
+      latitude: "12.1496",
+      longitude: "-68.2778",
+      priceRange: "HIGH",
+      businessType: "SERVICE",
+      isPremium: true,
+      mainCategory: "TECHNICIANS",
+      subCategory: "TECHNICIANS",
+      verificationStatus: "VERIFIED",
+      safetyCertified: true
+    });
+
+    await storage.createBusinessCategory({
+      businessId: caribbeanElectrical.id,
+      category: "ELECTRICIANS"
+    });
+
+    // TECHNICIANS - Builders
+    const islandContractors = await storage.createBusiness({
+      name: "Island Contractors & Builders",
+      description: "General contracting services for new construction, renovations, and remodeling projects.",
+      address: "Kaya Industria 102, Kralendijk",
+      phone: "+599 717-5566",
+      website: "https://islandcontractors.example.com",
+      email: "build@islandcontractors.example.com",
+      imageUrl: "https://images.unsplash.com/photo-1503387762-592deb58ef4e",
+      latitude: "12.1528",
+      longitude: "-68.2738",
+      priceRange: "HIGH",
+      businessType: "SERVICE",
+      isPremium: true,
+      mainCategory: "TECHNICIANS",
+      subCategory: "BUILDERS",
+      verificationStatus: "VERIFIED"
+    });
+
+    await storage.createBusinessCategory({
+      businessId: islandContractors.id,
+      category: "CONTRACTORS"
+    });
+
+    // SPECIALISTS - Education
+    const bonaireTutoring = await storage.createBusiness({
+      name: "Bonaire Learning Center",
+      description: "Private tutoring and educational support for students of all ages in math, science, and languages.",
+      address: "Kaya Grandi 95, Kralendijk",
+      phone: "+599 717-6677",
+      website: "https://bonairelearning.example.com",
+      email: "learn@bonairelearning.example.com",
+      imageUrl: "https://images.unsplash.com/photo-1503676260728-1c00da094a0b",
+      latitude: "12.1505",
+      longitude: "-68.2773",
+      priceRange: "MEDIUM",
+      businessType: "SERVICE",
+      isPremium: false,
+      mainCategory: "SPECIALISTS",
+      subCategory: "EDUCATION"
+    });
+
+    await storage.createBusinessCategory({
+      businessId: bonaireTutoring.id,
+      category: "DIGITAL"
+    });
+
+    // SPECIALISTS - Media
+    const caribbeanPhoto = await storage.createBusiness({
+      name: "Caribbean Photography Studio",
+      description: "Professional photography services for weddings, events, portraits, and commercial projects.",
+      address: "Kaya Korona 78, Kralendijk",
+      phone: "+599 717-7788",
+      website: "https://caribbeanphoto.example.com",
+      email: "capture@caribbeanphoto.example.com",
+      imageUrl: "https://images.unsplash.com/photo-1542038784456-1ea8e935640e",
+      latitude: "12.1512",
+      longitude: "-68.2758",
+      priceRange: "HIGH",
+      businessType: "SERVICE",
+      isPremium: true,
+      mainCategory: "SPECIALISTS",
+      subCategory: "MEDIA",
+      verificationStatus: "VERIFIED"
+    });
+
+    await storage.createBusinessCategory({
+      businessId: caribbeanPhoto.id,
+      category: "PHOTOGRAPHY"
+    });
+
+    // SPECIALISTS - Other Services
+    const islandTailoring = await storage.createBusiness({
+      name: "Island Tailoring & Alterations",
+      description: "Custom tailoring, clothing alterations, and repairs for all types of garments.",
+      address: "Kaya Nikiboko Zuid 12, Kralendijk",
+      phone: "+599 717-8899",
+      website: "https://islandtailoring.example.com",
+      email: "sew@islandtailoring.example.com",
+      imageUrl: "https://images.unsplash.com/photo-1558769132-cb1aea54f832",
+      latitude: "12.1480",
+      longitude: "-68.2788",
+      priceRange: "MEDIUM",
+      businessType: "SERVICE",
+      isPremium: false,
+      mainCategory: "SPECIALISTS",
+      subCategory: "LAW_FINANCE"
+    });
+
+    await storage.createBusinessCategory({
+      businessId: islandTailoring.id,
+      category: "TAILORING"
+    });
+
+    const spotlessCleaningServices = await storage.createBusiness({
+      name: "Spotless Cleaning Services",
+      description: "Professional residential and commercial cleaning services with eco-friendly products.",
+      address: "Kaya Amsterdam 56, Kralendijk",
+      phone: "+599 717-9900",
+      website: "https://spotlessbonaire.example.com",
+      email: "clean@spotlessbonaire.example.com",
+      imageUrl: "https://images.unsplash.com/photo-1581578731548-c64695cc6952",
+      latitude: "12.1487",
+      longitude: "-68.2793",
+      priceRange: "MEDIUM",
+      businessType: "SERVICE",
+      isPremium: true,
+      mainCategory: "SPECIALISTS",
+      subCategory: "LAW_FINANCE"
+    });
+
+    await storage.createBusinessCategory({
+      businessId: spotlessCleaningServices.id,
+      category: "CLEANING"
+    });
+
     // Seed deals
     await storage.createDeal({
       businessId: oceanViewRestaurant.id,
