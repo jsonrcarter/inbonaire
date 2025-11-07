@@ -1,3 +1,4 @@
+import { useLocation } from "wouter";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { InbonaireRating } from "./inbonaire-rating";
 import { formatDistanceToNow } from "date-fns";
@@ -18,15 +19,23 @@ interface ReviewCardProps {
 }
 
 export function ReviewCard({ review }: ReviewCardProps) {
+  const [, navigate] = useLocation();
+
   return (
     <div className="p-3 bg-gray-100 rounded-lg">
       <div className="flex items-center justify-between mb-2">
         <div className="flex items-center">
-          <Avatar className="w-8 h-8 mr-2">
-            <AvatarFallback className="bg-primary text-white text-xs font-bold">
-              {review.author.initials}
-            </AvatarFallback>
-          </Avatar>
+          <div
+            className="cursor-pointer"
+            onClick={() => navigate(`/profile/${review.author.id}`)}
+            data-testid={`avatar-review-author-${review.id}`}
+          >
+            <Avatar className="w-8 h-8 mr-2">
+              <AvatarFallback className="bg-primary text-white text-xs font-bold">
+                {review.author.initials}
+              </AvatarFallback>
+            </Avatar>
+          </div>
           <div>
             <p className="text-sm font-medium">{review.author.fullName || review.author.username}</p>
             <InbonaireRating rating={review.rating} size="sm" />

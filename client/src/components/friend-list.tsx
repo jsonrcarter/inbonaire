@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { useLocation } from 'wouter';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -41,6 +42,7 @@ interface FriendListProps {
 }
 
 export function FriendList({ compact = false }: FriendListProps) {
+  const [, navigate] = useLocation();
   const {
     friends,
     isLoadingFriends,
@@ -164,7 +166,14 @@ export function FriendList({ compact = false }: FriendListProps) {
                   <DropdownMenu key={friend.id}>
                     <DropdownMenuTrigger asChild>
                       <div className="flex items-center gap-3 p-2 rounded-md hover:bg-muted cursor-pointer">
-                        <div className="relative">
+                        <div 
+                          className="relative cursor-pointer" 
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            navigate(`/profile/${friend.id}`);
+                          }}
+                          data-testid={`avatar-friend-${friend.id}`}
+                        >
                           <Avatar className="h-8 w-8">
                             <AvatarImage src={friend.profilePicture} alt={friend.fullName} />
                             <AvatarFallback className="text-xs">

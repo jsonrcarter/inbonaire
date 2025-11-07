@@ -1,3 +1,4 @@
+import { useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -28,6 +29,7 @@ export default function BirthdayReminderCard({
   onStartChat,
   compact = false
 }: BirthdayReminderProps) {
+  const [, navigate] = useLocation();
   const { toast } = useToast();
 
   const handleSendGift = () => {
@@ -63,7 +65,11 @@ export default function BirthdayReminderCard({
       <Card className="bg-gradient-to-r from-pink-50 to-purple-50 dark:from-pink-950 dark:to-purple-950 border-pink-200 dark:border-pink-800">
         <CardContent className={compact ? "p-3" : "p-4"}>
           <div className={`flex items-center gap-${compact ? '2' : '3'} ${compact ? 'mb-2' : 'mb-3'}`}>
-            <Avatar className={`${compact ? 'h-9 w-9' : 'h-12 w-12'} border-2 border-pink-300`}>
+            <Avatar 
+              className={`${compact ? 'h-9 w-9' : 'h-12 w-12'} border-2 border-pink-300 cursor-pointer`}
+              onClick={() => navigate(`/profile/${friend.id}`)}
+              data-testid={`avatar-birthday-friend-${friend.id}`}
+            >
               <AvatarImage src={friend.profilePicture} alt={friend.name} />
               <AvatarFallback className="bg-pink-100 text-pink-700">
                 {friend.name.slice(0, 2).toUpperCase()}

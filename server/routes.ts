@@ -661,6 +661,55 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Public profile endpoint - fetch any user's public profile
+  app.get("/api/users/:userId/public-profile", async (req, res) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      
+      if (isNaN(userId)) {
+        return res.status(400).json({ message: "Invalid user ID" });
+      }
+
+      const user = await storage.getUser(userId);
+
+      if (!user) {
+        return res.status(404).json({ message: "User not found" });
+      }
+
+      // Return only public information (no sensitive data like email, password, etc.)
+      const publicProfile = {
+        id: user.id,
+        username: user.username,
+        fullName: user.fullName || user.username,
+        profilePicture: user.profilePicture,
+        // Mock data for now - in production, fetch from database based on user's privacy settings
+        favorites: [
+          { name: "Ocean View Restaurant", category: "Restaurant", rating: 4.8 },
+          { name: "Island Wellness Spa", category: "Spa", rating: 4.9 }
+        ],
+        reviews: [
+          { business: "Ocean View Restaurant", rating: 5, comment: "Amazing seafood!", date: "2 days ago" }
+        ],
+        challenges: [
+          { name: "Island Explorer", status: "Completed", progress: 100 }
+        ],
+        events: [
+          { name: "Beach Cleanup Festival", date: "Tomorrow 9AM", location: "Sorobon Beach" }
+        ],
+        showBirthday: true,
+        showFavorites: true,
+        showReviews: true,
+        showChallenges: true,
+        showEvents: true
+      };
+
+      res.json(publicProfile);
+    } catch (error) {
+      console.error("Error fetching public profile:", error);
+      res.status(500).json({ message: "Error fetching public profile" });
+    }
+  });
+
   // Menu item management endpoints
 app.post("/api/business/menu-items", async (req, res) => {
   if (!req.isAuthenticated()) return res.sendStatus(401);

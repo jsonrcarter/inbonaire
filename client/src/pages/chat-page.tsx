@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useLocation } from 'wouter';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -28,6 +29,7 @@ import { cn } from '@/lib/utils';
 import { formatDistanceToNow } from 'date-fns';
 
 export default function ChatPage() {
+  const [, navigate] = useLocation();
   const { user } = useAuth();
   const { friends } = useFriends();
   const { t } = useLanguage();
@@ -39,6 +41,7 @@ export default function ChatPage() {
   const chats = [
     {
       id: 1,
+      userId: 2, // User ID for Maria Santos
       name: "Maria Santos",
       avatar: "/api/placeholder/40/40",
       lastMessage: "Thanks for the restaurant recommendation! 🍽️",
@@ -69,6 +72,7 @@ export default function ChatPage() {
     },
     {
       id: 4,
+      userId: 3, // User ID for Carlos Rodriguez
       name: "Carlos Rodriguez",
       avatar: "/api/placeholder/40/40",
       lastMessage: "See you at the diving spot tomorrow 🤿",
@@ -160,7 +164,16 @@ export default function ChatPage() {
             >
               <CardContent className="p-3">
                 <div className="flex items-center gap-3">
-                  <div className="relative">
+                  <div 
+                    className="relative cursor-pointer"
+                    onClick={(e) => {
+                      if (chat.type === 'friend' && chat.userId) {
+                        e.stopPropagation();
+                        navigate(`/profile/${chat.userId}`);
+                      }
+                    }}
+                    data-testid={`avatar-chat-${chat.id}`}
+                  >
                     <Avatar className="h-12 w-12">
                       <AvatarImage src={chat.avatar} />
                       <AvatarFallback>{chat.name.split(' ').map(n => n[0]).join('')}</AvatarFallback>
@@ -216,10 +229,20 @@ export default function ChatPage() {
             >
               <ArrowLeft className="h-4 w-4" />
             </Button>
-            <Avatar className="h-10 w-10">
-              <AvatarImage src={currentChat.avatar} />
-              <AvatarFallback>{currentChat.name.split(' ').map(n => n[0]).join('')}</AvatarFallback>
-            </Avatar>
+            <div
+              className={cn("cursor-pointer", currentChat.type !== 'friend' && "cursor-default")}
+              onClick={() => {
+                if (currentChat.type === 'friend' && 'userId' in currentChat && currentChat.userId) {
+                  navigate(`/profile/${currentChat.userId}`);
+                }
+              }}
+              data-testid="avatar-current-chat"
+            >
+              <Avatar className="h-10 w-10">
+                <AvatarImage src={currentChat.avatar} />
+                <AvatarFallback>{currentChat.name.split(' ').map(n => n[0]).join('')}</AvatarFallback>
+              </Avatar>
+            </div>
             <div>
               <h2 className="font-medium dark:text-white">{currentChat.name}</h2>
               <p className="text-sm text-muted-foreground">

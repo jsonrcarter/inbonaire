@@ -195,7 +195,11 @@ export default function NewspaperPostCard({
 
                 {/* User Avatar (for non-business posts) */}
                 {(post.type === 'USER_REVIEW' || post.type === 'FRIEND_REVIEW') && post.user && (
-                  <div className="absolute bottom-2 left-2">
+                  <div 
+                    className="absolute bottom-2 left-2 cursor-pointer"
+                    onClick={() => setLocation(`/profile/${post.user!.id}`)}
+                    data-testid={`avatar-post-user-${post.id}`}
+                  >
                     <Avatar className="h-8 w-8 border-2 border-white">
                       <AvatarImage src={post.user.profilePicture} alt={post.user.name} />
                       <AvatarFallback className="text-xs">
@@ -207,7 +211,11 @@ export default function NewspaperPostCard({
 
                 {/* Birthday Friend Avatar */}
                 {post.type === 'BIRTHDAY_REMINDER' && post.friend && (
-                  <div className="absolute bottom-2 left-2">
+                  <div 
+                    className="absolute bottom-2 left-2 cursor-pointer"
+                    onClick={() => setLocation(`/profile/${post.friend!.id}`)}
+                    data-testid={`avatar-post-friend-${post.id}`}
+                  >
                     <Avatar className="h-8 w-8 border-2 border-pink-400">
                       <AvatarImage src={post.friend.profilePicture} alt={post.friend.name} />
                       <AvatarFallback className="text-xs bg-pink-100">

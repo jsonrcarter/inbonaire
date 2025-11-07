@@ -22,6 +22,7 @@ import ServicesPage from '@/pages/services-page';
 import EventsPage from '@/pages/events-page';
 import AuthPage from '@/pages/auth-page';
 import ProfilePage from '@/pages/profile-page';
+import PublicProfilePage from '@/pages/public-profile-page';
 import DashboardPage from '@/pages/dashboard-page';
 import BusinessSetupPage from '@/pages/business-setup-page';
 import BusinessDashboardPage from '@/pages/business-dashboard-page';
@@ -62,6 +63,7 @@ export default function App() {
                     <Route path="/services" component={ServicesPage} />
                     <Route path="/events" component={EventsPage} />
                     <Route path="/auth" component={AuthPage} />
+                    <Route path="/profile/:userId" component={PublicProfilePage} />
                     <Route path="/profile" component={ProfilePage} />
                     <Route path="/dashboard" component={DashboardPage} />
                     <Route path="/business-setup" component={BusinessSetupPage} />
