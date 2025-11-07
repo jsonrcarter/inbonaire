@@ -12,6 +12,7 @@ import { AddFriendDialog } from "@/components/add-friend-dialog";
 import { FriendRequests } from "@/components/friend-requests";
 import InWallet from "@/components/inwallet";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 export default function ProfilePage() {
   const { user, logoutMutation, isLoading } = useAuth();
@@ -181,96 +182,134 @@ export default function ProfilePage() {
           )}
         </div>
 
-        <div className="mt-8 space-y-4">
-          <Card>
-            <div className="p-4">
-              <h3 className="text-lg font-semibold mb-4">Account Settings</h3>
-              <div className="space-y-2">
-                <Button
-                  variant="ghost"
-                  className="w-full justify-between text-left h-12"
-                  onClick={() => setShowInWallet(true)}
-                >
-                  <div className="flex items-center">
-                    <Wallet className="h-5 w-5 mr-3 text-primary" />
-                    <span>inWallet</span>
-                  </div>
-                  <span className="text-primary">→</span>
-                </Button>
+        <Tabs defaultValue="personal" className="mt-8">
+          <TabsList className="grid w-full grid-cols-3">
+            <TabsTrigger value="personal" data-testid="tab-personal">
+              <User className="h-4 w-4 mr-2" />
+              Personal
+            </TabsTrigger>
+            <TabsTrigger value="friends" data-testid="tab-friends">
+              <Users className="h-4 w-4 mr-2" />
+              Friends
+            </TabsTrigger>
+            <TabsTrigger value="requests" data-testid="tab-requests">
+              <Heart className="h-4 w-4 mr-2" />
+              Requests
+            </TabsTrigger>
+          </TabsList>
 
-
-
-                <Button
-                  variant="ghost"
-                  className="w-full justify-between text-left h-12"
-                  onClick={() => navigate("/location-settings")}
-                >
-                  <div className="flex items-center">
-                    <MapPin className="h-5 w-5 mr-3 text-primary" />
-                    <span>Location</span>
-                  </div>
-                  <span className="text-primary">→</span>
-                </Button>
-
-                <Button
-                  variant="ghost"
-                  className="w-full justify-between text-left h-12"
-                  onClick={() => navigate("/language-settings")}
-                >
-                  <div className="flex items-center">
-                    <Globe className="h-5 w-5 mr-3 text-primary" />
-                    <span>Language</span>
-                  </div>
-                  <span className="text-primary">→</span>
-                </Button>
-
-                <Button
-                  variant="ghost"
-                  className="w-full justify-between text-left h-12"
-                  onClick={() => navigate("/notification-settings")}
-                >
-                  <div className="flex items-center">
-                    <Bell className="h-5 w-5 mr-3 text-primary" />
-                    <span>Notifications</span>
-                  </div>
-                  <span className="text-primary">→</span>
-                </Button>
-              </div>
-            </div>
-          </Card>
-
-          <div className="space-y-4">
-            <AlertDialog>
-              <AlertDialogTrigger asChild>
-                <Button 
-                  variant="destructive" 
-                  disabled={logoutMutation.isPending}
-                  className="w-full h-12"
-                >
-                  <LogOut className="h-5 w-5 mr-2" />
-                  {logoutMutation.isPending ? "Loading..." : "Logout"}
-                </Button>
-              </AlertDialogTrigger>
-              <AlertDialogContent>
-                <AlertDialogHeader>
-                  <AlertDialogTitle>Confirm Logout</AlertDialogTitle>
-                  <AlertDialogDescription>
-                    Are you sure you want to log out? You'll need to sign in again to access your account.
-                  </AlertDialogDescription>
-                </AlertDialogHeader>
-                <AlertDialogFooter>
-                  <AlertDialogCancel>Cancel</AlertDialogCancel>
-                  <AlertDialogAction 
-                    onClick={handleLogout}
-                    className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+          <TabsContent value="personal" className="mt-4 space-y-4">
+            <Card>
+              <div className="p-4">
+                <h3 className="text-lg font-semibold mb-4">Account Settings</h3>
+                <div className="space-y-2">
+                  <Button
+                    variant="ghost"
+                    className="w-full justify-between text-left h-12"
+                    onClick={() => setShowInWallet(true)}
+                    data-testid="button-inwallet"
                   >
-                    Yes, Logout
-                  </AlertDialogAction>
-                </AlertDialogFooter>
-              </AlertDialogContent>
-            </AlertDialog>
-          </div>
-        </div>
+                    <div className="flex items-center">
+                      <Wallet className="h-5 w-5 mr-3 text-primary" />
+                      <span>inWallet</span>
+                    </div>
+                    <span className="text-primary">→</span>
+                  </Button>
+
+                  <Button
+                    variant="ghost"
+                    className="w-full justify-between text-left h-12"
+                    onClick={() => navigate("/location-settings")}
+                    data-testid="button-location"
+                  >
+                    <div className="flex items-center">
+                      <MapPin className="h-5 w-5 mr-3 text-primary" />
+                      <span>Location</span>
+                    </div>
+                    <span className="text-primary">→</span>
+                  </Button>
+
+                  <Button
+                    variant="ghost"
+                    className="w-full justify-between text-left h-12"
+                    onClick={() => navigate("/language-settings")}
+                    data-testid="button-language"
+                  >
+                    <div className="flex items-center">
+                      <Globe className="h-5 w-5 mr-3 text-primary" />
+                      <span>Language</span>
+                    </div>
+                    <span className="text-primary">→</span>
+                  </Button>
+
+                  <Button
+                    variant="ghost"
+                    className="w-full justify-between text-left h-12"
+                    onClick={() => navigate("/notification-settings")}
+                    data-testid="button-notifications"
+                  >
+                    <div className="flex items-center">
+                      <Bell className="h-5 w-5 mr-3 text-primary" />
+                      <span>Notifications</span>
+                    </div>
+                    <span className="text-primary">→</span>
+                  </Button>
+                </div>
+              </div>
+            </Card>
+
+            <div className="space-y-4">
+              <AlertDialog>
+                <AlertDialogTrigger asChild>
+                  <Button 
+                    variant="destructive" 
+                    disabled={logoutMutation.isPending}
+                    className="w-full h-12"
+                    data-testid="button-logout"
+                  >
+                    <LogOut className="h-5 w-5 mr-2" />
+                    {logoutMutation.isPending ? "Loading..." : "Logout"}
+                  </Button>
+                </AlertDialogTrigger>
+                <AlertDialogContent>
+                  <AlertDialogHeader>
+                    <AlertDialogTitle>Confirm Logout</AlertDialogTitle>
+                    <AlertDialogDescription>
+                      Are you sure you want to log out? You'll need to sign in again to access your account.
+                    </AlertDialogDescription>
+                  </AlertDialogHeader>
+                  <AlertDialogFooter>
+                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                    <AlertDialogAction 
+                      onClick={handleLogout}
+                      className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                    >
+                      Yes, Logout
+                    </AlertDialogAction>
+                  </AlertDialogFooter>
+                </AlertDialogContent>
+              </AlertDialog>
+            </div>
+          </TabsContent>
+
+          <TabsContent value="friends" className="mt-4">
+            <FriendList />
+            <div className="mt-4">
+              <Button 
+                onClick={() => setShowAddFriendDialog(true)} 
+                className="w-full"
+                data-testid="button-add-friend"
+              >
+                <Users className="h-4 w-4 mr-2" />
+                Add Friends
+              </Button>
+            </div>
+          </TabsContent>
+
+          <TabsContent value="requests" className="mt-4">
+            <FriendRequests />
+          </TabsContent>
+        </Tabs>
       </div>
 
       {/* inWallet Modal */}
@@ -292,6 +331,14 @@ export default function ProfilePage() {
             </div>
           </div>
         </div>
+      )}
+
+      {/* Add Friend Dialog */}
+      {showAddFriendDialog && (
+        <AddFriendDialog 
+          open={showAddFriendDialog} 
+          onOpenChange={setShowAddFriendDialog} 
+        />
       )}
     </div>
   );
