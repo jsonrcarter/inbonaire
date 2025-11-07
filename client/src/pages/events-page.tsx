@@ -164,7 +164,7 @@ export default function EventsPage() {
       wishlist: [
         { id: 1, name: "Spa Day Package", category: "Wellness", price: 120, imageUrl: "https://images.unsplash.com/photo-1540555700478-4be289fbecef?w=200" },
         { id: 2, name: "Seafood Dinner", category: "Restaurant", price: 85, imageUrl: "https://images.unsplash.com/photo-1559339352-11d035aa65de?w=200" },
-        { id: 3, name: "Beach Yoga Class", category: "Service", price: 35, imageUrl: "https://images.unsplash.com/photo-1588286840104-8957b019727f?w=200" }
+        { id: 3, name: "Beach Yoga Class", category: "Service", price: 35, imageUrl: "https://images.unsplash.com/photo-1588286840104-7b55c8c1b7f3?w=200" }
       ]
     },
     {
@@ -1023,7 +1023,7 @@ export default function EventsPage() {
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {mockHappyHourEvents.map((event, index) => (
-                  
+
                     <Card 
                       key={event.id || index} 
                       className="overflow-hidden min-h-fit cursor-pointer hover:shadow-lg transition-all duration-300"
@@ -1104,7 +1104,7 @@ export default function EventsPage() {
                         </div>
                       </CardContent>
                     </Card>
-                  
+
                 ))}
               </div>
             </TabsContent>
@@ -1147,8 +1147,19 @@ export default function EventsPage() {
             <div className="space-y-4">
               <div>
                 <h4 className="text-sm font-medium mb-2 text-foreground">Select Friends</h4>
+                {/* Search Bar for Friends */}
+                <div className="relative mb-3">
+                  <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+                  <Input
+                    type="search"
+                    placeholder="Search friends by name or ID..."
+                    className="pl-10"
+                    value={friendSearchQuery}
+                    onChange={(e) => setFriendSearchQuery(e.target.value)}
+                  />
+                </div>
                 <div className="max-h-40 overflow-y-auto space-y-2 border rounded-md p-2 bg-muted/30">
-                  {friendsList.map((friend) => (
+                  {filteredFriendsList.map((friend) => (
                     <div key={friend.id} className="flex items-center space-x-2 p-2 rounded-md hover:bg-muted/50 transition-colors">
                       <Checkbox
                         id={`friend-${friend.id}`}
@@ -1167,6 +1178,7 @@ export default function EventsPage() {
                       >
                         {friend.name}
                       </label>
+                      <span className="text-xs text-muted-foreground">#{friend.id}</span>
                     </div>
                   ))}
                 </div>
@@ -1606,12 +1618,12 @@ export default function EventsPage() {
                 {selectedBirthdayFriend?.name}'s Wishlist
               </DialogTitle>
             </DialogHeader>
-            
+
             <div className="space-y-4">
               <p className="text-muted-foreground">
                 Choose a gift from {selectedBirthdayFriend?.name}'s wishlist to send them birthday wishes!
               </p>
-              
+
               {selectedBirthdayFriend?.wishlist && selectedBirthdayFriend.wishlist.length > 0 ? (
                 <div className="grid gap-4">
                   {selectedBirthdayFriend.wishlist.map((item: any) => (
