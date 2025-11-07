@@ -1001,7 +1001,7 @@ export default function EventsPage() {
               </div>
 
               {/* Events Grid */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 gap-4">
                 {filteredEvents.length > 0 ? (
                   filteredEvents.map((event) => (
                     <EventCard key={event.id} event={event} />
@@ -1024,7 +1024,7 @@ export default function EventsPage() {
                 <h2 className="text-xl font-bold">Happy Hour Events</h2>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 gap-4">
                 {mockHappyHourEvents.map((event, index) => (
 
                     <Card 
@@ -1118,7 +1118,7 @@ export default function EventsPage() {
                 <h2 className="text-xl font-bold">Community Challenges</h2>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 gap-4">
                 {demoChallenges.map((challenge) => (
                   <ChallengeCard key={challenge.id} challenge={challenge} />
                 ))}
