@@ -19,21 +19,20 @@ interface BirthdayReminderProps {
   };
   onSendGift: (friendId: number) => void;
   onStartChat: (friendId: number) => void;
+  compact?: boolean;
 }
 
 export default function BirthdayReminderCard({ 
   friend, 
   onSendGift, 
-  onStartChat 
+  onStartChat,
+  compact = false
 }: BirthdayReminderProps) {
   const { toast } = useToast();
 
   const handleSendGift = () => {
     onSendGift(friend.id);
-    toast({
-      title: "Gift Sent!",
-      description: `Birthday gift sent to ${friend.name}`,
-    });
+    // Don't show toast here - it will be handled by the wishlist popup
   };
 
   const handleStartChat = () => {
@@ -62,9 +61,9 @@ export default function BirthdayReminderCard({
       transition={{ duration: 0.3 }}
     >
       <Card className="bg-gradient-to-r from-pink-50 to-purple-50 dark:from-pink-950 dark:to-purple-950 border-pink-200 dark:border-pink-800">
-        <CardContent className="p-4">
-          <div className="flex items-center gap-3 mb-3">
-            <Avatar className="h-12 w-12 border-2 border-pink-300">
+        <CardContent className={compact ? "p-3" : "p-4"}>
+          <div className={`flex items-center gap-${compact ? '2' : '3'} ${compact ? 'mb-2' : 'mb-3'}`}>
+            <Avatar className={`${compact ? 'h-9 w-9' : 'h-12 w-12'} border-2 border-pink-300`}>
               <AvatarImage src={friend.profilePicture} alt={friend.name} />
               <AvatarFallback className="bg-pink-100 text-pink-700">
                 {friend.name.slice(0, 2).toUpperCase()}
@@ -73,43 +72,47 @@ export default function BirthdayReminderCard({
             
             <div className="flex-1">
               <div className="flex items-center gap-2 mb-1">
-                <Cake className="h-4 w-4 text-pink-600" />
-                <span className="font-semibold text-pink-800 dark:text-pink-200">
+                <Cake className={`${compact ? 'h-3 w-3' : 'h-4 w-4'} text-pink-600`} />
+                <span className={`${compact ? 'text-xs' : 'text-sm'} font-semibold text-pink-800 dark:text-pink-200`}>
                   Birthday Today!
                 </span>
               </div>
-              <h3 className="font-medium text-foreground">
+              <h3 className={`${compact ? 'text-sm' : 'text-base'} font-medium text-foreground`}>
                 It's {friend.name}'s Birthday!
               </h3>
-              <p className="text-sm text-muted-foreground">
-                Send them your best wishes and make their day special
-              </p>
+              {!compact && (
+                <p className="text-sm text-muted-foreground">
+                  Send them your best wishes and make their day special
+                </p>
+              )}
             </div>
           </div>
 
           <div className="flex items-center gap-2">
             <Button
               onClick={handleSendGift}
-              size="sm"
-              className="flex-1 bg-pink-600 hover:bg-pink-700 text-white"
+              size={compact ? "sm" : "sm"}
+              className={`flex-1 bg-pink-600 hover:bg-pink-700 text-white ${compact ? 'text-xs' : ''}`}
+              data-testid={`button-send-gift-${friend.id}`}
             >
-              <Gift className="h-4 w-4 mr-1" />
+              <Gift className={`${compact ? 'h-3 w-3' : 'h-4 w-4'} ${compact ? 'mr-0.5' : 'mr-1'}`} />
               Send Gift
             </Button>
             
             <Button
               onClick={handleStartChat}
               variant="outline"
-              size="sm"
-              className="flex-1 border-pink-300 text-pink-700 hover:bg-pink-50"
+              size={compact ? "sm" : "sm"}
+              className={`flex-1 border-pink-300 text-pink-700 hover:bg-pink-50 ${compact ? 'text-xs' : ''}`}
+              data-testid={`button-start-chat-${friend.id}`}
             >
-              <MessageSquare className="h-4 w-4 mr-1" />
+              <MessageSquare className={`${compact ? 'h-3 w-3' : 'h-4 w-4'} ${compact ? 'mr-0.5' : 'mr-1'}`} />
               Start Chat
             </Button>
           </div>
 
-          <div className="mt-2 flex items-center justify-center gap-1 text-xs text-pink-600">
-            <Calendar className="h-3 w-3" />
+          <div className={`${compact ? 'mt-1.5' : 'mt-2'} flex items-center justify-center gap-1 ${compact ? 'text-[10px]' : 'text-xs'} text-pink-600`}>
+            <Calendar className={`${compact ? 'h-2.5 w-2.5' : 'h-3 w-3'}`} />
             <span>Birthday: {friend.birthday.toLocaleDateString()}</span>
           </div>
         </CardContent>

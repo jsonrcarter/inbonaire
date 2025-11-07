@@ -21,7 +21,8 @@ import {
   Search,
   Filter,
   Plus,
-  UserPlus
+  UserPlus,
+  Gift
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -837,19 +838,26 @@ export default function EventsPage() {
             {/* EVENTS TAB */}
             <TabsContent value="events">
 
-              {/* Birthday Reminders */}
+              {/* Birthday Reminders - Horizontal Scroll, 25% smaller */}
               {friendsWithBirthdays.length > 0 && (
                 <div className="mb-6">
                   <h3 className="text-lg font-semibold mb-3">Birthday Reminders</h3>
-                  <div className="space-y-3">
-                    {friendsWithBirthdays.map((friend) => (
-                      <BirthdayReminderCard
-                        key={friend.id}
-                        friend={friend}
-                        onSendGift={() => handleSendGift(friend.id)}
-                        onStartChat={() => handleStartChat(friend.id)}
-                      />
-                    ))}
+                  <div className="overflow-x-auto pb-2">
+                    <div className="flex gap-3 w-max">
+                      {friendsWithBirthdays.map((friend) => (
+                        <div key={friend.id} style={{ width: '300px' }}>
+                          <BirthdayReminderCard
+                            friend={friend}
+                            onSendGift={() => {
+                              setSelectedBirthdayFriend(friend);
+                              setShowWishlistPopup(true);
+                            }}
+                            onStartChat={() => handleStartChat(friend.id)}
+                            compact={true}
+                          />
+                        </div>
+                      ))}
+                    </div>
                   </div>
                 </div>
               )}
@@ -1586,6 +1594,66 @@ export default function EventsPage() {
                 </div>
               </>
             )}
+          </DialogContent>
+        </Dialog>
+
+        {/* Birthday Wishlist Popup */}
+        <Dialog open={showWishlistPopup} onOpenChange={setShowWishlistPopup}>
+          <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto" data-testid="dialog-birthday-wishlist">
+            <DialogHeader>
+              <DialogTitle className="text-2xl flex items-center gap-2">
+                <Gift className="h-6 w-6 text-pink-600" />
+                {selectedBirthdayFriend?.name}'s Wishlist
+              </DialogTitle>
+            </DialogHeader>
+            
+            <div className="space-y-4">
+              <p className="text-muted-foreground">
+                Choose a gift from {selectedBirthdayFriend?.name}'s wishlist to send them birthday wishes!
+              </p>
+              
+              {selectedBirthdayFriend?.wishlist && selectedBirthdayFriend.wishlist.length > 0 ? (
+                <div className="grid gap-4">
+                  {selectedBirthdayFriend.wishlist.map((item: any) => (
+                    <Card key={item.id} className="hover:shadow-md transition-shadow" data-testid={`wishlist-item-${item.id}`}>
+                      <CardContent className="p-4">
+                        <div className="flex gap-4">
+                          <img 
+                            src={item.imageUrl} 
+                            alt={item.name}
+                            className="w-24 h-24 object-cover rounded-lg"
+                          />
+                          <div className="flex-1">
+                            <h4 className="font-semibold text-lg">{item.name}</h4>
+                            <Badge variant="secondary" className="mt-1">{item.category}</Badge>
+                            <p className="text-xl font-bold text-primary mt-2">${item.price}</p>
+                          </div>
+                          <Button
+                            className="self-end"
+                            onClick={() => {
+                              toast({
+                                title: "Gift Request Sent!",
+                                description: `You've sent a gift request for ${item.name} to ${selectedBirthdayFriend.name}`,
+                              });
+                              setShowWishlistPopup(false);
+                            }}
+                            data-testid={`button-send-wishlist-item-${item.id}`}
+                          >
+                            <Gift className="h-4 w-4 mr-2" />
+                            Send This Gift
+                          </Button>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  ))}
+                </div>
+              ) : (
+                <div className="text-center py-8 text-muted-foreground">
+                  <Gift className="h-12 w-12 mx-auto mb-3 opacity-50" />
+                  <p>No wishlist items yet</p>
+                </div>
+              )}
+            </div>
           </DialogContent>
         </Dialog>
       </div>

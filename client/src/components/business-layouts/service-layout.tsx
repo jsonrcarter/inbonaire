@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { PremiumTag } from "@/components/premium-tag";
+import { useToast } from "@/hooks/use-toast";
 import { 
   Calendar, 
   Clock, 
@@ -73,6 +74,7 @@ export function ServiceLayout({
   onBookService,
   onViewCalendar 
 }: ServiceLayoutProps) {
+  const { toast } = useToast();
   const [selectedService, setSelectedService] = useState<ServiceItem | null>(null);
   const [showServiceDetails, setShowServiceDetails] = useState(false);
   const [selectedProduct, setSelectedProduct] = useState<NewProduct | null>(null);
@@ -98,6 +100,13 @@ export function ServiceLayout({
   const handleViewDetails = (service: ServiceItem) => {
     setSelectedService(service);
     setShowServiceDetails(true);
+  };
+
+  const handleWishlistAdd = (itemName: string) => {
+    toast({
+      title: "Added to Wishlist",
+      description: `${itemName} has been added to your wishlist`,
+    });
   };
 
   // Mock new products if none provided
@@ -516,6 +525,17 @@ export function ServiceLayout({
                       <Calendar className="h-4 w-4 mr-2" />
                       Book Now
                     </Button>
+                    <Button
+                      variant="outline"
+                      size="icon"
+                      className="h-10 w-10"
+                      onClick={() => {
+                        handleWishlistAdd(selectedService.name);
+                      }}
+                      data-testid="button-add-service-to-wishlist"
+                    >
+                      <Heart className="h-4 w-4" />
+                    </Button>
                     <Button 
                       variant="outline" 
                       onClick={() => setShowServiceDetails(false)}
@@ -588,6 +608,17 @@ export function ServiceLayout({
                     >
                       <ShoppingCart className="h-4 w-4 mr-2" />
                       Add to Cart
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="icon"
+                      className="h-10 w-10"
+                      onClick={() => {
+                        handleWishlistAdd(selectedProduct.name);
+                      }}
+                      data-testid="button-add-product-to-wishlist"
+                    >
+                      <Heart className="h-4 w-4" />
                     </Button>
                     <Button 
                       variant="outline" 

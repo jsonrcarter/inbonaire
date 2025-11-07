@@ -483,6 +483,20 @@ export function ShoppingLayout({
                   </Button>
                   <Button
                     variant="outline"
+                    size="icon"
+                    className="h-10 w-10"
+                    onClick={() => {
+                      toast({
+                        title: "Added to Wishlist",
+                        description: `${selectedProduct.name} has been added to your wishlist`,
+                      });
+                    }}
+                    data-testid="button-add-to-wishlist"
+                  >
+                    <Heart className="h-4 w-4" />
+                  </Button>
+                  <Button
+                    variant="outline"
                     className="flex-1"
                     onClick={handleSendAsGift}
                     disabled={!selectedProduct.inStock || !selectedSize}
