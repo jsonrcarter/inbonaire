@@ -139,18 +139,6 @@ export function BottomNavigation() {
           <Wrench className="h-5 w-5" />
           <span>Services</span>
         </Link>
-
-        <Link
-          href="/profile"
-          className={cn(
-            "flex flex-col items-center justify-center space-y-1 text-xs transition-colors min-w-0 flex-1",
-            isActive('/profile') ? "text-primary" : "text-muted-foreground"
-          )}
-          data-testid="nav-profile"
-        >
-          <User className="h-5 w-5" />
-          <span>Account</span>
-        </Link>
       </div>
     </nav>
   );
