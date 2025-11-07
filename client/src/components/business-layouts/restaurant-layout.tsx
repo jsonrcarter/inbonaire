@@ -5,6 +5,8 @@ import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Label } from "@/components/ui/label";
 import { DietaryFilters } from "@/components/dietary-filters";
 import { OrderPopup } from "@/components/order-popup";
 import { PremiumTag } from "@/components/premium-tag";
@@ -124,6 +126,7 @@ export function RestaurantLayout({
   const [showReviewForm, setShowReviewForm] = useState(false);
   const [reviewRating, setReviewRating] = useState(5);
   const [reviewText, setReviewText] = useState("");
+  const [selectedMenuItemSize, setSelectedMenuItemSize] = useState<string>("");
 
   // Photo gallery with titles
   const photoGallery = [
@@ -514,6 +517,7 @@ export function RestaurantLayout({
                           onClick={() => {
                             setSelectedMenuItem(item);
                             setShowMenuItemDetails(true);
+                            setSelectedMenuItemSize("");
                           }}
                         >
                           <div className="flex gap-4">
@@ -874,7 +878,26 @@ export function RestaurantLayout({
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-3 pt-4 border-t">
+                  {/* Size Selection - Required for Restaurants */}
+                  <div className="space-y-2 pt-4 border-t">
+                    <Label className="text-base font-medium">
+                      Select Size <span className="text-red-500">*</span>
+                    </Label>
+                    <Select value={selectedMenuItemSize} onValueChange={setSelectedMenuItemSize}>
+                      <SelectTrigger data-testid="select-menu-item-size">
+                        <SelectValue placeholder="Choose a size..." />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="small">Small</SelectItem>
+                        <SelectItem value="large">Large</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <p className="text-xs text-muted-foreground">
+                      Please select a size to continue
+                    </p>
+                  </div>
+
+                  <div className="flex items-center gap-3 pt-4">
                     <div className="flex items-center gap-2">
                       <Button 
                         variant="outline"
@@ -902,11 +925,25 @@ export function RestaurantLayout({
                     <Button 
                       className="flex-1"
                       onClick={() => {
+                        if (!selectedMenuItemSize) {
+                          toast({
+                            title: "Size Required",
+                            description: "Please select a size before adding to cart",
+                            variant: "destructive"
+                          });
+                          return;
+                        }
                         if (!cart[selectedMenuItem.id] || cart[selectedMenuItem.id] === 0) {
                           updateCart(selectedMenuItem.id, 1);
                         }
+                        toast({
+                          title: "Added to Cart",
+                          description: `${selectedMenuItem.name} (${selectedMenuItemSize}) added to your cart`
+                        });
                         setShowMenuItemDetails(false);
                       }}
+                      disabled={!selectedMenuItemSize}
+                      data-testid="button-add-menu-item-to-cart"
                     >
                       <ShoppingCart className="h-4 w-4 mr-2" />
                       {cart[selectedMenuItem.id] > 0 ? 'Update Cart' : 'Add to Cart'}

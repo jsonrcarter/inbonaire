@@ -1,0 +1,502 @@
+import React, { useState } from "react";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Label } from "@/components/ui/label";
+import { PremiumTag } from "@/components/premium-tag";
+import { useAuth } from "@/hooks/use-auth";
+import { useToast } from "@/hooks/use-toast";
+import { 
+  Calendar, 
+  Clock, 
+  MapPin, 
+  Phone, 
+  Star,
+  Heart,
+  CheckCircle,
+  ShoppingCart,
+  Gift,
+  ChevronLeft,
+  ChevronRight
+} from "lucide-react";
+
+interface ProductSize {
+  name: string;
+  price: number;
+  inStock: boolean;
+}
+
+interface Product {
+  id: number;
+  name: string;
+  description: string;
+  basePrice: number;
+  imageUrl: string;
+  category: string;
+  images?: string[];
+  inStock: boolean;
+  stockQuantity?: number;
+  sizes?: ProductSize[];
+}
+
+interface ShoppingLayoutProps {
+  business: {
+    id: number;
+    name: string;
+    description: string;
+    address: string;
+    phone: string;
+    imageUrl: string;
+    profileImageUrl?: string;
+    rating?: number;
+    priceRange: string;
+    isPremium?: boolean;
+    premiumStatus?: string;
+  };
+  products?: Product[];
+  onAddToCart?: (productId: number, size: string, quantity: number) => void;
+}
+
+export function ShoppingLayout({ 
+  business, 
+  products = [],
+  onAddToCart 
+}: ShoppingLayoutProps) {
+  const { user } = useAuth();
+  const { toast } = useToast();
+  const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
+  const [showProductDetails, setShowProductDetails] = useState(false);
+  const [selectedSize, setSelectedSize] = useState<string>("");
+  const [currentImageIndex, setCurrentImageIndex] = useState(0);
+
+  // Mock products if none provided (50% smaller than service layout thumbnails)
+  const displayProducts = products.length > 0 ? products : [
+    {
+      id: 1,
+      name: "Summer T-Shirt",
+      description: "Comfortable cotton t-shirt",
+      basePrice: 24.99,
+      imageUrl: "https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?w=400&h=400&fit=crop",
+      category: "CLOTHING",
+      images: [
+        "https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?w=800&h=600&fit=crop",
+        "https://images.unsplash.com/photo-1583743814966-8936f5b7be1a?w=800&h=600&fit=crop",
+        "https://images.unsplash.com/photo-1576566588028-4147f3842f27?w=800&h=600&fit=crop"
+      ],
+      inStock: true,
+      stockQuantity: 15
+    },
+    {
+      id: 2,
+      name: "Running Shoes",
+      description: "Lightweight athletic shoes",
+      basePrice: 89.99,
+      imageUrl: "https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=400&h=400&fit=crop",
+      category: "FOOTWEAR",
+      images: [
+        "https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=800&h=600&fit=crop",
+        "https://images.unsplash.com/photo-1595950653106-6c9ebd614d3a?w=800&h=600&fit=crop"
+      ],
+      inStock: true,
+      stockQuantity: 8
+    }
+  ];
+
+  // Get size options based on product category
+  const getSizeOptions = (product: Product | null) => {
+    if (!product) return [];
+    
+    if (product.category === "CLOTHING" || product.category === "FASHION_ACCESSORIES") {
+      return [
+        { label: "Baby (0-24M)", value: "BABY_0_6M" },
+        { label: "Baby (6-12M)", value: "BABY_6_12M" },
+        { label: "Baby (12-24M)", value: "BABY_12_24M" },
+        { label: "Kids XS (2-4Y)", value: "KIDS_XS" },
+        { label: "Kids S (5-6Y)", value: "KIDS_S" },
+        { label: "Kids M (7-8Y)", value: "KIDS_M" },
+        { label: "Kids L (9-10Y)", value: "KIDS_L" },
+        { label: "Kids XL (11-12Y)", value: "KIDS_XL" },
+        { label: "Adult XS", value: "ADULT_XS" },
+        { label: "Adult S", value: "ADULT_S" },
+        { label: "Adult M", value: "ADULT_M" },
+        { label: "Adult L", value: "ADULT_L" },
+        { label: "Adult XL", value: "ADULT_XL" },
+        { label: "Adult XXL", value: "ADULT_XXL" }
+      ];
+    }
+    
+    // Regular shopping items (default)
+    return [
+      { label: "Small", value: "S" },
+      { label: "Medium", value: "M" },
+      { label: "Large", value: "L" }
+    ];
+  };
+
+  const handleAddToCart = () => {
+    if (!selectedProduct) return;
+    
+    if (!selectedSize) {
+      toast({
+        title: "Size Required",
+        description: "Please select a size before adding to cart",
+        variant: "destructive"
+      });
+      return;
+    }
+
+    onAddToCart?.(selectedProduct.id, selectedSize, 1);
+    toast({
+      title: "Added to Cart",
+      description: `${selectedProduct.name} (${selectedSize}) added to your cart`
+    });
+    
+    setShowProductDetails(false);
+    setSelectedSize("");
+  };
+
+  const handleSendAsGift = () => {
+    if (!selectedProduct) return;
+    
+    if (!selectedSize) {
+      toast({
+        title: "Size Required",
+        description: "Please select a size before sending as gift",
+        variant: "destructive"
+      });
+      return;
+    }
+
+    toast({
+      title: "Gift Mode",
+      description: "Opening gift options...",
+    });
+  };
+
+  const nextImage = () => {
+    if (selectedProduct?.images) {
+      setCurrentImageIndex((prev) => 
+        prev === selectedProduct.images!.length - 1 ? 0 : prev + 1
+      );
+    }
+  };
+
+  const prevImage = () => {
+    if (selectedProduct?.images) {
+      setCurrentImageIndex((prev) => 
+        prev === 0 ? selectedProduct.images!.length - 1 : prev - 1
+      );
+    }
+  };
+
+  const currentImages = selectedProduct?.images || [selectedProduct?.imageUrl || ""];
+
+  return (
+    <div className="max-w-6xl mx-auto space-y-6">
+      {/* Hero Section with Profile Photo */}
+      <div className="relative h-64 md:h-80 rounded-xl overflow-hidden">
+        <img 
+          src={business.imageUrl}
+          alt={business.name}
+          className="w-full h-full object-cover"
+        />
+
+        {/* Profile Photo Thumbnail - Centered */}
+        <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2">
+          <div className="w-24 h-24 rounded-full border-4 border-white overflow-hidden shadow-lg">
+            <img 
+              src={business.profileImageUrl || "https://images.unsplash.com/photo-1441986300917-64674bd600d8?w=200&h=200&fit=crop&auto=format&q=80"}
+              alt={`${business.name} profile`}
+              className="w-full h-full object-cover"
+            />
+          </div>
+        </div>
+      </div>
+
+      {/* Business Name - Below Banner */}
+      <div className="text-center py-4">
+        <div className="flex items-center justify-center gap-2">
+          <h1 className="text-3xl font-bold">{business.name}</h1>
+          <PremiumTag isPremium={business.isPremium || false} size="lg" />
+        </div>
+      </div>
+
+      {/* Action Buttons */}
+      <div className="flex flex-wrap gap-3">
+        <Button 
+          variant="outline" 
+          className="flex items-center gap-2"
+          data-testid="button-save-to-favorites"
+        >
+          <Heart className="h-4 w-4" />
+          Save to Favorites
+        </Button>
+        
+        <Button 
+          variant="outline" 
+          className="flex items-center gap-2"
+          data-testid="button-contact-store"
+        >
+          <Phone className="h-4 w-4" />
+          Contact Store
+        </Button>
+      </div>
+
+      {/* About Us and Business Hours Cards */}
+      <div className="grid md:grid-cols-2 gap-6">
+        {/* About Us */}
+        <Card>
+          <CardHeader>
+            <CardTitle>About Us</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <p className="text-muted-foreground leading-relaxed">
+              {business.description || "Your one-stop shop for quality products in Bonaire. We offer a wide selection of items with excellent customer service and competitive prices."}
+            </p>
+            <div className="space-y-2">
+              <div className="flex items-center gap-2">
+                <CheckCircle className="h-4 w-4 text-green-500" />
+                <span className="text-sm">Quality Products</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <CheckCircle className="h-4 w-4 text-green-500" />
+                <span className="text-sm">Fast Delivery</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <CheckCircle className="h-4 w-4 text-green-500" />
+                <span className="text-sm">Easy Returns</span>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Business Hours */}
+        <Card>
+          <CardHeader>
+            <div className="flex items-center gap-2">
+              <Clock className="h-5 w-5" />
+              <CardTitle>Business Hours</CardTitle>
+            </div>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="space-y-2 text-sm">
+              <div className="flex justify-between">
+                <span>Monday - Friday</span>
+                <span>9:00 AM - 7:00 PM</span>
+              </div>
+              <div className="flex justify-between">
+                <span>Saturday</span>
+                <span>9:00 AM - 5:00 PM</span>
+              </div>
+              <div className="flex justify-between">
+                <span>Sunday</span>
+                <span>10:00 AM - 4:00 PM</span>
+              </div>
+            </div>
+            
+            {/* Business Address */}
+            <div className="pt-4 border-t">
+              <div className="flex items-start gap-2">
+                <MapPin className="h-4 w-4 mt-1 flex-shrink-0" />
+                <div>
+                  <p className="text-sm font-medium">Address</p>
+                  <p className="text-sm text-muted-foreground">{business.address}</p>
+                  <p className="text-sm text-muted-foreground">Bonaire, Caribbean Netherlands</p>
+                </div>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Products Section */}
+      {displayProducts.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Our Products</CardTitle>
+            <CardDescription>
+              Browse our selection of quality items
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            {/* Horizontal Scroll Container - 50% smaller thumbnails (66px instead of 132px) */}
+            <div className="overflow-x-auto pb-2">
+              <div className="flex gap-3 w-max">
+                {displayProducts.map((product) => (
+                  <div
+                    key={product.id}
+                    className="flex-shrink-0 cursor-pointer hover:scale-105 transition-transform"
+                    style={{ width: '66px' }}
+                    onClick={() => {
+                      setSelectedProduct(product);
+                      setShowProductDetails(true);
+                      setCurrentImageIndex(0);
+                      setSelectedSize("");
+                    }}
+                    data-testid={`product-card-${product.id}`}
+                  >
+                    <div className="rounded-lg overflow-hidden mb-2" style={{ width: '66px', height: '66px' }}>
+                      <img 
+                        src={product.imageUrl}
+                        alt={product.name}
+                        className="w-full h-full object-cover"
+                      />
+                    </div>
+                    <h4 className="font-medium text-[10px] mb-1 line-clamp-1">{product.name}</h4>
+                    <span className="font-bold text-primary text-[10px]">${product.basePrice.toFixed(2)}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Product Details Popup */}
+      <Dialog open={showProductDetails} onOpenChange={setShowProductDetails}>
+        <DialogContent 
+          className="max-w-4xl max-h-[90vh] overflow-y-auto"
+          data-testid="dialog-product-details"
+        >
+          <DialogHeader>
+            <DialogTitle className="text-2xl">{selectedProduct?.name}</DialogTitle>
+          </DialogHeader>
+          
+          {selectedProduct && (
+            <div className="flex flex-col md:flex-row gap-6">
+              {/* Photo Gallery - Left Side (max 3 photos, scrollable) */}
+              <div className="md:w-80 flex-shrink-0">
+                <div className="relative">
+                  <div className="aspect-square rounded-lg overflow-hidden bg-muted">
+                    <img 
+                      src={currentImages[currentImageIndex]}
+                      alt={`${selectedProduct.name} - Image ${currentImageIndex + 1}`}
+                      className="w-full h-full object-cover"
+                      data-testid={`product-detail-image-${currentImageIndex}`}
+                    />
+                  </div>
+                  
+                  {/* Navigation arrows for multiple images */}
+                  {currentImages.length > 1 && (
+                    <>
+                      <Button
+                        variant="outline"
+                        size="icon"
+                        className="absolute left-2 top-1/2 -translate-y-1/2 bg-white/80 hover:bg-white"
+                        onClick={prevImage}
+                        data-testid="button-prev-image"
+                      >
+                        <ChevronLeft className="h-4 w-4" />
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="icon"
+                        className="absolute right-2 top-1/2 -translate-y-1/2 bg-white/80 hover:bg-white"
+                        onClick={nextImage}
+                        data-testid="button-next-image"
+                      >
+                        <ChevronRight className="h-4 w-4" />
+                      </Button>
+                    </>
+                  )}
+                  
+                  {/* Image counter */}
+                  {currentImages.length > 1 && (
+                    <div className="absolute bottom-2 right-2 bg-black/60 text-white px-2 py-1 rounded text-xs">
+                      {currentImageIndex + 1} / {Math.min(currentImages.length, 3)}
+                    </div>
+                  )}
+                </div>
+                
+                {/* Thumbnail strip (max 3) */}
+                {currentImages.length > 1 && (
+                  <div className="flex gap-2 mt-3">
+                    {currentImages.slice(0, 3).map((img, idx) => (
+                      <div
+                        key={idx}
+                        className={`w-20 h-20 rounded-md overflow-hidden cursor-pointer border-2 ${
+                          currentImageIndex === idx ? 'border-primary' : 'border-transparent'
+                        }`}
+                        onClick={() => setCurrentImageIndex(idx)}
+                        data-testid={`thumbnail-product-image-${idx}`}
+                      >
+                        <img 
+                          src={img}
+                          alt={`Thumbnail ${idx + 1}`}
+                          className="w-full h-full object-cover"
+                        />
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Product Details - Right Side */}
+              <div className="flex-1 space-y-4">
+                <div>
+                  <p className="text-3xl font-bold text-primary">${selectedProduct.basePrice.toFixed(2)}</p>
+                  {selectedProduct.inStock ? (
+                    <Badge className="mt-2 bg-green-100 text-green-800">
+                      In Stock ({selectedProduct.stockQuantity || 0} available)
+                    </Badge>
+                  ) : (
+                    <Badge variant="destructive" className="mt-2">Out of Stock</Badge>
+                  )}
+                </div>
+
+                <p className="text-muted-foreground">{selectedProduct.description}</p>
+
+                {/* Size Selection - Required */}
+                <div className="space-y-2">
+                  <Label className="text-base font-medium">
+                    Select Size <span className="text-red-500">*</span>
+                  </Label>
+                  <Select value={selectedSize} onValueChange={setSelectedSize}>
+                    <SelectTrigger data-testid="select-product-size">
+                      <SelectValue placeholder="Choose a size..." />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {getSizeOptions(selectedProduct).map((option) => (
+                        <SelectItem key={option.value} value={option.value}>
+                          {option.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <p className="text-xs text-muted-foreground">
+                    Please select a size to continue
+                  </p>
+                </div>
+
+                {/* Action Buttons */}
+                <div className="flex gap-3 pt-4">
+                  <Button
+                    className="flex-1"
+                    onClick={handleAddToCart}
+                    disabled={!selectedProduct.inStock || !selectedSize}
+                    data-testid="button-add-to-cart"
+                  >
+                    <ShoppingCart className="h-4 w-4 mr-2" />
+                    Add to Cart
+                  </Button>
+                  <Button
+                    variant="outline"
+                    className="flex-1"
+                    onClick={handleSendAsGift}
+                    disabled={!selectedProduct.inStock || !selectedSize}
+                    data-testid="button-send-as-gift"
+                  >
+                    <Gift className="h-4 w-4 mr-2" />
+                    Send as Gift
+                  </Button>
+                </div>
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
