@@ -79,6 +79,46 @@ export const restaurantMenuItems: DemoMenuItem[] = [
   },
   {
     id: 5,
+    name: "Caribbean Rum Punch",
+    description: "Traditional island rum punch with fresh tropical fruits and spices",
+    price: "12",
+    image: "https://images.unsplash.com/photo-1514362545857-3bc16c4c7d1b?w=800&h=600&fit=crop&auto=format&q=85",
+    category: "drinks",
+    dietary: ["vegan"],
+    popular: true
+  },
+  {
+    id: 6,
+    name: "Fresh Coconut Water",
+    description: "Straight from the coconut, naturally refreshing and hydrating",
+    price: "8",
+    image: "https://images.unsplash.com/photo-1587486937773-7f9b6f391bb2?w=800&h=600&fit=crop&auto=format&q=85",
+    category: "drinks",
+    dietary: ["vegan", "healthy"],
+    popular: false
+  },
+  {
+    id: 7,
+    name: "Mango Passion Smoothie",
+    description: "Blend of fresh mango, passion fruit, and island honey",
+    price: "10",
+    image: "https://images.unsplash.com/photo-1505252585461-04db1eb84625?w=800&h=600&fit=crop&auto=format&q=85",
+    category: "drinks",
+    dietary: ["vegan", "healthy"],
+    popular: true
+  },
+  {
+    id: 8,
+    name: "Local Coffee",
+    description: "Bonaire roasted coffee served hot or iced",
+    price: "6",
+    image: "https://images.unsplash.com/photo-1511920170033-f8396924c348?w=800&h=600&fit=crop&auto=format&q=85",
+    category: "drinks",
+    dietary: ["vegan"],
+    popular: false
+  },
+  {
+    id: 9,
     name: "Tropical Acai Bowl",
     description: "Acai, mango, passion fruit with coconut flakes, granola and local honey",
     price: "18",

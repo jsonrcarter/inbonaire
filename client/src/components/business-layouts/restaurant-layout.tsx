@@ -24,7 +24,6 @@ import {
   Calendar,
   Navigation,
   Globe,
-  Heart,
   X as CloseIcon
 } from "lucide-react";
 
@@ -494,7 +493,7 @@ export function RestaurantLayout({
               </div>
             )}
             <Tabs defaultValue={categories[0] || "all"} className="w-full">
-              <TabsList className="grid w-full grid-cols-3">
+              <TabsList className="grid w-full grid-cols-4">
                 {categories.map(category => (
                   <TabsTrigger 
                     key={category} 
@@ -948,20 +947,6 @@ export function RestaurantLayout({
                     >
                       <ShoppingCart className="h-4 w-4 mr-2" />
                       {cart[selectedMenuItem.id] > 0 ? 'Update Cart' : 'Add to Cart'}
-                    </Button>
-                    <Button
-                      variant="outline"
-                      size="icon"
-                      className="h-10 w-10"
-                      onClick={() => {
-                        toast({
-                          title: "Added to Wishlist",
-                          description: `${selectedMenuItem.name} has been added to your wishlist`,
-                        });
-                      }}
-                      data-testid="button-add-menu-item-to-wishlist"
-                    >
-                      <Heart className="h-4 w-4" />
                     </Button>
                   </div>
                 </div>
