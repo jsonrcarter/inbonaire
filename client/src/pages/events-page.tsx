@@ -65,6 +65,8 @@ export default function EventsPage() {
   const [selectedHappyHour, setSelectedHappyHour] = useState<any>(null);
   const [showHappyHourDetails, setShowHappyHourDetails] = useState(false);
   const [, navigate] = useLocation();
+  const [showWishlistPopup, setShowWishlistPopup] = useState(false);
+  const [selectedBirthdayFriend, setSelectedBirthdayFriend] = useState<any>(null);
 
   // Join challenge mutation
   const joinChallengeMutation = useMutation({
@@ -157,7 +159,32 @@ export default function EventsPage() {
       id: 1,
       name: "Sarah Chen",
       profilePicture: "/api/placeholder/40/40",
-      birthday: new Date()
+      birthday: new Date(),
+      wishlist: [
+        { id: 1, name: "Spa Day Package", category: "Wellness", price: 120, imageUrl: "https://images.unsplash.com/photo-1540555700478-4be289fbecef?w=200" },
+        { id: 2, name: "Seafood Dinner", category: "Restaurant", price: 85, imageUrl: "https://images.unsplash.com/photo-1559339352-11d035aa65de?w=200" },
+        { id: 3, name: "Beach Yoga Class", category: "Service", price: 35, imageUrl: "https://images.unsplash.com/photo-1588286840104-8957b019727f?w=200" }
+      ]
+    },
+    {
+      id: 2,
+      name: "Alex Martinez",
+      profilePicture: "/api/placeholder/40/40",
+      birthday: new Date(),
+      wishlist: [
+        { id: 4, name: "Diving Experience", category: "Service", price: 150, imageUrl: "https://images.unsplash.com/photo-1544551763-46a013bb70d5?w=200" },
+        { id: 5, name: "Beachside Grill Meal", category: "Restaurant", price: 65, imageUrl: "https://images.unsplash.com/photo-1544025162-d76694265947?w=200" }
+      ]
+    },
+    {
+      id: 3,
+      name: "Lisa Wong",
+      profilePicture: "/api/placeholder/40/40",
+      birthday: new Date(),
+      wishlist: [
+        { id: 6, name: "Art Class Session", category: "Service", price: 45, imageUrl: "https://images.unsplash.com/photo-1513364776144-60967b0f800f?w=200" },
+        { id: 7, name: "Cafe Gift Card", category: "Restaurant", price: 50, imageUrl: "https://images.unsplash.com/photo-1501339847302-ac426a4a7cbb?w=200" }
+      ]
     }
   ];
 
