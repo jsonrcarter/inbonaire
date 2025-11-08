@@ -1,0 +1,116 @@
+{
+  "prompt": "Implement a complete event ticket purchasing and management system with QR code generation, payment integration, and gifting functionality.",
+
+  "objective": "Create a seamless user experience for purchasing, gifting, and managing event tickets directly within the inBonaire app.",
+
+  "instructions": {
+    "feature_name": "Event Ticket Purchase & QR Code System",
+    "trigger": "When the user clicks the 'Buy (Tickets)' button on any event listing.",
+    "description": "Clicking the Buy button should open a new popup window for ticket selection and payment. The popup should dynamically display only available ticket types and handle all payments, gifting, and QR code generation automatically.",
+    
+    "frontend_behavior": {
+      "file_location": "client/src/components/events/TicketPurchaseModal.tsx",
+      "workflow": [
+        "When the Buy button is clicked, open a modal popup centered on the screen with a clean, responsive layout.",
+        "Inside the popup, display all available ticket types (Early Bird, General, VIP) along with their respective prices.",
+        "Tickets marked as sold out should display a 'Sold Out' label in bold red text and be unclickable.",
+        "Allow users to select one or more tickets (if allowed per user).",
+        "Below the ticket options, show payment options with radio buttons: (1) InWallet (2) Card Payment.",
+        "Cash is NOT an available payment method — do not display it.",
+        "Provide a checkbox or button labeled 'Send Ticket as Gift' that opens a secondary popup with the user’s friend list."
+      ],
+      "gift_functionality": {
+        "gift_popup": {
+          "window_behavior": "Open when 'Send as Gift' button is clicked.",
+          "content": [
+            "Display user's friend list (retrieved via API).",
+            "Allow selection of one friend.",
+            "On confirmation, send ticket as Gift Request.",
+            "Display success message: 'Gift request sent successfully!'"
+          ]
+        }
+      },
+      "payment_process": {
+        "logic": [
+          "When a payment method is selected, enable the 'Proceed to Payment' button.",
+          "Handle InWallet and Card payments securely via integrated payment processor (Stripe).",
+          "When payment is confirmed, generate a unique ticket number and QR code using UUID + secure hash."
+        ],
+        "ui": [
+          "After payment confirmation, show the user's unique QR code and ticket number in a popup for 3 seconds with a success message.",
+          "Then automatically close the popup and refresh the dashboard."
+        ]
+      }
+    },
+
+    "dashboard_integration": {
+      "location": "client/src/components/dashboard/OverviewTab.tsx",
+      "new_feature": [
+        "Display all purchased tickets in the Events Overview card as thumbnails (same size as other listings).",
+        "Each ticket thumbnail should include: event image, event name, and date.",
+        "Each thumbnail includes a small ticket icon (1x1) to indicate ownership."
+      ],
+      "ticket_details_popup": {
+        "behavior": "When the user clicks on a purchased ticket thumbnail, open a new popup.",
+        "display": [
+          "Event cover photo (full width).",
+          "Event name, date, time, and location.",
+          "Large, visible Ticket Number.",
+          "Thumbnail-sized QR code (scannable by event security)."
+        ],
+        "qr_logic": {
+          "qr_generation": "Use unique, non-transferable UUID-based QR code per ticket.",
+          "qr_validation": "QR code is validated by the event's scanning system for authenticity and entry authorization.",
+          "security_note": "QR codes cannot be traded, duplicated, or altered."
+        }
+      }
+    },
+
+    "backend_logic": {
+      "location": "server/controllers/ticketController.ts",
+      "database": "PostgreSQL via Drizzle ORM",
+      "schema": {
+        "Ticket": {
+          "id": "UUID",
+          "eventId": "string",
+          "userId": "string",
+          "ticketType": "string",
+          "price": "decimal",
+          "status": "active | gifted | used",
+          "qrCode": "string (secure hash)",
+          "ticketNumber": "string",
+          "createdAt": "timestamp"
+        }
+      },
+      "process": [
+        "Check ticket availability before allowing purchase.",
+        "Handle real-time seat or ticket type updates.",
+        "Generate secure QR codes using a crypto library (e.g. crypto.randomUUID() + SHA256 hash).",
+        "Save ticket details to database and link to user account.",
+        "If ticket is gifted, store both senderId and receiverId in the record."
+      ]
+    },
+
+    "testing_requirements": {
+      "frontend_tests": [
+        "Ensure popup opens correctly when Buy button is clicked.",
+        "Verify only available tickets are selectable.",
+        "Confirm payment flow works and QR code displays correctly.",
+        "Test that gift option works and sends ticket to selected friend."
+      ],
+      "backend_tests": [
+        "Validate QR code uniqueness and authenticity.",
+        "Confirm ticket database entries are created correctly.",
+        "Verify payment status synchronization with backend.",
+        "Test gift transfer functionality and ownership tracking."
+      ]
+    },
+
+    "success_criteria": {
+      "user_experience": "Purchasing or gifting tickets works smoothly from start to finish.",
+      "data_integrity": "All tickets have unique, valid QR codes and ticket numbers.",
+      "ui_feedback": "Payment confirmation, gift requests, and ticket previews display correctly.",
+      "security": "No duplicate or transferable QR codes are generated."
+    }
+  }
+}
