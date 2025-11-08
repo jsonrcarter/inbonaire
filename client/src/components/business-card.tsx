@@ -172,7 +172,9 @@ export function BusinessCard({ business, compact = false, onViewMenu, showOrderB
         )}
 
         {/* Price Range Badge */}
-        {business.businessType === 'RESTAURANT' && business.priceRangeMin !== null && business.priceRangeMax !== null && (
+        {business.businessType === 'RESTAURANT' && 
+         Number.isFinite(business.priceRangeMin) && 
+         Number.isFinite(business.priceRangeMax) && (
           <div 
             className="absolute bottom-2 right-2 transition-all duration-200 group-hover:brightness-110" 
             data-testid={`price-range-${business.id}`}
