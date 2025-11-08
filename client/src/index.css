@@ -9,7 +9,7 @@
     --background: 0 0% 100%;  /* Pure white for light mode */
     --foreground: 0 0% 3.9%;  /* Very dark text */
 
-    --card: 0 0% 88.6%;  /* #E2E2E2 */
+    --card: 0 0% 88.6% / 0.25;  /* #E2E2E2 at 25% opacity */
     --card-foreground: 0 0% 3.9%;
 
     --popover: 0 0% 100%;
@@ -42,7 +42,7 @@
     --background: 218 62% 13%;  /* Custom dark blue background #070C1F */
     --foreground: 0 0% 98%;   /* Very light text */
 
-    --card: 221 38% 18%;  /* #1B2344 */
+    --card: 222 63% 14%;  /* #09143D */
     --card-foreground: 0 0% 98%;
 
     --popover: 218 62% 16%;
