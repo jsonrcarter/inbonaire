@@ -113,7 +113,7 @@ export default function FoodPage() {
     { id: "MEXICAN", label: "Mexican", icon: "🌮" }
   ];
 
-  // Sample menu items for popup
+  // Sample menu items for popup (fallback if no real menu available)
   const sampleMenuItems = [
     {
       id: 1,
@@ -144,6 +144,36 @@ export default function FoodPage() {
       isVegan: true,
       isGlutenFree: true,
       isHealthy: true
+    },
+    {
+      id: 4,
+      name: "Island BBQ Ribs",
+      description: "Slow-cooked ribs with house-made BBQ sauce",
+      price: 32.00,
+      category: "Main Course",
+      isVegan: false,
+      isGlutenFree: false,
+      isHealthy: false
+    },
+    {
+      id: 5,
+      name: "Tropical Fruit Salad",
+      description: "Fresh seasonal fruits with mint and lime",
+      price: 12.00,
+      category: "Dessert",
+      isVegan: true,
+      isGlutenFree: true,
+      isHealthy: true
+    },
+    {
+      id: 6,
+      name: "Coconut Shrimp",
+      description: "Crispy coconut-crusted shrimp with mango sauce",
+      price: 24.00,
+      category: "Appetizer",
+      isVegan: false,
+      isGlutenFree: false,
+      isHealthy: false
     }
   ];
 
@@ -392,67 +422,80 @@ export default function FoodPage() {
           </section>
         </main>
 
-        {/* Menu Popup Dialog - Shows menu when View Menu is clicked */}
+        {/* Menu Popup Dialog - Shows full menu vertically when View Menu is clicked */}
         <Dialog open={showMenuPopup} onOpenChange={setShowMenuPopup}>
-          <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
-            <DialogHeader>
-              <DialogTitle className="flex items-center justify-between">
-                {selectedRestaurant?.name} Menu
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setShowMenuPopup(false)}
-                >
-                  <X className="h-4 w-4" />
-                </Button>
+          <DialogContent className="max-w-3xl max-h-[85vh] overflow-hidden flex flex-col">
+            <DialogHeader className="pb-4 border-b">
+              <DialogTitle className="text-xl font-bold">
+                {selectedRestaurant?.name} - Full Menu
               </DialogTitle>
+              <p className="text-sm text-muted-foreground">
+                Browse our complete selection of dishes
+              </p>
             </DialogHeader>
 
-            <div className="space-y-4">
+            <div className="flex-1 overflow-y-auto py-4 space-y-3">
               {sampleMenuItems.map((item) => (
-                <div key={item.id} className="border rounded-lg p-4">
-                  <div className="flex justify-between items-start mb-2">
-                    <h3 className="font-semibold">{item.name}</h3>
-                    <span className="font-bold text-lg">${item.price.toFixed(2)}</span>
-                  </div>
-                  <p className="text-sm text-muted-foreground mb-2">{item.description}</p>
+                <div key={item.id} className="border rounded-lg p-4 hover:shadow-md transition-shadow bg-card">
+                  <div className="flex justify-between items-start gap-4">
+                    <div className="flex-1">
+                      <div className="flex items-center gap-2 mb-2">
+                        <h3 className="font-semibold text-lg">{item.name}</h3>
+                        <Badge variant="secondary" className="text-xs">
+                          {item.category}
+                        </Badge>
+                      </div>
+                      <p className="text-sm text-muted-foreground mb-3 leading-relaxed">
+                        {item.description}
+                      </p>
 
-                  <div className="flex gap-2 mb-2">
-                    {item.isVegan && (
-                      <Badge variant="outline" className="bg-green-100 text-green-800">
-                        Vegan
-                      </Badge>
-                    )}
-                    {item.isGlutenFree && (
-                      <Badge variant="outline" className="bg-yellow-100 text-yellow-800">
-                        GF
-                      </Badge>
-                    )}
-                    {item.isHealthy && (
-                      <Badge variant="outline" className="bg-purple-100 text-purple-800">
-                        Healthy
-                      </Badge>
-                    )}
-                  </div>
+                      <div className="flex flex-wrap gap-2">
+                        {item.isVegan && (
+                          <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200">
+                            🌱 Vegan
+                          </Badge>
+                        )}
+                        {item.isGlutenFree && (
+                          <Badge variant="outline" className="bg-yellow-50 text-yellow-700 border-yellow-200">
+                            🌾 Gluten Free
+                          </Badge>
+                        )}
+                        {item.isHealthy && (
+                          <Badge variant="outline" className="bg-purple-50 text-purple-700 border-purple-200">
+                            💚 Healthy Choice
+                          </Badge>
+                        )}
+                      </div>
+                    </div>
 
-                  <Badge variant="secondary" className="text-xs">
-                    {item.category}
-                  </Badge>
+                    <div className="flex-shrink-0 text-right">
+                      <span className="font-bold text-xl text-primary">
+                        ${item.price.toFixed(2)}
+                      </span>
+                    </div>
+                  </div>
                 </div>
               ))}
+            </div>
 
-              <div className="mt-6 pt-4 border-t border-border">
-                <div className="flex gap-2">
-                  <Button 
-                    className="flex-1" 
-                    onClick={() => {
-                      setShowMenuPopup(false);
-                      navigate(`/business/${selectedRestaurant?.id}`);
-                    }}
-                  >
-                    Visit Page
-                  </Button>
-                </div>
+            <div className="pt-4 border-t mt-auto">
+              <div className="flex gap-3">
+                <Button 
+                  variant="outline"
+                  className="flex-1" 
+                  onClick={() => setShowMenuPopup(false)}
+                >
+                  Close
+                </Button>
+                <Button 
+                  className="flex-1" 
+                  onClick={() => {
+                    setShowMenuPopup(false);
+                    navigate(`/business/${selectedRestaurant?.id}`);
+                  }}
+                >
+                  Visit Restaurant Page
+                </Button>
               </div>
             </div>
           </DialogContent>
