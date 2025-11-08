@@ -27,7 +27,7 @@ export function BottomNavigation() {
   // Show business navigation for business users
   if (user && user.role === "BUSINESS") {
     return (
-      <nav className="fixed bottom-0 left-0 right-0 bg-white/15 backdrop-blur-sm border-t border-border z-40">
+      <nav className="fixed bottom-0 left-0 right-0 backdrop-blur-sm border-t border-border z-40" style={{ backgroundColor: 'rgba(235, 235, 235, 0.3)' }}>
         <div className="flex items-center justify-around h-16 max-w-md mx-auto px-4">
           <Link
             href="/business-dashboard"
@@ -90,7 +90,7 @@ export function BottomNavigation() {
 
   // Show consumer navigation for regular users or non-authenticated users
   return (
-    <nav className="fixed bottom-0 left-0 right-0 bg-white/15 backdrop-blur-sm border-t border-border z-40">
+    <nav className="fixed bottom-0 left-0 right-0 backdrop-blur-sm border-t border-border z-40" style={{ backgroundColor: 'rgba(235, 235, 235, 0.3)' }}>
       <div className="flex items-center justify-around h-16 max-w-md mx-auto px-4">
         <Link
           href="/"
