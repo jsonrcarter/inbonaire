@@ -220,6 +220,59 @@ export const insertEventSchema = createInsertSchema(events).omit({
   createdAt: true,
 });
 
+// Event Ticket Types
+export const ticketTypeEnum = pgEnum('ticket_type', ['EARLY_BIRD', 'GENERAL', 'VIP']);
+export const ticketStatusEnum = pgEnum('ticket_status', ['ACTIVE', 'GIFTED', 'USED', 'CANCELLED']);
+
+export const eventTicketTypes = pgTable("event_ticket_types", {
+  id: serial("id").primaryKey(),
+  eventId: integer("event_id").notNull(),
+  ticketType: ticketTypeEnum("ticket_type").notNull(),
+  price: decimal("price", { precision: 10, scale: 2 }).notNull(),
+  totalAvailable: integer("total_available").notNull(),
+  soldCount: integer("sold_count").default(0),
+  maxPerUser: integer("max_per_user").default(10),
+  description: text("description"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertEventTicketTypeSchema = createInsertSchema(eventTicketTypes).omit({
+  id: true,
+  soldCount: true,
+  createdAt: true,
+});
+
+// Tickets (purchased tickets)
+export const tickets = pgTable("tickets", {
+  id: serial("id").primaryKey(),
+  eventId: integer("event_id").notNull(),
+  userId: integer("user_id").notNull(),
+  ticketTypeId: integer("ticket_type_id").notNull(),
+  ticketType: ticketTypeEnum("ticket_type").notNull(),
+  price: decimal("price", { precision: 10, scale: 2 }).notNull(),
+  status: ticketStatusEnum("status").default('ACTIVE'),
+  qrCode: text("qr_code").notNull().unique(), // Unique QR code hash
+  ticketNumber: text("ticket_number").notNull().unique(), // Unique ticket number
+  paymentMethod: text("payment_method"), // InWallet, Card
+  paymentIntentId: text("payment_intent_id"), // Stripe payment intent ID
+  // Gifting fields
+  isGift: boolean("is_gift").default(false),
+  senderId: integer("sender_id"), // User who sent the gift
+  receiverId: integer("receiver_id"), // User who received the gift
+  giftMessage: text("gift_message"),
+  giftSentAt: timestamp("gift_sent_at"),
+  giftAcceptedAt: timestamp("gift_accepted_at"),
+  // Timestamps
+  purchasedAt: timestamp("purchased_at").defaultNow(),
+  usedAt: timestamp("used_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertTicketSchema = createInsertSchema(tickets).omit({
+  id: true,
+  createdAt: true,
+});
+
 // Reviews
 export const reviews = pgTable("reviews", {
   id: serial("id").primaryKey(),
@@ -1663,6 +1716,13 @@ export type InsertFriendship = z.infer<typeof insertFriendshipSchema>;
 
 export type FriendGift = typeof friendGifts.$inferSelect;
 export type InsertFriendGift = z.infer<typeof insertFriendGiftSchema>;
+
+// Event Ticket System types
+export type EventTicketType = typeof eventTicketTypes.$inferSelect;
+export type InsertEventTicketType = z.infer<typeof insertEventTicketTypeSchema>;
+
+export type Ticket = typeof tickets.$inferSelect;
+export type InsertTicket = z.infer<typeof insertTicketSchema>;
 
 // Export orders alias to match storage imports
 export const orders = newOrders;
