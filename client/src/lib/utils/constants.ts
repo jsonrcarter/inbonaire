@@ -1,9 +1,13 @@
 export const RESTAURANT_CATEGORIES = [
-  { id: "LOCAL_SOUL_FOOD", label: "Local Soul Food" },
+  { id: "LOCAL_CUISINE", label: "Local Cuisine" },
   { id: "FINE_DINING", label: "Fine dining" },
   { id: "INTERNATIONAL", label: "International" },
   { id: "FAST_FOOD", label: "Fast food" },
-  { id: "FOOD_TRUCK", label: "Food truck" }
+  { id: "FOOD_TRUCK", label: "Food truck" },
+  { id: "SEAFOOD", label: "Seafood" },
+  { id: "ITALIAN", label: "Italian" },
+  { id: "ASIAN", label: "Asian" },
+  { id: "MEXICAN", label: "Mexican" }
 ];
 
 export const SHOP_CATEGORIES = [
