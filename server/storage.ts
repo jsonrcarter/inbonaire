@@ -56,6 +56,9 @@ import {
   friendGifts, InsertFriendGift,
   // Products (retail)
   products, Product, InsertProduct,
+  // Event Tickets
+  eventTicketTypes, EventTicketType, InsertEventTicketType,
+  tickets, Ticket, InsertTicket,
   // Community Challenge Board
   communityChallenges, CommunityChallenge, InsertCommunityChallenge,
   challengeParticipations, ChallengeParticipation, InsertChallengeParticipation,
@@ -120,6 +123,24 @@ export interface IStorage {
   createEvent(event: InsertEvent): Promise<Event>;
   updateEvent(id: number, data: Partial<InsertEvent>): Promise<Event>;
   deleteEvent(id: number): Promise<void>;
+
+  // Event Ticket Type methods
+  getEventTicketTypes(eventId: number): Promise<EventTicketType[]>;
+  getEventTicketType(id: number): Promise<EventTicketType | undefined>;
+  createEventTicketType(ticketType: InsertEventTicketType): Promise<EventTicketType>;
+  updateEventTicketType(id: number, data: Partial<InsertEventTicketType>): Promise<EventTicketType>;
+  incrementTicketSoldCount(ticketTypeId: number, count: number): Promise<void>;
+
+  // Ticket purchase and management methods
+  createTicket(ticket: InsertTicket): Promise<Ticket>;
+  getTicket(id: number): Promise<Ticket | undefined>;
+  getTicketByQRCode(qrCode: string): Promise<Ticket | undefined>;
+  getTicketByNumber(ticketNumber: string): Promise<Ticket | undefined>;
+  getUserTickets(userId: number): Promise<Ticket[]>;
+  getEventTickets(eventId: number): Promise<Ticket[]>;
+  updateTicketStatus(ticketId: number, status: string): Promise<Ticket>;
+  markTicketAsUsed(ticketId: number): Promise<Ticket>;
+  giftTicket(ticketId: number, senderId: number, receiverId: number, message?: string): Promise<Ticket>;
 
   // Review methods
   getReviewsByBusiness(businessId: number): Promise<Review[]>;
@@ -443,6 +464,10 @@ export class MemStorage implements IStorage {
   // Product management maps
   private products: Map<number, Product>;
 
+  // Event Ticket system maps
+  private eventTicketTypes: Map<number, EventTicketType>;
+  private tickets: Map<number, Ticket>;
+
   // Booking system maps
   private bookings: Map<number, Booking>;
   private businessServices: Map<number, BusinessService>;
@@ -498,6 +523,10 @@ export class MemStorage implements IStorage {
   private inventoryTransactionCurrentId: number;
   // Product management IDs
   private productCurrentId: number;
+
+  // Event Ticket system IDs
+  private eventTicketTypeCurrentId: number;
+  private ticketCurrentId: number;
 
   // Booking system IDs
   private bookingCurrentId: number;
@@ -563,6 +592,10 @@ export class MemStorage implements IStorage {
     // Product management maps
     this.products = new Map();
 
+    // Event Ticket system maps
+    this.eventTicketTypes = new Map();
+    this.tickets = new Map();
+
     // Booking system maps
     this.bookings = new Map();
     this.businessServices = new Map();
@@ -621,6 +654,10 @@ export class MemStorage implements IStorage {
     this.inventoryTransactionCurrentId = 1;
     // Product management IDs
     this.productCurrentId = 1;
+
+    // Event Ticket system IDs
+    this.eventTicketTypeCurrentId = 1;
+    this.ticketCurrentId = 1;
 
     // Booking system IDs
     this.bookingCurrentId = 1;
@@ -1001,6 +1038,157 @@ export class MemStorage implements IStorage {
   async deleteEvent(id: number): Promise<void> {
     if (!this.events.has(id)) throw new Error(`Event not found: ${id}`);
     this.events.delete(id);
+  }
+
+  // Event Ticket Type methods
+  async getEventTicketTypes(eventId: number): Promise<EventTicketType[]> {
+    return Array.from(this.eventTicketTypes.values())
+      .filter(ticketType => ticketType.eventId === eventId);
+  }
+
+  async getEventTicketType(id: number): Promise<EventTicketType | undefined> {
+    return this.eventTicketTypes.get(id);
+  }
+
+  async createEventTicketType(ticketType: InsertEventTicketType): Promise<EventTicketType> {
+    const id = this.eventTicketTypeCurrentId++;
+    const now = new Date();
+    const newTicketType: EventTicketType = {
+      ...ticketType,
+      id,
+      soldCount: 0,
+      description: ticketType.description || null,
+      maxPerUser: ticketType.maxPerUser || null,
+      createdAt: now
+    };
+    this.eventTicketTypes.set(id, newTicketType);
+    return newTicketType;
+  }
+
+  async updateEventTicketType(id: number, data: Partial<InsertEventTicketType>): Promise<EventTicketType> {
+    const ticketType = await this.getEventTicketType(id);
+    if (!ticketType) throw new Error(`Event ticket type not found: ${id}`);
+
+    const updatedTicketType: EventTicketType = {
+      ...ticketType,
+      ...data
+    };
+    this.eventTicketTypes.set(id, updatedTicketType);
+    return updatedTicketType;
+  }
+
+  async incrementTicketSoldCount(ticketTypeId: number, count: number): Promise<void> {
+    const ticketType = await this.getEventTicketType(ticketTypeId);
+    if (!ticketType) throw new Error(`Event ticket type not found: ${ticketTypeId}`);
+
+    const updatedTicketType: EventTicketType = {
+      ...ticketType,
+      soldCount: (ticketType.soldCount || 0) + count
+    };
+    this.eventTicketTypes.set(ticketTypeId, updatedTicketType);
+  }
+
+  // Ticket purchase and management methods
+  async createTicket(ticket: InsertTicket): Promise<Ticket> {
+    const id = this.ticketCurrentId++;
+    const now = new Date();
+    const newTicket: Ticket = {
+      ...ticket,
+      id,
+      status: ticket.status || 'ACTIVE',
+      isGift: ticket.isGift || false,
+      senderId: ticket.senderId || null,
+      receiverId: ticket.receiverId || null,
+      giftMessage: ticket.giftMessage || null,
+      giftSentAt: ticket.giftSentAt || null,
+      giftAcceptedAt: ticket.giftAcceptedAt || null,
+      usedAt: ticket.usedAt || null,
+      paymentMethod: ticket.paymentMethod || null,
+      paymentIntentId: ticket.paymentIntentId || null,
+      purchasedAt: ticket.purchasedAt || now,
+      createdAt: now
+    };
+    this.tickets.set(id, newTicket);
+    return newTicket;
+  }
+
+  async getTicket(id: number): Promise<Ticket | undefined> {
+    return this.tickets.get(id);
+  }
+
+  async getTicketByQRCode(qrCode: string): Promise<Ticket | undefined> {
+    return Array.from(this.tickets.values())
+      .find(ticket => ticket.qrCode === qrCode);
+  }
+
+  async getTicketByNumber(ticketNumber: string): Promise<Ticket | undefined> {
+    return Array.from(this.tickets.values())
+      .find(ticket => ticket.ticketNumber === ticketNumber);
+  }
+
+  async getUserTickets(userId: number): Promise<Ticket[]> {
+    return Array.from(this.tickets.values())
+      .filter(ticket => ticket.userId === userId)
+      .sort((a, b) => {
+        const aTime = a.createdAt?.getTime() || 0;
+        const bTime = b.createdAt?.getTime() || 0;
+        return bTime - aTime;
+      });
+  }
+
+  async getEventTickets(eventId: number): Promise<Ticket[]> {
+    return Array.from(this.tickets.values())
+      .filter(ticket => ticket.eventId === eventId)
+      .sort((a, b) => {
+        const aTime = a.createdAt?.getTime() || 0;
+        const bTime = b.createdAt?.getTime() || 0;
+        return bTime - aTime;
+      });
+  }
+
+  async updateTicketStatus(ticketId: number, status: string): Promise<Ticket> {
+    const ticket = await this.getTicket(ticketId);
+    if (!ticket) throw new Error(`Ticket not found: ${ticketId}`);
+
+    const updatedTicket: Ticket = {
+      ...ticket,
+      status: status as any
+    };
+    this.tickets.set(ticketId, updatedTicket);
+    return updatedTicket;
+  }
+
+  async markTicketAsUsed(ticketId: number): Promise<Ticket> {
+    const ticket = await this.getTicket(ticketId);
+    if (!ticket) throw new Error(`Ticket not found: ${ticketId}`);
+
+    const now = new Date();
+    const updatedTicket: Ticket = {
+      ...ticket,
+      status: 'USED',
+      usedAt: now
+    };
+    this.tickets.set(ticketId, updatedTicket);
+    return updatedTicket;
+  }
+
+  async giftTicket(ticketId: number, senderId: number, receiverId: number, message?: string): Promise<Ticket> {
+    const ticket = await this.getTicket(ticketId);
+    if (!ticket) throw new Error(`Ticket not found: ${ticketId}`);
+
+    const now = new Date();
+    const updatedTicket: Ticket = {
+      ...ticket,
+      status: 'GIFTED',
+      isGift: true,
+      senderId,
+      receiverId,
+      giftMessage: message || null,
+      giftSentAt: now,
+      userId: receiverId
+    };
+    this.tickets.set(ticketId, updatedTicket);
+    return updatedTicket;
   }
 
   // Review methods
@@ -4000,6 +4188,95 @@ export class DatabaseStorage implements IStorage {
 
   async deleteEvent(id: number): Promise<void> {
     await db.delete(events).where(eq(events.id, id));
+  }
+
+  // Event Ticket Type methods
+  async getEventTicketTypes(eventId: number): Promise<EventTicketType[]> {
+    return await db.select().from(eventTicketTypes).where(eq(eventTicketTypes.eventId, eventId));
+  }
+
+  async getEventTicketType(id: number): Promise<EventTicketType | undefined> {
+    const [ticketType] = await db.select().from(eventTicketTypes).where(eq(eventTicketTypes.id, id));
+    return ticketType || undefined;
+  }
+
+  async createEventTicketType(ticketType: InsertEventTicketType): Promise<EventTicketType> {
+    const [newTicketType] = await db.insert(eventTicketTypes).values({
+      ...ticketType,
+      soldCount: 0,
+      createdAt: new Date()
+    }).returning();
+    return newTicketType;
+  }
+
+  async updateEventTicketType(id: number, data: Partial<InsertEventTicketType>): Promise<EventTicketType> {
+    const [ticketType] = await db.update(eventTicketTypes).set(data).where(eq(eventTicketTypes.id, id)).returning();
+    return ticketType;
+  }
+
+  async incrementTicketSoldCount(ticketTypeId: number, count: number): Promise<void> {
+    await db.update(eventTicketTypes)
+      .set({ soldCount: sql`${eventTicketTypes.soldCount} + ${count}` })
+      .where(eq(eventTicketTypes.id, ticketTypeId));
+  }
+
+  // Ticket purchase and management methods
+  async createTicket(ticket: InsertTicket): Promise<Ticket> {
+    const [newTicket] = await db.insert(tickets).values({
+      ...ticket,
+      purchasedAt: ticket.purchasedAt || new Date(),
+      createdAt: new Date()
+    }).returning();
+    return newTicket;
+  }
+
+  async getTicket(id: number): Promise<Ticket | undefined> {
+    const [ticket] = await db.select().from(tickets).where(eq(tickets.id, id));
+    return ticket || undefined;
+  }
+
+  async getTicketByQRCode(qrCode: string): Promise<Ticket | undefined> {
+    const [ticket] = await db.select().from(tickets).where(eq(tickets.qrCode, qrCode));
+    return ticket || undefined;
+  }
+
+  async getTicketByNumber(ticketNumber: string): Promise<Ticket | undefined> {
+    const [ticket] = await db.select().from(tickets).where(eq(tickets.ticketNumber, ticketNumber));
+    return ticket || undefined;
+  }
+
+  async getUserTickets(userId: number): Promise<Ticket[]> {
+    return await db.select().from(tickets).where(eq(tickets.userId, userId)).orderBy(desc(tickets.createdAt));
+  }
+
+  async getEventTickets(eventId: number): Promise<Ticket[]> {
+    return await db.select().from(tickets).where(eq(tickets.eventId, eventId)).orderBy(desc(tickets.createdAt));
+  }
+
+  async updateTicketStatus(ticketId: number, status: string): Promise<Ticket> {
+    const [ticket] = await db.update(tickets).set({ status: status as any }).where(eq(tickets.id, ticketId)).returning();
+    return ticket;
+  }
+
+  async markTicketAsUsed(ticketId: number): Promise<Ticket> {
+    const [ticket] = await db.update(tickets).set({ 
+      status: 'USED',
+      usedAt: new Date()
+    }).where(eq(tickets.id, ticketId)).returning();
+    return ticket;
+  }
+
+  async giftTicket(ticketId: number, senderId: number, receiverId: number, message?: string): Promise<Ticket> {
+    const [ticket] = await db.update(tickets).set({
+      status: 'GIFTED',
+      isGift: true,
+      senderId,
+      receiverId,
+      giftMessage: message || null,
+      giftSentAt: new Date(),
+      userId: receiverId
+    }).where(eq(tickets.id, ticketId)).returning();
+    return ticket;
   }
 
   // Review methods
