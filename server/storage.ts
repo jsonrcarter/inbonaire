@@ -319,6 +319,7 @@ export interface IStorage {
   updateMenuItemAvailability(id: number, isAvailable: boolean): Promise<MenuItem>;
   updateMenuItemOrder(itemIds: number[], categoryId: number): Promise<void>;
   deleteMenuItem(id: number): Promise<void>;
+  getBusinessPriceRange(businessId: number): Promise<{ min: number, max: number } | null>;
 
   // Product methods (for retail businesses)
   getProduct(businessId: number, productId: number): Promise<Product | undefined>;
@@ -2763,6 +2764,23 @@ export class MemStorage implements IStorage {
       .forEach(tag => this.menuItemDietaryTags.delete(tag.id));
 
     this.menuItems.delete(id);
+  }
+
+  async getBusinessPriceRange(businessId: number): Promise<{ min: number, max: number } | null> {
+    const menuItems = await this.getMenuItemsByBusiness(businessId);
+    
+    if (menuItems.length === 0) {
+      return null;
+    }
+
+    const prices = menuItems.map(item => parseFloat(item.price.toString()));
+    const minPrice = Math.min(...prices);
+    const maxPrice = Math.max(...prices);
+
+    return {
+      min: Math.round(minPrice),
+      max: Math.round(maxPrice)
+    };
   }
 
   // Product methods (for retail businesses)
