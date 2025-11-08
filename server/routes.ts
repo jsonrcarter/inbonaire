@@ -2053,17 +2053,22 @@ app.post("/api/business/setup", async (req, res) => {
         logger.info(`New business user created: ${user.id} (${user.email})`);
       }
 
-      // Log the user in
-      req.session.userId = user.id;
-
-      res.json({ 
-        user: {
-          id: user.id,
-          email: user.email,
-          fullName: user.fullName,
-          username: user.username,
-          role: user.role
+      // Log the user in using Passport to properly create the session
+      req.login(user, (err) => {
+        if (err) {
+          logger.error("Session creation error:", err);
+          return res.status(500).json({ message: "Failed to create session" });
         }
+
+        res.json({ 
+          user: {
+            id: user.id,
+            email: user.email,
+            fullName: user.fullName,
+            username: user.username,
+            role: user.role
+          }
+        });
       });
     } catch (error) {
       logger.error("Business authentication error:", error);
