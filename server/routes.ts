@@ -1312,6 +1312,11 @@ app.post("/api/business/setup", async (req, res) => {
           // Get premium status from ad campaign service
           const premiumStatus = getPremiumStatus(business.id);
 
+          // Get price range for restaurants
+          const priceRange = business.businessType === 'RESTAURANT' 
+            ? await storage.getBusinessPriceRange(business.id)
+            : null;
+
           return {
             ...business,
             categories: categories.map(c => c.category),
@@ -1319,7 +1324,9 @@ app.post("/api/business/setup", async (req, res) => {
             reviewCount,
             isFavorite,
             isPremium: premiumStatus.isPremium,
-            premiumStatus: premiumStatus.status
+            premiumStatus: premiumStatus.status,
+            priceRangeMin: priceRange?.min || null,
+            priceRangeMax: priceRange?.max || null
           };
         }));
 
