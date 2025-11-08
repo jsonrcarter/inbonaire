@@ -229,7 +229,7 @@ export default function ServicesPage() {
   // Handle main tab change
   const handleTabChange = (value: string) => {
     setActiveTab(value);
-    
+
     // Set default sub-tab for each main tab
     if (value === 'WELLNESS') {
       setActiveSubTab('BEAUTY');
@@ -240,7 +240,7 @@ export default function ServicesPage() {
     } else if (value === 'SPECIALISTS') {
       setActiveSubTab('EDUCATION');
     }
-    
+
     setSelectedCategory("");
   };
 
@@ -264,7 +264,7 @@ export default function ServicesPage() {
   const filteredRentals = useMemo(() => {
     return rentals.filter((rental: any) => {
       let categoryMatch = true;
-      
+
       // Use selectedCategory if a specific category is selected, otherwise filter by sub-tab
       if (selectedCategory) {
         categoryMatch = rental.category === selectedCategory;
@@ -309,7 +309,7 @@ export default function ServicesPage() {
       navigate("/auth");
       return;
     }
-    
+
     if (!hasBusinessAccount) {
       toast({
         title: "Business Account Required",
@@ -319,7 +319,7 @@ export default function ServicesPage() {
       navigate("/business-setup");
       return;
     }
-    
+
     navigate("/business-dashboard");
   };
 
@@ -350,20 +350,20 @@ export default function ServicesPage() {
 
           {/* Main Category Tabs */}
           <Tabs defaultValue="WELLNESS" value={activeTab} onValueChange={handleTabChange} className="w-full mb-4">
-            <TabsList className="grid grid-cols-4 mb-4" style={{ backgroundColor: 'rgba(255, 166, 0, 0.8)' }}>
-              <TabsTrigger value="WELLNESS" className="flex items-center gap-1 data-[state=active]:bg-white data-[state=active]:text-foreground" data-testid="tab-wellness">
+            <TabsList className="grid grid-cols-4 mb-4" style={{ backgroundColor: 'rgba(255, 166, 0, 1)' }}>
+              <TabsTrigger value="WELLNESS" className="flex items-center gap-1 data-[state=active]:text-black" style={{ backgroundColor: activeTab === 'WELLNESS' ? '#FFE9D4' : 'transparent' }} data-testid="tab-wellness">
                 <Heart className="h-4 w-4" />
                 Wellness
               </TabsTrigger>
-              <TabsTrigger value="RENTAL" className="flex items-center gap-1 data-[state=active]:bg-white data-[state=active]:text-foreground" data-testid="tab-rentals">
+              <TabsTrigger value="RENTAL" className="flex items-center gap-1 data-[state=active]:text-black" style={{ backgroundColor: activeTab === 'RENTAL' ? '#FFE9D4' : 'transparent' }} data-testid="tab-rentals">
                 <Car className="h-4 w-4" />
                 Rentals
               </TabsTrigger>
-              <TabsTrigger value="TECHNICIANS" className="flex items-center gap-1 data-[state=active]:bg-white data-[state=active]:text-foreground" data-testid="tab-technicians">
+              <TabsTrigger value="TECHNICIANS" className="flex items-center gap-1 data-[state=active]:text-black" style={{ backgroundColor: activeTab === 'TECHNICIANS' ? '#FFE9D4' : 'transparent' }} data-testid="tab-technicians">
                 <Wrench className="h-4 w-4" />
                 Technicians
               </TabsTrigger>
-              <TabsTrigger value="SPECIALISTS" className="flex items-center gap-1 data-[state=active]:bg-white data-[state=active]:text-foreground" data-testid="tab-specialists">
+              <TabsTrigger value="SPECIALISTS" className="flex items-center gap-1 data-[state=active]:text-black" style={{ backgroundColor: activeTab === 'SPECIALISTS' ? '#FFE9D4' : 'transparent' }} data-testid="tab-specialists">
                 <GraduationCap className="h-4 w-4" />
                 Specialists
               </TabsTrigger>
@@ -620,7 +620,7 @@ export default function ServicesPage() {
                           <p className="text-muted-foreground mb-4 max-w-md mx-auto">
                             Be the first to list your vehicles, homes, or equipment for rent in our new rental marketplace.
                           </p>
-                          
+
                           <div className="grid grid-cols-2 md:grid-cols-4 gap-3 max-w-2xl mx-auto mb-6">
                             <div className="flex flex-col items-center p-3 border rounded-lg bg-background">
                               <Calendar className="h-5 w-5 text-primary mb-1" />
@@ -639,14 +639,14 @@ export default function ServicesPage() {
                               <span className="text-xs text-center">Rental Agreements</span>
                             </div>
                           </div>
-                          
+
                           <Button onClick={handleSubmitRental} data-testid="button-create-rental">
                             <Plus className="mr-1 h-4 w-4" /> Create Rental Listing
                           </Button>
                         </div>
                       </CardContent>
                     </Card>
-                    
+
                     <Card>
                       <CardContent className="p-3">
                         <div className="font-medium mb-2 text-sm">Sample Rental Listing Design</div>
