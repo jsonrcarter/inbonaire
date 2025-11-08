@@ -77,8 +77,11 @@ export default function ShoppingPage() {
               <DropdownMenuTrigger asChild>
                 <Button 
                   variant="outline" 
-                  className="w-full h-10 justify-between"
-                  style={{ backgroundColor: 'rgba(255, 166, 0, 1)', borderColor: 'rgba(255, 166, 0, 1)' }}
+                  className="w-full h-10 justify-between text-foreground hover:text-foreground"
+                  style={{ 
+                    backgroundColor: 'rgba(255, 166, 0, 1)', 
+                    borderColor: 'rgba(255, 166, 0, 1)' 
+                  }}
                 >
                   <span className="flex items-center gap-2">
                     <ShoppingBag className="h-4 w-4" />
@@ -87,12 +90,20 @@ export default function ShoppingPage() {
                   <ChevronDown className="h-4 w-4" />
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent className="w-full" align="start">
+              <DropdownMenuContent 
+                className="w-full" 
+                align="start"
+                style={{ backgroundColor: 'rgba(255, 166, 0, 1)' }}
+              >
                 {SHOP_CATEGORIES.map((category) => (
                   <DropdownMenuItem
                     key={category.id}
                     onClick={() => setSelectedShopCategory(category.id)}
-                    className={selectedShopCategory === category.id ? 'bg-accent' : ''}
+                    className="cursor-pointer"
+                    style={{
+                      backgroundColor: selectedShopCategory === category.id ? '#FFE9D4' : 'transparent',
+                      color: selectedShopCategory === category.id ? '#000' : 'inherit'
+                    }}
                   >
                     {category.label}
                   </DropdownMenuItem>
