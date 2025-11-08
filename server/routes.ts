@@ -15,6 +15,7 @@ import * as inventoryController from './controllers/inventory-controller';
 import * as productController from './controllers/product-controller';
 import { initializeAdCampaigns, getBusinessesWithPremiumStatus, activateAdCampaign, deactivateAdCampaign, getPremiumStatus } from "./ad-campaign-service";
 import { syncManager } from './sync-manager';
+import { randomUUID, createHash } from 'crypto';
 
 
 // Initialize Stripe with the secret key
@@ -1443,6 +1444,279 @@ app.post("/api/business/setup", async (req, res) => {
     } catch (error) {
       console.error("Error fetching events:", error);
       res.status(500).json({ message: "Failed to fetch events" });
+    }
+  });
+
+  // Event Ticket routes
+
+  // Helper function to generate unique QR code
+  function generateQRCode(): string {
+    const uuid = randomUUID();
+    const hash = createHash('sha256').update(uuid + Date.now().toString()).digest('hex');
+    return hash;
+  }
+
+  // Helper function to generate unique ticket number
+  function generateTicketNumber(): string {
+    const prefix = 'TKT';
+    const timestamp = Date.now().toString(36).toUpperCase();
+    const random = Math.random().toString(36).substring(2, 8).toUpperCase();
+    return `${prefix}-${timestamp}-${random}`;
+  }
+
+  // Get ticket types for an event
+  app.get("/api/events/:eventId/ticket-types", async (req, res) => {
+    try {
+      const eventId = parseInt(req.params.eventId);
+      const ticketTypes = await storage.getEventTicketTypes(eventId);
+
+      // Calculate available tickets for each type
+      const ticketTypesWithAvailability = ticketTypes.map(ticketType => {
+        const sold = ticketType.soldCount || 0;
+        const available = ticketType.totalAvailable - sold;
+        const isSoldOut = available <= 0;
+
+        return {
+          ...ticketType,
+          availableTickets: available,
+          isSoldOut
+        };
+      });
+
+      res.json(ticketTypesWithAvailability);
+    } catch (error) {
+      console.error("Error fetching ticket types:", error);
+      res.status(500).json({ message: "Failed to fetch ticket types" });
+    }
+  });
+
+  // Purchase tickets
+  app.post("/api/tickets/purchase", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "You must be logged in to purchase tickets" });
+    }
+
+    try {
+      const { eventId, ticketTypeId, quantity, paymentMethod, paymentIntentId } = req.body;
+
+      // Validate input
+      if (!eventId || !ticketTypeId || !quantity || !paymentMethod) {
+        return res.status(400).json({ message: "Missing required fields" });
+      }
+
+      // Get ticket type details
+      const ticketType = await storage.getEventTicketType(ticketTypeId);
+      if (!ticketType) {
+        return res.status(404).json({ message: "Ticket type not found" });
+      }
+
+      // Check availability
+      const sold = ticketType.soldCount || 0;
+      const available = ticketType.totalAvailable - sold;
+      if (available < quantity) {
+        return res.status(400).json({ message: "Not enough tickets available" });
+      }
+
+      // Check max per user
+      const userTickets = await storage.getUserTickets(req.user.id);
+      const userTicketsForThisType = userTickets.filter(t => t.ticketTypeId === ticketTypeId && t.eventId === eventId);
+      if (userTicketsForThisType.length + quantity > ticketType.maxPerUser) {
+        return res.status(400).json({ message: `Maximum ${ticketType.maxPerUser} tickets per user` });
+      }
+
+      // Create tickets
+      const createdTickets = [];
+      for (let i = 0; i < quantity; i++) {
+        const ticket = await storage.createTicket({
+          eventId,
+          userId: req.user.id,
+          ticketTypeId,
+          ticketType: ticketType.ticketType,
+          price: ticketType.price,
+          status: 'ACTIVE',
+          qrCode: generateQRCode(),
+          ticketNumber: generateTicketNumber(),
+          paymentMethod,
+          paymentIntentId,
+          isGift: false
+        });
+        createdTickets.push(ticket);
+      }
+
+      // Increment sold count
+      await storage.incrementTicketSoldCount(ticketTypeId, quantity);
+
+      res.status(201).json({ tickets: createdTickets });
+    } catch (error) {
+      console.error("Error purchasing tickets:", error);
+      res.status(500).json({ message: "Failed to purchase tickets" });
+    }
+  });
+
+  // Get current user's tickets
+  app.get("/api/tickets/my", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "You must be logged in to view tickets" });
+    }
+
+    try {
+      const tickets = await storage.getUserTickets(req.user.id);
+
+      // Enhance tickets with event information
+      const enhancedTickets = await Promise.all(tickets.map(async (ticket) => {
+        const event = await storage.getEvent(ticket.eventId);
+        return {
+          ...ticket,
+          event: event || null
+        };
+      }));
+
+      res.json(enhancedTickets);
+    } catch (error) {
+      console.error("Error fetching user tickets:", error);
+      res.status(500).json({ message: "Failed to fetch tickets" });
+    }
+  });
+
+  // Get ticket details
+  app.get("/api/tickets/:id", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "You must be logged in to view ticket details" });
+    }
+
+    try {
+      const ticketId = parseInt(req.params.id);
+      const ticket = await storage.getTicket(ticketId);
+
+      if (!ticket) {
+        return res.status(404).json({ message: "Ticket not found" });
+      }
+
+      // Verify ownership or admin access
+      if (ticket.userId !== req.user.id && req.user.role !== 'ADMIN' && req.user.role !== 'SUPERADMIN') {
+        return res.status(403).json({ message: "Access denied" });
+      }
+
+      // Enhance with event information
+      const event = await storage.getEvent(ticket.eventId);
+
+      res.json({
+        ...ticket,
+        event: event || null
+      });
+    } catch (error) {
+      console.error("Error fetching ticket:", error);
+      res.status(500).json({ message: "Failed to fetch ticket" });
+    }
+  });
+
+  // Gift a ticket
+  app.post("/api/tickets/:id/gift", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "You must be logged in to gift tickets" });
+    }
+
+    try {
+      const ticketId = parseInt(req.params.id);
+      const { receiverId, message } = req.body;
+
+      if (!receiverId) {
+        return res.status(400).json({ message: "Receiver ID is required" });
+      }
+
+      // Get ticket
+      const ticket = await storage.getTicket(ticketId);
+      if (!ticket) {
+        return res.status(404).json({ message: "Ticket not found" });
+      }
+
+      // Verify ownership
+      if (ticket.userId !== req.user.id) {
+        return res.status(403).json({ message: "You can only gift your own tickets" });
+      }
+
+      // Check if ticket is already used or gifted
+      if (ticket.status === 'USED') {
+        return res.status(400).json({ message: "Cannot gift a used ticket" });
+      }
+      if (ticket.status === 'GIFTED') {
+        return res.status(400).json({ message: "Ticket has already been gifted" });
+      }
+
+      // Gift the ticket
+      const giftedTicket = await storage.giftTicket(ticketId, req.user.id, receiverId, message);
+
+      res.json(giftedTicket);
+    } catch (error) {
+      console.error("Error gifting ticket:", error);
+      res.status(500).json({ message: "Failed to gift ticket" });
+    }
+  });
+
+  // Validate ticket by QR code
+  app.post("/api/tickets/validate-qr", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "You must be logged in to validate tickets" });
+    }
+
+    try {
+      const { qrCode } = req.body;
+
+      if (!qrCode) {
+        return res.status(400).json({ message: "QR code is required" });
+      }
+
+      const ticket = await storage.getTicketByQRCode(qrCode);
+
+      if (!ticket) {
+        return res.status(404).json({ message: "Invalid QR code" });
+      }
+
+      // Get event information
+      const event = await storage.getEvent(ticket.eventId);
+
+      res.json({
+        valid: true,
+        ticket: {
+          ...ticket,
+          event: event || null
+        }
+      });
+    } catch (error) {
+      console.error("Error validating QR code:", error);
+      res.status(500).json({ message: "Failed to validate QR code" });
+    }
+  });
+
+  // Mark ticket as used (for event organizers/admins)
+  app.post("/api/tickets/:id/use", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "You must be logged in" });
+    }
+
+    // Only admins can mark tickets as used
+    if (req.user.role !== 'ADMIN' && req.user.role !== 'SUPERADMIN' && req.user.role !== 'MANAGER') {
+      return res.status(403).json({ message: "Access denied" });
+    }
+
+    try {
+      const ticketId = parseInt(req.params.id);
+      const ticket = await storage.getTicket(ticketId);
+
+      if (!ticket) {
+        return res.status(404).json({ message: "Ticket not found" });
+      }
+
+      if (ticket.status === 'USED') {
+        return res.status(400).json({ message: "Ticket has already been used" });
+      }
+
+      const usedTicket = await storage.markTicketAsUsed(ticketId);
+
+      res.json(usedTicket);
+    } catch (error) {
+      console.error("Error marking ticket as used:", error);
+      res.status(500).json({ message: "Failed to mark ticket as used" });
     }
   });
 
