@@ -350,7 +350,7 @@ export default function ServicesPage() {
 
           {/* Main Category Tabs */}
           <Tabs defaultValue="WELLNESS" value={activeTab} onValueChange={handleTabChange} className="w-full mb-4">
-            <TabsList className="grid grid-cols-4 mb-4 bg-primary/20">
+            <TabsList className="grid grid-cols-4 mb-4" style={{ backgroundColor: 'rgba(255, 166, 0, 0.2)' }}>
               <TabsTrigger value="WELLNESS" className="flex items-center gap-1 data-[state=active]:bg-white data-[state=active]:text-foreground" data-testid="tab-wellness">
                 <Heart className="h-4 w-4" />
                 Wellness
