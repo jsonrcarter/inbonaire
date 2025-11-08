@@ -350,20 +350,20 @@ export default function ServicesPage() {
 
           {/* Main Category Tabs */}
           <Tabs defaultValue="WELLNESS" value={activeTab} onValueChange={handleTabChange} className="w-full mb-4">
-            <TabsList className="grid grid-cols-4 mb-4">
-              <TabsTrigger value="WELLNESS" className="flex items-center gap-1" data-testid="tab-wellness">
+            <TabsList className="grid grid-cols-4 mb-4 bg-orange-50">
+              <TabsTrigger value="WELLNESS" className="flex items-center gap-1 data-[state=active]:bg-white data-[state=active]:text-foreground" data-testid="tab-wellness">
                 <Heart className="h-4 w-4" />
                 Wellness
               </TabsTrigger>
-              <TabsTrigger value="RENTAL" className="flex items-center gap-1" data-testid="tab-rentals">
+              <TabsTrigger value="RENTAL" className="flex items-center gap-1 data-[state=active]:bg-white data-[state=active]:text-foreground" data-testid="tab-rentals">
                 <Car className="h-4 w-4" />
                 Rentals
               </TabsTrigger>
-              <TabsTrigger value="TECHNICIANS" className="flex items-center gap-1" data-testid="tab-technicians">
+              <TabsTrigger value="TECHNICIANS" className="flex items-center gap-1 data-[state=active]:bg-white data-[state=active]:text-foreground" data-testid="tab-technicians">
                 <Wrench className="h-4 w-4" />
                 Technicians
               </TabsTrigger>
-              <TabsTrigger value="SPECIALISTS" className="flex items-center gap-1" data-testid="tab-specialists">
+              <TabsTrigger value="SPECIALISTS" className="flex items-center gap-1 data-[state=active]:bg-white data-[state=active]:text-foreground" data-testid="tab-specialists">
                 <GraduationCap className="h-4 w-4" />
                 Specialists
               </TabsTrigger>
