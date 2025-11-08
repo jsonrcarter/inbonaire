@@ -118,7 +118,7 @@ export function AppHeader({
             <Button 
               variant="ghost" 
               size="sm"
-              onClick={() => navigate('/messages')}
+              onClick={() => navigate('/dashboard?tab=messages')}
               className={cn(
                 "text-foreground hover:bg-accent h-8 w-8 p-0 relative",
                 isVibrating && "animate-shake"
@@ -205,7 +205,7 @@ export function AppHeader({
               variant="ghost"
               size="sm"
               className="p-0 h-8 w-8 rounded-full"
-              onClick={() => navigate(`/profile/${user.id}`)}
+              onClick={() => navigate('/dashboard')}
               data-testid="button-profile-avatar"
             >
               <Avatar className="h-8 w-8">

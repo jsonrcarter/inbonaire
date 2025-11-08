@@ -38,7 +38,11 @@ import { format } from "date-fns";
 export default function DashboardPage() {
   const { user, isLoading, logoutMutation } = useAuth();
   const [, navigate] = useLocation();
-  const [activeTab, setActiveTab] = useState("profile");
+  
+  // Check URL parameters for initial tab
+  const urlParams = new URLSearchParams(window.location.search);
+  const initialTab = urlParams.get('tab') || 'dashboard';
+  const [activeTab, setActiveTab] = useState(initialTab);
 
   // Redirect to auth page if not logged in
   useEffect(() => {
@@ -125,14 +129,14 @@ export default function DashboardPage() {
         </div>
 
         <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-          <TabsList className="grid w-full grid-cols-4">
-            <TabsTrigger value="profile" data-testid="tab-public-profile">
-              <User className="h-4 w-4 mr-2" />
-              <span className="hidden sm:inline">Profile</span>
-            </TabsTrigger>
+          <TabsList className="grid w-full grid-cols-5">
             <TabsTrigger value="dashboard" data-testid="tab-dashboard">
               <Heart className="h-4 w-4 mr-2" />
               <span className="hidden sm:inline">Dashboard</span>
+            </TabsTrigger>
+            <TabsTrigger value="profile" data-testid="tab-public-profile">
+              <User className="h-4 w-4 mr-2" />
+              <span className="hidden sm:inline">Profile</span>
             </TabsTrigger>
             <TabsTrigger value="personalize" data-testid="tab-personalize">
               <Settings className="h-4 w-4 mr-2" />
@@ -141,6 +145,10 @@ export default function DashboardPage() {
             <TabsTrigger value="settings" data-testid="tab-account-settings">
               <Settings className="h-4 w-4 mr-2" />
               <span className="hidden sm:inline">Settings</span>
+            </TabsTrigger>
+            <TabsTrigger value="messages" data-testid="tab-messages">
+              <MessageSquare className="h-4 w-4 mr-2" />
+              <span className="hidden sm:inline">Messages</span>
             </TabsTrigger>
           </TabsList>
 
@@ -664,7 +672,36 @@ export default function DashboardPage() {
             </Card>
           </TabsContent>
 
-          {/* Tab 4: Account Settings */}
+          {/* Tab 4: Messages */}
+          <TabsContent value="messages" className="space-y-6">
+            <Card>
+              <CardHeader>
+                <CardTitle>Messages</CardTitle>
+                <CardDescription>
+                  Your conversations and chat history
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="text-center py-8 text-muted-foreground">
+                  <MessageSquare className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
+                  <p className="font-medium mb-2">Messages Coming Soon</p>
+                  <p className="text-sm">
+                    Chat functionality will be available here to connect with businesses and friends.
+                  </p>
+                  <Button 
+                    variant="outline" 
+                    className="mt-4"
+                    onClick={() => navigate('/chat')}
+                    data-testid="button-open-chat"
+                  >
+                    Go to Chat Page
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          {/* Tab 5: Account Settings */}
           <TabsContent value="settings" className="space-y-6">
             <Card>
               <CardHeader>
