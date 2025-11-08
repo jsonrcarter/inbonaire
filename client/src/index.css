@@ -153,6 +153,11 @@
     color: hsl(var(--card-foreground)) !important;
   }
 
+  /* Custom card border color */
+  .card {
+    border-color: rgba(227, 227, 227, 0.7) !important;
+  }
+
   /* Light mode overrides */
   .light .bottom-navigation {
     @apply bg-background border-border text-foreground;
