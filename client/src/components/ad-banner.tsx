@@ -195,19 +195,19 @@ export function AdBanner() {
       <Button 
         size="icon" 
         variant="ghost" 
-        className="absolute left-2 top-1/2 -translate-y-1/2 bg-black/30 hover:bg-black/50 text-white h-8 w-8 p-1.5"
+        className="absolute left-2 top-1/2 -translate-y-1/2 bg-black/50 hover:bg-black/70 text-white h-10 w-10 p-2 rounded-full z-10"
         onClick={scrollPrev}
       >
-        <ArrowLeft />
+        <ArrowLeft className="h-6 w-6" />
       </Button>
 
       <Button 
         size="icon" 
         variant="ghost" 
-        className="absolute right-2 top-1/2 -translate-y-1/2 bg-black/30 hover:bg-black/50 text-white h-8 w-8 p-1.5"
+        className="absolute right-2 top-1/2 -translate-y-1/2 bg-black/50 hover:bg-black/70 text-white h-10 w-10 p-2 rounded-full z-10"
         onClick={scrollNext}
       >
-        <ArrowRight />
+        <ArrowRight className="h-6 w-6" />
       </Button>
     </div>
   );
