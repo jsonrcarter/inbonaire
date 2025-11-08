@@ -62,7 +62,8 @@ export const FITNESS_CATEGORIES = [
   { id: "GYM", label: "Gym" },
   { id: "PHYSIOTHERAPIST", label: "Physiotherapist" },
   { id: "PRIVATE_TRAINER", label: "Private Trainer" },
-  { id: "SELF_DEFENCE", label: "Self Defence Classes" }
+  { id: "SELF_DEFENCE", label: "Self Defence" },
+  { id: "GROUP_CLASSES", label: "Group Classes" }
 ];
 
 // Wellness - Care Categories

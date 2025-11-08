@@ -174,6 +174,7 @@ export default function ServicesPage() {
       'PHYSIOTHERAPIST': Activity,
       'PRIVATE_TRAINER': Dumbbell,
       'SELF_DEFENCE': Activity,
+      'GROUP_CLASSES': Activity,
       // Care
       'ELDERLY_CARE': Heart,
       'DENTAL': Stethoscope,
