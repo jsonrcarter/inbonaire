@@ -1,0 +1,98 @@
+I would like for you to rebuild and redesign the UI for the Dashboard Overview tab.  
+Make the new design modern, clean, responsive, and well organized with distinct sections, cards, and clear spacing between elements.
+
+────────────────────────────
+🧭 SECTION 1: QUICK LISTS  
+────────────────────────────
+Layout: 2x2 or 1x4 card grid (depending on screen size).  
+
+1. **Favorites Card**
+   - Icon: Heart (red)
+   - Display: Total count of favorites
+   - Function: When clicked, a drop-down list opens showing all favorite businesses vertically.
+   - Each favorite in the list includes: business thumbnail, name, and quick "View" button.
+
+2. **Friends List Card**
+   - Icon: Person (red)
+   - Display: Total count of friends
+   - Function: When clicked, a drop-down list opens showing all friends vertically.
+   - Each friend in the list includes: profile image, name, and quick "Message" button.
+
+────────────────────────────
+⚡ SECTION 2: QUICK ACTIONS  
+────────────────────────────
+1. **Gift & Invite Requests**
+   - Function: When clicked, open a popup window showing:
+     - Pending gift requests
+     - Event or challenge invites
+     - Sent and received gifts
+   - Each item has options to **Accept**, **Decline**, or **View Details**.
+   - Notifications appear as small red count badges on this card.
+
+2. **Pool Share**
+   - Description: Displays all active payment pools the user is part of.
+   - Function: Clicking a pool opens the Pool Payment Page.
+   - Pool page includes:
+     - Pool name
+     - Total amount
+     - Paid/Remaining balance
+     - Payment status
+     - Option to add contribution or view pool participants.
+
+────────────────────────────
+🏆 SECTION 3: CHALLENGES  
+────────────────────────────
+Layout: 2x2 or 1x4 card grid.
+
+- Display all active community challenges that the user has accepted or is attending.
+- Each card shows:
+  - Challenge image or icon
+  - Challenge title
+  - Completion status bar
+  - Progress percentage (e.g., “75% Complete”)
+- Clicking opens the Challenge Details popup.
+
+────────────────────────────
+🎉 SECTION 4: EVENTS  
+────────────────────────────
+Layout: 2x2 or 1x4 card grid.
+
+- Displays all upcoming events that the user is attending.
+- Each event card includes:
+  - Event image
+  - Event title
+  - Event date
+  - Location
+  - Status badge (UPCOMING / LIVE / COMPLETED)
+- Clicking opens the Event Details popup.
+
+────────────────────────────
+🎟️ SECTION 5: MY TICKETS  
+────────────────────────────
+(Visible only if the user owns tickets.)
+
+Layout: Grid of clickable ticket cards.
+
+Each ticket card displays:
+- Event image (or placeholder with ticket icon)
+- Ticket icon badge (top-right)
+- Event title
+- Event date
+- Ticket status badge (ACTIVE / USED / CANCELLED)
+
+When a ticket is clicked:
+- Open a **TicketDetailsPopup** showing:
+  - Event cover photo
+  - Event details (name, time, location)
+  - Ticket number (large, bold)
+  - Thumbnail with unique QR code for event entry validation
+  - Security note: “Each QR code is unique and non-transferable.”
+
+────────────────────────────
+💡 GENERAL NOTES  
+────────────────────────────
+- Ensure all cards have soft shadows, rounded corners, and clear hover animations.
+- Maintain consistent color theming with the inBonaire style system.
+- Add notification count badges for pending items (e.g., new gifts, new invites).
+- All popup windows should fade-in smoothly and have clear close buttons.
+- Make sure this overview dashboard layout integrates seamlessly with other app components.

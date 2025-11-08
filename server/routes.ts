@@ -2039,18 +2039,21 @@ app.post("/api/business/setup", async (req, res) => {
       let user = await storage.getUserByAuthProviderId(decodedToken.uid);
 
       if (!user) {
+        // Determine auth provider from Firebase sign-in provider
+        const authProvider = decodedToken.firebase?.sign_in_provider === 'google.com' ? 'GOOGLE' : 'LOCAL';
+        
         // Create new user with BUSINESS role
         user = await storage.createUser({
           email: decodedToken.email || `business-${decodedToken.uid}@example.com`,
-          username: decodedToken.name || `business-${decodedToken.uid}`,
+          username: decodedToken.name || decodedToken.email?.split('@')[0] || `business-${decodedToken.uid}`,
           fullName: decodedToken.name || null,
           profilePicture: decodedToken.picture || null,
-          authProvider: "GOOGLE",
+          authProvider: authProvider,
           authProviderId: decodedToken.uid,
           role: "BUSINESS"
         });
 
-        logger.info(`New business user created: ${user.id} (${user.email})`);
+        logger.info(`New business user created: ${user.id} (${user.email}) via ${authProvider}`);
       }
 
       // Log the user in using Passport to properly create the session
