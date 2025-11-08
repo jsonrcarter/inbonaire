@@ -16,7 +16,7 @@ export default function ShoppingPage() {
   const [selectedShopCategory, setSelectedShopCategory] = useState("ALL");
   const [, navigate] = useLocation();
   const [showBackToTop, setShowBackToTop] = useState(false);
-  
+
   // Fetch shops
   const { data: shops = [], isLoading } = useQuery({
     queryKey: ["/api/businesses", { type: "SHOP" }],
@@ -26,23 +26,23 @@ export default function ShoppingPage() {
       return res.json();
     }
   });
-  
+
   // Check scroll position for "Back to Top" button
   useState(() => {
     const handleScroll = () => {
       setShowBackToTop(window.scrollY > 300);
     };
-    
+
     window.addEventListener("scroll", handleScroll);
     return () => window.removeEventListener("scroll", handleScroll);
   });
-  
+
   // Filter shops based on selected category
   const filteredShops = shops.filter((shop: any) => {
     if (selectedShopCategory === "ALL") return true;
     return shop.categories.includes(selectedShopCategory);
   });
-  
+
   // Handle scrolling back to top
   const scrollToTop = () => {
     window.scrollTo({
@@ -50,22 +50,22 @@ export default function ShoppingPage() {
       behavior: "smooth"
     });
   };
-  
+
   return (
     <div className="min-h-screen bg-background text-foreground pb-20">
       <AppHeader />
-      
-      <div className="container mx-auto px-4 pb-20">
+
+      <div className="w-[93%] max-w-full mx-auto px-4 pb-24">
         {/* Advertisement Banner */}
         <section className="mt-4 mb-6">
           <AdBanner />
         </section>
-        
+
         <div className="mt-4">
           <div className="mb-3">
             <h2 className="text-xl font-bold">Shopping</h2>
           </div>
-          
+
           <div className="mb-4">
             <div className="inline-flex h-10 items-center justify-center rounded-md p-1 text-muted-foreground w-full overflow-x-auto" style={{ backgroundColor: 'rgba(255, 166, 0, 1)' }}>
               <button
@@ -88,7 +88,7 @@ export default function ShoppingPage() {
               ))}
             </div>
           </div>
-      
+
           <div className="mb-12">
             {isLoading ? (
               <div className="py-8 text-center text-muted-foreground">
@@ -148,7 +148,7 @@ export default function ShoppingPage() {
           </div>
         </div>
       </div>
-      
+
       {/* Back to Top button */}
       {showBackToTop && (
         <Button

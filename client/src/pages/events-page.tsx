@@ -824,7 +824,7 @@ export default function EventsPage() {
     <div className="min-h-screen bg-background text-foreground">
       <AppHeader />
 
-      <div className="container mx-auto px-4 pb-24">
+      <div className="w-[93%] max-w-full mx-auto px-4 pb-24">
 
         {/* Advertisement Banner */}
         <section className="mt-4">

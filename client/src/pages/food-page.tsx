@@ -252,7 +252,7 @@ export default function FoodPage() {
           </div>
         </section>
 
-        <main className="container mx-auto px-4 pb-24">
+        <main className="w-[93%] max-w-full mx-auto px-4 pb-24">
           {/* Advertisement Banner */}
           <section className="mt-4">
             <AdBanner />
