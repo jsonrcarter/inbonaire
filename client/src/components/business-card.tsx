@@ -26,6 +26,8 @@ interface BusinessCardProps {
     address?: string;
     isPremium?: boolean;
     premiumStatus?: string;
+    priceRangeMin?: number | null;
+    priceRangeMax?: number | null;
   };
   compact?: boolean;
   onViewMenu?: (business: any) => void;
@@ -166,6 +168,30 @@ export function BusinessCard({ business, compact = false, onViewMenu, showOrderB
             >
               {business.isOpen ? "Open" : "Closed"}
             </Badge>
+          </div>
+        )}
+
+        {/* Price Range Badge */}
+        {business.businessType === 'RESTAURANT' && business.priceRangeMin !== null && business.priceRangeMax !== null && (
+          <div 
+            className="absolute bottom-2 right-2 transition-all duration-200 group-hover:brightness-110" 
+            data-testid={`price-range-${business.id}`}
+          >
+            <div
+              className="px-2 py-1 rounded-lg font-semibold text-sm"
+              style={{
+                backgroundColor: '#f4a261',
+                color: '#ffffff',
+                fontWeight: '600',
+                borderRadius: '0.5rem',
+                padding: '4px 8px',
+                fontSize: '0.85rem'
+              }}
+            >
+              {business.priceRangeMin === business.priceRangeMax 
+                ? `$${business.priceRangeMin}` 
+                : `$${business.priceRangeMin} - $${business.priceRangeMax}`}
+            </div>
           </div>
         )}
       </div>
