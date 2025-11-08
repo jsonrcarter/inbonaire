@@ -8,7 +8,7 @@ import {
   Briefcase, Baby, Camera, Plus, Calendar, 
   MessageCircle, BadgeCheck, Key, Package,
   Sparkles, Activity, Stethoscope, Bike, Building2,
-  HardHat, Hammer, GraduationCap, Scale, Tv, Megaphone, Radio
+  HardHat, Hammer, GraduationCap, Scale, Tv, Megaphone, Radio, Shirt
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PremiumBadge } from "@/components/ui/premium-badge";
@@ -167,18 +167,18 @@ export default function ServicesPage() {
       'SPA': Heart,
       'SALON': Scissors,
       'BARBERSHOP': Scissors,
-      'MAKEUP_ARTIST': Sparkles,
+      'MAKEUP': Sparkles,
+      'TAILORS': Shirt,
       // Fitness
       'GYM': Dumbbell,
       'PHYSIOTHERAPIST': Activity,
       'PRIVATE_TRAINER': Dumbbell,
-      'FITNESS_EQUIPMENT': Dumbbell,
+      'SELF_DEFENCE': Activity,
       // Care
       'ELDERLY_CARE': Heart,
       'DENTAL': Stethoscope,
       'PSYCHOLOGIST': Stethoscope,
       'BABYSITTING': Baby,
-      'MASSAGE': Heart,
       // Vehicles
       'CAR_RENTAL': Car,
       'MOTORBIKE_RENTAL': Bike,

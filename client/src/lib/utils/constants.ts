@@ -53,7 +53,8 @@ export const BEAUTY_CATEGORIES = [
   { id: "SPA", label: "Spa" },
   { id: "SALON", label: "Salon" },
   { id: "BARBERSHOP", label: "Barbershop" },
-  { id: "MAKEUP_ARTIST", label: "Makeup Artist" }
+  { id: "MAKEUP", label: "Makeup" },
+  { id: "TAILORS", label: "Tailors" }
 ];
 
 // Wellness - Fitness Categories
@@ -61,7 +62,7 @@ export const FITNESS_CATEGORIES = [
   { id: "GYM", label: "Gym" },
   { id: "PHYSIOTHERAPIST", label: "Physiotherapist" },
   { id: "PRIVATE_TRAINER", label: "Private Trainer" },
-  { id: "FITNESS_EQUIPMENT", label: "Fitness Equipment" }
+  { id: "SELF_DEFENCE", label: "Self Defence Classes" }
 ];
 
 // Wellness - Care Categories
@@ -69,8 +70,7 @@ export const CARE_CATEGORIES = [
   { id: "ELDERLY_CARE", label: "Elderly Care" },
   { id: "DENTAL", label: "Dental Services" },
   { id: "PSYCHOLOGIST", label: "Psychologist" },
-  { id: "BABYSITTING", label: "Babysitting" },
-  { id: "MASSAGE", label: "Massage Therapy" }
+  { id: "BABYSITTING", label: "Babysitting" }
 ];
 
 // Rentals Sub-tabs
