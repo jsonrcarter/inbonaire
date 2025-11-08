@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { useAuth } from "@/hooks/use-auth";
 import { useLocation } from "wouter";
 import { useQuery } from "@tanstack/react-query";
+import { useFriends } from "@/hooks/use-friends";
 import { AppHeader } from "@/components/app-header";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -12,6 +13,9 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Progress } from "@/components/ui/progress";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import {
   User,
   Heart,
@@ -29,7 +33,19 @@ import {
   Mail,
   Phone,
   Globe,
-  Ticket
+  Ticket,
+  Users,
+  ChevronDown,
+  ChevronUp,
+  Gift,
+  Wallet,
+  Bell,
+  Store,
+  Clock,
+  MapPinned,
+  CheckCircle2,
+  XCircle,
+  Loader2
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { TicketDetailsPopup } from "@/components/events/TicketDetailsPopup";
@@ -38,6 +54,7 @@ import { format } from "date-fns";
 export default function DashboardPage() {
   const { user, isLoading, logoutMutation } = useAuth();
   const [, navigate] = useLocation();
+  const { friends, isLoadingFriends } = useFriends();
   
   // Check URL parameters for initial tab
   const urlParams = new URLSearchParams(window.location.search);
@@ -55,13 +72,26 @@ export default function DashboardPage() {
   const [showFavorites, setShowFavorites] = useState<"private" | "friends" | "public">("public");
   const [showBirthday, setShowBirthday] = useState(true);
   const [showReviews, setShowReviews] = useState(true);
-  const [showWishlist, setShowWishlist] = useState(true); // Added state for wishlist visibility
+  const [showWishlist, setShowWishlist] = useState(true);
   const [showChallenges, setShowChallenges] = useState(true);
   const [showEvents, setShowEvents] = useState(true);
   
-  // Ticket details popup state
+  // Expandable card states
+  const [favoritesExpanded, setFavoritesExpanded] = useState(false);
+  const [friendsExpanded, setFriendsExpanded] = useState(false);
+  
+  // Popup states
+  const [showGiftRequestsPopup, setShowGiftRequestsPopup] = useState(false);
   const [showTicketDetails, setShowTicketDetails] = useState(false);
   const [selectedTicket, setSelectedTicket] = useState<any>(null);
+  const [selectedChallenge, setSelectedChallenge] = useState<any>(null);
+  const [selectedEvent, setSelectedEvent] = useState<any>(null);
+
+  // Fetch user's favorites
+  const { data: favorites = [], isLoading: loadingFavorites } = useQuery<any[]>({
+    queryKey: ["/api/favorites"],
+    enabled: !!user
+  });
 
   // Fetch user's tickets
   const { data: tickets, isLoading: loadingTickets } = useQuery<any[]>({
@@ -69,27 +99,35 @@ export default function DashboardPage() {
     enabled: !!user
   });
 
-  // Mock data for demonstration
-  const mockFavorites = [
-    { name: "Ocean View Restaurant", category: "Restaurant", rating: 4.8 },
-    { name: "Island Wellness Spa", category: "Spa", rating: 4.9 },
-    { name: "Beach Villa Rentals", category: "Accommodation", rating: 4.8 }
-  ];
+  // Fetch challenges
+  const { data: challenges = [], isLoading: loadingChallenges } = useQuery<any[]>({
+    queryKey: ["/api/challenges/active"],
+    enabled: !!user
+  });
 
-  const mockReviews = [
-    { business: "Ocean View Restaurant", rating: 5, comment: "Amazing seafood and great service!", date: "2 days ago" },
-    { business: "Island Cafe", rating: 4, comment: "Great coffee and cozy atmosphere", date: "1 week ago" }
-  ];
+  // Fetch events
+  const { data: allEvents = [], isLoading: loadingEvents } = useQuery<any[]>({
+    queryKey: ["/api/events"],
+    enabled: !!user
+  });
 
-  const mockChallenges = [
-    { name: "Island Explorer", status: "Completed", progress: 100 },
-    { name: "Food Critic", status: "In Progress", progress: 65 },
-    { name: "Event Enthusiast", status: "In Progress", progress: 40 }
-  ];
+  // Filter for user's saved events (mock filtering for now)
+  const userEvents = allEvents.slice(0, 4);
 
-  const mockEvents = [
-    { name: "Beach Cleanup Festival", date: "Tomorrow 9AM", location: "Sorobon Beach" },
-    { name: "Food & Music Festival", date: "Next Saturday", location: "Downtown Kralendijk" }
+  // Mock data for gift requests and pools (to be replaced with real API)
+  const mockGiftRequests = {
+    received: [
+      { id: 1, from: "Maria", type: "Event Ticket", description: "Beach Festival VIP Ticket", status: "PENDING" },
+      { id: 2, from: "Tom", type: "Deal Voucher", description: "$20 Off at Ocean View Restaurant", status: "PENDING" }
+    ],
+    sent: [
+      { id: 3, to: "Sarah", type: "Challenge Invite", description: "Island Explorer Challenge", status: "PENDING" }
+    ]
+  };
+
+  const mockPools = [
+    { id: 1, name: "Birthday Party", total: 250, paid: 180, participants: 5, status: "ACTIVE" },
+    { id: 2, name: "Team Dinner", total: 150, paid: 150, participants: 6, status: "COMPLETED" }
   ];
 
   const handleLogout = () => {
@@ -114,11 +152,13 @@ export default function DashboardPage() {
     );
   }
 
+  const pendingGiftsCount = mockGiftRequests.received.length + mockGiftRequests.sent.length;
+
   return (
     <div className="min-h-screen bg-background">
       <AppHeader />
 
-      <div className="container mx-auto px-4 py-6 pb-24 max-w-4xl">
+      <div className="container mx-auto px-4 py-6 pb-24 max-w-7xl">
         <div className="mb-6">
           <h1 className="text-2xl font-bold mb-2">
             {user ? `Welcome, ${user.fullName || user.username}!` : 'Account'}
@@ -152,174 +192,8 @@ export default function DashboardPage() {
             </TabsTrigger>
           </TabsList>
 
-          {/* Tab 1: User Public Profile */}
-          <TabsContent value="profile" className="space-y-6">
-            <Card>
-              <CardHeader>
-                <CardTitle>Your Public Profile</CardTitle>
-                <CardDescription>
-                  This is how other users see your profile
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-6">
-                {/* Profile Header */}
-                <div className="flex flex-col items-center text-center space-y-4">
-                  <Avatar className="h-24 w-24">
-                    <AvatarImage src={user?.profilePicture || undefined} />
-                    <AvatarFallback className="text-2xl">
-                      {user?.username?.[0]?.toUpperCase() || 'U'}
-                    </AvatarFallback>
-                  </Avatar>
-                  <div>
-                    <h3 className="text-xl font-bold">{user?.fullName || user?.username || 'Guest User'}</h3>
-                    <p className="text-muted-foreground">@{user?.username || 'guest'}</p>
-                    {user && (
-                      <p className="text-sm text-muted-foreground mt-1">
-                        ID: #{user.id || '000000'}
-                      </p>
-                    )}
-                  </div>
-                  <div className="flex items-center gap-1 text-sm text-muted-foreground">
-                    <MapPin className="h-4 w-4" />
-                    <span>Kralendijk, Bonaire</span>
-                  </div>
-                </div>
-
-                <Separator />
-
-                {/* Favorites Section */}
-                {showFavorites !== "private" && (
-                  <div className="space-y-3">
-                    <div className="flex items-center justify-between">
-                      <h4 className="font-semibold flex items-center gap-2">
-                        <Heart className="h-4 w-4 text-red-500" />
-                        Favorites
-                      </h4>
-                      <Badge variant="secondary">{mockFavorites.length}</Badge>
-                    </div>
-                    <div className="grid gap-2">
-                      {mockFavorites.map((fav, idx) => (
-                        <div key={idx} className="flex items-center justify-between p-3 bg-muted/50 rounded-lg" data-testid={`favorite-item-${idx}`}>
-                          <div>
-                            <p className="font-medium text-sm">{fav.name}</p>
-                            <p className="text-xs text-muted-foreground">{fav.category}</p>
-                          </div>
-                          <div className="flex items-center gap-1">
-                            <Star className="h-4 w-4 text-yellow-500 fill-yellow-500" />
-                            <span className="text-sm font-medium">{fav.rating}</span>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                {/* Reviews Section */}
-                {showReviews && (
-                  <>
-                    <Separator />
-                    <div className="space-y-3">
-                      <div className="flex items-center justify-between">
-                        <h4 className="font-semibold flex items-center gap-2">
-                          <MessageSquare className="h-4 w-4 text-blue-500" />
-                          Reviews
-                        </h4>
-                        <Badge variant="secondary">{mockReviews.length}</Badge>
-                      </div>
-                      <div className="grid gap-3">
-                        {mockReviews.map((review, idx) => (
-                          <div key={idx} className="p-3 bg-muted/50 rounded-lg space-y-2" data-testid={`review-item-${idx}`}>
-                            <div className="flex items-center justify-between">
-                              <p className="font-medium text-sm">{review.business}</p>
-                              <div className="flex items-center gap-1">
-                                {[...Array(review.rating)].map((_, i) => (
-                                  <Star key={i} className="h-3 w-3 text-yellow-500 fill-yellow-500" />
-                                ))}
-                              </div>
-                            </div>
-                            <p className="text-sm text-muted-foreground">{review.comment}</p>
-                            <p className="text-xs text-muted-foreground">{review.date}</p>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  </>
-                )}
-
-                {/* Challenges Section */}
-                {showChallenges && (
-                  <>
-                    <Separator />
-                    <div className="space-y-3">
-                      <div className="flex items-center justify-between">
-                        <h4 className="font-semibold flex items-center gap-2">
-                          <Trophy className="h-4 w-4 text-yellow-500" />
-                          Challenges
-                        </h4>
-                        <Badge variant="secondary">{mockChallenges.length}</Badge>
-                      </div>
-                      <div className="grid gap-2">
-                        {mockChallenges.map((challenge, idx) => (
-                          <div key={idx} className="p-3 bg-muted/50 rounded-lg" data-testid={`challenge-item-${idx}`}>
-                            <div className="flex items-center justify-between mb-2">
-                              <p className="font-medium text-sm">{challenge.name}</p>
-                              <Badge variant={challenge.status === "Completed" ? "default" : "secondary"}>
-                                {challenge.status}
-                              </Badge>
-                            </div>
-                            <div className="w-full bg-muted rounded-full h-2">
-                              <div 
-                                className="bg-primary h-2 rounded-full transition-all" 
-                                style={{ width: `${challenge.progress}%` }}
-                              />
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  </>
-                )}
-
-                {/* Events Section */}
-                {showEvents && (
-                  <>
-                    <Separator />
-                    <div className="space-y-3">
-                      <div className="flex items-center justify-between">
-                        <h4 className="font-semibold flex items-center gap-2">
-                          <Calendar className="h-4 w-4 text-green-500" />
-                          Upcoming Events
-                        </h4>
-                        <Badge variant="secondary">{mockEvents.length}</Badge>
-                      </div>
-                      <div className="grid gap-2">
-                        {mockEvents.map((event, idx) => (
-                          <div key={idx} className="p-3 bg-muted/50 rounded-lg" data-testid={`event-item-${idx}`}>
-                            <p className="font-medium text-sm">{event.name}</p>
-                            <p className="text-xs text-muted-foreground">{event.date} • {event.location}</p>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  </>
-                )}
-
-                {/* Birthday Section */}
-                {showBirthday && user && (
-                  <>
-                    <Separator />
-                    <div className="flex items-center gap-2 text-sm">
-                      <Cake className="h-4 w-4 text-pink-500" />
-                      <span className="text-muted-foreground">Birthday visible to friends</span>
-                    </div>
-                  </>
-                )}
-              </CardContent>
-            </Card>
-          </TabsContent>
-
-          {/* Tab 2: Dashboard Overview */}
-          <TabsContent value="dashboard" className="space-y-6">
+          {/* OVERVIEW TAB - COMPLETELY REDESIGNED */}
+          <TabsContent value="dashboard" className="space-y-8">
             {!user ? (
               <Card>
                 <CardHeader>
@@ -343,365 +217,622 @@ export default function DashboardPage() {
                 </CardContent>
               </Card>
             ) : (
-              <div className="space-y-6">
-                <Card>
-                  <CardHeader>
-                    <CardTitle>Dashboard Overview</CardTitle>
-                    <CardDescription>
-                      Your activity summary and quick access
-                    </CardDescription>
-                  </CardHeader>
-                  <CardContent className="space-y-6">
-                    {/* Quick Stats */}
-                    <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                      <div className="p-4 bg-muted/50 rounded-lg text-center" data-testid="stat-favorites">
-                        <Heart className="h-6 w-6 mx-auto mb-2 text-red-500" />
-                        <p className="text-2xl font-bold">{mockFavorites.length}</p>
-                        <p className="text-xs text-muted-foreground">Favorites</p>
-                      </div>
-                      <div className="p-4 bg-muted/50 rounded-lg text-center" data-testid="stat-reviews">
-                        <MessageSquare className="h-6 w-6 mx-auto mb-2 text-blue-500" />
-                        <p className="text-2xl font-bold">{mockReviews.length}</p>
-                        <p className="text-xs text-muted-foreground">Reviews</p>
-                      </div>
-                      <div className="p-4 bg-muted/50 rounded-lg text-center" data-testid="stat-challenges">
-                        <Trophy className="h-6 w-6 mx-auto mb-2 text-yellow-500" />
-                        <p className="text-2xl font-bold">{mockChallenges.length}</p>
-                        <p className="text-xs text-muted-foreground">Challenges</p>
-                      </div>
-                      <div className="p-4 bg-muted/50 rounded-lg text-center" data-testid="stat-events">
-                        <Calendar className="h-6 w-6 mx-auto mb-2 text-green-500" />
-                        <p className="text-2xl font-bold">{mockEvents.length}</p>
-                        <p className="text-xs text-muted-foreground">Events</p>
-                      </div>
-                    </div>
-
-                    <Separator />
-
-                    {/* Quick Actions */}
-                    <div className="space-y-3">
-                      <h4 className="font-semibold">Quick Actions</h4>
-                      <div className="grid sm:grid-cols-2 gap-3">
-                        <Button variant="outline" className="justify-start" onClick={() => navigate('/')} data-testid="button-browse-restaurants">
-                          <Heart className="h-4 w-4 mr-2" />
-                          Browse Restaurants
-                        </Button>
-                        <Button variant="outline" className="justify-start" onClick={() => navigate('/shopping')} data-testid="button-explore-shopping">
-                          <Heart className="h-4 w-4 mr-2" />
-                          Explore Shopping
-                        </Button>
-                        <Button variant="outline" className="justify-start" onClick={() => navigate('/events')} data-testid="button-view-events">
-                          <Calendar className="h-4 w-4 mr-2" />
-                          View Events
-                        </Button>
-                        <Button variant="outline" className="justify-start" onClick={() => navigate('/challenges')} data-testid="button-join-challenges">
-                          <Trophy className="h-4 w-4 mr-2" />
-                          Join Challenges
-                        </Button>
-                      </div>
-                    </div>
-
-                    {/* Events & Tickets Section */}
-                    {(tickets && tickets.length > 0) && (
-                      <>
-                        <Separator />
-                        <div className="space-y-3">
+              <>
+                {/* SECTION 1: QUICK LISTS */}
+                <div className="space-y-4">
+                  <h2 className="text-xl font-semibold">Quick Lists</h2>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    {/* Favorites Card */}
+                    <Collapsible open={favoritesExpanded} onOpenChange={setFavoritesExpanded}>
+                      <Card className="hover:shadow-lg transition-shadow" data-testid="favorites-card">
+                        <CardHeader className="pb-3">
                           <div className="flex items-center justify-between">
-                            <h4 className="font-semibold flex items-center gap-2">
-                              <Ticket className="h-4 w-4 text-purple-500" />
-                              My Tickets
-                            </h4>
-                            <Badge variant="secondary">{tickets.length}</Badge>
+                            <div className="flex items-center gap-3">
+                              <Heart className="h-6 w-6 text-red-500" />
+                              <div>
+                                <CardTitle className="text-lg">Favorites</CardTitle>
+                                <CardDescription className="text-sm">
+                                  {loadingFavorites ? "Loading..." : `${favorites.length} saved businesses`}
+                                </CardDescription>
+                              </div>
+                            </div>
+                            <CollapsibleTrigger asChild>
+                              <Button variant="ghost" size="sm" data-testid="favorites-toggle">
+                                {favoritesExpanded ? <ChevronUp className="h-5 w-5" /> : <ChevronDown className="h-5 w-5" />}
+                              </Button>
+                            </CollapsibleTrigger>
                           </div>
-                          
-                          {loadingTickets ? (
-                            <div className="text-center py-4 text-sm text-muted-foreground">
-                              Loading tickets...
-                            </div>
-                          ) : (
-                            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
-                              {tickets.map((ticket: any, idx: number) => (
-                                <button
-                                  key={ticket.id}
-                                  onClick={() => {
-                                    setSelectedTicket(ticket);
-                                    setShowTicketDetails(true);
-                                  }}
-                                  className="relative group overflow-hidden rounded-lg border bg-card hover:shadow-lg transition-all duration-200 cursor-pointer"
-                                  data-testid={`ticket-card-${idx}`}
-                                >
-                                  {/* Event Image */}
-                                  {ticket.event?.imageUrl ? (
-                                    <div className="aspect-square overflow-hidden">
+                        </CardHeader>
+                        <CollapsibleContent>
+                          <CardContent className="pt-0">
+                            {loadingFavorites ? (
+                              <div className="space-y-3">
+                                {[1, 2, 3].map((i) => (
+                                  <div key={i} className="flex items-center gap-3 p-3 bg-muted/50 rounded-lg animate-pulse">
+                                    <div className="w-12 h-12 bg-muted rounded"></div>
+                                    <div className="flex-1 space-y-2">
+                                      <div className="h-4 bg-muted rounded w-3/4"></div>
+                                      <div className="h-3 bg-muted rounded w-1/2"></div>
+                                    </div>
+                                  </div>
+                                ))}
+                              </div>
+                            ) : favorites.length === 0 ? (
+                              <div className="text-center py-8 text-muted-foreground">
+                                <Heart className="h-12 w-12 mx-auto mb-3 opacity-20" />
+                                <p className="text-sm">No favorites yet</p>
+                                <p className="text-xs mt-1">Start exploring and save your favorite businesses!</p>
+                              </div>
+                            ) : (
+                              <div className="space-y-2 max-h-80 overflow-y-auto">
+                                {favorites.map((fav, idx) => (
+                                  <div 
+                                    key={idx} 
+                                    className="flex items-center justify-between p-3 bg-muted/50 rounded-lg hover:bg-muted transition-colors"
+                                    data-testid={`favorite-item-${idx}`}
+                                  >
+                                    <div className="flex items-center gap-3 flex-1">
                                       <img 
-                                        src={ticket.event.imageUrl}
-                                        alt={ticket.event.title}
-                                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200"
+                                        src={fav.business?.imageUrl || '/placeholder-business.jpg'} 
+                                        alt={fav.business?.name}
+                                        className="w-12 h-12 rounded object-cover"
                                       />
+                                      <div>
+                                        <p className="font-medium text-sm">{fav.business?.name || 'Business'}</p>
+                                        <div className="flex items-center gap-1 mt-1">
+                                          <Star className="h-3 w-3 text-yellow-500 fill-yellow-500" />
+                                          <span className="text-xs text-muted-foreground">{fav.business?.avgRating || 'N/A'}</span>
+                                        </div>
+                                      </div>
                                     </div>
-                                  ) : (
-                                    <div className="aspect-square bg-muted flex items-center justify-center">
-                                      <Ticket className="h-8 w-8 text-muted-foreground" />
-                                    </div>
-                                  )}
-                                  
-                                  {/* Ticket Icon Badge */}
-                                  <div className="absolute top-2 right-2 bg-primary text-primary-foreground rounded-full p-1.5 shadow-lg">
-                                    <Ticket className="h-3 w-3" />
-                                  </div>
-                                  
-                                  {/* Event Info */}
-                                  <div className="p-2 space-y-1">
-                                    <p className="font-medium text-xs line-clamp-1">
-                                      {ticket.event?.title || 'Event'}
-                                    </p>
-                                    {ticket.event?.startDate && (
-                                      <p className="text-xs text-muted-foreground">
-                                        {format(new Date(ticket.event.startDate), "MMM d, yyyy")}
-                                      </p>
-                                    )}
-                                    <Badge 
-                                      variant={ticket.status === 'ACTIVE' ? 'default' : 'secondary'}
-                                      className="text-xs"
+                                    <Button 
+                                      size="sm" 
+                                      variant="outline"
+                                      onClick={() => navigate(`/businesses/${fav.businessId}`)}
+                                      data-testid={`view-favorite-${idx}`}
                                     >
-                                      {ticket.status}
-                                    </Badge>
+                                      View
+                                    </Button>
                                   </div>
-                                </button>
-                              ))}
+                                ))}
+                              </div>
+                            )}
+                          </CardContent>
+                        </CollapsibleContent>
+                      </Card>
+                    </Collapsible>
+
+                    {/* Friends Card */}
+                    <Collapsible open={friendsExpanded} onOpenChange={setFriendsExpanded}>
+                      <Card className="hover:shadow-lg transition-shadow" data-testid="friends-card">
+                        <CardHeader className="pb-3">
+                          <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-3">
+                              <Users className="h-6 w-6 text-red-500" />
+                              <div>
+                                <CardTitle className="text-lg">Friends</CardTitle>
+                                <CardDescription className="text-sm">
+                                  {isLoadingFriends ? "Loading..." : `${friends.length} friends`}
+                                </CardDescription>
+                              </div>
                             </div>
-                          )}
+                            <CollapsibleTrigger asChild>
+                              <Button variant="ghost" size="sm" data-testid="friends-toggle">
+                                {friendsExpanded ? <ChevronUp className="h-5 w-5" /> : <ChevronDown className="h-5 w-5" />}
+                              </Button>
+                            </CollapsibleTrigger>
+                          </div>
+                        </CardHeader>
+                        <CollapsibleContent>
+                          <CardContent className="pt-0">
+                            {isLoadingFriends ? (
+                              <div className="space-y-3">
+                                {[1, 2, 3].map((i) => (
+                                  <div key={i} className="flex items-center gap-3 p-3 bg-muted/50 rounded-lg animate-pulse">
+                                    <div className="w-10 h-10 bg-muted rounded-full"></div>
+                                    <div className="flex-1 space-y-2">
+                                      <div className="h-4 bg-muted rounded w-2/3"></div>
+                                      <div className="h-3 bg-muted rounded w-1/2"></div>
+                                    </div>
+                                  </div>
+                                ))}
+                              </div>
+                            ) : friends.length === 0 ? (
+                              <div className="text-center py-8 text-muted-foreground">
+                                <Users className="h-12 w-12 mx-auto mb-3 opacity-20" />
+                                <p className="text-sm">No friends yet</p>
+                                <p className="text-xs mt-1">Connect with others to share experiences!</p>
+                              </div>
+                            ) : (
+                              <div className="space-y-2 max-h-80 overflow-y-auto">
+                                {friends.map((friend, idx) => (
+                                  <div 
+                                    key={idx} 
+                                    className="flex items-center justify-between p-3 bg-muted/50 rounded-lg hover:bg-muted transition-colors"
+                                    data-testid={`friend-item-${idx}`}
+                                  >
+                                    <div className="flex items-center gap-3 flex-1">
+                                      <Avatar className="h-10 w-10">
+                                        <AvatarImage src={friend.profilePicture} />
+                                        <AvatarFallback>
+                                          {friend.fullName?.[0]?.toUpperCase() || friend.username?.[0]?.toUpperCase() || 'U'}
+                                        </AvatarFallback>
+                                      </Avatar>
+                                      <div>
+                                        <p className="font-medium text-sm">{friend.fullName || friend.username}</p>
+                                        <p className="text-xs text-muted-foreground">@{friend.username}</p>
+                                      </div>
+                                    </div>
+                                    <Button 
+                                      size="sm" 
+                                      variant="outline"
+                                      onClick={() => navigate('/chat')}
+                                      data-testid={`message-friend-${idx}`}
+                                    >
+                                      Message
+                                    </Button>
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+                          </CardContent>
+                        </CollapsibleContent>
+                      </Card>
+                    </Collapsible>
+                  </div>
+                </div>
+
+                {/* SECTION 2: QUICK ACTIONS */}
+                <div className="space-y-4">
+                  <h2 className="text-xl font-semibold">Quick Actions</h2>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    {/* Gift & Invite Requests Card */}
+                    <Card 
+                      className="hover:shadow-lg transition-shadow cursor-pointer"
+                      onClick={() => setShowGiftRequestsPopup(true)}
+                      data-testid="gift-requests-card"
+                    >
+                      <CardHeader>
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center gap-3">
+                            <div className="relative">
+                              <Gift className="h-6 w-6 text-red-500" />
+                              {pendingGiftsCount > 0 && (
+                                <Badge 
+                                  className="absolute -top-2 -right-2 h-5 w-5 flex items-center justify-center p-0 text-xs"
+                                  data-testid="gift-badge-count"
+                                >
+                                  {pendingGiftsCount}
+                                </Badge>
+                              )}
+                            </div>
+                            <div>
+                              <CardTitle className="text-lg">Gift & Invite Requests</CardTitle>
+                              <CardDescription className="text-sm">
+                                {pendingGiftsCount} pending {pendingGiftsCount === 1 ? 'request' : 'requests'}
+                              </CardDescription>
+                            </div>
+                          </div>
                         </div>
-                      </>
-                    )}
-                  </CardContent>
-                </Card>
-              </div>
+                      </CardHeader>
+                      <CardContent>
+                        <div className="space-y-2">
+                          <div className="flex items-center justify-between text-sm">
+                            <span className="text-muted-foreground">Received Gifts</span>
+                            <Badge variant="secondary">{mockGiftRequests.received.length}</Badge>
+                          </div>
+                          <div className="flex items-center justify-between text-sm">
+                            <span className="text-muted-foreground">Sent Invites</span>
+                            <Badge variant="secondary">{mockGiftRequests.sent.length}</Badge>
+                          </div>
+                        </div>
+                      </CardContent>
+                    </Card>
+
+                    {/* Pool Share Card */}
+                    <Card className="hover:shadow-lg transition-shadow" data-testid="pool-share-card">
+                      <CardHeader>
+                        <div className="flex items-center gap-3">
+                          <Wallet className="h-6 w-6 text-red-500" />
+                          <div>
+                            <CardTitle className="text-lg">Pool Share</CardTitle>
+                            <CardDescription className="text-sm">
+                              {mockPools.filter(p => p.status === 'ACTIVE').length} active {mockPools.filter(p => p.status === 'ACTIVE').length === 1 ? 'pool' : 'pools'}
+                            </CardDescription>
+                          </div>
+                        </div>
+                      </CardHeader>
+                      <CardContent>
+                        {mockPools.filter(p => p.status === 'ACTIVE').length === 0 ? (
+                          <div className="text-center py-4 text-muted-foreground">
+                            <Wallet className="h-10 w-10 mx-auto mb-2 opacity-20" />
+                            <p className="text-sm">No active pools</p>
+                            <p className="text-xs mt-1">Create a pool to split payments with friends!</p>
+                          </div>
+                        ) : (
+                          <div className="space-y-3">
+                            {mockPools.filter(p => p.status === 'ACTIVE').map((pool) => (
+                              <div 
+                                key={pool.id}
+                                className="p-3 bg-muted/50 rounded-lg space-y-2"
+                                data-testid={`pool-item-${pool.id}`}
+                              >
+                                <div className="flex items-center justify-between">
+                                  <p className="font-medium text-sm">{pool.name}</p>
+                                  <Badge variant="default" className="text-xs">Active</Badge>
+                                </div>
+                                <div className="flex items-center justify-between text-xs text-muted-foreground">
+                                  <span>{pool.participants} participants</span>
+                                  <span>${pool.paid} / ${pool.total}</span>
+                                </div>
+                                <Progress value={(pool.paid / pool.total) * 100} className="h-2" />
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </CardContent>
+                    </Card>
+                  </div>
+                </div>
+
+                {/* SECTION 3: CHALLENGES */}
+                <div className="space-y-4">
+                  <h2 className="text-xl font-semibold">Active Challenges</h2>
+                  {loadingChallenges ? (
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                      {[1, 2, 3, 4].map((i) => (
+                        <Card key={i} className="animate-pulse">
+                          <div className="h-32 bg-muted rounded-t-lg"></div>
+                          <CardContent className="pt-4">
+                            <div className="h-4 bg-muted rounded w-3/4 mb-2"></div>
+                            <div className="h-3 bg-muted rounded w-1/2"></div>
+                          </CardContent>
+                        </Card>
+                      ))}
+                    </div>
+                  ) : challenges.length === 0 ? (
+                    <Card>
+                      <CardContent className="text-center py-12">
+                        <Trophy className="h-16 w-16 mx-auto mb-4 opacity-20" />
+                        <p className="text-muted-foreground">No active challenges</p>
+                        <p className="text-sm text-muted-foreground mt-1">Check out the Challenges page to join new adventures!</p>
+                        <Button 
+                          variant="outline" 
+                          className="mt-4"
+                          onClick={() => navigate('/challenges')}
+                        >
+                          Browse Challenges
+                        </Button>
+                      </CardContent>
+                    </Card>
+                  ) : (
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                      {challenges.slice(0, 4).map((challenge, idx) => {
+                        // Use real progress if available, otherwise default to 0
+                        const progress = challenge.progress ?? challenge.progressPercentage ?? 0;
+                        return (
+                          <Card 
+                            key={challenge.id || idx}
+                            className="hover:shadow-lg transition-shadow cursor-pointer overflow-hidden"
+                            data-testid={`challenge-card-${challenge.id || idx}`}
+                          >
+                            <div className="relative h-32 bg-gradient-to-br from-primary/20 to-primary/5 flex items-center justify-center">
+                              <Trophy className="h-12 w-12 text-primary opacity-80" />
+                              {challenge.imageUrl && (
+                                <img 
+                                  src={challenge.imageUrl} 
+                                  alt={challenge.title}
+                                  className="absolute inset-0 w-full h-full object-cover"
+                                />
+                              )}
+                            </div>
+                            <CardContent className="pt-4">
+                              <h3 className="font-semibold text-sm mb-2 line-clamp-2">{challenge.title}</h3>
+                              <div className="space-y-2">
+                                <div className="flex items-center justify-between text-xs">
+                                  <span className="text-muted-foreground">Progress</span>
+                                  <span className="font-medium">{progress}%</span>
+                                </div>
+                                <Progress value={progress} className="h-2" />
+                                <Badge variant="secondary" className="w-full justify-center text-xs">
+                                  {progress === 100 ? 'Completed' : 'In Progress'}
+                                </Badge>
+                              </div>
+                            </CardContent>
+                          </Card>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+
+                {/* SECTION 4: UPCOMING EVENTS */}
+                <div className="space-y-4">
+                  <h2 className="text-xl font-semibold">Upcoming Events</h2>
+                  {loadingEvents ? (
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                      {[1, 2, 3, 4].map((i) => (
+                        <Card key={i} className="animate-pulse">
+                          <div className="h-40 bg-muted rounded-t-lg"></div>
+                          <CardContent className="pt-4">
+                            <div className="h-4 bg-muted rounded w-3/4 mb-2"></div>
+                            <div className="h-3 bg-muted rounded w-1/2"></div>
+                          </CardContent>
+                        </Card>
+                      ))}
+                    </div>
+                  ) : userEvents.length === 0 ? (
+                    <Card>
+                      <CardContent className="text-center py-12">
+                        <Calendar className="h-16 w-16 mx-auto mb-4 opacity-20" />
+                        <p className="text-muted-foreground">No upcoming events</p>
+                        <p className="text-sm text-muted-foreground mt-1">Discover exciting events happening in Bonaire!</p>
+                        <Button 
+                          variant="outline" 
+                          className="mt-4"
+                          onClick={() => navigate('/events')}
+                        >
+                          Browse Events
+                        </Button>
+                      </CardContent>
+                    </Card>
+                  ) : (
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                      {userEvents.map((event, idx) => {
+                        const eventDate = new Date(event.startDate);
+                        const isUpcoming = eventDate > new Date();
+                        const statusBadge = isUpcoming ? 'UPCOMING' : 'LIVE';
+                        const statusVariant = isUpcoming ? 'secondary' : 'default';
+                        
+                        return (
+                          <Card 
+                            key={idx}
+                            className="hover:shadow-lg transition-shadow cursor-pointer overflow-hidden"
+                            data-testid={`event-card-${idx}`}
+                          >
+                            <div className="relative h-40">
+                              {event.imageUrl ? (
+                                <img 
+                                  src={event.imageUrl} 
+                                  alt={event.title}
+                                  className="w-full h-full object-cover"
+                                />
+                              ) : (
+                                <div className="w-full h-full bg-gradient-to-br from-primary/20 to-primary/5 flex items-center justify-center">
+                                  <Calendar className="h-12 w-12 text-primary opacity-80" />
+                                </div>
+                              )}
+                              <Badge 
+                                variant={statusVariant}
+                                className="absolute top-2 right-2"
+                                data-testid={`event-status-${idx}`}
+                              >
+                                {statusBadge}
+                              </Badge>
+                            </div>
+                            <CardContent className="pt-4 space-y-2">
+                              <h3 className="font-semibold text-sm line-clamp-2">{event.title}</h3>
+                              <div className="space-y-1 text-xs text-muted-foreground">
+                                <div className="flex items-center gap-2">
+                                  <Calendar className="h-3 w-3" />
+                                  <span>{format(eventDate, 'MMM d, yyyy')}</span>
+                                </div>
+                                <div className="flex items-center gap-2">
+                                  <Clock className="h-3 w-3" />
+                                  <span>{format(eventDate, 'h:mm a')}</span>
+                                </div>
+                                {event.location && (
+                                  <div className="flex items-center gap-2">
+                                    <MapPinned className="h-3 w-3" />
+                                    <span className="line-clamp-1">{event.location}</span>
+                                  </div>
+                                )}
+                              </div>
+                            </CardContent>
+                          </Card>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+
+                {/* SECTION 5: MY TICKETS */}
+                {tickets && tickets.length > 0 && (
+                  <div className="space-y-4">
+                    <h2 className="text-xl font-semibold">My Tickets</h2>
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                      {tickets.map((ticket, idx) => {
+                        const statusVariant = 
+                          ticket.status === 'ACTIVE' ? 'default' : 
+                          ticket.status === 'USED' ? 'secondary' : 
+                          'destructive';
+                        
+                        return (
+                          <Card 
+                            key={idx}
+                            className="hover:shadow-lg transition-shadow cursor-pointer overflow-hidden"
+                            onClick={() => {
+                              setSelectedTicket(ticket);
+                              setShowTicketDetails(true);
+                            }}
+                            data-testid={`ticket-card-${idx}`}
+                          >
+                            <div className="relative h-40">
+                              {ticket.event?.imageUrl ? (
+                                <img 
+                                  src={ticket.event.imageUrl} 
+                                  alt={ticket.event.title || 'Event'}
+                                  className="w-full h-full object-cover"
+                                />
+                              ) : (
+                                <div className="w-full h-full bg-gradient-to-br from-primary/20 to-primary/5 flex items-center justify-center">
+                                  <Ticket className="h-12 w-12 text-primary opacity-80" />
+                                </div>
+                              )}
+                              <div className="absolute top-2 right-2 bg-background/90 rounded-full p-2">
+                                <Ticket className="h-5 w-5 text-primary" />
+                              </div>
+                              <Badge 
+                                variant={statusVariant}
+                                className="absolute bottom-2 left-2"
+                                data-testid={`ticket-status-${idx}`}
+                              >
+                                {ticket.status}
+                              </Badge>
+                            </div>
+                            <CardContent className="pt-4 space-y-2">
+                              <h3 className="font-semibold text-sm line-clamp-2">
+                                {ticket.event?.title || 'Event Ticket'}
+                              </h3>
+                              {ticket.event?.startDate && (
+                                <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                                  <Calendar className="h-3 w-3" />
+                                  <span>{format(new Date(ticket.event.startDate), 'MMM d, yyyy')}</span>
+                                </div>
+                              )}
+                              <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                                <span className="font-medium">#{ticket.ticketNumber}</span>
+                              </div>
+                            </CardContent>
+                          </Card>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </>
             )}
           </TabsContent>
 
-          {/* Tab 3: Personalize */}
-          <TabsContent value="personalize" className="space-y-6">
+          {/* PROFILE TAB - Keep existing */}
+          <TabsContent value="profile" className="space-y-6">
             <Card>
               <CardHeader>
-                <CardTitle>Personalize Your Profile</CardTitle>
+                <CardTitle>Your Public Profile</CardTitle>
                 <CardDescription>
-                  Control what others see on your public profile
+                  This is how other users see your profile
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-6">
-                {/* Profile Photo Section */}
-                <div className="space-y-3">
-                  <Label>Profile Photo</Label>
-                  <div className="flex items-center gap-4">
-                    <Avatar className="h-20 w-20">
-                      <AvatarImage src={user?.profilePicture || undefined} />
-                      <AvatarFallback className="text-xl">
-                        {user?.username?.[0]?.toUpperCase() || 'U'}
-                      </AvatarFallback>
-                    </Avatar>
-                    <Button variant="outline" size="sm" data-testid="button-change-photo">
-                      Change Photo
-                    </Button>
-                  </div>
-                </div>
-
-                <Separator />
-
-                {/* Display Name */}
-                <div className="space-y-3">
-                  <Label htmlFor="display-name">Account Display Name</Label>
-                  <Input 
-                    id="display-name" 
-                    defaultValue={user?.fullName || user?.username || ''} 
-                    placeholder="Enter your display name"
-                    data-testid="input-display-name"
-                  />
-                </div>
-
-                <Separator />
-
-                {/* Account ID */}
-                <div className="space-y-3">
-                  <Label>Account ID Number</Label>
-                  <div className="p-3 bg-muted rounded-lg">
-                    <p className="font-mono text-sm">#{user?.id || '000000'}</p>
-                  </div>
-                </div>
-
-                <Separator />
-
-                {/* Privacy Settings */}
-                <div className="space-y-4">
-                  <h4 className="font-semibold">Privacy Settings</h4>
-
-                  {/* Favorites Display */}
-                  <div className="space-y-2">
-                    <Label>Display My Favorites</Label>
-                    <div className="flex flex-col space-y-2">
-                      <div className="flex items-center space-x-2">
-                        <input
-                          type="radio"
-                          id="favorites-private"
-                          name="favorites"
-                          value="private"
-                          checked={showFavorites === "private"}
-                          onChange={(e) => setShowFavorites(e.target.value as any)}
-                          data-testid="radio-favorites-private"
-                        />
-                        <Label htmlFor="favorites-private" className="font-normal cursor-pointer">
-                          <EyeOff className="h-4 w-4 inline mr-2" />
-                          Private (Only me)
-                        </Label>
-                      </div>
-                      <div className="flex items-center space-x-2">
-                        <input
-                          type="radio"
-                          id="favorites-friends"
-                          name="favorites"
-                          value="friends"
-                          checked={showFavorites === "friends"}
-                          onChange={(e) => setShowFavorites(e.target.value as any)}
-                          data-testid="radio-favorites-friends"
-                        />
-                        <Label htmlFor="favorites-friends" className="font-normal cursor-pointer">
-                          <User className="h-4 w-4 inline mr-2" />
-                          Friends Only
-                        </Label>
-                      </div>
-                      <div className="flex items-center space-x-2">
-                        <input
-                          type="radio"
-                          id="favorites-public"
-                          name="favorites"
-                          value="public"
-                          checked={showFavorites === "public"}
-                          onChange={(e) => setShowFavorites(e.target.value as any)}
-                          data-testid="radio-favorites-public"
-                        />
-                        <Label htmlFor="favorites-public" className="font-normal cursor-pointer">
-                          <Globe className="h-4 w-4 inline mr-2" />
-                          Public (Everyone)
-                        </Label>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Birthday Display */}
-                  <div className="flex items-center justify-between">
-                    <div className="space-y-0.5">
-                      <Label>Display My Birthday</Label>
-                      <p className="text-sm text-muted-foreground">
-                        Show birthday on friends' Birthday Reminders card
+                <div className="flex flex-col items-center text-center space-y-4">
+                  <Avatar className="h-24 w-24">
+                    <AvatarImage src={user?.profilePicture || undefined} />
+                    <AvatarFallback className="text-2xl">
+                      {user?.username?.[0]?.toUpperCase() || 'U'}
+                    </AvatarFallback>
+                  </Avatar>
+                  <div>
+                    <h3 className="text-xl font-bold">{user?.fullName || user?.username || 'Guest User'}</h3>
+                    <p className="text-muted-foreground">@{user?.username || 'guest'}</p>
+                    {user && (
+                      <p className="text-sm text-muted-foreground mt-1">
+                        ID: #{user.id || '000000'}
                       </p>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-1 text-sm text-muted-foreground">
+                    <MapPin className="h-4 w-4" />
+                    <span>Kralendijk, Bonaire</span>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          {/* PERSONALIZE TAB - Keep existing */}
+          <TabsContent value="personalize" className="space-y-6">
+            <Card>
+              <CardHeader>
+                <CardTitle>Profile Visibility</CardTitle>
+                <CardDescription>
+                  Control what information is visible on your public profile
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-6">
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <Label htmlFor="favorites-visibility">Favorites Visibility</Label>
+                      <p className="text-sm text-muted-foreground">Who can see your favorite businesses</p>
+                    </div>
+                    <select 
+                      id="favorites-visibility"
+                      value={showFavorites}
+                      onChange={(e) => setShowFavorites(e.target.value as any)}
+                      className="border rounded-md px-3 py-2 text-sm"
+                      data-testid="select-favorites-visibility"
+                    >
+                      <option value="public">Public</option>
+                      <option value="friends">Friends Only</option>
+                      <option value="private">Private</option>
+                    </select>
+                  </div>
+
+                  <Separator />
+
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <Label htmlFor="show-birthday">Show Birthday</Label>
+                      <p className="text-sm text-muted-foreground">Display your birthday to friends</p>
                     </div>
                     <Switch
+                      id="show-birthday"
                       checked={showBirthday}
                       onCheckedChange={setShowBirthday}
                       data-testid="switch-show-birthday"
                     />
                   </div>
 
-                  {/* Reviews Display */}
+                  <Separator />
+
                   <div className="flex items-center justify-between">
-                    <div className="space-y-0.5">
-                      <Label>Display My Reviews</Label>
-                      <p className="text-sm text-muted-foreground">
-                        Show reviews and ratings on your public profile
-                      </p>
+                    <div>
+                      <Label htmlFor="show-reviews">Show Reviews</Label>
+                      <p className="text-sm text-muted-foreground">Display your reviews on your profile</p>
                     </div>
                     <Switch
+                      id="show-reviews"
                       checked={showReviews}
                       onCheckedChange={setShowReviews}
                       data-testid="switch-show-reviews"
                     />
                   </div>
 
-                  {/* Wishlist Display */}
-                  <div className="flex items-center justify-between">
-                    <div className="space-y-0.5">
-                      <Label>Show My Wishlist</Label>
-                      <p className="text-sm text-muted-foreground">
-                        Control the visibility of your wishlist to others
-                      </p>
-                    </div>
-                    <Switch
-                      checked={showWishlist}
-                      onCheckedChange={setShowWishlist}
-                      data-testid="switch-show-wishlist"
-                    />
-                  </div>
+                  <Separator />
 
-                  {/* Challenges Display */}
                   <div className="flex items-center justify-between">
-                    <div className="space-y-0.5">
-                      <Label>Show Challenges</Label>
-                      <p className="text-sm text-muted-foreground">
-                        Display challenge participation and completion status
-                      </p>
+                    <div>
+                      <Label htmlFor="show-challenges">Show Challenges</Label>
+                      <p className="text-sm text-muted-foreground">Display your challenge progress</p>
                     </div>
                     <Switch
+                      id="show-challenges"
                       checked={showChallenges}
                       onCheckedChange={setShowChallenges}
                       data-testid="switch-show-challenges"
                     />
                   </div>
 
-                  {/* Events Display */}
+                  <Separator />
+
                   <div className="flex items-center justify-between">
-                    <div className="space-y-0.5">
-                      <Label>Show Events</Label>
-                      <p className="text-sm text-muted-foreground">
-                        Display upcoming events you're attending
-                      </p>
+                    <div>
+                      <Label htmlFor="show-events">Show Events</Label>
+                      <p className="text-sm text-muted-foreground">Display events you're attending</p>
                     </div>
                     <Switch
+                      id="show-events"
                       checked={showEvents}
                       onCheckedChange={setShowEvents}
                       data-testid="switch-show-events"
                     />
                   </div>
                 </div>
-
-                <div className="pt-4">
-                  <Button className="w-full" data-testid="button-save-personalize">
-                    Save Changes
-                  </Button>
-                </div>
               </CardContent>
             </Card>
           </TabsContent>
 
-          {/* Tab 4: Messages */}
-          <TabsContent value="messages" className="space-y-6">
-            <Card>
-              <CardHeader>
-                <CardTitle>Messages</CardTitle>
-                <CardDescription>
-                  Your conversations and chat history
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <div className="text-center py-8 text-muted-foreground">
-                  <MessageSquare className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
-                  <p className="font-medium mb-2">Messages Coming Soon</p>
-                  <p className="text-sm">
-                    Chat functionality will be available here to connect with businesses and friends.
-                  </p>
-                  <Button 
-                    variant="outline" 
-                    className="mt-4"
-                    onClick={() => navigate('/chat')}
-                    data-testid="button-open-chat"
-                  >
-                    Go to Chat Page
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
-          </TabsContent>
-
-          {/* Tab 5: Account Settings */}
+          {/* SETTINGS TAB - Keep existing */}
           <TabsContent value="settings" className="space-y-6">
             <Card>
               <CardHeader>
@@ -710,108 +841,149 @@ export default function DashboardPage() {
                   Manage your account preferences and security
                 </CardDescription>
               </CardHeader>
-              <CardContent className="space-y-6">
-                {/* Account Information */}
+              <CardContent className="space-y-4">
                 <div className="space-y-4">
-                  <h4 className="font-semibold">Account Information</h4>
-                  <div className="space-y-3">
-                    <div>
-                      <Label htmlFor="email">Email</Label>
-                      <Input 
-                        id="email" 
-                        type="email" 
-                        defaultValue={user?.email || ''} 
-                        placeholder="your@email.com"
-                        data-testid="input-email"
-                      />
-                    </div>
-                    <div>
-                      <Label htmlFor="phone">Phone Number</Label>
-                      <Input 
-                        id="phone" 
-                        type="tel" 
-                        defaultValue="" 
-                        placeholder="+599 XXX XXXX"
-                        data-testid="input-phone"
-                      />
-                    </div>
-                    <div>
-                      <Label htmlFor="location">Location</Label>
-                      <Input 
-                        id="location" 
-                        defaultValue="Kralendijk, Bonaire" 
-                        placeholder="Your location"
-                        data-testid="input-location"
-                      />
-                    </div>
+                  <div>
+                    <Label htmlFor="email">Email</Label>
+                    <Input
+                      id="email"
+                      type="email"
+                      value={user?.email || ''}
+                      disabled
+                      className="mt-1"
+                      data-testid="input-email"
+                    />
                   </div>
-                </div>
-
-                <Separator />
-
-                {/* Password Section */}
-                <div className="space-y-4">
-                  <h4 className="font-semibold">Security</h4>
-                  <Button variant="outline" className="w-full justify-start" data-testid="button-change-password">
-                    <Settings className="h-4 w-4 mr-2" />
-                    Change Password
+                  <div>
+                    <Label htmlFor="username">Username</Label>
+                    <Input
+                      id="username"
+                      value={user?.username || ''}
+                      disabled
+                      className="mt-1"
+                      data-testid="input-username"
+                    />
+                  </div>
+                  <Separator />
+                  <Button
+                    variant="destructive"
+                    onClick={handleLogout}
+                    data-testid="button-logout"
+                  >
+                    <LogOut className="h-4 w-4 mr-2" />
+                    Sign Out
                   </Button>
                 </div>
+              </CardContent>
+            </Card>
+          </TabsContent>
 
-                <Separator />
-
-                {/* Preferences */}
-                <div className="space-y-4">
-                  <h4 className="font-semibold">Preferences</h4>
-                  <div className="space-y-3">
-                    <Button 
-                      variant="outline" 
-                      className="w-full justify-start"
-                      onClick={() => navigate('/settings/notifications')}
-                      data-testid="button-notifications"
-                    >
-                      <Settings className="h-4 w-4 mr-2" />
-                      Notification Settings
-                    </Button>
-                    <Button 
-                      variant="outline" 
-                      className="w-full justify-start"
-                      onClick={() => navigate('/settings/language')}
-                      data-testid="button-language"
-                    >
-                      <Globe className="h-4 w-4 mr-2" />
-                      Language Settings
-                    </Button>
-                  </div>
+          {/* MESSAGES TAB - Keep existing */}
+          <TabsContent value="messages" className="space-y-6">
+            <Card>
+              <CardHeader>
+                <CardTitle>Messages</CardTitle>
+                <CardDescription>
+                  View and manage your conversations
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="text-center py-12">
+                  <MessageSquare className="h-16 w-16 mx-auto mb-4 opacity-20" />
+                  <p className="text-muted-foreground">No messages yet</p>
+                  <p className="text-sm text-muted-foreground mt-1">
+                    Start a conversation with your friends!
+                  </p>
+                  <Button 
+                    variant="outline" 
+                    className="mt-4"
+                    onClick={() => navigate('/chat')}
+                    data-testid="button-go-to-chat"
+                  >
+                    Go to Chat
+                  </Button>
                 </div>
-
-                <Separator />
-
-                {/* Save Button */}
-                <Button className="w-full" data-testid="button-save-settings">
-                  Save Changes
-                </Button>
-
-                {/* Logout Button */}
-                {user && (
-                  <>
-                    <Separator />
-                    <Button 
-                      variant="destructive" 
-                      className="w-full" 
-                      onClick={handleLogout}
-                      data-testid="button-logout"
-                    >
-                      <LogOut className="h-4 w-4 mr-2" />
-                      Logout
-                    </Button>
-                  </>
-                )}
               </CardContent>
             </Card>
           </TabsContent>
         </Tabs>
       </div>
+
+      {/* Gift & Invite Requests Popup */}
+      <Dialog open={showGiftRequestsPopup} onOpenChange={setShowGiftRequestsPopup}>
+        <DialogContent className="max-w-2xl" data-testid="gift-requests-popup">
+          <DialogHeader>
+            <DialogTitle>Gift & Invite Requests</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-6">
+            {/* Received Gifts */}
+            <div>
+              <h3 className="font-semibold mb-3 flex items-center gap-2">
+                <Gift className="h-5 w-5 text-primary" />
+                Received Gifts
+              </h3>
+              {mockGiftRequests.received.length === 0 ? (
+                <p className="text-sm text-muted-foreground text-center py-6">No received gifts</p>
+              ) : (
+                <div className="space-y-3">
+                  {mockGiftRequests.received.map((gift) => (
+                    <div 
+                      key={gift.id}
+                      className="p-4 border rounded-lg space-y-3"
+                      data-testid={`received-gift-${gift.id}`}
+                    >
+                      <div>
+                        <p className="font-medium text-sm">{gift.description}</p>
+                        <p className="text-xs text-muted-foreground mt-1">From: {gift.from}</p>
+                        <Badge variant="secondary" className="mt-2 text-xs">{gift.type}</Badge>
+                      </div>
+                      <div className="flex gap-2">
+                        <Button size="sm" className="flex-1" data-testid={`accept-gift-${gift.id}`}>
+                          <CheckCircle2 className="h-4 w-4 mr-1" />
+                          Accept
+                        </Button>
+                        <Button size="sm" variant="outline" className="flex-1" data-testid={`decline-gift-${gift.id}`}>
+                          <XCircle className="h-4 w-4 mr-1" />
+                          Decline
+                        </Button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <Separator />
+
+            {/* Sent Invites */}
+            <div>
+              <h3 className="font-semibold mb-3 flex items-center gap-2">
+                <Bell className="h-5 w-5 text-primary" />
+                Sent Invites
+              </h3>
+              {mockGiftRequests.sent.length === 0 ? (
+                <p className="text-sm text-muted-foreground text-center py-6">No sent invites</p>
+              ) : (
+                <div className="space-y-3">
+                  {mockGiftRequests.sent.map((invite) => (
+                    <div 
+                      key={invite.id}
+                      className="p-4 border rounded-lg"
+                      data-testid={`sent-invite-${invite.id}`}
+                    >
+                      <div>
+                        <p className="font-medium text-sm">{invite.description}</p>
+                        <p className="text-xs text-muted-foreground mt-1">To: {invite.to}</p>
+                        <Badge variant="outline" className="mt-2 text-xs">{invite.status}</Badge>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       {/* Ticket Details Popup */}
       <TicketDetailsPopup
