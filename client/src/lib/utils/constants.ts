@@ -7,14 +7,13 @@ export const RESTAURANT_CATEGORIES = [
 ];
 
 export const SHOP_CATEGORIES = [
-  { id: "PRODUCTS", label: "Products" },
+  { id: "ALL", label: "All" },
   { id: "CLOTHING", label: "Clothing" },
-  { id: "SOUVENIRS", label: "Souvenirs" },
-  { id: "GROCERIES", label: "Groceries" },
-  { id: "ART", label: "Art" },
-  { id: "JEWELRY", label: "Jewelry" },
-  { id: "SERVICES", label: "Services" },
-  { id: "OTHER", label: "Other" }
+  { id: "FOOD_SUPPLIES", label: "Food & Supplies" },
+  { id: "GIFTS_JEWELRY", label: "Gifts & Jewelry" },
+  { id: "FURNITURE_HOME", label: "Furniture & Home Appliances" },
+  { id: "HARDWARE", label: "Hardware" },
+  { id: "TECH", label: "Tech" },
 ];
 
 export const RENTAL_CATEGORIES = [

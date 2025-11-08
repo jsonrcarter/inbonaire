@@ -3,7 +3,7 @@ import { AppHeader } from "@/components/app-header";
 import { AdBanner } from "@/components/ad-banner";
 import { useState } from "react";
 import { 
-  MapPin, ChevronUp, ShoppingBag
+  MapPin, ChevronUp, ShoppingBag, ChevronDown
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CategoryFilters } from "@/components/category-filters";
@@ -11,6 +11,12 @@ import { PremiumBadge } from "@/components/ui/premium-badge";
 import { InbonaireRating } from "@/components/inbonaire-rating";
 import { useLocation } from "wouter";
 import { SHOP_CATEGORIES } from "@/lib/utils/constants";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
 export default function ShoppingPage() {
   const [selectedShopCategory, setSelectedShopCategory] = useState("ALL");
@@ -67,26 +73,32 @@ export default function ShoppingPage() {
           </div>
 
           <div className="mb-4">
-            <div className="inline-flex h-10 items-center justify-center rounded-md p-1 text-muted-foreground w-full overflow-x-auto" style={{ backgroundColor: 'rgba(255, 166, 0, 1)' }}>
-              <button
-                onClick={() => setSelectedShopCategory("ALL")}
-                className={`inline-flex items-center justify-center whitespace-nowrap rounded-sm px-3 py-1.5 text-sm font-medium ring-offset-background transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 flex items-center gap-1 ${selectedShopCategory === "ALL" ? 'text-black' : ''}`}
-                style={{ backgroundColor: selectedShopCategory === "ALL" ? '#FFE9D4' : 'transparent' }}
-              >
-                <ShoppingBag className="h-4 w-4" />
-                All
-              </button>
-              {SHOP_CATEGORIES.map((category) => (
-                <button
-                  key={category.id}
-                  onClick={() => setSelectedShopCategory(category.id)}
-                  className={`inline-flex items-center justify-center whitespace-nowrap rounded-sm px-3 py-1.5 text-sm font-medium ring-offset-background transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 ${selectedShopCategory === category.id ? 'text-black' : ''}`}
-                  style={{ backgroundColor: selectedShopCategory === category.id ? '#FFE9D4' : 'transparent' }}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button 
+                  variant="outline" 
+                  className="w-full h-10 justify-between"
+                  style={{ backgroundColor: 'rgba(255, 166, 0, 1)', borderColor: 'rgba(255, 166, 0, 1)' }}
                 >
-                  {category.label}
-                </button>
-              ))}
-            </div>
+                  <span className="flex items-center gap-2">
+                    <ShoppingBag className="h-4 w-4" />
+                    {SHOP_CATEGORIES.find(cat => cat.id === selectedShopCategory)?.label || "All"}
+                  </span>
+                  <ChevronDown className="h-4 w-4" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent className="w-full" align="start">
+                {SHOP_CATEGORIES.map((category) => (
+                  <DropdownMenuItem
+                    key={category.id}
+                    onClick={() => setSelectedShopCategory(category.id)}
+                    className={selectedShopCategory === category.id ? 'bg-accent' : ''}
+                  >
+                    {category.label}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
 
           <div className="mb-12">
