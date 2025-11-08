@@ -9,7 +9,7 @@
     --background: 0 0% 100%;  /* Pure white for light mode */
     --foreground: 0 0% 3.9%;  /* Very dark text */
 
-    --card: 0 0% 88.6% / 0.25;  /* #E2E2E2 at 25% opacity */
+    --card: 0 0% 88.6% / 0.12;  /* #E2E2E2 at 12% opacity */
     --card-foreground: 0 0% 3.9%;
 
     --popover: 0 0% 100%;
