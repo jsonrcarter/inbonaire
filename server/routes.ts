@@ -784,7 +784,7 @@ async function seedDatabase() {
 
     // Seed events
     // Annual Bonaire events
-    await storage.createEvent({
+    const bonaireCarnival = await storage.createEvent({
       title: "Bonaire Carnival",
       description: "The biggest annual cultural celebration on the island with colorful parades, music competitions, and street parties throughout February and March.",
       imageUrl: "https://images.unsplash.com/photo-1514525253161-7a46d19cd819",
@@ -857,7 +857,7 @@ async function seedDatabase() {
       ticketLink: null
     });
 
-    await storage.createEvent({
+    const tasteOfBonaire = await storage.createEvent({
       title: "Taste of Bonaire Festival",
       description: "Experience the diverse culinary delights of Bonaire with local restaurants showcasing their signature dishes, live music, and cultural performances.",
       imageUrl: "https://images.unsplash.com/photo-1520869578617-557561d7b114",
@@ -869,7 +869,7 @@ async function seedDatabase() {
       ticketLink: "https://tasteofbonaire.example.com"
     });
 
-    await storage.createEvent({
+    const bonaireJazzFestival = await storage.createEvent({
       title: "Bonaire Jazz Festival",
       description: "Three nights of world-class jazz performances under the stars, featuring international and Caribbean artists in a beautiful beachfront setting.",
       imageUrl: "https://images.unsplash.com/photo-1517404774609-da9f1632868e",
@@ -881,7 +881,7 @@ async function seedDatabase() {
       ticketLink: "https://bonairejazz.example.com"
     });
 
-    await storage.createEvent({
+    const bonaireDiveFestival = await storage.createEvent({
       title: "Bonaire Dive Festival",
       description: "Celebrate Bonaire's world-renowned diving with special dive trips, underwater photography workshops, coral restoration activities, and evening socials.",
       imageUrl: "https://images.unsplash.com/photo-1544551763-46a013bb70d5",
@@ -891,6 +891,93 @@ async function seedDatabase() {
       category: "Sport",
       organizer: "Bonaire Marine Park Foundation",
       ticketLink: "https://bonairedivefestival.example.com"
+    });
+
+    // Create ticket types for events
+
+    // Bonaire Carnival tickets
+    await storage.createEventTicketType({
+      eventId: bonaireCarnival.id,
+      ticketType: 'EARLY_BIRD',
+      price: '25.00',
+      totalAvailable: 500,
+      maxPerUser: 10,
+      description: 'Early bird special price for carnival pass'
+    });
+
+    await storage.createEventTicketType({
+      eventId: bonaireCarnival.id,
+      ticketType: 'GENERAL',
+      price: '35.00',
+      totalAvailable: 1000,
+      maxPerUser: 10,
+      description: 'General admission carnival pass'
+    });
+
+    await storage.createEventTicketType({
+      eventId: bonaireCarnival.id,
+      ticketType: 'VIP',
+      price: '75.00',
+      totalAvailable: 200,
+      maxPerUser: 10,
+      description: 'VIP pass with exclusive viewing area and refreshments'
+    });
+
+    // Taste of Bonaire tickets
+    await storage.createEventTicketType({
+      eventId: tasteOfBonaire.id,
+      ticketType: 'EARLY_BIRD',
+      price: '15.00',
+      totalAvailable: 300,
+      maxPerUser: 6,
+      description: 'Early bird entrance ticket'
+    });
+
+    await storage.createEventTicketType({
+      eventId: tasteOfBonaire.id,
+      ticketType: 'GENERAL',
+      price: '20.00',
+      totalAvailable: 500,
+      maxPerUser: 6,
+      description: 'General admission ticket'
+    });
+
+    // Bonaire Jazz Festival tickets
+    await storage.createEventTicketType({
+      eventId: bonaireJazzFestival.id,
+      ticketType: 'GENERAL',
+      price: '45.00',
+      totalAvailable: 800,
+      maxPerUser: 8,
+      description: '3-night festival pass'
+    });
+
+    await storage.createEventTicketType({
+      eventId: bonaireJazzFestival.id,
+      ticketType: 'VIP',
+      price: '120.00',
+      totalAvailable: 150,
+      maxPerUser: 8,
+      description: 'VIP 3-night pass with reserved seating and backstage access'
+    });
+
+    // Bonaire Dive Festival tickets
+    await storage.createEventTicketType({
+      eventId: bonaireDiveFestival.id,
+      ticketType: 'GENERAL',
+      price: '65.00',
+      totalAvailable: 400,
+      maxPerUser: 5,
+      description: 'Festival pass including workshops and social events'
+    });
+
+    await storage.createEventTicketType({
+      eventId: bonaireDiveFestival.id,
+      ticketType: 'VIP',
+      price: '150.00',
+      totalAvailable: 100,
+      maxPerUser: 5,
+      description: 'VIP pass with exclusive dive trips and equipment discounts'
     });
 
     // Seed users
