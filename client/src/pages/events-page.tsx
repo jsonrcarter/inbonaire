@@ -69,6 +69,7 @@ export default function EventsPage() {
   const [, navigate] = useLocation();
   const [showWishlistPopup, setShowWishlistPopup] = useState(false);
   const [selectedBirthdayFriend, setSelectedBirthdayFriend] = useState<any>(null);
+  const [activeEventTab, setActiveEventTab] = useState('events');
 
   // Join challenge mutation
   const joinChallengeMutation = useMutation({
@@ -831,11 +832,20 @@ export default function EventsPage() {
         </section>
 
         <div>
-          <Tabs defaultValue="events">
-            <TabsList className="grid grid-cols-3 mb-4">
-              <TabsTrigger value="events">Events</TabsTrigger>
-              <TabsTrigger value="happyhour">Happy Hour</TabsTrigger>
-              <TabsTrigger value="challenges">Challenges</TabsTrigger>
+          <Tabs defaultValue="events" value={activeEventTab} onValueChange={setActiveEventTab}>
+            <TabsList className="grid grid-cols-3 mb-4" style={{ backgroundColor: 'rgba(255, 166, 0, 1)' }}>
+              <TabsTrigger value="events" className="flex items-center gap-1 data-[state=active]:text-black" style={{ backgroundColor: activeEventTab === 'events' ? '#FFE9D4' : 'transparent' }}>
+                <Calendar className="h-4 w-4" />
+                Events
+              </TabsTrigger>
+              <TabsTrigger value="happyhour" className="flex items-center gap-1 data-[state=active]:text-black" style={{ backgroundColor: activeEventTab === 'happyhour' ? '#FFE9D4' : 'transparent' }}>
+                <Beer className="h-4 w-4" />
+                Happy Hour
+              </TabsTrigger>
+              <TabsTrigger value="challenges" className="flex items-center gap-1 data-[state=active]:text-black" style={{ backgroundColor: activeEventTab === 'challenges' ? '#FFE9D4' : 'transparent' }}>
+                <Target className="h-4 w-4" />
+                Challenges
+              </TabsTrigger>
             </TabsList>
 
             {/* EVENTS TAB */}

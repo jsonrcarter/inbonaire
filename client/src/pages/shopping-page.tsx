@@ -3,7 +3,7 @@ import { AppHeader } from "@/components/app-header";
 import { AdBanner } from "@/components/ad-banner";
 import { useState } from "react";
 import { 
-  MapPin, ChevronUp
+  MapPin, ChevronUp, ShoppingBag
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CategoryFilters } from "@/components/category-filters";
@@ -66,15 +66,28 @@ export default function ShoppingPage() {
             <h2 className="text-xl font-bold">Shopping</h2>
           </div>
           
-          <CategoryFilters 
-            categories={[
-              { id: "ALL", label: "All" },
-              ...SHOP_CATEGORIES
-            ]}
-            selectedCategory={selectedShopCategory}
-            onSelectCategory={setSelectedShopCategory}
-            className="mb-4"
-          />
+          <div className="mb-4">
+            <div className="inline-flex h-10 items-center justify-center rounded-md p-1 text-muted-foreground w-full overflow-x-auto" style={{ backgroundColor: 'rgba(255, 166, 0, 1)' }}>
+              <button
+                onClick={() => setSelectedShopCategory("ALL")}
+                className={`inline-flex items-center justify-center whitespace-nowrap rounded-sm px-3 py-1.5 text-sm font-medium ring-offset-background transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 flex items-center gap-1 ${selectedShopCategory === "ALL" ? 'text-black' : ''}`}
+                style={{ backgroundColor: selectedShopCategory === "ALL" ? '#FFE9D4' : 'transparent' }}
+              >
+                <ShoppingBag className="h-4 w-4" />
+                All
+              </button>
+              {SHOP_CATEGORIES.map((category) => (
+                <button
+                  key={category.id}
+                  onClick={() => setSelectedShopCategory(category.id)}
+                  className={`inline-flex items-center justify-center whitespace-nowrap rounded-sm px-3 py-1.5 text-sm font-medium ring-offset-background transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 ${selectedShopCategory === category.id ? 'text-black' : ''}`}
+                  style={{ backgroundColor: selectedShopCategory === category.id ? '#FFE9D4' : 'transparent' }}
+                >
+                  {category.label}
+                </button>
+              ))}
+            </div>
+          </div>
       
           <div className="mb-12">
             {isLoading ? (

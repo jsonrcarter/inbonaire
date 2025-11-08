@@ -100,17 +100,17 @@ export default function FoodPage() {
     if (emblaApi) emblaApi.scrollNext();
   }, [emblaApi]);
 
-  // Restaurant categories
+  // Restaurant categories with icons
   const RESTAURANT_CATEGORIES = [
-    { id: "LOCAL_SOUL_FOOD", label: "Local cuisine" },
-    { id: "FINE_DINING", label: "Fine dining" },
-    { id: "INTERNATIONAL", label: "International" },
-    { id: "FAST_FOOD", label: "Fast food" },
-    { id: "FOOD_TRUCK", label: "Food truck" },
-    { id: "SEAFOOD", label: "Seafood" },
-    { id: "ITALIAN", label: "Italian" },
-    { id: "ASIAN", label: "Asian" },
-    { id: "MEXICAN", label: "Mexican" }
+    { id: "LOCAL_SOUL_FOOD", label: "Local cuisine", icon: "🌴" },
+    { id: "FINE_DINING", label: "Fine dining", icon: "🍽️" },
+    { id: "INTERNATIONAL", label: "International", icon: "🌎" },
+    { id: "FAST_FOOD", label: "Fast food", icon: "🍔" },
+    { id: "FOOD_TRUCK", label: "Food truck", icon: "🚚" },
+    { id: "SEAFOOD", label: "Seafood", icon: "🦞" },
+    { id: "ITALIAN", label: "Italian", icon: "🍝" },
+    { id: "ASIAN", label: "Asian", icon: "🍜" },
+    { id: "MEXICAN", label: "Mexican", icon: "🌮" }
   ];
 
   // Sample menu items for popup
@@ -305,14 +305,29 @@ export default function FoodPage() {
           />
 
           {/* Category Filters */}
-          <CategoryFilters 
-            categories={[
-              { id: "ALL", label: "All" },
-              ...RESTAURANT_CATEGORIES
-            ]}
-            selectedCategory={selectedCategory}
-            onSelectCategory={setSelectedCategory}
-          />
+          <div className="mb-4">
+            <div className="inline-flex h-10 items-center justify-center rounded-md p-1 text-muted-foreground w-full overflow-x-auto" style={{ backgroundColor: 'rgba(255, 166, 0, 1)' }}>
+              <button
+                onClick={() => setSelectedCategory("ALL")}
+                className={`inline-flex items-center justify-center whitespace-nowrap rounded-sm px-3 py-1.5 text-sm font-medium ring-offset-background transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 flex items-center gap-1 ${selectedCategory === "ALL" ? 'text-black' : ''}`}
+                style={{ backgroundColor: selectedCategory === "ALL" ? '#FFE9D4' : 'transparent' }}
+              >
+                <span className="text-base">🍴</span>
+                All
+              </button>
+              {RESTAURANT_CATEGORIES.map((category) => (
+                <button
+                  key={category.id}
+                  onClick={() => setSelectedCategory(category.id)}
+                  className={`inline-flex items-center justify-center whitespace-nowrap rounded-sm px-3 py-1.5 text-sm font-medium ring-offset-background transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 flex items-center gap-1 ${selectedCategory === category.id ? 'text-black' : ''}`}
+                  style={{ backgroundColor: selectedCategory === category.id ? '#FFE9D4' : 'transparent' }}
+                >
+                  <span className="text-base">{category.icon}</span>
+                  {category.label}
+                </button>
+              ))}
+            </div>
+          </div>
 
           {/* Restaurants Section */}
           <section className="mb-6">
