@@ -40,6 +40,7 @@ import { cn } from "@/lib/utils";
 import BirthdayReminderCard from "@/components/birthday-reminder-card";
 import useEmblaCarousel from 'embla-carousel-react';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
+import { TicketPurchaseModal } from "@/components/events/TicketPurchaseModal";
 
 export default function EventsPage() {
   const { user } = useAuth();
@@ -70,6 +71,8 @@ export default function EventsPage() {
   const [showWishlistPopup, setShowWishlistPopup] = useState(false);
   const [selectedBirthdayFriend, setSelectedBirthdayFriend] = useState<any>(null);
   const [activeEventTab, setActiveEventTab] = useState('events');
+  const [showTicketPurchaseModal, setShowTicketPurchaseModal] = useState(false);
+  const [eventForPurchase, setEventForPurchase] = useState<any>(null);
 
   // Join challenge mutation
   const joinChallengeMutation = useMutation({
@@ -451,10 +454,8 @@ export default function EventsPage() {
   };
 
   const handleBuyTickets = (event: any) => {
-    toast({
-      title: "Redirecting to Tickets",
-      description: `Opening ticket purchase for ${event.title}`,
-    });
+    setEventForPurchase(event);
+    setShowTicketPurchaseModal(true);
   };
 
   const handleSendInvites = () => {
@@ -1681,6 +1682,19 @@ export default function EventsPage() {
             </div>
           </DialogContent>
         </Dialog>
+
+        {/* Ticket Purchase Modal */}
+        {eventForPurchase && (
+          <TicketPurchaseModal
+            open={showTicketPurchaseModal}
+            onOpenChange={setShowTicketPurchaseModal}
+            eventId={eventForPurchase.id}
+            eventTitle={eventForPurchase.title}
+            eventImage={eventForPurchase.imageUrl}
+            eventDate={eventForPurchase.date}
+            eventLocation={eventForPurchase.location}
+          />
+        )}
       </div>
     </div>
   );

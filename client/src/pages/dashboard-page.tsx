@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { useAuth } from "@/hooks/use-auth";
 import { useLocation } from "wouter";
+import { useQuery } from "@tanstack/react-query";
 import { AppHeader } from "@/components/app-header";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -27,9 +28,12 @@ import {
   MapPin,
   Mail,
   Phone,
-  Globe
+  Globe,
+  Ticket
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { TicketDetailsPopup } from "@/components/events/TicketDetailsPopup";
+import { format } from "date-fns";
 
 export default function DashboardPage() {
   const { user, isLoading, logoutMutation } = useAuth();
@@ -50,6 +54,16 @@ export default function DashboardPage() {
   const [showWishlist, setShowWishlist] = useState(true); // Added state for wishlist visibility
   const [showChallenges, setShowChallenges] = useState(true);
   const [showEvents, setShowEvents] = useState(true);
+  
+  // Ticket details popup state
+  const [showTicketDetails, setShowTicketDetails] = useState(false);
+  const [selectedTicket, setSelectedTicket] = useState<any>(null);
+
+  // Fetch user's tickets
+  const { data: tickets, isLoading: loadingTickets } = useQuery<any[]>({
+    queryKey: ["/api/tickets/my"],
+    enabled: !!user
+  });
 
   // Mock data for demonstration
   const mockFavorites = [
@@ -378,6 +392,80 @@ export default function DashboardPage() {
                         </Button>
                       </div>
                     </div>
+
+                    {/* Events & Tickets Section */}
+                    {(tickets && tickets.length > 0) && (
+                      <>
+                        <Separator />
+                        <div className="space-y-3">
+                          <div className="flex items-center justify-between">
+                            <h4 className="font-semibold flex items-center gap-2">
+                              <Ticket className="h-4 w-4 text-purple-500" />
+                              My Tickets
+                            </h4>
+                            <Badge variant="secondary">{tickets.length}</Badge>
+                          </div>
+                          
+                          {loadingTickets ? (
+                            <div className="text-center py-4 text-sm text-muted-foreground">
+                              Loading tickets...
+                            </div>
+                          ) : (
+                            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+                              {tickets.map((ticket: any, idx: number) => (
+                                <button
+                                  key={ticket.id}
+                                  onClick={() => {
+                                    setSelectedTicket(ticket);
+                                    setShowTicketDetails(true);
+                                  }}
+                                  className="relative group overflow-hidden rounded-lg border bg-card hover:shadow-lg transition-all duration-200 cursor-pointer"
+                                  data-testid={`ticket-card-${idx}`}
+                                >
+                                  {/* Event Image */}
+                                  {ticket.event?.imageUrl ? (
+                                    <div className="aspect-square overflow-hidden">
+                                      <img 
+                                        src={ticket.event.imageUrl}
+                                        alt={ticket.event.title}
+                                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200"
+                                      />
+                                    </div>
+                                  ) : (
+                                    <div className="aspect-square bg-muted flex items-center justify-center">
+                                      <Ticket className="h-8 w-8 text-muted-foreground" />
+                                    </div>
+                                  )}
+                                  
+                                  {/* Ticket Icon Badge */}
+                                  <div className="absolute top-2 right-2 bg-primary text-primary-foreground rounded-full p-1.5 shadow-lg">
+                                    <Ticket className="h-3 w-3" />
+                                  </div>
+                                  
+                                  {/* Event Info */}
+                                  <div className="p-2 space-y-1">
+                                    <p className="font-medium text-xs line-clamp-1">
+                                      {ticket.event?.title || 'Event'}
+                                    </p>
+                                    {ticket.event?.startDate && (
+                                      <p className="text-xs text-muted-foreground">
+                                        {format(new Date(ticket.event.startDate), "MMM d, yyyy")}
+                                      </p>
+                                    )}
+                                    <Badge 
+                                      variant={ticket.status === 'ACTIVE' ? 'default' : 'secondary'}
+                                      className="text-xs"
+                                    >
+                                      {ticket.status}
+                                    </Badge>
+                                  </div>
+                                </button>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      </>
+                    )}
                   </CardContent>
                 </Card>
               </div>
@@ -687,6 +775,13 @@ export default function DashboardPage() {
           </TabsContent>
         </Tabs>
       </div>
+
+      {/* Ticket Details Popup */}
+      <TicketDetailsPopup
+        open={showTicketDetails}
+        onOpenChange={setShowTicketDetails}
+        ticket={selectedTicket}
+      />
     </div>
   );
 }
