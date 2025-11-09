@@ -4756,36 +4756,79 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Vibes Feature methods (Event Photo Albums)
-  // TODO: Implement these methods when migrating to DatabaseStorage
   async listEventAlbums(): Promise<EventAlbum[]> {
-    return Promise.reject(new Error('Vibes: listEventAlbums not implemented in DatabaseStorage - use MemStorage'));
+    return await db.select().from(eventAlbums).orderBy(desc(eventAlbums.createdAt));
   }
 
   async getEventAlbum(albumId: number): Promise<EventAlbum | undefined> {
-    return Promise.reject(new Error('Vibes: getEventAlbum not implemented in DatabaseStorage - use MemStorage'));
+    const [album] = await db.select().from(eventAlbums).where(eq(eventAlbums.id, albumId)).limit(1);
+    return album;
   }
 
   async getEventAlbumByEventId(eventId: number): Promise<EventAlbum | undefined> {
-    return Promise.reject(new Error('Vibes: getEventAlbumByEventId not implemented in DatabaseStorage - use MemStorage'));
+    const [album] = await db.select().from(eventAlbums).where(eq(eventAlbums.eventId, eventId)).limit(1);
+    return album;
   }
 
   async listEventPhotos(albumId: number): Promise<EventPhoto[]> {
-    return Promise.reject(new Error('Vibes: listEventPhotos not implemented in DatabaseStorage - use MemStorage'));
+    return await db.select().from(eventPhotos).where(eq(eventPhotos.albumId, albumId)).orderBy(desc(eventPhotos.createdAt));
   }
 
   async createEventAlbum(album: InsertEventAlbum): Promise<EventAlbum> {
-    return Promise.reject(new Error('Vibes: createEventAlbum not implemented in DatabaseStorage - use MemStorage'));
+    const [newAlbum] = await db.insert(eventAlbums).values(album).returning();
+    return newAlbum;
   }
 
   async createEventPhoto(photo: InsertEventPhoto): Promise<EventPhoto> {
-    return Promise.reject(new Error('Vibes: createEventPhoto not implemented in DatabaseStorage - use MemStorage'));
+    const [newPhoto] = await db.insert(eventPhotos).values(photo).returning();
+    
+    // Update photo count in album
+    await db
+      .update(eventAlbums)
+      .set({ photoCount: sql`${eventAlbums.photoCount} + 1` })
+      .where(eq(eventAlbums.id, photo.albumId));
+    
+    return newPhoto;
   }
 
   async createEventRating(rating: InsertEventRating): Promise<EventRating> {
-    return Promise.reject(new Error('Vibes: createEventRating not implemented in DatabaseStorage - use MemStorage'));
+    const [newRating] = await db.insert(eventRatings).values(rating).returning();
+    return newRating;
+  }
+
+  // Permission methods
+  async getAllPermissions(): Promise<Permission[]> {
+    return await db.select().from(permissions).orderBy(asc(permissions.id));
+  }
+
+  async createPermission(permission: InsertPermission): Promise<Permission> {
+    const [newPermission] = await db.insert(permissions).values(permission).returning();
+    return newPermission;
+  }
+
+  async updatePermission(id: number, data: Partial<InsertPermission>): Promise<Permission> {
+    const [updatedPermission] = await db
+      .update(permissions)
+      .set(data)
+      .where(eq(permissions.id, id))
+      .returning();
+    
+    if (!updatedPermission) {
+      throw new Error(`Permission not found: ${id}`);
+    }
+    
+    return updatedPermission;
+  }
+
+  async deletePermission(id: number): Promise<void> {
+    await db.delete(permissions).where(eq(permissions.id, id));
+  }
+
+  async getPermissionsByRole(role: string): Promise<Permission[]> {
+    return await db.select().from(permissions).where(eq(permissions.role, role));
   }
 }
 
-// Switching back to MemStorage temporarily due to database schema migration issues
-// DatabaseStorage requires database schema sync via `npm run db:push --force`
-export const storage = new MemStorage();
+// Using DatabaseStorage for persistent data storage
+// Database schema has been successfully synchronized with PostgreSQL
+export const storage = new DatabaseStorage();
