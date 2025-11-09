@@ -30,6 +30,7 @@ interface ProductSize {
   name: string;
   price: number;
   inStock: boolean;
+  stockQuantity?: number;
 }
 
 interface Product {

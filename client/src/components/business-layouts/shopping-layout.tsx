@@ -27,6 +27,7 @@ interface ProductSize {
   name: string;
   price: number;
   inStock: boolean;
+  stockQuantity?: number;
 }
 
 interface Product {
@@ -70,6 +71,8 @@ export function ShoppingLayout({
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [showProductDetails, setShowProductDetails] = useState(false);
   const [selectedSize, setSelectedSize] = useState<string>("");
+  const [selectedSizeData, setSelectedSizeData] = useState<ProductSize | null>(null);
+  const [currentPrice, setCurrentPrice] = useState<number>(0);
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
   const [reviewRating, setReviewRating] = useState(0); // State for review rating
   const [reviewComment, setReviewComment] = useState(""); // State for review comment
@@ -89,7 +92,13 @@ export function ShoppingLayout({
         "https://images.unsplash.com/photo-1576566588028-4147f3842f27?w=800&h=600&fit=crop"
       ],
       inStock: true,
-      stockQuantity: 15
+      stockQuantity: 15,
+      sizes: [
+        { name: "Adult S", price: 24.99, inStock: true, stockQuantity: 5 },
+        { name: "Adult M", price: 24.99, inStock: true, stockQuantity: 7 },
+        { name: "Adult L", price: 26.99, inStock: true, stockQuantity: 3 },
+        { name: "Adult XL", price: 28.99, inStock: false, stockQuantity: 0 }
+      ]
     },
     {
       id: 2,
@@ -103,39 +112,62 @@ export function ShoppingLayout({
         "https://images.unsplash.com/photo-1595950653106-6c9ebd614d3a?w=800&h=600&fit=crop"
       ],
       inStock: true,
-      stockQuantity: 8
+      stockQuantity: 8,
+      sizes: [
+        { name: "Size 8", price: 89.99, inStock: true, stockQuantity: 2 },
+        { name: "Size 9", price: 89.99, inStock: true, stockQuantity: 3 },
+        { name: "Size 10", price: 89.99, inStock: true, stockQuantity: 3 },
+        { name: "Size 11", price: 94.99, inStock: false, stockQuantity: 0 }
+      ]
     }
   ];
 
-  // Get size options based on product category
+  // Get size options from product sizes or default options
   const getSizeOptions = (product: Product | null) => {
     if (!product) return [];
 
+    // If product has specific sizes with pricing, use those
+    if (product.sizes && product.sizes.length > 0) {
+      return product.sizes;
+    }
+
+    // Default size options for products without specific sizes
     if (product.category === "CLOTHING" || product.category === "FASHION_ACCESSORIES") {
       return [
-        { label: "Baby (0-24M)", value: "BABY_0_6M" },
-        { label: "Baby (6-12M)", value: "BABY_6_12M" },
-        { label: "Baby (12-24M)", value: "BABY_12_24M" },
-        { label: "Kids XS (2-4Y)", value: "KIDS_XS" },
-        { label: "Kids S (5-6Y)", value: "KIDS_S" },
-        { label: "Kids M (7-8Y)", value: "KIDS_M" },
-        { label: "Kids L (9-10Y)", value: "KIDS_L" },
-        { label: "Kids XL (11-12Y)", value: "KIDS_XL" },
-        { label: "Adult XS", value: "ADULT_XS" },
-        { label: "Adult S", value: "ADULT_S" },
-        { label: "Adult M", value: "ADULT_M" },
-        { label: "Adult L", value: "ADULT_L" },
-        { label: "Adult XL", value: "ADULT_XL" },
-        { label: "Adult XXL", value: "ADULT_XXL" }
+        { name: "Baby (0-6M)", price: product.basePrice, inStock: true, stockQuantity: 10 },
+        { name: "Baby (6-12M)", price: product.basePrice, inStock: true, stockQuantity: 10 },
+        { name: "Baby (12-24M)", price: product.basePrice, inStock: true, stockQuantity: 10 },
+        { name: "Kids XS (2-4Y)", price: product.basePrice, inStock: true, stockQuantity: 10 },
+        { name: "Kids S (5-6Y)", price: product.basePrice, inStock: true, stockQuantity: 10 },
+        { name: "Kids M (7-8Y)", price: product.basePrice, inStock: true, stockQuantity: 10 },
+        { name: "Kids L (9-10Y)", price: product.basePrice, inStock: true, stockQuantity: 10 },
+        { name: "Kids XL (11-12Y)", price: product.basePrice, inStock: true, stockQuantity: 10 },
+        { name: "Adult XS", price: product.basePrice, inStock: true, stockQuantity: 10 },
+        { name: "Adult S", price: product.basePrice, inStock: true, stockQuantity: 10 },
+        { name: "Adult M", price: product.basePrice, inStock: true, stockQuantity: 10 },
+        { name: "Adult L", price: product.basePrice + 2, inStock: true, stockQuantity: 10 },
+        { name: "Adult XL", price: product.basePrice + 4, inStock: true, stockQuantity: 10 },
+        { name: "Adult XXL", price: product.basePrice + 6, inStock: true, stockQuantity: 10 }
       ];
     }
 
     // Regular shopping items (default)
     return [
-      { label: "Small", value: "S" },
-      { label: "Medium", value: "M" },
-      { label: "Large", value: "L" }
+      { name: "Small", price: product.basePrice, inStock: true, stockQuantity: 10 },
+      { name: "Medium", price: product.basePrice, inStock: true, stockQuantity: 10 },
+      { name: "Large", price: product.basePrice + 2, inStock: true, stockQuantity: 10 }
     ];
+  };
+
+  // Handle size selection change
+  const handleSizeChange = (sizeName: string) => {
+    setSelectedSize(sizeName);
+    const sizeOptions = getSizeOptions(selectedProduct);
+    const sizeData = sizeOptions.find(s => s.name === sizeName);
+    if (sizeData) {
+      setSelectedSizeData(sizeData);
+      setCurrentPrice(sizeData.price);
+    }
   };
 
   const handleAddToCart = () => {
@@ -377,6 +409,8 @@ export function ShoppingLayout({
                       setShowProductDetails(true);
                       setCurrentImageIndex(0);
                       setSelectedSize("");
+                      setSelectedSizeData(null);
+                      setCurrentPrice(product.basePrice);
                     }}
                     data-testid={`product-card-${product.id}`}
                   >
@@ -488,8 +522,16 @@ export function ShoppingLayout({
               {/* Product Details - Right Side */}
               <div className="flex-1 space-y-4">
                 <div>
-                  <p className="text-3xl font-bold text-primary">${selectedProduct.basePrice.toFixed(2)}</p>
-                  {selectedProduct.inStock ? (
+                  <p className="text-3xl font-bold text-primary">
+                    ${currentPrice > 0 ? currentPrice.toFixed(2) : selectedProduct.basePrice.toFixed(2)}
+                  </p>
+                  {selectedSizeData ? (
+                    <Badge className={`mt-2 ${selectedSizeData.inStock ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}`}>
+                      {selectedSizeData.inStock 
+                        ? `In Stock (${selectedSizeData.stockQuantity || 0} available)` 
+                        : 'Out of Stock'}
+                    </Badge>
+                  ) : selectedProduct.inStock ? (
                     <Badge className="mt-2 bg-green-100 text-green-800">
                       In Stock ({selectedProduct.stockQuantity || 0} available)
                     </Badge>
@@ -505,20 +547,25 @@ export function ShoppingLayout({
                   <Label className="text-base font-medium">
                     Select Size <span className="text-red-500">*</span>
                   </Label>
-                  <Select value={selectedSize} onValueChange={setSelectedSize}>
+                  <Select value={selectedSize} onValueChange={handleSizeChange}>
                     <SelectTrigger data-testid="select-product-size">
                       <SelectValue placeholder="Choose a size..." />
                     </SelectTrigger>
                     <SelectContent>
-                      {getSizeOptions(selectedProduct).map((option) => (
-                        <SelectItem key={option.value} value={option.value}>
-                          {option.label}
+                      {getSizeOptions(selectedProduct).map((sizeOption) => (
+                        <SelectItem 
+                          key={sizeOption.name} 
+                          value={sizeOption.name}
+                          disabled={!sizeOption.inStock}
+                        >
+                          {sizeOption.name} - ${sizeOption.price.toFixed(2)} 
+                          {!sizeOption.inStock && ' (Out of Stock)'}
                         </SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
                   <p className="text-xs text-muted-foreground">
-                    Please select a size to continue
+                    Price varies by size selection
                   </p>
                 </div>
 
@@ -530,7 +577,7 @@ export function ShoppingLayout({
                       <SelectValue placeholder="1" />
                     </SelectTrigger>
                     <SelectContent>
-                      {[...Array(selectedProduct.stockQuantity ?? 10).keys()].map((num) => ( // Limit quantity based on stock
+                      {[...Array(selectedSizeData?.stockQuantity || selectedProduct.stockQuantity || 10).keys()].map((num) => (
                         <SelectItem key={num + 1} value={(num + 1).toString()}>
                           {num + 1}
                         </SelectItem>
@@ -539,12 +586,42 @@ export function ShoppingLayout({
                   </Select>
                 </div>
 
+                {/* Product Details Tabs - Moved above action buttons */}
+                <div className="border-t pt-4">
+                  <div className="space-y-3">
+                    <div>
+                      <h4 className="font-medium text-sm mb-2">Product Details</h4>
+                      <p className="text-sm text-muted-foreground">
+                        {selectedProduct.description || "High-quality product with excellent craftsmanship and attention to detail."}
+                      </p>
+                    </div>
+                    
+                    <div>
+                      <h4 className="font-medium text-sm mb-2">Specifications</h4>
+                      <div className="space-y-1 text-sm text-muted-foreground">
+                        <div className="flex justify-between">
+                          <span>Material:</span>
+                          <span>Premium Quality</span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span>Care:</span>
+                          <span>Machine Washable</span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span>Origin:</span>
+                          <span>Imported</span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
                 {/* Action Buttons */}
                 <div className="flex gap-3 pt-4">
                   <Button
                     className="flex-1"
                     onClick={handleAddToCart}
-                    disabled={!selectedProduct.inStock || !selectedSize}
+                    disabled={!selectedSize || (selectedSizeData && !selectedSizeData.inStock)}
                     data-testid="button-add-to-cart"
                   >
                     <ShoppingCart className="h-4 w-4 mr-2" />
@@ -568,7 +645,7 @@ export function ShoppingLayout({
                     variant="outline"
                     className="flex-1"
                     onClick={handleSendAsGift}
-                    disabled={!selectedProduct.inStock || !selectedSize}
+                    disabled={!selectedSize || (selectedSizeData && !selectedSizeData.inStock)}
                     data-testid="button-send-as-gift"
                   >
                     <Gift className="h-4 w-4 mr-2" />
