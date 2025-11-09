@@ -8,6 +8,7 @@ interface SwipeNavigationContextType {
   isTransitioning: boolean;
   transitionDirection: 'left' | 'right' | null;
   swipeOffset: number;
+  animationProgress: number;
 }
 
 const SwipeNavigationContext = createContext<SwipeNavigationContextType | undefined>(undefined);
@@ -23,6 +24,7 @@ export function SwipeNavigationProvider({ children }: SwipeNavigationProviderPro
   const [isTransitioning, setIsTransitioning] = useState(false);
   const [transitionDirection, setTransitionDirection] = useState<'left' | 'right' | null>(null);
   const [swipeOffset, setSwipeOffset] = useState(0);
+  const [animationProgress, setAnimationProgress] = useState(0);
   
   const touchStartXRef = useState(0)[0];
   const touchStartYRef = useState(0)[0];
@@ -59,9 +61,28 @@ export function SwipeNavigationProvider({ children }: SwipeNavigationProviderPro
     if (nextStepData) {
       setTransitionDirection('left');
       setIsTransitioning(true);
+      setAnimationProgress(0);
+      
+      // Smooth animation progress
+      const startTime = Date.now();
+      const duration = 300;
+      
+      const animate = () => {
+        const elapsed = Date.now() - startTime;
+        const progress = Math.min(elapsed / duration, 1);
+        setAnimationProgress(progress);
+        
+        if (progress < 1) {
+          requestAnimationFrame(animate);
+        } else {
+          setIsTransitioning(false);
+          setAnimationProgress(0);
+        }
+      };
+      
       setTimeout(() => {
         performNavigation(nextStepData);
-        setTimeout(() => setIsTransitioning(false), 300);
+        requestAnimationFrame(animate);
       }, 50);
     }
   }, [location, currentStep, performNavigation]);
@@ -78,9 +99,28 @@ export function SwipeNavigationProvider({ children }: SwipeNavigationProviderPro
     if (prevStepData) {
       setTransitionDirection('right');
       setIsTransitioning(true);
+      setAnimationProgress(0);
+      
+      // Smooth animation progress
+      const startTime = Date.now();
+      const duration = 300;
+      
+      const animate = () => {
+        const elapsed = Date.now() - startTime;
+        const progress = Math.min(elapsed / duration, 1);
+        setAnimationProgress(progress);
+        
+        if (progress < 1) {
+          requestAnimationFrame(animate);
+        } else {
+          setIsTransitioning(false);
+          setAnimationProgress(0);
+        }
+      };
+      
       setTimeout(() => {
         performNavigation(prevStepData);
-        setTimeout(() => setIsTransitioning(false), 300);
+        requestAnimationFrame(animate);
       }, 50);
     }
   }, [location, currentStep, performNavigation]);
@@ -178,7 +218,8 @@ export function SwipeNavigationProvider({ children }: SwipeNavigationProviderPro
         setDisabled,
         isTransitioning,
         transitionDirection,
-        swipeOffset
+        swipeOffset,
+        animationProgress
       }}
     >
       {children}

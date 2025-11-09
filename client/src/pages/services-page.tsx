@@ -72,7 +72,32 @@ export default function ServicesPage() {
     label: `Services - ${activeTab} - ${activeSubTab}`
   });
 
-  const { swipeOffset, isTransitioning } = useSwipeNavigation();
+  const { swipeOffset, isTransitioning, transitionDirection, animationProgress } = useSwipeNavigation();
+  
+  // Calculate animation transform and opacity
+  const getAnimationStyle = () => {
+    if (!isTransitioning) {
+      return {
+        transform: `translateX(${swipeOffset}px)`,
+        transition: swipeOffset === 0 ? 'transform 0.2s ease-out' : 'none',
+        opacity: 1
+      };
+    }
+    
+    const direction = transitionDirection === 'left' ? -1 : 1;
+    const slideDistance = 30; // pixels to slide
+    const progress = animationProgress;
+    
+    // Easing function for smooth animation
+    const easeOutCubic = (t: number) => 1 - Math.pow(1 - t, 3);
+    const easedProgress = easeOutCubic(progress);
+    
+    return {
+      transform: `translateX(${direction * slideDistance * (1 - easedProgress)}px)`,
+      opacity: 0.3 + (0.7 * easedProgress),
+      transition: 'none'
+    };
+  };
 
   // Listen for scroll to show/hide back to top button
   useEffect(() => {
@@ -363,10 +388,7 @@ export default function ServicesPage() {
           </div>
 
           <div 
-            style={{
-              transform: `translateX(${swipeOffset}px)`,
-              transition: isTransitioning ? 'transform 0.3s cubic-bezier(0.4, 0, 0.2, 1)' : swipeOffset === 0 ? 'transform 0.2s ease-out' : 'none'
-            }}
+            style={getAnimationStyle()}
           >
             {/* Main Category Tabs */}
             <Tabs value={activeTab} onValueChange={handleTabChange} className="w-full mb-4">

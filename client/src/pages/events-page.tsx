@@ -84,7 +84,32 @@ export default function EventsPage() {
     label: `Events - ${activeEventTab}`
   });
 
-  const { swipeOffset, isTransitioning } = useSwipeNavigation();
+  const { swipeOffset, isTransitioning, transitionDirection, animationProgress } = useSwipeNavigation();
+  
+  // Calculate animation transform and opacity
+  const getAnimationStyle = () => {
+    if (!isTransitioning) {
+      return {
+        transform: `translateX(${swipeOffset}px)`,
+        transition: swipeOffset === 0 ? 'transform 0.2s ease-out' : 'none',
+        opacity: 1
+      };
+    }
+    
+    const direction = transitionDirection === 'left' ? -1 : 1;
+    const slideDistance = 30; // pixels to slide
+    const progress = animationProgress;
+    
+    // Easing function for smooth animation
+    const easeOutCubic = (t: number) => 1 - Math.pow(1 - t, 3);
+    const easedProgress = easeOutCubic(progress);
+    
+    return {
+      transform: `translateX(${direction * slideDistance * (1 - easedProgress)}px)`,
+      opacity: 0.3 + (0.7 * easedProgress),
+      transition: 'none'
+    };
+  };
 
   // Join challenge mutation
   const joinChallengeMutation = useMutation({
@@ -844,10 +869,7 @@ export default function EventsPage() {
         </section>
 
         <div 
-          style={{
-            transform: `translateX(${swipeOffset}px)`,
-            transition: isTransitioning ? 'transform 0.3s cubic-bezier(0.4, 0, 0.2, 1)' : swipeOffset === 0 ? 'transform 0.2s ease-out' : 'none'
-          }}
+          style={getAnimationStyle()}
         >
           <Tabs value={activeEventTab} onValueChange={setActiveEventTab}>
             <TabsList className="grid grid-cols-3 mb-4" style={{ backgroundColor: 'rgba(255, 166, 0, 1)' }}>
