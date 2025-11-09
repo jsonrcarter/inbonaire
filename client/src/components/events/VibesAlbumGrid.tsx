@@ -89,8 +89,8 @@ export function VibesAlbumGrid() {
               )}
               
               {/* Photo Count Badge */}
-              <div className="absolute bottom-2 right-2 bg-black/70 text-white px-2 py-1 rounded-full text-xs flex items-center gap-1">
-                <ImageIcon className="h-3 w-3" />
+              <div className="absolute bottom-2 right-2 bg-black/90 text-white px-3 py-1.5 rounded-full text-sm font-semibold flex items-center gap-1.5 shadow-lg">
+                <ImageIcon className="h-3.5 w-3.5" />
                 {album.photoCount}
               </div>
             </div>
