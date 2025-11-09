@@ -1,0 +1,87 @@
+{
+  "prompt": {
+    "objective": "Implement complete UI and functional updates across Food tab, Bottom Navigation Bar, and Checkout/Payment Window in the inBonaire app.",
+
+    "updates": {
+      "1_food_tab": {
+        "description": "Redesign and improve the Food Tab UI for better usability and consistent theming.",
+        "requirements": [
+          "Match the color, reaction, and theme of the Services sub-tabs for visual consistency.",
+          "Highlight the active category tab with a bright orange color.",
+          "Rename 'Local Soul Food' to 'Local Cuisine'.",
+          "Each restaurant card must display the price range of menu items, showing the cheapest and most expensive items rounded to whole numbers (no cents).",
+          "Price range is automatically calculated and updated from the restaurant’s menu data.",
+          "Include clear, scrollable filter tags above restaurant listings (e.g., Local Cuisine, Vegan, Seafood, Fast Food).",
+          "Maintain responsive card design with proper spacing and alignment."
+        ]
+      },
+
+      "2_bottom_navigation_bar": {
+        "description": "Enhance and modernize the bottom navigation bar UI.",
+        "requirements": [
+          "Keep the five core tabs: Home, Food, Shopping, Services, and Events.",
+          "Set the navigation bar background to white with 25% opacity.",
+          "Add a subtle blur effect for a glowing aesthetic.",
+          "Highlight the active tab with animation or glow effect using inBonaire brand orange.",
+          "Ensure dark mode inverts colors while maintaining brand theme consistency.",
+          "Slightly increase icon size and ensure all tabs include visible labels for accessibility."
+        ]
+      },
+
+      "3_checkout_and_payment_window": {
+        "description": "Redesign the event ticket checkout and payment popup window for better functionality and clarity.",
+        "features": [
+          "When a user clicks 'Buy (Tickets)', a new popup window opens for payment processing.",
+          "Display available ticket types (Early Bird, General, VIP) with prices.",
+          "Mark sold-out tickets as 'SOLD OUT' in red and disable selection.",
+          "Payment methods available: 1. InWallet  2. Card Payment (Cash option removed).",
+          "Add 'Send as Gift' option — when selected, open a popup showing the user’s friend list to send a gift request.",
+          "Upon successful payment, generate a unique Ticket Number and QR Code.",
+          "Display the QR code and ticket confirmation on screen for 3 seconds after payment.",
+          "Automatically store the new ticket in the user's Dashboard under the Events Overview card."
+        ],
+        "dashboard_ticket_display": {
+          "layout": "Grid-based display showing all purchased tickets as clickable cards.",
+          "ticket_card_fields": [
+            "Event image or placeholder with ticket icon",
+            "Ticket icon badge on top-right corner",
+            "Event title",
+            "Event date",
+            "Status badge: ACTIVE, USED, or CANCELLED"
+          ],
+          "interaction": "Clicking a ticket opens TicketDetailsPopup showing event cover photo, event details, ticket number (large), and QR code for scanning and validation."
+        }
+      },
+
+      "4_your_information_tab": {
+        "description": "Update order and delivery information behavior for clarity and automation.",
+        "requirements": [
+          "Automatically fill in full name, phone number, and email for logged-in users from account details.",
+          "Only display the Delivery Address input box if the user selects Delivery as the order type.",
+          "Allow users to manually edit or update delivery addresses.",
+          "Move 'Send as Gift' option from the Payment tab to the Your Information tab for better user flow.",
+          "Synchronize delivery location details across the user's account and order summary for consistency."
+        ]
+      },
+
+      "5_order_fee_and_logic_updates": {
+        "description": "Apply consistent order fees and system logic across all order types.",
+        "requirements": [
+          "Automatically apply a $2.50 order fee to every order processed through the app.",
+          "Ensure the delivery address synchronizes between the order details page and user information tab.",
+          "Streamline order flow with 'Next' buttons in each step for a smoother and faster checkout experience."
+        ]
+      }
+    },
+
+    "integration_notes": {
+      "testing": [
+        "Ensure new UI changes appear correctly in both preview and deployed versions.",
+        "Verify that all dynamic updates (price range, ticket status, QR code) refresh in real time.",
+        "Test in both light and dark mode for UI consistency."
+      ],
+      "compatibility": "Ensure updates integrate seamlessly with existing inBonaire ecosystem apps (Consumer, Teams, Support).",
+      "output_expectation": "Replit AI should rebuild UI components, apply new styling, add logic for dynamic data updates, and ensure all changes are visible in deployed and preview builds."
+    }
+  }
+}
