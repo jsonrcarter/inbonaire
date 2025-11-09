@@ -342,7 +342,7 @@ export default function FoodPage() {
                 <TabsTrigger 
                   value="ALL" 
                   className="flex items-center gap-1 data-[state=active]:text-white data-[state=active]:font-semibold transition-all duration-300" 
-                  style={{ backgroundColor: selectedCategory === "ALL" ? '#FF6B35' : 'transparent' }}
+                  style={{ backgroundColor: selectedCategory === "ALL" ? '#C2410C' : 'transparent' }}
                 >
                   <span className="text-base">🍴</span>
                   All
@@ -352,7 +352,7 @@ export default function FoodPage() {
                     key={category.id}
                     value={category.id} 
                     className="flex items-center gap-1 data-[state=active]:text-white data-[state=active]:font-semibold transition-all duration-300" 
-                    style={{ backgroundColor: selectedCategory === category.id ? '#FF6B35' : 'transparent' }}
+                    style={{ backgroundColor: selectedCategory === category.id ? '#C2410C' : 'transparent' }}
                   >
                     <span className="text-base">{category.icon}</span>
                     {category.label}
