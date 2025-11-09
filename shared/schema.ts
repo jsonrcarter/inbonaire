@@ -1730,3 +1730,142 @@ export type InsertProduct = z.infer<typeof insertProductSchema>;
 
 // Export orders alias to match storage imports
 export const orders = newOrders;
+
+// ============================================================================
+// VIBES FEATURE - Event Photo Albums
+// ============================================================================
+
+// Album status enum
+export const albumStatusEnum = pgEnum('album_status', ['UPCOMING', 'LIVE', 'ARCHIVED']);
+export const albumVisibilityEnum = pgEnum('album_visibility', ['PUBLIC', 'HIDDEN']);
+
+// Event Albums - auto-created for completed/in-progress events
+export const eventAlbums = pgTable("event_albums", {
+  id: serial("id").primaryKey(),
+  eventId: integer("event_id").notNull(),
+  status: albumStatusEnum("status").default('UPCOMING').notNull(),
+  visibility: albumVisibilityEnum("visibility").default('PUBLIC').notNull(),
+  openedAt: timestamp("opened_at"),
+  closedAt: timestamp("closed_at"),
+  expiresAt: timestamp("expires_at").notNull(), // 30 days after event
+  autoDeleteAt: timestamp("auto_delete_at").notNull(), // When to delete from storage
+  createdAt: timestamp("created_at").defaultNow(),
+}, (table) => {
+  return {
+    // One live album per event
+    uniqueLiveAlbum: uniqueIndex("unique_event_live_album").on(table.eventId, table.status)
+  };
+});
+
+export const insertEventAlbumSchema = createInsertSchema(eventAlbums).omit({
+  id: true,
+  createdAt: true,
+});
+
+// Photo hidden reason enum
+export const photoHiddenReasonEnum = pgEnum('photo_hidden_reason', ['FLAGGED', 'MANUAL', 'EXPIRED']);
+
+// Event Photos - user-uploaded photos for events
+export const eventPhotos = pgTable("event_photos", {
+  id: serial("id").primaryKey(),
+  albumId: integer("album_id").notNull(),
+  eventId: integer("event_id").notNull(), // Denormalized for fast queries
+  userId: integer("user_id").notNull(),
+  ticketId: integer("ticket_id"), // For audit trail
+  storageKey: text("storage_key").notNull(), // Firebase/GCS path
+  thumbnailKey: text("thumbnail_key"), // Thumbnail path
+  caption: text("caption"), // Max 50 chars validated at app level
+  isHidden: boolean("is_hidden").default(false).notNull(),
+  hiddenReason: photoHiddenReasonEnum("hidden_reason"),
+  flaggedCount: integer("flagged_count").default(0).notNull(),
+  likeCount: integer("like_count").default(0).notNull(), // Cached count
+  viewCount: integer("view_count").default(0).notNull(), // View counter
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertEventPhotoSchema = createInsertSchema(eventPhotos).omit({
+  id: true,
+  flaggedCount: true,
+  likeCount: true,
+  viewCount: true,
+  createdAt: true,
+});
+
+// Photo Likes - track who liked which photos
+export const photoLikes = pgTable("photo_likes", {
+  id: serial("id").primaryKey(),
+  photoId: integer("photo_id").notNull(),
+  userId: integer("user_id").notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+}, (table) => {
+  return {
+    // One like per user per photo
+    uniquePhotoLike: uniqueIndex("unique_photo_like").on(table.photoId, table.userId)
+  };
+});
+
+export const insertPhotoLikeSchema = createInsertSchema(photoLikes).omit({
+  id: true,
+  createdAt: true,
+});
+
+// Flag status enum
+export const flagStatusEnum = pgEnum('flag_status', ['PENDING', 'REVIEWED', 'ESCALATED']);
+export const flagReasonEnum = pgEnum('flag_reason', ['INAPPROPRIATE', 'SPAM', 'COPYRIGHT', 'OTHER']);
+
+// Photo Flags - moderation system
+export const photoFlags = pgTable("photo_flags", {
+  id: serial("id").primaryKey(),
+  photoId: integer("photo_id").notNull(),
+  userId: integer("user_id").notNull(),
+  reason: flagReasonEnum("reason").notNull(),
+  reasonText: text("reason_text"), // User-provided text
+  status: flagStatusEnum("status").default('PENDING').notNull(),
+  reviewedAt: timestamp("reviewed_at"),
+  reviewedBy: integer("reviewed_by"), // Support user ID
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertPhotoFlagSchema = createInsertSchema(photoFlags).omit({
+  id: true,
+  status: true,
+  reviewedAt: true,
+  reviewedBy: true,
+  createdAt: true,
+});
+
+// Event Ratings - star ratings for events
+export const eventRatings = pgTable("event_ratings", {
+  id: serial("id").primaryKey(),
+  eventId: integer("event_id").notNull(),
+  userId: integer("user_id").notNull(),
+  rating: integer("rating").notNull(), // 1-5 stars
+  comment: text("comment"), // Optional comment
+  createdAt: timestamp("created_at").defaultNow(),
+}, (table) => {
+  return {
+    // One rating per user per event
+    uniqueEventRating: uniqueIndex("unique_event_rating").on(table.eventId, table.userId)
+  };
+});
+
+export const insertEventRatingSchema = createInsertSchema(eventRatings).omit({
+  id: true,
+  createdAt: true,
+});
+
+// Vibes types
+export type EventAlbum = typeof eventAlbums.$inferSelect;
+export type InsertEventAlbum = z.infer<typeof insertEventAlbumSchema>;
+
+export type EventPhoto = typeof eventPhotos.$inferSelect;
+export type InsertEventPhoto = z.infer<typeof insertEventPhotoSchema>;
+
+export type PhotoLike = typeof photoLikes.$inferSelect;
+export type InsertPhotoLike = z.infer<typeof insertPhotoLikeSchema>;
+
+export type PhotoFlag = typeof photoFlags.$inferSelect;
+export type InsertPhotoFlag = z.infer<typeof insertPhotoFlagSchema>;
+
+export type EventRating = typeof eventRatings.$inferSelect;
+export type InsertEventRating = z.infer<typeof insertEventRatingSchema>;
