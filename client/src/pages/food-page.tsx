@@ -103,7 +103,7 @@ export default function FoodPage() {
 
   // Restaurant categories with icons
   const RESTAURANT_CATEGORIES = [
-    { id: "LOCAL_CUISINE", label: "Local Cuisine", icon: "🌴" },
+    { id: "LOCAL_CUISINE", label: "Local Soul Food", icon: "🌴" },
     { id: "FINE_DINING", label: "Fine dining", icon: "🍽️" },
     { id: "INTERNATIONAL", label: "International", icon: "🌎" },
     { id: "FAST_FOOD", label: "Fast food", icon: "🍔" },
@@ -338,11 +338,14 @@ export default function FoodPage() {
           {/* Category Filters - Using Tabs component to match Services tab style */}
           <div className="mb-4">
             <Tabs value={selectedCategory} onValueChange={setSelectedCategory} className="w-full">
-              <TabsList className="w-full h-10 overflow-x-auto scrollbar-hide" style={{ backgroundColor: 'rgba(255, 166, 0, 0.1)' }}>
+              <TabsList className="w-full h-10 overflow-x-auto scrollbar-hide" style={{ backgroundColor: 'rgba(255, 166, 0, 0.15)' }}>
                 <TabsTrigger 
                   value="ALL" 
-                  className="flex items-center gap-1 data-[state=active]:text-white data-[state=active]:font-semibold transition-all duration-300" 
-                  style={{ backgroundColor: selectedCategory === "ALL" ? '#C2410C' : 'transparent' }}
+                  className="flex items-center gap-1 data-[state=active]:text-white data-[state=active]:font-semibold transition-all duration-300 whitespace-nowrap" 
+                  style={{ 
+                    backgroundColor: selectedCategory === "ALL" ? '#FFA600' : 'transparent',
+                    color: selectedCategory === "ALL" ? 'white' : 'inherit'
+                  }}
                 >
                   <span className="text-base">🍴</span>
                   All
@@ -351,8 +354,11 @@ export default function FoodPage() {
                   <TabsTrigger 
                     key={category.id}
                     value={category.id} 
-                    className="flex items-center gap-1 data-[state=active]:text-white data-[state=active]:font-semibold transition-all duration-300" 
-                    style={{ backgroundColor: selectedCategory === category.id ? '#C2410C' : 'transparent' }}
+                    className="flex items-center gap-1 data-[state=active]:text-white data-[state=active]:font-semibold transition-all duration-300 whitespace-nowrap" 
+                    style={{ 
+                      backgroundColor: selectedCategory === category.id ? '#FFA600' : 'transparent',
+                      color: selectedCategory === category.id ? 'white' : 'inherit'
+                    }}
                   >
                     <span className="text-base">{category.icon}</span>
                     {category.label}
