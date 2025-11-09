@@ -10,34 +10,6 @@ deploymentTarget = "autoscale"
 build = ["sh", "-c", "npm run build"]
 run = ["sh", "-c", "npm run start"]
 
-[[ports]]
-localPort = 5000
-externalPort = 80
-
-[[ports]]
-localPort = 32853
-externalPort = 4200
-
-[[ports]]
-localPort = 35303
-externalPort = 3001
-
-[[ports]]
-localPort = 35327
-externalPort = 5000
-
-[[ports]]
-localPort = 41885
-externalPort = 3002
-
-[[ports]]
-localPort = 41967
-externalPort = 3003
-
-[[ports]]
-localPort = 45837
-externalPort = 3000
-
 [workflows]
 runButton = "Clean Development Server"
 
