@@ -68,8 +68,11 @@ import {
 } from "@shared/schema";
 import expressSession from "express-session";
 import createMemoryStore from "memorystore";
+import connectPg from "connect-pg-simple";
+import { pool } from "./db";
 
 const MemoryStore = createMemoryStore(expressSession);
+const PostgresSessionStore = connectPg(expressSession);
 
 export interface IStorage {
   // Database reset method
@@ -536,8 +539,10 @@ export class MemStorage implements IStorage {
   private orderItemCurrentId: number;
 
   constructor() {
-    this.sessionStore = new MemoryStore({
-      checkPeriod: 86400000 // prune expired sessions every 24 hours
+    // Use PostgreSQL for persistent session storage
+    this.sessionStore = new PostgresSessionStore({
+      pool,
+      createTableIfMissing: true
     });
 
     this.users = new Map();
@@ -4016,11 +4021,6 @@ export class MemStorage implements IStorage {
 
 import { db } from "./db";
 import { eq, and, desc, asc, gte, lte, like, sql } from "drizzle-orm";
-import connectPg from "connect-pg-simple";
-import session from "express-session";
-import { pool } from "./db";
-
-const PostgresSessionStore = connectPg(session);
 
 export class DatabaseStorage implements IStorage {
   sessionStore: session.SessionStore;
