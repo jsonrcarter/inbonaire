@@ -45,7 +45,7 @@ import { TicketPurchaseModal } from "@/components/events/TicketPurchaseModal";
 import { VibesAlbumGrid } from "@/components/events/VibesAlbumGrid";
 import { useSwipeRegistration } from "@/hooks/use-swipe-registration";
 import { NavigationStep } from "@/lib/navigation-sequence";
-import { useSwipeNavigation } from "@/hooks/use-swipe-navigation";
+import { useSwipeNavigation } from "@/contexts/swipe-navigation-context";
 
 export default function EventsPage() {
   const { user } = useAuth();
