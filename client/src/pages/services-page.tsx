@@ -51,7 +51,7 @@ import {
 import { useToast } from "@/hooks/use-toast";
 import { useSwipeRegistration } from "@/hooks/use-swipe-registration";
 import { NavigationStep } from "@/lib/navigation-sequence";
-import { useSwipeNavigation } from "@/hooks/use-swipe-navigation";
+import { useSwipeNavigation } from "@/contexts/swipe-navigation-context";
 
 export default function ServicesPage() {
   const [activeTab, setActiveTab] = useState("WELLNESS");

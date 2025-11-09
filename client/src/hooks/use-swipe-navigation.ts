@@ -7,9 +7,6 @@ interface SwipeNavigationOptions {
   disabled?: boolean;
 }
 
-// Placeholder for SwipeNavigationContext to make the code runnable
-const SwipeNavigationContext = React.createContext<any>(undefined);
-
 export function useSwipeNavigation({
   onSwipeLeft,
   onSwipeRight,
