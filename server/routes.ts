@@ -1091,6 +1091,42 @@ async function seedDatabase() {
       viewCount: 92
     });
 
+    const tastePhoto4 = await storage.createEventPhoto({
+      albumId: tasteAlbum.id,
+      eventId: pastTasteOfBonaire.id,
+      userId: demoAttendee.id,
+      storageKey: "demo/taste-photo-4.jpg",
+      thumbnailKey: "demo/taste-photo-4-thumb.jpg",
+      caption: "Fresh grilled fish 🐟",
+      isHidden: false,
+      likeCount: 45,
+      viewCount: 234
+    });
+
+    const tastePhoto5 = await storage.createEventPhoto({
+      albumId: tasteAlbum.id,
+      eventId: pastTasteOfBonaire.id,
+      userId: demoAttendee.id,
+      storageKey: "demo/taste-photo-5.jpg",
+      thumbnailKey: "demo/taste-photo-5-thumb.jpg",
+      caption: "Amazing tropical cocktails",
+      isHidden: false,
+      likeCount: 37,
+      viewCount: 178
+    });
+
+    const tastePhoto6 = await storage.createEventPhoto({
+      albumId: tasteAlbum.id,
+      eventId: pastTasteOfBonaire.id,
+      userId: demoAttendee.id,
+      storageKey: "demo/taste-photo-6.jpg",
+      thumbnailKey: "demo/taste-photo-6-thumb.jpg",
+      caption: "The perfect island feast!",
+      isHidden: false,
+      likeCount: 52,
+      viewCount: 289
+    });
+
     // Create demo photos for Beach Festival album
     const beachPhoto1 = await storage.createEventPhoto({
       albumId: beachAlbum.id,
@@ -1126,6 +1162,42 @@ async function seedDatabase() {
       isHidden: false,
       likeCount: 28,
       viewCount: 156
+    });
+
+    const beachPhoto4 = await storage.createEventPhoto({
+      albumId: beachAlbum.id,
+      eventId: pastBeachFestival.id,
+      userId: demoAttendee.id,
+      storageKey: "demo/beach-photo-4.jpg",
+      thumbnailKey: "demo/beach-photo-4-thumb.jpg",
+      caption: "Dancing under the stars 💃✨",
+      isHidden: false,
+      likeCount: 61,
+      viewCount: 342
+    });
+
+    const beachPhoto5 = await storage.createEventPhoto({
+      albumId: beachAlbum.id,
+      eventId: pastBeachFestival.id,
+      userId: demoAttendee.id,
+      storageKey: "demo/beach-photo-5.jpg",
+      thumbnailKey: "demo/beach-photo-5-thumb.jpg",
+      caption: "Live band performance 🎸",
+      isHidden: false,
+      likeCount: 55,
+      viewCount: 298
+    });
+
+    const beachPhoto6 = await storage.createEventPhoto({
+      albumId: beachAlbum.id,
+      eventId: pastBeachFestival.id,
+      userId: demoAttendee.id,
+      storageKey: "demo/beach-photo-6.jpg",
+      thumbnailKey: "demo/beach-photo-6-thumb.jpg",
+      caption: "Best night ever with friends!",
+      isHidden: false,
+      likeCount: 73,
+      viewCount: 421
     });
 
     // Seed users
