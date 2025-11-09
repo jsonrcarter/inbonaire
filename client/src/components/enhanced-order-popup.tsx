@@ -208,9 +208,9 @@ export function EnhancedOrderPopup({
     return sum + (parseFloat(item.price) * item.quantity);
   }, 0);
 
-  const deliveryFee = orderType === "delivery" ? 3.50 : 0;
-  const tax = (subtotal + deliveryFee) * 0.1; // 10% tax
-  const total = subtotal + deliveryFee + tax;
+  const orderFee = 2.50; // Universal order fee for all orders
+  const tax = (subtotal + orderFee) * 0.1; // 10% tax
+  const total = subtotal + orderFee + tax;
 
   // Validation function
   const validateCurrentStep = () => {
@@ -346,7 +346,7 @@ export function EnhancedOrderPopup({
       })),
       subtotal,
       taxAmount: tax,
-      deliveryFee,
+      deliveryFee: orderFee,
       totalAmount: total,
       paymentMethodId: paymentMethod === "card" ? 1 : null, // Mock payment method
       specialInstructions: clientInfo.specialInstructions,
@@ -589,12 +589,10 @@ export function EnhancedOrderPopup({
                     <span>Subtotal:</span>
                     <span>${subtotal.toFixed(2)}</span>
                   </div>
-                  {deliveryFee > 0 && (
-                    <div className="flex justify-between">
-                      <span>Delivery Fee:</span>
-                      <span>${deliveryFee.toFixed(2)}</span>
-                    </div>
-                  )}
+                  <div className="flex justify-between">
+                    <span>Order Fee:</span>
+                    <span>${orderFee.toFixed(2)}</span>
+                  </div>
                   <div className="flex justify-between">
                     <span>Tax (10%):</span>
                     <span>${tax.toFixed(2)}</span>

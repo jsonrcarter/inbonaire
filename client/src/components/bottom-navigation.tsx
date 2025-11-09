@@ -27,61 +27,71 @@ export function BottomNavigation() {
   // Show business navigation for business users
   if (user && user.role === "BUSINESS") {
     return (
-      <nav className="fixed bottom-0 left-0 right-0 backdrop-blur-sm border-t border-border z-40" style={{ backgroundColor: 'rgba(235, 235, 235, 0.3)' }}>
+      <nav className="fixed bottom-0 left-0 right-0 backdrop-blur-md border-t border-border z-40 bg-white/25 dark:bg-black/25">
         <div className="flex items-center justify-around h-16 max-w-md mx-auto px-4">
           <Link
             href="/business-dashboard"
             className={cn(
-              "flex flex-col items-center justify-center space-y-1 text-xs transition-colors min-w-0 flex-1",
-              isActive('/business-dashboard') ? "text-primary" : "text-muted-foreground"
+              "flex flex-col items-center justify-center space-y-1 text-xs transition-all duration-300 min-w-0 flex-1",
+              isActive('/business-dashboard') 
+                ? "text-orange-500 drop-shadow-[0_0_8px_rgba(249,115,22,0.6)] scale-105" 
+                : "text-muted-foreground hover:text-foreground"
             )}
           >
-            <Store className="h-5 w-5" />
-            <span>Dashboard</span>
+            <Store className="h-6 w-6" />
+            <span className="font-medium">Dashboard</span>
           </Link>
 
           <Link
             href="/business-orders"
             className={cn(
-              "flex flex-col items-center justify-center space-y-1 text-xs transition-colors min-w-0 flex-1",
-              isActive('/business-orders') ? "text-primary" : "text-muted-foreground"
+              "flex flex-col items-center justify-center space-y-1 text-xs transition-all duration-300 min-w-0 flex-1",
+              isActive('/business-orders') 
+                ? "text-orange-500 drop-shadow-[0_0_8px_rgba(249,115,22,0.6)] scale-105" 
+                : "text-muted-foreground hover:text-foreground"
             )}
           >
-            <ShoppingCart className="h-5 w-5" />
-            <span>Orders</span>
+            <ShoppingCart className="h-6 w-6" />
+            <span className="font-medium">Orders</span>
           </Link>
 
           <Link
             href="/business-inventory"
             className={cn(
-              "flex flex-col items-center justify-center space-y-1 text-xs transition-colors min-w-0 flex-1",
-              isActive('/business-inventory') ? "text-primary" : "text-muted-foreground"
+              "flex flex-col items-center justify-center space-y-1 text-xs transition-all duration-300 min-w-0 flex-1",
+              isActive('/business-inventory') 
+                ? "text-orange-500 drop-shadow-[0_0_8px_rgba(249,115,22,0.6)] scale-105" 
+                : "text-muted-foreground hover:text-foreground"
             )}
           >
-            <Package className="h-5 w-5" />
-            <span>Inventory</span>
+            <Package className="h-6 w-6" />
+            <span className="font-medium">Inventory</span>
           </Link>
 
           <Link
             href="/business-analytics"
             className={cn(
-              "flex flex-col items-center justify-center space-y-1 text-xs transition-colors min-w-0 flex-1",
-              isActive('/business-analytics') ? "text-primary" : "text-muted-foreground"
+              "flex flex-col items-center justify-center space-y-1 text-xs transition-all duration-300 min-w-0 flex-1",
+              isActive('/business-analytics') 
+                ? "text-orange-500 drop-shadow-[0_0_8px_rgba(249,115,22,0.6)] scale-105" 
+                : "text-muted-foreground hover:text-foreground"
             )}
           >
-            <BarChart3 className="h-5 w-5" />
-            <span>Analytics</span>
+            <BarChart3 className="h-6 w-6" />
+            <span className="font-medium">Analytics</span>
           </Link>
 
           <Link
             href="/profile"
             className={cn(
-              "flex flex-col items-center justify-center space-y-1 text-xs transition-colors min-w-0 flex-1",
-              isActive('/profile') ? "text-primary" : "text-muted-foreground"
+              "flex flex-col items-center justify-center space-y-1 text-xs transition-all duration-300 min-w-0 flex-1",
+              isActive('/profile') 
+                ? "text-orange-500 drop-shadow-[0_0_8px_rgba(249,115,22,0.6)] scale-105" 
+                : "text-muted-foreground hover:text-foreground"
             )}
           >
-            <User className="h-5 w-5" />
-            <span>Profile</span>
+            <User className="h-6 w-6" />
+            <span className="font-medium">Profile</span>
           </Link>
         </div>
       </nav>
@@ -90,54 +100,62 @@ export function BottomNavigation() {
 
   // Show consumer navigation for regular users or non-authenticated users
   return (
-    <nav className="fixed bottom-0 left-0 right-0 backdrop-blur-sm border-t border-border z-40" style={{ backgroundColor: 'rgba(235, 235, 235, 0.3)' }}>
+    <nav className="fixed bottom-0 left-0 right-0 backdrop-blur-md border-t border-border z-40 bg-white/25 dark:bg-black/25">
       <div className="flex items-center justify-around h-16 max-w-md mx-auto px-4">
         <Link
           href="/"
           className={cn(
-            "flex flex-col items-center justify-center space-y-1 text-xs transition-colors min-w-0 flex-1",
-            isActive('/') ? "text-primary" : "text-muted-foreground"
+            "flex flex-col items-center justify-center space-y-1 text-xs transition-all duration-300 min-w-0 flex-1",
+            isActive('/') 
+              ? "text-orange-500 drop-shadow-[0_0_8px_rgba(249,115,22,0.6)] scale-105" 
+              : "text-muted-foreground hover:text-foreground"
           )}
           data-testid="nav-food"
         >
-          <UtensilsCrossed className="h-5 w-5" />
-          <span>Food</span>
+          <UtensilsCrossed className="h-6 w-6" />
+          <span className="font-medium">Food</span>
         </Link>
 
         <Link
           href="/shopping"
           className={cn(
-            "flex flex-col items-center justify-center space-y-1 text-xs transition-colors min-w-0 flex-1",
-            isActive('/shopping') ? "text-primary" : "text-muted-foreground"
+            "flex flex-col items-center justify-center space-y-1 text-xs transition-all duration-300 min-w-0 flex-1",
+            isActive('/shopping') 
+              ? "text-orange-500 drop-shadow-[0_0_8px_rgba(249,115,22,0.6)] scale-105" 
+              : "text-muted-foreground hover:text-foreground"
           )}
           data-testid="nav-shopping"
         >
-          <ShoppingBag className="h-5 w-5" />
-          <span>Shopping</span>
+          <ShoppingBag className="h-6 w-6" />
+          <span className="font-medium">Shopping</span>
         </Link>
 
         <Link
           href="/events"
           className={cn(
-            "flex flex-col items-center justify-center space-y-1 text-xs transition-colors min-w-0 flex-1",
-            isActive('/events') ? "text-primary" : "text-muted-foreground"
+            "flex flex-col items-center justify-center space-y-1 text-xs transition-all duration-300 min-w-0 flex-1",
+            isActive('/events') 
+              ? "text-orange-500 drop-shadow-[0_0_8px_rgba(249,115,22,0.6)] scale-105" 
+              : "text-muted-foreground hover:text-foreground"
           )}
           data-testid="nav-events"
         >
-          <Calendar className="h-5 w-5" />
-          <span>Events</span>
+          <Calendar className="h-6 w-6" />
+          <span className="font-medium">Events</span>
         </Link>
 
         <Link
           href="/services"
           className={cn(
-            "flex flex-col items-center justify-center space-y-1 text-xs transition-colors min-w-0 flex-1",
-            isActive('/services') ? "text-primary" : "text-muted-foreground"
+            "flex flex-col items-center justify-center space-y-1 text-xs transition-all duration-300 min-w-0 flex-1",
+            isActive('/services') 
+              ? "text-orange-500 drop-shadow-[0_0_8px_rgba(249,115,22,0.6)] scale-105" 
+              : "text-muted-foreground hover:text-foreground"
           )}
           data-testid="nav-services"
         >
-          <Wrench className="h-5 w-5" />
-          <span>Services</span>
+          <Wrench className="h-6 w-6" />
+          <span className="font-medium">Services</span>
         </Link>
       </div>
     </nav>
