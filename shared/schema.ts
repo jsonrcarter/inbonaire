@@ -1724,5 +1724,9 @@ export type InsertEventTicketType = z.infer<typeof insertEventTicketTypeSchema>;
 export type Ticket = typeof tickets.$inferSelect;
 export type InsertTicket = z.infer<typeof insertTicketSchema>;
 
+// Product types
+export type Product = typeof products.$inferSelect;
+export type InsertProduct = z.infer<typeof insertProductSchema>;
+
 // Export orders alias to match storage imports
 export const orders = newOrders;

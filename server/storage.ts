@@ -4648,7 +4648,6 @@ export class DatabaseStorage implements IStorage {
   }
 }
 
-// Using MemStorage (in-memory) for development
-// NOTE: All data will be lost on server restart. For production deployment,
-// DatabaseStorage needs to be completed to use PostgreSQL for persistent storage.
+// Switching back to MemStorage temporarily due to database schema migration issues
+// DatabaseStorage requires database schema sync via `npm run db:push --force`
 export const storage = new MemStorage();
