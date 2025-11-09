@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useContext } from 'react';
 
 interface SwipeNavigationOptions {
   onSwipeLeft?: () => void;
@@ -6,6 +6,9 @@ interface SwipeNavigationOptions {
   minSwipeDistance?: number;
   disabled?: boolean;
 }
+
+// Placeholder for SwipeNavigationContext to make the code runnable
+const SwipeNavigationContext = React.createContext<any>(undefined);
 
 export function useSwipeNavigation({
   onSwipeLeft,
@@ -24,7 +27,7 @@ export function useSwipeNavigation({
 
     const handleTouchStart = (e: TouchEvent) => {
       const target = e.target as HTMLElement;
-      
+
       if (target.closest('[data-swipe-disabled="true"]') ||
           target.closest('[role="dialog"]') ||
           target.closest('[data-radix-dialog-content]') ||
@@ -40,7 +43,7 @@ export function useSwipeNavigation({
 
     const handleTouchMove = (e: TouchEvent) => {
       if (!isSwipeActive) return;
-      
+
       touchEndX.current = e.touches[0].clientX;
       touchEndY.current = e.touches[0].clientY;
     };
