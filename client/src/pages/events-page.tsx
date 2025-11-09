@@ -88,7 +88,7 @@ export default function EventsPage() {
   });
 
   const { swipeOffset, isTransitioning, transitionDirection, animationProgress } = useSwipeNavigation();
-  
+
   // Calculate animation transform and opacity
   const getAnimationStyle = () => {
     if (!isTransitioning) {
@@ -98,15 +98,15 @@ export default function EventsPage() {
         opacity: 1
       };
     }
-    
+
     const direction = transitionDirection === 'left' ? -1 : 1;
     const slideDistance = 30; // pixels to slide
     const progress = animationProgress;
-    
+
     // Easing function for smooth animation
     const easeOutCubic = (t: number) => 1 - Math.pow(1 - t, 3);
     const easedProgress = easeOutCubic(progress);
-    
+
     return {
       transform: `translateX(${direction * slideDistance * (1 - easedProgress)}px)`,
       opacity: 0.3 + (0.7 * easedProgress),
@@ -892,22 +892,8 @@ export default function EventsPage() {
 
             {/* EVENTS TAB WITH NESTED SUB-TABS */}
             <TabsContent value="events">
-              <Tabs value={activeEventsSubTab} onValueChange={setActiveEventsSubTab}>
-                <TabsList className="grid grid-cols-2 mb-4 w-full">
-                  <TabsTrigger value="upcoming" className="flex items-center gap-1">
-                    <Calendar className="h-4 w-4" />
-                    Upcoming Events
-                  </TabsTrigger>
-                  <TabsTrigger value="vibes" className="flex items-center gap-1">
-                    <ImageIcon className="h-4 w-4" />
-                    Vibes
-                  </TabsTrigger>
-                </TabsList>
-
-                {/* UPCOMING EVENTS SUB-TAB */}
-                <TabsContent value="upcoming">
-                  {/* Birthday Reminders - Horizontal Scroll, 25% smaller */}
-                  {friendsWithBirthdays.length > 0 && (
+              {/* Birthday Reminders - Horizontal Scroll, 25% smaller */}
+              {friendsWithBirthdays.length > 0 && (
                 <div className="mb-6">
                   <h3 className="text-lg font-semibold mb-3">Birthday Reminders</h3>
                   <div className="overflow-x-auto pb-2">
@@ -930,6 +916,20 @@ export default function EventsPage() {
                 </div>
               )}
 
+              <Tabs value={activeEventsSubTab} onValueChange={setActiveEventsSubTab}>
+                <TabsList className="grid grid-cols-2 mb-4 w-full">
+                  <TabsTrigger value="upcoming" className="flex items-center gap-1">
+                    <Calendar className="h-4 w-4" />
+                    Upcoming Events
+                  </TabsTrigger>
+                  <TabsTrigger value="vibes" className="flex items-center gap-1">
+                    <ImageIcon className="h-4 w-4" />
+                    Vibes
+                  </TabsTrigger>
+                </TabsList>
+
+                {/* UPCOMING EVENTS SUB-TAB */}
+                <TabsContent value="upcoming">
               <div className="mb-4">
                 <div className="flex items-center justify-between mb-3">
                   <h2 className="text-xl font-bold">Upcoming Events</h2>
