@@ -61,6 +61,9 @@ export function VibesAlbumGrid() {
           <p className="text-sm text-muted-foreground">
             Photo memories from Bonaire events
           </p>
+          <p className="text-xs text-orange-500 mt-1">
+            Albums are deleted 30 days after the event's conclusion.
+          </p>
         </div>
       </div>
 
