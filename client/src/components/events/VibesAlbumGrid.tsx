@@ -1,8 +1,10 @@
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { ImageIcon, Heart, Star, Calendar, MapPin } from "lucide-react";
 import { format } from "date-fns";
+import { VibesAlbumModal } from "./VibesAlbumModal";
 
 interface VibesAlbum {
   id: number;
@@ -21,6 +23,8 @@ interface VibesAlbum {
 }
 
 export function VibesAlbumGrid() {
+  const [selectedAlbum, setSelectedAlbum] = useState<{ id: number; title: string } | null>(null);
+  
   const { data: albums = [], isLoading } = useQuery<VibesAlbum[]>({
     queryKey: ['/api/vibes']
   });
@@ -72,6 +76,7 @@ export function VibesAlbumGrid() {
           <Card
             key={album.id}
             className="overflow-hidden hover:shadow-lg transition-shadow cursor-pointer"
+            onClick={() => album.event && setSelectedAlbum({ id: album.id, title: album.event.title })}
             data-testid={`vibes-album-${album.id}`}
           >
             {/* Cover Photo */}
@@ -118,6 +123,10 @@ export function VibesAlbumGrid() {
                     variant="outline"
                     size="sm"
                     className="w-full"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setSelectedAlbum({ id: album.id, title: album.event.title });
+                    }}
                     data-testid={`button-view-album-${album.id}`}
                   >
                     <ImageIcon className="h-4 w-4 mr-2" />
@@ -129,6 +138,16 @@ export function VibesAlbumGrid() {
           </Card>
         ))}
       </div>
+
+      {/* Album Modal */}
+      {selectedAlbum && (
+        <VibesAlbumModal
+          open={true}
+          onOpenChange={(open) => !open && setSelectedAlbum(null)}
+          albumId={selectedAlbum.id}
+          eventTitle={selectedAlbum.title}
+        />
+      )}
     </div>
   );
 }

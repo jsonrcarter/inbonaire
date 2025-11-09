@@ -1978,21 +1978,25 @@ app.post("/api/business/setup", async (req, res) => {
     }
   });
 
-  app.get("/api/vibes/:eventId", async (req, res) => {
+  app.get("/api/vibes/:albumId", async (req, res) => {
     try {
-      const eventId = parseInt(req.params.eventId);
-      const album = await storage.getEventAlbumByEventId(eventId);
+      const albumId = parseInt(req.params.albumId);
+      const album = await storage.getEventAlbum(albumId);
       
       if (!album) {
-        return res.status(404).json({ message: "Vibes album not found for this event" });
+        return res.status(404).json({ message: "Vibes album not found" });
       }
 
       // Get event information
-      const event = await storage.getEvent(eventId);
+      const event = await storage.getEvent(album.eventId);
+      
+      // Get photos for this album
+      const photos = await storage.listEventPhotos(albumId);
       
       res.json({
         ...album,
-        event: event || null
+        event: event || null,
+        photos: photos || []
       });
     } catch (error) {
       console.error("Error fetching Vibes album:", error);

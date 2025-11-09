@@ -321,7 +321,9 @@ export interface IStorage {
   // VIBES FEATURE - Event Photo Albums (Minimal Version - View Only)
   // ============================================================================
   listEventAlbums(): Promise<Array<EventAlbum & { event: Event; photoCount: number; averageRating: number }>>;
+  getEventAlbum(albumId: number): Promise<EventAlbum | undefined>;
   getEventAlbumByEventId(eventId: number): Promise<(EventAlbum & { event: Event; photos: EventPhoto[] }) | undefined>;
+  listEventPhotos(albumId: number): Promise<EventPhoto[]>;
   createEventAlbum(album: InsertEventAlbum): Promise<EventAlbum>;
   createEventPhoto(photo: InsertEventPhoto): Promise<EventPhoto>;
   createEventRating(rating: InsertEventRating): Promise<EventRating>;
@@ -4057,8 +4059,18 @@ export class MemStorage implements IStorage {
       .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
   }
 
+  async getEventAlbum(albumId: number): Promise<EventAlbum | undefined> {
+    return this.eventAlbumsMap.get(albumId);
+  }
+
   async getEventAlbumByEventId(eventId: number): Promise<EventAlbum | undefined> {
     return Array.from(this.eventAlbumsMap.values()).find(album => album.eventId === eventId);
+  }
+
+  async listEventPhotos(albumId: number): Promise<EventPhoto[]> {
+    return Array.from(this.eventPhotosMap.values())
+      .filter(photo => photo.albumId === albumId)
+      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
   }
 
   async createEventAlbum(album: InsertEventAlbum): Promise<EventAlbum> {
@@ -4749,8 +4761,16 @@ export class DatabaseStorage implements IStorage {
     return Promise.reject(new Error('Vibes: listEventAlbums not implemented in DatabaseStorage - use MemStorage'));
   }
 
+  async getEventAlbum(albumId: number): Promise<EventAlbum | undefined> {
+    return Promise.reject(new Error('Vibes: getEventAlbum not implemented in DatabaseStorage - use MemStorage'));
+  }
+
   async getEventAlbumByEventId(eventId: number): Promise<EventAlbum | undefined> {
     return Promise.reject(new Error('Vibes: getEventAlbumByEventId not implemented in DatabaseStorage - use MemStorage'));
+  }
+
+  async listEventPhotos(albumId: number): Promise<EventPhoto[]> {
+    return Promise.reject(new Error('Vibes: listEventPhotos not implemented in DatabaseStorage - use MemStorage'));
   }
 
   async createEventAlbum(album: InsertEventAlbum): Promise<EventAlbum> {
