@@ -7,6 +7,7 @@ interface SwipeNavigationContextType {
   setDisabled: (disabled: boolean) => void;
   isTransitioning: boolean;
   transitionDirection: 'left' | 'right' | null;
+  swipeOffset: number;
 }
 
 const SwipeNavigationContext = createContext<SwipeNavigationContextType | undefined>(undefined);
@@ -21,11 +22,10 @@ export function SwipeNavigationProvider({ children }: SwipeNavigationProviderPro
   const [disabled, setDisabled] = useState(false);
   const [isTransitioning, setIsTransitioning] = useState(false);
   const [transitionDirection, setTransitionDirection] = useState<'left' | 'right' | null>(null);
+  const [swipeOffset, setSwipeOffset] = useState(0);
   
-  const touchStartX = useState(0)[0];
-  const touchStartY = useState(0)[0];
-  const touchEndX = useState(0)[0];
-  const touchEndY = useState(0)[0];
+  const touchStartXRef = useState(0)[0];
+  const touchStartYRef = useState(0)[0];
   const minSwipeDistance = 50;
 
   const registerStep = useCallback((step: Partial<NavigationStep>) => {
@@ -90,8 +90,8 @@ export function SwipeNavigationProvider({ children }: SwipeNavigationProviderPro
 
     let startX = 0;
     let startY = 0;
-    let endX = 0;
-    let endY = 0;
+    let currentX = 0;
+    let isHorizontalSwipe = false;
 
     const handleTouchStart = (e: TouchEvent) => {
       const target = e.target as HTMLElement;
@@ -106,20 +106,47 @@ export function SwipeNavigationProvider({ children }: SwipeNavigationProviderPro
 
       startX = e.touches[0].clientX;
       startY = e.touches[0].clientY;
+      currentX = startX;
+      isHorizontalSwipe = false;
+      setSwipeOffset(0);
     };
 
     const handleTouchMove = (e: TouchEvent) => {
-      endX = e.touches[0].clientX;
-      endY = e.touches[0].clientY;
-    };
+      if (!startX) return;
 
-    const handleTouchEnd = () => {
-      const deltaX = endX - startX;
-      const deltaY = endY - startY;
+      currentX = e.touches[0].clientX;
+      const currentY = e.touches[0].clientY;
+      const deltaX = currentX - startX;
+      const deltaY = currentY - startY;
       const absDeltaX = Math.abs(deltaX);
       const absDeltaY = Math.abs(deltaY);
 
+      // Determine if this is a horizontal swipe
+      if (!isHorizontalSwipe && (absDeltaX > 10 || absDeltaY > 10)) {
+        isHorizontalSwipe = absDeltaX > absDeltaY;
+      }
+
+      // Update offset for smooth animation during swipe
+      if (isHorizontalSwipe && absDeltaY < absDeltaX * 0.75) {
+        // Limit the offset to prevent excessive sliding
+        const maxOffset = 100;
+        const limitedDelta = Math.max(-maxOffset, Math.min(maxOffset, deltaX));
+        setSwipeOffset(limitedDelta);
+      }
+    };
+
+    const handleTouchEnd = () => {
+      const deltaX = currentX - startX;
+      const deltaY = Math.abs(startY - (currentX || startX));
+      const absDeltaX = Math.abs(deltaX);
+      const absDeltaY = deltaY;
+
+      // Reset offset with animation
+      setSwipeOffset(0);
+
       if (absDeltaX < minSwipeDistance || absDeltaY > absDeltaX * 0.75) {
+        startX = 0;
+        currentX = 0;
         return;
       }
 
@@ -128,6 +155,9 @@ export function SwipeNavigationProvider({ children }: SwipeNavigationProviderPro
       } else if (deltaX < 0) {
         handleSwipeLeft();
       }
+
+      startX = 0;
+      currentX = 0;
     };
 
     document.addEventListener('touchstart', handleTouchStart, { passive: true });
@@ -147,7 +177,8 @@ export function SwipeNavigationProvider({ children }: SwipeNavigationProviderPro
         registerStep,
         setDisabled,
         isTransitioning,
-        transitionDirection
+        transitionDirection,
+        swipeOffset
       }}
     >
       {children}
