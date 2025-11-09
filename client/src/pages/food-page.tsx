@@ -338,11 +338,11 @@ export default function FoodPage() {
           {/* Category Filters - Using Tabs component to match Services tab style */}
           <div className="mb-4">
             <Tabs value={selectedCategory} onValueChange={setSelectedCategory} className="w-full">
-              <TabsList className="w-full h-10 overflow-x-auto" style={{ backgroundColor: 'rgba(255, 166, 0, 1)' }}>
+              <TabsList className="w-full h-10 overflow-x-auto scrollbar-hide" style={{ backgroundColor: 'rgba(255, 166, 0, 0.1)' }}>
                 <TabsTrigger 
                   value="ALL" 
-                  className="flex items-center gap-1 data-[state=active]:text-black" 
-                  style={{ backgroundColor: selectedCategory === "ALL" ? '#FFE9D4' : 'transparent' }}
+                  className="flex items-center gap-1 data-[state=active]:text-white data-[state=active]:font-semibold transition-all duration-300" 
+                  style={{ backgroundColor: selectedCategory === "ALL" ? '#FF6B35' : 'transparent' }}
                 >
                   <span className="text-base">🍴</span>
                   All
@@ -351,8 +351,8 @@ export default function FoodPage() {
                   <TabsTrigger 
                     key={category.id}
                     value={category.id} 
-                    className="flex items-center gap-1 data-[state=active]:text-black" 
-                    style={{ backgroundColor: selectedCategory === category.id ? '#FFE9D4' : 'transparent' }}
+                    className="flex items-center gap-1 data-[state=active]:text-white data-[state=active]:font-semibold transition-all duration-300" 
+                    style={{ backgroundColor: selectedCategory === category.id ? '#FF6B35' : 'transparent' }}
                   >
                     <span className="text-base">{category.icon}</span>
                     {category.label}
