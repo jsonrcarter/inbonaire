@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea"; // Import Textarea
 import { PremiumTag } from "@/components/premium-tag";
 import { useAuth } from "@/hooks/use-auth";
 import { useToast } from "@/hooks/use-toast";
@@ -70,6 +71,8 @@ export function ShoppingLayout({
   const [showProductDetails, setShowProductDetails] = useState(false);
   const [selectedSize, setSelectedSize] = useState<string>("");
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
+  const [reviewRating, setReviewRating] = useState(0); // State for review rating
+  const [reviewComment, setReviewComment] = useState(""); // State for review comment
 
   // Mock products if none provided (50% smaller than service layout thumbnails)
   const displayProducts = products.length > 0 ? products : [
@@ -107,7 +110,7 @@ export function ShoppingLayout({
   // Get size options based on product category
   const getSizeOptions = (product: Product | null) => {
     if (!product) return [];
-    
+
     if (product.category === "CLOTHING" || product.category === "FASHION_ACCESSORIES") {
       return [
         { label: "Baby (0-24M)", value: "BABY_0_6M" },
@@ -126,7 +129,7 @@ export function ShoppingLayout({
         { label: "Adult XXL", value: "ADULT_XXL" }
       ];
     }
-    
+
     // Regular shopping items (default)
     return [
       { label: "Small", value: "S" },
@@ -137,7 +140,7 @@ export function ShoppingLayout({
 
   const handleAddToCart = () => {
     if (!selectedProduct) return;
-    
+
     if (!selectedSize) {
       toast({
         title: "Size Required",
@@ -152,14 +155,14 @@ export function ShoppingLayout({
       title: "Added to Cart",
       description: `${selectedProduct.name} (${selectedSize}) added to your cart`
     });
-    
+
     setShowProductDetails(false);
     setSelectedSize("");
   };
 
   const handleSendAsGift = () => {
     if (!selectedProduct) return;
-    
+
     if (!selectedSize) {
       toast({
         title: "Size Required",
@@ -192,6 +195,46 @@ export function ShoppingLayout({
   };
 
   const currentImages = selectedProduct?.images || [selectedProduct?.imageUrl || ""];
+
+  // Function to handle submitting a review
+  const handleSubmitReview = () => {
+    if (!user) {
+      toast({
+        title: "Login Required",
+        description: "Please log in to write a review.",
+        variant: "destructive"
+      });
+      return;
+    }
+    if (!reviewRating) {
+      toast({
+        title: "Rating Required",
+        description: "Please provide a star rating for your review.",
+        variant: "destructive"
+      });
+      return;
+    }
+    if (!reviewComment.trim()) {
+      toast({
+        title: "Comment Required",
+        description: "Please write something for your review.",
+        variant: "destructive"
+      });
+      return;
+    }
+
+    // In a real application, you would send this data to your backend API
+    console.log("Submitting review:", { rating: reviewRating, comment: reviewComment });
+
+    toast({
+      title: "Review Submitted",
+      description: "Thank you for your feedback!",
+    });
+
+    // Reset form
+    setReviewRating(0);
+    setReviewComment("");
+  };
 
   return (
     <div className="max-w-6xl mx-auto space-y-6">
@@ -233,7 +276,7 @@ export function ShoppingLayout({
           <Heart className="h-4 w-4" />
           Save to Favorites
         </Button>
-        
+
         <Button 
           variant="outline" 
           className="flex items-center gap-2"
@@ -295,7 +338,7 @@ export function ShoppingLayout({
                 <span>10:00 AM - 4:00 PM</span>
               </div>
             </div>
-            
+
             {/* Business Address */}
             <div className="pt-4 border-t">
               <div className="flex items-start gap-2">
@@ -363,10 +406,10 @@ export function ShoppingLayout({
           <DialogHeader>
             <DialogTitle className="text-2xl">{selectedProduct?.name}</DialogTitle>
           </DialogHeader>
-          
+
           {selectedProduct && (
             <div className="flex flex-col md:flex-row gap-6">
-              {/* Photo Gallery - Left Side (max 3 photos, scrollable) */}
+              {/* Photo Gallery - Left Side (max 5 photos, scrollable) */}
               <div className="md:w-80 flex-shrink-0">
                 <div className="relative">
                   <div className="aspect-square rounded-lg overflow-hidden bg-muted">
@@ -377,7 +420,7 @@ export function ShoppingLayout({
                       data-testid={`product-detail-image-${currentImageIndex}`}
                     />
                   </div>
-                  
+
                   {/* Navigation arrows for multiple images */}
                   {currentImages.length > 1 && (
                     <>
@@ -401,22 +444,31 @@ export function ShoppingLayout({
                       </Button>
                     </>
                   )}
-                  
-                  {/* Image counter */}
+
+                  {/* Image counter/dots */}
                   {currentImages.length > 1 && (
-                    <div className="absolute bottom-2 right-2 bg-black/60 text-white px-2 py-1 rounded text-xs">
-                      {currentImageIndex + 1} / {Math.min(currentImages.length, 3)}
+                    <div className="absolute bottom-2 left-1/2 -translate-x-1/2 flex gap-1">
+                      {currentImages.slice(0, 5).map((_, idx) => (
+                        <button
+                          key={idx}
+                          className={`w-2 h-2 rounded-full ${
+                            currentImageIndex === idx ? 'bg-primary' : 'bg-gray-400'
+                          }`}
+                          onClick={() => setCurrentImageIndex(idx)}
+                          aria-label={`Go to image ${idx + 1}`}
+                        />
+                      ))}
                     </div>
                   )}
                 </div>
-                
-                {/* Thumbnail strip (max 3) */}
+
+                {/* Thumbnail strip (max 5) */}
                 {currentImages.length > 1 && (
-                  <div className="flex gap-2 mt-3">
-                    {currentImages.slice(0, 3).map((img, idx) => (
+                  <div className="flex gap-2 mt-3 overflow-x-auto pb-2">
+                    {currentImages.slice(0, 5).map((img, idx) => (
                       <div
                         key={idx}
-                        className={`w-20 h-20 rounded-md overflow-hidden cursor-pointer border-2 ${
+                        className={`w-20 h-20 rounded-md overflow-hidden cursor-pointer border-2 flex-shrink-0 ${
                           currentImageIndex === idx ? 'border-primary' : 'border-transparent'
                         }`}
                         onClick={() => setCurrentImageIndex(idx)}
@@ -470,6 +522,23 @@ export function ShoppingLayout({
                   </p>
                 </div>
 
+                {/* Quantity Selection */}
+                <div className="space-y-2">
+                  <Label className="text-base font-medium">Quantity</Label>
+                  <Select defaultValue="1"> 
+                    <SelectTrigger data-testid="select-product-quantity">
+                      <SelectValue placeholder="1" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {[...Array(selectedProduct.stockQuantity ?? 10).keys()].map((num) => ( // Limit quantity based on stock
+                        <SelectItem key={num + 1} value={(num + 1).toString()}>
+                          {num + 1}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
                 {/* Action Buttons */}
                 <div className="flex gap-3 pt-4">
                   <Button
@@ -511,6 +580,106 @@ export function ShoppingLayout({
           )}
         </DialogContent>
       </Dialog>
+
+      {/* Store / Customer Reviews Section */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Store / Customer Reviews</CardTitle>
+          <CardDescription>
+            See what our customers are saying
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          {/* Write a Review Section - Only for logged in users */}
+          {user && (
+            <div className="p-4 bg-muted/30 rounded-lg border-2 border-dashed">
+              <h3 className="font-medium text-sm mb-3">Write a Review</h3>
+              <div className="space-y-3">
+                <div>
+                  <Label className="text-sm mb-2 block">Your Rating</Label>
+                  <div className="flex items-center gap-1">
+                    {Array.from({ length: 5 }).map((_, i) => (
+                      <Star
+                        key={i}
+                        className={`h-6 w-6 cursor-pointer transition-colors ${
+                          i < reviewRating
+                            ? 'text-yellow-500 fill-yellow-500'
+                            : 'text-gray-300 hover:text-yellow-400'
+                        }`}
+                        onClick={() => setReviewRating(i + 1)}
+                      />
+                    ))}
+                  </div>
+                </div>
+                <div>
+                  <Label className="text-sm mb-2 block">Your Review</Label>
+                  <Textarea
+                    placeholder="Share your experience with this store..."
+                    value={reviewComment}
+                    onChange={(e) => setReviewComment(e.target.value)}
+                    rows={3}
+                  />
+                </div>
+                <Button onClick={handleSubmitReview} className="w-full">
+                  Submit Review
+                </Button>
+              </div>
+            </div>
+          )}
+
+          {/* Mock reviews data */}
+          {[
+            {
+              id: 1,
+              author: "Sarah M.",
+              rating: 5,
+              comment: "Amazing products and great customer service! Will definitely shop here again.",
+              date: "2 days ago"
+            },
+            {
+              id: 2,
+              author: "John D.",
+              rating: 4,
+              comment: "Good quality items. Fast delivery and responsive staff.",
+              date: "1 week ago"
+            },
+            {
+              id: 3,
+              author: "Maria L.",
+              rating: 5,
+              comment: "Love this store! Everything I ordered was exactly as described.",
+              date: "2 weeks ago"
+            }
+          ].map((review) => (
+            <div key={review.id} className="p-4 bg-muted/50 rounded-lg">
+              <div className="flex items-center justify-between mb-2">
+                <div className="flex items-center gap-2">
+                  <div className="w-8 h-8 rounded-full bg-primary text-primary-foreground flex items-center justify-center text-sm font-bold">
+                    {review.author.charAt(0)}
+                  </div>
+                  <div>
+                    <p className="font-medium text-sm">{review.author}</p>
+                    <div className="flex items-center gap-1">
+                      {Array.from({ length: 5 }).map((_, i) => (
+                        <Star
+                          key={i}
+                          className={`h-3 w-3 ${
+                            i < review.rating
+                              ? 'text-yellow-500 fill-yellow-500'
+                              : 'text-gray-300'
+                          }`}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                </div>
+                <span className="text-xs text-muted-foreground">{review.date}</span>
+              </div>
+              <p className="text-sm text-muted-foreground">{review.comment}</p>
+            </div>
+          ))}
+        </CardContent>
+      </Card>
     </div>
   );
 }
