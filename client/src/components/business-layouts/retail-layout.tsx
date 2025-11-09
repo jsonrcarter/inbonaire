@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -13,9 +13,15 @@ import {
   Star,
   ShoppingCart,
   Plus,
-  Eye
+  Eye,
+  MapPin,
+  Clock,
+  CheckCircle,
+  ChevronLeft,
+  ChevronRight
 } from "lucide-react";
 import { ProductDetailsPopup } from "@/components/product-details-popup";
+import { PremiumTag } from "@/components/premium-tag";
 
 interface Product {
   id: number;
@@ -40,6 +46,14 @@ interface Product {
   image?: string;
 }
 
+interface NewProduct {
+  id: number;
+  name: string;
+  description: string;
+  price: string;
+  imageUrl: string;
+}
+
 interface RetailLayoutProps {
   business: {
     id: number;
@@ -48,8 +62,15 @@ interface RetailLayoutProps {
     address: string;
     phone: string;
     imageUrl: string;
+    profileImageUrl?: string;
+    rating?: number;
+    priceRange?: string;
+    isPremium?: boolean;
+    latitude?: number;
+    longitude?: number;
   };
   products?: Product[];
+  newProducts?: NewProduct[];
   onAddToCart?: (product: Product) => void;
   onAddToWishlist?: (product: Product) => void;
 }
@@ -57,6 +78,7 @@ interface RetailLayoutProps {
 export function RetailLayout({ 
   business, 
   products = [],
+  newProducts = [],
   onAddToCart,
   onAddToWishlist 
 }: RetailLayoutProps) {
@@ -65,6 +87,8 @@ export function RetailLayout({
   const [selectedCategory, setSelectedCategory] = useState("all");
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [isProductPopupOpen, setIsProductPopupOpen] = useState(false);
+  const [currentPage, setCurrentPage] = useState(0);
+  const productsPerPage = 12;
 
   const categories = ["all", ...Array.from(new Set(products.map(p => p.category)))];
   
@@ -74,6 +98,68 @@ export function RetailLayout({
     const matchesCategory = selectedCategory === "all" || product.category === selectedCategory;
     return matchesSearch && matchesCategory;
   });
+
+  // Reset pagination when filters change
+  useEffect(() => {
+    setCurrentPage(0);
+  }, [searchTerm, selectedCategory]);
+
+  // Pagination logic
+  const totalPages = Math.ceil(filteredProducts.length / productsPerPage);
+  
+  // Clamp currentPage if it exceeds totalPages
+  const clampedPage = Math.min(currentPage, Math.max(0, totalPages - 1));
+  const paginatedProducts = filteredProducts.slice(
+    clampedPage * productsPerPage,
+    (clampedPage + 1) * productsPerPage
+  );
+
+  // Update currentPage if it was clamped
+  useEffect(() => {
+    if (clampedPage !== currentPage && totalPages > 0) {
+      setCurrentPage(clampedPage);
+    }
+  }, [clampedPage, currentPage, totalPages]);
+
+  const handleNextPage = () => {
+    if (currentPage < totalPages - 1) {
+      setCurrentPage(currentPage + 1);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
+
+  const handlePrevPage = () => {
+    if (currentPage > 0) {
+      setCurrentPage(currentPage - 1);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
+
+  // Open Google Maps with business location
+  const handleViewOnMaps = () => {
+    const lat = business.latitude || 12.1784; // Default to Bonaire coordinates
+    const lng = business.longitude || -68.2385;
+    const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`;
+    window.open(mapsUrl, '_blank');
+  };
+
+  // Mock new products if none provided
+  const displayNewProducts = newProducts.length > 0 ? newProducts : [
+    {
+      id: 1,
+      name: "Summer Collection 2024",
+      description: "Fresh arrivals perfect for the season",
+      price: "29.99",
+      imageUrl: "https://images.unsplash.com/photo-1523381210434-271e8be1f52b?w=400&h=400&fit=crop"
+    },
+    {
+      id: 2,
+      name: "Limited Edition Set",
+      description: "Exclusive bundle deal - save 30%",
+      price: "79.99",
+      imageUrl: "https://images.unsplash.com/photo-1556906781-9cba4a74aaa5?w=400&h=400&fit=crop"
+    }
+  ];
 
   const handleProductClick = (product: Product) => {
     setSelectedProduct(product);
@@ -102,21 +188,173 @@ export function RetailLayout({
   };
 
   return (
-    <div className="max-w-7xl mx-auto space-y-6">
-      {/* Hero Section */}
-      <div className="relative h-48 rounded-xl overflow-hidden">
+    <div className="max-w-6xl mx-auto space-y-6">
+      {/* Hero Section with Profile Photo */}
+      <div className="relative h-64 md:h-80 rounded-xl overflow-hidden">
         <img 
           src={business.imageUrl}
           alt={business.name}
           className="w-full h-full object-cover"
         />
-        <div className="absolute inset-0 bg-black/40 flex items-center justify-center">
-          <div className="text-center text-white">
-            <h1 className="text-3xl font-bold mb-2">{business.name}</h1>
-            <p className="text-lg opacity-90">{business.description}</p>
+
+        {/* Profile Photo Thumbnail - Centered */}
+        <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2">
+          <div className="w-24 h-24 rounded-full border-4 border-white overflow-hidden shadow-lg">
+            <img 
+              src={business.profileImageUrl || "https://images.unsplash.com/photo-1441986300917-64674bd600d8?w=200&h=200&fit=crop&auto=format&q=80"}
+              alt={`${business.name} profile`}
+              className="w-full h-full object-cover"
+            />
           </div>
         </div>
       </div>
+
+      {/* Business Name - Below Banner */}
+      <div className="text-center py-4">
+        <div className="flex items-center justify-center gap-2">
+          <h1 className="text-3xl font-bold">{business.name}</h1>
+          <PremiumTag isPremium={business.isPremium || false} size="lg" />
+        </div>
+      </div>
+
+      {/* Action Buttons */}
+      <div className="flex flex-wrap gap-3">
+        <Button 
+          className="flex items-center gap-2"
+        >
+          <ShoppingCart className="h-4 w-4" />
+          Shop Now
+        </Button>
+        
+        <Button variant="outline" className="flex items-center gap-2">
+          <Heart className="h-4 w-4" />
+          Save to Favorites
+        </Button>
+      </div>
+
+      {/* About Us and Business Hours Cards */}
+      <div className="grid md:grid-cols-2 gap-6">
+        {/* About Us */}
+        <Card>
+          <CardHeader>
+            <CardTitle>About Us</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <p className="text-muted-foreground leading-relaxed">
+              {business.description || "Your trusted local shop offering quality products and exceptional customer service. We pride ourselves on bringing the best selection to the Bonaire community."}
+            </p>
+            <div className="space-y-2">
+              <div className="flex items-center gap-2">
+                <CheckCircle className="h-4 w-4 text-green-500" />
+                <span className="text-sm">Quality Guaranteed</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <CheckCircle className="h-4 w-4 text-green-500" />
+                <span className="text-sm">Local Business</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <CheckCircle className="h-4 w-4 text-green-500" />
+                <span className="text-sm">Fast Service</span>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Business Hours */}
+        <Card>
+          <CardHeader>
+            <div className="flex items-center gap-2">
+              <Clock className="h-5 w-5" />
+              <CardTitle>Opening Hours</CardTitle>
+            </div>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-2 text-sm">
+              <div className="flex justify-between">
+                <span>Monday - Friday</span>
+                <span>9:00 AM - 7:00 PM</span>
+              </div>
+              <div className="flex justify-between">
+                <span>Saturday</span>
+                <span>9:00 AM - 5:00 PM</span>
+              </div>
+              <div className="flex justify-between">
+                <span>Sunday</span>
+                <span>10:00 AM - 4:00 PM</span>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Location Card */}
+      <Card>
+        <CardHeader>
+          <div className="flex items-center gap-2">
+            <MapPin className="h-5 w-5" />
+            <CardTitle>Location</CardTitle>
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          <p className="text-sm text-muted-foreground">{business.address || "Kralendijk, Bonaire"}</p>
+          <p className="text-sm text-muted-foreground">
+            <span className="font-medium">Phone:</span> {business.phone || "Not available"}
+          </p>
+          <Button 
+            variant="outline" 
+            className="w-full flex items-center gap-2"
+            onClick={handleViewOnMaps}
+          >
+            <MapPin className="h-4 w-4" />
+            View on Maps
+          </Button>
+        </CardContent>
+      </Card>
+
+      {/* New Products Card */}
+      {displayNewProducts.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle>New Products</CardTitle>
+            <CardDescription>
+              Check out our latest arrivals
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            {/* Horizontal Scroll Container - 50% smaller thumbnails */}
+            <div className="overflow-x-auto pb-2">
+              <div className="flex gap-3 w-max">
+                {displayNewProducts.map((product) => (
+                  <div
+                    key={product.id}
+                    className="flex-shrink-0 w-40 cursor-pointer hover:scale-105 transition-transform"
+                  >
+                    <div className="w-40 h-40 rounded-lg overflow-hidden mb-2">
+                      <img 
+                        src={product.imageUrl}
+                        alt={product.name}
+                        className="w-full h-full object-cover"
+                      />
+                    </div>
+                    <h4 className="font-medium text-sm mb-1 line-clamp-1">{product.name}</h4>
+                    <p className="text-xs text-muted-foreground mb-2 line-clamp-2">{product.description}</p>
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="font-bold text-primary text-sm">${product.price}</span>
+                      <Button 
+                        size="sm" 
+                        variant="outline"
+                        className="h-7 px-2 text-xs"
+                      >
+                        <ShoppingCart className="h-3 w-3" />
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       {/* Search and Filters */}
       <Card>
@@ -177,8 +415,8 @@ export function RetailLayout({
         </div>
 
         {viewMode === "grid" ? (
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-            {filteredProducts.map(product => (
+          <div className="grid grid-cols-3 md:grid-cols-6 gap-3">
+            {paginatedProducts.map(product => (
               <Card key={product.id} className="retail-item overflow-hidden cursor-pointer" onClick={() => handleProductClick(product)}>
                 <div className="aspect-square relative">
                   <img 
@@ -193,14 +431,14 @@ export function RetailLayout({
                   />
                   {!product.inStock && (
                     <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
-                      <Badge variant="destructive">Out of Stock</Badge>
+                      <Badge variant="destructive" className="text-[10px] px-1">Out of Stock</Badge>
                     </div>
                   )}
-                  <div className="absolute top-2 right-2 flex gap-1">
+                  <div className="absolute top-1 right-1 flex gap-1">
                     <Button
                       size="sm"
                       variant="secondary"
-                      className="opacity-80 hover:opacity-100"
+                      className="opacity-80 hover:opacity-100 h-6 w-6 p-0"
                       onClick={(e) => {
                         e.stopPropagation();
                         onAddToWishlist?.(product);
@@ -208,69 +446,43 @@ export function RetailLayout({
                     >
                       <Heart className="h-3 w-3" />
                     </Button>
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      className="opacity-80 hover:opacity-100"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleProductClick(product);
-                      }}
-                    >
-                      <Eye className="h-3 w-3" />
-                    </Button>
                   </div>
                 </div>
-                <CardContent className="p-3">
-                  <h3 className="font-medium text-sm mb-1 line-clamp-2">{product.name}</h3>
-                  <div className="flex items-center justify-between">
-                    <span className="font-bold text-lg">${getDisplayPrice(product)}</span>
+                <CardContent className="p-2">
+                  <h3 className="font-medium text-xs mb-1 line-clamp-2">{product.name}</h3>
+                  <div className="flex items-center justify-between mb-1">
+                    <span className="font-bold text-sm">${getDisplayPrice(product)}</span>
                     {product.rating && (
-                      <div className="flex items-center gap-1">
-                        <Star className="h-3 w-3 fill-yellow-400 text-yellow-400" />
-                        <span className="text-xs">{product.rating}</span>
+                      <div className="flex items-center gap-0.5">
+                        <Star className="h-2.5 w-2.5 fill-yellow-400 text-yellow-400" />
+                        <span className="text-[10px]">{product.rating}</span>
                       </div>
                     )}
                   </div>
                   {product.inStock ? (
-                    <p className="text-xs text-green-600 mt-1">In Stock ({product.stockQuantity || 0} available)</p>
+                    <p className="text-[10px] text-green-600">In Stock</p>
                   ) : (
-                    <p className="text-xs text-red-600 mt-1">Out of Stock</p>
+                    <p className="text-[10px] text-red-600">Out of Stock</p>
                   )}
-                  <div className="flex gap-2 mt-2">
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="flex-1"
-                      disabled={!product.inStock}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleProductClick(product);
-                      }}
-                    >
-                      <Eye className="h-3 w-3 mr-1" />
-                      View
-                    </Button>
-                    <Button
-                      size="sm"
-                      className="flex-1"
-                      disabled={!product.inStock}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleAddToCart(product.id);
-                      }}
-                    >
-                      <Plus className="h-3 w-3 mr-1" />
-                      Add
-                    </Button>
-                  </div>
+                  <Button
+                    size="sm"
+                    className="w-full mt-2 h-7 text-[10px]"
+                    disabled={!product.inStock}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleAddToCart(product.id);
+                    }}
+                  >
+                    <Plus className="h-3 w-3 mr-1" />
+                    Add to Cart
+                  </Button>
                 </CardContent>
               </Card>
             ))}
           </div>
         ) : (
           <div className="space-y-4">
-            {filteredProducts.map(product => (
+            {paginatedProducts.map(product => (
               <Card key={product.id} className="retail-item cursor-pointer hover:shadow-md transition-shadow" onClick={() => handleProductClick(product)}>
                 <CardContent className="p-4">
                   <div className="flex gap-4">
@@ -382,6 +594,35 @@ export function RetailLayout({
               </p>
             </CardContent>
           </Card>
+        )}
+
+        {/* Pagination Controls */}
+        {totalPages > 1 && filteredProducts.length > 0 && (
+          <div className="flex items-center justify-center gap-4 mt-6">
+            <Button
+              variant="outline"
+              onClick={handlePrevPage}
+              disabled={clampedPage === 0}
+              className="flex items-center gap-2"
+            >
+              <ChevronLeft className="h-4 w-4" />
+              Previous
+            </Button>
+            
+            <span className="text-sm text-muted-foreground">
+              Page {clampedPage + 1} of {totalPages}
+            </span>
+            
+            <Button
+              variant="outline"
+              onClick={handleNextPage}
+              disabled={clampedPage >= totalPages - 1}
+              className="flex items-center gap-2"
+            >
+              Next
+              <ChevronRight className="h-4 w-4" />
+            </Button>
+          </div>
         )}
       </div>
 
