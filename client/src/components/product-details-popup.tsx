@@ -74,19 +74,19 @@ export function ProductDetailsPopup({
   const [selectedFriend, setSelectedFriend] = useState<number | null>(null);
   const [giftMessage, setGiftMessage] = useState("");
   const { toast } = useToast();
-  const { friends, isLoading: friendsLoading } = useFriends();
+  const { friends, isLoadingFriends: friendsLoading } = useFriends();
 
   if (!product) return null;
 
   const currentPrice = selectedSize 
-    ? product.sizes?.find(s => s.name === selectedSize)?.price || product.basePrice
-    : product.basePrice;
+    ? (product.sizes?.find(s => s.name === selectedSize)?.price ?? product.basePrice ?? 0)
+    : (product.basePrice ?? 0);
 
   const isInStock = selectedSize 
     ? product.sizes?.find(s => s.name === selectedSize)?.inStock || false
     : product.inStock;
 
-  const totalPrice = currentPrice * quantity;
+  const totalPrice = (currentPrice || 0) * quantity;
 
   const handleAddToCart = () => {
     if (product.sizes && product.sizes.length > 0 && !selectedSize) {
@@ -116,7 +116,7 @@ export function ProductDetailsPopup({
 
     toast({
       title: isGift ? "Gift Added to Cart" : "Added to Cart",
-      description: `${product.name} ${selectedSize ? `(${selectedSize})` : ""} x${quantity}${isGift ? ` as gift for ${friends.find(f => f.id === selectedFriend)?.fullName}` : ""}`,
+      description: `${product.name} ${selectedSize ? `(${selectedSize})` : ""} x${quantity}${isGift ? ` as gift for ${friends.find((f: any) => f.id === selectedFriend)?.fullName}` : ""}`,
     });
 
     onClose();
@@ -291,7 +291,7 @@ export function ProductDetailsPopup({
                         {friendsLoading ? (
                           <SelectItem value="" disabled>Loading friends...</SelectItem>
                         ) : friends.length > 0 ? (
-                          friends.map((friend) => (
+                          friends.map((friend: any) => (
                             <SelectItem key={friend.id} value={friend.id.toString()}>
                               {friend.fullName}
                             </SelectItem>
