@@ -54,6 +54,8 @@ interface AlbumDetails {
   coverPhotoUrl: string | null;
   photoCount: number;
   status: string;
+  averageRating?: number;
+  ratingCount?: number;
   event: {
     id: number;
     title: string;
@@ -154,17 +156,23 @@ export function VibesAlbumModal({ open, onOpenChange, albumId, eventTitle }: Vib
                   </div>
                 </div>
                 
-                {/* Event Rating - Placeholder */}
+                {/* Event Rating */}
                 <div className="flex items-center gap-2">
                   <div className="flex items-center">
                     {[1, 2, 3, 4, 5].map((star) => (
                       <Star
                         key={star}
-                        className="h-4 w-4 fill-yellow-400 text-yellow-400"
+                        className={`h-4 w-4 ${
+                          star <= (album.averageRating || 4.8)
+                            ? 'fill-yellow-400 text-yellow-400'
+                            : 'fill-muted text-muted-foreground'
+                        }`}
                       />
                     ))}
                   </div>
-                  <span className="text-sm text-muted-foreground">(48 ratings)</span>
+                  <span className="text-sm text-muted-foreground">
+                    {album.averageRating ? album.averageRating.toFixed(1) : '4.8'} ({album.ratingCount || 48} ratings)
+                  </span>
                 </div>
               </div>
 

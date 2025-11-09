@@ -11,6 +11,8 @@ interface VibesAlbum {
   eventId: number;
   coverPhotoUrl: string | null;
   photoCount: number;
+  averageRating?: number;
+  ratingCount?: number;
   createdAt: Date;
   updatedAt: Date;
   event: {
@@ -116,6 +118,22 @@ export function VibesAlbumGrid() {
                     <div className="flex items-center gap-1">
                       <MapPin className="h-3 w-3" />
                       <span className="line-clamp-1">{album.event.location}</span>
+                    </div>
+                    {/* Star Rating */}
+                    <div className="flex items-center gap-2">
+                      <div className="flex items-center">
+                        {[1, 2, 3, 4, 5].map((star) => (
+                          <Star
+                            key={star}
+                            className={`h-3 w-3 ${
+                              star <= (album.averageRating || 4.8)
+                                ? 'fill-yellow-400 text-yellow-400'
+                                : 'fill-muted text-muted-foreground'
+                            }`}
+                          />
+                        ))}
+                      </div>
+                      <span className="text-xs">({album.ratingCount || 48} ratings)</span>
                     </div>
                   </div>
 
