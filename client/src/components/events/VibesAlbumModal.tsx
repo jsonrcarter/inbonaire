@@ -70,7 +70,7 @@ export function VibesAlbumModal({ open, onOpenChange, albumId, eventTitle }: Vib
   const [, navigate] = useLocation();
   const [selectedPhotoIndex, setSelectedPhotoIndex] = useState<number | null>(null);
 
-  const { data: album } = useQuery<AlbumDetails>({
+  const { data: album, isLoading } = useQuery<AlbumDetails>({
     queryKey: ['/api/vibes', albumId],
     enabled: open
   });
@@ -102,7 +102,14 @@ export function VibesAlbumModal({ open, onOpenChange, albumId, eventTitle }: Vib
       {/* Album Details Modal */}
       <Dialog open={open && selectedPhotoIndex === null} onOpenChange={onOpenChange}>
         <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto" data-testid="dialog-vibes-album">
-          {album && (
+          {isLoading ? (
+            <div className="flex items-center justify-center py-12">
+              <div className="text-center">
+                <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4"></div>
+                <p className="text-muted-foreground">Loading album...</p>
+              </div>
+            </div>
+          ) : album && album.event ? (
             <div className="space-y-6">
               {/* Organizer Business Card */}
               <Card className="p-4 bg-gradient-to-r from-orange-50 to-orange-100 dark:from-orange-950 dark:to-orange-900">
@@ -203,6 +210,10 @@ export function VibesAlbumModal({ open, onOpenChange, albumId, eventTitle }: Vib
                   </div>
                 )}
               </div>
+            </div>
+          ) : (
+            <div className="text-center py-12 text-muted-foreground">
+              <p>Album not found</p>
             </div>
           )}
         </DialogContent>
