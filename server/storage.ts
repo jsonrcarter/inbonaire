@@ -64,7 +64,11 @@ import {
   challengeParticipations, ChallengeParticipation, InsertChallengeParticipation,
   challengeComments, ChallengeComment, InsertChallengeComment,
   challengeLikes, ChallengeLike, InsertChallengeLike,
-  challengeLeaderboards, ChallengeLeaderboard, InsertChallengeLeaderboard
+  challengeLeaderboards, ChallengeLeaderboard, InsertChallengeLeaderboard,
+  // Vibes Feature
+  eventAlbums, EventAlbum, InsertEventAlbum,
+  eventPhotos, EventPhoto, InsertEventPhoto,
+  eventRatings, EventRating, InsertEventRating
 } from "@shared/schema";
 import expressSession from "express-session";
 import createMemoryStore from "memorystore";
@@ -312,6 +316,15 @@ export interface IStorage {
   updatePaymentAnalytics(id: number, data: Partial<InsertPaymentAnalytic>): Promise<PaymentAnalytic>;
   getPaymentMethodBreakdown(): Promise<any>;
   getSubscriptionRevenue(year: number): Promise<any>;
+
+  // ============================================================================
+  // VIBES FEATURE - Event Photo Albums (Minimal Version - View Only)
+  // ============================================================================
+  listEventAlbums(): Promise<Array<EventAlbum & { event: Event; photoCount: number; averageRating: number }>>;
+  getEventAlbumByEventId(eventId: number): Promise<(EventAlbum & { event: Event; photos: EventPhoto[] }) | undefined>;
+  createEventAlbum(album: InsertEventAlbum): Promise<EventAlbum>;
+  createEventPhoto(photo: InsertEventPhoto): Promise<EventPhoto>;
+  createEventRating(rating: InsertEventRating): Promise<EventRating>;
   getTransactionReport(startDate: Date, endDate: Date): Promise<any>;
   getDisputeReport(startDate: Date, endDate: Date): Promise<any>;
 
@@ -478,6 +491,11 @@ export class MemStorage implements IStorage {
   // Order system maps
   private orderItems: Map<number, any>;
 
+  // Vibes Feature maps
+  private eventAlbumsMap: Map<number, EventAlbum>;
+  private eventPhotosMap: Map<number, EventPhoto>;
+  private eventRatingsMap: Map<number, EventRating>;
+
   sessionStore: any; // MemoryStore instance
 
   private userCurrentId: number;
@@ -534,6 +552,11 @@ export class MemStorage implements IStorage {
   // Booking system IDs
   private bookingCurrentId: number;
   private businessServiceCurrentId: number;
+
+  // Vibes Feature IDs
+  private eventAlbumCurrentId: number;
+  private eventPhotoCurrentId: number;
+  private eventRatingCurrentId: number;
 
   // Order system IDs
   private orderItemCurrentId: number;
@@ -608,6 +631,11 @@ export class MemStorage implements IStorage {
     // Order system maps
     this.orderItems = new Map();
 
+    // Vibes Feature maps
+    this.eventAlbumsMap = new Map();
+    this.eventPhotosMap = new Map();
+    this.eventRatingsMap = new Map();
+
     this.userCurrentId = 1;
     this.businessCurrentId = 1;
     this.businessCategoryCurrentId = 1;
@@ -667,6 +695,11 @@ export class MemStorage implements IStorage {
     // Booking system IDs
     this.bookingCurrentId = 1;
     this.businessServiceCurrentId = 1;
+
+    // Vibes Feature IDs
+    this.eventAlbumCurrentId = 1;
+    this.eventPhotoCurrentId = 1;
+    this.eventRatingCurrentId = 1;
 
     // Order system IDs
     this.orderItemCurrentId = 1;

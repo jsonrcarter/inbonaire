@@ -980,6 +980,154 @@ async function seedDatabase() {
       description: 'VIP pass with exclusive dive trips and equipment discounts'
     });
 
+    // ============================================================================
+    // SEED VIBES DEMO DATA - Event Photo Albums
+    // ============================================================================
+
+    // Create past events for Vibes albums
+    const pastTasteOfBonaire = await storage.createEvent({
+      title: "Taste of Bonaire",
+      description: "Experience the diverse culinary delights of Bonaire with local restaurants showcasing their signature dishes, live music, and cultural performances.",
+      imageUrl: "https://images.unsplash.com/photo-1520869578617-557561d7b114",
+      location: "Wilhelmina Park",
+      startDate: subDays(new Date(), 10), // 10 days ago
+      endDate: subDays(new Date(), 10),
+      category: "Food",
+      organizer: "Bonaire Tourism Board",
+      ticketLink: null
+    });
+
+    const pastBeachFestival = await storage.createEvent({
+      title: "Bonaire Beach Festival",
+      description: "Annual beach party with live DJs, beach volleyball, water sports, and sunset celebrations.",
+      imageUrl: "https://images.unsplash.com/photo-1533174072545-7a4b6ad7a6c3",
+      location: "Sorobon Beach",
+      startDate: subDays(new Date(), 25), // 25 days ago
+      endDate: subDays(new Date(), 25),
+      category: "Music",
+      organizer: "Beach Events Bonaire",
+      ticketLink: null
+    });
+
+    // Create albums for these events
+    const tasteAlbum = await storage.createEventAlbum({
+      eventId: pastTasteOfBonaire.id,
+      status: 'LIVE',
+      visibility: 'PUBLIC',
+      openedAt: subDays(new Date(), 10),
+      expiresAt: addDays(new Date(), 20), // 30 days from event
+      autoDeleteAt: addDays(new Date(), 20)
+    });
+
+    const beachAlbum = await storage.createEventAlbum({
+      eventId: pastBeachFestival.id,
+      status: 'LIVE',
+      visibility: 'PUBLIC',
+      openedAt: subDays(new Date(), 25),
+      expiresAt: addDays(new Date(), 5), // 30 days from event
+      autoDeleteAt: addDays(new Date(), 5)
+    });
+
+    // Create demo user for photo uploads (attendee)
+    const demoAttendeePassword = await hashPassword("password123");
+    const demoAttendee = await storage.createUser({
+      username: "demo_attendee",
+      email: "attendee@example.com",
+      password: demoAttendeePassword,
+      fullName: "Demo Attendee",
+      role: "CUSTOMER",
+      emailVerified: true
+    });
+
+    // Create event ratings
+    await storage.createEventRating({
+      eventId: pastTasteOfBonaire.id,
+      userId: demoAttendee.id,
+      rating: 5,
+      comment: "Amazing food festival!"
+    });
+
+    await storage.createEventRating({
+      eventId: pastBeachFestival.id,
+      userId: demoAttendee.id,
+      rating: 5,
+      comment: "Best beach party ever!"
+    });
+
+    // Create demo photos for Taste of Bonaire album
+    const tastePhoto1 = await storage.createEventPhoto({
+      albumId: tasteAlbum.id,
+      eventId: pastTasteOfBonaire.id,
+      userId: demoAttendee.id,
+      storageKey: "demo/taste-photo-1.jpg",
+      thumbnailKey: "demo/taste-photo-1-thumb.jpg",
+      caption: "Best local food ever!",
+      isHidden: false,
+      likeCount: 23,
+      viewCount: 145
+    });
+
+    const tastePhoto2 = await storage.createEventPhoto({
+      albumId: tasteAlbum.id,
+      eventId: pastTasteOfBonaire.id,
+      userId: demoAttendee.id,
+      storageKey: "demo/taste-photo-2.jpg",
+      thumbnailKey: "demo/taste-photo-2-thumb.jpg",
+      caption: "Great vibes and music!",
+      isHidden: false,
+      likeCount: 31,
+      viewCount: 201
+    });
+
+    const tastePhoto3 = await storage.createEventPhoto({
+      albumId: tasteAlbum.id,
+      eventId: pastTasteOfBonaire.id,
+      userId: demoAttendee.id,
+      storageKey: "demo/taste-photo-3.jpg",
+      thumbnailKey: "demo/taste-photo-3-thumb.jpg",
+      caption: "Delicious island cuisine 🌴",
+      isHidden: false,
+      likeCount: 18,
+      viewCount: 92
+    });
+
+    // Create demo photos for Beach Festival album
+    const beachPhoto1 = await storage.createEventPhoto({
+      albumId: beachAlbum.id,
+      eventId: pastBeachFestival.id,
+      userId: demoAttendee.id,
+      storageKey: "demo/beach-photo-1.jpg",
+      thumbnailKey: "demo/beach-photo-1-thumb.jpg",
+      caption: "Loved this event!",
+      isHidden: false,
+      likeCount: 17,
+      viewCount: 98
+    });
+
+    const beachPhoto2 = await storage.createEventPhoto({
+      albumId: beachAlbum.id,
+      eventId: pastBeachFestival.id,
+      userId: demoAttendee.id,
+      storageKey: "demo/beach-photo-2.jpg",
+      thumbnailKey: "demo/beach-photo-2-thumb.jpg",
+      caption: "Unforgettable sunsets!",
+      isHidden: false,
+      likeCount: 42,
+      viewCount: 287
+    });
+
+    const beachPhoto3 = await storage.createEventPhoto({
+      albumId: beachAlbum.id,
+      eventId: pastBeachFestival.id,
+      userId: demoAttendee.id,
+      storageKey: "demo/beach-photo-3.jpg",
+      thumbnailKey: "demo/beach-photo-3-thumb.jpg",
+      caption: "Beach vibes ☀️🌊",
+      isHidden: false,
+      likeCount: 28,
+      viewCount: 156
+    });
+
     // Seed users
     // Superadmin user already created above
 
