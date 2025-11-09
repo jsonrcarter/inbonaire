@@ -1955,6 +1955,51 @@ app.post("/api/business/setup", async (req, res) => {
     }
   });
 
+  // Vibes routes (Event Photo Albums)
+  app.get("/api/vibes", async (req, res) => {
+    try {
+      const albums = await storage.listEventAlbums();
+      
+      // Enhance albums with event information
+      const enhancedAlbums = await Promise.all(
+        albums.map(async (album) => {
+          const event = await storage.getEvent(album.eventId);
+          return {
+            ...album,
+            event: event || null
+          };
+        })
+      );
+      
+      res.json(enhancedAlbums);
+    } catch (error) {
+      console.error("Error fetching Vibes albums:", error);
+      res.status(500).json({ message: "Failed to fetch Vibes albums" });
+    }
+  });
+
+  app.get("/api/vibes/:eventId", async (req, res) => {
+    try {
+      const eventId = parseInt(req.params.eventId);
+      const album = await storage.getEventAlbumByEventId(eventId);
+      
+      if (!album) {
+        return res.status(404).json({ message: "Vibes album not found for this event" });
+      }
+
+      // Get event information
+      const event = await storage.getEvent(eventId);
+      
+      res.json({
+        ...album,
+        event: event || null
+      });
+    } catch (error) {
+      console.error("Error fetching Vibes album:", error);
+      res.status(500).json({ message: "Failed to fetch Vibes album" });
+    }
+  });
+
   // Reviews routes
   app.post("/api/reviews", async (req, res) => {
     if (!req.isAuthenticated()) {

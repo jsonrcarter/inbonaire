@@ -4050,6 +4050,69 @@ export class MemStorage implements IStorage {
 
     return newTransaction;
   }
+
+  // Vibes Feature methods (Event Photo Albums)
+  async listEventAlbums(): Promise<EventAlbum[]> {
+    return Array.from(this.eventAlbumsMap.values())
+      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+  }
+
+  async getEventAlbumByEventId(eventId: number): Promise<EventAlbum | undefined> {
+    return Array.from(this.eventAlbumsMap.values()).find(album => album.eventId === eventId);
+  }
+
+  async createEventAlbum(album: InsertEventAlbum): Promise<EventAlbum> {
+    const id = this.eventAlbumCurrentId++;
+    const now = new Date();
+    const newAlbum: EventAlbum = {
+      ...album,
+      id,
+      photoCount: album.photoCount || 0,
+      createdAt: now,
+      updatedAt: now
+    };
+    this.eventAlbumsMap.set(id, newAlbum);
+    return newAlbum;
+  }
+
+  async createEventPhoto(photo: InsertEventPhoto): Promise<EventPhoto> {
+    const id = this.eventPhotoCurrentId++;
+    const now = new Date();
+    const newPhoto: EventPhoto = {
+      ...photo,
+      id,
+      caption: photo.caption || null,
+      uploadedBy: photo.uploadedBy || null,
+      likeCount: photo.likeCount || 0,
+      flagCount: photo.flagCount || 0,
+      isFlagged: photo.isFlagged || false,
+      createdAt: now
+    };
+    this.eventPhotosMap.set(id, newPhoto);
+    
+    // Increment album photo count
+    const album = this.eventAlbumsMap.get(photo.albumId);
+    if (album) {
+      album.photoCount = (album.photoCount || 0) + 1;
+      album.updatedAt = now;
+      this.eventAlbumsMap.set(album.id, album);
+    }
+    
+    return newPhoto;
+  }
+
+  async createEventRating(rating: InsertEventRating): Promise<EventRating> {
+    const id = this.eventRatingCurrentId++;
+    const now = new Date();
+    const newRating: EventRating = {
+      ...rating,
+      id,
+      comment: rating.comment || null,
+      createdAt: now
+    };
+    this.eventRatingsMap.set(id, newRating);
+    return newRating;
+  }
 }
 
 import { db } from "./db";
@@ -4678,6 +4741,28 @@ export class DatabaseStorage implements IStorage {
   
   async updateBusinessAccount(id: number, data: Partial<InsertBusinessAccount>): Promise<BusinessAccount> { 
     throw new Error("Business account update not implemented in memory storage"); 
+  }
+
+  // Vibes Feature methods (Event Photo Albums)
+  // TODO: Implement these methods when migrating to DatabaseStorage
+  async listEventAlbums(): Promise<EventAlbum[]> {
+    return Promise.reject(new Error('Vibes: listEventAlbums not implemented in DatabaseStorage - use MemStorage'));
+  }
+
+  async getEventAlbumByEventId(eventId: number): Promise<EventAlbum | undefined> {
+    return Promise.reject(new Error('Vibes: getEventAlbumByEventId not implemented in DatabaseStorage - use MemStorage'));
+  }
+
+  async createEventAlbum(album: InsertEventAlbum): Promise<EventAlbum> {
+    return Promise.reject(new Error('Vibes: createEventAlbum not implemented in DatabaseStorage - use MemStorage'));
+  }
+
+  async createEventPhoto(photo: InsertEventPhoto): Promise<EventPhoto> {
+    return Promise.reject(new Error('Vibes: createEventPhoto not implemented in DatabaseStorage - use MemStorage'));
+  }
+
+  async createEventRating(rating: InsertEventRating): Promise<EventRating> {
+    return Promise.reject(new Error('Vibes: createEventRating not implemented in DatabaseStorage - use MemStorage'));
   }
 }
 

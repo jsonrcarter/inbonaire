@@ -22,7 +22,8 @@ import {
   Filter,
   Plus,
   UserPlus,
-  Gift
+  Gift,
+  ImageIcon
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -41,6 +42,7 @@ import BirthdayReminderCard from "@/components/birthday-reminder-card";
 import useEmblaCarousel from 'embla-carousel-react';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { TicketPurchaseModal } from "@/components/events/TicketPurchaseModal";
+import { VibesAlbumGrid } from "@/components/events/VibesAlbumGrid";
 import { useSwipeRegistration } from "@/hooks/use-swipe-registration";
 import { NavigationStep } from "@/lib/navigation-sequence";
 import { useSwipeNavigation } from "@/hooks/use-swipe-navigation";
@@ -872,10 +874,14 @@ export default function EventsPage() {
           style={getAnimationStyle()}
         >
           <Tabs value={activeEventTab} onValueChange={setActiveEventTab}>
-            <TabsList className="grid grid-cols-3 mb-4" style={{ backgroundColor: 'rgba(255, 166, 0, 1)' }}>
+            <TabsList className="grid grid-cols-4 mb-4" style={{ backgroundColor: 'rgba(255, 166, 0, 1)' }}>
               <TabsTrigger value="events" className="flex items-center gap-1 data-[state=active]:text-black" style={{ backgroundColor: activeEventTab === 'events' ? '#FFE9D4' : 'transparent' }}>
                 <Calendar className="h-4 w-4" />
                 Events
+              </TabsTrigger>
+              <TabsTrigger value="vibes" className="flex items-center gap-1 data-[state=active]:text-black" style={{ backgroundColor: activeEventTab === 'vibes' ? '#FFE9D4' : 'transparent' }}>
+                <ImageIcon className="h-4 w-4" />
+                Vibes
               </TabsTrigger>
               <TabsTrigger value="happyhour" className="flex items-center gap-1 data-[state=active]:text-black" style={{ backgroundColor: activeEventTab === 'happyhour' ? '#FFE9D4' : 'transparent' }}>
                 <Beer className="h-4 w-4" />
@@ -1065,6 +1071,11 @@ export default function EventsPage() {
                   </div>
                 )}
               </div>
+            </TabsContent>
+
+            {/* VIBES TAB */}
+            <TabsContent value="vibes">
+              <VibesAlbumGrid />
             </TabsContent>
 
             {/* HAPPY HOUR TAB */}

@@ -1,0 +1,131 @@
+import { useQuery } from "@tanstack/react-query";
+import { Card, CardContent } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { ImageIcon, Heart, Star, Calendar, MapPin } from "lucide-react";
+import { format } from "date-fns";
+
+interface VibesAlbum {
+  id: number;
+  eventId: number;
+  coverPhotoUrl: string | null;
+  photoCount: number;
+  createdAt: Date;
+  updatedAt: Date;
+  event: {
+    id: number;
+    title: string;
+    date: string;
+    location: string;
+    category: string;
+  } | null;
+}
+
+export function VibesAlbumGrid() {
+  const { data: albums = [], isLoading } = useQuery<VibesAlbum[]>({
+    queryKey: ['/api/vibes']
+  });
+
+  if (isLoading) {
+    return (
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        {[1, 2, 3].map((i) => (
+          <Card key={i} className="animate-pulse">
+            <div className="aspect-video bg-muted" />
+            <CardContent className="p-4">
+              <div className="h-4 bg-muted rounded mb-2" />
+              <div className="h-3 bg-muted rounded w-2/3" />
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+    );
+  }
+
+  if (albums.length === 0) {
+    return (
+      <Card className="p-8 text-center">
+        <ImageIcon className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
+        <h3 className="text-lg font-semibold mb-2">No Vibes Yet</h3>
+        <p className="text-sm text-muted-foreground">
+          Event photo albums will appear here once they're created
+        </p>
+      </Card>
+    );
+  }
+
+  return (
+    <div>
+      <div className="mb-4 flex items-center justify-between">
+        <div>
+          <h2 className="text-2xl font-bold">Vibes</h2>
+          <p className="text-sm text-muted-foreground">
+            Photo memories from Bonaire events
+          </p>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        {albums.map((album) => (
+          <Card
+            key={album.id}
+            className="overflow-hidden hover:shadow-lg transition-shadow cursor-pointer"
+            data-testid={`vibes-album-${album.id}`}
+          >
+            {/* Cover Photo */}
+            <div className="aspect-video bg-gradient-to-br from-orange-100 to-orange-200 dark:from-orange-900 dark:to-orange-800 relative overflow-hidden">
+              {album.coverPhotoUrl ? (
+                <img
+                  src={album.coverPhotoUrl}
+                  alt={album.event?.title || 'Event album'}
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                <div className="absolute inset-0 flex items-center justify-center">
+                  <ImageIcon className="h-16 w-16 text-orange-400/50" />
+                </div>
+              )}
+              
+              {/* Photo Count Badge */}
+              <div className="absolute bottom-2 right-2 bg-black/70 text-white px-2 py-1 rounded-full text-xs flex items-center gap-1">
+                <ImageIcon className="h-3 w-3" />
+                {album.photoCount}
+              </div>
+            </div>
+
+            {/* Album Info */}
+            <CardContent className="p-4">
+              {album.event && (
+                <>
+                  <h3 className="font-semibold text-lg mb-2 line-clamp-1">
+                    {album.event.title}
+                  </h3>
+                  
+                  <div className="space-y-1 text-sm text-muted-foreground mb-3">
+                    <div className="flex items-center gap-1">
+                      <Calendar className="h-3 w-3" />
+                      <span>{format(new Date(album.event.date), 'MMM d, yyyy')}</span>
+                    </div>
+                    <div className="flex items-center gap-1">
+                      <MapPin className="h-3 w-3" />
+                      <span className="line-clamp-1">{album.event.location}</span>
+                    </div>
+                  </div>
+
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="w-full"
+                    data-testid={`button-view-album-${album.id}`}
+                  >
+                    <ImageIcon className="h-4 w-4 mr-2" />
+                    View Album
+                  </Button>
+                </>
+              )}
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+    </div>
+  );
+}

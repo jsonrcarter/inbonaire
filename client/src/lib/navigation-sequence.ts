@@ -11,6 +11,7 @@ export const NAVIGATION_SEQUENCE: NavigationStep[] = [
   { type: 'page', route: '/', label: 'Food' },
   { type: 'page', route: '/shopping', label: 'Shopping' },
   { type: 'event-tab', route: '/events', eventTab: 'events', label: 'Events' },
+  { type: 'event-tab', route: '/events', eventTab: 'vibes', label: 'Vibes' },
   { type: 'event-tab', route: '/events', eventTab: 'happyhour', label: 'Happy Hour' },
   { type: 'event-tab', route: '/events', eventTab: 'challenges', label: 'Challenges' },
   { type: 'services-subtab', route: '/services', servicesTab: 'WELLNESS', servicesSubTab: 'BEAUTY', label: 'Wellness - Beauty' },
