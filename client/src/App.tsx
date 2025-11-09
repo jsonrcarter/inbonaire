@@ -12,6 +12,7 @@ import { LanguageProvider } from '@/hooks/use-language';
 import { NotificationProvider } from '@/hooks/use-notifications';
 import { LocationProvider } from '@/hooks/use-location';
 import { TourProvider } from '@/hooks/use-user-tour';
+import { SwipeNavigationProvider } from '@/contexts/swipe-navigation-context';
 
 // Import pages
 import HomePage from '@/pages/home-page';
@@ -56,7 +57,8 @@ export default function App() {
             <LocationProvider>
               <NotificationProvider>
                 <TourProvider>
-                  <Router>
+                  <SwipeNavigationProvider>
+                    <Router>
                 <div className="min-h-screen bg-background text-foreground">
                   <Switch>
                     <Route path="/" component={FoodPageWorking} />
@@ -92,6 +94,7 @@ export default function App() {
                   <Toaster />
                 </div>
                   </Router>
+                  </SwipeNavigationProvider>
                 </TourProvider>
               </NotificationProvider>
             </LocationProvider>

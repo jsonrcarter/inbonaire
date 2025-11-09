@@ -41,6 +41,8 @@ import BirthdayReminderCard from "@/components/birthday-reminder-card";
 import useEmblaCarousel from 'embla-carousel-react';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { TicketPurchaseModal } from "@/components/events/TicketPurchaseModal";
+import { useSwipeRegistration } from "@/hooks/use-swipe-registration";
+import { NavigationStep } from "@/lib/navigation-sequence";
 
 export default function EventsPage() {
   const { user } = useAuth();
@@ -73,6 +75,17 @@ export default function EventsPage() {
   const [activeEventTab, setActiveEventTab] = useState('events');
   const [showTicketPurchaseModal, setShowTicketPurchaseModal] = useState(false);
   const [eventForPurchase, setEventForPurchase] = useState<any>(null);
+
+  useSwipeRegistration({
+    type: 'event-tab',
+    route: '/events',
+    eventTab: activeEventTab,
+    onNavigate: (step: NavigationStep) => {
+      if (step.type === 'event-tab' && step.eventTab) {
+        setActiveEventTab(step.eventTab);
+      }
+    }
+  });
 
   // Join challenge mutation
   const joinChallengeMutation = useMutation({

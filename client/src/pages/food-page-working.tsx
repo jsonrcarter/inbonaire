@@ -9,6 +9,7 @@ import { useState, useCallback, useMemo } from "react";
 import { Map, Navigation } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CustomBreadcrumbs } from "@/components/custom-breadcrumbs";
+import { useSwipeRegistration } from "@/hooks/use-swipe-registration";
 
 export default function FoodPage() {
   const [selectedCategory, setSelectedCategory] = useState("ALL");
@@ -18,6 +19,11 @@ export default function FoodPage() {
   const [healthyChoiceFilterActive, setHealthyChoiceFilterActive] = useState(false);
   const [isMapDrawerOpen, setIsMapDrawerOpen] = useState(false);
   const [isFullMapOpen, setIsFullMapOpen] = useState(false);
+  
+  useSwipeRegistration({
+    type: 'page',
+    route: '/'
+  });
   
   // Fetch restaurants
   const { data: restaurants = [], isLoading: restaurantsLoading } = useQuery({

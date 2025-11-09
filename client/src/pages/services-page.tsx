@@ -49,6 +49,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
+import { useSwipeRegistration } from "@/hooks/use-swipe-registration";
+import { NavigationStep } from "@/lib/navigation-sequence";
 
 export default function ServicesPage() {
   const [activeTab, setActiveTab] = useState("WELLNESS");
@@ -60,6 +62,19 @@ export default function ServicesPage() {
   const { hasBusinessAccount } = useBusinessAccount();
   const { toast } = useToast();
   const [showBackToTop, setShowBackToTop] = useState(false);
+
+  useSwipeRegistration({
+    type: 'services-subtab',
+    route: '/services',
+    servicesTab: activeTab,
+    servicesSubTab: activeSubTab,
+    onNavigate: (step: NavigationStep) => {
+      if (step.type === 'services-subtab' && step.servicesTab && step.servicesSubTab) {
+        setActiveTab(step.servicesTab);
+        setActiveSubTab(step.servicesSubTab);
+      }
+    }
+  });
 
   // Listen for scroll to show/hide back to top button
   useEffect(() => {

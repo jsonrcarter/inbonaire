@@ -17,11 +17,17 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { useSwipeRegistration } from "@/hooks/use-swipe-registration";
 
 export default function ShoppingPage() {
   const [selectedShopCategory, setSelectedShopCategory] = useState("ALL");
   const [, navigate] = useLocation();
   const [showBackToTop, setShowBackToTop] = useState(false);
+  
+  useSwipeRegistration({
+    type: 'page',
+    route: '/shopping'
+  });
 
   // Fetch shops
   const { data: shops = [], isLoading } = useQuery({
