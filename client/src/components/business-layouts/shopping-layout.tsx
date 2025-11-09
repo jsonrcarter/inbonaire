@@ -76,6 +76,8 @@ export function ShoppingLayout({
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
   const [reviewRating, setReviewRating] = useState(0); // State for review rating
   const [reviewComment, setReviewComment] = useState(""); // State for review comment
+  const [cartItems, setCartItems] = useState<Array<{id: number, name: string, size: string, quantity: number, price: number}>>([]);
+  const [showCheckout, setShowCheckout] = useState(false);
 
   // Mock products if none provided (50% smaller than service layout thumbnails)
   const displayProducts = products.length > 0 ? products : [
@@ -182,6 +184,25 @@ export function ShoppingLayout({
       return;
     }
 
+    // Add to cart state
+    const newItem = {
+      id: selectedProduct.id,
+      name: selectedProduct.name,
+      size: selectedSize,
+      quantity: 1,
+      price: currentPrice > 0 ? currentPrice : selectedProduct.basePrice
+    };
+    
+    setCartItems(prev => {
+      const existingIndex = prev.findIndex(item => item.id === newItem.id && item.size === newItem.size);
+      if (existingIndex >= 0) {
+        const updated = [...prev];
+        updated[existingIndex].quantity += 1;
+        return updated;
+      }
+      return [...prev, newItem];
+    });
+
     onAddToCart?.(selectedProduct.id, selectedSize, 1);
     toast({
       title: "Added to Cart",
@@ -190,6 +211,14 @@ export function ShoppingLayout({
 
     setShowProductDetails(false);
     setSelectedSize("");
+  };
+
+  const getTotalCartItems = () => {
+    return cartItems.reduce((sum, item) => sum + item.quantity, 0);
+  };
+
+  const getCartTotal = () => {
+    return cartItems.reduce((sum, item) => sum + (item.price * item.quantity), 0);
   };
 
   const handleSendAsGift = () => {
@@ -757,6 +786,113 @@ export function ShoppingLayout({
           ))}
         </CardContent>
       </Card>
+
+      {/* Floating Cart Button */}
+      {getTotalCartItems() > 0 && (
+        <Button
+          onClick={() => setShowCheckout(true)}
+          className="fixed bottom-20 right-6 h-14 w-14 rounded-full shadow-lg z-50"
+          size="icon"
+          data-testid="floating-cart-button"
+        >
+          <ShoppingCart className="h-6 w-6" />
+          <Badge 
+            className="absolute -top-1 -right-1 h-6 w-6 flex items-center justify-center rounded-full bg-red-500 text-white p-0"
+          >
+            {getTotalCartItems()}
+          </Badge>
+        </Button>
+      )}
+
+      {/* Checkout Dialog */}
+      <Dialog open={showCheckout} onOpenChange={setShowCheckout}>
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Shopping Cart</DialogTitle>
+          </DialogHeader>
+          
+          <div className="space-y-4">
+            {/* Cart Items */}
+            {cartItems.map((item, index) => (
+              <div key={`${item.id}-${item.size}-${index}`} className="flex items-center justify-between p-4 border rounded-lg">
+                <div className="flex-1">
+                  <h4 className="font-medium">{item.name}</h4>
+                  <p className="text-sm text-muted-foreground">Size: {item.size}</p>
+                  <p className="text-sm font-semibold text-primary">${item.price.toFixed(2)}</p>
+                </div>
+                <div className="flex items-center gap-3">
+                  <div className="flex items-center gap-2">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        setCartItems(prev => {
+                          const updated = [...prev];
+                          if (updated[index].quantity > 1) {
+                            updated[index].quantity -= 1;
+                          } else {
+                            updated.splice(index, 1);
+                          }
+                          return updated;
+                        });
+                      }}
+                    >
+                      -
+                    </Button>
+                    <span className="w-8 text-center">{item.quantity}</span>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        setCartItems(prev => {
+                          const updated = [...prev];
+                          updated[index].quantity += 1;
+                          return updated;
+                        });
+                      }}
+                    >
+                      +
+                    </Button>
+                  </div>
+                  <p className="font-bold w-20 text-right">
+                    ${(item.price * item.quantity).toFixed(2)}
+                  </p>
+                </div>
+              </div>
+            ))}
+
+            {/* Cart Summary */}
+            <div className="border-t pt-4 space-y-2">
+              <div className="flex justify-between text-lg font-semibold">
+                <span>Total:</span>
+                <span>${getCartTotal().toFixed(2)}</span>
+              </div>
+              
+              <div className="flex gap-3 pt-4">
+                <Button
+                  variant="outline"
+                  className="flex-1"
+                  onClick={() => setShowCheckout(false)}
+                >
+                  Continue Shopping
+                </Button>
+                <Button
+                  className="flex-1"
+                  onClick={() => {
+                    toast({
+                      title: "Proceeding to Checkout",
+                      description: "Redirecting to payment...",
+                    });
+                    // Here you would navigate to checkout page
+                  }}
+                >
+                  Checkout
+                </Button>
+              </div>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
