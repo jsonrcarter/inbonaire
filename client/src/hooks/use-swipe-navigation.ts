@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState, useContext } from 'react';
+import React from 'react'; // Added missing React import
+import { SwipeNavigationContext } from '@/contexts/swipe-navigation-context'; // Added context import
 
 interface SwipeNavigationOptions {
   onSwipeLeft?: () => void;
@@ -81,5 +83,12 @@ export function useSwipeNavigation({
     };
   }, [onSwipeLeft, onSwipeRight, minSwipeDistance, disabled, isSwipeActive]);
 
-  return { isSwipeActive };
+  // The following section was replaced to correctly use the context
+  const context = React.useContext(SwipeNavigationContext);
+
+  if (!context) {
+    throw new Error('useSwipeNavigation must be used within SwipeNavigationProvider');
+  }
+
+  return context;
 }

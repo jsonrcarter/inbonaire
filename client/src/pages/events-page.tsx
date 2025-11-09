@@ -918,11 +918,17 @@ export default function EventsPage() {
 
               <Tabs value={activeEventsSubTab} onValueChange={setActiveEventsSubTab}>
                 <TabsList className="grid grid-cols-2 mb-4 w-full">
-                  <TabsTrigger value="upcoming" className="flex items-center gap-1">
+                  <TabsTrigger 
+                    value="upcoming" 
+                    className="flex items-center gap-1 border-2 data-[state=active]:border-green-500 data-[state=inactive]:border-green-500/30"
+                  >
                     <Calendar className="h-4 w-4" />
                     Upcoming Events
                   </TabsTrigger>
-                  <TabsTrigger value="vibes" className="flex items-center gap-1">
+                  <TabsTrigger 
+                    value="vibes" 
+                    className="flex items-center gap-1 border-2 data-[state=active]:border-orange-500 data-[state=inactive]:border-orange-500/30"
+                  >
                     <ImageIcon className="h-4 w-4" />
                     Vibes
                   </TabsTrigger>
