@@ -122,6 +122,9 @@ export default function AuthPage() {
   const handleSocialLogin = async (provider: 'google' | 'facebook') => {
     try {
       const authProvider = provider === 'google' ? googleProvider : facebookProvider;
+      if (!authProvider) {
+        throw new Error(`${provider} provider not configured`);
+      }
       await signInWithPopup(auth, authProvider);
       // Firebase auth state will be handled by the FirebaseAuthProvider
       toast({

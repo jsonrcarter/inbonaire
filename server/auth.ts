@@ -6,6 +6,8 @@ import { scrypt, randomBytes, timingSafeEqual } from "crypto";
 import { promisify } from "util";
 import { storage } from "./storage";
 import { User as SelectUser } from "@shared/schema";
+import { verifyFirebaseToken } from "./firebase";
+import { logger } from "./logger";
 
 declare global {
   namespace Express {
@@ -39,7 +41,6 @@ export function setupAuth(app: Express) {
       httpOnly: true, // Prevent XSS attacks
       maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days default (can be extended to 30 days for persistent login)
       sameSite: 'lax', // CSRF protection
-      rolling: false, // Don't reset expiration on activity for persistent sessions
     },
     name: 'inbonaire.sid' // Custom session name
   };
@@ -60,7 +61,7 @@ export function setupAuth(app: Express) {
           user = await storage.getUserByEmail(username);
         }
 
-        if (!user || !(await comparePasswords(password, user.password))) {
+        if (!user || !user.password || !(await comparePasswords(password, user.password))) {
           return done(null, false, { message: 'Invalid credentials' });
         }
 
@@ -121,7 +122,7 @@ export function setupAuth(app: Express) {
   });
 
   app.post("/api/login", (req, res, next) => {
-    passport.authenticate("local", (err, user, info) => {
+    passport.authenticate("local", (err: any, user: any, info: any) => {
       if (err) return next(err);
       if (!user) return res.status(401).send(info?.message || "Authentication failed");
 
