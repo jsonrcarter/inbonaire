@@ -14,7 +14,7 @@ interface VibesAlbum {
   event: {
     id: number;
     title: string;
-    date: string;
+    startDate: string;
     location: string;
     category: string;
   } | null;
@@ -103,7 +103,7 @@ export function VibesAlbumGrid() {
                   <div className="space-y-1 text-sm text-muted-foreground mb-3">
                     <div className="flex items-center gap-1">
                       <Calendar className="h-3 w-3" />
-                      <span>{format(new Date(album.event.date), 'MMM d, yyyy')}</span>
+                      <span>{format(new Date(album.event.startDate), 'MMM d, yyyy')}</span>
                     </div>
                     <div className="flex items-center gap-1">
                       <MapPin className="h-3 w-3" />
