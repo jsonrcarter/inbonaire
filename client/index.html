@@ -6,82 +6,190 @@
   <title>inBonaire - Your Gateway to Bonaire</title>
   <style>
     body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
       margin: 0;
       padding: 0;
-      background-color: #f8f9fa;
-      color: #333;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
     }
     
     #root {
       min-height: 100vh;
     }
     
-    .fallback-container {
+    .animated-loading-screen {
+      min-height: 100vh;
+      background: linear-gradient(135deg, #0f172a 0%, #1f2937 50%, #0f172a 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      overflow: hidden;
+    }
+    
+    .metallic-shine {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(90deg, transparent 0%, rgba(71, 85, 105, 0.2) 50%, transparent 100%);
+      animation: pulse 3s ease-in-out infinite;
+      opacity: 0.5;
+    }
+    
+    .content-wrapper {
+      position: relative;
+      z-index: 10;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      height: 100vh;
-      text-align: center;
-      padding: 0 20px;
     }
     
-    .fallback-logo {
-      font-size: 32px;
-      font-weight: bold;
-      margin-bottom: 20px;
-      color: #FFA500;
+    .spinner-container {
+      position: relative;
+      width: 128px;
+      height: 128px;
+      margin-bottom: 32px;
     }
     
-    .fallback-spinner {
-      width: 50px;
-      height: 50px;
-      border: 5px solid #f3f3f3;
-      border-top: 5px solid #FFA500;
+    .outer-ring {
+      position: absolute;
+      width: 128px;
+      height: 128px;
+      border: 4px solid rgba(249, 115, 22, 0.3);
+      border-top-color: #f97316;
       border-radius: 50%;
-      animation: spin 1s linear infinite;
-      margin: 20px 0;
+      animation: spin 2s linear infinite;
+    }
+    
+    .inner-ring {
+      position: absolute;
+      top: 8px;
+      left: 8px;
+      width: 112px;
+      height: 112px;
+      border: 4px solid transparent;
+      border-top-color: #fb923c;
+      border-right-color: #f97316;
+      border-radius: 50%;
+      animation: spin-reverse 3s linear infinite;
+    }
+    
+    .logo-center {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 80px;
+      height: 80px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    
+    .logo-img {
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+    }
+    
+    .title-section {
+      text-align: center;
+      margin-bottom: 32px;
+    }
+    
+    .title {
+      font-size: 2.25rem;
+      font-weight: bold;
+      color: white;
+      margin-bottom: 8px;
+    }
+    
+    .subtitle {
+      font-size: 1.125rem;
+      color: #d1d5db;
+    }
+    
+    .loading-dots {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: #fb923c;
+    }
+    
+    .dot {
+      width: 8px;
+      height: 8px;
+      background-color: #fb923c;
+      border-radius: 50%;
+      animation: bounce 1.2s ease-in-out infinite;
+    }
+    
+    .dot:nth-child(2) {
+      animation-delay: 0.2s;
+    }
+    
+    .dot:nth-child(3) {
+      animation-delay: 0.4s;
+    }
+    
+    .loading-text {
+      margin-left: 8px;
+      color: #d1d5db;
     }
     
     @keyframes spin {
-      0% { transform: rotate(0deg); }
-      100% { transform: rotate(360deg); }
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
     }
     
-    .dark-mode {
-      background-color: #121212;
-      color: #f8f9fa;
+    @keyframes spin-reverse {
+      from { transform: rotate(360deg); }
+      to { transform: rotate(0deg); }
     }
     
-    @media (prefers-color-scheme: dark) {
-      body:not(.light-mode) {
-        background-color: #121212;
-        color: #f8f9fa;
+    @keyframes pulse {
+      0%, 100% { opacity: 0.3; }
+      50% { opacity: 0.6; }
+    }
+    
+    @keyframes bounce {
+      0%, 100% { 
+        transform: translateY(-8px);
+        opacity: 1;
+      }
+      50% { 
+        transform: translateY(8px);
+        opacity: 0.5;
       }
     }
   </style>
 </head>
 <body>
   <div id="root">
-    <div class="fallback-container">
-      <div class="fallback-logo">inBonaire</div>
-      <h2>Loading your application...</h2>
-      <div class="fallback-spinner"></div>
-      <p>Connecting to Bonaire's local businesses and services</p>
+    <div class="animated-loading-screen">
+      <div class="metallic-shine"></div>
+      
+      <div class="content-wrapper">
+        <div class="spinner-container">
+          <div class="outer-ring"></div>
+          <div class="inner-ring"></div>
+          <div class="logo-center">
+            <img src="/attached_assets/inbonaire-logo.png" alt="InBonaire Logo" class="logo-img" />
+          </div>
+        </div>
+        
+        <div class="title-section">
+          <h1 class="title">InBonaire</h1>
+          <p class="subtitle">Customer App</p>
+        </div>
+        
+        <div class="loading-dots">
+          <div class="dot"></div>
+          <div class="dot"></div>
+          <div class="dot"></div>
+          <span class="loading-text">Loading...</span>
+        </div>
+      </div>
     </div>
   </div>
   <script type="module" src="/src/main.tsx"></script>
-  <script>
-    // This ensures we always see something while the app loads
-    window.addEventListener('DOMContentLoaded', (event) => {
-      setTimeout(() => {
-        const root = document.getElementById('root');
-        if (root && root.children.length === 1 && root.firstChild && root.firstChild.classList && root.firstChild.classList.contains('fallback-container')) {
-          console.log('Application taking longer than expected to load');
-        }
-      }, 5000);
-    });
-  </script>
 </body>
 </html>

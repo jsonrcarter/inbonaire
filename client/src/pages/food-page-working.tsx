@@ -5,6 +5,7 @@ import { BusinessCard } from "@/components/business-card";
 import { CategoryFilters } from "@/components/category-filters";
 import { DietaryFilters } from "@/components/dietary-filters";
 import { DealCard } from "@/components/deal-card";
+import { AnimatedLoadingScreen } from "@/components/loading-fallback";
 import { useState, useCallback, useMemo } from "react";
 import { Map, Navigation } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -170,7 +171,7 @@ export default function FoodPage() {
         {/* Restaurant Grid */}
         <section className="mb-6">
           {restaurantsLoading ? (
-            <div className="py-8 text-center text-muted-foreground">Loading restaurants...</div>
+            <AnimatedLoadingScreen />
           ) : filteredRestaurants.length > 0 ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
               {filteredRestaurants.map((restaurant: any) => (
