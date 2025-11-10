@@ -3,6 +3,7 @@ import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { PremiumTag } from "@/components/premium-tag";
+import { PriceRangeBadge } from "@/components/price-range-badge";
 import { useLocation } from "wouter";
 import { formatCategory } from "@/lib/utils/constants";
 import { cn } from "@/lib/utils";
@@ -166,28 +167,22 @@ export function BusinessCard({ business, compact = false, onViewMenu, showOrderB
           </div>
         )}
 
-        {/* Price Range Badge */}
-        {business.businessType === 'RESTAURANT' && 
-         Number.isFinite(business.priceRangeMin) && 
-         Number.isFinite(business.priceRangeMax) && (
+        {/* Price Range Badge - Bottom Right Corner */}
+        {business.businessType === 'RESTAURANT' && business.priceRange && (
           <div 
             className="absolute bottom-2 right-2 transition-all duration-200 group-hover:brightness-110" 
             data-testid={`price-range-${business.id}`}
           >
             <div
-              className="px-2 py-1 rounded-lg font-semibold text-sm"
+              className="px-3 py-1.5 rounded-lg font-bold text-xs shadow-md"
               style={{
-                backgroundColor: '#f4a261',
-                color: '#ffffff',
-                fontWeight: '600',
-                borderRadius: '0.5rem',
-                padding: '4px 8px',
-                fontSize: '0.85rem'
+                backgroundColor: '#00A822',
+                color: '#ffffff'
               }}
             >
-              {business.priceRangeMin === business.priceRangeMax 
-                ? `$${business.priceRangeMin}` 
-                : `$${business.priceRangeMin} - $${business.priceRangeMax}`}
+              {business.priceRange === 'LOW' && '$0-30'}
+              {business.priceRange === 'MEDIUM' && '$30-60'}
+              {business.priceRange === 'HIGH' && '$60+'}
             </div>
           </div>
         )}
