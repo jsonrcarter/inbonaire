@@ -680,12 +680,12 @@ export default function ServicesPage() {
                               </div>
                               <div className="flex flex-col items-center p-3 border rounded-lg bg-background">
                                 <Key className="h-5 w-5 text-primary mb-1" />
-                                <span className="text-xs text-center">Rental Agreements</span>
+                                <span className="text-xs text-center">{t('services.rentalAgreements', 'Rental Agreements')}</span>
                               </div>
                             </div>
 
                             <Button onClick={handleSubmitRental} data-testid="button-create-rental">
-                              <Plus className="mr-1 h-4 w-4" /> Create Rental Listing
+                              <Plus className="mr-1 h-4 w-4" /> {t('services.createRentalListing', 'Create Rental Listing')}
                             </Button>
                           </div>
                         </CardContent>
@@ -693,10 +693,10 @@ export default function ServicesPage() {
 
                       <Card>
                         <CardContent className="p-3">
-                          <div className="font-medium mb-2 text-sm">Sample Rental Listing Design</div>
+                          <div className="font-medium mb-2 text-sm">{t('services.sampleRentalDesign', 'Sample Rental Listing Design')}</div>
                           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                             <div className="bg-muted/30 rounded-lg p-3 flex flex-col">
-                              <div className="text-xs font-semibold mb-1">Vehicle Rental</div>
+                              <div className="text-xs font-semibold mb-1">{t('services.vehicleRental', 'Vehicle Rental')}</div>
                               <div className="h-32 bg-muted rounded-md mb-2 relative flex items-center justify-center">
                                 <Car className="h-8 w-8 text-muted-foreground" />
                                 <div className="absolute top-2 right-2 bg-emerald-100 text-emerald-800 text-xs px-2 py-0.5 rounded">
@@ -712,11 +712,11 @@ export default function ServicesPage() {
                             </div>
 
                             <div className="bg-muted/30 rounded-lg p-3 flex flex-col">
-                              <div className="text-xs font-semibold mb-1">Home Rental</div>
+                              <div className="text-xs font-semibold mb-1">{t('services.homeRental', 'Home Rental')}</div>
                               <div className="h-32 bg-muted rounded-md mb-2 relative flex items-center justify-center">
                                 <Home className="h-8 w-8 text-muted-foreground" />
                                 <div className="absolute top-2 right-2 bg-blue-100 text-blue-800 text-xs px-2 py-0.5 rounded">
-                                  Featured
+                                  {t('services.featured', 'Featured')}
                                 </div>
                               </div>
                               <div className="text-sm font-medium">Beachfront Villa</div>
@@ -728,7 +728,7 @@ export default function ServicesPage() {
                             </div>
 
                             <div className="bg-muted/30 rounded-lg p-3 flex flex-col">
-                              <div className="text-xs font-semibold mb-1">Equipment Rental</div>
+                              <div className="text-xs font-semibold mb-1">{t('services.equipmentRental', 'Equipment Rental')}</div>
                               <div className="h-32 bg-muted rounded-md mb-2 relative flex items-center justify-center">
                                 <Package className="h-8 w-8 text-muted-foreground" />
                               </div>

@@ -46,8 +46,10 @@ import { VibesAlbumGrid } from "@/components/events/VibesAlbumGrid";
 import { useSwipeRegistration } from "@/hooks/use-swipe-registration";
 import { NavigationStep } from "@/lib/navigation-sequence";
 import { useSwipeNavigation } from "@/contexts/swipe-navigation-context";
+import { useLanguage } from '@/hooks/use-language';
 
 export default function EventsPage() {
+  const { t } = useLanguage();
   const { user } = useAuth();
   const { toast } = useToast();
   const [emblaRef, emblaApi] = useEmblaCarousel({ loop: true });
@@ -953,15 +955,15 @@ export default function EventsPage() {
             <TabsList className="grid grid-cols-3 mb-4" style={{ backgroundColor: 'rgba(255, 166, 0, 1)' }}>
               <TabsTrigger value="events" className="flex items-center gap-1 data-[state=active]:text-black" style={{ backgroundColor: activeEventTab === 'events' ? '#FFE9D4' : 'transparent' }}>
                 <Calendar className="h-4 w-4" />
-                Events
+                {t('navigation.events')}
               </TabsTrigger>
               <TabsTrigger value="happyhour" className="flex items-center gap-1 data-[state=active]:text-black" style={{ backgroundColor: activeEventTab === 'happyhour' ? '#FFE9D4' : 'transparent' }}>
                 <Beer className="h-4 w-4" />
-                Happy Hour
+                {t('events.happyHour', 'Happy Hour')}
               </TabsTrigger>
               <TabsTrigger value="challenges" className="flex items-center gap-1 data-[state=active]:text-black" style={{ backgroundColor: activeEventTab === 'challenges' ? '#FFE9D4' : 'transparent' }}>
                 <Target className="h-4 w-4" />
-                Challenges
+                {t('events.challenges', 'Challenges')}
               </TabsTrigger>
             </TabsList>
 
@@ -970,7 +972,7 @@ export default function EventsPage() {
               {/* Birthday Reminders - Horizontal Scroll, 25% smaller */}
               {friendsWithBirthdays.length > 0 && (
                 <div className="mb-6">
-                  <h3 className="text-lg font-semibold mb-3">Birthday Reminders</h3>
+                  <h3 className="text-lg font-semibold mb-3">{t('events.birthdayReminders', 'Birthday Reminders')}</h3>
                   <div className="overflow-x-auto pb-2">
                     <div className="flex gap-3 w-max">
                       {friendsWithBirthdays.map((friend) => (
@@ -998,7 +1000,7 @@ export default function EventsPage() {
                     className="flex items-center gap-1 border-2 data-[state=active]:border-green-500 data-[state=inactive]:border-green-500/30"
                   >
                     <Calendar className="h-4 w-4" />
-                    Upcoming Events
+                    {t('events.upcomingEvents', 'Upcoming Events')}
                   </TabsTrigger>
                   <TabsTrigger 
                     value="vibes" 
@@ -1013,7 +1015,7 @@ export default function EventsPage() {
                 <TabsContent value="upcoming">
               <div className="mb-4">
                 <div className="flex items-center justify-between mb-3">
-                  <h2 className="text-xl font-bold">Upcoming Events</h2>
+                  <h2 className="text-xl font-bold">{t('events.upcomingEvents', 'Upcoming Events')}</h2>
                   <Button
                     variant="outline"
                     size="sm"
@@ -1021,7 +1023,7 @@ export default function EventsPage() {
                     className="flex items-center gap-2"
                   >
                     <Filter className="h-4 w-4" />
-                    Filters
+                    {t('events.filters', 'Filters')}
                   </Button>
                 </div>
 
@@ -1030,7 +1032,7 @@ export default function EventsPage() {
                   <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
                   <Input
                     type="search"
-                    placeholder="Search events, locations, businesses..."
+                    placeholder={t('events.searchPlaceholder', 'Search events, locations, businesses...')}
                     className="pl-10"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
@@ -1042,7 +1044,7 @@ export default function EventsPage() {
                   <Card className="p-4 mb-4">
                     <div className="space-y-4">
                       <div>
-                        <label className="text-sm font-medium mb-2 block">Category</label>
+                        <label className="text-sm font-medium mb-2 block">{t('events.category', 'Category')}</label>
                         <div className="flex flex-wrap gap-2">
                           {categories.map((category) => (
                             <Button
