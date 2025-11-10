@@ -4450,13 +4450,13 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getBusinessPriceRange(businessId: number): Promise<{ min: number, max: number } | null> {
-    const menuItems = await db.select().from(menuItemsTable).where(eq(menuItemsTable.businessId, businessId));
+    const items = await db.select().from(menuItems).where(eq(menuItems.businessId, businessId));
 
-    if (menuItems.length === 0) {
+    if (items.length === 0) {
       return null;
     }
 
-    const prices = menuItems.map(item => parseFloat(item.price.toString()));
+    const prices = items.map(item => parseFloat(item.price.toString()));
     const minPrice = Math.min(...prices);
     const maxPrice = Math.max(...prices);
 
