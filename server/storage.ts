@@ -4466,6 +4466,10 @@ export class DatabaseStorage implements IStorage {
     };
   }
 
+  async getBusinessHours(businessId: number): Promise<BusinessHours[]> {
+    return await db.select().from(businessHours).where(eq(businessHours.businessId, businessId));
+  }
+
   // Stub implementations for other required methods
   async getNotificationSubscription(userId: number): Promise<NotificationSubscription | undefined> {
     return undefined;
