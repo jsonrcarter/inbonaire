@@ -1,9 +1,9 @@
-import { 
-  users, User, InsertUser, 
+import {
+  users, User, InsertUser,
   businesses, Business, InsertBusiness,
   businessCategories, BusinessCategory, InsertBusinessCategory,
   businessHours, BusinessHours, InsertBusinessHours,
-  deals, Deal, InsertDeal, 
+  deals, Deal, InsertDeal,
   events, Event, InsertEvent,
   reviews, Review, InsertReview,
   favorites, Favorite, InsertFavorite,
@@ -16,7 +16,7 @@ import {
   savedEvents, SavedEvent, InsertSavedEvent,
   shoppingCartItems, ShoppingCartItem, InsertShoppingCartItem,
   userSessions, UserSession, InsertUserSession,
-  securityAuditLogs, SecurityAuditLog, InsertSecurityAuditLog, 
+  securityAuditLogs, SecurityAuditLog, InsertSecurityAuditLog,
   userFiles, UserFile, InsertUserFile,
   accountDeletionRequests, AccountDeletionRequest, InsertAccountDeletionRequest,
   // Message system types
@@ -327,10 +327,6 @@ export interface IStorage {
   createEventAlbum(album: InsertEventAlbum): Promise<EventAlbum>;
   createEventPhoto(photo: InsertEventPhoto): Promise<EventPhoto>;
   createEventRating(rating: InsertEventRating): Promise<EventRating>;
-  togglePhotoLike(photoId: number, userId: number): Promise<{ liked: boolean; likeCount: number }>;
-  createPhotoFlag(flag: InsertPhotoFlag): Promise<PhotoFlag>;
-  deleteEventPhoto(photoId: number): Promise<void>;
-  getPhotoLikeStatus(photoId: number, userId: number): Promise<boolean>;
   getTransactionReport(startDate: Date, endDate: Date): Promise<any>;
   getDisputeReport(startDate: Date, endDate: Date): Promise<any>;
 
@@ -843,9 +839,9 @@ export class MemStorage implements IStorage {
   async createUser(insertUser: InsertUser): Promise<User> {
     const id = this.userCurrentId++;
     const now = new Date();
-    const user: User = { 
-      ...insertUser, 
-      id, 
+    const user: User = {
+      ...insertUser,
+      id,
       createdAt: now,
       authProvider: insertUser.authProvider || 'LOCAL',
       password: insertUser.password || null,
@@ -900,7 +896,7 @@ export class MemStorage implements IStorage {
     return updatedUser;
   }
 
-  async updateUserStripeInfo(userId: number, data: { 
+  async updateUserStripeInfo(userId: number, data: {
     stripeCustomerId?: string;
     stripeSubscriptionId?: string;
     stripeSubscriptionStatus?: string;
@@ -949,9 +945,9 @@ export class MemStorage implements IStorage {
   async createBusiness(business: InsertBusiness): Promise<Business> {
     const id = this.businessCurrentId++;
     const now = new Date();
-    const newBusiness: Business = { 
-      ...business, 
-      id, 
+    const newBusiness: Business = {
+      ...business,
+      id,
       createdAt: now,
       updatedAt: now
     };
@@ -1018,10 +1014,10 @@ export class MemStorage implements IStorage {
   async createDeal(deal: InsertDeal): Promise<Deal> {
     const id = this.dealCurrentId++;
     const now = new Date();
-    const newDeal: Deal = { 
-      ...deal, 
-      id, 
-      createdAt: now 
+    const newDeal: Deal = {
+      ...deal,
+      id,
+      createdAt: now
     };
     this.deals.set(id, newDeal);
     return newDeal;
@@ -1058,10 +1054,10 @@ export class MemStorage implements IStorage {
   async createEvent(event: InsertEvent): Promise<Event> {
     const id = this.eventCurrentId++;
     const now = new Date();
-    const newEvent: Event = { 
-      ...event, 
-      id, 
-      createdAt: now 
+    const newEvent: Event = {
+      ...event,
+      id,
+      createdAt: now
     };
     this.events.set(id, newEvent);
     return newEvent;
@@ -1253,10 +1249,10 @@ export class MemStorage implements IStorage {
   async createReview(review: InsertReview): Promise<Review> {
     const id = this.reviewCurrentId++;
     const now = new Date();
-    const newReview: Review = { 
-      ...review, 
-      id, 
-      createdAt: now 
+    const newReview: Review = {
+      ...review,
+      id,
+      createdAt: now
     };
     this.reviews.set(id, newReview);
     return newReview;
@@ -1287,10 +1283,10 @@ export class MemStorage implements IStorage {
   async createFavorite(favorite: InsertFavorite): Promise<Favorite> {
     const id = this.favoriteCurrentId++;
     const now = new Date();
-    const newFavorite: Favorite = { 
-      ...favorite, 
-      id, 
-      createdAt: now 
+    const newFavorite: Favorite = {
+      ...favorite,
+      id,
+      createdAt: now
     };
     this.favorites.set(id, newFavorite);
     return newFavorite;
@@ -1298,7 +1294,7 @@ export class MemStorage implements IStorage {
 
   async deleteFavorite(userId: number, businessId: number): Promise<void> {
     const favorites = Array.from(this.favorites.entries());
-    const favoriteToDelete = favorites.find(([_, favorite]) => 
+    const favoriteToDelete = favorites.find(([_, favorite]) =>
       favorite.userId === userId && favorite.businessId === businessId
     );
 
@@ -1345,7 +1341,7 @@ export class MemStorage implements IStorage {
   }
 
   async updateNotificationPreferences(
-    userId: number, 
+    userId: number,
     preferences: Partial<Omit<InsertNotificationPreference, 'userId'>>
   ): Promise<NotificationPreference> {
     // Check if preferences already exist for this user
@@ -1397,7 +1393,7 @@ export class MemStorage implements IStorage {
       })
     );
 
-    return subscriptions.filter((sub): sub is { userId: number; endpoint: string; p256dh: string; auth: string; } => 
+    return subscriptions.filter((sub): sub is { userId: number; endpoint: string; p256dh: string; auth: string; } =>
       sub !== null
     );
   }
@@ -1421,7 +1417,7 @@ export class MemStorage implements IStorage {
       })
     );
 
-    return subscriptions.filter((sub): sub is { userId: number; endpoint: string; p256dh: string; auth: string; } => 
+    return subscriptions.filter((sub): sub is { userId: number; endpoint: string; p256dh: string; auth: string; } =>
       sub !== null
     );
   }
@@ -1657,9 +1653,9 @@ export class MemStorage implements IStorage {
     // Check if the same item is already in cart, if so, update quantity
     const existingItems = await this.getShoppingCartItems(cartItem.userId);
     const existingItem = existingItems.find(
-      item => item.menuItemId === cartItem.menuItemId && 
-              item.businessId === cartItem.businessId &&
-              JSON.stringify(item.modifiers || {}) === JSON.stringify(cartItem.modifiers || {})
+      item => item.menuItemId === cartItem.menuItemId &&
+        item.businessId === cartItem.businessId &&
+        JSON.stringify(item.modifiers || {}) === JSON.stringify(cartItem.modifiers || {})
     );
 
     if (existingItem) {
@@ -1726,9 +1722,9 @@ export class MemStorage implements IStorage {
 
   async getUserSessionByToken(token: string): Promise<UserSession | undefined> {
     return Array.from(this.userSessions.values())
-      .find(session => 
-        session.token === token && 
-        !session.isRevoked && 
+      .find(session =>
+        session.token === token &&
+        !session.isRevoked &&
         new Date(session.expiresAt) > new Date()
       );
   }
@@ -1736,8 +1732,8 @@ export class MemStorage implements IStorage {
   async getUserActiveSessions(userId: number): Promise<UserSession[]> {
     const now = new Date();
     return Array.from(this.userSessions.values())
-      .filter(session => 
-        session.userId === userId && 
+      .filter(session =>
+        session.userId === userId &&
         !session.isRevoked &&
         new Date(session.expiresAt) > now
       )
@@ -1829,9 +1825,9 @@ export class MemStorage implements IStorage {
 
   async verifyUserByToken(token: string): Promise<User | null> {
     const user = Array.from(this.users.values())
-      .find(u => 
-        u.verificationToken === token && 
-        u.verificationTokenExpiry && 
+      .find(u =>
+        u.verificationToken === token &&
+        u.verificationTokenExpiry &&
         new Date(u.verificationTokenExpiry) > new Date()
       );
 
@@ -1953,8 +1949,8 @@ export class MemStorage implements IStorage {
 
   async getConversationByUsers(user1Id: number, user2Id: number): Promise<Conversation | undefined> {
     return Array.from(this.conversations.values())
-      .find(conv => 
-        (conv.user1Id === user1Id && conv.user2Id === user2Id) || 
+      .find(conv =>
+        (conv.user1Id === user1Id && conv.user2Id === user2Id) ||
         (conv.user1Id === user2Id && conv.user2Id === user1Id)
       );
   }
@@ -1968,7 +1964,7 @@ export class MemStorage implements IStorage {
   async createConversation(conversation: InsertConversation): Promise<Conversation> {
     // Check if conversation already exists between these users
     const existingConv = await this.getConversationByUsers(
-      conversation.user1Id, 
+      conversation.user1Id,
       conversation.user2Id
     );
 
@@ -2100,7 +2096,7 @@ export class MemStorage implements IStorage {
 
     // Find or create conversation between sender and recipient
     let conversation = await this.getConversationByUsers(
-      message.senderId, 
+      message.senderId,
       message.recipientId
     );
 
@@ -2127,7 +2123,7 @@ export class MemStorage implements IStorage {
     const { user1Id, user2Id } = conversation;
 
     return Array.from(this.messages.values())
-      .filter(msg => 
+      .filter(msg =>
         (msg.senderId === user1Id && msg.recipientId === user2Id) ||
         (msg.senderId === user2Id && msg.recipientId === user1Id)
       )
@@ -2223,9 +2219,9 @@ export class MemStorage implements IStorage {
   async createBusinessAccount(account: InsertBusinessAccount): Promise<BusinessAccount> {
     const id = this.businessAccountCurrentId++;
     const now = new Date();
-    const newAccount: BusinessAccount = { 
-      ...account, 
-      id, 
+    const newAccount: BusinessAccount = {
+      ...account,
+      id,
       createdAt: now,
       updatedAt: now
     };
@@ -2274,9 +2270,9 @@ export class MemStorage implements IStorage {
   async createOrder(order: InsertOrder): Promise<Order> {
     const id = this.orderCurrentId++;
     const now = new Date();
-    const newOrder: Order = { 
-      ...order, 
-      id, 
+    const newOrder: Order = {
+      ...order,
+      id,
       createdAt: now,
       updatedAt: now
     };
@@ -2343,9 +2339,9 @@ export class MemStorage implements IStorage {
   async createPayment(payment: InsertPayment): Promise<Payment> {
     const id = this.paymentCurrentId++;
     const now = new Date();
-    const newPayment: Payment = { 
-      ...payment, 
-      id, 
+    const newPayment: Payment = {
+      ...payment,
+      id,
       createdAt: now,
       updatedAt: now
     };
@@ -2422,10 +2418,10 @@ export class MemStorage implements IStorage {
   async createMessage(message: InsertMessage): Promise<Message> {
     const id = this.messageCurrentId++;
     const now = new Date();
-    const newMessage: Message = { 
-      ...message, 
-      id, 
-      createdAt: now 
+    const newMessage: Message = {
+      ...message,
+      id,
+      createdAt: now
     };
     this.messages.set(id, newMessage);
     return newMessage;
@@ -2446,9 +2442,9 @@ export class MemStorage implements IStorage {
   // Business Analytics methods (inBonairePro)
   async getBusinessAnalytics(businessId: number, startDate: Date, endDate: Date): Promise<BusinessAnalytic[]> {
     return Array.from(this.businessAnalytics.values())
-      .filter(analytic => 
-        analytic.businessId === businessId && 
-        analytic.date >= startDate && 
+      .filter(analytic =>
+        analytic.businessId === businessId &&
+        analytic.date >= startDate &&
         analytic.date <= endDate
       )
       .sort((a, b) => a.date.getTime() - b.date.getTime());
@@ -2471,9 +2467,9 @@ export class MemStorage implements IStorage {
   async createBusinessAnalytics(analytics: InsertBusinessAnalytic): Promise<BusinessAnalytic> {
     const id = this.businessAnalyticCurrentId++;
     const now = new Date();
-    const newAnalytic: BusinessAnalytic = { 
-      ...analytics, 
-      id, 
+    const newAnalytic: BusinessAnalytic = {
+      ...analytics,
+      id,
       createdAt: now,
       updatedAt: now
     };
@@ -2954,7 +2950,7 @@ export class MemStorage implements IStorage {
 
   async updateMenuItemAvailability(id: number, isAvailable: boolean): Promise<MenuItem> {
     const item = await this.getMenuItem(id);
-    if (!item) throw newError(`Menu item not found: ${id}`);
+    if (!item) throw new Error(`Menu item not found: ${id}`);
 
     const updatedItem: MenuItem = {
       ...item,
@@ -3000,7 +2996,7 @@ export class MemStorage implements IStorage {
 
   async getBusinessPriceRange(businessId: number): Promise<{ min: number, max: number } | null> {
     const menuItems = await this.getMenuItemsByBusiness(businessId);
-    
+
     if (menuItems.length === 0) {
       return null;
     }
@@ -3372,8 +3368,8 @@ export class MemStorage implements IStorage {
   // Superadmin Analytics Methods
   async getPlatformAnalytics(startDate: Date, endDate: Date): Promise<PlatformAnalytic[]> {
     return Array.from(this.platformAnalytics.values())
-      .filter(analytic => 
-        analytic.date >= startDate && 
+      .filter(analytic =>
+        analytic.date >= startDate &&
         analytic.date <= endDate
       )
       .sort((a, b) => a.date.getTime() - b.date.getTime());
@@ -3418,8 +3414,8 @@ export class MemStorage implements IStorage {
   async getBestsellersReport(startDate: Date, endDate: Date): Promise<any> {
     // Collect order items during the date range to determine bestsellers
     const orders = Array.from(this.orders.values())
-      .filter(order => 
-        order.createdAt >= startDate && 
+      .filter(order =>
+        order.createdAt >= startDate &&
         order.createdAt <= endDate &&
         order.status === 'COMPLETED'
       );
@@ -3434,9 +3430,9 @@ export class MemStorage implements IStorage {
           const menuItem = await this.getMenuItem(item.menuItemId);
           if (menuItem) {
             // Count total sales per product
-            const current = productCounts.get(item.menuItemId) || { 
-              count: 0, 
-              revenue: 0, 
+            const current = productCounts.get(item.menuItemId) || {
+              count: 0,
+              revenue: 0,
               name: menuItem.name,
               businessId: menuItem.businessId
             };
@@ -3476,16 +3472,16 @@ export class MemStorage implements IStorage {
 
     // Get orders from last week
     const lastWeekOrders = Array.from(this.orders.values())
-      .filter(order => 
-        order.createdAt >= oneWeekAgo && 
+      .filter(order =>
+        order.createdAt >= oneWeekAgo &&
         order.createdAt <= now &&
         order.status === 'COMPLETED'
       );
 
     // Get orders from the week before
     const previousWeekOrders = Array.from(this.orders.values())
-      .filter(order => 
-        order.createdAt >= twoWeeksAgo && 
+      .filter(order =>
+        order.createdAt >= twoWeeksAgo &&
         order.createdAt < oneWeekAgo &&
         order.status === 'COMPLETED'
       );
@@ -3502,7 +3498,7 @@ export class MemStorage implements IStorage {
           const menuItem = await this.getMenuItem(item.menuItemId);
           if (menuItem) {
             lastWeekCounts.set(
-              item.menuItemId, 
+              item.menuItemId,
               (lastWeekCounts.get(item.menuItemId) || 0) + item.quantity
             );
 
@@ -3524,7 +3520,7 @@ export class MemStorage implements IStorage {
           const menuItem = await this.getMenuItem(item.menuItemId);
           if (menuItem) {
             previousWeekCounts.set(
-              item.menuItemId, 
+              item.menuItemId,
               (previousWeekCounts.get(item.menuItemId) || 0) + item.quantity
             );
 
@@ -3543,8 +3539,8 @@ export class MemStorage implements IStorage {
     const trendingProducts = Array.from(lastWeekCounts.entries())
       .map(([id, lastWeekCount]) => {
         const previousWeekCount = previousWeekCounts.get(id) || 0;
-        const growthRate = previousWeekCount > 0 
-          ? (lastWeekCount - previousWeekCount) / previousWeekCount 
+        const growthRate = previousWeekCount > 0
+          ? (lastWeekCount - previousWeekCount) / previousWeekCount
           : lastWeekCount > 0 ? 1 : 0; // New products get 100% growth rate
 
         const info = productInfo.get(id) || { name: 'Unknown', businessId: 0 };
@@ -3577,18 +3573,17 @@ export class MemStorage implements IStorage {
 
     // Get completed orders in date range
     const orders = Array.from(this.orders.values())
-      .filter(order => 
-        order.createdAt >= startDate && 
+      .filter(order =>
+        order.createdAt >= startDate &&
         order.createdAt <= endDate &&
         order.status === 'COMPLETED'
       );
 
     // Get payments in date range
     const payments = Array.from(this.payments.values())
-      .filter(payment => 
-        payment.createdAt >= startDate && 
-        payment.createdAt <= endDate &&
-        payment.status === 'COMPLETED'
+      .filter(payment =>
+        payment.createdAt >= startDate &&
+        payment.createdAt <= endDate
       );
 
     // Calculate performance metrics for each business
@@ -3597,7 +3592,7 @@ export class MemStorage implements IStorage {
       const businessOrders = orders.filter(order => order.businessId === business.id);
 
       // Get payments for this business
-      const businessPayments = payments.filter(payment => 
+      const businessPayments = payments.filter(payment =>
         // Find orders with this business ID
         businessOrders.find(order => order.id === payment.orderId) !== undefined
       );
@@ -3610,15 +3605,15 @@ export class MemStorage implements IStorage {
 
       // Get reviews for this business in this period
       const businessReviews = Array.from(this.reviews.values())
-        .filter(review => 
+        .filter(review =>
           review.businessId === business.id &&
           review.createdAt >= startDate &&
           review.createdAt <= endDate
         );
 
       const reviewCount = businessReviews.length;
-      const avgRating = reviewCount > 0 
-        ? businessReviews.reduce((sum, review) => sum + review.rating, 0) / reviewCount 
+      const avgRating = reviewCount > 0
+        ? businessReviews.reduce((sum, review) => sum + review.rating, 0) / reviewCount
         : 0;
 
       return {
@@ -3634,9 +3629,9 @@ export class MemStorage implements IStorage {
         avgRating
       };
     })
-    .filter(merchant => merchant.totalOrders > 0) // Only include merchants with orders
-    .sort((a, b) => b.totalRevenue - a.totalRevenue)
-    .slice(0, limit);
+      .filter(merchant => merchant.totalOrders > 0) // Only include merchants with orders
+      .sort((a, b) => b.totalRevenue - a.totalRevenue)
+      .slice(0, limit);
 
     return {
       period: { start: startDate, end: endDate },
@@ -3650,8 +3645,8 @@ export class MemStorage implements IStorage {
   // Superadmin Payment Analytics Methods
   async getPaymentAnalytics(startDate: Date, endDate: Date): Promise<PaymentAnalytic[]> {
     return Array.from(this.paymentAnalytics.values())
-      .filter(analytic => 
-        analytic.date >= startDate && 
+      .filter(analytic =>
+        analytic.date >= startDate &&
         analytic.date <= endDate
       )
       .sort((a, b) => a.date.getTime() - b.date.getTime());
@@ -3794,7 +3789,7 @@ export class MemStorage implements IStorage {
 
     // Payments with subscription type
     const subscriptionPayments = Array.from(this.payments.values())
-      .filter(payment => 
+      .filter(payment =>
         payment.createdAt >= startDate &&
         payment.createdAt < endDate &&
         payment.paymentType === 'SUBSCRIPTION' &&
@@ -3837,8 +3832,8 @@ export class MemStorage implements IStorage {
   async getTransactionReport(startDate: Date, endDate: Date): Promise<any> {
     // Get payments in date range
     const payments = Array.from(this.payments.values())
-      .filter(payment => 
-        payment.createdAt >= startDate && 
+      .filter(payment =>
+        payment.createdAt >= startDate &&
         payment.createdAt <= endDate
       );
 
@@ -3866,8 +3861,8 @@ export class MemStorage implements IStorage {
       const dayEnd = new Date(currentDate);
       dayEnd.setDate(dayEnd.getDate() + 1);
 
-      const dayPayments = payments.filter(payment => 
-        payment.createdAt >= dayStart && 
+      const dayPayments = payments.filter(payment =>
+        payment.createdAt >= dayStart &&
         payment.createdAt < dayEnd
       );
 
@@ -4036,7 +4031,7 @@ export class MemStorage implements IStorage {
         case 'RESTOCK':
           newStock = currentStock + transaction.quantity;
           // Update the last restock date
-          this.updateInventoryItem(item.id, { 
+          this.updateInventoryItem(item.id, {
             currentStock: newStock,
             lastRestockDate: now
           });
@@ -4105,7 +4100,7 @@ export class MemStorage implements IStorage {
       createdAt: now
     };
     this.eventPhotosMap.set(id, newPhoto);
-    
+
     // Increment album photo count
     const album = this.eventAlbumsMap.get(photo.albumId);
     if (album) {
@@ -4113,7 +4108,7 @@ export class MemStorage implements IStorage {
       album.updatedAt = now;
       this.eventAlbumsMap.set(album.id, album);
     }
-    
+
     return newPhoto;
   }
 
@@ -4129,46 +4124,6 @@ export class MemStorage implements IStorage {
     this.eventRatingsMap.set(id, newRating);
     return newRating;
   }
-
-  async togglePhotoLike(photoId: number, userId: number): Promise<{ liked: boolean; likeCount: number }> {
-    const key = `${photoId}-${userId}`;
-    const photo = this.eventPhotosMap.get(photoId);
-    if (!photo) throw new Error("Photo not found");
-    
-    if (this.photoLikesMap.has(key)) {
-      this.photoLikesMap.delete(key);
-      photo.likeCount = Math.max(0, (photo.likeCount || 0) - 1);
-      return { liked: false, likeCount: photo.likeCount };
-    } else {
-      this.photoLikesMap.set(key, { id: this.photoLikeCurrentId++, photoId, userId, createdAt: new Date() });
-      photo.likeCount = (photo.likeCount || 0) + 1;
-      return { liked: true, likeCount: photo.likeCount };
-    }
-  }
-
-  async createPhotoFlag(flag: InsertPhotoFlag): Promise<PhotoFlag> {
-    const id = this.photoFlagCurrentId++;
-    const newFlag: PhotoFlag = { ...flag, id, status: 'PENDING', reviewedAt: null, reviewedBy: null, createdAt: new Date() };
-    this.photoFlagsMap.set(id, newFlag);
-    
-    const photo = this.eventPhotosMap.get(flag.photoId);
-    if (photo) {
-      photo.flaggedCount = (photo.flaggedCount || 0) + 1;
-      if (photo.flaggedCount >= 10) {
-        photo.isHidden = true;
-        photo.hiddenReason = 'FLAGGED';
-      }
-    }
-    return newFlag;
-  }
-
-  async deleteEventPhoto(photoId: number): Promise<void> {
-    this.eventPhotosMap.delete(photoId);
-  }
-
-  async getPhotoLikeStatus(photoId: number, userId: number): Promise<boolean> {
-    return this.photoLikesMap.has(`${photoId}-${userId}`);
-  }
 }
 
 import { db } from "./db";
@@ -4178,9 +4133,9 @@ export class DatabaseStorage implements IStorage {
   sessionStore: session.SessionStore;
 
   constructor() {
-    this.sessionStore = new PostgresSessionStore({ 
-      pool, 
-      createTableIfMissing: true 
+    this.sessionStore = new PostgresSessionStore({
+      pool,
+      createTableIfMissing: true
     });
   }
 
@@ -4224,16 +4179,47 @@ export class DatabaseStorage implements IStorage {
     return await db.select().from(businesses).orderBy(desc(businesses.createdAt));
   }
 
-  async getBusinessesByType(type: string): Promise<Business[]> {
-    return await db.select().from(businesses).where(eq(businesses.businessType, type)).orderBy(desc(businesses.createdAt));
+  async getBusinessesByType(type: string, limit: number = 100): Promise<Business[]> {
+    const result = await db
+      .select({
+        id: businesses.id,
+        name: businesses.name,
+        description: businesses.description,
+        address: businesses.address,
+        phone: businesses.phone,
+        website: businesses.website,
+        email: businesses.email,
+        imageUrl: businesses.imageUrl,
+        latitude: businesses.latitude,
+        longitude: businesses.longitude,
+        priceRange: businesses.priceRange,
+        businessType: businesses.businessType,
+        isPremium: businesses.isPremium,
+        ownerId: businesses.ownerId,
+        mainCategory: businesses.mainCategory,
+        subCategory: businesses.subCategory,
+        verificationStatus: businesses.verificationStatus,
+        safetyCertified: businesses.safetyCertified,
+        createdAt: businesses.createdAt,
+        updatedAt: businesses.updatedAt
+      })
+      .from(businesses)
+      .where(eq(businesses.businessType, type))
+      .limit(limit);
+    return result;
   }
 
   async createBusiness(business: InsertBusiness): Promise<Business> {
-    const [newBusiness] = await db.insert(businesses).values({
+    const businessData = {
       ...business,
       createdAt: new Date(),
       updatedAt: new Date()
-    }).returning();
+    };
+
+    const [newBusiness] = await db
+      .insert(businesses)
+      .values(businessData)
+      .returning();
     return newBusiness;
   }
 
@@ -4411,7 +4397,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async markTicketAsUsed(ticketId: number): Promise<Ticket> {
-    const [ticket] = await db.update(tickets).set({ 
+    const [ticket] = await db.update(tickets).set({
       status: 'USED',
       usedAt: new Date()
     }).where(eq(tickets.id, ticketId)).returning();
@@ -4561,14 +4547,725 @@ export class DatabaseStorage implements IStorage {
   async updateAccountDeletionRequest(id: number, data: Partial<InsertAccountDeletionRequest>): Promise<AccountDeletionRequest> { throw new Error("Not implemented"); }
   async deleteAccountDeletionRequest(id: number): Promise<void> { }
 
-  // Add all other stub methods to maintain compatibility
-  async getConversations(userId: number): Promise<Conversation[]> { return []; }
-  async getConversation(id: number): Promise<Conversation | undefined> { return undefined; }
-  async createConversation(conversation: InsertConversation): Promise<Conversation> { throw new Error("Not implemented"); }
-  async updateConversation(id: number, data: Partial<InsertConversation>): Promise<Conversation> { throw new Error("Not implemented"); }
-  async deleteConversation(id: number): Promise<void> { }
+  // Booking methods
+  async getBooking(id: number): Promise<Booking | undefined> {
+    return this.bookings.get(id);
+  }
 
-  async getMessages(conversationId: number, limit?: number): Promise<Message[]> { return []; }
+  async getBookingsByBusiness(businessId: number): Promise<Booking[]> {
+    return Array.from(this.bookings.values()).filter(b => b.businessId === businessId);
+  }
+
+  async getBookingsByCustomer(customerId: number): Promise<Booking[]> {
+    return Array.from(this.bookings.values()).filter(b => b.customerId === customerId);
+  }
+
+  async createBooking(booking: InsertBooking): Promise<Booking> {
+    const id = this.bookingCurrentId++;
+    const now = new Date();
+
+    const newBooking: Booking = {
+      id,
+      businessId: booking.businessId,
+      customerId: booking.customerId,
+      serviceId: booking.serviceId || null,
+      staffId: booking.staffId || null,
+      bookingDate: booking.bookingDate,
+      startTime: booking.startTime,
+      endTime: booking.endTime,
+      status: booking.status || 'PENDING',
+      totalAmount: booking.totalAmount || '0',
+      paymentStatus: booking.paymentStatus || 'PENDING',
+      notes: booking.notes || null,
+      partySize: booking.partySize || 1,
+      specialRequests: booking.specialRequests || null,
+      cancellationReason: null,
+      reminderSent: false,
+      followUpSent: false,
+      depositRequired: booking.depositRequired || false,
+      depositAmount: booking.depositAmount || null,
+      cancellationDeadline: booking.cancellationDeadline || null,
+      maxGroupSize: booking.maxGroupSize || null,
+      createdAt: now,
+      updatedAt: now
+    };
+
+    this.bookings.set(id, newBooking);
+    return newBooking;
+  }
+
+  async updateBookingStatus(id: number, status: string): Promise<Booking> {
+    const booking = this.bookings.get(id);
+    if (!booking) throw new Error("Booking not found");
+
+    const updatedBooking = {
+      ...booking,
+      status: status as any,
+      updatedAt: new Date()
+    };
+
+    this.bookings.set(id, updatedBooking);
+    return updatedBooking;
+  }
+
+  // Business Service methods
+  async getBusinessServices(businessId: number): Promise<BusinessService[]> {
+    return Array.from(this.businessServices.values()).filter(s => s.businessId === businessId);
+  }
+
+  async getBusinessService(id: number): Promise<BusinessService | undefined> {
+    return this.businessServices.get(id);
+  }
+
+  async createBusinessService(service: InsertBusinessService): Promise<BusinessService> {
+    const id = this.businessServiceCurrentId++;
+    const now = new Date();
+
+    const newService: BusinessService = {
+      id,
+      businessId: service.businessId,
+      name: service.name,
+      description: service.description || null,
+      duration: service.duration,
+      price: service.price || null,
+      isActive: service.isActive ?? true,
+      requiresPayment: service.requiresPayment ?? false,
+      isVirtual: service.isVirtual ?? false,
+      maxCapacity: service.maxCapacity ?? 1,
+      createdAt: now,
+      updatedAt: now
+    };
+
+    this.businessServices.set(id, newService);
+    return newService;
+  }
+
+
+  // Order processing methods
+  async createOrder(orderData: any): Promise<any> {
+    const id = this.orderCurrentId++;
+    const now = new Date();
+
+    const newOrder = {
+      id,
+      ...orderData,
+      createdAt: now,
+      updatedAt: now
+    };
+
+    this.orders.set(id, newOrder);
+    return newOrder;
+  }
+
+  async getOrder(id: number): Promise<any> {
+    return this.orders.get(id);
+  }
+
+  async updateOrder(id: number, data: any): Promise<any> {
+    const order = this.orders.get(id);
+    if (!order) throw new Error("Order not found");
+
+    const updatedOrder = { ...order, ...data, updatedAt: new Date() };
+    this.orders.set(id, updatedOrder);
+    return updatedOrder;
+  }
+
+  async getUserOrders(userId: number): Promise<any[]> {
+    return Array.from(this.orders.values()).filter(order => order.userId === userId);
+  }
+
+  async getOrderByGroupToken(token: string): Promise<any> {
+    return Array.from(this.orders.values()).find(order => order.groupOrderToken === token);
+  }
+
+  async getGroupOrderMembers(mainOrderId: number): Promise<any[]> {
+    const mainOrder = this.orders.get(mainOrderId);
+    if (!mainOrder) return [];
+
+    return Array.from(this.orders.values()).filter(order =>
+      order.groupOrderToken === mainOrder.groupOrderToken && order.id !== mainOrderId
+    );
+  }
+
+  async createOrderItem(orderItem: any): Promise<any> {
+    const id = this.orderItemCurrentId++;
+    const now = new Date();
+
+    const newOrderItem = {
+      id,
+      ...orderItem,
+      createdAt: now,
+      updatedAt: now
+    };
+
+    this.orderItems.set(id, newOrderItem);
+    return newOrderItem;
+  }
+
+  async createPayment(payment: any): Promise<any> {
+    const id = this.paymentCurrentId++;
+    const now = new Date();
+
+    const newPayment = {
+      id,
+      ...payment,
+      createdAt: now,
+      updatedAt: now
+    };
+
+    this.payments.set(id, newPayment);
+    return newPayment;
+  }
+
+  // Challenge system methods (missing implementations)
+  async getChallenges(status?: string, type?: string): Promise<CommunityChallenge[]> {
+    // Return empty array for now
+    return [];
+  }
+
+  async getChallenge(id: number): Promise<CommunityChallenge | undefined> {
+    return undefined;
+  }
+
+  async getChallengesByBusiness(businessId: number): Promise<CommunityChallenge[]> {
+    return [];
+  }
+
+  async createChallenge(challenge: InsertCommunityChallenge): Promise<CommunityChallenge> {
+    throw new Error("Challenge creation not implemented in memory storage");
+  }
+
+  async updateChallenge(id: number, data: Partial<InsertCommunityChallenge>): Promise<CommunityChallenge> {
+    throw new Error("Challenge update not implemented in memory storage");
+  }
+
+  async deleteChallenge(id: number): Promise<void> {
+    // Stub implementation
+  }
+
+  async participateInChallenge(participation: InsertChallengeParticipation): Promise<ChallengeParticipation> {
+    throw new Error("Challenge participation not implemented in memory storage");
+  }
+
+  async getChallengeParticipation(challengeId: number, userId: number): Promise<ChallengeParticipation | undefined> {
+    return undefined;
+  }
+
+  async getChallengeParticipants(challengeId: number): Promise<ChallengeParticipation[]> {
+    return [];
+  }
+
+  async updateChallengeParticipation(id: number, data: Partial<InsertChallengeParticipation>): Promise<ChallengeParticipation> {
+    throw new Error("Challenge participation update not implemented in memory storage");
+  }
+
+  // Business account methods
+  async getBusinessAccount(businessId: number): Promise<BusinessAccount | undefined> {
+    return this.businessAccounts.get(businessId);
+  }
+
+  async createBusinessAccount(account: InsertBusinessAccount): Promise<BusinessAccount> {
+    throw new Error("Business account creation not implemented in memory storage");
+  }
+
+  async updateBusinessAccount(id: number, data: Partial<InsertBusinessAccount>): Promise<BusinessAccount> {
+    throw new Error("Business account update not implemented in memory storage");
+  }
+
+  // Vibes Feature methods (Event Photo Albums)
+  async listEventAlbums(): Promise<EventAlbum[]> {
+    return Array.from(this.eventAlbumsMap.values())
+      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+  }
+
+  async getEventAlbum(albumId: number): Promise<EventAlbum | undefined> {
+    return this.eventAlbumsMap.get(albumId);
+  }
+
+  async getEventAlbumByEventId(eventId: number): Promise<EventAlbum | undefined> {
+    return Array.from(this.eventAlbumsMap.values()).find(album => album.eventId === eventId);
+  }
+
+  async listEventPhotos(albumId: number): Promise<EventPhoto[]> {
+    return Array.from(this.eventPhotosMap.values())
+      .filter(photo => photo.albumId === albumId)
+      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+  }
+
+  async createEventAlbum(album: InsertEventAlbum): Promise<EventAlbum> {
+    const id = this.eventAlbumCurrentId++;
+    const now = new Date();
+    const newAlbum: EventAlbum = {
+      ...album,
+      id,
+      photoCount: album.photoCount || 0,
+      createdAt: now,
+      updatedAt: now
+    };
+    this.eventAlbumsMap.set(id, newAlbum);
+    return newAlbum;
+  }
+
+  async createEventPhoto(photo: InsertEventPhoto): Promise<EventPhoto> {
+    const id = this.eventPhotoCurrentId++;
+    const now = new Date();
+    const newPhoto: EventPhoto = {
+      ...photo,
+      id,
+      caption: photo.caption || null,
+      uploadedBy: photo.uploadedBy || null,
+      likeCount: photo.likeCount || 0,
+      flagCount: photo.flagCount || 0,
+      isFlagged: photo.isFlagged || false,
+      createdAt: now
+    };
+    this.eventPhotosMap.set(id, newPhoto);
+
+    // Increment album photo count
+    const album = this.eventAlbumsMap.get(photo.albumId);
+    if (album) {
+      album.photoCount = (album.photoCount || 0) + 1;
+      album.updatedAt = now;
+      this.eventAlbumsMap.set(album.id, album);
+    }
+
+    return newPhoto;
+  }
+
+  async createEventRating(rating: InsertEventRating): Promise<EventRating> {
+    const id = this.eventRatingCurrentId++;
+    const now = new Date();
+    const newRating: EventRating = {
+      ...rating,
+      id,
+      comment: rating.comment || null,
+      createdAt: now
+    };
+    this.eventRatingsMap.set(id, newRating);
+    return newRating;
+  }
+}
+
+import { db } from "./db";
+import { eq, and, desc, asc, gte, lte, like, sql } from "drizzle-orm";
+
+export class DatabaseStorage implements IStorage {
+  sessionStore: session.SessionStore;
+
+  constructor() {
+    this.sessionStore = new PostgresSessionStore({
+      pool,
+      createTableIfMissing: true
+    });
+  }
+
+  // User methods
+  async getUser(id: number): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.id, id));
+    return user || undefined;
+  }
+
+  async getUserByUsername(username: string): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.username, username));
+    return user || undefined;
+  }
+
+  async getUserByEmail(email: string): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.email, email));
+    return user || undefined;
+  }
+
+  async createUser(insertUser: InsertUser): Promise<User> {
+    const [user] = await db.insert(users).values(insertUser).returning();
+    return user;
+  }
+
+  async updateUser(id: number, data: Partial<Omit<InsertUser, 'username' | 'email'>>): Promise<User> {
+    const [user] = await db.update(users).set(data).where(eq(users.id, id)).returning();
+    return user;
+  }
+
+  async deleteUser(id: number): Promise<void> {
+    await db.delete(users).where(eq(users.id, id));
+  }
+
+  // Business methods
+  async getBusiness(id: number): Promise<Business | undefined> {
+    const [business] = await db.select().from(businesses).where(eq(businesses.id, id));
+    return business || undefined;
+  }
+
+  async getBusinesses(): Promise<Business[]> {
+    return await db.select().from(businesses).orderBy(desc(businesses.createdAt));
+  }
+
+  async getBusinessesByType(type: string, limit: number = 100): Promise<Business[]> {
+    const result = await db
+      .select({
+        id: businesses.id,
+        name: businesses.name,
+        description: businesses.description,
+        address: businesses.address,
+        phone: businesses.phone,
+        website: businesses.website,
+        email: businesses.email,
+        imageUrl: businesses.imageUrl,
+        latitude: businesses.latitude,
+        longitude: businesses.longitude,
+        priceRange: businesses.priceRange,
+        businessType: businesses.businessType,
+        isPremium: businesses.isPremium,
+        ownerId: businesses.ownerId,
+        mainCategory: businesses.mainCategory,
+        subCategory: businesses.subCategory,
+        verificationStatus: businesses.verificationStatus,
+        safetyCertified: businesses.safetyCertified,
+        createdAt: businesses.createdAt,
+        updatedAt: businesses.updatedAt
+      })
+      .from(businesses)
+      .where(eq(businesses.businessType, type))
+      .limit(limit);
+    return result;
+  }
+
+  async createBusiness(business: InsertBusiness): Promise<Business> {
+    const businessData = {
+      ...business,
+      createdAt: new Date(),
+      updatedAt: new Date()
+    };
+
+    const [newBusiness] = await db
+      .insert(businesses)
+      .values(businessData)
+      .returning();
+    return newBusiness;
+  }
+
+  async updateBusiness(id: number, data: Partial<InsertBusiness>): Promise<Business> {
+    const [business] = await db.update(businesses).set({
+      ...data,
+      updatedAt: new Date()
+    }).where(eq(businesses.id, id)).returning();
+    return business;
+  }
+
+  async deleteBusiness(id: number): Promise<void> {
+    await db.delete(businesses).where(eq(businesses.id, id));
+  }
+
+  // Deal methods
+  async getDeal(id: number): Promise<Deal | undefined> {
+    const [deal] = await db.select().from(deals).where(eq(deals.id, id));
+    return deal || undefined;
+  }
+
+  async getDeals(limit: number = 10): Promise<Deal[]> {
+    return await db.select().from(deals).orderBy(desc(deals.createdAt)).limit(limit);
+  }
+
+  async getDealsByBusiness(businessId: number): Promise<Deal[]> {
+    return await db.select().from(deals).where(eq(deals.businessId, businessId)).orderBy(desc(deals.createdAt));
+  }
+
+  async createDeal(deal: InsertDeal): Promise<Deal> {
+    const [newDeal] = await db.insert(deals).values({
+      ...deal,
+      createdAt: new Date()
+    }).returning();
+    return newDeal;
+  }
+
+  async updateDeal(id: number, data: Partial<InsertDeal>): Promise<Deal> {
+    const [deal] = await db.update(deals).set(data).where(eq(deals.id, id)).returning();
+    return deal;
+  }
+
+  async deleteDeal(id: number): Promise<void> {
+    await db.delete(deals).where(eq(deals.id, id));
+  }
+
+  // Clear all data method for seeding
+  async clearAllData(): Promise<void> {
+    // Clear tables in dependency order
+    await db.delete(deals);
+    await db.delete(businessCategories);
+    await db.delete(businessHours);
+    await db.delete(businesses);
+    await db.delete(users);
+  }
+
+  // Business category methods
+  async createBusinessCategory(category: InsertBusinessCategory): Promise<BusinessCategory> {
+    const [newCategory] = await db.insert(businessCategories).values(category).returning();
+    return newCategory;
+  }
+
+  async getBusinessCategories(businessId: number): Promise<BusinessCategory[]> {
+    return await db.select().from(businessCategories).where(eq(businessCategories.businessId, businessId));
+  }
+
+  // Business hours methods
+  async createBusinessHours(hours: InsertBusinessHours): Promise<BusinessHours> {
+    const [newHours] = await db.insert(businessHours).values(hours).returning();
+    return newHours;
+  }
+
+  async updateBusinessHours(id: number, data: Partial<InsertBusinessHours>): Promise<BusinessHours> {
+    const [hours] = await db.update(businessHours).set(data).where(eq(businessHours.id, id)).returning();
+    return hours;
+  }
+
+  // Event methods
+  async getEvent(id: number): Promise<Event | undefined> {
+    const [event] = await db.select().from(events).where(eq(events.id, id));
+    return event || undefined;
+  }
+
+  async getEvents(limit: number = 10): Promise<Event[]> {
+    return await db.select().from(events).orderBy(desc(events.createdAt)).limit(limit);
+  }
+
+  async createEvent(event: InsertEvent): Promise<Event> {
+    const [newEvent] = await db.insert(events).values({
+      ...event,
+      createdAt: new Date(),
+      updatedAt: new Date()
+    }).returning();
+    return newEvent;
+  }
+
+  async updateEvent(id: number, data: Partial<InsertEvent>): Promise<Event> {
+    const [event] = await db.update(events).set({
+      ...data,
+      updatedAt: new Date()
+    }).where(eq(events.id, id)).returning();
+    return event;
+  }
+
+  async deleteEvent(id: number): Promise<void> {
+    await db.delete(events).where(eq(events.id, id));
+  }
+
+  // Event Ticket Type methods
+  async getEventTicketTypes(eventId: number): Promise<EventTicketType[]> {
+    return await db.select().from(eventTicketTypes).where(eq(eventTicketTypes.eventId, eventId));
+  }
+
+  async getEventTicketType(id: number): Promise<EventTicketType | undefined> {
+    const [ticketType] = await db.select().from(eventTicketTypes).where(eq(eventTicketTypes.id, id));
+    return ticketType || undefined;
+  }
+
+  async createEventTicketType(ticketType: InsertEventTicketType): Promise<EventTicketType> {
+    const [newTicketType] = await db.insert(eventTicketTypes).values({
+      ...ticketType,
+      soldCount: 0,
+      createdAt: new Date()
+    }).returning();
+    return newTicketType;
+  }
+
+  async updateEventTicketType(id: number, data: Partial<InsertEventTicketType>): Promise<EventTicketType> {
+    const [ticketType] = await db.update(eventTicketTypes).set(data).where(eq(eventTicketTypes.id, id)).returning();
+    return ticketType;
+  }
+
+  async incrementTicketSoldCount(ticketTypeId: number, count: number): Promise<void> {
+    await db.update(eventTicketTypes)
+      .set({ soldCount: sql`${eventTicketTypes.soldCount} + ${count}` })
+      .where(eq(eventTicketTypes.id, ticketTypeId));
+  }
+
+  // Ticket purchase and management methods
+  async createTicket(ticket: InsertTicket): Promise<Ticket> {
+    const [newTicket] = await db.insert(tickets).values({
+      ...ticket,
+      purchasedAt: ticket.purchasedAt || new Date(),
+      createdAt: new Date()
+    }).returning();
+    return newTicket;
+  }
+
+  async getTicket(id: number): Promise<Ticket | undefined> {
+    const [ticket] = await db.select().from(tickets).where(eq(tickets.id, id));
+    return ticket || undefined;
+  }
+
+  async getTicketByQRCode(qrCode: string): Promise<Ticket | undefined> {
+    const [ticket] = await db.select().from(tickets).where(eq(tickets.qrCode, qrCode));
+    return ticket || undefined;
+  }
+
+  async getTicketByNumber(ticketNumber: string): Promise<Ticket | undefined> {
+    const [ticket] = await db.select().from(tickets).where(eq(tickets.ticketNumber, ticketNumber));
+    return ticket || undefined;
+  }
+
+  async getUserTickets(userId: number): Promise<Ticket[]> {
+    return await db.select().from(tickets).where(eq(tickets.userId, userId)).orderBy(desc(tickets.createdAt));
+  }
+
+  async getEventTickets(eventId: number): Promise<Ticket[]> {
+    return await db.select().from(tickets).where(eq(tickets.eventId, eventId)).orderBy(desc(tickets.createdAt));
+  }
+
+  async updateTicketStatus(ticketId: number, status: string): Promise<Ticket> {
+    const [ticket] = await db.update(tickets).set({ status: status as any }).where(eq(tickets.id, ticketId)).returning();
+    return ticket;
+  }
+
+  async markTicketAsUsed(ticketId: number): Promise<Ticket> {
+    const [ticket] = await db.update(tickets).set({
+      status: 'USED',
+      usedAt: new Date()
+    }).where(eq(tickets.id, ticketId)).returning();
+    return ticket;
+  }
+
+  async giftTicket(ticketId: number, senderId: number, receiverId: number, message?: string): Promise<Ticket> {
+    const [ticket] = await db.update(tickets).set({
+      status: 'GIFTED',
+      isGift: true,
+      senderId,
+      receiverId,
+      giftMessage: message || null,
+      giftSentAt: new Date(),
+      userId: receiverId
+    }).where(eq(tickets.id, ticketId)).returning();
+    return ticket;
+  }
+
+  // Review methods
+  async getReviewsByBusiness(businessId: number): Promise<Review[]> {
+    return await db.select().from(reviews).where(eq(reviews.businessId, businessId)).orderBy(desc(reviews.createdAt));
+  }
+
+  async getBusinessAvgRating(businessId: number): Promise<number> {
+    const result = await db.select({
+      avg: sql<number>`avg(${reviews.rating})`
+    }).from(reviews).where(eq(reviews.businessId, businessId));
+
+    return result[0]?.avg || 0;
+  }
+
+  async createReview(review: InsertReview): Promise<Review> {
+    const [newReview] = await db.insert(reviews).values({
+      ...review,
+      createdAt: new Date()
+    }).returning();
+    return newReview;
+  }
+
+  // Favorite methods
+  async getFavoritesByUser(userId: number): Promise<Favorite[]> {
+    return await db.select().from(favorites).where(eq(favorites.userId, userId));
+  }
+
+  async getFavoriteBusinessesByUser(userId: number): Promise<Business[]> {
+    const favoriteBusinesses = await db
+      .select({ business: businesses })
+      .from(favorites)
+      .innerJoin(businesses, eq(favorites.businessId, businesses.id))
+      .where(eq(favorites.userId, userId));
+
+    return favoriteBusinesses.map(fb => fb.business);
+  }
+
+  async checkFavorite(userId: number, businessId: number): Promise<boolean> {
+    const [favorite] = await db.select().from(favorites)
+      .where(and(eq(favorites.userId, userId), eq(favorites.businessId, businessId)));
+    return !!favorite;
+  }
+
+  async createFavorite(favorite: InsertFavorite): Promise<Favorite> {
+    const [newFavorite] = await db.insert(favorites).values({
+      ...favorite,
+      createdAt: new Date()
+    }).returning();
+    return newFavorite;
+  }
+
+  async deleteFavorite(userId: number, businessId: number): Promise<void> {
+    await db.delete(favorites)
+      .where(and(eq(favorites.userId, userId), eq(favorites.businessId, businessId)));
+  }
+
+  // Stub implementations for other required methods
+  async getNotificationSubscription(userId: number): Promise<NotificationSubscription | undefined> {
+    return undefined;
+  }
+
+  async createNotificationSubscription(subscription: InsertNotificationSubscription & { userId: number }): Promise<NotificationSubscription> {
+    throw new Error("Not implemented");
+  }
+
+  async deleteNotificationSubscription(userId: number): Promise<void> {
+    // Stub implementation
+  }
+
+  async getNotificationPreferences(userId: number): Promise<NotificationPreference | undefined> {
+    return undefined;
+  }
+
+  async updateNotificationPreferences(userId: number, preferences: Partial<Omit<InsertNotificationPreference, 'userId'>>): Promise<NotificationPreference> {
+    throw new Error("Not implemented");
+  }
+
+  async getUsersSubscribedToDeals(): Promise<{ userId: number; endpoint: string; p256dh: string; auth: string; }[]> {
+    return [];
+  }
+
+  async getUsersSubscribedToEvents(): Promise<{ userId: number; endpoint: string; p256dh: string; auth: string; }[]> {
+    return [];
+  }
+
+  // Add stubs for all other required methods to maintain interface compatibility
+  async getPaymentMethod(id: number): Promise<PaymentMethod | undefined> { return undefined; }
+  async getPaymentMethodsByUser(userId: number): Promise<PaymentMethod[]> { return []; }
+  async getDefaultPaymentMethod(userId: number): Promise<PaymentMethod | undefined> { return undefined; }
+  async createPaymentMethod(paymentMethod: InsertPaymentMethod): Promise<PaymentMethod> { throw new Error("Not implemented"); }
+  async updatePaymentMethod(id: number, data: Partial<InsertPaymentMethod>): Promise<PaymentMethod> { throw new Error("Not implemented"); }
+  async setDefaultPaymentMethod(id: number, userId: number): Promise<void> { }
+  async deletePaymentMethod(id: number): Promise<void> { }
+
+  async getAddress(id: number): Promise<Address | undefined> { return undefined; }
+  async getAddressesByUser(userId: number): Promise<Address[]> { return []; }
+  async getDefaultAddress(userId: number): Promise<Address | undefined> { return undefined; }
+  async createAddress(address: InsertAddress): Promise<Address> { throw new Error("Not implemented"); }
+  async updateAddress(id: number, data: Partial<InsertAddress>): Promise<Address> { throw new Error("Not implemented"); }
+  async setDefaultAddress(id: number, userId: number): Promise<void> { }
+  async deleteAddress(id: number): Promise<void> { }
+
+  async getSavedEventsByUser(userId: number): Promise<SavedEvent[]> { return []; }
+  async createSavedEvent(savedEvent: InsertSavedEvent): Promise<SavedEvent> { throw new Error("Not implemented"); }
+  async deleteSavedEvent(userId: number, eventId: number): Promise<void> { }
+
+  async getShoppingCartByUser(userId: number): Promise<ShoppingCartItem[]> { return []; }
+  async addToCart(item: InsertShoppingCartItem): Promise<ShoppingCartItem> { throw new Error("Not implemented"); }
+  async updateCartItem(id: number, data: Partial<InsertShoppingCartItem>): Promise<ShoppingCartItem> { throw new Error("Not implemented"); }
+  async removeFromCart(id: number): Promise<void> { }
+  async clearCart(userId: number): Promise<void> { }
+
+  async getUserSessions(userId: number): Promise<UserSession[]> { return []; }
+  async createUserSession(session: InsertUserSession): Promise<UserSession> { throw new Error("Not implemented"); }
+  async updateUserSession(id: number, data: Partial<InsertUserSession>): Promise<UserSession> { throw new Error("Not implemented"); }
+  async deleteUserSession(id: number): Promise<void> { }
+  async deleteUserSessions(userId: number): Promise<void> { }
+
+  async getSecurityAuditLogs(userId: number, limit?: number): Promise<SecurityAuditLog[]> { return []; }
+  async createSecurityAuditLog(log: InsertSecurityAuditLog): Promise<SecurityAuditLog> { throw new Error("Not implemented"); }
+
+  async getUserFiles(userId: number): Promise<UserFile[]> { return []; }
+  async getUserFile(id: number): Promise<UserFile | undefined> { return undefined; }
+  async createUserFile(file: InsertUserFile): Promise<UserFile> { throw new Error("Not implemented"); }
+  async deleteUserFile(id: number): Promise<void> { }
+
+  async getAccountDeletionRequest(userId: number): Promise<AccountDeletionRequest | undefined> { return undefined; }
+  async createAccountDeletionRequest(request: InsertAccountDeletionRequest): Promise<AccountDeletionRequest> { throw new Error("Not implemented"); }
+  async updateAccountDeletionRequest(id: number, data: Partial<InsertAccountDeletionRequest>): Promise<AccountDeletionRequest> { throw new Error("Not implemented"); }
+  async deleteAccountDeletionRequest(id: number): Promise<void> { }
 
   // Booking methods
   async getBooking(id: number): Promise<Booking | undefined> {
@@ -4705,7 +5402,7 @@ export class DatabaseStorage implements IStorage {
     const mainOrder = this.orders.get(mainOrderId);
     if (!mainOrder) return [];
 
-    return Array.from(this.orders.values()).filter(order => 
+    return Array.from(this.orders.values()).filter(order =>
       order.groupOrderToken === mainOrder.groupOrderToken && order.id !== mainOrderId
     );
   }
@@ -4778,25 +5475,21 @@ export class DatabaseStorage implements IStorage {
     return [];
   }
 
-  async getUserChallengeParticipations(userId: number): Promise<ChallengeParticipation[]> {
-    return [];
-  }
-
   async updateChallengeParticipation(id: number, data: Partial<InsertChallengeParticipation>): Promise<ChallengeParticipation> {
     throw new Error("Challenge participation update not implemented in memory storage");
   }
 
   // Business account methods
-  async getBusinessAccount(businessId: number): Promise<BusinessAccount | undefined> { 
+  async getBusinessAccount(businessId: number): Promise<BusinessAccount | undefined> {
     return this.businessAccounts.get(businessId);
   }
-  
-  async createBusinessAccount(account: InsertBusinessAccount): Promise<BusinessAccount> { 
-    throw new Error("Business account creation not implemented in memory storage"); 
+
+  async createBusinessAccount(account: InsertBusinessAccount): Promise<BusinessAccount> {
+    throw new Error("Business account creation not implemented in memory storage");
   }
-  
-  async updateBusinessAccount(id: number, data: Partial<InsertBusinessAccount>): Promise<BusinessAccount> { 
-    throw new Error("Business account update not implemented in memory storage"); 
+
+  async updateBusinessAccount(id: number, data: Partial<InsertBusinessAccount>): Promise<BusinessAccount> {
+    throw new Error("Business account update not implemented in memory storage");
   }
 
   // Vibes Feature methods (Event Photo Albums)
@@ -4825,13 +5518,13 @@ export class DatabaseStorage implements IStorage {
 
   async createEventPhoto(photo: InsertEventPhoto): Promise<EventPhoto> {
     const [newPhoto] = await db.insert(eventPhotos).values(photo).returning();
-    
+
     // Update photo count in album
     await db
       .update(eventAlbums)
       .set({ photoCount: sql`${eventAlbums.photoCount} + 1` })
       .where(eq(eventAlbums.id, photo.albumId));
-    
+
     return newPhoto;
   }
 
@@ -4856,11 +5549,11 @@ export class DatabaseStorage implements IStorage {
       .set(data)
       .where(eq(permissions.id, id))
       .returning();
-    
+
     if (!updatedPermission) {
       throw new Error(`Permission not found: ${id}`);
     }
-    
+
     return updatedPermission;
   }
 
@@ -4870,42 +5563,6 @@ export class DatabaseStorage implements IStorage {
 
   async getPermissionsByRole(role: string): Promise<Permission[]> {
     return await db.select().from(permissions).where(eq(permissions.role, role));
-  }
-
-  async togglePhotoLike(photoId: number, userId: number): Promise<{ liked: boolean; likeCount: number }> {
-    const [existing] = await db.select().from(photoLikes).where(and(eq(photoLikes.photoId, photoId), eq(photoLikes.userId, userId))).limit(1);
-    
-    if (existing) {
-      await db.delete(photoLikes).where(eq(photoLikes.id, existing.id));
-      await db.update(eventPhotos).set({ likeCount: sql`${eventPhotos.likeCount} - 1` }).where(eq(eventPhotos.id, photoId));
-      const [photo] = await db.select().from(eventPhotos).where(eq(eventPhotos.id, photoId));
-      return { liked: false, likeCount: photo?.likeCount || 0 };
-    } else {
-      await db.insert(photoLikes).values({ photoId, userId });
-      await db.update(eventPhotos).set({ likeCount: sql`${eventPhotos.likeCount} + 1` }).where(eq(eventPhotos.id, photoId));
-      const [photo] = await db.select().from(eventPhotos).where(eq(eventPhotos.id, photoId));
-      return { liked: true, likeCount: photo?.likeCount || 0 };
-    }
-  }
-
-  async createPhotoFlag(flag: InsertPhotoFlag): Promise<PhotoFlag> {
-    const [newFlag] = await db.insert(photoFlags).values(flag).returning();
-    await db.update(eventPhotos).set({ flaggedCount: sql`${eventPhotos.flaggedCount} + 1` }).where(eq(eventPhotos.id, flag.photoId));
-    
-    const [photo] = await db.select().from(eventPhotos).where(eq(eventPhotos.id, flag.photoId));
-    if (photo && photo.flaggedCount >= 10) {
-      await db.update(eventPhotos).set({ isHidden: true, hiddenReason: 'FLAGGED' }).where(eq(eventPhotos.id, flag.photoId));
-    }
-    return newFlag;
-  }
-
-  async deleteEventPhoto(photoId: number): Promise<void> {
-    await db.delete(eventPhotos).where(eq(eventPhotos.id, photoId));
-  }
-
-  async getPhotoLikeStatus(photoId: number, userId: number): Promise<boolean> {
-    const [like] = await db.select().from(photoLikes).where(and(eq(photoLikes.photoId, photoId), eq(photoLikes.userId, userId))).limit(1);
-    return !!like;
   }
 }
 
