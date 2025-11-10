@@ -1805,6 +1805,8 @@ export const albumVisibilityEnum = pgEnum('album_visibility', ['PUBLIC', 'HIDDEN
 export const eventAlbums = pgTable("event_albums", {
   id: serial("id").primaryKey(),
   eventId: integer("event_id").notNull(),
+  coverPhotoUrl: text("cover_photo_url"),
+  photoCount: integer("photo_count").default(0).notNull(),
   status: albumStatusEnum("status").default('UPCOMING').notNull(),
   visibility: albumVisibilityEnum("visibility").default('PUBLIC').notNull(),
   openedAt: timestamp("opened_at"),
@@ -1812,6 +1814,7 @@ export const eventAlbums = pgTable("event_albums", {
   expiresAt: timestamp("expires_at").notNull(), // 30 days after event
   autoDeleteAt: timestamp("auto_delete_at").notNull(), // When to delete from storage
   createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
 }, (table) => {
   return {
     // One live album per event
@@ -1821,7 +1824,9 @@ export const eventAlbums = pgTable("event_albums", {
 
 export const insertEventAlbumSchema = createInsertSchema(eventAlbums).omit({
   id: true,
+  photoCount: true,
   createdAt: true,
+  updatedAt: true,
 });
 
 // Photo hidden reason enum
