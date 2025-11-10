@@ -20,12 +20,20 @@ import {
 import { useSwipeRegistration } from "@/hooks/use-swipe-registration";
 import { useLanguage } from '@/hooks/use-language';
 
+// Placeholder for PriceRangeBadge component as it's not provided in the original code
+// Assuming it exists and takes a priceRange prop.
+const PriceRangeBadge = ({ priceRange }: { priceRange: string }) => (
+  <span className="text-xs font-medium px-2 py-1 rounded-md bg-muted">
+    {priceRange}
+  </span>
+);
+
 export default function ShoppingPage() {
   const { t } = useLanguage();
   const [selectedShopCategory, setSelectedShopCategory] = useState("ALL");
   const [, navigate] = useLocation();
   const [showBackToTop, setShowBackToTop] = useState(false);
-  
+
   useSwipeRegistration({
     type: 'page',
     route: '/shopping'
@@ -162,6 +170,14 @@ export default function ShoppingPage() {
                           count={shop.reviewCount}
                           size="sm"
                         />
+                      </div>
+                      {/* Price Range Display - Assuming PriceRangeBadge component is available */}
+                      <div className="flex items-center justify-between mt-auto pt-2">
+                        <div className="flex items-center gap-2">
+                          {shop.priceRange && (
+                            <PriceRangeBadge priceRange={shop.priceRange} />
+                          )}
+                        </div>
                       </div>
                       <div className="flex items-center text-xs text-muted-foreground mt-auto">
                         <MapPin className="mr-1 h-3 w-3 flex-shrink-0" />
