@@ -6,7 +6,16 @@ inBonaire is a comprehensive local marketplace platform for Bonaire, connecting 
 ## User Preferences
 Preferred communication style: Simple, everyday language.
 
-## Recent System Review (November 9, 2025)
+## Recent Updates
+
+**November 10, 2025 - User Feedback & Tech Support Features:**
+- ✅ **Send Feedback Button**: Implemented in User Settings tab with 1-5 star rating selector, message textarea (1-500 chars), Zod validation, and database persistence to `user_feedback` table
+- ✅ **Contact Tech Support Button**: Implemented in User Settings tab with message popup dialog, Zod validation, and database persistence to `support_tickets` table
+- ✅ **Backend API Routes**: Created /api/feedback/send and /api/support/ticket endpoints with proper validation and error handling
+- ✅ **Database Tables**: Created user_feedback and support_tickets tables for integration with inBonaire Support app
+- 📝 **Note**: Dev database tables created via SQL commands; production deployment may require proper Drizzle migration
+
+**November 9, 2025 - Database Migration & Vibes Features:**
 **Status:** ✅ **DATABASE MIGRATION COMPLETED** - Application now uses PostgreSQL with persistent storage!
 
 **✅ Features Tested & Verified:**
@@ -16,24 +25,22 @@ Preferred communication style: Simple, everyday language.
 - Order System (creation, status updates, group orders)
 - Real-Time Features (WebSocket sync, live updates)
 - UI/UX (swipe navigation disabled, price range display, ticket purchase with QR codes)
-- Vibes Feature: Album viewing with star ratings, demo photos, full-screen photo viewer
+- Vibes Feature: Album viewing with star ratings, demo photos, full-screen photo viewer, like/flag/delete functionality
 
-**🎉 Database Migration Success (November 9, 2025):**
+**🎉 Database Migration Success:**
 - Created all Vibes-related database tables (event_albums, event_photos, photo_likes, photo_flags, event_ratings)
 - Created required enums (album_status, album_visibility, photo_hidden_reason, flag_status, flag_reason, ad_campaign_status)
 - Added missing user table columns (share_favorites, allow_gifts_from_friends, stripe_* fields)
 - Implemented DatabaseStorage methods for Vibes operations and RBAC permissions
 - Successfully switched from MemStorage to DatabaseStorage - **data now persists across restarts!**
-- Application running with PostgreSQL - production deployment ready
+- Application running with PostgreSQL
 
 **In Progress - Vibes Advanced Features:**
 1. Photo upload functionality (3 photos per user limit, caption limit 50 chars)
-2. Like functionality for photos
-3. Flag functionality with reason form (auto-hide at 10 flags)
-4. Delete functionality (uploader + tech support only)
-5. Privacy controls (hide uploader unless friend)
-6. Screenshot blocking for Vibes tab
-7. Flag moderation system for Support App integration
+2. Privacy controls (hide uploader unless friend)
+3. Screenshot blocking for Vibes tab
+4. Flag reason form dialog (currently uses hardcoded reason)
+5. Flag moderation system for Support App integration
 
 ## System Architecture
 The platform is built with a modern web stack. The **Frontend** uses React 18 with TypeScript, styled with Tailwind CSS and shadcn/ui components, and manages state with TanStack Query. Wouter handles routing, and Vite is used for development and building. The **Backend** is developed with Node.js and Express.js in TypeScript, utilizing PostgreSQL (via Neon serverless) as the database with Drizzle ORM for type-safe operations. Authentication is handled by Passport.js, and real-time features leverage WebSockets.
