@@ -1,4 +1,4 @@
-import { createContext, ReactNode, useContext } from "react";
+import { createContext, ReactNode, useContext, useState, useEffect } from "react";
 import {
   useQuery,
   useMutation,
@@ -26,7 +26,7 @@ type LoginData = {
 export const AuthContext = createContext<AuthContextType | null>(null);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const { toast } = useToast();
-  const [autoLoginAttempted, setAutoLoginAttempted] = React.useState(false);
+  const [autoLoginAttempted, setAutoLoginAttempted] = useState(false);
   
   const {
     data: user,
@@ -45,7 +45,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   });
 
   // Auto-login effect for demo consumer account
-  React.useEffect(() => {
+  useEffect(() => {
     if (!user && !isLoading && !autoLoginAttempted) {
       setAutoLoginAttempted(true);
       // Auto-login with demo consumer account
