@@ -18,6 +18,7 @@
     "home": "Inisio",
     "events": "Eventonan",
     "food": "Kuminda",
+    "foodRestaurants": "Kuminda i Restaurantnan",
     "shopping": "Kompras",
     "services": "Servisionan",
     "favorites": "Favoritonan",
@@ -26,7 +27,9 @@
     "orders": "Pedidonan",
     "analytics": "Análisis",
     "messages": "Mensahenan",
-    "settings": "Konfiguración"
+    "settings": "Konfiguración",
+    "locationSettings": "Konfigurashon di Lugá",
+    "helpSupport": "Ayudo i Soporte"
   },
   "auth": {
     "login": "Drenta",

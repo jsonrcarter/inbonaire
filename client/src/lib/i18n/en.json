@@ -18,6 +18,7 @@
     "home": "Home",
     "events": "Events",
     "food": "Food",
+    "foodRestaurants": "Food & Restaurants",
     "shopping": "Shopping",
     "services": "Services",
     "favorites": "Favorites",
@@ -26,7 +27,9 @@
     "orders": "Orders",
     "analytics": "Analytics",
     "messages": "Messages",
-    "settings": "Settings"
+    "settings": "Settings",
+    "locationSettings": "Location Settings",
+    "helpSupport": "Help & Support"
   },
   "auth": {
     "login": "Log In",

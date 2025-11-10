@@ -744,7 +744,7 @@ export default function EventsPage() {
               {event.price !== undefined && event.price !== null && (
                 <div className="text-xs text-green-600 font-medium">
                   {event.price === 0 ? (
-                    <Badge className="bg-green-500 hover:bg-green-600 text-white">FREE</Badge>
+                    <Badge className="bg-green-500 hover:bg-green-600 text-white">{t('events.free', 'FREE')}</Badge>
                   ) : (
                     `$${event.price}`
                   )}
@@ -767,7 +767,7 @@ export default function EventsPage() {
                       }}
                     >
                       <Ticket className="h-3 w-3 mr-1" />
-                      Buy - ${event.price}
+                      {t('events.buy', 'Buy')} - ${event.price}
                     </Button>
                   ) : (
                     <Button 
@@ -780,7 +780,7 @@ export default function EventsPage() {
                       }}
                     >
                       <Check className="h-3 w-3 mr-1" />
-                      Join Event
+                      {t('events.joinEvent', 'Join Event')}
                     </Button>
                   )
                 ) : !event.ticketsAvailable ? (
@@ -790,7 +790,7 @@ export default function EventsPage() {
                     className="h-6 px-2 text-xs flex-1"
                     disabled
                   >
-                    Sold Out
+                    {t('events.soldOut', 'Sold Out')}
                   </Button>
                 ) : (
                   <Button 
@@ -853,7 +853,7 @@ export default function EventsPage() {
           </Badge>
           {challenge.isParticipating && (
             <Badge className="absolute bottom-2 left-2 text-xs bg-green-500 hover:bg-green-600">
-              Joined
+              {t('events.joined', 'Joined')}
             </Badge>
           )}
         </div>
@@ -917,7 +917,7 @@ export default function EventsPage() {
                 disabled={joinChallengeMutation.isPending || challenge.status !== 'ACTIVE'}
               >
                 <Target className="h-3 w-3 mr-1" />
-                {challenge.isParticipating ? 'Joined' : 'Join'}
+                {challenge.isParticipating ? t('events.joined', 'Joined') : t('events.join', 'Join')}
               </Button>
               <Button 
                 size="sm" 

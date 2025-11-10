@@ -18,6 +18,7 @@
     "home": "Home",
     "events": "Evenementen",
     "food": "Eten",
+    "foodRestaurants": "Eten & Restaurants",
     "shopping": "Winkelen",
     "services": "Diensten",
     "favorites": "Favorieten",
@@ -26,7 +27,9 @@
     "orders": "Bestellingen",
     "analytics": "Analyses",
     "messages": "Berichten",
-    "settings": "Instellingen"
+    "settings": "Instellingen",
+    "locationSettings": "Locatie-instellingen",
+    "helpSupport": "Hulp & Ondersteuning"
   },
   "auth": {
     "login": "Inloggen",
@@ -233,6 +236,74 @@
         "timeframe": "Tijdsbestek",
         "export": "Rapport Exporteren"
       }
+    },
+
+    "auth": {
+      "title": "Zakelijk Inloggen",
+      "subtitle": "Log in om uw bedrijf op inBonaire te beheren",
+      "pageTitle": "inBonaire Zakelijk Portaal",
+      "pageDescription": "Verbind met lokale klanten en laat uw bedrijf groeien op Bonaire",
+      "email": "E-mailadres",
+      "password": "Wachtwoord",
+      "businessName": "Bedrijfsnaam",
+      "businessNamePlaceholder": "Voer uw bedrijfsnaam in",
+      "forgotPassword": "Wachtwoord Vergeten?",
+      "orContinueWith": "of ga verder met",
+      "createAccount": "Account Aanmaken",
+      "signIn": "Inloggen",
+      "signUp": "Registreren",
+      "allFieldsRequired": "Alle velden zijn verplicht",
+      "signInSuccess": "Succesvol ingelogd!",
+      "signInFailed": "Inloggen mislukt. Controleer uw inloggegevens.",
+      "signUpSuccess": "Account succesvol aangemaakt!",
+      "signUpFailed": "Account aanmaken mislukt. Probeer het opnieuw.",
+      "googleSignInFailed": "Google inloggen mislukt. Probeer het opnieuw.",
+      "loading": "Laden...",
+      "success": "Gelukt",
+      "error": "Fout",
+      "benefitsTitle": "Voordelen voor Bedrijfseigenaren",
+      "benefit1Title": "Verhoogde Zichtbaarheid",
+      "benefit1Description": "Wordt ontdekt door locals en toeristen die op zoek zijn naar bedrijven zoals de uwe",
+      "benefit2Title": "Bestellingenbeheer",
+      "benefit2Description": "Ontvang en beheer bestellingen rechtstreeks via het platform",
+      "benefit3Title": "Zakelijke Analyses",
+      "benefit3Description": "Krijg toegang tot inzichten en analyses om uw bedrijf te laten groeien"
+    },
+
+    "dashboard": {
+      "title": "Zakelijk Dashboard",
+      "welcome": "Welkom",
+      "loading": "Uw bedrijfsgegevens worden geladen...",
+      "signedOut": "Succesvol Uitgelogd",
+      "signOutFailed": "Uitloggen mislukt. Probeer het opnieuw.",
+      "signOut": "Uitloggen",
+      "totalOrders": "Totaal Bestellingen",
+      "todayStats": "Vandaag",
+      "revenue": "Omzet",
+      "customers": "Klanten",
+      "tabs": {
+        "orders": "Bestellingen",
+        "analytics": "Analyses",
+        "profile": "Profiel"
+      },
+      "recentOrders": "Recente Bestellingen",
+      "recentOrdersDescription": "Beheer uw meest recente klantbestellingen",
+      "noOrders": "Geen bestellingen gevonden",
+      "refreshData": "Gegevens Vernieuwen",
+      "orderNumber": "Bestelling #",
+      "customer": "Klant",
+      "date": "Datum",
+      "status": "Status",
+      "total": "Totaal",
+      "analytics": "Zakelijke Analyses",
+      "analyticsDescription": "Bekijk prestatiemetrieken en inzichten",
+      "comingSoon": "Analyses Dashboard Komt Binnenkort",
+      "businessProfile": "Bedrijfsprofiel",
+      "businessProfileDescription": "Beheer uw bedrijfsgegevens en instellingen",
+      "businessContact": "Contactinformatie",
+      "email": "E-mail",
+      "phone": "Telefoon",
+      "editProfile": "Profiel Bewerken"
     }
   },
   "profile": {
@@ -250,5 +321,6 @@
     "spanish": "Spaans",
     "papiamentu": "Papiaments",
     "selectLanguage": "Selecteer Taal"
-  }
+  },
+  "SPA_WELLNESS": "Wellness"
 }
