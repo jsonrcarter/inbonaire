@@ -1,4 +1,4 @@
-import { pgTable, text, serial, integer, boolean, timestamp, pgEnum, json, decimal, uniqueIndex } from "drizzle-orm/pg-core";
+import { pgTable, text, serial, integer, boolean, timestamp, pgEnum, json, decimal, uniqueIndex, varchar } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
@@ -271,6 +271,15 @@ export const tickets = pgTable("tickets", {
 export const insertTicketSchema = createInsertSchema(tickets).omit({
   id: true,
   createdAt: true,
+});
+
+// Event Attendees (for free events)
+export const eventAttendees = pgTable("event_attendees", {
+  id: serial("id").primaryKey(),
+  eventId: integer("event_id").notNull().references(() => events.id, { onDelete: "cascade" }),
+  userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  status: varchar("status", { length: 20 }).notNull().default("GOING"), // e.g., GOING, NOT_GOING, INTERESTED
+  registeredAt: timestamp("registered_at").notNull().defaultNow(),
 });
 
 // Reviews
@@ -1723,6 +1732,10 @@ export type InsertEventTicketType = z.infer<typeof insertEventTicketTypeSchema>;
 
 export type Ticket = typeof tickets.$inferSelect;
 export type InsertTicket = z.infer<typeof insertTicketSchema>;
+
+// Event Attendee type
+export type EventAttendee = typeof eventAttendees.$inferSelect;
+export type InsertEventAttendee = z.infer<typeof createInsertSchema(eventAttendees).omit({ id: true, registeredAt: true })>;
 
 // Product types
 export type Product = typeof products.$inferSelect;

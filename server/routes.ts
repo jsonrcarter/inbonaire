@@ -1797,6 +1797,57 @@ app.post("/api/business/setup", async (req, res) => {
     }
   });
 
+  // Join free event
+  app.post("/api/events/:eventId/join", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "You must be logged in to join events" });
+    }
+
+    try {
+      const eventId = parseInt(req.params.eventId);
+      const userId = req.user!.id;
+
+      // Check if event exists and is free
+      const event = await storage.getEvent(eventId);
+      if (!event) {
+        return res.status(404).json({ message: "Event not found" });
+      }
+
+      // Check if user already joined
+      const existingAttendance = await db
+        .select()
+        .from(eventAttendees)
+        .where(
+          and(
+            eq(eventAttendees.eventId, eventId),
+            eq(eventAttendees.userId, userId)
+          )
+        )
+        .limit(1);
+
+      if (existingAttendance.length > 0) {
+        return res.status(400).json({ message: "You have already joined this event" });
+      }
+
+      // Register user as attending
+      await db.insert(eventAttendees).values({
+        eventId,
+        userId,
+        status: "GOING",
+        registeredAt: new Date()
+      });
+
+      res.json({ 
+        message: "Successfully joined event",
+        eventId,
+        status: "GOING"
+      });
+    } catch (error) {
+      console.error("Error joining event:", error);
+      res.status(500).json({ message: "Failed to join event" });
+    }
+  });
+
   // Purchase tickets
   app.post("/api/tickets/purchase", async (req, res) => {
     if (!req.isAuthenticated()) {

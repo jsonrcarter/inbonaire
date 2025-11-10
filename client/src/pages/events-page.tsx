@@ -498,6 +498,41 @@ export default function EventsPage() {
     setShowTicketPurchaseModal(true);
   };
 
+  // Join free event mutation
+  const joinEventMutation = useMutation({
+    mutationFn: async (eventId: number) => {
+      const response = await apiRequest("POST", `/api/events/${eventId}/join`);
+      return response.json();
+    },
+    onSuccess: (data, eventId) => {
+      toast({
+        title: "Successfully Joined!",
+        description: "You're registered as attending this event.",
+      });
+      queryClient.invalidateQueries({ queryKey: ["/api/events"] });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Join Failed",
+        description: error.message || "Failed to join event. Please try again.",
+        variant: "destructive"
+      });
+    }
+  });
+
+  const handleJoinFreeEvent = (event: any) => {
+    if (!user) {
+      toast({
+        title: "Login Required",
+        description: "Please log in to join events.",
+        variant: "destructive"
+      });
+      return;
+    }
+    
+    joinEventMutation.mutate(event.id);
+  };
+
   const handleSendInvites = () => {
     toast({
       title: "Invites Sent!",
@@ -698,18 +733,33 @@ export default function EventsPage() {
             <div className="space-y-2 mt-2">
               <div className="flex items-center gap-1">
                 {showTickets && event.ticketsAvailable ? (
-                  <Button 
-                    size="sm" 
-                    variant="default"
-                    className="h-6 px-2 text-xs flex-1"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleBuyTickets(event);
-                    }}
-                  >
-                    <Ticket className="h-3 w-3 mr-1" />
-                    {event.price ? `Buy - $${event.price}` : 'Get Free Ticket'}
-                  </Button>
+                  event.price && parseFloat(event.price) > 0 ? (
+                    <Button 
+                      size="sm" 
+                      variant="default"
+                      className="h-6 px-2 text-xs flex-1"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleBuyTickets(event);
+                      }}
+                    >
+                      <Ticket className="h-3 w-3 mr-1" />
+                      Buy - ${event.price}
+                    </Button>
+                  ) : (
+                    <Button 
+                      size="sm" 
+                      variant="default"
+                      className="h-6 px-2 text-xs flex-1"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleJoinFreeEvent(event);
+                      }}
+                    >
+                      <Check className="h-3 w-3 mr-1" />
+                      Join Event
+                    </Button>
+                  )
                 ) : !event.ticketsAvailable ? (
                   <Button 
                     size="sm" 
@@ -724,9 +774,13 @@ export default function EventsPage() {
                     size="sm" 
                     variant="default"
                     className="h-6 px-2 text-xs flex-1"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleJoinFreeEvent(event);
+                    }}
                   >
-                    <Ticket className="h-3 w-3 mr-1" />
-                    Free Event
+                    <Check className="h-3 w-3 mr-1" />
+                    Join Event
                   </Button>
                 )}
                 <Button 
@@ -1501,19 +1555,30 @@ export default function EventsPage() {
 
                   <div className="flex items-center gap-3 pt-4 border-t">
                     {selectedEvent.ticketsAvailable ? (
-                      <Button 
-                        className="flex-1"
-                        onClick={() => {
-                          setShowEventDetails(false);
-                          toast({
-                            title: "Ticket Purchase",
-                            description: `Redirecting to purchase tickets for ${selectedEvent.title}`,
-                          });
-                        }}
-                      >
-                        <Ticket className="h-4 w-4 mr-2" />
-                        {selectedEvent.price ? `Buy Ticket - $${selectedEvent.price}` : 'Get Free Ticket'}
-                      </Button>
+                      selectedEvent.price && parseFloat(selectedEvent.price) > 0 ? (
+                        <Button 
+                          className="flex-1"
+                          onClick={() => {
+                            setShowEventDetails(false);
+                            handleBuyTickets(selectedEvent);
+                          }}
+                        >
+                          <Ticket className="h-4 w-4 mr-2" />
+                          Buy Ticket - ${selectedEvent.price}
+                        </Button>
+                      ) : (
+                        <Button 
+                          className="flex-1"
+                          onClick={() => {
+                            setShowEventDetails(false);
+                            handleJoinFreeEvent(selectedEvent);
+                          }}
+                          disabled={joinEventMutation.isPending}
+                        >
+                          <Check className="h-4 w-4 mr-2" />
+                          {joinEventMutation.isPending ? 'Joining...' : 'Join Event'}
+                        </Button>
+                      )
                     ) : (
                       <Button 
                         className="flex-1"
