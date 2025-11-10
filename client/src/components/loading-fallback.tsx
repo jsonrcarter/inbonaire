@@ -9,76 +9,46 @@ import {
   Wifi,
   WifiOff
 } from "lucide-react";
-import { motion } from "framer-motion";
+import logoImage from "@assets/inbonaire-logo.png";
 
-// Animated loading screen with spinning rings, logo, and bouncing dots
+// Animated loading screen with spinning rings and flamingo logo
 export function AnimatedLoadingScreen() {
   return (
-    <div className="fixed inset-0 flex items-center justify-center bg-background">
-      {/* Pulsing metallic background */}
-      <motion.div
-        className="absolute inset-0 bg-gradient-to-br from-orange-100/20 via-orange-200/10 to-orange-300/20 dark:from-orange-900/10 dark:via-orange-800/5 dark:to-orange-700/10"
-        animate={{
-          opacity: [0.3, 0.6, 0.3],
-        }}
-        transition={{
-          duration: 3,
-          repeat: Infinity,
-          ease: "easeInOut"
-        }}
-      />
-
-      <div className="relative">
-        {/* Outer ring - clockwise spin */}
-        <motion.div
-          className="absolute inset-0 w-32 h-32 rounded-full border-4 border-orange-500/30 border-t-orange-500"
-          animate={{ rotate: 360 }}
-          transition={{
-            duration: 2,
-            repeat: Infinity,
-            ease: "linear"
-          }}
-          style={{ top: '-16px', left: '-16px' }}
-        />
-
-        {/* Inner ring - counter-clockwise spin (slower) */}
-        <motion.div
-          className="absolute inset-0 w-24 h-24 rounded-full border-4 border-orange-400/20 border-b-orange-400"
-          animate={{ rotate: -360 }}
-          transition={{
-            duration: 3,
-            repeat: Infinity,
-            ease: "linear"
-          }}
-          style={{ top: '-8px', left: '-8px' }}
-        />
-
-        {/* Logo in center */}
-        <div className="relative z-10 flex items-center justify-center w-16 h-16">
-          <div className="w-12 h-12 rounded-full bg-gradient-to-br from-orange-500 to-orange-600 flex items-center justify-center text-white font-bold text-xl shadow-lg">
-            iB
+    <div className="min-h-screen bg-gradient-to-br from-slate-900 via-gray-800 to-slate-900 flex items-center justify-center relative overflow-hidden">
+      {/* Metallic shine effect overlay */}
+      <div className="absolute inset-0 bg-gradient-to-r from-transparent via-slate-700/20 to-transparent animate-pulse opacity-50"></div>
+      
+      <div className="relative z-10 flex flex-col items-center justify-center">
+        <div className="flex flex-col items-center space-y-8">
+          {/* Animated ring around logo */}
+          <div className="relative">
+            {/* Outer ring */}
+            <div className="w-32 h-32 border-4 border-orange-500/30 rounded-full animate-spin"></div>
+            {/* Inner ring */}
+            <div 
+              className="absolute top-2 left-2 w-28 h-28 border-4 border-transparent border-t-orange-400 border-r-orange-500 rounded-full animate-spin" 
+              style={{ animationDirection: 'reverse', animationDuration: '3s' }}
+            ></div>
+            {/* Logo in center */}
+            <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2">
+              <img src={logoImage} alt="InBonaire Logo" className="w-20 h-20 object-contain" />
+            </div>
+          </div>
+          
+          {/* App title */}
+          <div className="text-center">
+            <h1 className="text-4xl font-bold text-white mb-2">InBonaire</h1>
+            <p className="text-gray-300 text-lg">Customer App</p>
+          </div>
+          
+          {/* Loading dots animation */}
+          <div className="flex items-center space-x-2 text-orange-400">
+            <div className="w-2 h-2 bg-orange-400 rounded-full animate-bounce"></div>
+            <div className="w-2 h-2 bg-orange-400 rounded-full animate-bounce" style={{ animationDelay: '0.1s' }}></div>
+            <div className="w-2 h-2 bg-orange-400 rounded-full animate-bounce" style={{ animationDelay: '0.2s' }}></div>
+            <span className="ml-2 text-gray-300">Loading...</span>
           </div>
         </div>
-      </div>
-
-      {/* Loading dots at bottom */}
-      <div className="absolute bottom-20 flex items-center gap-2">
-        {[0, 1, 2].map((index) => (
-          <motion.div
-            key={index}
-            className="w-3 h-3 rounded-full bg-orange-500"
-            animate={{
-              y: [-8, 8, -8],
-              opacity: [1, 0.5, 1]
-            }}
-            transition={{
-              duration: 1.2,
-              repeat: Infinity,
-              ease: "easeInOut",
-              delay: index * 0.2
-            }}
-          />
-        ))}
       </div>
     </div>
   );
