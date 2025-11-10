@@ -4798,10 +4798,13 @@ export class DatabaseStorage implements IStorage {
     const [newPhoto] = await db.insert(eventPhotos).values(photo).returning();
 
     // Update photo count in album
-    await db
-      .update(eventAlbums)
-      .set({ photoCount: sql`${eventAlbums.photoCount} + 1` })
-      .where(eq(eventAlbums.id, photo.albumId));
+    const [album] = await db.select().from(eventAlbums).where(eq(eventAlbums.id, photo.albumId));
+    if (album) {
+      await db
+        .update(eventAlbums)
+        .set({ photoCount: (album.photoCount || 0) + 1 })
+        .where(eq(eventAlbums.id, photo.albumId));
+    }
 
     return newPhoto;
   }
