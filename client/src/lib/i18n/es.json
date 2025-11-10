@@ -89,7 +89,219 @@
     "pendingOrders": "Pedidos Pendientes",
     "activeOrders": "Pedidos Activos",
     "completedOrders": "Pedidos Completados",
-    "cancelledOrders": "Pedidos Cancelados"
+    "cancelledOrders": "Pedidos Cancelados",
+    "inventory": {
+      "title": "Gestión de Inventario",
+      "description": "Controle y gestione su inventario de productos",
+      "overview": "Resumen de Inventario",
+      "stats": {
+        "total": "Artículos Totales",
+        "categories": "Categorías",
+        "lowStock": "Stock Bajo"
+      },
+      "actions": {
+        "add": "Añadir Artículo",
+        "edit": "Editar Artículo",
+        "delete": "Eliminar Artículo",
+        "scan": "Escanear Código de Barras",
+        "export": "Exportar Inventario",
+        "import": "Importar Inventario"
+      },
+      "fields": {
+        "name": "Nombre del Producto",
+        "sku": "SKU",
+        "barcode": "Código de Barras",
+        "category": "Categoría",
+        "price": "Precio",
+        "cost": "Coste",
+        "quantity": "Cantidad",
+        "minQuantity": "Cantidad Mínima",
+        "unit": "Unidad",
+        "supplier": "Proveedor",
+        "description": "Descripción",
+        "notes": "Notas",
+        "lastUpdated": "Última Actualización"
+      },
+      "status": {
+        "inStock": "En Stock",
+        "lowStock": "Stock Bajo",
+        "outOfStock": "Sin Stock"
+      },
+      "alerts": {
+        "lowStock": "Alerta de stock bajo",
+        "itemAdded": "Artículo añadido correctamente",
+        "itemUpdated": "Artículo actualizado correctamente",
+        "itemDeleted": "Artículo eliminado correctamente",
+        "scanSuccess": "Código de barras escaneado correctamente",
+        "scanFailed": "Error al escanear el código de barras. Por favor, inténtelo de nuevo."
+      },
+      "analytics": {
+        "title": "Análisis de Inventario",
+        "valueByCategory": "Valor por Categoría",
+        "stockLevels": "Niveles de Stock",
+        "topProducts": "Productos Principales",
+        "stockTrends": "Tendencias de Stock"
+      },
+      "scanner": {
+        "title": "Escáner de Códigos de Barras",
+        "instructions": "Coloque el código de barras en el centro de la vista de la cámara",
+        "startScanning": "Iniciar Escaneo",
+        "stopScanning": "Detener Escaneo",
+        "manualEntry": "Entrada Manual"
+      },
+      "passcode": {
+        "title": "Introducir Código de Acceso",
+        "instructions": "Por favor, introduzca su código de acceso de 6 dígitos para acceder a la gestión de inventario",
+        "submit": "Enviar",
+        "incorrect": "Código de acceso incorrecto. Por favor, inténtelo de nuevo.",
+        "locked": "Demasiados intentos incorrectos. Por favor, inténtelo más tarde."
+      }
+    },
+    "crp": {
+      "title": "Programa de Relación con Clientes",
+      "description": "Gestione su programa de fidelización y recompensas de clientes",
+      "passcode": {
+        "title": "Introducir Código de Acceso",
+        "instructions": "Por favor, introduzca su código de acceso de 6 dígitos para acceder al CRP",
+        "submit": "Enviar",
+        "incorrect": "Código de acceso incorrecto. Por favor, inténtelo de nuevo.",
+        "locked": "Demasiados intentos incorrectos. Por favor, inténtelo más tarde."
+      },
+      "overview": {
+        "title": "Resumen del Programa",
+        "activeCustomers": "Clientes Activos",
+        "totalPoints": "Puntos Totales Emitidos",
+        "redemptions": "Canjes Totales"
+      },
+      "programs": {
+        "title": "Programas de Fidelización",
+        "points": "Programa de Puntos",
+        "visits": "Programa de Visitas",
+        "tier": "Programa de Niveles",
+        "create": "Crear Programa",
+        "edit": "Editar Programa",
+        "delete": "Eliminar Programa"
+      },
+      "rewards": {
+        "title": "Recompensas",
+        "create": "Crear Recompensa",
+        "edit": "Editar Recompensa",
+        "delete": "Eliminar Recompensa",
+        "pointsRequired": "Puntos Requeridos",
+        "visitsRequired": "Visitas Requeridas",
+        "tierRequired": "Nivel Requerido",
+        "description": "Descripción",
+        "validFrom": "Válido Desde",
+        "validTo": "Válido Hasta"
+      },
+      "customers": {
+        "title": "Miembros del Programa",
+        "search": "Buscar Miembros",
+        "name": "Nombre",
+        "points": "Puntos",
+        "visits": "Visitas",
+        "tier": "Nivel",
+        "joinDate": "Fecha de Registro",
+        "lastVisit": "Última Visita",
+        "addPoints": "Añadir Puntos",
+        "deductPoints": "Deducir Puntos",
+        "recordVisit": "Registrar Visita",
+        "upgradeManually": "Ascender de Nivel Manualmente"
+      },
+      "settings": {
+        "title": "Configuración del Programa",
+        "programName": "Nombre del Programa",
+        "programType": "Tipo de Programa",
+        "pointsExpiration": "Caducidad de Puntos",
+        "visitsExpiration": "Caducidad de Visitas",
+        "tierRequirements": "Requisitos de Nivel",
+        "earnRules": "Reglas de Obtención",
+        "pointsPerPurchase": "Puntos por Compra",
+        "pointsPerDollar": "Puntos por Dólar",
+        "visitsTracking": "Método de Seguimiento de Visitas",
+        "manualOnly": "Sólo Manual",
+        "purchaseBased": "Basado en Compras",
+        "checkInBased": "Basado en Registro"
+      },
+      "reports": {
+        "title": "Informes del Programa",
+        "memberActivity": "Actividad de Miembros",
+        "rewardRedemptions": "Canjes de Recompensas",
+        "pointsIssued": "Puntos Emitidos",
+        "visitsRecorded": "Visitas Registradas",
+        "tierDistribution": "Distribución de Niveles",
+        "timeframe": "Periodo de Tiempo",
+        "export": "Exportar Informe"
+      }
+    },
+
+    "auth": {
+      "title": "Inicio de Sesión Empresarial",
+      "subtitle": "Inicie sesión para gestionar su negocio en inBonaire",
+      "pageTitle": "Portal Empresarial de inBonaire",
+      "pageDescription": "Conéctese con clientes locales y haga crecer su negocio en Bonaire",
+      "email": "Dirección de Correo Electrónico",
+      "password": "Contraseña",
+      "businessName": "Nombre del Negocio",
+      "businessNamePlaceholder": "Introduzca el nombre de su negocio",
+      "forgotPassword": "¿Olvidó su Contraseña?",
+      "orContinueWith": "o continúe con",
+      "createAccount": "Crear Cuenta",
+      "signIn": "Iniciar Sesión",
+      "signUp": "Registrarse",
+      "allFieldsRequired": "Todos los campos son obligatorios",
+      "signInSuccess": "¡Sesión iniciada correctamente!",
+      "signInFailed": "Error al iniciar sesión. Por favor, compruebe sus credenciales.",
+      "signUpSuccess": "¡Cuenta creada correctamente!",
+      "signUpFailed": "Error al crear la cuenta. Por favor, inténtelo de nuevo.",
+      "googleSignInFailed": "Error al iniciar sesión con Google. Por favor, inténtelo de nuevo.",
+      "loading": "Cargando...",
+      "success": "Éxito",
+      "error": "Error",
+      "benefitsTitle": "Beneficios para Propietarios de Negocios",
+      "benefit1Title": "Mayor Visibilidad",
+      "benefit1Description": "Sea descubierto por residentes y turistas que buscan negocios como el suyo",
+      "benefit2Title": "Gestión de Pedidos",
+      "benefit2Description": "Reciba y gestione pedidos directamente a través de la plataforma",
+      "benefit3Title": "Análisis Empresarial",
+      "benefit3Description": "Acceda a información y análisis para hacer crecer su negocio"
+    },
+
+    "dashboard": {
+      "title": "Panel Empresarial",
+      "welcome": "Bienvenido",
+      "loading": "Cargando los datos de su negocio...",
+      "signedOut": "Sesión Cerrada Correctamente",
+      "signOutFailed": "Error al cerrar sesión. Por favor, inténtelo de nuevo.",
+      "signOut": "Cerrar Sesión",
+      "totalOrders": "Pedidos Totales",
+      "todayStats": "Hoy",
+      "revenue": "Ingresos",
+      "customers": "Clientes",
+      "tabs": {
+        "orders": "Pedidos",
+        "analytics": "Analíticas",
+        "profile": "Perfil"
+      },
+      "recentOrders": "Pedidos Recientes",
+      "recentOrdersDescription": "Gestione sus pedidos de clientes más recientes",
+      "noOrders": "No se encontraron pedidos",
+      "refreshData": "Actualizar Datos",
+      "orderNumber": "Pedido nº",
+      "customer": "Cliente",
+      "date": "Fecha",
+      "status": "Estado",
+      "total": "Total",
+      "analytics": "Analíticas Empresariales",
+      "analyticsDescription": "Ver métricas de rendimiento e información",
+      "comingSoon": "Panel de Analíticas Próximamente",
+      "businessProfile": "Perfil Empresarial",
+      "businessProfileDescription": "Gestione los detalles y configuración de su negocio",
+      "businessContact": "Información de Contacto",
+      "email": "Correo Electrónico",
+      "phone": "Teléfono",
+      "editProfile": "Editar Perfil"
+    }
   },
   "profile": {
     "personalInfo": "Información Personal",
@@ -106,5 +318,6 @@
     "spanish": "Español",
     "papiamentu": "Papiamento",
     "selectLanguage": "Seleccionar Idioma"
-  }
+  },
+  "SPA_WELLNESS": "Bienestar"
 }

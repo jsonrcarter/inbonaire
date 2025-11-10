@@ -89,7 +89,219 @@
     "pendingOrders": "Pedidonan Pendiente",
     "activeOrders": "Pedidonan Aktivo",
     "completedOrders": "Pedidonan Kompletá",
-    "cancelledOrders": "Pedidonan Kanselá"
+    "cancelledOrders": "Pedidonan Kanselá",
+    "inventory": {
+      "title": "Manehá Inventario",
+      "description": "Monitoria i manehá bo inventario di produkto",
+      "overview": "Resumen di Inventario",
+      "stats": {
+        "total": "Total di Artikulonan",
+        "categories": "Kategorianan",
+        "lowStock": "Stock Abou"
+      },
+      "actions": {
+        "add": "Agregá Artikulo",
+        "edit": "Edita Artikulo",
+        "delete": "Elimina Artikulo",
+        "scan": "Skanea Barcode",
+        "export": "Eksportá Inventario",
+        "import": "Importá Inventario"
+      },
+      "fields": {
+        "name": "Nòmber di Produkto",
+        "sku": "SKU",
+        "barcode": "Barcode",
+        "category": "Kategoria",
+        "price": "Preis",
+        "cost": "Kosto",
+        "quantity": "Kantidat",
+        "minQuantity": "Kantidat Mínimo",
+        "unit": "Unidat",
+        "supplier": "Supliedor",
+        "description": "Deskripshon",
+        "notes": "Notanan",
+        "lastUpdated": "Último Aktualisashon"
+      },
+      "status": {
+        "inStock": "Tin na Stock",
+        "lowStock": "Stock Abou",
+        "outOfStock": "Sin Stock"
+      },
+      "alerts": {
+        "lowStock": "Alerta di stock abou",
+        "itemAdded": "Artikulo a agregá eksitosamente",
+        "itemUpdated": "Artikulo a aktualisa eksitosamente",
+        "itemDeleted": "Artikulo a eliminá eksitosamente",
+        "scanSuccess": "Barcode a skanea eksitosamente",
+        "scanFailed": "No por a skanea barcode. Por fabor, purba atrobe."
+      },
+      "analytics": {
+        "title": "Análisis di Inventario",
+        "valueByCategory": "Balor pa Kategoria",
+        "stockLevels": "Nibelnan di Stock",
+        "topProducts": "Produktonan Prinsipal",
+        "stockTrends": "Tendenshinan di Stock"
+      },
+      "scanner": {
+        "title": "Skaner di Barcode",
+        "instructions": "Pone e barcode den sentro di vista di kámara",
+        "startScanning": "Kuminsá Skanea",
+        "stopScanning": "Stòp Skanea",
+        "manualEntry": "Entrada Manual"
+      },
+      "passcode": {
+        "title": "Introdusí Kódigo di Akeso",
+        "instructions": "Por fabor, introdusí bo kódigo di akeso di 6 número pa haña akeso na manehá inventario",
+        "submit": "Manda",
+        "incorrect": "Kódigo di akeso inkorekto. Por fabor, purba atrobe.",
+        "locked": "Demasiado intento inkorekto. Por fabor, purba despues."
+      }
+    },
+    "crp": {
+      "title": "Programa di Relashon ku Klientenan",
+      "description": "Manehá bo programa di lealtad i rekompensha di klientenan",
+      "passcode": {
+        "title": "Introdusí Kódigo di Akeso",
+        "instructions": "Por fabor, introdusí bo kódigo di akeso di 6 número pa haña akeso na CRP",
+        "submit": "Manda",
+        "incorrect": "Kódigo di akeso inkorekto. Por fabor, purba atrobe.",
+        "locked": "Demasiado intento inkorekto. Por fabor, purba despues."
+      },
+      "overview": {
+        "title": "Resumen di Programa",
+        "activeCustomers": "Klientenan Aktivo",
+        "totalPoints": "Total di Puntonan Emití",
+        "redemptions": "Total di Kambionan"
+      },
+      "programs": {
+        "title": "Programanan di Lealtad",
+        "points": "Programa di Puntonan",
+        "visits": "Programa di Bishitanan",
+        "tier": "Programa di Nibelnan",
+        "create": "Kreá Programa",
+        "edit": "Edita Programa",
+        "delete": "Elimina Programa"
+      },
+      "rewards": {
+        "title": "Rekompensha",
+        "create": "Kreá Rekompensha",
+        "edit": "Edita Rekompensha",
+        "delete": "Elimina Rekompensha",
+        "pointsRequired": "Puntonan Rekerí",
+        "visitsRequired": "Bishitanan Rekerí",
+        "tierRequired": "Nibel Rekerí",
+        "description": "Deskripshon",
+        "validFrom": "Bálido Kantar di",
+        "validTo": "Bálido Te"
+      },
+      "customers": {
+        "title": "Miembronan di Programa",
+        "search": "Buska Miembronan",
+        "name": "Nòmber",
+        "points": "Puntonan",
+        "visits": "Bishitanan",
+        "tier": "Nibel",
+        "joinDate": "Fecha di Registrashon",
+        "lastVisit": "Último Bishita",
+        "addPoints": "Agregá Puntonan",
+        "deductPoints": "Dedusí Puntonan",
+        "recordVisit": "Registrá Bishita",
+        "upgradeManually": "Subi Nibel Manualmente"
+      },
+      "settings": {
+        "title": "Konfiguración di Programa",
+        "programName": "Nòmber di Programa",
+        "programType": "Tipo di Programa",
+        "pointsExpiration": "Ekspirashon di Puntonan",
+        "visitsExpiration": "Ekspirashon di Bishitanan",
+        "tierRequirements": "Rekisitonan di Nibel",
+        "earnRules": "Reglanan pa Gana",
+        "pointsPerPurchase": "Puntonan pa Kompra",
+        "pointsPerDollar": "Puntonan pa Dòler",
+        "visitsTracking": "Método di Registrá Bishitanan",
+        "manualOnly": "Solamente Manual",
+        "purchaseBased": "Basá riba Kompranan",
+        "checkInBased": "Basá riba Check-in"
+      },
+      "reports": {
+        "title": "Rapòrtnan di Programa",
+        "memberActivity": "Aktividat di Miembronan",
+        "rewardRedemptions": "Kambio di Rekompensha",
+        "pointsIssued": "Puntonan Emití",
+        "visitsRecorded": "Bishitanan Registrá",
+        "tierDistribution": "Distribushon di Nibelnan",
+        "timeframe": "Periodo di Tempu",
+        "export": "Eksportá Rapòrt"
+      }
+    },
+
+    "auth": {
+      "title": "Drenta di Negoshi",
+      "subtitle": "Drenta pa manehá bo negoshi riba inBonaire",
+      "pageTitle": "Portal di Negoshi di inBonaire",
+      "pageDescription": "Konektá ku klientenan lokal i laga bo negoshi krece na Bonaire",
+      "email": "Direkshon di Email",
+      "password": "Password",
+      "businessName": "Nòmber di Negoshi",
+      "businessNamePlaceholder": "Introdusí nòmber di bo negoshi",
+      "forgotPassword": "Bo a lubidá bo Password?",
+      "orContinueWith": "òf kontinuá ku",
+      "createAccount": "Kreá Kuenta",
+      "signIn": "Drenta",
+      "signUp": "Registra",
+      "allFieldsRequired": "Tur kachinan ta obligatorio",
+      "signInSuccess": "A drenta eksitosamente!",
+      "signInFailed": "Eror na momentu di drenta. Por fabor, verifiká bo kredensialnan.",
+      "signUpSuccess": "Kuenta a krea eksitosamente!",
+      "signUpFailed": "Eror na momentu di krea kuenta. Por fabor, purba atrobe.",
+      "googleSignInFailed": "Eror na drenta ku Google. Por fabor, purba atrobe.",
+      "loading": "Kargando...",
+      "success": "Eksitoso",
+      "error": "Eror",
+      "benefitsTitle": "Benefisionan pa Doñonan di Negoshi",
+      "benefit1Title": "Mas Visibilidat",
+      "benefit1Description": "Laga residentenan i turistanan haña bo negoshi ku nan ta buska negoshinan manera e di bo",
+      "benefit2Title": "Manehá Pedidonan",
+      "benefit2Description": "Risibí i manehá pedidonan direktamente via e plataforma",
+      "benefit3Title": "Análisis di Negoshi",
+      "benefit3Description": "Haña akeso na informashon i análisis pa laga bo negoshi krece"
+    },
+
+    "dashboard": {
+      "title": "Panel di Negoshi",
+      "welcome": "Bon Biní",
+      "loading": "Kargando dato di bo negoshi...",
+      "signedOut": "A Sali Eksitosamente",
+      "signOutFailed": "Eror na momentu di sali. Por fabor, purba atrobe.",
+      "signOut": "Sali",
+      "totalOrders": "Total di Pedidonan",
+      "todayStats": "Awe",
+      "revenue": "Entrada",
+      "customers": "Klientenan",
+      "tabs": {
+        "orders": "Pedidonan",
+        "analytics": "Análisis",
+        "profile": "Perfil"
+      },
+      "recentOrders": "Pedidonan Resiente",
+      "recentOrdersDescription": "Manehá bo pedidonan di klientenan mas resiente",
+      "noOrders": "No a haña pedidonan",
+      "refreshData": "Aktualisa Datonan",
+      "orderNumber": "Pedido #",
+      "customer": "Kliente",
+      "date": "Fecha",
+      "status": "Estado",
+      "total": "Total",
+      "analytics": "Análisis di Negoshi",
+      "analyticsDescription": "Mira métrikanan di rendimentu i informashon",
+      "comingSoon": "Panel di Análisis ta Bini Pronto",
+      "businessProfile": "Perfil di Negoshi",
+      "businessProfileDescription": "Manehá detayenan i konfigurashon di bo negoshi",
+      "businessContact": "Informashon di Kontakto",
+      "email": "Email",
+      "phone": "Telefòn",
+      "editProfile": "Edita Perfil"
+    }
   },
   "profile": {
     "personalInfo": "Informashon Personal",
@@ -106,5 +318,6 @@
     "spanish": "Spaño",
     "papiamentu": "Papiamentu",
     "selectLanguage": "Skohe Idioma"
-  }
+  },
+  "SPA_WELLNESS": "Bienestar"
 }
