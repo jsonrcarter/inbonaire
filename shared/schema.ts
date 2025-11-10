@@ -1735,7 +1735,8 @@ export type InsertTicket = z.infer<typeof insertTicketSchema>;
 
 // Event Attendee type
 export type EventAttendee = typeof eventAttendees.$inferSelect;
-export type InsertEventAttendee = z.infer<typeof createInsertSchema(eventAttendees).omit({ id: true, registeredAt: true })>;
+export const insertEventAttendeeSchema = createInsertSchema(eventAttendees).omit({ id: true, registeredAt: true });
+export type InsertEventAttendee = z.infer<typeof insertEventAttendeeSchema>;
 
 // Product types
 export type Product = typeof products.$inferSelect;

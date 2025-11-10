@@ -11,6 +11,79 @@ import {
 } from "lucide-react";
 import { motion } from "framer-motion";
 
+// Animated loading screen with spinning rings, logo, and bouncing dots
+export function AnimatedLoadingScreen() {
+  return (
+    <div className="fixed inset-0 flex items-center justify-center bg-background">
+      {/* Pulsing metallic background */}
+      <motion.div
+        className="absolute inset-0 bg-gradient-to-br from-orange-100/20 via-orange-200/10 to-orange-300/20 dark:from-orange-900/10 dark:via-orange-800/5 dark:to-orange-700/10"
+        animate={{
+          opacity: [0.3, 0.6, 0.3],
+        }}
+        transition={{
+          duration: 3,
+          repeat: Infinity,
+          ease: "easeInOut"
+        }}
+      />
+
+      <div className="relative">
+        {/* Outer ring - clockwise spin */}
+        <motion.div
+          className="absolute inset-0 w-32 h-32 rounded-full border-4 border-orange-500/30 border-t-orange-500"
+          animate={{ rotate: 360 }}
+          transition={{
+            duration: 2,
+            repeat: Infinity,
+            ease: "linear"
+          }}
+          style={{ top: '-16px', left: '-16px' }}
+        />
+
+        {/* Inner ring - counter-clockwise spin (slower) */}
+        <motion.div
+          className="absolute inset-0 w-24 h-24 rounded-full border-4 border-orange-400/20 border-b-orange-400"
+          animate={{ rotate: -360 }}
+          transition={{
+            duration: 3,
+            repeat: Infinity,
+            ease: "linear"
+          }}
+          style={{ top: '-8px', left: '-8px' }}
+        />
+
+        {/* Logo in center */}
+        <div className="relative z-10 flex items-center justify-center w-16 h-16">
+          <div className="w-12 h-12 rounded-full bg-gradient-to-br from-orange-500 to-orange-600 flex items-center justify-center text-white font-bold text-xl shadow-lg">
+            iB
+          </div>
+        </div>
+      </div>
+
+      {/* Loading dots at bottom */}
+      <div className="absolute bottom-20 flex items-center gap-2">
+        {[0, 1, 2].map((index) => (
+          <motion.div
+            key={index}
+            className="w-3 h-3 rounded-full bg-orange-500"
+            animate={{
+              y: [-8, 8, -8],
+              opacity: [1, 0.5, 1]
+            }}
+            transition={{
+              duration: 1.2,
+              repeat: Infinity,
+              ease: "easeInOut",
+              delay: index * 0.2
+            }}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
 interface LoadingFallbackProps {
   type?: 'loading' | 'error' | 'empty';
   title?: string;
