@@ -44,6 +44,7 @@ import SyncDemoPage from '@/pages/sync-demo-page';
 import SubscriptionSuccessPage from '@/pages/subscription-success-page';
 import ContactlessPaymentPage from '@/pages/contactless-payment-page';
 import QRPaymentPage from '@/pages/qr-payment-page';
+import LoadingScreenTest from '@/pages/LoadingScreenTest';
 
 // Import route protection components
 import { ProtectedRoute } from "@/lib/protected-route";
@@ -87,6 +88,7 @@ export default function App() {
                     <Route path="/subscription-success" component={SubscriptionSuccessPage} />
                     <Route path="/contactless-payment" component={ContactlessPaymentPage} />
                     <Route path="/qr-payment" component={QRPaymentPage} />
+                    <Route path="/loading-test" component={LoadingScreenTest} />
                     <Route component={NotFound} />
                   </Switch>
 
