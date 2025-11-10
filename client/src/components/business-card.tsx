@@ -141,29 +141,24 @@ export function BusinessCard({ business, compact = false, onViewMenu, showOrderB
           className="w-full h-48 object-cover"
         />
 
-        <div className="absolute top-2 right-2">
-          <Button 
-            variant="ghost" 
-            size="sm"
-            onClick={handleExternalClick}
-            className={cn(
-              "h-8 w-8 p-0 rounded-full",
-              "bg-background/80 backdrop-blur-sm",
-              "text-foreground hover:bg-background/90"
-            )}
-          >
-            <Heart className="h-4 w-4" />
-          </Button>
-        </div>
+        {/* Premium Badge - Upper Right Corner of Thumbnail */}
+        {business.isPremium && (
+          <div className="absolute top-2 right-2">
+            <Badge className="bg-orange-500 text-white text-xs font-bold px-2 py-1 shadow-lg">
+              PREMIUM
+            </Badge>
+          </div>
+        )}
 
+        {/* Open/Closed Status Badge - Upper Left Corner */}
         {business.isOpen !== undefined && (
           <div className="absolute top-2 left-2">
             <Badge 
               className={cn(
-                "text-xs",
+                "text-xs font-semibold",
                 business.isOpen 
                   ? "bg-green-500 text-white" 
-                  : "bg-red-500 text-white"
+                  : "bg-orange-500 text-white"
               )}
             >
               {business.isOpen ? "Open" : "Closed"}
@@ -201,17 +196,12 @@ export function BusinessCard({ business, compact = false, onViewMenu, showOrderB
       <CardHeader className="pb-2">
         <div className="flex items-start justify-between">
           <div className="flex-1">
-            <div className="flex items-center gap-2">
-              <h3 className={cn(
-                "font-semibold text-lg line-clamp-1",
-                "text-card-foreground"
-              )}>
-                {business.name}
-              </h3>
-              {business.isPremium && (
-                <PremiumTag isPremium={business.isPremium} size="md" />
-              )}
-            </div>
+            <h3 className={cn(
+              "font-semibold text-lg line-clamp-1",
+              "text-card-foreground"
+            )}>
+              {business.name}
+            </h3>
 
             <p className={cn(
               "text-sm text-muted-foreground line-clamp-2 mt-1"
@@ -221,31 +211,34 @@ export function BusinessCard({ business, compact = false, onViewMenu, showOrderB
           </div>
         </div>
 
-        {business.rating && (
-          <div className="flex items-center space-x-2 mt-2">
-            <div className="flex items-center space-x-1">
-              <Star className="h-4 w-4 fill-yellow-400 text-yellow-400" />
-              <span className="font-medium text-foreground">
-                {business.rating}
-              </span>
-              <span className="text-sm text-muted-foreground">
-                ({business.reviewCount || 0} reviews)
-              </span>
-            </div>
-
-            {business.priceRange && (
-              <Badge variant="outline" className="text-xs border-border text-muted-foreground">
-                {business.priceRange}
-              </Badge>
-            )}
+        {/* Star Rating Display - 5 Stars Filled Based on Rating */}
+        <div className="flex items-center space-x-2 mt-3">
+          <div className="flex items-center space-x-0.5">
+            {[1, 2, 3, 4, 5].map((star) => (
+              <Star 
+                key={star}
+                className={cn(
+                  "h-4 w-4",
+                  (business.rating || 0) >= star 
+                    ? "fill-yellow-400 text-yellow-400" 
+                    : "fill-gray-300 text-gray-300"
+                )}
+              />
+            ))}
           </div>
-        )}
+          <span className="text-sm font-medium text-foreground">
+            {(business.rating || 0).toFixed(1)}
+          </span>
+          <span className="text-xs text-muted-foreground">
+            ({business.reviewCount || 0})
+          </span>
+        </div>
       </CardHeader>
 
       <CardContent className="pt-0">
         {business.categories && (
           <div className="flex flex-wrap gap-1 mb-3">
-            {business.categories.map((category) => (
+            {business.categories.slice(0, 3).map((category) => (
               <Badge 
                 key={category} 
                 variant="secondary" 
@@ -257,29 +250,12 @@ export function BusinessCard({ business, compact = false, onViewMenu, showOrderB
           </div>
         )}
 
-        <div className="space-y-2 text-sm text-muted-foreground">
-          {business.address && (
-            <div className="flex items-center space-x-2">
-              <MapPin className="h-4 w-4" />
-              <span className="line-clamp-1">{business.address}</span>
-            </div>
-          )}
-
-          {business.estimatedWait && (
-            <div className="flex items-center space-x-2">
-              <Clock className="h-4 w-4" />
-              <span>{business.estimatedWait} wait</span>
-            </div>
-          )}
-        </div>
-
         {/* Action buttons for restaurants */}
-        {business.businessType === 'RESTAURANT' && onViewMenu && (
-          <div className="mt-4 pt-3 border-t border-border">
+        {business.businessType === 'RESTAURANT' && showOrderButton && (
+          <div className="mt-3">
             <Button 
-              variant="outline" 
               size="sm" 
-              className="w-full"
+              className="w-full bg-orange-500 hover:bg-orange-600 text-white"
               onClick={handleViewMenu}
             >
               <ChefHat className="h-4 w-4 mr-2" />
