@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { AppHeader } from "@/components/app-header";
 import { AdBanner } from "@/components/ad-banner";
+import { AnimatedLoadingScreen } from "@/components/loading-fallback";
 import { useState, useMemo, useEffect } from "react";
 import { 
   MapPin, ArrowUp, Shield, Award, Clock, 
@@ -293,9 +294,10 @@ export default function ServicesPage() {
   const filteredServices = useMemo(() => {
     return services.filter((service: any) => {
       if (selectedCategory) {
-        return service.categories.includes(selectedCategory);
+        return service.categories?.includes(selectedCategory);
       }
-      return service.mainCategory === activeTab && service.subCategory === activeSubTab;
+      // For now, show all services (mainCategory/subCategory will be added later)
+      return true;
     });
   }, [services, activeTab, activeSubTab, selectedCategory]);
 
@@ -457,9 +459,7 @@ export default function ServicesPage() {
                 {/* Services Grid */}
                 <div className="mb-12">
                   {isLoading ? (
-                    <div className="py-8 text-center text-muted-foreground">
-                      Loading services...
-                    </div>
+                    <AnimatedLoadingScreen />
                   ) : filteredServices.length > 0 ? (
                     <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
                       {filteredServices.map((service: any) => (
@@ -788,9 +788,7 @@ export default function ServicesPage() {
 
                 <div className="mb-12">
                   {isLoading ? (
-                    <div className="py-8 text-center text-muted-foreground">
-                      Loading services...
-                    </div>
+                    <AnimatedLoadingScreen />
                   ) : filteredServices.length > 0 ? (
                     <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
                       {filteredServices.map((service: any) => (
@@ -925,9 +923,7 @@ export default function ServicesPage() {
 
                 <div className="mb-12">
                   {isLoading ? (
-                    <div className="py-8 text-center text-muted-foreground">
-                      Loading services...
-                    </div>
+                    <AnimatedLoadingScreen />
                   ) : filteredServices.length > 0 ? (
                     <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
                       {filteredServices.map((service: any) => (
