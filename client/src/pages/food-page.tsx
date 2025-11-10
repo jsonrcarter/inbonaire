@@ -27,7 +27,6 @@ import { useLocation as useUserLocation } from "@/hooks/use-location";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { Search } from "lucide-react";
-import { Button } from "@/components/ui/button";
 
 export default function FoodPage() {
   const { user } = useAuth();

@@ -151,22 +151,6 @@ export function BusinessCard({ business, compact = false, onViewMenu, showOrderB
           </div>
         )}
 
-        {/* Open/Closed Status Badge - Upper Left Corner */}
-        {business.isOpen !== undefined && (
-          <div className="absolute top-2 left-2">
-            <Badge 
-              className={cn(
-                "text-xs font-semibold",
-                business.isOpen 
-                  ? "bg-green-500 text-white" 
-                  : "bg-orange-500 text-white"
-              )}
-            >
-              {business.isOpen ? "Open" : "Closed"}
-            </Badge>
-          </div>
-        )}
-
       </div>
 
       <CardHeader className="pb-2">
@@ -210,8 +194,7 @@ export function BusinessCard({ business, compact = false, onViewMenu, showOrderB
         </div>
 
         {/* Price Range Badge - Under Star Rating */}
-        {business.businessType === 'RESTAURANT' && 
-         business.priceRangeMin !== null && 
+        {business.priceRangeMin !== null && 
          business.priceRangeMax !== null && (
           <div className="mt-2" data-testid={`price-range-${business.id}`}>
             <div
@@ -225,6 +208,22 @@ export function BusinessCard({ business, compact = false, onViewMenu, showOrderB
                 ? `$${business.priceRangeMin}` 
                 : `$${business.priceRangeMin} - $${business.priceRangeMax}`}
             </div>
+          </div>
+        )}
+
+        {/* Open/Closed Status Badge - Under Price Range */}
+        {business.isOpen !== undefined && (
+          <div className="mt-2">
+            <Badge 
+              className={cn(
+                "text-xs font-semibold",
+                business.isOpen 
+                  ? "bg-green-500 text-white" 
+                  : "bg-orange-500 text-white"
+              )}
+            >
+              {business.isOpen ? "Open" : "Closed"}
+            </Badge>
           </div>
         )}
       </CardHeader>
