@@ -70,7 +70,10 @@ import {
   eventPhotos, EventPhoto, InsertEventPhoto,
   eventRatings, EventRating, InsertEventRating,
   photoLikes, PhotoLike, InsertPhotoLike,
-  photoFlags, PhotoFlag, InsertPhotoFlag
+  photoFlags, PhotoFlag, InsertPhotoFlag,
+  // Feedback and Support
+  userFeedback, UserFeedback, InsertUserFeedback,
+  supportTickets, SupportTicket, InsertSupportTicket
 } from "@shared/schema";
 import expressSession from "express-session";
 import createMemoryStore from "memorystore";
@@ -332,6 +335,11 @@ export interface IStorage {
   togglePhotoLike(photoId: number, userId: number): Promise<{ liked: boolean; likeCount: number }>;
   createPhotoFlag(flag: InsertPhotoFlag): Promise<PhotoFlag>;
   deleteEventPhoto(photoId: number, userId: number): Promise<void>;
+  
+  // Feedback and Support
+  createUserFeedback(feedback: InsertUserFeedback): Promise<UserFeedback>;
+  createSupportTicket(ticket: InsertSupportTicket): Promise<SupportTicket>;
+  
   getTransactionReport(startDate: Date, endDate: Date): Promise<any>;
   getDisputeReport(startDate: Date, endDate: Date): Promise<any>;
 
@@ -4803,13 +4811,10 @@ export class DatabaseStorage implements IStorage {
     const [newPhoto] = await db.insert(eventPhotos).values(photo).returning();
 
     // Update photo count in album
-    const [album] = await db.select().from(eventAlbums).where(eq(eventAlbums.id, photo.albumId));
-    if (album) {
-      await db
-        .update(eventAlbums)
-        .set({ photoCount: (album.photoCount || 0) + 1 })
-        .where(eq(eventAlbums.id, photo.albumId));
-    }
+    await db
+      .update(eventAlbums)
+      .set({ photoCount: sql`COALESCE(${eventAlbums.photoCount}, 0) + 1` })
+      .where(eq(eventAlbums.id, photo.albumId));
 
     return newPhoto;
   }
@@ -4901,13 +4906,21 @@ export class DatabaseStorage implements IStorage {
 
     await db.delete(eventPhotos).where(eq(eventPhotos.id, photoId));
 
-    const [album] = await db.select().from(eventAlbums).where(eq(eventAlbums.id, photo.albumId));
-    if (album) {
-      await db
-        .update(eventAlbums)
-        .set({ photoCount: Math.max(0, (album.photoCount || 0) - 1) })
-        .where(eq(eventAlbums.id, photo.albumId));
-    }
+    await db
+      .update(eventAlbums)
+      .set({ photoCount: sql`GREATEST(COALESCE(${eventAlbums.photoCount}, 0) - 1, 0)` })
+      .where(eq(eventAlbums.id, photo.albumId));
+  }
+
+  // Feedback and Support methods
+  async createUserFeedback(feedback: InsertUserFeedback): Promise<UserFeedback> {
+    const [newFeedback] = await db.insert(userFeedback).values(feedback).returning();
+    return newFeedback;
+  }
+
+  async createSupportTicket(ticket: InsertSupportTicket): Promise<SupportTicket> {
+    const [newTicket] = await db.insert(supportTickets).values(ticket).returning();
+    return newTicket;
   }
 
   // Permission methods

@@ -1449,6 +1449,54 @@ export type InsertBusinessAnalytic = z.infer<typeof insertBusinessAnalyticsSchem
 export type Permission = typeof permissions.$inferSelect;
 export type InsertPermission = z.infer<typeof insertPermissionSchema>;
 
+// ===========================================================================
+// USER FEEDBACK & SUPPORT TICKETS
+// ===========================================================================
+
+export const userFeedback = pgTable("user_feedback", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").references(() => users.id).notNull(),
+  userName: text("user_name").notNull(),
+  userEmail: text("user_email").notNull(),
+  rating: integer("rating").notNull(), // 1-5 stars
+  feedbackText: text("feedback_text").notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertUserFeedbackSchema = createInsertSchema(userFeedback).omit({
+  id: true,
+  createdAt: true,
+}).extend({
+  rating: z.number().min(1).max(5),
+  feedbackText: z.string().min(1).max(500),
+});
+
+export type UserFeedback = typeof userFeedback.$inferSelect;
+export type InsertUserFeedback = z.infer<typeof insertUserFeedbackSchema>;
+
+export const supportTickets = pgTable("support_tickets", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").references(() => users.id).notNull(),
+  userName: text("user_name").notNull(),
+  userEmail: text("user_email").notNull(),
+  message: text("message").notNull(),
+  status: text("status").default('OPEN').notNull(), // OPEN, IN_PROGRESS, RESOLVED
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertSupportTicketSchema = createInsertSchema(supportTickets).omit({
+  id: true,
+  status: true,
+  createdAt: true,
+  updatedAt: true,
+}).extend({
+  message: z.string().min(1).max(500),
+});
+
+export type SupportTicket = typeof supportTickets.$inferSelect;
+export type InsertSupportTicket = z.infer<typeof insertSupportTicketSchema>;
+
 export type AdminBiometric = typeof adminBiometrics.$inferSelect;
 export type InsertAdminBiometric = z.infer<typeof insertAdminBiometricSchema>;
 

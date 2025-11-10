@@ -4,7 +4,7 @@ import { AppHeader } from "@/components/app-header";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { LogOut, Heart, Bell, Globe, Camera, User, MapPin, Users, Wallet, Star, Trophy, Calendar, MessageSquare, ChevronDown, ShoppingBag, Settings, Gift, UserPlus, Clock } from "lucide-react";
+import { LogOut, Heart, Bell, Globe, Camera, User, MapPin, Users, Wallet, Star, Trophy, Calendar, MessageSquare, ChevronDown, ShoppingBag, Settings, Gift, UserPlus, Clock, Headphones } from "lucide-react";
 import { useLocation } from "wouter";
 import { Skeleton } from "@/components/ui/skeleton";
 import { FriendList } from "@/components/friend-list";
@@ -12,6 +12,11 @@ import { AddFriendDialog } from "@/components/add-friend-dialog";
 import { FriendRequests } from "@/components/friend-requests";
 import InWallet from "@/components/inwallet";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Textarea } from "@/components/ui/textarea";
+import { useToast } from "@/hooks/use-toast";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { useMutation } from "@tanstack/react-query";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
@@ -24,6 +29,12 @@ export default function ProfilePage() {
   const [showAddFriendDialog, setShowAddFriendDialog] = React.useState(false);
   const [showInWallet, setShowInWallet] = React.useState(false);
   const [showWishlist, setShowWishlist] = React.useState(false);
+  const [showFeedbackDialog, setShowFeedbackDialog] = React.useState(false);
+  const [showSupportDialog, setShowSupportDialog] = React.useState(false);
+  const [feedbackRating, setFeedbackRating] = React.useState(5);
+  const [feedbackMessage, setFeedbackMessage] = React.useState("");
+  const [supportMessage, setSupportMessage] = React.useState("");
+  const { toast } = useToast();
 
   // Redirect to auth page if not logged in
   React.useEffect(() => {
@@ -87,6 +98,35 @@ export default function ProfilePage() {
     logoutMutation.mutate();
     navigate("/");
   };
+
+  const feedbackMutation = useMutation({
+    mutationFn: async (data: { rating: number; message: string }) => {
+      return await apiRequest('POST', '/api/feedback/send', data);
+    },
+    onSuccess: () => {
+      toast({ title: "Feedback sent", description: "Thank you! Your feedback has been sent successfully." });
+      setShowFeedbackDialog(false);
+      setFeedbackMessage("");
+      setFeedbackRating(5);
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to send feedback. Please try again.", variant: "destructive" });
+    }
+  });
+
+  const supportMutation = useMutation({
+    mutationFn: async (data: { message: string }) => {
+      return await apiRequest('POST', '/api/support/ticket', data);
+    },
+    onSuccess: () => {
+      toast({ title: "Support request sent", description: "Your message has been sent to our support team. We'll contact you soon." });
+      setShowSupportDialog(false);
+      setSupportMessage("");
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to send support request. Please try again.", variant: "destructive" });
+    }
+  });
 
   const getInitials = () => {
     if (user?.fullName) {
@@ -611,6 +651,33 @@ export default function ProfilePage() {
               </div>
             </Card>
 
+            <Card>
+              <div className="p-4">
+                <h3 className="text-lg font-semibold mb-4">Help & Support</h3>
+                <div className="space-y-2">
+                  <Button
+                    variant="ghost"
+                    className="w-full justify-start h-12"
+                    onClick={() => setShowFeedbackDialog(true)}
+                    data-testid="button-send-feedback"
+                  >
+                    <Star className="h-5 w-5 mr-3 text-primary" />
+                    <span>Send Feedback</span>
+                  </Button>
+
+                  <Button
+                    variant="ghost"
+                    className="w-full justify-start h-12"
+                    onClick={() => setShowSupportDialog(true)}
+                    data-testid="button-contact-support"
+                  >
+                    <Headphones className="h-5 w-5 mr-3 text-primary" />
+                    <span>Contact Tech Support</span>
+                  </Button>
+                </div>
+              </div>
+            </Card>
+
             <div className="space-y-4">
               <AlertDialog>
                 <AlertDialogTrigger asChild>
@@ -675,6 +742,121 @@ export default function ProfilePage() {
           onOpenChange={setShowAddFriendDialog} 
         />
       )}
+
+      {/* Feedback Dialog */}
+      <Dialog open={showFeedbackDialog} onOpenChange={setShowFeedbackDialog}>
+        <DialogContent data-testid="dialog-feedback">
+          <DialogHeader>
+            <DialogTitle>Send Feedback</DialogTitle>
+            <DialogDescription>
+              Help us improve inBonaire by sharing your thoughts and experiences.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4">
+            <div>
+              <label className="text-sm font-medium mb-2 block">Rate the App (1–5 stars)</label>
+              <div className="flex gap-2">
+                {[1, 2, 3, 4, 5].map((star) => (
+                  <button
+                    key={star}
+                    type="button"
+                    onClick={() => setFeedbackRating(star)}
+                    className="focus:outline-none"
+                    data-testid={`star-rating-${star}`}
+                  >
+                    <Star
+                      className={`h-8 w-8 transition-colors ${
+                        star <= feedbackRating
+                          ? 'fill-yellow-400 text-yellow-400'
+                          : 'fill-muted text-muted-foreground'
+                      }`}
+                    />
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <label className="text-sm font-medium mb-2 block">Your Feedback</label>
+              <Textarea
+                placeholder="Tell us about your experience..."
+                value={feedbackMessage}
+                onChange={(e) => setFeedbackMessage(e.target.value)}
+                maxLength={500}
+                rows={5}
+                data-testid="textarea-feedback"
+              />
+              <p className="text-xs text-muted-foreground mt-1">
+                {feedbackMessage.length}/500 characters
+              </p>
+            </div>
+          </div>
+
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setShowFeedbackDialog(false)}
+              data-testid="button-cancel-feedback"
+            >
+              Cancel
+            </Button>
+            <Button
+              onClick={() => feedbackMutation.mutate({ rating: feedbackRating, message: feedbackMessage })}
+              disabled={!feedbackMessage.trim() || feedbackMutation.isPending}
+              data-testid="button-submit-feedback"
+            >
+              {feedbackMutation.isPending ? "Sending..." : "Send Feedback"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Tech Support Dialog */}
+      <Dialog open={showSupportDialog} onOpenChange={setShowSupportDialog}>
+        <DialogContent data-testid="dialog-support">
+          <DialogHeader>
+            <DialogTitle>Contact Tech Support</DialogTitle>
+            <DialogDescription>
+              Describe your issue or question and we'll get back to you as soon as possible.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4">
+            <div>
+              <label className="text-sm font-medium mb-2 block">Your Message</label>
+              <Textarea
+                placeholder="Describe your issue or question..."
+                value={supportMessage}
+                onChange={(e) => setSupportMessage(e.target.value)}
+                maxLength={500}
+                rows={5}
+                data-testid="textarea-support"
+              />
+              <p className="text-xs text-muted-foreground mt-1">
+                {supportMessage.length}/500 characters
+              </p>
+            </div>
+          </div>
+
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setShowSupportDialog(false)}
+              data-testid="button-cancel-support"
+            >
+              Cancel
+            </Button>
+            <Button
+              onClick={() => supportMutation.mutate({ message: supportMessage })}
+              disabled={!supportMessage.trim() || supportMutation.isPending}
+              data-testid="button-submit-support"
+            >
+              {supportMutation.isPending ? "Sending..." : "Send Message"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

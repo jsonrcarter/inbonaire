@@ -3,7 +3,7 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { setupAuth, hashPassword } from "./auth";
 import { format, addDays, subDays, addHours } from "date-fns";
-import { BusinessCategory, InsertReview } from "@shared/schema";
+import { BusinessCategory, InsertReview, insertUserFeedbackSchema, insertSupportTicketSchema } from "@shared/schema";
 import { getVapidPublicKey, sendNewDealNotification, sendNewEventNotification } from "./push-notifications";
 import { initializePermissions, authMiddleware, rbacMiddleware } from "./rbac";
 import { initializeFirebase, verifyFirebaseToken } from "./firebase";
@@ -2381,6 +2381,65 @@ app.post("/api/business/setup", async (req, res) => {
         return res.status(404).json({ message: error.message });
       }
       res.status(500).json({ message: "Failed to delete photo" });
+    }
+  });
+
+  // Feedback submission
+  app.post("/api/feedback/send", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "You must be logged in to send feedback" });
+    }
+    try {
+      const feedbackData = insertUserFeedbackSchema.parse({
+        userId: req.user.id,
+        userName: req.user.fullName || req.user.username,
+        userEmail: req.user.email || '',
+        feedbackText: req.body.message,
+        rating: req.body.rating,
+      });
+      
+      const feedback = await storage.createUserFeedback(feedbackData);
+      console.log('Feedback saved:', feedback);
+      
+      res.json({ 
+        message: "Thank you! Your feedback has been sent successfully.",
+        success: true 
+      });
+    } catch (error: any) {
+      console.error("Error submitting feedback:", error);
+      if (error.name === 'ZodError') {
+        return res.status(400).json({ message: "Invalid feedback data", errors: error.errors });
+      }
+      res.status(500).json({ message: "Failed to submit feedback" });
+    }
+  });
+
+  // Tech support ticket
+  app.post("/api/support/ticket", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "You must be logged in to contact support" });
+    }
+    try {
+      const ticketData = insertSupportTicketSchema.parse({
+        userId: req.user.id,
+        userName: req.user.fullName || req.user.username,
+        userEmail: req.user.email || '',
+        message: req.body.message,
+      });
+      
+      const ticket = await storage.createSupportTicket(ticketData);
+      console.log('Support ticket saved:', ticket);
+      
+      res.json({ 
+        message: "Your message has been sent to our support team. We'll contact you soon.",
+        success: true 
+      });
+    } catch (error: any) {
+      console.error("Error submitting support ticket:", error);
+      if (error.name === 'ZodError') {
+        return res.status(400).json({ message: "Invalid ticket data", errors: error.errors });
+      }
+      res.status(500).json({ message: "Failed to submit support ticket" });
     }
   });
 
