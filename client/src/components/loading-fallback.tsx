@@ -11,24 +11,28 @@ import {
 } from "lucide-react";
 import { motion } from "framer-motion";
 import logoImage from "@assets/inBonaire -05.png";
+import backgroundImage from "@assets/backgroun loading screen_1762777051677.jpg";
 
 // Animated loading screen with spinning rings and flamingo logo
 export function AnimatedLoadingScreen() {
   return (
-    <div className="min-h-screen flex items-center justify-center relative overflow-hidden" style={{ background: 'radial-gradient(circle, #C57300 0%, #8A5100 100%)' }}>
+    <div 
+      className="min-h-screen flex items-center justify-center relative overflow-hidden bg-cover bg-center bg-no-repeat"
+      style={{ backgroundImage: `url(${backgroundImage})` }}
+    >
       {/* Metallic shine effect overlay */}
-      <div className="absolute inset-0 bg-gradient-to-r from-transparent via-orange-700/20 to-transparent animate-pulse opacity-50"></div>
+      <div className="absolute inset-0 bg-gradient-to-r from-transparent via-yellow-400/10 to-transparent animate-pulse opacity-50"></div>
       
       <div className="relative z-10 flex flex-col items-center justify-center">
         <div className="flex flex-col items-center space-y-8">
           {/* Animated ring around logo */}
           <div className="relative">
             {/* Outer ring */}
-            <div className="w-32 h-32 border-4 border-orange-500/30 rounded-full animate-spin"></div>
+            <div className="w-32 h-32 border-4 rounded-full animate-spin" style={{ borderColor: 'rgba(255, 198, 0, 0.3)', borderTopColor: '#ffc600' }}></div>
             {/* Inner ring */}
             <div 
-              className="absolute top-2 left-2 w-28 h-28 border-4 border-transparent border-t-orange-400 border-r-orange-500 rounded-full animate-spin" 
-              style={{ animationDirection: 'reverse', animationDuration: '3s' }}
+              className="absolute top-2 left-2 w-28 h-28 border-4 border-transparent rounded-full animate-spin" 
+              style={{ borderTopColor: '#ffdf6f', borderRightColor: '#ffc600', animationDirection: 'reverse', animationDuration: '3s' }}
             ></div>
             {/* Logo in center */}
             <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2">
@@ -41,11 +45,11 @@ export function AnimatedLoadingScreen() {
           </div>
           
           {/* Loading dots animation */}
-          <div className="flex items-center space-x-2 text-orange-400">
-            <div className="w-2 h-2 bg-orange-400 rounded-full animate-bounce"></div>
-            <div className="w-2 h-2 bg-orange-400 rounded-full animate-bounce" style={{ animationDelay: '0.1s' }}></div>
-            <div className="w-2 h-2 bg-orange-400 rounded-full animate-bounce" style={{ animationDelay: '0.2s' }}></div>
-            <span className="ml-2 text-gray-300">Loading...</span>
+          <div className="flex items-center space-x-2">
+            <div className="w-2 h-2 rounded-full animate-bounce" style={{ backgroundColor: '#ffc600' }}></div>
+            <div className="w-2 h-2 rounded-full animate-bounce" style={{ backgroundColor: '#ffc600', animationDelay: '0.1s' }}></div>
+            <div className="w-2 h-2 rounded-full animate-bounce" style={{ backgroundColor: '#ffc600', animationDelay: '0.2s' }}></div>
+            <span className="ml-2 text-gray-800 font-medium">Loading...</span>
           </div>
         </div>
       </div>
