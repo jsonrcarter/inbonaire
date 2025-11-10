@@ -263,7 +263,8 @@ export default function EventsPage() {
       lng: -68.2833,
       imageUrl: "https://images.unsplash.com/photo-1506905925346-21bda4d32df4?w=400&h=250&fit=crop",
       category: "Wellness",
-      ticketsAvailable: false,
+      price: 0,
+      ticketsAvailable: true,
       businessName: "Bonaire Wellness Center",
       isFavorite: true
     },
@@ -298,6 +299,22 @@ export default function EventsPage() {
       ticketsAvailable: true,
       businessName: "Bonaire Culinary Association",
       isFavorite: true
+    },
+    {
+      id: 5,
+      title: "Community Beach Cleanup",
+      description: "Join fellow community members in keeping our beautiful beaches clean! Free event with refreshments provided. All ages welcome.",
+      date: new Date(Date.now() + 5 * 24 * 60 * 60 * 1000),
+      time: "8:00 AM",
+      location: "Bachelor's Beach",
+      lat: 12.1442,
+      lng: -68.2856,
+      imageUrl: "https://images.unsplash.com/photo-1618477461853-cf6ed80faba5?w=400&h=250&fit=crop",
+      category: "Community",
+      price: 0,
+      ticketsAvailable: true,
+      businessName: "Bonaire Environmental Foundation",
+      isFavorite: false
     }
   ];
 
@@ -722,9 +739,13 @@ export default function EventsPage() {
                 </span>
               </div>
 
-              {event.price && (
+              {event.price !== undefined && event.price !== null && (
                 <div className="text-xs text-green-600 font-medium">
-                  ${event.price}
+                  {event.price === 0 ? (
+                    <Badge className="bg-green-500 hover:bg-green-600 text-white">FREE</Badge>
+                  ) : (
+                    `$${event.price}`
+                  )}
                 </div>
               )}
             </div>
@@ -1536,12 +1557,16 @@ export default function EventsPage() {
                       </div>
                     </div>
                     <div className="space-y-3">
-                      {selectedEvent.price && (
+                      {selectedEvent.price !== undefined && selectedEvent.price !== null && (
                         <div>
                           <h4 className="font-medium text-sm text-foreground">Price</h4>
-                          <p className="text-sm font-medium text-green-600 dark:text-green-400">
-                            ${selectedEvent.price}
-                          </p>
+                          {selectedEvent.price === 0 ? (
+                            <Badge className="bg-green-500 hover:bg-green-600 text-white text-sm">FREE EVENT</Badge>
+                          ) : (
+                            <p className="text-sm font-medium text-green-600 dark:text-green-400">
+                              ${selectedEvent.price}
+                            </p>
+                          )}
                         </div>
                       )}
                       <div>
