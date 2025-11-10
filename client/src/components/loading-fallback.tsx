@@ -10,7 +10,7 @@ import {
   WifiOff
 } from "lucide-react";
 import { motion } from "framer-motion";
-import logoImage from "@assets/inbonaire-logo.png";
+import logoImage from "@assets/inBonaire PNG Plain icon_1762772385424.png";
 
 // Animated loading screen with spinning rings and flamingo logo
 export function AnimatedLoadingScreen() {

@@ -27,6 +27,7 @@ import { useLocation as useUserLocation } from "@/hooks/use-location";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { Search } from "lucide-react";
+import { Button } from "@/components/ui/button";
 
 export default function FoodPage() {
   const { user } = useAuth();
@@ -101,17 +102,13 @@ export default function FoodPage() {
     if (emblaApi) emblaApi.scrollNext();
   }, [emblaApi]);
 
-  // Restaurant categories with icons
+  // Restaurant categories with icons - Updated names
   const RESTAURANT_CATEGORIES = [
-    { id: "LOCAL_CUISINE", label: "Local Cuisine", icon: "🌴" },
-    { id: "FINE_DINING", label: "Fine dining", icon: "🍽️" },
+    { id: "LOCAL_SOUL_FOOD", label: "Local Soul Food", icon: "🌴" },
+    { id: "FINE_DINING", label: "Fine Dining", icon: "🍽️" },
     { id: "INTERNATIONAL", label: "International", icon: "🌎" },
-    { id: "FAST_FOOD", label: "Fast food", icon: "🍔" },
-    { id: "FOOD_TRUCK", label: "Food truck", icon: "🚚" },
-    { id: "SEAFOOD", label: "Seafood", icon: "🦞" },
-    { id: "ITALIAN", label: "Italian", icon: "🍝" },
-    { id: "ASIAN", label: "Asian", icon: "🍜" },
-    { id: "MEXICAN", label: "Mexican", icon: "🌮" }
+    { id: "FAST_FOOD", label: "Fast Food", icon: "🍔" },
+    { id: "FOOD_TRUCK", label: "Food Truck", icon: "🚚" }
   ];
 
   // Sample menu items for popup (fallback if no real menu available)
@@ -335,57 +332,56 @@ export default function FoodPage() {
             onToggleHealthyChoice={toggleHealthyChoiceFilter}
           />
 
-          {/* Category Filters - Matching Services sub-tabs style with square buttons */}
+          {/* Category Filters - Square orange buttons matching Services page */}
           <div className="mb-4">
-            <Tabs value={selectedCategory} onValueChange={setSelectedCategory} className="w-full">
-              <TabsList className="grid grid-cols-5 mb-4 h-auto gap-2 bg-transparent p-0">
-                <TabsTrigger 
-                  value="ALL" 
-                  className="flex items-center justify-center gap-1 data-[state=active]:text-white data-[state=active]:font-semibold transition-all duration-300 whitespace-nowrap rounded-md h-10" 
-                  style={{ 
-                    backgroundColor: selectedCategory === "ALL" ? '#FFA600' : 'rgba(255, 166, 0, 0.1)',
-                    color: selectedCategory === "ALL" ? 'white' : 'inherit'
-                  }}
+            <div className="grid grid-cols-3 gap-2 mb-2">
+              <button
+                onClick={() => setSelectedCategory("ALL")}
+                className={cn(
+                  "flex items-center justify-center gap-1 px-3 py-2 rounded-md font-medium transition-all duration-300 text-sm",
+                  selectedCategory === "ALL"
+                    ? "bg-orange-500 text-white shadow-md"
+                    : "bg-orange-100 text-orange-800 hover:bg-orange-200"
+                )}
+              >
+                <span className="text-base">🍴</span>
+                All
+              </button>
+              {RESTAURANT_CATEGORIES.slice(0, 2).map((category) => (
+                <button
+                  key={category.id}
+                  onClick={() => setSelectedCategory(category.id)}
+                  className={cn(
+                    "flex items-center justify-center gap-1 px-3 py-2 rounded-md font-medium transition-all duration-300 text-sm",
+                    selectedCategory === category.id
+                      ? "bg-orange-500 text-white shadow-md"
+                      : "bg-orange-100 text-orange-800 hover:bg-orange-200"
+                  )}
                 >
-                  <span className="text-base">🍴</span>
-                  All
-                </TabsTrigger>
-                {RESTAURANT_CATEGORIES.slice(0, 4).map((category) => (
-                  <TabsTrigger 
-                    key={category.id}
-                    value={category.id} 
-                    className="flex items-center justify-center gap-1 data-[state=active]:text-white data-[state=active]:font-semibold transition-all duration-300 whitespace-nowrap rounded-md h-10" 
-                    style={{ 
-                      backgroundColor: selectedCategory === category.id ? '#FFA600' : 'rgba(255, 166, 0, 0.1)',
-                      color: selectedCategory === category.id ? 'white' : 'inherit'
-                    }}
-                  >
-                    <span className="text-base">{category.icon}</span>
-                    {category.label}
-                  </TabsTrigger>
-                ))}
-              </TabsList>
-              
-              {/* Second row for remaining categories */}
-              {RESTAURANT_CATEGORIES.length > 4 && (
-                <TabsList className="grid grid-cols-4 gap-2 bg-transparent p-0">
-                  {RESTAURANT_CATEGORIES.slice(4).map((category) => (
-                    <TabsTrigger 
-                      key={category.id}
-                      value={category.id} 
-                      className="flex items-center justify-center gap-1 data-[state=active]:text-white data-[state=active]:font-semibold transition-all duration-300 whitespace-nowrap rounded-md h-10" 
-                      style={{ 
-                        backgroundColor: selectedCategory === category.id ? '#FFA600' : 'rgba(255, 166, 0, 0.1)',
-                        color: selectedCategory === category.id ? 'white' : 'inherit'
-                      }}
-                    >
-                      <span className="text-base">{category.icon}</span>
-                      {category.label}
-                    </TabsTrigger>
-                  ))}
-                </TabsList>
-              )}
-            </Tabs>
+                  <span className="text-base">{category.icon}</span>
+                  {category.label}
+                </button>
+              ))}
+            </div>
+            
+            {/* Second row */}
+            <div className="grid grid-cols-3 gap-2">
+              {RESTAURANT_CATEGORIES.slice(2).map((category) => (
+                <button
+                  key={category.id}
+                  onClick={() => setSelectedCategory(category.id)}
+                  className={cn(
+                    "flex items-center justify-center gap-1 px-3 py-2 rounded-md font-medium transition-all duration-300 text-sm",
+                    selectedCategory === category.id
+                      ? "bg-orange-500 text-white shadow-md"
+                      : "bg-orange-100 text-orange-800 hover:bg-orange-200"
+                  )}
+                >
+                  <span className="text-base">{category.icon}</span>
+                  {category.label}
+                </button>
+              ))}
+            </div>
           </div>
 
           {/* Restaurants Section */}
