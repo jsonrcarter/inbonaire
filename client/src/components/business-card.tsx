@@ -217,12 +217,11 @@ export function BusinessCard({ business, compact = false, onViewMenu, showOrderB
             {[1, 2, 3, 4, 5].map((star) => (
               <Star 
                 key={star}
-                className={cn(
-                  "h-4 w-4",
-                  (business.rating || 0) >= star 
-                    ? "fill-yellow-400 text-yellow-400" 
-                    : "fill-gray-300 text-gray-300"
-                )}
+                className="h-4 w-4"
+                style={{
+                  fill: (business.rating || 0) >= star ? '#FFD216' : '#d1d5db',
+                  color: (business.rating || 0) >= star ? '#FFD216' : '#d1d5db'
+                }}
               />
             ))}
           </div>
@@ -255,7 +254,8 @@ export function BusinessCard({ business, compact = false, onViewMenu, showOrderB
           <div className="mt-3">
             <Button 
               size="sm" 
-              className="w-full bg-orange-500 hover:bg-orange-600 text-white"
+              className="w-full text-white hover:opacity-90"
+              style={{ backgroundColor: '#FFA600' }}
               onClick={handleViewMenu}
             >
               <ChefHat className="h-4 w-4 mr-2" />
