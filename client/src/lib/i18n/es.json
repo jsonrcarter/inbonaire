@@ -12,7 +12,8 @@
     "back": "Atrás",
     "close": "Cerrar",
     "confirm": "Confirmar",
-    "submit": "Enviar"
+    "submit": "Enviar",
+    "all": "Todos"
   },
   "navigation": {
     "home": "Inicio",
@@ -59,7 +60,16 @@
     "priceRange": "Rango de Precios",
     "cuisine": "Cocina",
     "vegan": "Vegano",
-    "reservations": "Reservas"
+    "reservations": "Reservas",
+    "specialDeals": "Ofertas Especiales",
+    "loadingDeals": "Cargando ofertas especiales...",
+    "categories": {
+      "localSoulFood": "Comida Criolla Local",
+      "fineDining": "Alta Cocina",
+      "international": "Internacional",
+      "fastFood": "Comida Rápida",
+      "foodTruck": "Food Truck"
+    }
   },
   "events": {
     "upcoming": "Próximos Eventos",

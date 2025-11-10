@@ -12,7 +12,8 @@
     "back": "Bai Bèk",
     "close": "Sera",
     "confirm": "Konfirma",
-    "submit": "Manda"
+    "submit": "Manda",
+    "all": "Tur"
   },
   "navigation": {
     "home": "Inisio",
@@ -59,7 +60,16 @@
     "priceRange": "Rango di Preis",
     "cuisine": "Tipo di Kuminda",
     "vegan": "Vegano",
-    "reservations": "Reservashonnan"
+    "reservations": "Reservashonnan",
+    "specialDeals": "Ofertonan Spesial",
+    "loadingDeals": "Kargando ofertonan spesial...",
+    "categories": {
+      "localSoulFood": "Kuminda Lokal Soul Food",
+      "fineDining": "Alta Kusina",
+      "international": "Internashonal",
+      "fastFood": "Fast Food",
+      "foodTruck": "Food Truck"
+    }
   },
   "events": {
     "upcoming": "Próksimo Eventonan",

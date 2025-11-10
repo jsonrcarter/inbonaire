@@ -12,7 +12,8 @@
     "back": "Back",
     "close": "Close",
     "confirm": "Confirm",
-    "submit": "Submit"
+    "submit": "Submit",
+    "all": "All"
   },
   "navigation": {
     "home": "Home",
@@ -59,7 +60,16 @@
     "priceRange": "Price Range",
     "cuisine": "Cuisine",
     "vegan": "Vegan",
-    "reservations": "Reservations"
+    "reservations": "Reservations",
+    "specialDeals": "Special Deals",
+    "loadingDeals": "Loading special deals...",
+    "categories": {
+      "localSoulFood": "Local Soul Food",
+      "fineDining": "Fine Dining",
+      "international": "International",
+      "fastFood": "Fast Food",
+      "foodTruck": "Food Truck"
+    }
   },
   "events": {
     "upcoming": "Upcoming Events",
