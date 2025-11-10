@@ -94,7 +94,19 @@ export function DealCard({ deal }: DealCardProps) {
           </div>
         )}
 
-        {/* Deal Price - Conditional Display */}
+        {/* Deal Title */}
+        <h4 className="text-sm font-semibold text-card-foreground mb-1 line-clamp-1">
+          {deal.title}
+        </h4>
+
+        {/* Deal Description */}
+        {deal.description && (
+          <p className="text-xs text-muted-foreground mb-2 line-clamp-2">
+            {deal.description}
+          </p>
+        )}
+
+        {/* Deal Price - Conditional Display in GREEN */}
         {deal.business.showDealPrice && deal.business.dealPrice && (
           <div className="deal-price mb-2">
             {deal.business.originalPrice && (
@@ -102,16 +114,11 @@ export function DealCard({ deal }: DealCardProps) {
                 ${deal.business.originalPrice}
               </span>
             )}
-            <span className="font-bold text-primary">
+            <span className="font-bold text-green-600 dark:text-green-500">
               ${deal.business.dealPrice}
             </span>
           </div>
         )}
-
-        {/* Deal Title */}
-        <p className="text-xs text-muted-foreground mb-2 line-clamp-2">
-          {deal.title}
-        </p>
 
         {/* Valid Until */}
         <p className="text-xs text-primary font-medium">
