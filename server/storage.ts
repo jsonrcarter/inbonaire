@@ -4449,6 +4449,23 @@ export class DatabaseStorage implements IStorage {
       .where(and(eq(favorites.userId, userId), eq(favorites.businessId, businessId)));
   }
 
+  async getBusinessPriceRange(businessId: number): Promise<{ min: number, max: number } | null> {
+    const menuItems = await db.select().from(menuItemsTable).where(eq(menuItemsTable.businessId, businessId));
+
+    if (menuItems.length === 0) {
+      return null;
+    }
+
+    const prices = menuItems.map(item => parseFloat(item.price.toString()));
+    const minPrice = Math.min(...prices);
+    const maxPrice = Math.max(...prices);
+
+    return {
+      min: Math.round(minPrice),
+      max: Math.round(maxPrice)
+    };
+  }
+
   // Stub implementations for other required methods
   async getNotificationSubscription(userId: number): Promise<NotificationSubscription | undefined> {
     return undefined;
