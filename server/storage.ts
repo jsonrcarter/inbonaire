@@ -4183,33 +4183,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getBusinessesByType(type: string, limit: number = 100): Promise<Business[]> {
-    const result = await db
-      .select({
-        id: businesses.id,
-        name: businesses.name,
-        description: businesses.description,
-        address: businesses.address,
-        phone: businesses.phone,
-        website: businesses.website,
-        email: businesses.email,
-        imageUrl: businesses.imageUrl,
-        latitude: businesses.latitude,
-        longitude: businesses.longitude,
-        priceRange: businesses.priceRange,
-        businessType: businesses.businessType,
-        isPremium: businesses.isPremium,
-        ownerId: businesses.ownerId,
-        mainCategory: businesses.mainCategory,
-        subCategory: businesses.subCategory,
-        verificationStatus: businesses.verificationStatus,
-        safetyCertified: businesses.safetyCertified,
-        createdAt: businesses.createdAt,
-        updatedAt: businesses.updatedAt
-      })
-      .from(businesses)
-      .where(eq(businesses.businessType, type))
-      .limit(limit);
-    return result;
+    return await db.select().from(businesses).where(eq(businesses.businessType, type)).limit(limit);
   }
 
   async createBusiness(business: InsertBusiness): Promise<Business> {

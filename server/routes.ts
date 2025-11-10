@@ -1620,13 +1620,10 @@ app.post("/api/business/setup", async (req, res) => {
           // Get premium status from ad campaign service
           const premiumStatus = getPremiumStatus(business.id);
 
-          // Get price range for restaurants
-          const priceRange = business.businessType === 'RESTAURANT' 
-            ? await storage.getBusinessPriceRange(business.id)
-            : null;
-
           return {
             ...business,
+            rating: business.averageRating || 0,
+            reviewCount: 0,
             categories: categories.map(c => c.category),
             avgRating,
             reviewCount,
