@@ -10,7 +10,7 @@ import {
   WifiOff
 } from "lucide-react";
 import { motion } from "framer-motion";
-import logoImage from "@assets/inbonaire-flamingo.png";
+import logoImage from "@assets/inbonaire-logo.png";
 
 // Animated loading screen with spinning rings and flamingo logo
 export function AnimatedLoadingScreen() {
@@ -20,18 +20,32 @@ export function AnimatedLoadingScreen() {
       <div className="absolute inset-0 bg-gradient-to-r from-transparent via-slate-700/20 to-transparent animate-pulse opacity-50"></div>
       
       <div className="relative z-10 flex flex-col items-center justify-center">
-        {/* Animated ring around logo */}
-        <div className="relative">
-          {/* Outer ring */}
-          <div className="w-32 h-32 border-4 border-orange-500/30 border-t-orange-500 rounded-full animate-spin"></div>
-          {/* Inner ring */}
-          <div 
-            className="absolute top-2 left-2 w-28 h-28 border-4 border-transparent border-t-orange-400 border-r-orange-500 rounded-full animate-spin" 
-            style={{ animationDirection: 'reverse', animationDuration: '3s' }}
-          ></div>
-          {/* Logo in center */}
-          <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2">
-            <img src={logoImage} alt="Logo" className="w-20 h-20 object-contain" />
+        <div className="flex flex-col items-center space-y-8">
+          {/* Animated ring around logo */}
+          <div className="relative">
+            {/* Outer ring */}
+            <div className="w-32 h-32 border-4 border-orange-500/30 rounded-full animate-spin"></div>
+            {/* Inner ring */}
+            <div 
+              className="absolute top-2 left-2 w-28 h-28 border-4 border-transparent border-t-orange-400 border-r-orange-500 rounded-full animate-spin" 
+              style={{ animationDirection: 'reverse', animationDuration: '3s' }}
+            ></div>
+            {/* Logo in center */}
+            <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2">
+              <img src={logoImage} alt="InBonaire Logo" className="w-20 h-20 object-contain" />
+            </div>
+          </div>
+          
+          {/* App title */}
+          <div className="text-center">
+          </div>
+          
+          {/* Loading dots animation */}
+          <div className="flex items-center space-x-2 text-orange-400">
+            <div className="w-2 h-2 bg-orange-400 rounded-full animate-bounce"></div>
+            <div className="w-2 h-2 bg-orange-400 rounded-full animate-bounce" style={{ animationDelay: '0.1s' }}></div>
+            <div className="w-2 h-2 bg-orange-400 rounded-full animate-bounce" style={{ animationDelay: '0.2s' }}></div>
+            <span className="ml-2 text-gray-300">Loading...</span>
           </div>
         </div>
       </div>
