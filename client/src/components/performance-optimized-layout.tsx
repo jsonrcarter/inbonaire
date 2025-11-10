@@ -1,21 +1,11 @@
 import React, { Suspense, lazy, memo } from 'react';
 import { ErrorBoundary } from 'react-error-boundary';
-import { Loader2 } from 'lucide-react';
+import { AnimatedLoadingScreen } from '@/components/loading-fallback';
 
 // Lazy load heavy components for faster initial load
 const LazyNewspaperPage = lazy(() => import('@/pages/newspaper-page'));
 const LazyBusinessDashboard = lazy(() => import('@/pages/business-dashboard-page'));
 const LazyBusinessInventory = lazy(() => import('@/pages/business-inventory-page'));
-
-// Fast loading fallback component
-const FastLoadingSpinner = memo(() => (
-  <div className="flex items-center justify-center min-h-[200px]">
-    <div className="flex flex-col items-center gap-3">
-      <Loader2 className="h-6 w-6 animate-spin text-primary" />
-      <p className="text-sm text-muted-foreground">Loading...</p>
-    </div>
-  </div>
-));
 
 // Lightweight error fallback
 const ErrorFallback = memo(({ error, resetErrorBoundary }: any) => (
@@ -35,7 +25,7 @@ const ErrorFallback = memo(({ error, resetErrorBoundary }: any) => (
 // Optimized wrapper for lazy components
 export const OptimizedWrapper = memo(({ 
   children, 
-  fallback = <FastLoadingSpinner /> 
+  fallback = <AnimatedLoadingScreen /> 
 }: { 
   children: React.ReactNode;
   fallback?: React.ReactNode;
