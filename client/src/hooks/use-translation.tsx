@@ -45,7 +45,7 @@ const TranslationContext = createContext<TranslationContextType | null>(null);
 export function TranslationProvider({ children }: { children: React.ReactNode }) {
   const [translationEnabled, setTranslationEnabled] = useState(true);
   const [isTranslating, setIsTranslating] = useState(false);
-  const { currentLanguage } = useLanguage();
+  const { language: currentLanguage } = useLanguage();
   const { toast } = useToast();
   const queryClient = useQueryClient();
 

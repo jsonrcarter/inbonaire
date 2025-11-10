@@ -105,7 +105,7 @@ export const LanguageProvider: React.FC<LanguageProviderProps> = ({ children }) 
 
   useEffect(() => {
     const savedLanguage = localStorage.getItem('language');
-    if (savedLanguage && languages.includes(savedLanguage as Language) && savedLanguage !== language) {
+    if (savedLanguage && languages.some(lang => lang.code === savedLanguage) && savedLanguage !== language) {
       setLanguage(savedLanguage as Language);
     }
   }, [language]);
