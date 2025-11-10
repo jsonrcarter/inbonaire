@@ -39,7 +39,7 @@ export function setupAuth(app: Express) {
     cookie: {
       secure: process.env.NODE_ENV === 'production', // Use secure cookies in production
       httpOnly: true, // Prevent XSS attacks
-      maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days default (can be extended to 30 days for persistent login)
+      maxAge: 365 * 24 * 60 * 60 * 1000, // 1 year for demo testing
       sameSite: 'lax', // CSRF protection
     },
     name: 'inbonaire.sid' // Custom session name
