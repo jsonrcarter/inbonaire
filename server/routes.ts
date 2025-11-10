@@ -1626,12 +1626,9 @@ app.post("/api/business/setup", async (req, res) => {
             reviewCount: 0,
             categories: categories.map(c => c.category),
             avgRating,
-            reviewCount,
             isFavorite,
             isPremium: premiumStatus.isPremium,
-            premiumStatus: premiumStatus.status,
-            priceRangeMin: priceRange?.min || null,
-            priceRangeMax: priceRange?.max || null
+            premiumStatus: premiumStatus.status
           };
         }));
 
