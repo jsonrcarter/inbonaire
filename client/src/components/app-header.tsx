@@ -209,6 +209,7 @@ export function AppHeader({
           </DropdownMenu>
 
 
+          <LanguageSelector variant="minimal" buttonClassName="h-8 w-8" />
           <ThemeToggle />
           {user ? (
             <Button
