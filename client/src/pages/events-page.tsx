@@ -219,7 +219,7 @@ export default function EventsPage() {
       birthday: new Date(),
       wishlist: [
         { id: 4, name: "Diving Experience", category: "Service", price: 150, imageUrl: "https://images.unsplash.com/photo-1544551763-46a013bb70d5?w=200" },
-        { id: 5, name: "Beachside Grill Meal", category: "Restaurant", price: 65, imageUrl: "https://images.unsplash.com/photo-1544025162-d76694265947?w=200" }
+        { id: 5, name: "Beachside Grill Meal", category: "Restaurant", price: 65, imageUrl: "https://images.unsplash.com/photo-1544025162-d7669427747?w=200" }
       ]
     },
     {
@@ -327,7 +327,7 @@ export default function EventsPage() {
       date: new Date(),
       time: "5:00 PM - 7:00 PM",
       location: "Ocean View Bar",
-      imageUrl: "https://images.unsplash.com/photo-1514362545857-3bc16c4c7d1b?w=400&h=250&fit=crop",
+      imageUrl: "https://images.unsplash.com/photo-1514362545857-3bc16c447b1b?w=400&h=250&fit=crop",
       category: "Happy Hour",
       businessName: "Ocean View Restaurant",
       isFavorite: false,
@@ -546,7 +546,7 @@ export default function EventsPage() {
       });
       return;
     }
-    
+
     joinEventMutation.mutate(event.id);
   };
 
