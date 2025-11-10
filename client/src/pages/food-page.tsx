@@ -335,28 +335,28 @@ export default function FoodPage() {
             onToggleHealthyChoice={toggleHealthyChoiceFilter}
           />
 
-          {/* Category Filters - Using Tabs component to match Services tab style */}
+          {/* Category Filters - Matching Services sub-tabs style with square buttons */}
           <div className="mb-4">
             <Tabs value={selectedCategory} onValueChange={setSelectedCategory} className="w-full">
-              <TabsList className="w-full h-10 overflow-x-auto scrollbar-hide" style={{ backgroundColor: 'rgba(255, 166, 0, 0.15)' }}>
+              <TabsList className="grid grid-cols-5 mb-4 h-auto gap-2 bg-transparent p-0">
                 <TabsTrigger 
                   value="ALL" 
-                  className="flex items-center gap-1 data-[state=active]:text-white data-[state=active]:font-semibold transition-all duration-300 whitespace-nowrap" 
+                  className="flex items-center justify-center gap-1 data-[state=active]:text-white data-[state=active]:font-semibold transition-all duration-300 whitespace-nowrap rounded-md h-10" 
                   style={{ 
-                    backgroundColor: selectedCategory === "ALL" ? '#FFA600' : 'transparent',
+                    backgroundColor: selectedCategory === "ALL" ? '#FFA600' : 'rgba(255, 166, 0, 0.1)',
                     color: selectedCategory === "ALL" ? 'white' : 'inherit'
                   }}
                 >
                   <span className="text-base">🍴</span>
                   All
                 </TabsTrigger>
-                {RESTAURANT_CATEGORIES.map((category) => (
+                {RESTAURANT_CATEGORIES.slice(0, 4).map((category) => (
                   <TabsTrigger 
                     key={category.id}
                     value={category.id} 
-                    className="flex items-center gap-1 data-[state=active]:text-white data-[state=active]:font-semibold transition-all duration-300 whitespace-nowrap" 
+                    className="flex items-center justify-center gap-1 data-[state=active]:text-white data-[state=active]:font-semibold transition-all duration-300 whitespace-nowrap rounded-md h-10" 
                     style={{ 
-                      backgroundColor: selectedCategory === category.id ? '#FFA600' : 'transparent',
+                      backgroundColor: selectedCategory === category.id ? '#FFA600' : 'rgba(255, 166, 0, 0.1)',
                       color: selectedCategory === category.id ? 'white' : 'inherit'
                     }}
                   >
@@ -365,6 +365,26 @@ export default function FoodPage() {
                   </TabsTrigger>
                 ))}
               </TabsList>
+              
+              {/* Second row for remaining categories */}
+              {RESTAURANT_CATEGORIES.length > 4 && (
+                <TabsList className="grid grid-cols-4 gap-2 bg-transparent p-0">
+                  {RESTAURANT_CATEGORIES.slice(4).map((category) => (
+                    <TabsTrigger 
+                      key={category.id}
+                      value={category.id} 
+                      className="flex items-center justify-center gap-1 data-[state=active]:text-white data-[state=active]:font-semibold transition-all duration-300 whitespace-nowrap rounded-md h-10" 
+                      style={{ 
+                        backgroundColor: selectedCategory === category.id ? '#FFA600' : 'rgba(255, 166, 0, 0.1)',
+                        color: selectedCategory === category.id ? 'white' : 'inherit'
+                      }}
+                    >
+                      <span className="text-base">{category.icon}</span>
+                      {category.label}
+                    </TabsTrigger>
+                  ))}
+                </TabsList>
+              )}
             </Tabs>
           </div>
 
