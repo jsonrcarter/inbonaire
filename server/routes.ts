@@ -232,6 +232,73 @@ async function seedDatabase() {
       category: "DINING"
     });
 
+    // Add business hours for all restaurants
+    // Green Island Cafe - Open 7AM-9PM, closed Sundays
+    for (let i = 0; i < 7; i++) {
+      await storage.createBusinessHours({
+        businessId: islandCafe.id,
+        dayOfWeek: i,
+        openTime: "07:00",
+        closeTime: "21:00",
+        isClosed: i === 0 // Closed on Sundays
+      });
+    }
+
+    // Flamingo Bistro - Open 5PM-11PM, closed Mondays
+    for (let i = 0; i < 7; i++) {
+      await storage.createBusinessHours({
+        businessId: flamingoBistro.id,
+        dayOfWeek: i,
+        openTime: "17:00",
+        closeTime: "23:00",
+        isClosed: i === 1 // Closed on Mondays
+      });
+    }
+
+    // Beach Bar - Open 11AM-11PM daily
+    for (let i = 0; i < 7; i++) {
+      await storage.createBusinessHours({
+        businessId: beachBar.id,
+        dayOfWeek: i,
+        openTime: "11:00",
+        closeTime: "23:00",
+        isClosed: false
+      });
+    }
+
+    // Bonaire BBQ - Open 12PM-10PM, closed Wednesdays
+    for (let i = 0; i < 7; i++) {
+      await storage.createBusinessHours({
+        businessId: bonaireBBQ.id,
+        dayOfWeek: i,
+        openTime: "12:00",
+        closeTime: "22:00",
+        isClosed: i === 3 // Closed on Wednesdays
+      });
+    }
+
+    // Salt & Pepper - Open 8AM-8PM daily
+    for (let i = 0; i < 7; i++) {
+      await storage.createBusinessHours({
+        businessId: saltAndPepper.id,
+        dayOfWeek: i,
+        openTime: "08:00",
+        closeTime: "20:00",
+        isClosed: false
+      });
+    }
+
+    // Vegan Oasis - Open 11AM-9PM, closed Tuesdays
+    for (let i = 0; i < 7; i++) {
+      await storage.createBusinessHours({
+        businessId: veganOasis.id,
+        dayOfWeek: i,
+        openTime: "11:00",
+        closeTime: "21:00",
+        isClosed: i === 2 // Closed on Tuesdays
+      });
+    }
+
     // Seed shop businesses
     const islandBoutique = await storage.createBusiness({
       name: "Island Boutique",
@@ -1218,6 +1285,7 @@ async function seedDatabase() {
       fullName: "Tom Smith"
     });
 
+    // Ocean View Restaurant - avg 4.5 stars (premium)
     await storage.createReview({
       businessId: oceanViewRestaurant.id,
       userId: testUser.id,
@@ -1233,10 +1301,135 @@ async function seedDatabase() {
     });
 
     await storage.createReview({
+      businessId: oceanViewRestaurant.id,
+      userId: demoAttendee.id,
+      rating: 5,
+      comment: "Best seafood on the island! Fresh catch daily and amazing sunset views."
+    });
+
+    // Green Island Cafe - avg 4.2 stars (not premium)
+    await storage.createReview({
+      businessId: islandCafe.id,
+      userId: testUser.id,
+      rating: 4,
+      comment: "Great spot for breakfast! Love their coffee and vegan options."
+    });
+
+    await storage.createReview({
+      businessId: islandCafe.id,
+      userId: testUser2.id,
+      rating: 4,
+      comment: "Cozy atmosphere and friendly service. Sandwiches are delicious."
+    });
+
+    await storage.createReview({
+      businessId: islandCafe.id,
+      userId: demoAttendee.id,
+      rating: 5,
+      comment: "My favorite breakfast spot! Always fresh and tasty."
+    });
+
+    // Flamingo Bistro - avg 4.7 stars (premium)
+    await storage.createReview({
       businessId: flamingoBistro.id,
       userId: testUser.id,
       rating: 5,
       comment: "Exceptional service and the food was outstanding. The wine pairing suggestions were perfect."
+    });
+
+    await storage.createReview({
+      businessId: flamingoBistro.id,
+      userId: testUser2.id,
+      rating: 5,
+      comment: "Upscale dining at its finest. The tasting menu was incredible!"
+    });
+
+    await storage.createReview({
+      businessId: flamingoBistro.id,
+      userId: demoAttendee.id,
+      rating: 4,
+      comment: "Amazing food and atmosphere. A bit pricey but worth it for special occasions."
+    });
+
+    // Beach Bar - avg 3.8 stars (not premium, casual)
+    await storage.createReview({
+      businessId: beachBar.id,
+      userId: testUser.id,
+      rating: 4,
+      comment: "Perfect beach bar vibes! Great cocktails and sunset views."
+    });
+
+    await storage.createReview({
+      businessId: beachBar.id,
+      userId: testUser2.id,
+      rating: 3,
+      comment: "Nice location but service can be slow during busy times."
+    });
+
+    await storage.createReview({
+      businessId: beachBar.id,
+      userId: demoAttendee.id,
+      rating: 4,
+      comment: "Love the casual atmosphere and live music on weekends!"
+    });
+
+    // Bonaire BBQ - avg 4.3 stars (premium)
+    await storage.createReview({
+      businessId: bonaireBBQ.id,
+      userId: testUser.id,
+      rating: 5,
+      comment: "Authentic island BBQ! The ribs are fall-off-the-bone tender."
+    });
+
+    await storage.createReview({
+      businessId: bonaireBBQ.id,
+      userId: testUser2.id,
+      rating: 4,
+      comment: "Great local flavors. Portions are generous and prices are fair."
+    });
+
+    await storage.createReview({
+      businessId: bonaireBBQ.id,
+      userId: demoAttendee.id,
+      rating: 4,
+      comment: "Best BBQ on the island! The sauce is amazing."
+    });
+
+    // Salt & Pepper - avg 4.0 stars (not premium)
+    await storage.createReview({
+      businessId: saltAndPepper.id,
+      userId: testUser.id,
+      rating: 4,
+      comment: "Good quick lunch spot. Sandwiches are fresh and tasty."
+    });
+
+    await storage.createReview({
+      businessId: saltAndPepper.id,
+      userId: testUser2.id,
+      rating: 4,
+      comment: "Fast service and good value. Perfect for a quick bite."
+    });
+
+    // Vegan Oasis - avg 4.8 stars (premium, highly rated)
+    await storage.createReview({
+      businessId: veganOasis.id,
+      userId: testUser.id,
+      rating: 5,
+      comment: "Incredible vegan food! Even non-vegans will love this place."
+    });
+
+    await storage.createReview({
+      businessId: veganOasis.id,
+      userId: testUser2.id,
+      rating: 5,
+      comment: "Creative dishes and fresh ingredients. The best plant-based food I've ever had!"
+    });
+
+    await storage.createReview({
+      businessId: veganOasis.id,
+      userId: demoAttendee.id,
+      rating: 4,
+      comment: "Delicious and healthy! Love the locally-sourced ingredients."
     });
 
     await storage.createReview({
