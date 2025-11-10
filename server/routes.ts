@@ -1620,6 +1620,17 @@ app.post("/api/business/setup", async (req, res) => {
           // Get premium status from ad campaign service
           const premiumStatus = getPremiumStatus(business.id);
 
+          // Get price range from menu items for restaurants
+          let priceRangeMin = null;
+          let priceRangeMax = null;
+          if (business.businessType === 'RESTAURANT') {
+            const priceRange = await storage.getBusinessPriceRange(business.id);
+            if (priceRange) {
+              priceRangeMin = priceRange.min;
+              priceRangeMax = priceRange.max;
+            }
+          }
+
           return {
             ...business,
             rating: business.averageRating || 0,
@@ -1628,7 +1639,9 @@ app.post("/api/business/setup", async (req, res) => {
             avgRating,
             isFavorite,
             isPremium: premiumStatus.isPremium,
-            premiumStatus: premiumStatus.status
+            premiumStatus: premiumStatus.status,
+            priceRangeMin,
+            priceRangeMax
           };
         }));
 

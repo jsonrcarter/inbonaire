@@ -167,25 +167,6 @@ export function BusinessCard({ business, compact = false, onViewMenu, showOrderB
           </div>
         )}
 
-        {/* Price Range Badge - Bottom Right Corner */}
-        {business.businessType === 'RESTAURANT' && business.priceRange && (
-          <div 
-            className="absolute bottom-2 right-2 transition-all duration-200 group-hover:brightness-110" 
-            data-testid={`price-range-${business.id}`}
-          >
-            <div
-              className="px-3 py-1.5 rounded-lg font-bold text-xs shadow-md"
-              style={{
-                backgroundColor: '#00A822',
-                color: '#ffffff'
-              }}
-            >
-              {business.priceRange === 'LOW' && '$0-30'}
-              {business.priceRange === 'MEDIUM' && '$30-60'}
-              {business.priceRange === 'HIGH' && '$60+'}
-            </div>
-          </div>
-        )}
       </div>
 
       <CardHeader className="pb-2">
@@ -227,6 +208,25 @@ export function BusinessCard({ business, compact = false, onViewMenu, showOrderB
             ({business.reviewCount || 0})
           </span>
         </div>
+
+        {/* Price Range Badge - Under Star Rating */}
+        {business.businessType === 'RESTAURANT' && 
+         business.priceRangeMin !== null && 
+         business.priceRangeMax !== null && (
+          <div className="mt-2" data-testid={`price-range-${business.id}`}>
+            <div
+              className="inline-block px-3 py-1.5 rounded-lg font-bold text-xs shadow-sm"
+              style={{
+                backgroundColor: '#00A822',
+                color: '#ffffff'
+              }}
+            >
+              {business.priceRangeMin === business.priceRangeMax 
+                ? `$${business.priceRangeMin}` 
+                : `$${business.priceRangeMin} - $${business.priceRangeMax}`}
+            </div>
+          </div>
+        )}
       </CardHeader>
 
       <CardContent className="pt-0">
