@@ -327,6 +327,10 @@ export interface IStorage {
   createEventAlbum(album: InsertEventAlbum): Promise<EventAlbum>;
   createEventPhoto(photo: InsertEventPhoto): Promise<EventPhoto>;
   createEventRating(rating: InsertEventRating): Promise<EventRating>;
+  togglePhotoLike(photoId: number, userId: number): Promise<{ liked: boolean; likeCount: number }>;
+  createPhotoFlag(flag: InsertPhotoFlag): Promise<PhotoFlag>;
+  deleteEventPhoto(photoId: number): Promise<void>;
+  getPhotoLikeStatus(photoId: number, userId: number): Promise<boolean>;
   getTransactionReport(startDate: Date, endDate: Date): Promise<any>;
   getDisputeReport(startDate: Date, endDate: Date): Promise<any>;
 
@@ -4125,6 +4129,46 @@ export class MemStorage implements IStorage {
     this.eventRatingsMap.set(id, newRating);
     return newRating;
   }
+
+  async togglePhotoLike(photoId: number, userId: number): Promise<{ liked: boolean; likeCount: number }> {
+    const key = `${photoId}-${userId}`;
+    const photo = this.eventPhotosMap.get(photoId);
+    if (!photo) throw new Error("Photo not found");
+    
+    if (this.photoLikesMap.has(key)) {
+      this.photoLikesMap.delete(key);
+      photo.likeCount = Math.max(0, (photo.likeCount || 0) - 1);
+      return { liked: false, likeCount: photo.likeCount };
+    } else {
+      this.photoLikesMap.set(key, { id: this.photoLikeCurrentId++, photoId, userId, createdAt: new Date() });
+      photo.likeCount = (photo.likeCount || 0) + 1;
+      return { liked: true, likeCount: photo.likeCount };
+    }
+  }
+
+  async createPhotoFlag(flag: InsertPhotoFlag): Promise<PhotoFlag> {
+    const id = this.photoFlagCurrentId++;
+    const newFlag: PhotoFlag = { ...flag, id, status: 'PENDING', reviewedAt: null, reviewedBy: null, createdAt: new Date() };
+    this.photoFlagsMap.set(id, newFlag);
+    
+    const photo = this.eventPhotosMap.get(flag.photoId);
+    if (photo) {
+      photo.flaggedCount = (photo.flaggedCount || 0) + 1;
+      if (photo.flaggedCount >= 10) {
+        photo.isHidden = true;
+        photo.hiddenReason = 'FLAGGED';
+      }
+    }
+    return newFlag;
+  }
+
+  async deleteEventPhoto(photoId: number): Promise<void> {
+    this.eventPhotosMap.delete(photoId);
+  }
+
+  async getPhotoLikeStatus(photoId: number, userId: number): Promise<boolean> {
+    return this.photoLikesMap.has(`${photoId}-${userId}`);
+  }
 }
 
 import { db } from "./db";
@@ -4826,6 +4870,42 @@ export class DatabaseStorage implements IStorage {
 
   async getPermissionsByRole(role: string): Promise<Permission[]> {
     return await db.select().from(permissions).where(eq(permissions.role, role));
+  }
+
+  async togglePhotoLike(photoId: number, userId: number): Promise<{ liked: boolean; likeCount: number }> {
+    const [existing] = await db.select().from(photoLikes).where(and(eq(photoLikes.photoId, photoId), eq(photoLikes.userId, userId))).limit(1);
+    
+    if (existing) {
+      await db.delete(photoLikes).where(eq(photoLikes.id, existing.id));
+      await db.update(eventPhotos).set({ likeCount: sql`${eventPhotos.likeCount} - 1` }).where(eq(eventPhotos.id, photoId));
+      const [photo] = await db.select().from(eventPhotos).where(eq(eventPhotos.id, photoId));
+      return { liked: false, likeCount: photo?.likeCount || 0 };
+    } else {
+      await db.insert(photoLikes).values({ photoId, userId });
+      await db.update(eventPhotos).set({ likeCount: sql`${eventPhotos.likeCount} + 1` }).where(eq(eventPhotos.id, photoId));
+      const [photo] = await db.select().from(eventPhotos).where(eq(eventPhotos.id, photoId));
+      return { liked: true, likeCount: photo?.likeCount || 0 };
+    }
+  }
+
+  async createPhotoFlag(flag: InsertPhotoFlag): Promise<PhotoFlag> {
+    const [newFlag] = await db.insert(photoFlags).values(flag).returning();
+    await db.update(eventPhotos).set({ flaggedCount: sql`${eventPhotos.flaggedCount} + 1` }).where(eq(eventPhotos.id, flag.photoId));
+    
+    const [photo] = await db.select().from(eventPhotos).where(eq(eventPhotos.id, flag.photoId));
+    if (photo && photo.flaggedCount >= 10) {
+      await db.update(eventPhotos).set({ isHidden: true, hiddenReason: 'FLAGGED' }).where(eq(eventPhotos.id, flag.photoId));
+    }
+    return newFlag;
+  }
+
+  async deleteEventPhoto(photoId: number): Promise<void> {
+    await db.delete(eventPhotos).where(eq(eventPhotos.id, photoId));
+  }
+
+  async getPhotoLikeStatus(photoId: number, userId: number): Promise<boolean> {
+    const [like] = await db.select().from(photoLikes).where(and(eq(photoLikes.photoId, photoId), eq(photoLikes.userId, userId))).limit(1);
+    return !!like;
   }
 }
 

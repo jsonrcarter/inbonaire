@@ -2076,6 +2076,68 @@ app.post("/api/business/setup", async (req, res) => {
     }
   });
 
+  // Photo like toggle
+  app.post("/api/vibes/photos/:photoId/like", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "You must be logged in to like photos" });
+    }
+    try {
+      const photoId = parseInt(req.params.photoId);
+      const result = await storage.togglePhotoLike(photoId, req.user.id);
+      res.json(result);
+    } catch (error) {
+      console.error("Error toggling photo like:", error);
+      res.status(500).json({ message: "Failed to toggle like" });
+    }
+  });
+
+  // Photo flag
+  app.post("/api/vibes/photos/:photoId/flag", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "You must be logged in to flag photos" });
+    }
+    try {
+      const photoId = parseInt(req.params.photoId);
+      const flagData = insertPhotoFlagSchema.parse({
+        photoId,
+        userId: req.user.id,
+        reason: req.body.reason,
+        reasonText: req.body.reasonText
+      });
+      const flag = await storage.createPhotoFlag(flagData);
+      res.status(201).json(flag);
+    } catch (error) {
+      console.error("Error flagging photo:", error);
+      res.status(500).json({ message: "Failed to flag photo" });
+    }
+  });
+
+  // Photo delete
+  app.delete("/api/vibes/photos/:photoId", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "You must be logged in" });
+    }
+    try {
+      const photoId = parseInt(req.params.photoId);
+      const photo = await storage.listEventPhotos(0).then(photos => photos.find(p => p.id === photoId));
+      
+      if (!photo) {
+        return res.status(404).json({ message: "Photo not found" });
+      }
+      
+      // Check authorization: photo owner or tech support
+      if (photo.userId !== req.user.id && req.user.role !== 'TECH_SUPPORT') {
+        return res.status(403).json({ message: "Not authorized to delete this photo" });
+      }
+      
+      await storage.deleteEventPhoto(photoId);
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error deleting photo:", error);
+      res.status(500).json({ message: "Failed to delete photo" });
+    }
+  });
+
   // Reviews routes
   app.post("/api/reviews", async (req, res) => {
     if (!req.isAuthenticated()) {

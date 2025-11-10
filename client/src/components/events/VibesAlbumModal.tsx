@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -15,10 +15,13 @@ import {
   Star,
   ChevronLeft,
   ChevronRight,
-  ExternalLink
+  ExternalLink,
+  Trash2
 } from "lucide-react";
 import { format } from "date-fns";
 import { useLocation } from "wouter";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
 
 interface VibesAlbumModalProps {
   open: boolean;
@@ -71,10 +74,44 @@ interface AlbumDetails {
 export function VibesAlbumModal({ open, onOpenChange, albumId, eventTitle }: VibesAlbumModalProps) {
   const [, navigate] = useLocation();
   const [selectedPhotoIndex, setSelectedPhotoIndex] = useState<number | null>(null);
+  const { toast } = useToast();
 
   const { data: album, isLoading } = useQuery<AlbumDetails>({
     queryKey: ['/api/vibes', albumId],
     enabled: open
+  });
+
+  const likeMutation = useMutation({
+    mutationFn: async (photoId: number) => {
+      return await apiRequest(`/api/vibes/photos/${photoId}/like`, { method: 'POST' });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/vibes', albumId] });
+    }
+  });
+
+  const flagMutation = useMutation({
+    mutationFn: async ({ photoId, reason }: { photoId: number; reason: string }) => {
+      return await apiRequest(`/api/vibes/photos/${photoId}/flag`, {
+        method: 'POST',
+        body: JSON.stringify({ reason, reasonText: 'User flagged content' })
+      });
+    },
+    onSuccess: () => {
+      toast({ title: "Photo flagged", description: "Thank you for helping keep our community safe" });
+      queryClient.invalidateQueries({ queryKey: ['/api/vibes', albumId] });
+    }
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: async (photoId: number) => {
+      return await apiRequest(`/api/vibes/photos/${photoId}`, { method: 'DELETE' });
+    },
+    onSuccess: () => {
+      toast({ title: "Photo deleted" });
+      setSelectedPhotoIndex(null);
+      queryClient.invalidateQueries({ queryKey: ['/api/vibes', albumId] });
+    }
   });
 
   const handlePhotoClick = (index: number) => {
@@ -275,6 +312,43 @@ export function VibesAlbumModal({ open, onOpenChange, albumId, eventTitle }: Vib
                       `${selectedPhotoIndex + 1} / ${album.photos.length}`
                     }
                   </div>
+                </div>
+
+                {/* Action Buttons */}
+                <div className="flex items-center gap-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => likeMutation.mutate(selectedPhoto.id)}
+                    disabled={likeMutation.isPending}
+                    className="bg-white/10 hover:bg-white/20 border-white/30 text-white"
+                    data-testid={`button-like-photo-${selectedPhoto.id}`}
+                  >
+                    <Heart className="h-4 w-4 mr-2" />
+                    Like
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => flagMutation.mutate({ photoId: selectedPhoto.id, reason: 'INAPPROPRIATE' })}
+                    disabled={flagMutation.isPending}
+                    className="bg-white/10 hover:bg-white/20 border-white/30 text-white"
+                    data-testid={`button-flag-photo-${selectedPhoto.id}`}
+                  >
+                    <Flag className="h-4 w-4 mr-2" />
+                    Flag
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => deleteMutation.mutate(selectedPhoto.id)}
+                    disabled={deleteMutation.isPending}
+                    className="bg-white/10 hover:bg-white/20 border-white/30 text-white"
+                    data-testid={`button-delete-photo-${selectedPhoto.id}`}
+                  >
+                    <Trash2 className="h-4 w-4 mr-2" />
+                    Delete
+                  </Button>
                 </div>
 
                 <div className="text-xs text-muted-foreground">
