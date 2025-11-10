@@ -83,7 +83,7 @@ export function VibesAlbumModal({ open, onOpenChange, albumId, eventTitle }: Vib
 
   const likeMutation = useMutation({
     mutationFn: async (photoId: number) => {
-      return await apiRequest(`/api/vibes/photos/${photoId}/like`, { method: 'POST' });
+      return await apiRequest('POST', `/api/vibes/photos/${photoId}/like`);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/vibes', albumId] });
@@ -92,9 +92,9 @@ export function VibesAlbumModal({ open, onOpenChange, albumId, eventTitle }: Vib
 
   const flagMutation = useMutation({
     mutationFn: async ({ photoId, reason }: { photoId: number; reason: string }) => {
-      return await apiRequest(`/api/vibes/photos/${photoId}/flag`, {
-        method: 'POST',
-        body: JSON.stringify({ reason, reasonText: 'User flagged content' })
+      return await apiRequest('POST', `/api/vibes/photos/${photoId}/flag`, { 
+        reason, 
+        reasonText: 'User flagged content' 
       });
     },
     onSuccess: () => {
@@ -105,7 +105,7 @@ export function VibesAlbumModal({ open, onOpenChange, albumId, eventTitle }: Vib
 
   const deleteMutation = useMutation({
     mutationFn: async (photoId: number) => {
-      return await apiRequest(`/api/vibes/photos/${photoId}`, { method: 'DELETE' });
+      return await apiRequest('DELETE', `/api/vibes/photos/${photoId}`);
     },
     onSuccess: () => {
       toast({ title: "Photo deleted" });

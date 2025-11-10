@@ -68,7 +68,9 @@ import {
   // Vibes Feature
   eventAlbums, EventAlbum, InsertEventAlbum,
   eventPhotos, EventPhoto, InsertEventPhoto,
-  eventRatings, EventRating, InsertEventRating
+  eventRatings, EventRating, InsertEventRating,
+  photoLikes, PhotoLike, InsertPhotoLike,
+  photoFlags, PhotoFlag, InsertPhotoFlag
 } from "@shared/schema";
 import expressSession from "express-session";
 import createMemoryStore from "memorystore";
@@ -327,6 +329,9 @@ export interface IStorage {
   createEventAlbum(album: InsertEventAlbum): Promise<EventAlbum>;
   createEventPhoto(photo: InsertEventPhoto): Promise<EventPhoto>;
   createEventRating(rating: InsertEventRating): Promise<EventRating>;
+  togglePhotoLike(photoId: number, userId: number): Promise<{ liked: boolean; likeCount: number }>;
+  createPhotoFlag(flag: InsertPhotoFlag): Promise<PhotoFlag>;
+  deleteEventPhoto(photoId: number, userId: number): Promise<void>;
   getTransactionReport(startDate: Date, endDate: Date): Promise<any>;
   getDisputeReport(startDate: Date, endDate: Date): Promise<any>;
 
@@ -4812,6 +4817,97 @@ export class DatabaseStorage implements IStorage {
   async createEventRating(rating: InsertEventRating): Promise<EventRating> {
     const [newRating] = await db.insert(eventRatings).values(rating).returning();
     return newRating;
+  }
+
+  async togglePhotoLike(photoId: number, userId: number): Promise<{ liked: boolean; likeCount: number }> {
+    const existingLike = await db
+      .select()
+      .from(photoLikes)
+      .where(and(eq(photoLikes.photoId, photoId), eq(photoLikes.userId, userId)))
+      .limit(1);
+
+    if (existingLike.length > 0) {
+      await db.delete(photoLikes).where(and(eq(photoLikes.photoId, photoId), eq(photoLikes.userId, userId)));
+      
+      const [photo] = await db
+        .update(eventPhotos)
+        .set({ likeCount: sql`${eventPhotos.likeCount} - 1` })
+        .where(eq(eventPhotos.id, photoId))
+        .returning();
+
+      return { liked: false, likeCount: photo.likeCount };
+    } else {
+      await db.insert(photoLikes).values({ photoId, userId });
+      
+      const [photo] = await db
+        .update(eventPhotos)
+        .set({ likeCount: sql`${eventPhotos.likeCount} + 1` })
+        .where(eq(eventPhotos.id, photoId))
+        .returning();
+
+      return { liked: true, likeCount: photo.likeCount };
+    }
+  }
+
+  async createPhotoFlag(flag: InsertPhotoFlag): Promise<PhotoFlag> {
+    const [newFlag] = await db.insert(photoFlags).values(flag).returning();
+    
+    const [photo] = await db
+      .update(eventPhotos)
+      .set({ flagCount: sql`${eventPhotos.flagCount} + 1` })
+      .where(eq(eventPhotos.id, flag.photoId))
+      .returning();
+
+    if (photo.flagCount >= 10) {
+      await db
+        .update(eventPhotos)
+        .set({ 
+          isHidden: true,
+          hiddenReason: 'FLAGGED_CONTENT'
+        })
+        .where(eq(eventPhotos.id, flag.photoId));
+    }
+
+    return newFlag;
+  }
+
+  async deleteEventPhoto(photoId: number, userId: number): Promise<void> {
+    const [photo] = await db
+      .select()
+      .from(eventPhotos)
+      .where(eq(eventPhotos.id, photoId))
+      .limit(1);
+
+    if (!photo) {
+      throw new Error('Photo not found');
+    }
+
+    const [user] = await db
+      .select()
+      .from(users)
+      .where(eq(users.id, userId))
+      .limit(1);
+
+    if (!user) {
+      throw new Error('User not found');
+    }
+
+    const isUploader = photo.userId === userId;
+    const isTechSupport = user.role === 'support' || user.role === 'admin' || user.role === 'superadmin';
+
+    if (!isUploader && !isTechSupport) {
+      throw new Error('Unauthorized: Only the uploader or tech support can delete this photo');
+    }
+
+    await db.delete(eventPhotos).where(eq(eventPhotos.id, photoId));
+
+    const [album] = await db.select().from(eventAlbums).where(eq(eventAlbums.id, photo.albumId));
+    if (album) {
+      await db
+        .update(eventAlbums)
+        .set({ photoCount: Math.max(0, (album.photoCount || 0) - 1) })
+        .where(eq(eventAlbums.id, photo.albumId));
+    }
   }
 
   // Permission methods

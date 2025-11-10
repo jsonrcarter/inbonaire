@@ -1,0 +1,78 @@
+{
+  "task": "Review and Verify Multi-Language Functionality",
+  "description": "Ensure that the multi-language system in the inBonaire app is fully functional, comprehensive, and stable. The system must properly translate all interface elements and maintain correct language switching behavior throughout the app, excluding specific terms and names.",
+  "objectives": {
+    "primary_goal": "Confirm that language selection and automatic translation are working across all parts of the app.",
+    "secondary_goals": [
+      "Ensure correct language rendering for all supported languages.",
+      "Maintain correct translation for UI text, buttons, menus, and messages.",
+      "Preserve specific non-translatable names and brand terms."
+    ]
+  },
+  "language_settings": {
+    "languages_supported": [
+      { "code": "en", "name": "English", "default": true },
+      { "code": "pap", "name": "Papiamentu" },
+      { "code": "nl", "name": "Dutch" },
+      { "code": "es", "name": "Spanish (Spain)" }
+    ],
+    "non_translatable_terms": [
+      "inBonaire",
+      "Vibes",
+      "Pool"
+    ],
+    "interface_rules": {
+      "preserve_language_buttons_location": true,
+      "buttons_translation_required": true,
+      "exclude_product_titles": true,
+      "exclude_product_descriptions": true,
+      "translate_all_ui_texts": true
+    }
+  },
+  "review_steps": [
+    "Review the entire app’s code related to the i18n or language selection feature.",
+    "Verify that the language selection buttons remain in their current position and are not visually or functionally altered.",
+    "Ensure that all 4 languages (English, Papiamentu, Dutch, Spanish) are included and selectable.",
+    "Check that when a language is selected (from settings or during account registration), the app’s text automatically translates instantly throughout all screens and components.",
+    "Confirm that all buttons, menus, popups, and forms display translated text correctly.",
+    "Verify that the non-translatable words ('inBonaire', 'Vibes', 'Pool') remain exactly as they are in all languages.",
+    "Ensure the translation engine applies recursively to all nested components, modals, and system messages.",
+    "Test the language switch behavior across multiple pages and user flows, including dashboard, profile, events, food, shopping, services, and checkout screens.",
+    "Ensure no component reloading errors, missing translations, or placeholder text (e.g., '{{text_key}}') appear anywhere.",
+    "Perform testing on each language individually to ensure the UI loads correctly and the app functions properly without breaking styles or layouts."
+  ],
+  "testing": {
+    "areas_to_test": [
+      "Main navigation and tab titles",
+      "Popups and modals",
+      "System messages and notifications",
+      "User registration process",
+      "Dashboard interface",
+      "Menu listings and descriptions (excluding product names)",
+      "Business cards and search results",
+      "Settings page and profile details",
+      "Order windows and checkout flow"
+    ],
+    "excluded_terms_behavior": {
+      "inBonaire": "Always displayed in English (brand identity).",
+      "Vibes": "Remains in English, capitalized as ‘Vibes’.",
+      "Pool": "Remains in English when referring to the Pool Sharing feature."
+    }
+  },
+  "bug_check_and_verification": {
+    "steps": [
+      "After verifying translations, check for console errors or missing i18n keys.",
+      "Run a full start of the app and verify that all routes, pages, and popups open correctly.",
+      "Confirm that no UI or rendering bugs occur after changing languages multiple times.",
+      "Ensure text alignment and spacing are consistent in all languages, especially for right-to-left or longer words (Dutch, Spanish)."
+    ],
+    "final_validation": "The app must start successfully, load all pages and modals, and reflect proper translation without performance impact or UI issues."
+  },
+  "success_criteria": [
+    "All four languages appear and switch seamlessly.",
+    "No untranslated text remains (except for allowed words).",
+    "All UI and functional flows remain intact after switching languages.",
+    "No language-related console or build errors are found.",
+    "App functions normally in all languages during testing."
+  ]
+}

@@ -2370,21 +2370,16 @@ app.post("/api/business/setup", async (req, res) => {
     }
     try {
       const photoId = parseInt(req.params.photoId);
-      const photo = await storage.listEventPhotos(0).then(photos => photos.find(p => p.id === photoId));
-      
-      if (!photo) {
-        return res.status(404).json({ message: "Photo not found" });
-      }
-      
-      // Check authorization: photo owner or tech support
-      if (photo.userId !== req.user.id && req.user.role !== 'TECH_SUPPORT') {
-        return res.status(403).json({ message: "Not authorized to delete this photo" });
-      }
-      
-      await storage.deleteEventPhoto(photoId);
-      res.status(204).send();
-    } catch (error) {
+      await storage.deleteEventPhoto(photoId, req.user.id);
+      res.json({ message: "Photo deleted successfully" });
+    } catch (error: any) {
       console.error("Error deleting photo:", error);
+      if (error.message?.includes('Unauthorized')) {
+        return res.status(403).json({ message: error.message });
+      }
+      if (error.message?.includes('not found')) {
+        return res.status(404).json({ message: error.message });
+      }
       res.status(500).json({ message: "Failed to delete photo" });
     }
   });
