@@ -31,6 +31,11 @@ export function DealCard({ deal }: DealCardProps) {
   const fakeLogos = ["🍕", "🍣", "🍔", "🥗", "🌮", "🍝", "🥘", "🍜", "🍽️"];
   const randomLogo = fakeLogos[Math.floor(Math.random() * fakeLogos.length)];
 
+  // Safety check - if business data is missing, don't render
+  if (!deal || !deal.business) {
+    return null;
+  }
+
   const handleVisitPage = () => {
     navigate(`/business/${deal.business.id}`);
   };
