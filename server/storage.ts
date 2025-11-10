@@ -4813,7 +4813,7 @@ export class DatabaseStorage implements IStorage {
     // Update photo count in album
     await db
       .update(eventAlbums)
-      .set({ photoCount: sql`COALESCE(${eventAlbums.photoCount}, 0) + 1` })
+      .set({ photoCount: sql`${eventAlbums.photoCount} + 1` })
       .where(eq(eventAlbums.id, photo.albumId));
 
     return newPhoto;

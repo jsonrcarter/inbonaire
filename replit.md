@@ -8,6 +8,17 @@ Preferred communication style: Simple, everyday language.
 
 ## Recent Updates
 
+**November 10, 2025 - Business Cards, Deals Management & App Configuration:**
+- ✅ **Food Tab as Landing Page**: Set `/food` as default route when app starts
+- ✅ **Language System Enhancement**: Added language selector to header dropdown menu with navigation to language settings
+- ✅ **Multi-Language Translation Keys**: Added "navigation.language" key to all 4 languages (en, es, nl, pap)
+- ✅ **Business Card Layout Improvements**: Repositioned Open/Closed status badge from image thumbnail to under star rating; updated order to: Star Rating → Price Range → Open/Closed Status
+- ✅ **Price Range Display**: Removed restaurant-only restriction, now shows for all business types with price data
+- ✅ **Deal Management System**: Complete CRUD functionality in Advertisement tab with secure API routes, Zod validation, business ownership verification
+- ✅ **Database Bug Fix**: Fixed SQL syntax error in createEventPhoto method (removed COALESCE template literal issue)
+- ✅ **Premium Business Cards**: Premium badges display on top-right of business card thumbnails
+- ✅ **Dynamic Open/Closed Status**: Automatic calculation based on business hours using isBusinessOpen utility function
+
 **November 10, 2025 - User Feedback & Tech Support Features:**
 - ✅ **Send Feedback Button**: Implemented in User Settings tab with 1-5 star rating selector, message textarea (1-500 chars), Zod validation, and database persistence to `user_feedback` table
 - ✅ **Contact Tech Support Button**: Implemented in User Settings tab with message popup dialog, Zod validation, and database persistence to `support_tickets` table
