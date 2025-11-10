@@ -10,14 +10,14 @@ import {
   WifiOff
 } from "lucide-react";
 import { motion } from "framer-motion";
-import logoImage from "@assets/inBonaire PNG Plain icon_1762772385424.png";
+import logoImage from "@assets/inBonaire -05.png";
 
 // Animated loading screen with spinning rings and flamingo logo
 export function AnimatedLoadingScreen() {
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-900 via-gray-800 to-slate-900 flex items-center justify-center relative overflow-hidden">
+    <div className="min-h-screen flex items-center justify-center relative overflow-hidden" style={{ background: 'radial-gradient(circle, #C57300 0%, #8A5100 100%)' }}>
       {/* Metallic shine effect overlay */}
-      <div className="absolute inset-0 bg-gradient-to-r from-transparent via-slate-700/20 to-transparent animate-pulse opacity-50"></div>
+      <div className="absolute inset-0 bg-gradient-to-r from-transparent via-orange-700/20 to-transparent animate-pulse opacity-50"></div>
       
       <div className="relative z-10 flex flex-col items-center justify-center">
         <div className="flex flex-col items-center space-y-8">
