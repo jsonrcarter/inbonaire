@@ -3,7 +3,7 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { setupAuth, hashPassword } from "./auth";
 import { format, addDays, subDays, addHours } from "date-fns";
-import { BusinessCategory, InsertReview, insertUserFeedbackSchema, insertSupportTicketSchema } from "@shared/schema";
+import { BusinessCategory, InsertReview, insertUserFeedbackSchema, insertSupportTicketSchema, insertDealSchema } from "@shared/schema";
 import { getVapidPublicKey, sendNewDealNotification, sendNewEventNotification } from "./push-notifications";
 import { initializePermissions, authMiddleware, rbacMiddleware } from "./rbac";
 import { initializeFirebase, verifyFirebaseToken } from "./firebase";
@@ -17,6 +17,27 @@ import { initializeAdCampaigns, getBusinessesWithPremiumStatus, activateAdCampai
 import { syncManager } from './sync-manager';
 import { randomUUID, createHash } from 'crypto';
 
+// Utility function to check if a business is currently open based on hours
+function isBusinessOpen(hours: any[]): boolean {
+  if (!hours || hours.length === 0) return false;
+  
+  const now = new Date();
+  const currentDay = now.getDay(); // 0 = Sunday, 1 = Monday, etc.
+  const currentTime = now.getHours() * 60 + now.getMinutes(); // Current time in minutes
+  
+  const todayHours = hours.find(h => h.dayOfWeek === currentDay);
+  
+  if (!todayHours || todayHours.isClosed) return false;
+  
+  // Parse open and close times
+  const [openHour, openMin] = todayHours.openTime.split(':').map(Number);
+  const [closeHour, closeMin] = todayHours.closeTime.split(':').map(Number);
+  
+  const openTime = openHour * 60 + openMin;
+  const closeTime = closeHour * 60 + closeMin;
+  
+  return currentTime >= openTime && currentTime < closeTime;
+}
 
 // Initialize Stripe with the secret key
 if (!process.env.STRIPE_SECRET_KEY) {
@@ -1803,6 +1824,7 @@ app.post("/api/business/setup", async (req, res) => {
         const categories = await storage.getBusinessCategories(business.id);
         const avgRating = await storage.getBusinessAvgRating(business.id);
         const reviewCount = (await storage.getReviewsByBusiness(business.id)).length;
+        const hours = await storage.getBusinessHours(business.id);
 
           // Add favorite status if user is logged in
           let isFavorite = false;
@@ -1824,6 +1846,9 @@ app.post("/api/business/setup", async (req, res) => {
             }
           }
 
+          // Calculate if business is currently open based on hours
+          const isOpen = isBusinessOpen(hours);
+
           return {
             ...business,
             rating: business.averageRating || 0,
@@ -1834,7 +1859,8 @@ app.post("/api/business/setup", async (req, res) => {
             isPremium: premiumStatus.isPremium,
             premiumStatus: premiumStatus.status,
             priceRangeMin,
-            priceRangeMax
+            priceRangeMax,
+            isOpen
           };
         }));
 
@@ -1933,6 +1959,127 @@ app.post("/api/business/setup", async (req, res) => {
     } catch (error) {
       console.error("Error fetching deals:", error);
       res.status(500).json({ message: "Failed to fetch deals" });
+    }
+  });
+
+  // Get deals by business ID
+  app.get("/api/businesses/:businessId/deals", async (req, res) => {
+    try {
+      const businessId = parseInt(req.params.businessId);
+      const deals = await storage.getDealsByBusiness(businessId);
+      res.json(deals);
+    } catch (error) {
+      console.error("Error fetching business deals:", error);
+      res.status(500).json({ message: "Failed to fetch business deals" });
+    }
+  });
+
+  // Create a new deal
+  app.post("/api/deals", async (req, res) => {
+    try {
+      if (!req.isAuthenticated()) {
+        return res.status(401).json({ message: "Unauthorized" });
+      }
+
+      // Validate input data
+      const validationResult = insertDealSchema.safeParse(req.body);
+      if (!validationResult.success) {
+        return res.status(400).json({ 
+          message: "Invalid deal data", 
+          errors: validationResult.error.errors 
+        });
+      }
+
+      // Check if user owns the business
+      const business = await storage.getBusiness(validationResult.data.businessId);
+      if (!business) {
+        return res.status(404).json({ message: "Business not found" });
+      }
+
+      if (business.ownerId !== req.user.id && req.user.role !== "SUPERADMIN") {
+        return res.status(403).json({ message: "You do not have permission to create deals for this business" });
+      }
+
+      const deal = await storage.createDeal(validationResult.data);
+      res.json(deal);
+    } catch (error) {
+      console.error("Error creating deal:", error);
+      res.status(500).json({ message: "Failed to create deal" });
+    }
+  });
+
+  // Update a deal
+  app.put("/api/deals/:id", async (req, res) => {
+    try {
+      if (!req.isAuthenticated()) {
+        return res.status(401).json({ message: "Unauthorized" });
+      }
+
+      const id = parseInt(req.params.id);
+
+      // Get the existing deal to verify ownership
+      const existingDeal = await storage.getDeal(id);
+      if (!existingDeal) {
+        return res.status(404).json({ message: "Deal not found" });
+      }
+
+      // Check if user owns the business
+      const business = await storage.getBusiness(existingDeal.businessId);
+      if (!business) {
+        return res.status(404).json({ message: "Business not found" });
+      }
+
+      if (business.ownerId !== req.user.id && req.user.role !== "SUPERADMIN") {
+        return res.status(403).json({ message: "You do not have permission to update this deal" });
+      }
+
+      // Validate partial update data
+      const validationResult = insertDealSchema.partial().safeParse(req.body);
+      if (!validationResult.success) {
+        return res.status(400).json({ 
+          message: "Invalid deal data", 
+          errors: validationResult.error.errors 
+        });
+      }
+
+      const deal = await storage.updateDeal(id, validationResult.data);
+      res.json(deal);
+    } catch (error) {
+      console.error("Error updating deal:", error);
+      res.status(500).json({ message: "Failed to update deal" });
+    }
+  });
+
+  // Delete a deal
+  app.delete("/api/deals/:id", async (req, res) => {
+    try {
+      if (!req.isAuthenticated()) {
+        return res.status(401).json({ message: "Unauthorized" });
+      }
+
+      const id = parseInt(req.params.id);
+
+      // Get the existing deal to verify ownership
+      const existingDeal = await storage.getDeal(id);
+      if (!existingDeal) {
+        return res.status(404).json({ message: "Deal not found" });
+      }
+
+      // Check if user owns the business
+      const business = await storage.getBusiness(existingDeal.businessId);
+      if (!business) {
+        return res.status(404).json({ message: "Business not found" });
+      }
+
+      if (business.ownerId !== req.user.id && req.user.role !== "SUPERADMIN") {
+        return res.status(403).json({ message: "You do not have permission to delete this deal" });
+      }
+
+      await storage.deleteDeal(id);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting deal:", error);
+      res.status(500).json({ message: "Failed to delete deal" });
     }
   });
 

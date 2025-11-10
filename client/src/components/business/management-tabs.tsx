@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useLocation } from "wouter";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
@@ -8,15 +9,136 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Badge } from "@/components/ui/badge";
-import { Pencil, Plus, Save, Eye, MoreVertical } from "lucide-react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import { Pencil, Plus, Save, Eye, MoreVertical, Trash } from "lucide-react";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
+import { format } from "date-fns";
 
 interface BusinessManagementTabsProps {
   business: any;
 }
 
+// Deal form schema
+const dealFormSchema = z.object({
+  title: z.string().min(1, "Title is required").max(100, "Title must be 100 characters or less"),
+  description: z.string().min(1, "Description is required").max(500, "Description must be 500 characters or less"),
+  discount: z.string().min(1, "Discount is required"),
+  validUntil: z.string().min(1, "Valid until date is required"),
+});
+
 export const BusinessManagementTabs = ({ business }: BusinessManagementTabsProps) => {
   const [, navigate] = useLocation();
   const [activeTab, setActiveTab] = useState("details");
+  const [isDealDialogOpen, setIsDealDialogOpen] = useState(false);
+  const [editingDeal, setEditingDeal] = useState<any>(null);
+  const { toast } = useToast();
+
+  // Fetch deals for this business
+  const { data: deals = [], isLoading: isDealsLoading } = useQuery<any[]>({
+    queryKey: [`/api/businesses/${business?.id}/deals`],
+    enabled: !!business?.id && activeTab === 'advertising',
+  });
+
+  // Deal form
+  const dealForm = useForm<z.infer<typeof dealFormSchema>>({
+    resolver: zodResolver(dealFormSchema),
+    defaultValues: {
+      title: "",
+      description: "",
+      discount: "",
+      validUntil: "",
+    },
+  });
+
+  // Create deal mutation
+  const createDealMutation = useMutation({
+    mutationFn: async (data: any) => {
+      return await apiRequest('POST', '/api/deals', { ...data, businessId: business.id });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [`/api/businesses/${business.id}/deals`] });
+      toast({ title: "Deal created successfully!" });
+      setIsDealDialogOpen(false);
+      dealForm.reset();
+    },
+    onError: () => {
+      toast({ title: "Failed to create deal", variant: "destructive" });
+    },
+  });
+
+  // Update deal mutation
+  const updateDealMutation = useMutation({
+    mutationFn: async ({ id, data }: { id: number; data: any }) => {
+      return await apiRequest('PUT', `/api/deals/${id}`, { ...data, businessId: business.id });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [`/api/businesses/${business.id}/deals`] });
+      toast({ title: "Deal updated successfully!" });
+      setIsDealDialogOpen(false);
+      setEditingDeal(null);
+      dealForm.reset();
+    },
+    onError: () => {
+      toast({ title: "Failed to update deal", variant: "destructive" });
+    },
+  });
+
+  // Delete deal mutation
+  const deleteDealMutation = useMutation({
+    mutationFn: async (id: number) => {
+      return await apiRequest('DELETE', `/api/deals/${id}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [`/api/businesses/${business.id}/deals`] });
+      toast({ title: "Deal deleted successfully!" });
+    },
+    onError: () => {
+      toast({ title: "Failed to delete deal", variant: "destructive" });
+    },
+  });
+
+  const handleCreateDeal = () => {
+    setEditingDeal(null);
+    dealForm.reset({
+      title: "",
+      description: "",
+      discount: "",
+      validUntil: "",
+    });
+    setIsDealDialogOpen(true);
+  };
+
+  const handleEditDeal = (deal: any) => {
+    setEditingDeal(deal);
+    dealForm.reset({
+      title: deal.title,
+      description: deal.description,
+      discount: deal.discount,
+      validUntil: deal.validUntil ? format(new Date(deal.validUntil), 'yyyy-MM-dd') : "",
+    });
+    setIsDealDialogOpen(true);
+  };
+
+  const handleDeleteDeal = (id: number) => {
+    if (confirm("Are you sure you want to delete this deal?")) {
+      deleteDealMutation.mutate(id);
+    }
+  };
+
+  const onSubmitDeal = (data: z.infer<typeof dealFormSchema>) => {
+    if (editingDeal) {
+      updateDealMutation.mutate({ id: editingDeal.id, data });
+    } else {
+      createDealMutation.mutate(data);
+    }
+  };
 
   return (
     <Tabs defaultValue="details" value={activeTab} onValueChange={setActiveTab} className="w-full">
@@ -314,152 +436,168 @@ export const BusinessManagementTabs = ({ business }: BusinessManagementTabsProps
       {/* Advertising Tab */}
       <TabsContent value="advertising" className="space-y-4">
         <div className="flex items-center justify-between">
-          <h2 className="text-lg font-medium">Advertising Management</h2>
+          <h2 className="text-lg font-medium">Special Deals & Offers</h2>
           <Button 
             size="sm" 
-            variant="outline"
+            onClick={handleCreateDeal}
             className="flex items-center gap-1"
+            data-testid="button-create-deal"
           >
             <Plus className="h-4 w-4" />
-            Create New Ad
+            Create New Deal
           </Button>
         </div>
         
         <Card>
-          <CardContent className="p-4 space-y-4">
-            <div>
-              <h3 className="text-sm font-medium text-muted-foreground mb-3">Current Promotions</h3>
-              <div className="space-y-4">
-                <Card className="border-2 border-primary">
-                  <CardContent className="p-4">
-                    <div className="flex justify-between items-start">
-                      <div>
-                        <div className="flex items-center gap-2 mb-1">
-                          <Badge>Daily Special</Badge>
-                          <Badge variant="outline">Active</Badge>
-                        </div>
-                        <h4 className="font-semibold">Happy Hour Special</h4>
-                        <p className="text-sm text-muted-foreground mt-1">Featured on homepage until May 14, 2025</p>
-                      </div>
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button variant="ghost" size="icon">
-                            <MoreVertical className="h-4 w-4" />
-                          </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                          <DropdownMenuItem>Edit</DropdownMenuItem>
-                          <DropdownMenuItem>Extend</DropdownMenuItem>
-                          <DropdownMenuItem className="text-destructive">Cancel</DropdownMenuItem>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                    </div>
-                    <Separator className="my-3" />
-                    <div className="flex items-center justify-between text-sm">
-                      <div>
-                        <span className="text-muted-foreground">Price:</span> $5.50
-                      </div>
-                      <div>
-                        <span className="text-muted-foreground">Category:</span> Food & Drinks
-                      </div>
-                      <div>
-                        <span className="text-muted-foreground">Views:</span> 243
-                      </div>
-                    </div>
-                  </CardContent>
-                </Card>
-                
-                <Card>
-                  <CardContent className="p-4">
-                    <div className="flex justify-between items-start">
-                      <div>
-                        <div className="flex items-center gap-2 mb-1">
-                          <Badge>Weekly Special</Badge>
-                          <Badge variant="outline">Scheduled</Badge>
-                        </div>
-                        <h4 className="font-semibold">Weekend Discount</h4>
-                        <p className="text-sm text-muted-foreground mt-1">Starts May 20, 2025</p>
-                      </div>
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button variant="ghost" size="icon">
-                            <MoreVertical className="h-4 w-4" />
-                          </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                          <DropdownMenuItem>Edit</DropdownMenuItem>
-                          <DropdownMenuItem>Activate Now</DropdownMenuItem>
-                          <DropdownMenuItem className="text-destructive">Cancel</DropdownMenuItem>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                    </div>
-                    <Separator className="my-3" />
-                    <div className="flex items-center justify-between text-sm">
-                      <div>
-                        <span className="text-muted-foreground">Price:</span> $17.50
-                      </div>
-                      <div>
-                        <span className="text-muted-foreground">Category:</span> Services
-                      </div>
-                      <div>
-                        <span className="text-muted-foreground">Status:</span> Pending
-                      </div>
-                    </div>
-                  </CardContent>
-                </Card>
+          <CardContent className="p-4">
+            {isDealsLoading ? (
+              <div className="text-center py-8">
+                <p className="text-muted-foreground">Loading deals...</p>
               </div>
-            </div>
-            
-            <Separator />
-            
-            <div>
-              <h3 className="text-sm font-medium text-muted-foreground mb-3">Promotion Packages</h3>
-              <div className="grid grid-cols-3 gap-4">
-                <Card className="border border-primary">
-                  <CardHeader className="pb-3">
-                    <CardTitle className="text-center">Daily Special</CardTitle>
-                    <CardDescription className="text-center">24-hour promotion</CardDescription>
-                  </CardHeader>
-                  <CardContent className="text-center pb-3">
-                    <div className="text-3xl font-bold mb-1">$5.50</div>
-                    <p className="text-sm text-muted-foreground">Featured for one day</p>
-                  </CardContent>
-                  <CardFooter>
-                    <Button className="w-full">Select</Button>
-                  </CardFooter>
-                </Card>
-                
-                <Card>
-                  <CardHeader className="pb-3">
-                    <CardTitle className="text-center">Weekly Special</CardTitle>
-                    <CardDescription className="text-center">7-day promotion</CardDescription>
-                  </CardHeader>
-                  <CardContent className="text-center pb-3">
-                    <div className="text-3xl font-bold mb-1">$17.50</div>
-                    <p className="text-sm text-muted-foreground">Featured for one week</p>
-                  </CardContent>
-                  <CardFooter>
-                    <Button variant="outline" className="w-full">Select</Button>
-                  </CardFooter>
-                </Card>
-                
-                <Card>
-                  <CardHeader className="pb-3">
-                    <CardTitle className="text-center">Monthly Promotion</CardTitle>
-                    <CardDescription className="text-center">30-day promotion</CardDescription>
-                  </CardHeader>
-                  <CardContent className="text-center pb-3">
-                    <div className="text-3xl font-bold mb-1">$40.00</div>
-                    <p className="text-sm text-muted-foreground">Featured for one month</p>
-                  </CardContent>
-                  <CardFooter>
-                    <Button variant="outline" className="w-full">Select</Button>
-                  </CardFooter>
-                </Card>
+            ) : deals.length === 0 ? (
+              <div className="text-center py-8">
+                <p className="text-muted-foreground">No deals yet. Create your first special offer!</p>
               </div>
-            </div>
+            ) : (
+              <div className="space-y-3">
+                {deals.map((deal: any) => (
+                  <Card key={deal.id} className="border">
+                    <CardContent className="p-4">
+                      <div className="flex justify-between items-start">
+                        <div className="flex-1">
+                          <h4 className="font-semibold text-lg">{deal.title}</h4>
+                          <p className="text-sm text-muted-foreground mt-1 line-clamp-2">
+                            {deal.description}
+                          </p>
+                          <div className="flex items-center gap-4 mt-3">
+                            <div>
+                              <span className="text-xs text-muted-foreground">Discount: </span>
+                              <span className="text-sm font-medium text-green-600 dark:text-green-500">
+                                {deal.discount}
+                              </span>
+                            </div>
+                            <div>
+                              <span className="text-xs text-muted-foreground">Valid Until: </span>
+                              <span className="text-sm font-medium">
+                                {deal.validUntil ? format(new Date(deal.validUntil), 'MMM d, yyyy') : 'N/A'}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+                        <div className="flex gap-2 ml-4">
+                          <Button 
+                            variant="ghost" 
+                            size="icon"
+                            onClick={() => handleEditDeal(deal)}
+                            data-testid={`button-edit-deal-${deal.id}`}
+                          >
+                            <Pencil className="h-4 w-4" />
+                          </Button>
+                          <Button 
+                            variant="ghost" 
+                            size="icon"
+                            onClick={() => handleDeleteDeal(deal.id)}
+                            data-testid={`button-delete-deal-${deal.id}`}
+                          >
+                            <Trash className="h-4 w-4 text-destructive" />
+                          </Button>
+                        </div>
+                      </div>
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            )}
           </CardContent>
         </Card>
+
+        {/* Deal Creation/Edit Dialog */}
+        <Dialog open={isDealDialogOpen} onOpenChange={setIsDealDialogOpen}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>{editingDeal ? 'Edit Deal' : 'Create New Deal'}</DialogTitle>
+            </DialogHeader>
+            <Form {...dealForm}>
+              <form onSubmit={dealForm.handleSubmit(onSubmitDeal)} className="space-y-4">
+                <FormField
+                  control={dealForm.control}
+                  name="title"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Deal Title *</FormLabel>
+                      <FormControl>
+                        <Input placeholder="e.g., Happy Hour Special" {...field} data-testid="input-deal-title" />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={dealForm.control}
+                  name="description"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Description *</FormLabel>
+                      <FormControl>
+                        <Textarea 
+                          placeholder="Describe your special offer..."
+                          className="resize-none"
+                          rows={3}
+                          {...field}
+                          data-testid="input-deal-description"
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={dealForm.control}
+                  name="discount"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Discount/Offer *</FormLabel>
+                      <FormControl>
+                        <Input placeholder="e.g., 20% OFF, Buy 1 Get 1 Free" {...field} data-testid="input-deal-discount" />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={dealForm.control}
+                  name="validUntil"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Valid Until *</FormLabel>
+                      <FormControl>
+                        <Input type="date" {...field} data-testid="input-deal-valid-until" />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <DialogFooter>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setIsDealDialogOpen(false)}
+                    data-testid="button-cancel-deal"
+                  >
+                    Cancel
+                  </Button>
+                  <Button 
+                    type="submit" 
+                    disabled={createDealMutation.isPending || updateDealMutation.isPending}
+                    data-testid="button-submit-deal"
+                  >
+                    {createDealMutation.isPending || updateDealMutation.isPending ? 'Saving...' : editingDeal ? 'Update Deal' : 'Create Deal'}
+                  </Button>
+                </DialogFooter>
+              </form>
+            </Form>
+          </DialogContent>
+        </Dialog>
       </TabsContent>
     </Tabs>
   );
