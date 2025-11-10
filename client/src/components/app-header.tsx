@@ -17,6 +17,7 @@ import { ThemeToggle } from "@/components/theme-toggle";
 import { LanguageSelector } from "@/components/language-selector";
 import { useTheme } from "@/hooks/use-theme-minimal";
 import { cn } from "@/lib/utils";
+import { useLanguage } from '@/hooks/use-language';
 
 interface AppHeaderProps {
   title?: string;
@@ -38,6 +39,7 @@ export function AppHeader({
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const { user } = useAuth();
   const { theme } = useTheme();
+  const { t } = useLanguage();
   const [hasNewMessages, setHasNewMessages] = useState(true); // Demo: set to true to show notification
   const [isVibrating, setIsVibrating] = useState(false);
 
@@ -146,52 +148,52 @@ export function AppHeader({
             <DropdownMenuContent align="end" className="w-56">
               <DropdownMenuItem onClick={() => navigate('/')}>
                 <Home className="h-4 w-4 mr-2" />
-                Home
+                {t('navigation.home')}
               </DropdownMenuItem>
               <DropdownMenuItem onClick={() => navigate('/dashboard')}>
                 <LayoutDashboard className="h-4 w-4 mr-2" />
-                Dashboard
+                {t('navigation.dashboard')}
               </DropdownMenuItem>
               <DropdownMenuItem onClick={() => navigate('/food')}>
                 <Search className="h-4 w-4 mr-2" />
-                Food & Restaurants
+                {t('navigation.foodRestaurants', 'Food & Restaurants')}
               </DropdownMenuItem>
               <DropdownMenuItem onClick={() => navigate('/shopping')}>
                 <Search className="h-4 w-4 mr-2" />
-                Shopping
+                {t('navigation.shopping')}
               </DropdownMenuItem>
               <DropdownMenuItem onClick={() => navigate('/services')}>
                 <Search className="h-4 w-4 mr-2" />
-                Services
+                {t('navigation.services')}
               </DropdownMenuItem>
               <DropdownMenuItem onClick={() => navigate('/events')}>
                 <Search className="h-4 w-4 mr-2" />
-                Events
+                {t('navigation.events')}
               </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem onClick={() => navigate('/favorites')}>
                 <Heart className="h-4 w-4 mr-2" />
-                Favorites
+                {t('navigation.favorites')}
               </DropdownMenuItem>
               <DropdownMenuItem onClick={() => navigate('/location-settings')}>
                 <MapPin className="h-4 w-4 mr-2" />
-                Location Settings
+                {t('navigation.locationSettings', 'Location Settings')}
               </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem onClick={() => navigate('/profile')}>
                 <Settings className="h-4 w-4 mr-2" />
-                Settings
+                {t('navigation.settings')}
               </DropdownMenuItem>
               <DropdownMenuItem>
                 <HelpCircle className="h-4 w-4 mr-2" />
-                Help & Support
+                {t('navigation.helpSupport', 'Help & Support')}
               </DropdownMenuItem>
               {user && (
                 <>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem className="text-red-600">
                     <LogOut className="h-4 w-4 mr-2" />
-                    Sign Out
+                    {t('auth.logout', 'Sign Out')}
                   </DropdownMenuItem>
                 </>
               )}

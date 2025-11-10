@@ -4,6 +4,7 @@ import { cn } from "@/lib/utils";
 import { useTheme } from "@/hooks/use-theme-minimal";
 import { useAuth } from "@/hooks/use-auth";
 import { useState, useEffect } from "react";
+import { useLanguage } from '@/hooks/use-language';
 
 const navigationItems = [
   { icon: UtensilsCrossed, label: "Food", path: "/" },
@@ -16,6 +17,7 @@ const navigationItems = [
 export function BottomNavigation() {
   const [location] = useLocation();
   const { user } = useAuth();
+  const { t } = useLanguage();
 
   const isActive = (path: string) => {
     if (path === '/') {
@@ -39,7 +41,7 @@ export function BottomNavigation() {
             )}
           >
             <Store className="h-6 w-6" />
-            <span className="font-medium">Dashboard</span>
+            <span className="font-medium">{t('navigation.dashboard')}</span>
           </Link>
 
           <Link
@@ -52,7 +54,7 @@ export function BottomNavigation() {
             )}
           >
             <ShoppingCart className="h-6 w-6" />
-            <span className="font-medium">Orders</span>
+            <span className="font-medium">{t('navigation.orders')}</span>
           </Link>
 
           <Link
@@ -65,7 +67,7 @@ export function BottomNavigation() {
             )}
           >
             <Package className="h-6 w-6" />
-            <span className="font-medium">Inventory</span>
+            <span className="font-medium">{t('business.inventory.title', 'Inventory')}</span>
           </Link>
 
           <Link
@@ -78,7 +80,7 @@ export function BottomNavigation() {
             )}
           >
             <BarChart3 className="h-6 w-6" />
-            <span className="font-medium">Analytics</span>
+            <span className="font-medium">{t('navigation.analytics')}</span>
           </Link>
 
           <Link
@@ -91,7 +93,7 @@ export function BottomNavigation() {
             )}
           >
             <User className="h-6 w-6" />
-            <span className="font-medium">Profile</span>
+            <span className="font-medium">{t('navigation.profile')}</span>
           </Link>
         </div>
       </nav>
@@ -113,7 +115,7 @@ export function BottomNavigation() {
           data-testid="nav-food"
         >
           <UtensilsCrossed className="h-6 w-6" />
-          <span className="font-medium">Food</span>
+          <span className="font-medium">{t('navigation.food')}</span>
         </Link>
 
         <Link
@@ -127,7 +129,7 @@ export function BottomNavigation() {
           data-testid="nav-shopping"
         >
           <ShoppingBag className="h-6 w-6" />
-          <span className="font-medium">Shopping</span>
+          <span className="font-medium">{t('navigation.shopping')}</span>
         </Link>
 
         <Link
@@ -141,7 +143,7 @@ export function BottomNavigation() {
           data-testid="nav-events"
         >
           <Calendar className="h-6 w-6" />
-          <span className="font-medium">Events</span>
+          <span className="font-medium">{t('navigation.events')}</span>
         </Link>
 
         <Link
@@ -155,7 +157,7 @@ export function BottomNavigation() {
           data-testid="nav-services"
         >
           <Wrench className="h-6 w-6" />
-          <span className="font-medium">Services</span>
+          <span className="font-medium">{t('navigation.services')}</span>
         </Link>
       </div>
     </nav>

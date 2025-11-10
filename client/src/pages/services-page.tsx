@@ -53,8 +53,10 @@ import { useToast } from "@/hooks/use-toast";
 import { useSwipeRegistration } from "@/hooks/use-swipe-registration";
 import { NavigationStep } from "@/lib/navigation-sequence";
 import { useSwipeNavigation } from "@/contexts/swipe-navigation-context";
+import { useLanguage } from '@/hooks/use-language';
 
 export default function ServicesPage() {
+  const { t } = useLanguage();
   const [activeTab, setActiveTab] = useState("WELLNESS");
   const [activeSubTab, setActiveSubTab] = useState("BEAUTY");
   const [selectedCategory, setSelectedCategory] = useState("");
@@ -487,11 +489,11 @@ export default function ServicesPage() {
                                     <TooltipTrigger asChild>
                                       <Badge variant="secondary" className="bg-emerald-100 text-emerald-800 border-emerald-200">
                                         <Award className="h-3 w-3 mr-1" />
-                                        Verified
+                                        {t('services.verified', 'Verified')}
                                       </Badge>
                                     </TooltipTrigger>
                                     <TooltipContent>
-                                      <p>Verified service provider</p>
+                                      <p>{t('services.verifiedProvider', 'Verified service provider')}</p>
                                     </TooltipContent>
                                   </Tooltip>
                                 </TooltipProvider>
@@ -502,11 +504,11 @@ export default function ServicesPage() {
                                     <TooltipTrigger asChild>
                                       <Badge variant="secondary" className="bg-blue-100 text-blue-800 border-blue-200">
                                         <Shield className="h-3 w-3 mr-1" />
-                                        Safety
+                                        {t('services.safety', 'Safety')}
                                       </Badge>
                                     </TooltipTrigger>
                                     <TooltipContent>
-                                      <p>Safety certified provider</p>
+                                      <p>{t('services.safetyCertified', 'Safety certified provider')}</p>
                                     </TooltipContent>
                                   </Tooltip>
                                 </TooltipProvider>
@@ -545,7 +547,7 @@ export default function ServicesPage() {
                     </div>
                   ) : (
                     <div className="py-8 text-center text-muted-foreground">
-                      No services found in this category
+                      {t('services.noServicesFound', 'No services found in this category')}
                     </div>
                   )}
                 </div>
@@ -600,14 +602,14 @@ export default function ServicesPage() {
                     <MapPin className="h-5 w-5 text-muted-foreground flex-shrink-0" />
                     <Select value={selectedLocation} onValueChange={setSelectedLocation}>
                       <SelectTrigger className="w-full sm:w-[200px]" data-testid="select-rental-location">
-                        <SelectValue placeholder="All Areas" />
+                        <SelectValue placeholder={t('services.allAreas', 'All Areas')} />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="all">All Areas</SelectItem>
-                        <SelectItem value="north">North Side</SelectItem>
-                        <SelectItem value="east">East Side</SelectItem>
-                        <SelectItem value="west">West Side</SelectItem>
-                        <SelectItem value="south">South Side</SelectItem>
+                        <SelectItem value="all">{t('services.allAreas', 'All Areas')}</SelectItem>
+                        <SelectItem value="north">{t('services.northSide', 'North Side')}</SelectItem>
+                        <SelectItem value="east">{t('services.eastSide', 'East Side')}</SelectItem>
+                        <SelectItem value="west">{t('services.westSide', 'West Side')}</SelectItem>
+                        <SelectItem value="south">{t('services.southSide', 'South Side')}</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
@@ -617,7 +619,7 @@ export default function ServicesPage() {
                 <div className="mb-12">
                   {rentalsLoading ? (
                     <div className="py-8 text-center text-muted-foreground">
-                      Loading rentals...
+                      {t('services.loadingRentals', 'Loading rentals...')}
                     </div>
                   ) : filteredRentals.length > 0 ? (
                     <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
@@ -636,7 +638,7 @@ export default function ServicesPage() {
                             />
                             {rental.verified && (
                               <div className="absolute top-2 right-2 bg-emerald-100 text-emerald-800 text-xs px-2 py-0.5 rounded">
-                                Verified
+                                {t('services.verified', 'Verified')}
                               </div>
                             )}
                           </div>
@@ -658,23 +660,23 @@ export default function ServicesPage() {
                         <CardContent className="p-6">
                           <div className="text-center py-8">
                             <Car className="h-12 w-12 text-muted-foreground mx-auto mb-3" />
-                            <h3 className="text-lg font-medium mb-2">Rental Listings Coming Soon</h3>
+                            <h3 className="text-lg font-medium mb-2">{t('services.rentalComingSoon', 'Rental Listings Coming Soon')}</h3>
                             <p className="text-muted-foreground mb-4 max-w-md mx-auto">
-                              Be the first to list your vehicles, homes, or equipment for rent in our new rental marketplace.
+                              {t('services.rentalComingSoonDesc', 'Be the first to list your vehicles, homes, or equipment for rent in our new rental marketplace.')}
                             </p>
 
                             <div className="grid grid-cols-2 md:grid-cols-4 gap-3 max-w-2xl mx-auto mb-6">
                               <div className="flex flex-col items-center p-3 border rounded-lg bg-background">
                                 <Calendar className="h-5 w-5 text-primary mb-1" />
-                                <span className="text-xs text-center">Availability Calendar</span>
+                                <span className="text-xs text-center">{t('services.availabilityCalendar', 'Availability Calendar')}</span>
                               </div>
                               <div className="flex flex-col items-center p-3 border rounded-lg bg-background">
                                 <BadgeCheck className="h-5 w-5 text-primary mb-1" />
-                                <span className="text-xs text-center">Verification Badges</span>
+                                <span className="text-xs text-center">{t('services.verificationBadges', 'Verification Badges')}</span>
                               </div>
                               <div className="flex flex-col items-center p-3 border rounded-lg bg-background">
                                 <MessageCircle className="h-5 w-5 text-primary mb-1" />
-                                <span className="text-xs text-center">Direct Messaging</span>
+                                <span className="text-xs text-center">{t('services.directMessaging', 'Direct Messaging')}</span>
                               </div>
                               <div className="flex flex-col items-center p-3 border rounded-lg bg-background">
                                 <Key className="h-5 w-5 text-primary mb-1" />
@@ -816,11 +818,11 @@ export default function ServicesPage() {
                                     <TooltipTrigger asChild>
                                       <Badge variant="secondary" className="bg-emerald-100 text-emerald-800 border-emerald-200">
                                         <Award className="h-3 w-3 mr-1" />
-                                        Verified
+                                        {t('services.verified', 'Verified')}
                                       </Badge>
                                     </TooltipTrigger>
                                     <TooltipContent>
-                                      <p>Verified service provider</p>
+                                      <p>{t('services.verifiedProvider', 'Verified service provider')}</p>
                                     </TooltipContent>
                                   </Tooltip>
                                 </TooltipProvider>
@@ -831,11 +833,11 @@ export default function ServicesPage() {
                                     <TooltipTrigger asChild>
                                       <Badge variant="secondary" className="bg-blue-100 text-blue-800 border-blue-200">
                                         <Shield className="h-3 w-3 mr-1" />
-                                        Safety
+                                        {t('services.safety', 'Safety')}
                                       </Badge>
                                     </TooltipTrigger>
                                     <TooltipContent>
-                                      <p>Safety certified provider</p>
+                                      <p>{t('services.safetyCertified', 'Safety certified provider')}</p>
                                     </TooltipContent>
                                   </Tooltip>
                                 </TooltipProvider>
@@ -874,7 +876,7 @@ export default function ServicesPage() {
                     </div>
                   ) : (
                     <div className="py-8 text-center text-muted-foreground">
-                      No services found in this category
+                      {t('services.noServicesFound', 'No services found in this category')}
                     </div>
                   )}
                 </div>
@@ -951,11 +953,11 @@ export default function ServicesPage() {
                                     <TooltipTrigger asChild>
                                       <Badge variant="secondary" className="bg-emerald-100 text-emerald-800 border-emerald-200">
                                         <Award className="h-3 w-3 mr-1" />
-                                        Verified
+                                        {t('services.verified', 'Verified')}
                                       </Badge>
                                     </TooltipTrigger>
                                     <TooltipContent>
-                                      <p>Verified service provider</p>
+                                      <p>{t('services.verifiedProvider', 'Verified service provider')}</p>
                                     </TooltipContent>
                                   </Tooltip>
                                 </TooltipProvider>
@@ -966,11 +968,11 @@ export default function ServicesPage() {
                                     <TooltipTrigger asChild>
                                       <Badge variant="secondary" className="bg-blue-100 text-blue-800 border-blue-200">
                                         <Shield className="h-3 w-3 mr-1" />
-                                        Safety
+                                        {t('services.safety', 'Safety')}
                                       </Badge>
                                     </TooltipTrigger>
                                     <TooltipContent>
-                                      <p>Safety certified provider</p>
+                                      <p>{t('services.safetyCertified', 'Safety certified provider')}</p>
                                     </TooltipContent>
                                   </Tooltip>
                                 </TooltipProvider>
@@ -1009,7 +1011,7 @@ export default function ServicesPage() {
                     </div>
                   ) : (
                     <div className="py-8 text-center text-muted-foreground">
-                      No services found in this category
+                      {t('services.noServicesFound', 'No services found in this category')}
                     </div>
                   )}
                 </div>

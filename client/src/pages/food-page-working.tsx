@@ -11,8 +11,10 @@ import { Map, Navigation } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CustomBreadcrumbs } from "@/components/custom-breadcrumbs";
 import { useSwipeRegistration } from "@/hooks/use-swipe-registration";
+import { useLanguage } from '@/hooks/use-language';
 
 export default function FoodPage() {
+  const { t } = useLanguage();
   const [selectedCategory, setSelectedCategory] = useState("ALL");
   const [searchQuery, setSearchQuery] = useState("");
   const [veganFilterActive, setVeganFilterActive] = useState(false);
@@ -58,11 +60,11 @@ export default function FoodPage() {
 
   // Restaurant categories
   const RESTAURANT_CATEGORIES = [
-    { id: "LOCAL_SOUL_FOOD", label: "Local Soul Food" },
-    { id: "FINE_DINING", label: "Fine dining" },
-    { id: "INTERNATIONAL", label: "International" },
-    { id: "FAST_FOOD", label: "Fast food" },
-    { id: "FOOD_TRUCK", label: "Food truck" }
+    { id: "LOCAL_SOUL_FOOD", label: t('food.categories.localSoulFood', 'Local Soul Food') },
+    { id: "FINE_DINING", label: t('food.categories.fineDining', 'Fine dining') },
+    { id: "INTERNATIONAL", label: t('food.categories.international', 'International') },
+    { id: "FAST_FOOD", label: t('food.categories.fastFood', 'Fast food') },
+    { id: "FOOD_TRUCK", label: t('food.categories.foodTruck', 'Food truck') }
   ];
 
   // Filter restaurants
@@ -123,24 +125,24 @@ export default function FoodPage() {
 
         <div className="my-2">
           <CustomBreadcrumbs 
-            items={[{ label: 'Food' }]}
+            items={[{ label: t('navigation.food') }]}
           />
         </div>
 
         <section className="mb-4">
           <div className="flex justify-between items-center mb-3">
-            <h2 className="text-lg font-bold">Special Deals</h2>
-            <a href="#" className="text-sm text-primary font-medium">View All</a>
+            <h2 className="text-lg font-bold">{t('food.specialDeals', 'Special Deals')}</h2>
+            <a href="#" className="text-sm text-primary font-medium">{t('common.viewAll')}</a>
           </div>
           
           <div className="overflow-x-auto pb-2 -mx-4 px-4">
             <div className="flex space-x-3" style={{ minWidth: "max-content" }}>
               {dealsLoading ? (
-                <div className="w-full py-8 text-center text-muted-foreground">Loading deals...</div>
+                <div className="w-full py-8 text-center text-muted-foreground">{t('food.loadingDeals', 'Loading deals...')}</div>
               ) : deals.length > 0 ? (
                 deals.map((deal: any) => <DealCard key={deal.id} deal={deal} />)
               ) : (
-                <div className="w-full py-8 text-center text-muted-foreground">No deals available at this time</div>
+                <div className="w-full py-8 text-center text-muted-foreground">{t('food.noDeals', 'No deals available at this time')}</div>
               )}
             </div>
           </div>
@@ -149,7 +151,7 @@ export default function FoodPage() {
         {/* Restaurant Filters */}
         <section className="my-4">
           <div className="mb-2">
-            <h2 className="text-lg font-bold">Restaurants</h2>
+            <h2 className="text-lg font-bold">{t('food.restaurants')}</h2>
           </div>
           
           <DietaryFilters
@@ -162,7 +164,7 @@ export default function FoodPage() {
           />
           
           <CategoryFilters 
-            categories={[{ id: "ALL", label: "All" }, ...RESTAURANT_CATEGORIES]}
+            categories={[{ id: "ALL", label: t('common.all', 'All') }, ...RESTAURANT_CATEGORIES]}
             selectedCategory={selectedCategory}
             onSelectCategory={setSelectedCategory}
           />
@@ -186,8 +188,8 @@ export default function FoodPage() {
           ) : (
             <div className="py-8 text-center">
               <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-6 max-w-sm mx-auto">
-                <h3 className="font-medium text-yellow-800 mb-2">No restaurants found</h3>
-                <p className="text-sm text-yellow-700 mb-3">Try adjusting your filters or search terms</p>
+                <h3 className="font-medium text-yellow-800 mb-2">{t('food.noRestaurantsFound', 'No restaurants found')}</h3>
+                <p className="text-sm text-yellow-700 mb-3">{t('food.tryAdjustingFilters', 'Try adjusting your filters or search terms')}</p>
                 <button 
                   onClick={() => {
                     setSelectedCategory("ALL");
@@ -198,7 +200,7 @@ export default function FoodPage() {
                   }}
                   className="bg-yellow-100 hover:bg-yellow-200 text-yellow-800 px-3 py-1 rounded text-sm"
                 >
-                  Clear All Filters
+                  {t('food.clearAllFilters', 'Clear All Filters')}
                 </button>
               </div>
             </div>

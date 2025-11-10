@@ -18,8 +18,10 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useSwipeRegistration } from "@/hooks/use-swipe-registration";
+import { useLanguage } from '@/hooks/use-language';
 
 export default function ShoppingPage() {
+  const { t } = useLanguage();
   const [selectedShopCategory, setSelectedShopCategory] = useState("ALL");
   const [, navigate] = useLocation();
   const [showBackToTop, setShowBackToTop] = useState(false);
@@ -75,7 +77,7 @@ export default function ShoppingPage() {
 
         <div className="mt-4">
           <div className="mb-3">
-            <h2 className="text-xl font-bold">Shopping</h2>
+            <h2 className="text-xl font-bold">{t('navigation.shopping')}</h2>
           </div>
 
           <div className="mb-4">
@@ -91,7 +93,7 @@ export default function ShoppingPage() {
                 >
                   <span className="flex items-center gap-2">
                     <ShoppingBag className="h-4 w-4" />
-                    {SHOP_CATEGORIES.find(cat => cat.id === selectedShopCategory)?.label || "All"}
+                    {SHOP_CATEGORIES.find(cat => cat.id === selectedShopCategory)?.label || t('common.all', 'All')}
                   </span>
                   <ChevronDown className="h-4 w-4" />
                 </Button>
@@ -121,7 +123,7 @@ export default function ShoppingPage() {
           <div className="mb-12">
             {isLoading ? (
               <div className="py-8 text-center text-muted-foreground">
-                Loading shops...
+                {t('shopping.loadingShops', 'Loading shops...')}
               </div>
             ) : filteredShops.length > 0 ? (
               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
@@ -171,7 +173,7 @@ export default function ShoppingPage() {
               </div>
             ) : (
               <div className="py-8 text-center text-muted-foreground">
-                No shops found in this category
+                {t('shopping.noShopsFound', 'No shops found in this category')}
               </div>
             )}
           </div>
