@@ -50,9 +50,9 @@ export async function subscribeToPushNotifications(vapidPublicKey: string) {
     }
     
     // Subscribe with the VAPID public key
-    const options = {
+    const options: PushSubscriptionOptionsInit = {
       userVisibleOnly: true,
-      applicationServerKey: urlBase64ToUint8Array(vapidPublicKey)
+      applicationServerKey: urlBase64ToUint8Array(vapidPublicKey) as BufferSource
     };
     
     subscription = await registration.pushManager.subscribe(options);
