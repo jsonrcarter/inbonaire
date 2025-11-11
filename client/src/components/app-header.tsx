@@ -14,7 +14,6 @@ import {
 import { useLocation } from "wouter";
 import { useAuth } from "@/hooks/use-auth";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { LanguageSelector } from "@/components/language-selector";
 import { useTheme } from "@/hooks/use-theme-minimal";
 import { cn } from "@/lib/utils";
 import { useLanguage } from '@/hooks/use-language';
@@ -208,8 +207,6 @@ export function AppHeader({
             </DropdownMenuContent>
           </DropdownMenu>
 
-
-          <LanguageSelector variant="minimal" buttonClassName="h-8 w-8" />
           <ThemeToggle />
           {user ? (
             <Button
