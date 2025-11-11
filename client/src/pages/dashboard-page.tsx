@@ -189,21 +189,21 @@ export default function DashboardPage() {
               <Heart className="h-4 w-4 mr-2" />
               <span className="hidden sm:inline">Dashboard</span>
             </TabsTrigger>
+            <TabsTrigger value="messages" data-testid="tab-messages">
+              <MessageSquare className="h-4 w-4 mr-2" />
+              <span className="hidden sm:inline">Messages</span>
+            </TabsTrigger>
             <TabsTrigger value="profile" data-testid="tab-public-profile">
               <User className="h-4 w-4 mr-2" />
               <span className="hidden sm:inline">Profile</span>
-            </TabsTrigger>
-            <TabsTrigger value="personalize" data-testid="tab-personalize">
-              <Settings className="h-4 w-4 mr-2" />
-              <span className="hidden sm:inline">Personalize</span>
             </TabsTrigger>
             <TabsTrigger value="inwallet" data-testid="tab-inwallet">
               <Wallet className="h-4 w-4 mr-2" />
               <span className="hidden sm:inline">inWallet</span>
             </TabsTrigger>
-            <TabsTrigger value="messages" data-testid="tab-messages">
-              <MessageSquare className="h-4 w-4 mr-2" />
-              <span className="hidden sm:inline">Messages</span>
+            <TabsTrigger value="personalize" data-testid="tab-personalize">
+              <Settings className="h-4 w-4 mr-2" />
+              <span className="hidden sm:inline">Personalize</span>
             </TabsTrigger>
           </TabsList>
 
