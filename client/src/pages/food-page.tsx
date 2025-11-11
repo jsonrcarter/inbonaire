@@ -426,24 +426,6 @@ export default function FoodPage() {
             )}
           </section>
 
-          {/* Interactive Restaurant Map */}
-          <section className="mt-8 mb-6">
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="text-xl font-bold">Restaurant Locations</h2>
-              <Badge variant="outline" className="text-xs">
-                {filteredRestaurants.length} nearby
-              </Badge>
-            </div>
-
-            <RestaurantMap 
-              restaurants={filteredRestaurants}
-              userLocation={currentLocation ? {
-                lat: currentLocation.coordinates.lat,
-                lng: currentLocation.coordinates.lng
-              } : undefined}
-              className="rounded-lg shadow-md"
-            />
-          </section>
         </main>
 
         {/* Menu Popup Dialog - Shows full menu vertically when View Menu is clicked */}

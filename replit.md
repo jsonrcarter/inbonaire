@@ -8,6 +8,13 @@ Preferred communication style: Simple, everyday language.
 
 ## Recent Updates
 
+**November 11, 2025 - UI Updates & Fixes:**
+- ✅ **Restaurant Locations Map Removed**: Removed the Restaurant Locations map segment from Food tab as requested
+- ✅ **Price Range for All Businesses**: Price range now calculates and displays for ALL business types (restaurants, shops, services) based on menu items
+- ✅ **Green Price Range Text**: Price range numbers displayed in green (#00A822) on business cards
+- ✅ **Shopping Tab Theme Support**: Fixed business cards in Shopping tab to properly support light/dark mode with theme-aware colors
+- ✅ **Loading Screen Images**: Verified all loading screen images (flamingo logo, background, animated rings) display correctly
+
 **November 10, 2025 - Business Cards, Deals Management & App Configuration:**
 - ✅ **Food Tab as Landing Page**: Set `/food` as default route when app starts
 - ✅ **Language System Enhancement**: Added language selector to header dropdown menu with navigation to language settings
