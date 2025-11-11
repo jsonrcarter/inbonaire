@@ -10,10 +10,14 @@ Preferred communication style: Simple, everyday language.
 
 **November 11, 2025 - UI Updates & Fixes:**
 - ✅ **Restaurant Locations Map Removed**: Removed the Restaurant Locations map segment from Food tab as requested
-- ✅ **Price Range for All Businesses**: Price range now calculates and displays for ALL business types (restaurants, shops, services) based on menu items
+- ✅ **Price Range for All Businesses**: Price range now calculates and displays for ALL business types (restaurants, shops, services) with fallback to enum-based ranges (LOW=$5-15, MEDIUM=$15-35, HIGH=$35-75)
 - ✅ **Green Price Range Text**: Price range numbers displayed in green (#00A822) on business cards
 - ✅ **Shopping Tab Theme Support**: Fixed business cards in Shopping tab to properly support light/dark mode with theme-aware colors
 - ✅ **Loading Screen Images**: Verified all loading screen images (flamingo logo, background, animated rings) display correctly
+- ✅ **Demo User Auto-Login**: Fixed auto-login for Consumer Demo account (username: demo_user, password: Demo123!) - now persists in seed function
+- ✅ **Local Cuisine**: Renamed "Local Soul Food" to "Local Cuisine" in Food tab category bar
+- ✅ **Language Selector Removed**: Removed language selector from header (still accessible via Settings menu)
+- ✅ **Swipe Navigation Re-Enabled**: Re-activated swipe left/right functionality to navigate between tabs (Food → Shopping → Services → Events → Vibes)
 
 **November 10, 2025 - Business Cards, Deals Management & App Configuration:**
 - ✅ **Food Tab as Landing Page**: Set `/food` as default route when app starts
@@ -42,7 +46,7 @@ Preferred communication style: Simple, everyday language.
 - Payment Integration (Stripe, InWallet, QR codes, subscriptions)
 - Order System (creation, status updates, group orders)
 - Real-Time Features (WebSocket sync, live updates)
-- UI/UX (swipe navigation disabled, price range display, ticket purchase with QR codes)
+- UI/UX (swipe navigation enabled, price range display, ticket purchase with QR codes)
 - Vibes Feature: Album viewing with star ratings, demo photos, full-screen photo viewer, like/flag/delete functionality
 
 **🎉 Database Migration Success:**
