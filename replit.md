@@ -6,6 +6,44 @@ inBonaire is a comprehensive local marketplace platform for Bonaire, connecting 
 ## User Preferences
 Preferred communication style: Simple, everyday language.
 
+## 📍 Important Checkpoints
+
+### Demo Point 1 - November 11, 2025
+**STABLE BASELINE CHECKPOINT** - Fully functional application state with all core features working
+
+**System Status:**
+- ✅ Application running successfully on port 5000
+- ✅ PostgreSQL database with persistent storage
+- ✅ All authentication systems operational (local + Firebase)
+- ✅ Demo user auto-login working (username: demo_user, password: Demo123!)
+
+**Feature Status:**
+- ✅ **Swipe Navigation**: DISABLED (set to `true` in `client/src/contexts/swipe-navigation-context.tsx` line 26)
+- ✅ **Services Tab**: Working with demo service businesses displayed correctly
+- ✅ **Vibes Feature**: Event albums displaying with photos, ratings, and full functionality
+- ✅ **Database Queries**: Fixed `listEventAlbums()` to return complete data (event info, photoCount, averageRating)
+- ✅ **Payment Integration**: Stripe fully configured
+- ✅ **Real-time Features**: WebSocket operational
+- ✅ **Multi-language Support**: 4 languages (English, Spanish, Dutch, Papiamentu)
+
+**Technical Implementation:**
+- Database: `DatabaseStorage.listEventAlbums()` uses Drizzle ORM with inner join on events, left join on eventRatings, groupBy aggregation
+- API: `/api/vibes` endpoint simplified to return enriched data directly from storage layer
+- Configuration: Food tab as default landing page (`/food`)
+
+**Demo Data:**
+- 2 event albums ("Taste of Bonaire", "Bonaire Beach Festival") with 6 photos each
+- Multiple service businesses across wellness/rental/technician/specialist categories
+- Demo consumer account with saved preferences
+
+**Known Issues:**
+- Session deserialization warnings in logs (harmless, from old sessions)
+
+**To Revert to This Point:**
+You can use Replit's rollback feature to return to this exact state. This checkpoint includes all code, database state, and configuration as of November 11, 2025.
+
+---
+
 ## Recent Updates
 
 **November 11, 2025 - UI Updates & Fixes:**
