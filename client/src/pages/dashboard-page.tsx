@@ -88,6 +88,8 @@ export default function DashboardPage() {
   const [selectedTicket, setSelectedTicket] = useState<any>(null);
   const [selectedChallenge, setSelectedChallenge] = useState<any>(null);
   const [selectedEvent, setSelectedEvent] = useState<any>(null);
+  const [showOrderDetails, setShowOrderDetails] = useState(false);
+  const [selectedOrder, setSelectedOrder] = useState<any>(null);
 
   // Fetch user's favorites
   const { data: favorites = [], isLoading: loadingFavorites } = useQuery<any[]>({
@@ -119,6 +121,12 @@ export default function DashboardPage() {
 
   // Filter for user's saved events (mock filtering for now)
   const userEvents = allEvents.slice(0, 4);
+
+  // Fetch user's orders
+  const { data: orders = [], isLoading: loadingOrders } = useQuery<any[]>({
+    queryKey: ["/api/orders/my"],
+    enabled: !!user
+  });
 
   // Mock data for gift requests and pools (to be replaced with real API)
   const mockGiftRequests = {
