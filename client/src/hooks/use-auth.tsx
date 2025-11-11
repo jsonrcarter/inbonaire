@@ -50,7 +50,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setAutoLoginAttempted(true);
       // Auto-login with demo consumer account
       loginMutation.mutate({
-        username: 'consumer_demo',
+        username: 'demo_user',
         password: 'Demo123!',
         keepLoggedIn: true
       });
