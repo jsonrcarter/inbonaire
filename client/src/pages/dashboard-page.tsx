@@ -58,7 +58,9 @@ export default function DashboardPage() {
   
   // Check URL parameters for initial tab
   const urlParams = new URLSearchParams(window.location.search);
-  const initialTab = urlParams.get('tab') || 'dashboard';
+  const tabParam = urlParams.get('tab') || 'dashboard';
+  // Map old "settings" tab to "personalize" for backward compatibility
+  const initialTab = tabParam === 'settings' ? 'personalize' : tabParam;
   const [activeTab, setActiveTab] = useState(initialTab);
 
   // Redirect to auth page if not logged in
@@ -186,9 +188,9 @@ export default function DashboardPage() {
               <Settings className="h-4 w-4 mr-2" />
               <span className="hidden sm:inline">Personalize</span>
             </TabsTrigger>
-            <TabsTrigger value="settings" data-testid="tab-account-settings">
-              <Settings className="h-4 w-4 mr-2" />
-              <span className="hidden sm:inline">Settings</span>
+            <TabsTrigger value="inwallet" data-testid="tab-inwallet">
+              <Wallet className="h-4 w-4 mr-2" />
+              <span className="hidden sm:inline">inWallet</span>
             </TabsTrigger>
             <TabsTrigger value="messages" data-testid="tab-messages">
               <MessageSquare className="h-4 w-4 mr-2" />
@@ -770,7 +772,7 @@ export default function DashboardPage() {
             </Card>
           </TabsContent>
 
-          {/* PERSONALIZE TAB - Keep existing */}
+          {/* PERSONALIZE TAB - Merged with Settings */}
           <TabsContent value="personalize" className="space-y-6">
             <Card>
               <CardHeader>
@@ -861,10 +863,7 @@ export default function DashboardPage() {
                 </div>
               </CardContent>
             </Card>
-          </TabsContent>
 
-          {/* SETTINGS TAB - Keep existing */}
-          <TabsContent value="settings" className="space-y-6">
             <Card>
               <CardHeader>
                 <CardTitle>Account Settings</CardTitle>
@@ -904,6 +903,94 @@ export default function DashboardPage() {
                     <LogOut className="h-4 w-4 mr-2" />
                     Sign Out
                   </Button>
+                </div>
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          {/* INWALLET TAB - New */}
+          <TabsContent value="inwallet" className="space-y-6">
+            <Card>
+              <CardHeader>
+                <CardTitle>inWallet Account</CardTitle>
+                <CardDescription>
+                  Manage your inWallet balance and payment methods
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-6">
+                <div className="bg-gradient-to-br from-primary/20 to-primary/5 rounded-lg p-6 space-y-4">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-sm text-muted-foreground">Available Balance</p>
+                      <h2 className="text-3xl font-bold">$0.00</h2>
+                    </div>
+                    <Wallet className="h-12 w-12 text-primary opacity-80" />
+                  </div>
+                  <div className="flex gap-2">
+                    <Button className="flex-1" data-testid="button-add-funds">
+                      Add Funds
+                    </Button>
+                    <Button variant="outline" className="flex-1" data-testid="button-withdraw">
+                      Withdraw
+                    </Button>
+                  </div>
+                </div>
+
+                <Separator />
+
+                <div className="space-y-4">
+                  <h3 className="font-semibold">Transaction History</h3>
+                  <div className="text-center py-8 text-muted-foreground">
+                    <Wallet className="h-12 w-12 mx-auto mb-3 opacity-20" />
+                    <p className="text-sm">No transactions yet</p>
+                    <p className="text-xs mt-1">Your transaction history will appear here</p>
+                  </div>
+                </div>
+
+                <Separator />
+
+                <div className="space-y-4">
+                  <h3 className="font-semibold">Payment Methods</h3>
+                  <div className="text-center py-8 text-muted-foreground">
+                    <Card className="h-12 w-12 mx-auto mb-3 opacity-20 flex items-center justify-center">
+                      <span className="text-2xl">💳</span>
+                    </Card>
+                    <p className="text-sm">No payment methods added</p>
+                    <p className="text-xs mt-1">Add a credit or debit card to use with inWallet</p>
+                    <Button variant="outline" className="mt-4" data-testid="button-add-payment-method">
+                      Add Payment Method
+                    </Button>
+                  </div>
+                </div>
+
+                <Separator />
+
+                <div className="space-y-4">
+                  <h3 className="font-semibold">Wallet Settings</h3>
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <Label htmlFor="auto-reload">Auto-Reload</Label>
+                        <p className="text-sm text-muted-foreground">Automatically add funds when balance is low</p>
+                      </div>
+                      <Switch
+                        id="auto-reload"
+                        data-testid="switch-auto-reload"
+                      />
+                    </div>
+                    <Separator />
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <Label htmlFor="notifications">Transaction Notifications</Label>
+                        <p className="text-sm text-muted-foreground">Get notified for all transactions</p>
+                      </div>
+                      <Switch
+                        id="notifications"
+                        defaultChecked
+                        data-testid="switch-notifications"
+                      />
+                    </div>
+                  </div>
                 </div>
               </CardContent>
             </Card>
