@@ -2438,7 +2438,19 @@ app.post("/api/business/setup", async (req, res) => {
   app.get("/api/vibes", async (req, res) => {
     try {
       const albums = await storage.listEventAlbums();
-      res.json(albums);
+      
+      // Enhance albums with event information
+      const enhancedAlbums = await Promise.all(
+        albums.map(async (album) => {
+          const event = await storage.getEvent(album.eventId);
+          return {
+            ...album,
+            event: event || null
+          };
+        })
+      );
+      
+      res.json(enhancedAlbums);
     } catch (error) {
       console.error("Error fetching Vibes albums:", error);
       res.status(500).json({ message: "Failed to fetch Vibes albums" });
