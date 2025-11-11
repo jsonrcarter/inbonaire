@@ -3383,7 +3383,7 @@ app.post("/api/business/setup", async (req, res) => {
   });
 
   // Challenges API Routes
-  app.get('/api/challenges/active', authMiddleware, async (req, res) => {
+  app.get('/api/challenges/active', async (req, res) => {
     try {
       // Mock challenge data for now - would connect to real challenge system
       const mockChallenges = [

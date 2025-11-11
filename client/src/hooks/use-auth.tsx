@@ -46,13 +46,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   // Auto-login effect for demo consumer account
   useEffect(() => {
-    if (!user && !isLoading && !autoLoginAttempted) {
+    if (!user && !isLoading && !autoLoginAttempted && !loginMutation.isPending) {
       setAutoLoginAttempted(true);
       // Auto-login with demo consumer account
       loginMutation.mutate({
         username: 'demo_user',
         password: 'Demo123!',
         keepLoggedIn: true
+      }, {
+        onError: () => {
+          console.log('Auto-login failed - user can login manually');
+        }
       });
     }
   }, [user, isLoading, autoLoginAttempted]);

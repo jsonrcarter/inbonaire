@@ -102,7 +102,11 @@ export default function DashboardPage() {
   // Fetch challenges
   const { data: challenges = [], isLoading: loadingChallenges } = useQuery<any[]>({
     queryKey: ["/api/challenges/active"],
-    enabled: !!user
+    enabled: !!user,
+    retry: 1,
+    onError: (error) => {
+      console.log('Failed to load challenges:', error);
+    }
   });
 
   // Fetch events
