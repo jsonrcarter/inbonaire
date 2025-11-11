@@ -1828,7 +1828,7 @@ app.post("/api/business/setup", async (req, res) => {
       
       const businesses = type 
         ? await storage.getBusinessesByType(type)
-        : [];
+        : await storage.getBusinesses();
 
       // Enhance businesses with categories and average rating
       const enhancedBusinesses = await Promise.all(businesses.map(async (business) => {
