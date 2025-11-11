@@ -26,8 +26,6 @@ type LoginData = {
 export const AuthContext = createContext<AuthContextType | null>(null);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const { toast } = useToast();
-  const [autoLoginAttempted, setAutoLoginAttempted] = useState(false);
-
   const {
     data: user,
     error,
@@ -35,27 +33,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   } = useQuery<SelectUser | undefined, Error>({
     queryKey: ["/api/user"],
     queryFn: getQueryFn({ on401: "returnNull" }),
-    staleTime: Infinity, // Never mark as stale - keep user logged in
-    gcTime: Infinity, // Never garbage collect - persistent session
-    retry: false, // Don't retry to prevent logout loops
-    refetchOnWindowFocus: false, // Prevent auto-logout on window focus
-    refetchOnMount: false, // Prevent refetch on mount
-    refetchOnReconnect: false, // Prevent refetch on network reconnect
-    refetchInterval: false, // Disable automatic polling
+    staleTime: 5 * 60 * 1000, // 5 minutes
+    gcTime: 60 * 60 * 1000, // 1 hour
+    retry: (failureCount, error) => {
+      if (error?.message?.includes('401')) return false;
+      return failureCount < 3;
+    },
+    refetchOnWindowFocus: false,
+    refetchOnMount: true,
+    refetchOnReconnect: true,
+    refetchInterval: false,
   });
-
-  // Auto-login effect for demo consumer account
-  useEffect(() => {
-    if (!user && !isLoading && !autoLoginAttempted) {
-      setAutoLoginAttempted(true);
-      // Auto-login with demo consumer account
-      loginMutation.mutate({
-        username: 'demo_user',
-        password: 'Demo123!',
-        keepLoggedIn: true
-      });
-    }
-  }, [user, isLoading, autoLoginAttempted]);
 
   const loginMutation = useMutation({
     mutationFn: async (credentials: LoginData) => {
@@ -66,14 +54,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       queryClient.setQueryData(["/api/user"], user);
       toast({
         title: "Welcome back!",
-        description: "You have successfully logged in as demo consumer.",
+        description: "You have successfully logged in.",
       });
 
       // User preferences will be applied by their respective providers when they detect user changes
     },
     onError: (error: Error) => {
-      console.log("Demo login attempt - will try again if needed");
-      // Silently fail for auto-login attempts
+      toast({
+        title: "Login failed",
+        description: error.message,
+        variant: "destructive",
+      });
     },
   });
 
@@ -102,18 +93,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logoutMutation = useMutation({
     mutationFn: async () => {
-      // Temporarily disabled for demo testing
-      console.log("Logout is temporarily disabled for demo testing");
+      await apiRequest("POST", "/api/logout");
     },
     onSuccess: () => {
+      queryClient.removeQueries(["/api/user"]);
       toast({
-        title: "Logout Disabled",
-        description: "Logout is temporarily disabled for demo testing.",
-        variant: "default",
+        title: "Logout successful",
+        description: "You have been logged out.",
       });
     },
     onError: (error: Error) => {
-      console.log("Logout prevented for demo");
+      toast({
+        title: "Logout failed",
+        description: error.message,
+        variant: "destructive",
+      });
     },
   });
 
