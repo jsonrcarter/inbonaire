@@ -49,6 +49,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { TicketDetailsPopup } from "@/components/events/TicketDetailsPopup";
+import { OrderDetailsPopup } from "@/components/orders/OrderDetailsPopup";
 import { format } from "date-fns";
 
 export default function DashboardPage() {
@@ -489,7 +490,131 @@ export default function DashboardPage() {
                   </div>
                 </div>
 
-                {/* SECTION 3: CHALLENGES */}
+                {/* SECTION 3: ORDERS */}
+                <div className="space-y-4">
+                  <h2 className="text-xl font-semibold">My Orders</h2>
+                  {loadingOrders ? (
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                      {[1, 2, 3].map((i) => (
+                        <Card key={i} className="animate-pulse">
+                          <CardContent className="p-4">
+                            <div className="h-4 bg-muted rounded w-3/4 mb-3"></div>
+                            <div className="h-3 bg-muted rounded w-1/2 mb-2"></div>
+                            <div className="h-3 bg-muted rounded w-2/3"></div>
+                          </CardContent>
+                        </Card>
+                      ))}
+                    </div>
+                  ) : orders.length === 0 ? (
+                    <Card>
+                      <CardContent className="text-center py-12">
+                        <Store className="h-16 w-16 mx-auto mb-4 opacity-20" />
+                        <p className="text-muted-foreground">No orders yet</p>
+                        <p className="text-sm text-muted-foreground mt-1">Start exploring local businesses and place your first order!</p>
+                        <Button 
+                          variant="outline" 
+                          className="mt-4"
+                          onClick={() => navigate('/food')}
+                          data-testid="button-browse-food"
+                        >
+                          Browse Restaurants
+                        </Button>
+                      </CardContent>
+                    </Card>
+                  ) : (
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                      {orders.slice(0, 6).map((order) => {
+                        const getStatusColor = (status: string) => {
+                          switch (status) {
+                            case 'COMPLETED': return 'bg-green-500';
+                            case 'CANCELLED': return 'bg-red-500';
+                            case 'READY': return 'bg-blue-500';
+                            case 'PREPARING': return 'bg-yellow-500';
+                            default: return 'bg-gray-500';
+                          }
+                        };
+
+                        const getStatusIcon = (status: string) => {
+                          switch (status) {
+                            case 'COMPLETED': return <CheckCircle2 className="h-4 w-4" />;
+                            case 'CANCELLED': return <XCircle className="h-4 w-4" />;
+                            case 'READY': return <Bell className="h-4 w-4" />;
+                            case 'PREPARING': return <Clock className="h-4 w-4" />;
+                            default: return <Loader2 className="h-4 w-4" />;
+                          }
+                        };
+
+                        return (
+                          <Card 
+                            key={order.id}
+                            className="hover:shadow-lg transition-shadow cursor-pointer"
+                            onClick={() => {
+                              setSelectedOrder(order);
+                              setShowOrderDetails(true);
+                            }}
+                            data-testid={`order-card-${order.id}`}
+                          >
+                            <CardContent className="p-4 space-y-3">
+                              <div className="flex items-center justify-between">
+                                <div className="flex items-center gap-2">
+                                  <Store className="h-5 w-5 text-primary" />
+                                  <div>
+                                    <p className="font-semibold text-sm line-clamp-1">Order #{order.orderNumber}</p>
+                                    <p className="text-xs text-muted-foreground">{order.businessName || 'Restaurant'}</p>
+                                  </div>
+                                </div>
+                                <Badge className={cn(getStatusColor(order.status), "text-white text-xs flex items-center gap-1")}>
+                                  {getStatusIcon(order.status)}
+                                  {order.status}
+                                </Badge>
+                              </div>
+                              
+                              <Separator />
+                              
+                              <div className="space-y-1 text-xs">
+                                <div className="flex items-center justify-between">
+                                  <span className="text-muted-foreground">Service Type:</span>
+                                  <span className="font-medium capitalize">{order.serviceType?.toLowerCase() || 'N/A'}</span>
+                                </div>
+                                <div className="flex items-center justify-between">
+                                  <span className="text-muted-foreground">Total:</span>
+                                  <span className="font-semibold text-primary">${Number(order.totalAmount).toFixed(2)}</span>
+                                </div>
+                                {order.estimatedTime && (
+                                  <div className="flex items-center justify-between">
+                                    <span className="text-muted-foreground">Est. Time:</span>
+                                    <span className="font-medium">{order.estimatedTime} min</span>
+                                  </div>
+                                )}
+                              </div>
+
+                              <div className="pt-2">
+                                <div className="flex items-center justify-between text-xs mb-1">
+                                  <span className="text-muted-foreground">Progress</span>
+                                  <span className="font-medium">
+                                    {order.status === 'COMPLETED' ? '100%' : 
+                                     order.status === 'READY' ? '75%' : 
+                                     order.status === 'PREPARING' ? '50%' : '25%'}
+                                  </span>
+                                </div>
+                                <Progress 
+                                  value={
+                                    order.status === 'COMPLETED' ? 100 : 
+                                    order.status === 'READY' ? 75 : 
+                                    order.status === 'PREPARING' ? 50 : 25
+                                  } 
+                                  className="h-2" 
+                                />
+                              </div>
+                            </CardContent>
+                          </Card>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+
+                {/* SECTION 4: CHALLENGES */}
                 <div className="space-y-4">
                   <h2 className="text-xl font-semibold">Active Challenges</h2>
                   {loadingChallenges ? (
@@ -1116,6 +1241,13 @@ export default function DashboardPage() {
         open={showTicketDetails}
         onOpenChange={setShowTicketDetails}
         ticket={selectedTicket}
+      />
+
+      {/* Order Details Popup */}
+      <OrderDetailsPopup
+        open={showOrderDetails}
+        onOpenChange={setShowOrderDetails}
+        order={selectedOrder}
       />
     </div>
   );
