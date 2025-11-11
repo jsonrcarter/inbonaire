@@ -33,7 +33,7 @@ import { auth, resetPassword, googleProvider, facebookProvider } from "@/lib/fir
 import { signInWithPopup } from "firebase/auth";
 import { useToast } from "@/hooks/use-toast";
 import { motion, AnimatePresence } from "framer-motion";
-import inBonaireLogo from "../assets/inbonaire-logo.png";
+import inBonaireLogo from "@assets/IMG-20251111-WA0002_1762870364819.jpg";
 import EnhancedRegistration from "@/components/enhanced-registration";
 
 const loginSchema = z.object({
