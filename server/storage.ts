@@ -4485,23 +4485,57 @@ export class DatabaseStorage implements IStorage {
 
   // Stub implementations for other required methods
   async getNotificationSubscription(userId: number): Promise<NotificationSubscription | undefined> {
-    return undefined;
+    const [sub] = await db.select().from(notificationSubscriptions).where(eq(notificationSubscriptions.userId, userId)).limit(1);
+    return sub;
   }
 
   async createNotificationSubscription(subscription: InsertNotificationSubscription & { userId: number }): Promise<NotificationSubscription> {
-    throw new Error("Not implemented");
+    const [newSub] = await db
+      .insert(notificationSubscriptions)
+      .values({
+        ...subscription,
+        createdAt: new Date()
+      })
+      .returning();
+    return newSub;
   }
 
   async deleteNotificationSubscription(userId: number): Promise<void> {
-    // Stub implementation
+    await db.delete(notificationSubscriptions).where(eq(notificationSubscriptions.userId, userId));
   }
 
   async getNotificationPreferences(userId: number): Promise<NotificationPreference | undefined> {
-    return undefined;
+    const [prefs] = await db.select().from(notificationPreferences).where(eq(notificationPreferences.userId, userId)).limit(1);
+    return prefs;
   }
 
   async updateNotificationPreferences(userId: number, preferences: Partial<Omit<InsertNotificationPreference, 'userId'>>): Promise<NotificationPreference> {
-    throw new Error("Not implemented");
+    // Check if preferences exist
+    const existing = await this.getNotificationPreferences(userId);
+    
+    if (existing) {
+      // Update existing
+      const [updated] = await db
+        .update(notificationPreferences)
+        .set({ ...preferences, updatedAt: new Date() })
+        .where(eq(notificationPreferences.userId, userId))
+        .returning();
+      return updated;
+    } else {
+      // Create new with defaults
+      const [newPrefs] = await db
+        .insert(notificationPreferences)
+        .values({
+          userId,
+          deals: preferences.deals ?? true,
+          events: preferences.events ?? true,
+          nearbyOffers: preferences.nearbyOffers ?? false,
+          createdAt: new Date(),
+          updatedAt: new Date()
+        })
+        .returning();
+      return newPrefs;
+    }
   }
 
   async getUsersSubscribedToDeals(): Promise<{ userId: number; endpoint: string; p256dh: string; auth: string; }[]> {
