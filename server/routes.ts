@@ -63,6 +63,17 @@ async function seedDatabase() {
       emailVerified: true
     });
 
+    // Create demo consumer user
+    const demoPassword = await hashPassword("Demo123!");
+    await storage.createUser({
+      username: "demo_user",
+      email: "demo@inbonaire.com",
+      password: demoPassword,
+      fullName: "Demo Consumer",
+      role: "CUSTOMER",
+      emailVerified: true
+    });
+
     // Create mock restaurant business
     const oceanViewRestaurant = await storage.createBusiness({
       name: "Ocean View Restaurant",

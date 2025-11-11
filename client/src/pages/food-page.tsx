@@ -103,7 +103,7 @@ export default function FoodPage() {
 
   // Restaurant categories with icons - Updated names
   const RESTAURANT_CATEGORIES = [
-    { id: "LOCAL_SOUL_FOOD", label: "Local Soul Food", icon: "🌴" },
+    { id: "LOCAL_SOUL_FOOD", label: "Local Cuisine", icon: "🌴" },
     { id: "FINE_DINING", label: "Fine Dining", icon: "🍽️" },
     { id: "INTERNATIONAL", label: "International", icon: "🌎" },
     { id: "FAST_FOOD", label: "Fast Food", icon: "🍔" },
