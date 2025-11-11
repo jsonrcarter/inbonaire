@@ -198,10 +198,9 @@ export function BusinessCard({ business, compact = false, onViewMenu, showOrderB
          business.priceRangeMax !== null && (
           <div className="mt-2" data-testid={`price-range-${business.id}`}>
             <div
-              className="inline-block px-3 py-1.5 rounded-lg font-bold text-xs shadow-sm"
+              className="inline-block font-bold text-sm"
               style={{
-                backgroundColor: '#00A822',
-                color: '#ffffff'
+                color: '#00A822'
               }}
             >
               {business.priceRangeMin === business.priceRangeMax 
