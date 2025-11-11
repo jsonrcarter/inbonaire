@@ -20,7 +20,7 @@ interface SwipeNavigationProviderProps {
 export function SwipeNavigationProvider({ children }: SwipeNavigationProviderProps) {
   const [location, navigate] = useLocation();
   const [currentStep, setCurrentStep] = useState<Partial<NavigationStep>>({});
-  const [disabled, setDisabled] = useState(true); // Temporarily disabled
+  const [disabled, setDisabled] = useState(true); // Swipe navigation DISABLED
   const [isTransitioning, setIsTransitioning] = useState(false);
   const [transitionDirection, setTransitionDirection] = useState<'left' | 'right' | null>(null);
   const [swipeOffset, setSwipeOffset] = useState(0);

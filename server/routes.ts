@@ -1828,7 +1828,7 @@ app.post("/api/business/setup", async (req, res) => {
       
       const businesses = type 
         ? await storage.getBusinessesByType(type)
-        : await storage.getBusinesses();
+        : [];
 
       // Enhance businesses with categories and average rating
       const enhancedBusinesses = await Promise.all(businesses.map(async (business) => {
@@ -2438,19 +2438,7 @@ app.post("/api/business/setup", async (req, res) => {
   app.get("/api/vibes", async (req, res) => {
     try {
       const albums = await storage.listEventAlbums();
-      
-      // Enhance albums with event information
-      const enhancedAlbums = await Promise.all(
-        albums.map(async (album) => {
-          const event = await storage.getEvent(album.eventId);
-          return {
-            ...album,
-            event: event || null
-          };
-        })
-      );
-      
-      res.json(enhancedAlbums);
+      res.json(albums);
     } catch (error) {
       console.error("Error fetching Vibes albums:", error);
       res.status(500).json({ message: "Failed to fetch Vibes albums" });
