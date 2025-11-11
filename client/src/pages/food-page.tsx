@@ -263,22 +263,6 @@ export default function FoodPage() {
       <div className="pb-20 bg-background text-foreground">
         <AppHeader onSearch={setSearchQuery} />
 
-        {/* Search Section - Positioned to right corner */}
-        <section className="container mx-auto px-4 mt-4">
-          <div className="flex justify-end">
-            <div className="relative w-[150px]">
-              <Input
-                type="text"
-                placeholder="Search for restaurants..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="pl-10 pr-4 rounded-full shadow-md w-full"
-              />
-              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" />
-            </div>
-          </div>
-        </section>
-
         <main className="w-[93%] max-w-full mx-auto px-4 pb-24">
           {/* Advertisement Banner */}
           <section className="mt-4">
@@ -382,6 +366,23 @@ export default function FoodPage() {
               ))}
             </div>
           </div>
+
+          {/* Find Restaurant Search Bar */}
+          <section className="mb-4">
+            <div className="flex items-center gap-3">
+              <h3 className="text-sm font-semibold text-muted-foreground whitespace-nowrap">Find Restaurant</h3>
+              <div className="relative flex-1">
+                <Input
+                  type="text"
+                  placeholder="Search for restaurants..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="pl-10 pr-4 rounded-full shadow-md w-full"
+                />
+                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" />
+              </div>
+            </div>
+          </section>
 
           {/* Restaurants Section */}
           <section className="mb-6">
