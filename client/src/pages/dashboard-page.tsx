@@ -550,7 +550,99 @@ export default function DashboardPage() {
                   )}
                 </div>
 
-                {/* SECTION 4: UPCOMING EVENTS */}
+                {/* SECTION 4: MY TICKETS */}
+                <div className="space-y-4">
+                  <h2 className="text-xl font-semibold">My Tickets</h2>
+                  {loadingTickets ? (
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                      {[1, 2, 3, 4].map((i) => (
+                        <Card key={i} className="animate-pulse">
+                          <div className="h-40 bg-muted rounded-t-lg"></div>
+                          <CardContent className="pt-4">
+                            <div className="h-4 bg-muted rounded w-3/4 mb-2"></div>
+                            <div className="h-3 bg-muted rounded w-1/2"></div>
+                          </CardContent>
+                        </Card>
+                      ))}
+                    </div>
+                  ) : !tickets || tickets.length === 0 ? (
+                    <Card>
+                      <CardContent className="text-center py-12">
+                        <Ticket className="h-16 w-16 mx-auto mb-4 opacity-20" />
+                        <p className="text-muted-foreground">No tickets purchased yet</p>
+                        <p className="text-sm text-muted-foreground mt-1">Purchase event tickets to see them here!</p>
+                        <Button 
+                          variant="outline" 
+                          className="mt-4"
+                          onClick={() => navigate('/events')}
+                        >
+                          Browse Events
+                        </Button>
+                      </CardContent>
+                    </Card>
+                  ) : (
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                      {tickets.map((ticket, idx) => {
+                        const statusVariant = 
+                          ticket.status === 'ACTIVE' ? 'default' : 
+                          ticket.status === 'USED' ? 'secondary' : 
+                          'destructive';
+                        
+                        return (
+                          <Card 
+                            key={idx}
+                            className="hover:shadow-lg transition-shadow cursor-pointer overflow-hidden"
+                            onClick={() => {
+                              setSelectedTicket(ticket);
+                              setShowTicketDetails(true);
+                            }}
+                            data-testid={`ticket-card-${idx}`}
+                          >
+                            <div className="relative h-40">
+                              {ticket.event?.imageUrl ? (
+                                <img 
+                                  src={ticket.event.imageUrl} 
+                                  alt={ticket.event.title || 'Event'}
+                                  className="w-full h-full object-cover"
+                                />
+                              ) : (
+                                <div className="w-full h-full bg-gradient-to-br from-primary/20 to-primary/5 flex items-center justify-center">
+                                  <Ticket className="h-12 w-12 text-primary opacity-80" />
+                                </div>
+                              )}
+                              <div className="absolute top-2 right-2 bg-background/90 rounded-full p-2">
+                                <Ticket className="h-5 w-5 text-primary" />
+                              </div>
+                              <Badge 
+                                variant={statusVariant}
+                                className="absolute bottom-2 left-2"
+                                data-testid={`ticket-status-${idx}`}
+                              >
+                                {ticket.status}
+                              </Badge>
+                            </div>
+                            <CardContent className="pt-4 space-y-2">
+                              <h3 className="font-semibold text-sm line-clamp-2">
+                                {ticket.event?.title || 'Event Ticket'}
+                              </h3>
+                              {ticket.event?.startDate && (
+                                <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                                  <Calendar className="h-3 w-3" />
+                                  <span>{format(new Date(ticket.event.startDate), 'MMM d, yyyy')}</span>
+                                </div>
+                              )}
+                              <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                                <span className="font-medium">#{ticket.ticketNumber}</span>
+                              </div>
+                            </CardContent>
+                          </Card>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+
+                {/* SECTION 5: UPCOMING EVENTS */}
                 <div className="space-y-4">
                   <h2 className="text-xl font-semibold">Upcoming Events</h2>
                   {loadingEvents ? (
@@ -639,71 +731,6 @@ export default function DashboardPage() {
                     </div>
                   )}
                 </div>
-
-                {/* SECTION 5: MY TICKETS */}
-                {tickets && tickets.length > 0 && (
-                  <div className="space-y-4">
-                    <h2 className="text-xl font-semibold">My Tickets</h2>
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-                      {tickets.map((ticket, idx) => {
-                        const statusVariant = 
-                          ticket.status === 'ACTIVE' ? 'default' : 
-                          ticket.status === 'USED' ? 'secondary' : 
-                          'destructive';
-                        
-                        return (
-                          <Card 
-                            key={idx}
-                            className="hover:shadow-lg transition-shadow cursor-pointer overflow-hidden"
-                            onClick={() => {
-                              setSelectedTicket(ticket);
-                              setShowTicketDetails(true);
-                            }}
-                            data-testid={`ticket-card-${idx}`}
-                          >
-                            <div className="relative h-40">
-                              {ticket.event?.imageUrl ? (
-                                <img 
-                                  src={ticket.event.imageUrl} 
-                                  alt={ticket.event.title || 'Event'}
-                                  className="w-full h-full object-cover"
-                                />
-                              ) : (
-                                <div className="w-full h-full bg-gradient-to-br from-primary/20 to-primary/5 flex items-center justify-center">
-                                  <Ticket className="h-12 w-12 text-primary opacity-80" />
-                                </div>
-                              )}
-                              <div className="absolute top-2 right-2 bg-background/90 rounded-full p-2">
-                                <Ticket className="h-5 w-5 text-primary" />
-                              </div>
-                              <Badge 
-                                variant={statusVariant}
-                                className="absolute bottom-2 left-2"
-                                data-testid={`ticket-status-${idx}`}
-                              >
-                                {ticket.status}
-                              </Badge>
-                            </div>
-                            <CardContent className="pt-4 space-y-2">
-                              <h3 className="font-semibold text-sm line-clamp-2">
-                                {ticket.event?.title || 'Event Ticket'}
-                              </h3>
-                              {ticket.event?.startDate && (
-                                <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                                  <Calendar className="h-3 w-3" />
-                                  <span>{format(new Date(ticket.event.startDate), 'MMM d, yyyy')}</span>
-                                </div>
-                              )}
-                              <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                                <span className="font-medium">#{ticket.ticketNumber}</span>
-                              </div>
-                            </CardContent>
-                          </Card>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
               </>
             )}
           </TabsContent>
