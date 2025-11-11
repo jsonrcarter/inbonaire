@@ -138,7 +138,7 @@ export default function ShoppingPage() {
                 {filteredShops.map((shop: any) => (
                   <div 
                     key={shop.id} 
-                    className="bg-white rounded-lg overflow-hidden shadow-md cursor-pointer flex flex-col h-full"
+                    className="bg-card text-card-foreground border border-border rounded-lg overflow-hidden shadow-md cursor-pointer flex flex-col h-full hover:shadow-lg transition-all"
                     onClick={() => navigate(`/business/${shop.id}`)}
                   >
                     <div className="h-40 relative">
@@ -154,7 +154,7 @@ export default function ShoppingPage() {
                       )}
                     </div>
                     <div className="p-3 flex-grow flex flex-col">
-                      <h3 className="font-medium text-sm line-clamp-1">{shop.name}</h3>
+                      <h3 className="font-medium text-sm line-clamp-1 text-card-foreground">{shop.name}</h3>
                       <p className="text-xs text-muted-foreground mb-2 line-clamp-1">
                         {shop.categories.map((category: any) => (
                           category.replace(/_/g, ' ').toLowerCase()
