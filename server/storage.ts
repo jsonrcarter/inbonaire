@@ -4784,8 +4784,25 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Vibes Feature methods (Event Photo Albums)
-  async listEventAlbums(): Promise<EventAlbum[]> {
-    return await db.select().from(eventAlbums).orderBy(desc(eventAlbums.createdAt));
+  async listEventAlbums(): Promise<Array<EventAlbum & { event: Event; photoCount: number; averageRating: number }>> {
+    const results = await db
+      .select({
+        album: eventAlbums,
+        event: events,
+        averageRating: sql<number>`coalesce(avg(${eventRatings.rating}), 0)`
+      })
+      .from(eventAlbums)
+      .innerJoin(events, eq(eventAlbums.eventId, events.id))
+      .leftJoin(eventRatings, eq(eventRatings.eventId, eventAlbums.eventId))
+      .groupBy(eventAlbums.id, events.id)
+      .orderBy(desc(eventAlbums.createdAt));
+
+    return results.map(row => ({
+      ...row.album,
+      event: row.event,
+      photoCount: row.album.photoCount ?? 0,
+      averageRating: Number(row.averageRating) || 0
+    }));
   }
 
   async getEventAlbum(albumId: number): Promise<EventAlbum | undefined> {
