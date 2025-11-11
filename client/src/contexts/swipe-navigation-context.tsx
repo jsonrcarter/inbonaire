@@ -20,7 +20,7 @@ interface SwipeNavigationProviderProps {
 export function SwipeNavigationProvider({ children }: SwipeNavigationProviderProps) {
   const [location, navigate] = useLocation();
   const [currentStep, setCurrentStep] = useState<Partial<NavigationStep>>({});
-  const [disabled, setDisabled] = useState(true); // Swipe navigation DISABLED
+  const [disabled, setDisabled] = useState(false); // Swipe navigation ENABLED
   const [isTransitioning, setIsTransitioning] = useState(false);
   const [transitionDirection, setTransitionDirection] = useState<'left' | 'right' | null>(null);
   const [swipeOffset, setSwipeOffset] = useState(0);
@@ -37,91 +37,109 @@ export function SwipeNavigationProvider({ children }: SwipeNavigationProviderPro
   const performNavigation = useCallback((step: NavigationStep) => {
     if (!step) return;
 
-    if (step.route) {
-      navigate(step.route);
-    }
-    
-    if (step.type === 'event-tab' || step.type === 'services-tab' || step.type === 'services-subtab') {
-      setTimeout(() => {
-        const event = new CustomEvent('swipe-navigation', { detail: step });
-        window.dispatchEvent(event);
-      }, 50);
+    try {
+      if (step.route) {
+        navigate(step.route);
+      }
+      
+      if (step.type === 'event-tab' || step.type === 'services-tab' || step.type === 'services-subtab') {
+        setTimeout(() => {
+          const event = new CustomEvent('swipe-navigation', { detail: step });
+          window.dispatchEvent(event);
+        }, 50);
+      }
+    } catch (error) {
+      console.error('Navigation error:', error);
+      // Disable swipe navigation on error to prevent app crash
+      setDisabled(true);
     }
   }, [navigate]);
 
   const handleSwipeLeft = useCallback(() => {
-    const currentIndex = getCurrentStepIndex(
-      location,
-      currentStep.eventTab,
-      currentStep.servicesTab,
-      currentStep.servicesSubTab
-    );
-    
-    const nextStepData = getNextStep(currentIndex);
-    if (nextStepData) {
-      setTransitionDirection('left');
-      setIsTransitioning(true);
-      setAnimationProgress(0);
+    try {
+      const currentIndex = getCurrentStepIndex(
+        location,
+        currentStep.eventTab,
+        currentStep.servicesTab,
+        currentStep.servicesSubTab
+      );
       
-      // Smooth animation progress
-      const startTime = Date.now();
-      const duration = 300;
-      
-      const animate = () => {
-        const elapsed = Date.now() - startTime;
-        const progress = Math.min(elapsed / duration, 1);
-        setAnimationProgress(progress);
+      const nextStepData = getNextStep(currentIndex);
+      if (nextStepData) {
+        setTransitionDirection('left');
+        setIsTransitioning(true);
+        setAnimationProgress(0);
         
-        if (progress < 1) {
+        // Smooth animation progress
+        const startTime = Date.now();
+        const duration = 300;
+        
+        const animate = () => {
+          const elapsed = Date.now() - startTime;
+          const progress = Math.min(elapsed / duration, 1);
+          setAnimationProgress(progress);
+          
+          if (progress < 1) {
+            requestAnimationFrame(animate);
+          } else {
+            setIsTransitioning(false);
+            setAnimationProgress(0);
+          }
+        };
+        
+        setTimeout(() => {
+          performNavigation(nextStepData);
           requestAnimationFrame(animate);
-        } else {
-          setIsTransitioning(false);
-          setAnimationProgress(0);
-        }
-      };
-      
-      setTimeout(() => {
-        performNavigation(nextStepData);
-        requestAnimationFrame(animate);
-      }, 50);
+        }, 50);
+      }
+    } catch (error) {
+      console.error('Swipe left error:', error);
+      setDisabled(true);
+      setIsTransitioning(false);
     }
   }, [location, currentStep, performNavigation]);
 
   const handleSwipeRight = useCallback(() => {
-    const currentIndex = getCurrentStepIndex(
-      location,
-      currentStep.eventTab,
-      currentStep.servicesTab,
-      currentStep.servicesSubTab
-    );
-    
-    const prevStepData = getPreviousStep(currentIndex);
-    if (prevStepData) {
-      setTransitionDirection('right');
-      setIsTransitioning(true);
-      setAnimationProgress(0);
+    try {
+      const currentIndex = getCurrentStepIndex(
+        location,
+        currentStep.eventTab,
+        currentStep.servicesTab,
+        currentStep.servicesSubTab
+      );
       
-      // Smooth animation progress
-      const startTime = Date.now();
-      const duration = 300;
-      
-      const animate = () => {
-        const elapsed = Date.now() - startTime;
-        const progress = Math.min(elapsed / duration, 1);
-        setAnimationProgress(progress);
+      const prevStepData = getPreviousStep(currentIndex);
+      if (prevStepData) {
+        setTransitionDirection('right');
+        setIsTransitioning(true);
+        setAnimationProgress(0);
         
-        if (progress < 1) {
+        // Smooth animation progress
+        const startTime = Date.now();
+        const duration = 300;
+        
+        const animate = () => {
+          const elapsed = Date.now() - startTime;
+          const progress = Math.min(elapsed / duration, 1);
+          setAnimationProgress(progress);
+          
+          if (progress < 1) {
+            requestAnimationFrame(animate);
+          } else {
+            setIsTransitioning(false);
+            setAnimationProgress(0);
+          }
+        };
+        
+        setTimeout(() => {
+          performNavigation(prevStepData);
           requestAnimationFrame(animate);
-        } else {
-          setIsTransitioning(false);
-          setAnimationProgress(0);
-        }
-      };
-      
-      setTimeout(() => {
-        performNavigation(prevStepData);
-        requestAnimationFrame(animate);
-      }, 50);
+        }, 50);
+      }
+    } catch (error) {
+      console.error('Swipe right error:', error);
+      setDisabled(true);
+      setIsTransitioning(false);
     }
   }, [location, currentStep, performNavigation]);
 
