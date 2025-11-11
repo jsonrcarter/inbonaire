@@ -44,10 +44,6 @@ export default function LanguageSettingsPage() {
       
       <div className="container mx-auto px-4 py-6">
         <Tabs defaultValue="language" onValueChange={setCurrentTab} value={currentTab}>
-          <TabsList className="grid w-full grid-cols-2 mb-6">
-            <TabsTrigger value="language">{t("profile.language")}</TabsTrigger>
-            <TabsTrigger value="preview">{t("languages.preview", "Preview")}</TabsTrigger>
-          </TabsList>
           
           <TabsContent value="language">
             <Card>
@@ -66,9 +62,6 @@ export default function LanguageSettingsPage() {
                         className="w-full justify-start h-12 mb-2"
                         onClick={() => {
                           setLanguage(lang.code);
-                          // Briefly show the preview after changing language
-                          setCurrentTab("preview");
-                          setTimeout(() => setCurrentTab("language"), 2000);
                         }}
                       >
                         <div className="flex items-center w-full">
@@ -101,54 +94,6 @@ export default function LanguageSettingsPage() {
                     {t("languages.missingTranslationDesc", "If translations are missing, English will be shown as a fallback. Help us improve by reporting any missing translations.")}
                   </AlertDescription>
                 </Alert>
-              </CardFooter>
-            </Card>
-          </TabsContent>
-          
-          <TabsContent value="preview">
-            <Card>
-              <CardHeader>
-                <CardTitle>{t("languages.previewTitle", "Language Preview")}</CardTitle>
-                <CardDescription>
-                  {t("languages.previewDesc", "See how content will appear in your selected language")}
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-6">
-                  <div className="p-4 border rounded-lg">
-                    <h3 className="font-semibold mb-2">{t("languages.dateFormat", "Date Format")}</h3>
-                    <p className="text-lg">{formatDate(today)}</p>
-                  </div>
-                  
-                  <div className="p-4 border rounded-lg">
-                    <h3 className="font-semibold mb-2">{t("languages.currencyFormat", "Currency Format")}</h3>
-                    <p className="text-lg">{formatCurrency(samplePrice)}</p>
-                  </div>
-                  
-                  <div className="p-4 border rounded-lg">
-                    <h3 className="font-semibold mb-2">{t("languages.textDirection", "Text Direction")}</h3>
-                    <p className="text-lg">{isRTL ? t("languages.rtl", "Right to Left (RTL)") : t("languages.ltr", "Left to Right (LTR)")}</p>
-                  </div>
-                  
-                  <div className="p-4 border rounded-lg">
-                    <h3 className="font-semibold mb-2">{t("languages.commonPhrases", "Common Phrases")}</h3>
-                    <ul className="space-y-2">
-                      <li><strong>{t("common.loading")}</strong></li>
-                      <li><strong>{t("common.viewAll")}</strong></li>
-                      <li><strong>{t("common.cancel")}</strong></li>
-                      <li><strong>{t("common.save")}</strong></li>
-                      <li><strong>{t("auth.login")}</strong></li>
-                    </ul>
-                  </div>
-                </div>
-              </CardContent>
-              <CardFooter>
-                <Button 
-                  className="w-full" 
-                  onClick={() => setCurrentTab("language")}
-                >
-                  {t("languages.backToSelection", "Back to Language Selection")}
-                </Button>
               </CardFooter>
             </Card>
           </TabsContent>
