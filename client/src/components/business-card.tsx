@@ -194,8 +194,7 @@ export function BusinessCard({ business, compact = false, onViewMenu, showOrderB
         </div>
 
         {/* Price Range Badge - Under Star Rating */}
-        {business.priceRangeMin !== null && 
-         business.priceRangeMax !== null && (
+        {((business.priceRangeMin !== null && business.priceRangeMax !== null) || business.priceRange) && (
           <div className="mt-2" data-testid={`price-range-${business.id}`}>
             <div
               className="inline-block font-bold text-sm"
@@ -203,9 +202,15 @@ export function BusinessCard({ business, compact = false, onViewMenu, showOrderB
                 color: '#00A822'
               }}
             >
-              {business.priceRangeMin === business.priceRangeMax 
-                ? `$${business.priceRangeMin}` 
-                : `$${business.priceRangeMin} - $${business.priceRangeMax}`}
+              {business.priceRangeMin !== null && business.priceRangeMax !== null
+                ? (business.priceRangeMin === business.priceRangeMax 
+                    ? `$${business.priceRangeMin}` 
+                    : `$${business.priceRangeMin} - $${business.priceRangeMax}`)
+                : business.priceRange === 'LOW' ? '$5 - $15'
+                : business.priceRange === 'MEDIUM' ? '$15 - $35'
+                : business.priceRange === 'HIGH' ? '$35 - $75'
+                : null
+              }
             </div>
           </div>
         )}
