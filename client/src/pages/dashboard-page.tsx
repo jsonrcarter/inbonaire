@@ -108,10 +108,7 @@ export default function DashboardPage() {
   const { data: challenges = [], isLoading: loadingChallenges } = useQuery<any[]>({
     queryKey: ["/api/challenges/active"],
     enabled: !!user,
-    retry: 1,
-    onError: (error) => {
-      console.log('Failed to load challenges:', error);
-    }
+    retry: 1
   });
 
   // Fetch events
@@ -124,10 +121,13 @@ export default function DashboardPage() {
   const userEvents = allEvents.slice(0, 4);
 
   // Fetch user's orders
-  const { data: orders = [], isLoading: loadingOrders } = useQuery<any[]>({
+  const { data: ordersData, isLoading: loadingOrders } = useQuery<any[]>({
     queryKey: ["/api/orders/my"],
     enabled: !!user
   });
+  
+  // Ensure orders is always an array
+  const orders = Array.isArray(ordersData) ? ordersData : [];
 
   // Mock data for gift requests and pools (to be replaced with real API)
   const mockGiftRequests = {
@@ -360,7 +360,7 @@ export default function DashboardPage() {
                               </div>
                             ) : (
                               <div className="space-y-2 max-h-80 overflow-y-auto">
-                                {friends.map((friend, idx) => (
+                                {friends.map((friend: any, idx: number) => (
                                   <div 
                                     key={idx} 
                                     className="flex items-center justify-between p-3 bg-muted/50 rounded-lg hover:bg-muted transition-colors"
