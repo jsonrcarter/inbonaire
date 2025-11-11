@@ -27,7 +27,7 @@ export const AuthContext = createContext<AuthContextType | null>(null);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const { toast } = useToast();
   const [autoLoginAttempted, setAutoLoginAttempted] = useState(false);
-  
+
   const {
     data: user,
     error,
@@ -50,7 +50,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setAutoLoginAttempted(true);
       // Auto-login with demo consumer account
       loginMutation.mutate({
-        username: 'demo_user',
+        username: 'consumer_demo',
         password: 'Demo123!',
         keepLoggedIn: true
       });
