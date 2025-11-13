@@ -16,6 +16,7 @@ import * as productController from './controllers/product-controller';
 import { initializeAdCampaigns, getBusinessesWithPremiumStatus, activateAdCampaign, deactivateAdCampaign, getPremiumStatus } from "./ad-campaign-service";
 import { syncManager } from './sync-manager';
 import { randomUUID, createHash } from 'crypto';
+import { SubscriptionService } from './subscription-service';
 
 // Utility function to check if a business is currently open based on hours
 function isBusinessOpen(hours: any[]): boolean {
@@ -1763,6 +1764,102 @@ app.post("/api/business/setup", async (req, res) => {
         message: "Error setting up business",
         error: process.env.NODE_ENV === 'development' ? error.message : undefined
       });
+    }
+  });
+
+  // Subscription Management Routes
+  const subscriptionService = new SubscriptionService(storage);
+
+  // Create subscription for a business
+  app.post("/api/subscriptions/create/:businessId", async (req, res) => {
+    if (!req.isAuthenticated()) return res.sendStatus(401);
+
+    try {
+      const businessId = parseInt(req.params.businessId);
+      const { subscriptionType } = req.body;
+
+      if (!subscriptionType || !['BUSINESS_ACCOUNT', 'INBONAIRE_TEAMS', 'HAPPY_HOUR_CLUB'].includes(subscriptionType)) {
+        return res.status(400).json({ message: "Invalid subscription type" });
+      }
+
+      const subscription = await subscriptionService.createSubscription(businessId, subscriptionType);
+      res.json(subscription);
+    } catch (error: any) {
+      console.error("Error creating subscription:", error);
+      res.status(500).json({ message: error.message || "Failed to create subscription" });
+    }
+  });
+
+  // Get subscription details for a business
+  app.get("/api/subscriptions/:businessId", async (req, res) => {
+    if (!req.isAuthenticated()) return res.sendStatus(401);
+
+    try {
+      const businessId = parseInt(req.params.businessId);
+      const subscription = await subscriptionService.getSubscriptionDetails(businessId);
+      res.json(subscription);
+    } catch (error: any) {
+      console.error("Error getting subscription:", error);
+      res.status(500).json({ message: error.message || "Failed to get subscription" });
+    }
+  });
+
+  // Cancel subscription for a business
+  app.post("/api/subscriptions/cancel/:businessId", async (req, res) => {
+    if (!req.isAuthenticated()) return res.sendStatus(401);
+
+    try {
+      const businessId = parseInt(req.params.businessId);
+      await subscriptionService.cancelSubscription(businessId);
+      res.json({ success: true, message: "Subscription canceled successfully" });
+    } catch (error: any) {
+      console.error("Error canceling subscription:", error);
+      res.status(500).json({ message: error.message || "Failed to cancel subscription" });
+    }
+  });
+
+  // Upgrade subscription for a business
+  app.post("/api/subscriptions/upgrade/:businessId", async (req, res) => {
+    if (!req.isAuthenticated()) return res.sendStatus(401);
+
+    try {
+      const businessId = parseInt(req.params.businessId);
+      const { newSubscriptionType } = req.body;
+
+      if (!newSubscriptionType || !['BUSINESS_ACCOUNT', 'INBONAIRE_TEAMS', 'HAPPY_HOUR_CLUB'].includes(newSubscriptionType)) {
+        return res.status(400).json({ message: "Invalid subscription type" });
+      }
+
+      const subscription = await subscriptionService.upgradeSubscription(businessId, newSubscriptionType);
+      res.json(subscription);
+    } catch (error: any) {
+      console.error("Error upgrading subscription:", error);
+      res.status(500).json({ message: error.message || "Failed to upgrade subscription" });
+    }
+  });
+
+  // Check if business is in free trial
+  app.get("/api/subscriptions/:businessId/trial-status", async (req, res) => {
+    if (!req.isAuthenticated()) return res.sendStatus(401);
+
+    try {
+      const businessId = parseInt(req.params.businessId);
+      const isInTrial = await subscriptionService.checkFreeTrial(businessId);
+      res.json({ isInFreeTrial: isInTrial });
+    } catch (error: any) {
+      console.error("Error checking trial status:", error);
+      res.status(500).json({ message: error.message || "Failed to check trial status" });
+    }
+  });
+
+  // Get pricing information
+  app.get("/api/pricing", async (req, res) => {
+    try {
+      const { PRICING } = await import('../shared/pricing');
+      res.json(PRICING);
+    } catch (error: any) {
+      console.error("Error getting pricing:", error);
+      res.status(500).json({ message: "Failed to get pricing information" });
     }
   });
 
