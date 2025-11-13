@@ -29,6 +29,8 @@ export const users = pgTable("users", {
   // Privacy settings for friend interactions
   shareFavorites: boolean("share_favorites").default(true),
   allowGiftsFromFriends: boolean("allow_gifts_from_friends").default(true),
+  // inWallet balance
+  walletBalance: decimal("wallet_balance", { precision: 10, scale: 2 }).default('0.00').notNull(),
   // Stripe integration fields
   stripeCustomerId: text("stripe_customer_id"),
   stripeSubscriptionId: text("stripe_subscription_id"),
@@ -1111,10 +1113,20 @@ export const friendGifts = pgTable("friend_gifts", {
   id: serial("id").primaryKey(),
   senderId: integer("sender_id").notNull(),
   receiverId: integer("receiver_id").notNull(),
-  giftType: text("gift_type").notNull(), // e.g., 'voucher', 'discount', 'item'
+  giftType: text("gift_type").notNull(), // e.g., 'voucher', 'discount', 'item', 'wishlist_item'
   giftValue: decimal("gift_value", { precision: 10, scale: 2 }),
   giftDescription: text("gift_description"),
+  giftItemId: integer("gift_item_id"), // ID of wishlist item or product
   message: text("message"),
+  // Payment tracking
+  subtotal: decimal("subtotal", { precision: 10, scale: 2 }).notNull(),
+  transactionFee: decimal("transaction_fee", { precision: 10, scale: 2 }).default('0.00').notNull(),
+  totalAmount: decimal("total_amount", { precision: 10, scale: 2 }).notNull(),
+  paymentStatus: text("payment_status").default('PENDING').notNull(), // PENDING, PAID, FAILED, REFUNDED
+  paidAt: timestamp("paid_at"),
+  // Recipient acceptance tracking
+  isAccepted: boolean("is_accepted").default(false),
+  acceptedAt: timestamp("accepted_at"),
   isRedeemed: boolean("is_redeemed").default(false),
   redeemedAt: timestamp("redeemed_at"),
   expiresAt: timestamp("expires_at"),
