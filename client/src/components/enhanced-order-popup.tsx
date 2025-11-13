@@ -37,7 +37,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/use-auth";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
-import { calculateInPersonFee, calculateOnlineFee } from "@shared/pricing";
+import { calculateInPersonFee, calculateOnlineFee, PRICING } from "@shared/pricing";
 
 interface OrderItem {
   id: number;
@@ -219,7 +219,7 @@ export function EnhancedOrderPopup({
     ? calculateInPersonFee(feeBase)
     : calculateOnlineFee(feeBase);
 
-  const tax = subtotal * 0.07; // 7% tax to match backend
+  const tax = subtotal * PRICING.TAX_RATES.SERVICES; // 6% tax for restaurant services (Bonaire rate)
   const total = subtotal + deliveryFee + transactionFee + tax;
 
   // Validation function
@@ -617,7 +617,7 @@ export function EnhancedOrderPopup({
                     <span>${transactionFee.toFixed(2)}</span>
                   </div>
                   <div className="flex justify-between">
-                    <span>Tax (7%):</span>
+                    <span>Tax (6%):</span>
                     <span>${tax.toFixed(2)}</span>
                   </div>
                   <Separator />
