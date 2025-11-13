@@ -159,14 +159,24 @@ export default function EventsPage() {
         setShowWishlistPopup(false);
       }
     },
-    onError: (error: any) => {
-      const errorData = error.json ? error.json() : {};
-      if (errorData.error === 'Insufficient funds in inWallet account.') {
-        setShowInsufficientFundsDialog(true);
-      } else {
+    onError: (error: Error) => {
+      // Parse error message (which contains JSON string from backend)
+      try {
+        const errorData = JSON.parse(error.message);
+        if (errorData.error === 'Insufficient funds in inWallet account.') {
+          setShowInsufficientFundsDialog(true);
+        } else {
+          toast({
+            title: "Error",
+            description: errorData.error || "Failed to send gift",
+            variant: "destructive",
+          });
+        }
+      } catch {
+        // If error message is not JSON, show generic error
         toast({
           title: "Error",
-          description: errorData.error || "Failed to send gift",
+          description: error.message || "Failed to send gift",
           variant: "destructive",
         });
       }
