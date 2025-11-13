@@ -17,6 +17,7 @@ import { initializeAdCampaigns, getBusinessesWithPremiumStatus, activateAdCampai
 import { syncManager } from './sync-manager';
 import { randomUUID, createHash } from 'crypto';
 import { SubscriptionService } from './subscription-service';
+import { TRANSACTION_FEES } from '@shared/pricing';
 
 // Utility function to check if a business is currently open based on hours
 function isBusinessOpen(hours: any[]): boolean {
@@ -3062,7 +3063,7 @@ app.post("/api/business/setup", async (req, res) => {
   // Order processing API routes
   app.post('/api/orders', authMiddleware, async (req, res) => {
     try {
-      const { businessId, items, serviceType, specialInstructions, deliveryAddress, isGroupOrder, maxGroupSize } = req.body;
+      const { businessId, items, serviceType, specialInstructions, deliveryAddress, isGroupOrder, maxGroupSize, paymentMethod } = req.body;
       
       if (!businessId || !items || !Array.isArray(items) || items.length === 0) {
         return res.status(400).json({ error: 'Business ID and items are required' });
@@ -3080,7 +3081,18 @@ app.post("/api/business/setup", async (req, res) => {
 
       const taxAmount = subtotal * 0.07; // 7% tax
       const deliveryFee = serviceType === 'DELIVERY' ? 3.50 : 0;
-      const totalAmount = subtotal + taxAmount + deliveryFee;
+      
+      // Calculate transaction fee based on payment method
+      // Cash payments = in-person rate, Card/InWallet/Pool = online rate
+      const isInPersonPayment = paymentMethod === 'cash';
+      const orderSubtotalWithFees = subtotal + deliveryFee;
+      const transactionFee = isInPersonPayment
+        ? TRANSACTION_FEES.IN_PERSON.percentageFee * orderSubtotalWithFees + TRANSACTION_FEES.IN_PERSON.fixedFee
+        : (orderSubtotalWithFees < TRANSACTION_FEES.ONLINE_ORDERS.threshold
+            ? TRANSACTION_FEES.ONLINE_ORDERS.minimumFee
+            : TRANSACTION_FEES.ONLINE_ORDERS.percentageFee * orderSubtotalWithFees + TRANSACTION_FEES.ONLINE_ORDERS.fixedFee);
+      
+      const totalAmount = subtotal + taxAmount + deliveryFee + transactionFee;
 
       // Generate unique order number
       const orderNumber = `ORD-${Date.now()}-${Math.random().toString(36).substr(2, 9).toUpperCase()}`;
@@ -3096,7 +3108,9 @@ app.post("/api/business/setup", async (req, res) => {
         subtotal: subtotal.toFixed(2),
         taxAmount: taxAmount.toFixed(2),
         deliveryFee: deliveryFee.toFixed(2),
+        transactionFee: transactionFee.toFixed(2),
         totalAmount: totalAmount.toFixed(2),
+        paymentMethod: paymentMethod || 'card',
         specialInstructions,
         deliveryAddress,
         isGroupOrder: !!isGroupOrder,
