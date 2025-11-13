@@ -16,6 +16,7 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import { Ticket, Gift, CreditCard, Wallet, Minus, Plus, X, Check, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import QRCode from "qrcode";
+import { calculateOnlineFee } from "@shared/pricing";
 
 interface TicketType {
   id: number;
@@ -177,18 +178,32 @@ export function TicketPurchaseModal({
     });
   };
 
-  const calculateTotal = () => {
-    if (!ticketTypes) return "0.00";
+  const calculateSubtotal = () => {
+    if (!ticketTypes) return 0;
     
-    let total = 0;
+    let subtotal = 0;
     Object.entries(selectedTickets).forEach(([ticketTypeId, quantity]) => {
       const ticketType = ticketTypes.find(t => t.id === parseInt(ticketTypeId));
       if (ticketType) {
-        total += parseFloat(ticketType.price) * quantity;
+        subtotal += parseFloat(ticketType.price) * quantity;
       }
     });
     
-    return total.toFixed(2);
+    return subtotal;
+  };
+
+  const calculateTransactionFee = () => {
+    const subtotal = calculateSubtotal();
+    // Return 0 if no tickets selected to avoid showing minimum fee
+    if (subtotal === 0) return 0;
+    // All ticket purchases are online payments
+    return calculateOnlineFee(subtotal);
+  };
+
+  const calculateTotal = () => {
+    const subtotal = calculateSubtotal();
+    const transactionFee = calculateTransactionFee();
+    return (subtotal + transactionFee).toFixed(2);
   };
 
   const getTotalTickets = () => {
@@ -587,10 +602,25 @@ export function TicketPurchaseModal({
           
           <Separator />
           
-          {/* Total */}
-          <div className="flex items-center justify-between text-lg font-bold">
-            <span>Total ({getTotalTickets()} ticket{getTotalTickets() !== 1 ? 's' : ''})</span>
-            <span data-testid="total-price">${calculateTotal()}</span>
+          {/* Price Breakdown */}
+          <div className="space-y-2">
+            {getTotalTickets() > 0 && (
+              <>
+                <div className="flex items-center justify-between text-sm">
+                  <span>Subtotal ({getTotalTickets()} ticket{getTotalTickets() !== 1 ? 's' : ''})</span>
+                  <span>${calculateSubtotal().toFixed(2)}</span>
+                </div>
+                <div className="flex items-center justify-between text-sm">
+                  <span>Transaction Fee (Online)</span>
+                  <span>${calculateTransactionFee().toFixed(2)}</span>
+                </div>
+                <Separator />
+              </>
+            )}
+            <div className="flex items-center justify-between text-lg font-bold">
+              <span>Total{getTotalTickets() > 0 ? '' : ' (Select tickets to see price)'}</span>
+              <span data-testid="total-price">${calculateTotal()}</span>
+            </div>
           </div>
           
           {/* Action Buttons */}

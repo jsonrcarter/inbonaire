@@ -25,6 +25,7 @@ import {
   UserPlus
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { calculateInPersonFee, calculateOnlineFee } from "@shared/pricing";
 
 interface OrderItem {
   id: number;
@@ -84,7 +85,15 @@ export function OrderPopup({
 
   const deliveryFee = orderType === "delivery" ? 3.50 : 0;
   const tax = (subtotal + deliveryFee) * 0.1; // 10% tax
-  const total = subtotal + deliveryFee + tax;
+  
+  // Calculate transaction fee based on payment method
+  // Cash = in-person (2.9%), Card = online (2.9% + $0.30)
+  const baseAmountForFee = subtotal + deliveryFee;
+  const transactionFee = paymentMethod === "cash" 
+    ? calculateInPersonFee(baseAmountForFee)
+    : calculateOnlineFee(baseAmountForFee);
+  
+  const total = subtotal + deliveryFee + tax + transactionFee;
 
   const generatePoolCode = () => {
     const code = Math.random().toString(36).substring(2, 8).toUpperCase();
@@ -202,6 +211,11 @@ export function OrderPopup({
                       <span>Tax (10%):</span>
                       <span>${tax.toFixed(2)}</span>
                     </div>
+                    <div className="flex justify-between">
+                      <span>Transaction Fee ({paymentMethod === "cash" ? "In-Person" : "Online"}):</span>
+                      <span>${transactionFee.toFixed(2)}</span>
+                    </div>
+                    <Separator />
                     <div className="flex justify-between text-lg font-bold">
                       <span>Total:</span>
                       <span>${total.toFixed(2)}</span>
@@ -447,6 +461,25 @@ export function OrderPopup({
                   <Separator />
 
                   <div className="space-y-2">
+                    <div className="flex justify-between text-sm">
+                      <span>Subtotal:</span>
+                      <span>${subtotal.toFixed(2)}</span>
+                    </div>
+                    {orderType === "delivery" && (
+                      <div className="flex justify-between text-sm">
+                        <span>Delivery Fee:</span>
+                        <span>${deliveryFee.toFixed(2)}</span>
+                      </div>
+                    )}
+                    <div className="flex justify-between text-sm">
+                      <span>Tax (10%):</span>
+                      <span>${tax.toFixed(2)}</span>
+                    </div>
+                    <div className="flex justify-between text-sm">
+                      <span>Transaction Fee ({paymentMethod === "cash" ? "In-Person" : "Online"}):</span>
+                      <span>${transactionFee.toFixed(2)}</span>
+                    </div>
+                    <Separator />
                     <div className="flex justify-between text-lg font-bold">
                       <span>Total Amount:</span>
                       <span>${total.toFixed(2)}</span>
