@@ -25,7 +25,7 @@ import {
   UserPlus
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-import { calculateInPersonFee, calculateOnlineFee } from "@shared/pricing";
+import { calculateInPersonFee, calculateOnlineFee, PRICING } from "@shared/pricing";
 
 interface OrderItem {
   id: number;
@@ -84,7 +84,7 @@ export function OrderPopup({
   }, 0);
 
   const deliveryFee = orderType === "delivery" ? 3.50 : 0;
-  const tax = (subtotal + deliveryFee) * 0.1; // 10% tax
+  const tax = subtotal * PRICING.TAX_RATES.SERVICES; // 6% tax for restaurant services (Bonaire rate)
   
   // Calculate transaction fee based on payment method
   // Cash = in-person (2.9%), Card = online (2.9% + $0.30)
@@ -208,7 +208,7 @@ export function OrderPopup({
                       </div>
                     )}
                     <div className="flex justify-between">
-                      <span>Tax (10%):</span>
+                      <span>Tax (6%):</span>
                       <span>${tax.toFixed(2)}</span>
                     </div>
                     <div className="flex justify-between">
@@ -472,7 +472,7 @@ export function OrderPopup({
                       </div>
                     )}
                     <div className="flex justify-between text-sm">
-                      <span>Tax (10%):</span>
+                      <span>Tax (6%):</span>
                       <span>${tax.toFixed(2)}</span>
                     </div>
                     <div className="flex justify-between text-sm">
