@@ -103,6 +103,9 @@ export const PRICING = {
   }
 } as const;
 
+// Export TRANSACTION_FEES separately for convenience
+export const TRANSACTION_FEES = PRICING.TRANSACTION_FEES;
+
 /**
  * Calculate transaction fee for in-person payments
  * Formula: (amount * 1.9%) + $0.10

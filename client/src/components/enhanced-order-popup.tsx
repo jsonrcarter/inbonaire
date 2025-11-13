@@ -37,6 +37,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/use-auth";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
+import { TRANSACTION_FEES } from "@shared/pricing";
 
 interface OrderItem {
   id: number;
@@ -208,9 +209,19 @@ export function EnhancedOrderPopup({
     return sum + (parseFloat(item.price) * item.quantity);
   }, 0);
 
-  const orderFee = 2.50; // Universal order fee for all orders
-  const tax = (subtotal + orderFee) * 0.1; // 10% tax
-  const total = subtotal + orderFee + tax;
+  const deliveryFee = orderType === 'delivery' ? 3.50 : 0;
+  
+  // Calculate transaction fee based on payment method
+  const isInPersonPayment = paymentMethod === 'cash';
+  const orderSubtotalWithFees = subtotal + deliveryFee;
+  const transactionFee = isInPersonPayment
+    ? (TRANSACTION_FEES.IN_PERSON.percentageFee / 100) * orderSubtotalWithFees + TRANSACTION_FEES.IN_PERSON.fixedFee
+    : (orderSubtotalWithFees < TRANSACTION_FEES.ONLINE_ORDERS.threshold
+        ? TRANSACTION_FEES.ONLINE_ORDERS.minimumFee
+        : (TRANSACTION_FEES.ONLINE_ORDERS.percentageFee / 100) * orderSubtotalWithFees + TRANSACTION_FEES.ONLINE_ORDERS.fixedFee);
+  
+  const tax = subtotal * 0.07; // 7% tax to match backend
+  const total = subtotal + deliveryFee + transactionFee + tax;
 
   // Validation function
   const validateCurrentStep = () => {
@@ -346,8 +357,10 @@ export function EnhancedOrderPopup({
       })),
       subtotal,
       taxAmount: tax,
-      deliveryFee: orderFee,
+      deliveryFee: deliveryFee,
+      transactionFee: transactionFee,
       totalAmount: total,
+      paymentMethod: paymentMethod, // Pass actual payment method
       paymentMethodId: paymentMethod === "card" ? 1 : null, // Mock payment method
       specialInstructions: clientInfo.specialInstructions,
       deliveryAddress: orderType === "delivery" ? {
@@ -589,12 +602,23 @@ export function EnhancedOrderPopup({
                     <span>Subtotal:</span>
                     <span>${subtotal.toFixed(2)}</span>
                   </div>
-                  <div className="flex justify-between">
-                    <span>Order Fee:</span>
-                    <span>${orderFee.toFixed(2)}</span>
+                  {deliveryFee > 0 && (
+                    <div className="flex justify-between">
+                      <span>Delivery Fee:</span>
+                      <span>${deliveryFee.toFixed(2)}</span>
+                    </div>
+                  )}
+                  <div className="flex justify-between text-sm">
+                    <span className="flex items-center gap-1">
+                      Transaction Fee 
+                      <span className="text-xs text-muted-foreground">
+                        ({paymentMethod === 'cash' ? 'In-person' : 'Online'})
+                      </span>
+                    </span>
+                    <span>${transactionFee.toFixed(2)}</span>
                   </div>
                   <div className="flex justify-between">
-                    <span>Tax (10%):</span>
+                    <span>Tax (7%):</span>
                     <span>${tax.toFixed(2)}</span>
                   </div>
                   <Separator />
