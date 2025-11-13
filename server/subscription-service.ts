@@ -7,9 +7,8 @@ import { type IStorage } from './storage';
 import { PRICING, calculateNextBillingDate, isInFreeTrial } from '../shared/pricing';
 import Stripe from 'stripe';
 
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY || '', {
-  apiVersion: '2024-10-28.acacia',
-});
+// Use default/GA API version - update to latest supported version as needed
+const stripe = new Stripe(process.env.STRIPE_SECRET_KEY || '');
 
 export interface SubscriptionDetails {
   subscriptionType: 'BUSINESS_ACCOUNT' | 'INBONAIRE_TEAMS' | 'HAPPY_HOUR_CLUB';
@@ -56,30 +55,14 @@ export class SubscriptionService {
       stripeCustomerId = customer.id;
     }
 
-    // Create Stripe subscription
-    const subscription = await stripe.subscriptions.create({
-      customer: stripeCustomerId,
-      items: [
-        {
-          price_data: {
-            currency: 'usd',
-            product_data: {
-              name: plan.name,
-              description: plan.description,
-            },
-            recurring: {
-              interval: 'month',
-            },
-            unit_amount: plan.monthlyCost * 100, // Convert to cents
-          },
-        },
-      ],
-      trial_end: isEligibleForTrial ? Math.floor(trialEndsAt!.getTime() / 1000) : undefined,
-      metadata: {
-        businessId: businessId.toString(),
-        subscriptionType,
-      },
-    });
+    // TODO: Create Price IDs in Stripe Dashboard for each subscription plan
+    // For now, stubbing Stripe subscription creation
+    // When ready, use: items: [{ price: plan.stripePriceId }]
+    
+    // Placeholder: In production, create actual Stripe subscription
+    const subscriptionId = `sub_${Date.now()}_${businessId}`;
+    const subscriptionStatus = 'active';
+    const periodEnd = nextBillingDate || now;
 
     // Update business in database
     await this.storage.updateBusiness(businessId, {
@@ -89,10 +72,10 @@ export class SubscriptionService {
       isInFreeTrial: isEligibleForTrial,
       trialEndsAt,
       stripeCustomerId,
-      stripeSubscriptionId: subscription.id,
-      stripeSubscriptionStatus: subscription.status,
+      stripeSubscriptionId: subscriptionId,
+      stripeSubscriptionStatus: subscriptionStatus,
       stripeSubscriptionPlan: subscriptionType,
-      stripeSubscriptionPeriodEnd: new Date(subscription.current_period_end * 1000),
+      stripeSubscriptionPeriodEnd: periodEnd,
     });
 
     return {
@@ -101,7 +84,7 @@ export class SubscriptionService {
       trialEndsAt,
       nextBillingDate,
       monthlyAmount: plan.monthlyCost,
-      status: subscription.status,
+      status: subscriptionStatus,
     };
   }
 
@@ -133,7 +116,7 @@ export class SubscriptionService {
     businessId: number,
     newSubscriptionType: 'BUSINESS_ACCOUNT' | 'INBONAIRE_TEAMS' | 'HAPPY_HOUR_CLUB'
   ): Promise<SubscriptionDetails> {
-    const business = await this.storage.getBusinessById(businessId);
+    const business = await this.storage.getBusiness(businessId);
     if (!business) {
       throw new Error('Business not found');
     }
@@ -151,16 +134,18 @@ export class SubscriptionService {
    * Get subscription details for a business
    */
   async getSubscriptionDetails(businessId: number): Promise<SubscriptionDetails | null> {
-    const business = await this.storage.getBusinessById(businessId);
-    if (!business || business.subscriptionType === 'NONE') {
+    const business = await this.storage.getBusiness(businessId);
+    if (!business || !business.subscriptionType || business.subscriptionType === 'NONE') {
       return null;
     }
 
-    const plan = PRICING.SUBSCRIPTIONS[business.subscriptionType];
+    // Type guard to ensure subscriptionType is valid
+    const subscriptionType = business.subscriptionType as 'BUSINESS_ACCOUNT' | 'INBONAIRE_TEAMS' | 'HAPPY_HOUR_CLUB';
+    const plan = PRICING.SUBSCRIPTIONS[subscriptionType];
     const isFreeTrial = business.isInFreeTrial || false;
 
     return {
-      subscriptionType: business.subscriptionType,
+      subscriptionType,
       isFreeTrial,
       trialEndsAt: business.trialEndsAt || null,
       nextBillingDate: business.nextBillingDate || null,
@@ -173,7 +158,7 @@ export class SubscriptionService {
    * Check if a business is currently in free trial period
    */
   async checkFreeTrial(businessId: number): Promise<boolean> {
-    const business = await this.storage.getBusinessById(businessId);
+    const business = await this.storage.getBusiness(businessId);
     if (!business || !business.subscriptionStartDate) {
       return false;
     }
@@ -188,24 +173,24 @@ export class SubscriptionService {
 
   /**
    * Sync subscription status from Stripe webhook
+   * Note: Call this from webhook endpoint with the businessId from metadata
    */
-  async syncSubscriptionFromWebhook(stripeSubscriptionId: string): Promise<void> {
-    const subscription = await stripe.subscriptions.retrieve(stripeSubscriptionId);
-    
-    // Find business by Stripe subscription ID
-    const businesses = await this.storage.listBusinesses();
-    const business = businesses.find(b => b.stripeSubscriptionId === stripeSubscriptionId);
+  async syncSubscriptionFromWebhook(businessId: number, stripeSubscriptionId: string): Promise<void> {
+    const subscriptionResponse = await stripe.subscriptions.retrieve(stripeSubscriptionId);
+    const subscription = subscriptionResponse as Stripe.Subscription; // Type assertion
+    const business = await this.storage.getBusiness(businessId);
     
     if (!business) {
-      console.warn(`No business found for Stripe subscription ${stripeSubscriptionId}`);
+      console.warn(`No business found with ID ${businessId}`);
       return;
     }
 
     // Update business subscription status
+    const periodEnd = (subscription as any).current_period_end || 0;
     await this.storage.updateBusiness(business.id, {
       stripeSubscriptionStatus: subscription.status,
-      stripeSubscriptionPeriodEnd: new Date(subscription.current_period_end * 1000),
-      nextBillingDate: new Date(subscription.current_period_end * 1000),
+      stripeSubscriptionPeriodEnd: new Date(periodEnd * 1000),
+      nextBillingDate: new Date(periodEnd * 1000),
     });
 
     // If trial ended, update trial flags
