@@ -17,7 +17,7 @@ import { initializeAdCampaigns, getBusinessesWithPremiumStatus, activateAdCampai
 import { syncManager } from './sync-manager';
 import { randomUUID, createHash } from 'crypto';
 import { SubscriptionService } from './subscription-service';
-import { TRANSACTION_FEES } from '@shared/pricing';
+import { TRANSACTION_FEES, PRICING } from '@shared/pricing';
 
 // Utility function to check if a business is currently open based on hours
 function isBusinessOpen(hours: any[]): boolean {
@@ -3079,7 +3079,7 @@ app.post("/api/business/setup", async (req, res) => {
         subtotal += parseFloat(menuItem.price.replace('$', '')) * item.quantity;
       }
 
-      const taxAmount = subtotal * 0.07; // 7% tax
+      const taxAmount = subtotal * PRICING.TAX_RATES.SERVICES; // 6% tax for restaurant services (Bonaire rate)
       const deliveryFee = serviceType === 'DELIVERY' ? 3.50 : 0;
       
       // Calculate transaction fee based on payment method
@@ -3282,7 +3282,7 @@ app.post("/api/business/setup", async (req, res) => {
         subtotal += parseFloat(menuItem.price.replace('$', '')) * item.quantity;
       }
 
-      const taxAmount = subtotal * 0.07;
+      const taxAmount = subtotal * PRICING.TAX_RATES.SERVICES; // 6% tax for restaurant services (Bonaire rate)
       const userTotal = subtotal + taxAmount;
 
       // Create individual order for this user
