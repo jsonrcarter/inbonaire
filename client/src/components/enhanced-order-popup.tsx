@@ -97,7 +97,7 @@ export function EnhancedOrderPopup({
   const [manualDeliveryAddress, setManualDeliveryAddress] = useState("");
   const [gpsLocation, setGpsLocation] = useState<{lat: number, lng: number} | null>(null);
   const [isLoadingGPS, setIsLoadingGPS] = useState(false);
-  
+
   const { user } = useAuth();
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -143,7 +143,7 @@ export function EnhancedOrderPopup({
     }
 
     setIsAutoFillLoading(true);
-    
+
     try {
       // Auto-fill from user account
       const updatedClientInfo: ClientInfo = {
@@ -177,7 +177,7 @@ export function EnhancedOrderPopup({
 
       setClientInfo(updatedClientInfo);
       setClientInfoSource("auto");
-      
+
       toast({
         title: "✅ Client information loaded",
         description: "Customer details have been auto-filled from their account.",
@@ -210,7 +210,7 @@ export function EnhancedOrderPopup({
   }, 0);
 
   const deliveryFee = orderType === 'delivery' ? 3.50 : 0;
-  
+
   // Calculate transaction fee based on payment method using shared helpers
   // Fee is applied to subtotal + deliveryFee (matches backend calculation)
   const isInPersonPayment = paymentMethod === 'cash';
@@ -218,14 +218,14 @@ export function EnhancedOrderPopup({
   const transactionFee = isInPersonPayment
     ? calculateInPersonFee(feeBase)
     : calculateOnlineFee(feeBase);
-  
+
   const tax = subtotal * 0.07; // 7% tax to match backend
   const total = subtotal + deliveryFee + transactionFee + tax;
 
   // Validation function
   const validateCurrentStep = () => {
     const currentStepData = steps[currentStep];
-    
+
     switch (currentStepData.id) {
       case "order":
         if (orderItems.length === 0) {
@@ -386,12 +386,12 @@ export function EnhancedOrderPopup({
       });
       return;
     }
-    
+
     setClientInfo(prev => ({
       ...prev,
       [field]: value
     }));
-    
+
     if (clientInfoSource === "auto") {
       setClientInfoSource("manual");
     }
@@ -400,7 +400,7 @@ export function EnhancedOrderPopup({
   // Get current GPS location
   const getCurrentLocation = () => {
     setIsLoadingGPS(true);
-    
+
     if (!navigator.geolocation) {
       toast({
         title: "Geolocation Not Supported",
@@ -416,7 +416,7 @@ export function EnhancedOrderPopup({
         const { latitude, longitude } = position.coords;
         setGpsLocation({ lat: latitude, lng: longitude });
         setDeliveryLocationType("gps");
-        
+
         // Reverse geocode to get address
         fetch(`https://maps.googleapis.com/maps/api/geocode/json?latlng=${latitude},${longitude}&key=${import.meta.env.VITE_GOOGLE_MAPS_API_KEY}`)
           .then(res => res.json())
@@ -428,7 +428,7 @@ export function EnhancedOrderPopup({
           })
           .catch(error => console.error("Reverse geocoding error:", error))
           .finally(() => setIsLoadingGPS(false));
-        
+
         toast({
           title: "Location Found",
           description: "Your current location has been set as the delivery address.",
@@ -473,7 +473,7 @@ export function EnhancedOrderPopup({
   const generatePoolCode = async () => {
     const code = Math.random().toString(36).substring(2, 8).toUpperCase();
     setPoolCode(code);
-    
+
     // Generate QR code
     try {
       const QRCode = (await import('qrcode')).default;
@@ -483,7 +483,7 @@ export function EnhancedOrderPopup({
         margin: 1
       });
       setPoolQRCode(qrDataUrl);
-      
+
       toast({
         title: "Pool Payment Created",
         description: `Pool code: ${code}`,
@@ -510,7 +510,7 @@ export function EnhancedOrderPopup({
   // Share pool payment link
   const sharePoolLink = async () => {
     const poolLink = `${window.location.origin}/pool/${poolCode}`;
-    
+
     if (navigator.share) {
       try {
         await navigator.share({
@@ -684,7 +684,7 @@ export function EnhancedOrderPopup({
                             {isLoadingGPS ? "Getting..." : "Use GPS"}
                           </span>
                         </Button>
-                        
+
                         <Button
                           variant={deliveryLocationType === "home" ? "default" : "outline"}
                           onClick={useHomeAddress}
@@ -736,7 +736,7 @@ export function EnhancedOrderPopup({
                     <Skeleton className="h-4 w-3/4" />
                   </div>
                 )}
-                
+
                 <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-2">
                     <Label htmlFor="name">Full Name *</Label>
@@ -759,7 +759,7 @@ export function EnhancedOrderPopup({
                     />
                   </div>
                 </div>
-                
+
                 <div className="space-y-2">
                   <Label htmlFor="email">Email Address</Label>
                   <Input
@@ -925,7 +925,7 @@ export function EnhancedOrderPopup({
                       <p className="text-sm text-muted-foreground">
                         Share this order with friends. Everyone can add items and split the cost.
                       </p>
-                      
+
                       {poolCode && (
                         <div className="space-y-3">
                           {/* QR Code */}
@@ -934,7 +934,7 @@ export function EnhancedOrderPopup({
                               <img src={poolQRCode} alt="Pool Payment QR Code" className="w-40 h-40" />
                             </div>
                           )}
-                          
+
                           {/* Pool Code */}
                           <div className="p-3 bg-white rounded border">
                             <Label className="text-xs text-muted-foreground">Pool Code</Label>
@@ -950,7 +950,7 @@ export function EnhancedOrderPopup({
                               </Button>
                             </div>
                           </div>
-                          
+
                           {/* Status */}
                           <div className="p-3 bg-white rounded border">
                             <div className="flex justify-between items-center">
@@ -1070,7 +1070,7 @@ export function EnhancedOrderPopup({
             >
               Previous
             </Button>
-            
+
             <Button 
               onClick={handleNext}
               disabled={createOrderMutation.isPending}
