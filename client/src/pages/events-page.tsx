@@ -47,6 +47,9 @@ import { useSwipeRegistration } from "@/hooks/use-swipe-registration";
 import { NavigationStep } from "@/lib/navigation-sequence";
 import { useSwipeNavigation } from "@/contexts/swipe-navigation-context";
 import { useLanguage } from '@/hooks/use-language';
+import { calculateOnlineFee } from "@shared/pricing";
+import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogAction } from "@/components/ui/alert-dialog";
+import { Separator } from "@/components/ui/separator";
 
 export default function EventsPage() {
   const { t } = useLanguage();
@@ -73,6 +76,17 @@ export default function EventsPage() {
   const [selectedEvent, setSelectedEvent] = useState<any>(null);
   const [showEventDetails, setShowEventDetails] = useState(false);
   const [selectedHappyHour, setSelectedHappyHour] = useState<any>(null);
+  
+  // Gift sending states
+  const [showInsufficientFundsDialog, setShowInsufficientFundsDialog] = useState(false);
+  const [giftTransactionDetails, setGiftTransactionDetails] = useState<{
+    item: any;
+    subtotal: number;
+    transactionFee: number;
+    total: number;
+    currentBalance: number;
+    shortfall?: number;
+  } | null>(null);
   const [showHappyHourDetails, setShowHappyHourDetails] = useState(false);
   const [, navigate] = useLocation();
   const [showWishlistPopup, setShowWishlistPopup] = useState(false);
@@ -129,6 +143,83 @@ export default function EventsPage() {
       });
     },
   });
+
+  // Send gift mutation with transaction fee calculation
+  const sendGiftMutation = useMutation({
+    mutationFn: async (giftData: any) => {
+      const response = await apiRequest("POST", "/api/gifts/send", giftData);
+      return response.json();
+    },
+    onSuccess: (data) => {
+      if (data.success) {
+        toast({
+          title: "Gift Request Sent!",
+          description: data.message,
+        });
+        setShowWishlistPopup(false);
+      }
+    },
+    onError: (error: any) => {
+      const errorData = error.json ? error.json() : {};
+      if (errorData.error === 'Insufficient funds in inWallet account.') {
+        setShowInsufficientFundsDialog(true);
+      } else {
+        toast({
+          title: "Error",
+          description: errorData.error || "Failed to send gift",
+          variant: "destructive",
+        });
+      }
+    },
+  });
+
+  // Handle gift sending with transaction fee calculation
+  const handleSendGift = async (item: any, receiverId: number, receiverName: string) => {
+    const subtotal = parseFloat(item.price);
+    const transactionFee = calculateOnlineFee(subtotal);
+    const total = subtotal + transactionFee;
+
+    // Fetch current wallet balance
+    try {
+      const walletResponse = await fetch(`/api/wallet/${user?.id}`, {
+        credentials: 'include'
+      });
+      const walletData = await walletResponse.json();
+      const currentBalance = walletData.balance || 0;
+
+      // Store transaction details for display
+      setGiftTransactionDetails({
+        item,
+        subtotal,
+        transactionFee,
+        total,
+        currentBalance,
+        shortfall: total > currentBalance ? total - currentBalance : undefined
+      });
+
+      // Check if sufficient funds
+      if (total > currentBalance) {
+        setShowInsufficientFundsDialog(true);
+        return;
+      }
+
+      // Send gift request
+      sendGiftMutation.mutate({
+        receiverId,
+        giftItemId: item.id,
+        giftType: 'wishlist_item',
+        giftValue: subtotal,
+        giftDescription: item.name,
+        message: `Birthday gift from ${user?.username || 'a friend'}`
+      });
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "Failed to check wallet balance",
+        variant: "destructive",
+      });
+    }
+  };
 
   // Auto-scroll for sponsored slideshow
   React.useEffect(() => {
@@ -485,14 +576,6 @@ export default function EventsPage() {
       businessName: "Deep Blue Diving"
     }
   ];
-
-  const handleSendGift = (friendId: number) => {
-    const friend = friendsWithBirthdays.find(f => f.id === friendId);
-    toast({
-      title: "Gift Sent!",
-      description: `Birthday gift sent to ${friend?.name}`,
-    });
-  };
 
   const handleStartChat = (friendId: number) => {
     // Navigate to chat page with the friend's user ID
@@ -1816,17 +1899,12 @@ export default function EventsPage() {
                         </div>
                         <Button
                           className="self-end"
-                          onClick={() => {
-                            toast({
-                              title: "Gift Request Sent!",
-                              description: `You've sent a gift request for ${item.name} to ${selectedBirthdayFriend.name}`,
-                            });
-                            setShowWishlistPopup(false);
-                          }}
+                          onClick={() => handleSendGift(item, selectedBirthdayFriend.id, selectedBirthdayFriend.name)}
+                          disabled={sendGiftMutation.isPending}
                           data-testid={`button-send-wishlist-item-${item.id}`}
                         >
                           <Gift className="h-4 w-4 mr-2" />
-                          Send This Gift
+                          {sendGiftMutation.isPending ? 'Sending...' : 'Send This Gift'}
                         </Button>
                       </div>
                     </CardContent>
@@ -1855,6 +1933,60 @@ export default function EventsPage() {
           eventLocation={eventForPurchase.location}
         />
       )}
+
+      {/* Insufficient Funds Dialog */}
+      <AlertDialog open={showInsufficientFundsDialog} onOpenChange={setShowInsufficientFundsDialog}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Insufficient funds in inWallet account.</AlertDialogTitle>
+            <AlertDialogDescription>
+              {giftTransactionDetails && (
+                <div className="space-y-3 mt-4">
+                  <div className="p-4 bg-muted rounded-lg space-y-2">
+                    <div className="flex justify-between text-sm">
+                      <span>Gift Item:</span>
+                      <span className="font-semibold">{giftTransactionDetails.item.name}</span>
+                    </div>
+                    <div className="flex justify-between text-sm">
+                      <span>Subtotal:</span>
+                      <span className="font-semibold">${giftTransactionDetails.subtotal.toFixed(2)}</span>
+                    </div>
+                    <div className="flex justify-between text-sm">
+                      <span>Transaction Fee (Online):</span>
+                      <span className="font-semibold">${giftTransactionDetails.transactionFee.toFixed(2)}</span>
+                    </div>
+                    <Separator />
+                    <div className="flex justify-between font-bold">
+                      <span>Total Required:</span>
+                      <span className="text-primary">${giftTransactionDetails.total.toFixed(2)}</span>
+                    </div>
+                  </div>
+                  <div className="p-4 bg-destructive/10 rounded-lg space-y-2 border border-destructive/20">
+                    <div className="flex justify-between text-sm">
+                      <span>Current Balance:</span>
+                      <span className="font-semibold">${giftTransactionDetails.currentBalance.toFixed(2)}</span>
+                    </div>
+                    {giftTransactionDetails.shortfall && (
+                      <div className="flex justify-between text-sm text-destructive font-bold">
+                        <span>Shortfall:</span>
+                        <span>-${giftTransactionDetails.shortfall.toFixed(2)}</span>
+                      </div>
+                    )}
+                  </div>
+                  <p className="text-sm text-muted-foreground">
+                    Please add funds to your inWallet account to send this gift.
+                  </p>
+                </div>
+              )}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogAction onClick={() => setShowInsufficientFundsDialog(false)}>
+              OK
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

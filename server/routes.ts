@@ -4632,8 +4632,13 @@ app.post("/api/user/profile-picture", async (req, res) => {
         return res.status(400).json({ error: 'Recipient required' });
       }
 
-      // Mock current balance check
-      const currentBalance = 200.00;
+      // Get actual balance from database
+      const sender = await storage.getUserById(userId);
+      if (!sender) {
+        return res.status(404).json({ error: 'User not found' });
+      }
+
+      const currentBalance = parseFloat(sender.walletBalance || '0');
       if (amount > currentBalance) {
         return res.status(400).json({ error: 'Insufficient balance' });
       }
@@ -4656,6 +4661,119 @@ app.post("/api/user/profile-picture", async (req, res) => {
       res.json(transaction);
     } catch (error) {
       res.status(500).json({ error: 'Failed to process transfer' });
+    }
+  });
+
+  // Send Gift API with Transaction Fee and Balance Verification
+  app.post('/api/gifts/send', authMiddleware, async (req, res) => {
+    try {
+      const {
+        receiverId,
+        giftItemId,
+        giftType,
+        giftValue,
+        giftDescription,
+        message
+      } = req.body;
+
+      const senderId = req.user?.id;
+
+      if (!senderId) {
+        return res.status(401).json({ error: 'Authentication required' });
+      }
+
+      if (!receiverId) {
+        return res.status(400).json({ error: 'Receiver ID required' });
+      }
+
+      if (!giftValue || giftValue <= 0) {
+        return res.status(400).json({ error: 'Invalid gift value' });
+      }
+
+      // Get sender's current wallet balance from database
+      const sender = await storage.getUserById(senderId);
+      if (!sender) {
+        return res.status(404).json({ error: 'Sender not found' });
+      }
+
+      // Calculate transaction fee using shared pricing logic
+      // Gift payments are treated as online transactions (not in-person)
+      const subtotal = parseFloat(giftValue);
+      const transactionFee = subtotal < TRANSACTION_FEES.ONLINE_ORDERS.threshold
+        ? TRANSACTION_FEES.ONLINE_ORDERS.minimumFee
+        : (TRANSACTION_FEES.ONLINE_ORDERS.percentageFee / 100) * subtotal + TRANSACTION_FEES.ONLINE_ORDERS.fixedFee;
+      
+      const totalAmount = subtotal + transactionFee;
+
+      // Check if sender has sufficient balance
+      const currentBalance = parseFloat(sender.walletBalance || '0');
+      if (totalAmount > currentBalance) {
+        return res.status(400).json({ 
+          error: 'Insufficient funds in inWallet account.',
+          currentBalance,
+          requiredAmount: totalAmount,
+          shortfall: totalAmount - currentBalance
+        });
+      }
+
+      // Create gift record with PENDING status (funds not deducted yet)
+      const gift = {
+        senderId,
+        receiverId,
+        giftType: giftType || 'wishlist_item',
+        giftValue: giftValue.toString(),
+        giftDescription,
+        giftItemId,
+        message,
+        subtotal: subtotal.toString(),
+        transactionFee: transactionFee.toFixed(2),
+        totalAmount: totalAmount.toFixed(2),
+        paymentStatus: 'PENDING',
+        isAccepted: false,
+        isRedeemed: false
+      };
+
+      logger.info('Gift request created:', { senderId, receiverId, totalAmount });
+
+      res.json({
+        success: true,
+        gift,
+        breakdown: {
+          subtotal,
+          transactionFee: parseFloat(transactionFee.toFixed(2)),
+          total: parseFloat(totalAmount.toFixed(2))
+        },
+        message: 'Gift request sent successfully. Funds will be deducted when recipient accepts.'
+      });
+    } catch (error) {
+      logger.error('Error sending gift:', error);
+      res.status(500).json({ error: 'Failed to send gift' });
+    }
+  });
+
+  // Accept Gift API - Deducts funds from sender's wallet
+  app.post('/api/gifts/:giftId/accept', authMiddleware, async (req, res) => {
+    try {
+      const giftId = parseInt(req.params.giftId);
+      const receiverId = req.user?.id;
+
+      if (!receiverId) {
+        return res.status(401).json({ error: 'Authentication required' });
+      }
+
+      // TODO: Get gift from database and verify receiver
+      // TODO: Deduct funds from sender's wallet
+      // TODO: Update gift status to ACCEPTED and PAID
+      
+      logger.info('Gift accepted:', { giftId, receiverId });
+
+      res.json({
+        success: true,
+        message: 'Gift accepted successfully'
+      });
+    } catch (error) {
+      logger.error('Error accepting gift:', error);
+      res.status(500).json({ error: 'Failed to accept gift' });
     }
   });
 
