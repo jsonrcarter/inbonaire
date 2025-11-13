@@ -1,0 +1,67 @@
+1 = yes
+2 = yes
+3= yes
+
+please check the UI and make sure the following is true and propperly implimented, displaying and working. 
+The Replit Assistant gave me the following as a summery of the system. (by replit assistant): 
+ Checkout Window Steps (Multi-Step Process) 
+The Enhanced Order Popup uses a step-based navigation rather than traditional tabs. The steps vary based on whether the user is logged in:
+
+For Logged-In Users (2 Steps):
+Order Details - Required
+Payment - Required
+For Guest/Non-Logged-In Users (3 Steps):
+Order Details - Required
+Client Info - Required
+Payment - Required
+Step Breakdown:
+Step 1: Order Details
+Contains:
+
+Order items list with quantities and prices
+Order summary (subtotal, delivery fee, transaction fee, tax, total)
+Service Type Selection:
+Pickup 🕐
+Delivery 📍
+Delivery Location Options (if delivery is selected):
+Manual Address Entry (textarea)
+GPS Location (current location button)
+Home Address (from user profile button)
+Step 2: Client Info (Hidden for logged-in users)
+Contains:
+
+Full Name* (required)
+Phone Number* (required)
+Email Address
+Delivery Address* (required if delivery selected)
+Special Instructions
+Auto-fill badge (when data is loaded from user account)
+Lock indicator (for non-manager users)
+Step 3: Payment
+Contains:
+
+Payment Method Selection (4 tiles):
+
+InWallet 💳 - Digital wallet payment
+Pool Payment 👥 - Split payment with friends
+Credit/Debit Card 💳 - Stripe integration
+Cash/Tap 💵 - Pay on pickup/delivery
+Payment Method Details (shows based on selection):
+
+InWallet: Balance display, instant confirmation
+Pool Payment: QR code, pool code, participant tracking, share buttons
+Credit/Debit Card: Security badge, supported cards info
+Cash/Tap: Total to pay, no prepayment required
+Order Summary (final review):
+
+Service Type
+Customer Name
+Payment Method
+Total Amount
+Navigation:
+Progress Indicator at top showing current step
+Previous/Next buttons at bottom
+Enter key navigation support
+Validation on each step before proceeding
+Final button changes to "Complete Order" on last step
+The Client Info step is automatically hidden and auto-filled for logged-in users, streamlining the checkout process.
