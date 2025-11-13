@@ -755,9 +755,11 @@ export const newOrders = pgTable("new_orders", {
   subtotal: decimal("subtotal", { precision: 10, scale: 2 }).notNull(),
   taxAmount: decimal("tax_amount", { precision: 10, scale: 2 }).default('0'),
   deliveryFee: decimal("delivery_fee", { precision: 10, scale: 2 }).default('0'),
+  transactionFee: decimal("transaction_fee", { precision: 10, scale: 2 }).default('0'),
   tipAmount: decimal("tip_amount", { precision: 10, scale: 2 }).default('0'),
   paymentStatus: newPaymentStatusEnum("payment_status").default('PENDING'),
   paymentMethodId: integer("payment_method_id"),
+  paymentMethod: text("payment_method"), // 'cash', 'card', 'inwallet', 'pool'
   specialInstructions: text("special_instructions"),
   estimatedTime: integer("estimated_time"), // in minutes
   scheduledFor: timestamp("scheduled_for"),
