@@ -21,6 +21,7 @@ import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { useToast } from "@/hooks/use-toast";
 import { ContactlessPayment } from "@/components/contactless-payment";
+import { calculateInPersonFee, calculateOnlineFee } from "@shared/pricing";
 
 // Initialize Stripe
 const stripePromise = import.meta.env.VITE_STRIPE_PUBLIC_KEY 
@@ -172,7 +173,15 @@ export function PaymentDialog({
     ? (subtotal * (tipPercentage / 100)) 
     : (customTipAmount ? parseFloat(customTipAmount) : 0);
   
-  const total = subtotal + tax + tipAmount + serviceFee;
+  // Calculate transaction fee based on payment method using shared helpers
+  // Fee is applied to subtotal + serviceFee (before tips and tax)
+  const isInPersonPayment = paymentMethod === 'cash';
+  const feeBase = subtotal + serviceFee;
+  const transactionFee = isInPersonPayment
+    ? calculateInPersonFee(feeBase)
+    : calculateOnlineFee(feeBase);
+  
+  const total = subtotal + tax + tipAmount + serviceFee + transactionFee;
   
   // Pool members state for pool payment
   const [poolMembers, setPoolMembers] = useState<Array<{
@@ -518,6 +527,15 @@ export function PaymentDialog({
                   <span>{formatCurrency(serviceFee)}</span>
                 </div>
               )}
+              <div className="flex justify-between text-sm">
+                <span className="flex items-center gap-1">
+                  Transaction Fee
+                  <span className="text-xs text-muted-foreground">
+                    ({paymentMethod === 'cash' ? 'In-person' : 'Online'})
+                  </span>
+                </span>
+                <span>{formatCurrency(transactionFee)}</span>
+              </div>
               {tipAmount > 0 && (
                 <div className="flex justify-between">
                   <span>Tip {tipPercentage ? `(${formatPercentage(tipPercentage)})` : ''}</span>

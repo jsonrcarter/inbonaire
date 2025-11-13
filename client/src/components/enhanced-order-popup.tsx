@@ -37,7 +37,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/use-auth";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
-import { TRANSACTION_FEES } from "@shared/pricing";
+import { calculateInPersonFee, calculateOnlineFee } from "@shared/pricing";
 
 interface OrderItem {
   id: number;
@@ -211,14 +211,13 @@ export function EnhancedOrderPopup({
 
   const deliveryFee = orderType === 'delivery' ? 3.50 : 0;
   
-  // Calculate transaction fee based on payment method
+  // Calculate transaction fee based on payment method using shared helpers
+  // Fee is applied to subtotal + deliveryFee (matches backend calculation)
   const isInPersonPayment = paymentMethod === 'cash';
-  const orderSubtotalWithFees = subtotal + deliveryFee;
+  const feeBase = subtotal + deliveryFee;
   const transactionFee = isInPersonPayment
-    ? (TRANSACTION_FEES.IN_PERSON.percentageFee / 100) * orderSubtotalWithFees + TRANSACTION_FEES.IN_PERSON.fixedFee
-    : (orderSubtotalWithFees < TRANSACTION_FEES.ONLINE_ORDERS.threshold
-        ? TRANSACTION_FEES.ONLINE_ORDERS.minimumFee
-        : (TRANSACTION_FEES.ONLINE_ORDERS.percentageFee / 100) * orderSubtotalWithFees + TRANSACTION_FEES.ONLINE_ORDERS.fixedFee);
+    ? calculateInPersonFee(feeBase)
+    : calculateOnlineFee(feeBase);
   
   const tax = subtotal * 0.07; // 7% tax to match backend
   const total = subtotal + deliveryFee + transactionFee + tax;
