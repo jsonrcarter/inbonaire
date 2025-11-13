@@ -5,6 +5,16 @@
 
 export const PRICING = {
   /**
+   * Tax Rates (Bonaire)
+   * Source: Bonaire expenditure tax regulations
+   */
+  TAX_RATES: {
+    GOODS: 0.08, // 8% tax rate for supply of goods
+    SERVICES: 0.06, // 6% tax rate for rendering of services
+    description: "Bonaire expenditure tax rates - 8% for goods, 6% for services"
+  },
+
+  /**
    * Transaction Fees
    */
   TRANSACTION_FEES: {
