@@ -1,0 +1,86 @@
+{
+  "prompt_title": "Integrate Pricing & Subscription Logic for inBonaire Platform",
+  "description": "This prompt updates the inBonaire app to include the finalized transaction fees, subscription pricing, and the 1st-month-free offer for new business accounts.",
+
+  "instructions": {
+    "step_1": "Review and verify that all pricing logic and subscription settings are stored in a secure constants or config file (e.g., config/pricing.ts or constants/pricing.json).",
+
+    "step_2": "Implement and preset the following pricing structure across the app and database models (Business Account, inBonaire Teams, Happy Hour Club, Advertisements, and Transaction Fees).",
+
+    "pricing_structure": {
+      "transaction_fees": {
+        "in_person": {
+          "percentage_fee": 1.9,
+          "fixed_fee_usd": 0.10,
+          "description": "Applied to all in-person transactions processed through the Teams POS app."
+        },
+        "online_orders": {
+          "minimum_fee_usd": 2.50,
+          "percentage_fee": 4.5,
+          "fixed_fee_usd": 0.50,
+          "threshold_usd": 50,
+          "description": "For online orders under $50, apply flat $2.50. For $50+, apply 4.5% + $0.50."
+        }
+      },
+      "subscriptions": {
+        "business_account": {
+          "monthly_cost_usd": 35,
+          "first_month_free": true,
+          "description": "Includes business dashboard, analytics, menu management, and profile listing."
+        },
+        "inbonaire_teams": {
+          "monthly_cost_usd": 65,
+          "first_month_free": true,
+          "description": "Includes full POS system, order management, and restaurant tools."
+        },
+        "happy_hour_club": {
+          "monthly_cost_usd": 80,
+          "description": "Premium promotional visibility in Happy Hour Club section."
+        }
+      },
+      "advertising": {
+        "weekly_special": {
+          "cost_usd": 27,
+          "duration": "1 week",
+          "description": "Promote limited-time offers or menu items in weekly highlight section."
+        },
+        "monthly_banner": {
+          "cost_usd": 95,
+          "duration": "1 month",
+          "description": "High-visibility banner promotion across app sections."
+        }
+      }
+    },
+
+    "step_3": "Integrate logic for 'First Month Free' for all NEW business registrations.",
+    "first_month_free_logic": {
+      "target_accounts": ["business_account", "inbonaire_teams"],
+      "condition": "When a new business account is created (first registration date), system sets next_billing_date to registration_date + 30 days, and subscription_fee = 0 for the first 30 days.",
+      "notes": "Ensure recurring billing activates automatically after the free trial period expires."
+    },
+
+    "step_4": "Update Stripe or payment gateway settings to use these new pricing tiers.",
+    "payment_gateway_sync": {
+      "task": "Ensure all pricing tiers, transaction percentages, and subscription costs match these defined values in Stripe Dashboard or equivalent API endpoints.",
+      "checkpoints": [
+        "Verify in-person transaction percentage matches 1.9%",
+        "Verify online orders logic: if order < $50 = $2.50 fee, else = 4.5% + $0.50",
+        "Verify first month free tag applies at subscription creation"
+      ]
+    },
+
+    "step_5": "Add a Pricing Table section in Business Settings page or Subscription Settings page of the dashboard to display all fees and subscription tiers clearly for transparency.",
+    
+    "step_6": "Test and validate all scenarios:",
+    "test_cases": [
+      "✅ Create new business account → verify first month = free (0 charge).",
+      "✅ Process in-person payment → check fee = 1.9% + $0.10.",
+      "✅ Process online order under $50 → check fee = $2.50 flat.",
+      "✅ Process online order $50+ → check fee = 4.5% + $0.50.",
+      "✅ Create new Teams subscription → confirm free month applied.",
+      "✅ Display all pricing and active subscriptions in admin and business dashboards."
+    ],
+
+    "final_step": "Rebuild the app, reset cache, and redeploy the updated system. Confirm changes are live in both Preview and Deployed versions."
+  }
+}

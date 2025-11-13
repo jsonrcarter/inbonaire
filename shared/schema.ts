@@ -117,6 +117,9 @@ export const businessTypeEnum = pgEnum('business_type', ['RESTAURANT', 'SHOP', '
 // Verification status enum
 export const verificationStatusEnum = pgEnum('verification_status', ['PENDING', 'VERIFIED', 'REJECTED']);
 
+// Subscription type enum
+export const subscriptionTypeEnum = pgEnum('subscription_type', ['NONE', 'BUSINESS_ACCOUNT', 'INBONAIRE_TEAMS', 'HAPPY_HOUR_CLUB']);
+
 // Business schema
 export const businesses = pgTable("businesses", {
   id: serial("id").primaryKey(),
@@ -151,6 +154,20 @@ export const businesses = pgTable("businesses", {
   // Layout preferences
   layoutStyle: text("layout_style"), // "restaurant", "retail", "service"
   displayMode: text("display_mode").default("grid"), // "grid", "list", "card"
+
+  // Subscription & Billing
+  subscriptionType: subscriptionTypeEnum("subscription_type").default('NONE'),
+  subscriptionStartDate: timestamp("subscription_start_date"),
+  nextBillingDate: timestamp("next_billing_date"),
+  isInFreeTrial: boolean("is_in_free_trial").default(false),
+  trialEndsAt: timestamp("trial_ends_at"),
+  
+  // Stripe integration
+  stripeCustomerId: text("stripe_customer_id"),
+  stripeSubscriptionId: text("stripe_subscription_id"),
+  stripeSubscriptionStatus: text("stripe_subscription_status"),
+  stripeSubscriptionPlan: text("stripe_subscription_plan"),
+  stripeSubscriptionPeriodEnd: timestamp("stripe_subscription_period_end"),
 });
 
 export const insertBusinessSchema = createInsertSchema(businesses).omit({
