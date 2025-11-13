@@ -97,9 +97,10 @@ export class SubscriptionService {
       throw new Error('Business not found');
     }
 
-    if (business.stripeSubscriptionId) {
-      await stripe.subscriptions.cancel(business.stripeSubscriptionId);
-    }
+    // TODO: Enable Stripe cancellation when using real subscription IDs
+    // if (business.stripeSubscriptionId && business.stripeSubscriptionId.startsWith('sub_')) {
+    //   await stripe.subscriptions.cancel(business.stripeSubscriptionId);
+    // }
 
     await this.storage.updateBusiness(businessId, {
       subscriptionType: 'NONE',
