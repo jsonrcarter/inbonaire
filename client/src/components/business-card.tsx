@@ -1,4 +1,4 @@
-import { Star, MapPin, Clock, Heart, ExternalLink, ChefHat } from "lucide-react";
+import { Star, MapPin, Clock, Heart, ExternalLink, ChefHat, Truck } from "lucide-react";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -29,6 +29,7 @@ interface BusinessCardProps {
     premiumStatus?: string;
     priceRangeMin?: number | null;
     priceRangeMax?: number | null;
+    deliveryAvailable?: boolean;
   };
   compact?: boolean;
   onViewMenu?: (business: any) => void;
@@ -215,9 +216,9 @@ export function BusinessCard({ business, compact = false, onViewMenu, showOrderB
           </div>
         )}
 
-        {/* Open/Closed Status Badge - Under Price Range */}
+        {/* Open/Closed Status Badge with Delivery Icon - Under Price Range */}
         {business.isOpen !== undefined && (
-          <div className="mt-2">
+          <div className="mt-2 flex items-center gap-2">
             <Badge 
               className={cn(
                 "text-xs font-semibold",
@@ -228,6 +229,13 @@ export function BusinessCard({ business, compact = false, onViewMenu, showOrderB
             >
               {business.isOpen ? "Open" : "Closed"}
             </Badge>
+            
+            {/* Delivery Icon - Only shown if business offers delivery */}
+            {business.deliveryAvailable && (
+              <div className="flex items-center" title="Delivery Available">
+                <Truck className="h-4 w-4 text-green-600 dark:text-green-400" />
+              </div>
+            )}
           </div>
         )}
       </CardHeader>
