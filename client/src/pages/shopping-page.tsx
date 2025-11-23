@@ -3,9 +3,11 @@ import { AppHeader } from "@/components/app-header";
 import { AdBanner } from "@/components/ad-banner";
 import { useState } from "react";
 import { 
-  MapPin, ChevronUp, ShoppingBag, ChevronDown
+  MapPin, ChevronUp, ShoppingBag, ChevronDown, Truck
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { cn } from "@/lib/utils";
 import { CategoryFilters } from "@/components/category-filters";
 import { PremiumBadge } from "@/components/ui/premium-badge";
 import { InbonaireRating } from "@/components/inbonaire-rating";
@@ -171,14 +173,51 @@ export default function ShoppingPage() {
                           size="sm"
                         />
                       </div>
-                      {/* Price Range Display - Assuming PriceRangeBadge component is available */}
-                      <div className="flex items-center justify-between mt-auto pt-2">
-                        <div className="flex items-center gap-2">
-                          {shop.priceRange && (
-                            <PriceRangeBadge priceRange={shop.priceRange} />
+                      {/* Price Range Display */}
+                      {((shop.priceRangeMin !== null && shop.priceRangeMax !== null) || shop.priceRange) && (
+                        <div className="mb-2">
+                          <div
+                            className="inline-block font-bold text-sm"
+                            style={{
+                              color: '#00A822'
+                            }}
+                          >
+                            {shop.priceRangeMin !== null && shop.priceRangeMax !== null
+                              ? (shop.priceRangeMin === shop.priceRangeMax 
+                                  ? `$${shop.priceRangeMin}` 
+                                  : `$${shop.priceRangeMin} - $${shop.priceRangeMax}`)
+                              : shop.priceRange === 'LOW' ? '$5 - $15'
+                              : shop.priceRange === 'MEDIUM' ? '$15 - $35'
+                              : shop.priceRange === 'HIGH' ? '$35 - $75'
+                              : null
+                            }
+                          </div>
+                        </div>
+                      )}
+                      
+                      {/* Open/Closed Status Badge with Delivery Icon */}
+                      {shop.isOpen !== undefined && (
+                        <div className="mb-2 flex items-center gap-2">
+                          <Badge 
+                            className={cn(
+                              "text-xs font-semibold",
+                              shop.isOpen 
+                                ? "bg-green-500 text-white" 
+                                : "bg-orange-500 text-white"
+                            )}
+                          >
+                            {shop.isOpen ? "Open" : "Closed"}
+                          </Badge>
+                          
+                          {/* Delivery Icon - Only shown if business offers delivery */}
+                          {shop.deliveryAvailable && (
+                            <div className="flex items-center" title="Delivery Available">
+                              <Truck className="h-4 w-4 text-green-600 dark:text-green-400" />
+                            </div>
                           )}
                         </div>
-                      </div>
+                      )}
+                      
                       <div className="flex items-center text-xs text-muted-foreground mt-auto">
                         <MapPin className="mr-1 h-3 w-3 flex-shrink-0" />
                         <p className="line-clamp-1">{shop.address}</p>
