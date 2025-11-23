@@ -24,7 +24,8 @@ import {
   Calendar,
   Navigation,
   Globe,
-  X as CloseIcon
+  X as CloseIcon,
+  Truck
 } from "lucide-react";
 
 interface MenuItem {
@@ -50,6 +51,7 @@ interface RestaurantLayoutProps {
     priceRange: string;
     isPremium?: boolean;
     premiumStatus?: string;
+    deliveryAvailable?: boolean;
   };
   menuItems?: MenuItem[];
   onReserveTable?: () => void;
@@ -249,6 +251,12 @@ export function RestaurantLayout({
                 <div className="flex items-center gap-2 mb-3">
                   <Clock className="h-4 w-4" />
                   <h4 className="font-medium">Opening Hours</h4>
+                  {/* Delivery Icon - Only shown if business offers delivery */}
+                  {business.deliveryAvailable && (
+                    <div className="ml-2 flex items-center" title="Delivery Available">
+                      <Truck className="h-4 w-4 text-green-600 dark:text-green-400" />
+                    </div>
+                  )}
                 </div>
                 <div className="space-y-1 text-sm">
                   <div className="flex justify-between">

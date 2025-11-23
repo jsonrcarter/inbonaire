@@ -18,7 +18,8 @@ import {
   DollarSign,
   ChevronLeft,
   ChevronRight,
-  ShoppingCart
+  ShoppingCart,
+  Truck
 } from "lucide-react";
 
 interface ServiceItem {
@@ -58,6 +59,7 @@ interface ServiceLayoutProps {
     priceRange: string;
     isPremium?: boolean;
     premiumStatus?: string;
+    deliveryAvailable?: boolean;
   };
   services?: ServiceItem[];
   newProducts?: NewProduct[];
@@ -217,6 +219,12 @@ export function ServiceLayout({
             <div className="flex items-center gap-2">
               <Clock className="h-5 w-5" />
               <CardTitle>Business Hours</CardTitle>
+              {/* Delivery Icon - Only shown if business offers delivery */}
+              {business.deliveryAvailable && (
+                <div className="ml-2 flex items-center" title="Delivery Available">
+                  <Truck className="h-5 w-5 text-green-600 dark:text-green-400" />
+                </div>
+              )}
             </div>
           </CardHeader>
           <CardContent>

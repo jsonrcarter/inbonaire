@@ -18,7 +18,8 @@ import {
   Clock,
   CheckCircle,
   ChevronLeft,
-  ChevronRight
+  ChevronRight,
+  Truck
 } from "lucide-react";
 import { ProductDetailsPopup } from "@/components/product-details-popup";
 import { PremiumTag } from "@/components/premium-tag";
@@ -68,6 +69,7 @@ interface RetailLayoutProps {
     isPremium?: boolean;
     latitude?: number;
     longitude?: number;
+    deliveryAvailable?: boolean;
   };
   products?: Product[];
   newProducts?: NewProduct[];
@@ -266,6 +268,12 @@ export function RetailLayout({
             <div className="flex items-center gap-2">
               <Clock className="h-5 w-5" />
               <CardTitle>Opening Hours</CardTitle>
+              {/* Delivery Icon - Only shown if business offers delivery */}
+              {business.deliveryAvailable && (
+                <div className="ml-2 flex items-center" title="Delivery Available">
+                  <Truck className="h-5 w-5 text-green-600 dark:text-green-400" />
+                </div>
+              )}
             </div>
           </CardHeader>
           <CardContent>

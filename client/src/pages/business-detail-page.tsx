@@ -92,7 +92,8 @@ export default function BusinessDetailPage() {
       })(),
       rating: business.avgRating,
       priceRange: business.priceRange || 'MEDIUM',
-      isPremium: business.isPremium
+      isPremium: business.isPremium,
+      deliveryAvailable: business.deliveryAvailable
     };
 
     switch (business.businessType) {
