@@ -9,7 +9,7 @@ import {
   Briefcase, Baby, Camera, Plus, Calendar, 
   MessageCircle, BadgeCheck, Key, Package,
   Sparkles, Activity, Stethoscope, Bike, Building2,
-  HardHat, Hammer, GraduationCap, Scale, Tv, Megaphone, Radio, Shirt
+  HardHat, Hammer, GraduationCap, Scale, Tv, Megaphone, Radio, Shirt, Truck
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PremiumBadge } from "@/components/ui/premium-badge";
@@ -36,6 +36,7 @@ import {
   formatCategory 
 } from "@/lib/utils/constants";
 import { Badge } from "@/components/ui/badge";
+import { cn } from "@/lib/utils";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAuth } from "@/hooks/use-auth";
 import { useBusinessAccount } from "@/hooks/use-business-account";
@@ -528,15 +529,52 @@ export default function ServicesPage() {
                                 size="sm"
                               />
                             </div>
-                            <div className="flex flex-wrap gap-1 mb-1">
-                              <PriceRangeBadge priceRange={service.priceRange} />
-                              {service.responseTime && (
-                                <Badge variant="outline" className="text-xs flex items-center">
-                                  <Clock className="h-3 w-3 mr-1" />
-                                  {service.responseTime}
+                            
+                            {/* Price Range Display */}
+                            {((service.priceRangeMin !== null && service.priceRangeMax !== null) || service.priceRange) && (
+                              <div className="mb-2">
+                                <div
+                                  className="inline-block font-bold text-sm"
+                                  style={{
+                                    color: '#00A822'
+                                  }}
+                                >
+                                  {service.priceRangeMin !== null && service.priceRangeMax !== null
+                                    ? (service.priceRangeMin === service.priceRangeMax 
+                                        ? `$${service.priceRangeMin}` 
+                                        : `$${service.priceRangeMin} - $${service.priceRangeMax}`)
+                                    : service.priceRange === 'LOW' ? '$5 - $15'
+                                    : service.priceRange === 'MEDIUM' ? '$15 - $35'
+                                    : service.priceRange === 'HIGH' ? '$35 - $75'
+                                    : null
+                                  }
+                                </div>
+                              </div>
+                            )}
+                            
+                            {/* Open/Closed Status Badge with Delivery Icon */}
+                            {service.isOpen !== undefined && (
+                              <div className="mb-2 flex items-center gap-2">
+                                <Badge 
+                                  className={cn(
+                                    "text-xs font-semibold",
+                                    service.isOpen 
+                                      ? "bg-green-500 text-white" 
+                                      : "bg-orange-500 text-white"
+                                  )}
+                                >
+                                  {service.isOpen ? "Open" : "Closed"}
                                 </Badge>
-                              )}
-                            </div>
+                                
+                                {/* Delivery Icon - Only shown if business offers delivery */}
+                                {service.deliveryAvailable && (
+                                  <div className="flex items-center" title="Delivery Available">
+                                    <Truck className="h-4 w-4 text-green-600 dark:text-green-400" />
+                                  </div>
+                                )}
+                              </div>
+                            )}
+                            
                             <div className="flex items-center text-xs text-muted-foreground mt-auto">
                               <MapPin className="mr-1 h-3 w-3 flex-shrink-0" />
                               <p className="line-clamp-1">{service.address}</p>
@@ -857,15 +895,52 @@ export default function ServicesPage() {
                                 size="sm"
                               />
                             </div>
-                            <div className="flex flex-wrap gap-1 mb-1">
-                              <PriceRangeBadge priceRange={service.priceRange} />
-                              {service.responseTime && (
-                                <Badge variant="outline" className="text-xs flex items-center">
-                                  <Clock className="h-3 w-3 mr-1" />
-                                  {service.responseTime}
+                            
+                            {/* Price Range Display */}
+                            {((service.priceRangeMin !== null && service.priceRangeMax !== null) || service.priceRange) && (
+                              <div className="mb-2">
+                                <div
+                                  className="inline-block font-bold text-sm"
+                                  style={{
+                                    color: '#00A822'
+                                  }}
+                                >
+                                  {service.priceRangeMin !== null && service.priceRangeMax !== null
+                                    ? (service.priceRangeMin === service.priceRangeMax 
+                                        ? `$${service.priceRangeMin}` 
+                                        : `$${service.priceRangeMin} - $${service.priceRangeMax}`)
+                                    : service.priceRange === 'LOW' ? '$5 - $15'
+                                    : service.priceRange === 'MEDIUM' ? '$15 - $35'
+                                    : service.priceRange === 'HIGH' ? '$35 - $75'
+                                    : null
+                                  }
+                                </div>
+                              </div>
+                            )}
+                            
+                            {/* Open/Closed Status Badge with Delivery Icon */}
+                            {service.isOpen !== undefined && (
+                              <div className="mb-2 flex items-center gap-2">
+                                <Badge 
+                                  className={cn(
+                                    "text-xs font-semibold",
+                                    service.isOpen 
+                                      ? "bg-green-500 text-white" 
+                                      : "bg-orange-500 text-white"
+                                  )}
+                                >
+                                  {service.isOpen ? "Open" : "Closed"}
                                 </Badge>
-                              )}
-                            </div>
+                                
+                                {/* Delivery Icon - Only shown if business offers delivery */}
+                                {service.deliveryAvailable && (
+                                  <div className="flex items-center" title="Delivery Available">
+                                    <Truck className="h-4 w-4 text-green-600 dark:text-green-400" />
+                                  </div>
+                                )}
+                              </div>
+                            )}
+                            
                             <div className="flex items-center text-xs text-muted-foreground mt-auto">
                               <MapPin className="mr-1 h-3 w-3 flex-shrink-0" />
                               <p className="line-clamp-1">{service.address}</p>
@@ -992,15 +1067,52 @@ export default function ServicesPage() {
                                 size="sm"
                               />
                             </div>
-                            <div className="flex flex-wrap gap-1 mb-1">
-                              <PriceRangeBadge priceRange={service.priceRange} />
-                              {service.responseTime && (
-                                <Badge variant="outline" className="text-xs flex items-center">
-                                  <Clock className="h-3 w-3 mr-1" />
-                                  {service.responseTime}
+                            
+                            {/* Price Range Display */}
+                            {((service.priceRangeMin !== null && service.priceRangeMax !== null) || service.priceRange) && (
+                              <div className="mb-2">
+                                <div
+                                  className="inline-block font-bold text-sm"
+                                  style={{
+                                    color: '#00A822'
+                                  }}
+                                >
+                                  {service.priceRangeMin !== null && service.priceRangeMax !== null
+                                    ? (service.priceRangeMin === service.priceRangeMax 
+                                        ? `$${service.priceRangeMin}` 
+                                        : `$${service.priceRangeMin} - $${service.priceRangeMax}`)
+                                    : service.priceRange === 'LOW' ? '$5 - $15'
+                                    : service.priceRange === 'MEDIUM' ? '$15 - $35'
+                                    : service.priceRange === 'HIGH' ? '$35 - $75'
+                                    : null
+                                  }
+                                </div>
+                              </div>
+                            )}
+                            
+                            {/* Open/Closed Status Badge with Delivery Icon */}
+                            {service.isOpen !== undefined && (
+                              <div className="mb-2 flex items-center gap-2">
+                                <Badge 
+                                  className={cn(
+                                    "text-xs font-semibold",
+                                    service.isOpen 
+                                      ? "bg-green-500 text-white" 
+                                      : "bg-orange-500 text-white"
+                                  )}
+                                >
+                                  {service.isOpen ? "Open" : "Closed"}
                                 </Badge>
-                              )}
-                            </div>
+                                
+                                {/* Delivery Icon - Only shown if business offers delivery */}
+                                {service.deliveryAvailable && (
+                                  <div className="flex items-center" title="Delivery Available">
+                                    <Truck className="h-4 w-4 text-green-600 dark:text-green-400" />
+                                  </div>
+                                )}
+                              </div>
+                            )}
+                            
                             <div className="flex items-center text-xs text-muted-foreground mt-auto">
                               <MapPin className="mr-1 h-3 w-3 flex-shrink-0" />
                               <p className="line-clamp-1">{service.address}</p>
