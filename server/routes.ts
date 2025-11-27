@@ -1741,6 +1741,23 @@ app.post("/api/business/setup", async (req, res) => {
           routingNumber: businessAccountData.routingNumber || null
         });
 
+        // Grant new business signup bonus: $40 ad-only credit with 1-month expiration (free trial period)
+        const oneMonthFromNow = new Date();
+        oneMonthFromNow.setMonth(oneMonthFromNow.getMonth() + 1);
+        
+        try {
+          await storage.createBusinessCredit({
+            businessId: business.id,
+            balance: '40.00',
+            creditType: 'AD_ONLY',
+            expiresAt: oneMonthFromNow
+          });
+          console.log(`Granted $40 ad credit to new business ${business.id} (expires: ${oneMonthFromNow.toISOString()})`);
+        } catch (creditError) {
+          console.error('Failed to create business credit:', creditError);
+          // Don't fail the entire business setup if credit creation fails
+        }
+
         // Upgrade user role to BUSINESS if they were a CUSTOMER
         if (req.user.role === 'CUSTOMER') {
           await storage.updateUser(userId, { role: 'BUSINESS' });
@@ -1765,6 +1782,66 @@ app.post("/api/business/setup", async (req, res) => {
         message: "Error setting up business",
         error: process.env.NODE_ENV === 'development' ? error.message : undefined
       });
+    }
+  });
+
+  // Business Credits API endpoints
+  app.get("/api/business/credits/:businessId", async (req, res) => {
+    if (!req.isAuthenticated()) return res.sendStatus(401);
+
+    try {
+      const businessId = parseInt(req.params.businessId);
+      
+      // Verify user has access to this business
+      const businessAccount = await storage.getBusinessAccountByUserId(req.user.id);
+      if (!businessAccount || businessAccount.businessId !== businessId) {
+        return res.status(403).json({ message: "Access denied" });
+      }
+
+      const credit = await storage.getBusinessCredit(businessId);
+      if (!credit) {
+        return res.json({ 
+          balance: '0.00',
+          creditType: null,
+          expiresAt: null,
+          hasCredit: false
+        });
+      }
+
+      // Check if credit has expired
+      const isExpired = credit.expiresAt && new Date(credit.expiresAt) < new Date();
+      
+      res.json({
+        balance: isExpired ? '0.00' : credit.balance,
+        creditType: credit.creditType,
+        expiresAt: credit.expiresAt,
+        hasCredit: !isExpired && parseFloat(credit.balance || '0') > 0,
+        isExpired
+      });
+    } catch (error: any) {
+      console.error("Error getting business credits:", error);
+      res.status(500).json({ message: error.message || "Failed to get business credits" });
+    }
+  });
+
+  app.get("/api/business/credits/:businessId/transactions", async (req, res) => {
+    if (!req.isAuthenticated()) return res.sendStatus(401);
+
+    try {
+      const businessId = parseInt(req.params.businessId);
+      const limit = req.query.limit ? parseInt(req.query.limit as string) : 20;
+      
+      // Verify user has access to this business
+      const businessAccount = await storage.getBusinessAccountByUserId(req.user.id);
+      if (!businessAccount || businessAccount.businessId !== businessId) {
+        return res.status(403).json({ message: "Access denied" });
+      }
+
+      const transactions = await storage.getBusinessCreditTransactions(businessId, limit);
+      res.json(transactions);
+    } catch (error: any) {
+      console.error("Error getting credit transactions:", error);
+      res.status(500).json({ message: error.message || "Failed to get credit transactions" });
     }
   });
 
