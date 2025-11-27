@@ -261,6 +261,28 @@ export function BusinessAuthForm() {
         <TabsContent value="register">
           <form onSubmit={handleSignUp}>
             <CardContent className="space-y-4 pt-4">
+              {/* Promotional Banner for New Businesses */}
+              <div className="bg-gradient-to-r from-emerald-50 to-teal-50 dark:from-emerald-950/30 dark:to-teal-950/30 border border-emerald-200 dark:border-emerald-800 rounded-lg p-4 mb-2" data-testid="promo-banner-signup">
+                <div className="flex items-center gap-2 mb-2">
+                  <span className="text-2xl">🎉</span>
+                  <h4 className="font-semibold text-emerald-700 dark:text-emerald-400">{t('business.auth.freeTrialTitle') || 'Start Free Today!'}</h4>
+                </div>
+                <ul className="text-sm text-emerald-600 dark:text-emerald-300 space-y-1">
+                  <li className="flex items-center gap-2">
+                    <span className="text-emerald-500">✓</span>
+                    {t('business.auth.freeTrialBenefit1') || '1-month free trial period'}
+                  </li>
+                  <li className="flex items-center gap-2">
+                    <span className="text-emerald-500">✓</span>
+                    {t('business.auth.freeTrialBenefit2') || '$40 advertisement credit included'}
+                  </li>
+                  <li className="flex items-center gap-2">
+                    <span className="text-emerald-500">✓</span>
+                    {t('business.auth.freeTrialBenefit3') || 'No credit card required'}
+                  </li>
+                </ul>
+              </div>
+              
               <div className="space-y-2">
                 <Label htmlFor="name">{t('business.auth.businessName')}</Label>
                 <Input 
