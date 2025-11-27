@@ -24,11 +24,11 @@ export const PRICING = {
       description: "Applied to all in-person transactions processed through the Teams POS app"
     },
     ONLINE_ORDERS: {
-      minimumFee: 2.50, // $2.50 flat fee for orders under $50
-      percentageFee: 4.5, // 4.5%
-      fixedFee: 0.50, // $0.50
-      threshold: 50, // $50 threshold
-      description: "For online orders under $50, apply flat $2.50. For $50+, apply 4.5% + $0.50"
+      minimumFee: 0, // No minimum fee
+      percentageFee: 5.0, // 5% flat
+      fixedFee: 0, // No fixed fee
+      threshold: 0, // No threshold
+      description: "Flat 5% fee on all online orders"
     }
   },
 
@@ -127,17 +127,12 @@ export function calculateInPersonFee(amount: number): number {
 
 /**
  * Calculate transaction fee for online orders
- * - Orders under $50: flat $2.50 fee
- * - Orders $50+: (amount * 4.5%) + $0.50
+ * - Flat 5% fee on all online orders
  */
 export function calculateOnlineFee(amount: number): number {
-  const { minimumFee, percentageFee, fixedFee, threshold } = PRICING.TRANSACTION_FEES.ONLINE_ORDERS;
+  const { percentageFee } = PRICING.TRANSACTION_FEES.ONLINE_ORDERS;
   
-  if (amount < threshold) {
-    return minimumFee;
-  }
-  
-  return (amount * (percentageFee / 100)) + fixedFee;
+  return amount * (percentageFee / 100);
 }
 
 /**
