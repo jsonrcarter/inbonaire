@@ -3,6 +3,7 @@ import { useLocation } from "wouter";
 import { useAuth } from "@/hooks/use-auth";
 import { useBusinessAccount } from "@/hooks/use-business-account";
 import { useToast } from "@/hooks/use-toast";
+import { useQuery } from "@tanstack/react-query";
 import { 
   Card, 
   CardContent, 
@@ -28,7 +29,9 @@ import {
   ShieldCheck,
   Save,
   Edit,
-  Eye
+  Eye,
+  Coins,
+  Calendar
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { AppHeader } from "@/components/app-header";
@@ -54,11 +57,24 @@ import { Progress } from "@/components/ui/progress";
 import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
 
+interface BusinessCreditInfo {
+  balance: string;
+  creditType: string | null;
+  expiresAt: string | null;
+  hasCredit: boolean;
+  isExpired?: boolean;
+}
+
 export default function BusinessDashboardPage() {
   const [, navigate] = useLocation();
   const { user } = useAuth();
   const { business, businessAccount, isLoading, error, hasBusinessAccount } = useBusinessAccount();
   const [activeTab, setActiveTab] = React.useState("overview");
+
+  const { data: creditInfo } = useQuery<BusinessCreditInfo>({
+    queryKey: ['/api/business/credits', business?.id],
+    enabled: !!business?.id
+  });
 
   if (isLoading) {
     return (
@@ -223,6 +239,53 @@ export default function BusinessDashboardPage() {
                     </CardContent>
                   </Card>
                 </div>
+
+                {/* Ad Credit Balance Card */}
+                {creditInfo && (
+                  <Card className="mt-4 border-emerald-200 bg-gradient-to-r from-emerald-50 to-teal-50 dark:from-emerald-950/30 dark:to-teal-950/30 dark:border-emerald-800" data-testid="ad-credit-balance-card">
+                    <CardContent className="p-6">
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-4">
+                          <div className="w-12 h-12 rounded-lg bg-emerald-100 dark:bg-emerald-900/50 flex items-center justify-center">
+                            <Coins className="h-6 w-6 text-emerald-600 dark:text-emerald-400" />
+                          </div>
+                          <div>
+                            <p className="text-sm text-emerald-700 dark:text-emerald-300 font-medium">
+                              {creditInfo.creditType === 'AD_ONLY' ? 'Advertisement Credit' : 'Business Credit'}
+                            </p>
+                            <p className="text-3xl font-bold text-emerald-800 dark:text-emerald-200" data-testid="credit-balance-amount">
+                              ${creditInfo.balance}
+                            </p>
+                            {creditInfo.expiresAt && !creditInfo.isExpired && (
+                              <div className="flex items-center gap-1 mt-1">
+                                <Calendar className="h-3 w-3 text-emerald-600 dark:text-emerald-400" />
+                                <p className="text-xs text-emerald-600 dark:text-emerald-400">
+                                  Expires: {new Date(creditInfo.expiresAt).toLocaleDateString()}
+                                </p>
+                              </div>
+                            )}
+                            {creditInfo.isExpired && (
+                              <p className="text-xs text-red-500 mt-1">Credit expired</p>
+                            )}
+                          </div>
+                        </div>
+                        <div>
+                          <Badge 
+                            variant={creditInfo.hasCredit ? "default" : "secondary"}
+                            className={creditInfo.hasCredit ? "bg-emerald-600 hover:bg-emerald-700" : ""}
+                          >
+                            {creditInfo.hasCredit ? 'Active' : 'No Credit'}
+                          </Badge>
+                        </div>
+                      </div>
+                      {creditInfo.hasCredit && (
+                        <p className="text-xs text-emerald-600 dark:text-emerald-400 mt-3">
+                          Use your credits to promote your business with advertisements
+                        </p>
+                      )}
+                    </CardContent>
+                  </Card>
+                )}
               </CardContent>
             </Card>
           </TabsContent>
