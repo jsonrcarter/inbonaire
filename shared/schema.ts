@@ -533,6 +533,52 @@ export const insertAdCampaignSchema = createInsertSchema(adCampaigns).omit({
   updatedAt: true,
 });
 
+// Business Credits - for tracking ad-only credits (signup bonus, promotions)
+export const creditTypeEnum = pgEnum('credit_type', ['AD_ONLY', 'GENERAL']);
+export const creditOriginEnum = pgEnum('credit_origin', ['SIGNUP_BONUS', 'PROMOTION', 'REFUND', 'MANUAL']);
+export const creditTransactionTypeEnum = pgEnum('credit_transaction_type', ['CREDIT', 'DEBIT']);
+
+export const businessCredits = pgTable("business_credits", {
+  id: serial("id").primaryKey(),
+  businessId: integer("business_id").notNull(),
+  balance: decimal("balance", { precision: 10, scale: 2 }).default('0').notNull(),
+  creditType: creditTypeEnum("credit_type").default('AD_ONLY').notNull(),
+  expiresAt: timestamp("expires_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertBusinessCreditSchema = createInsertSchema(businessCredits).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type BusinessCredit = typeof businessCredits.$inferSelect;
+export type InsertBusinessCredit = z.infer<typeof insertBusinessCreditSchema>;
+
+// Business Credit Transactions - audit log for credit changes
+export const businessCreditTransactions = pgTable("business_credit_transactions", {
+  id: serial("id").primaryKey(),
+  businessCreditId: integer("business_credit_id").notNull(),
+  businessId: integer("business_id").notNull(),
+  amount: decimal("amount", { precision: 10, scale: 2 }).notNull(),
+  transactionType: creditTransactionTypeEnum("transaction_type").notNull(),
+  origin: creditOriginEnum("origin").notNull(),
+  description: text("description"),
+  referenceId: integer("reference_id"), // e.g., ad campaign ID if used for ad
+  referenceType: text("reference_type"), // e.g., 'AD_CAMPAIGN', 'DEAL'
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertBusinessCreditTransactionSchema = createInsertSchema(businessCreditTransactions).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type BusinessCreditTransaction = typeof businessCreditTransactions.$inferSelect;
+export type InsertBusinessCreditTransaction = z.infer<typeof insertBusinessCreditTransactionSchema>;
+
 // Challenges schema
 export const challenges = pgTable("challenges", {
   id: serial("id").primaryKey(),

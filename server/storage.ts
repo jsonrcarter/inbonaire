@@ -73,7 +73,10 @@ import {
   photoFlags, PhotoFlag, InsertPhotoFlag,
   // Feedback and Support
   userFeedback, UserFeedback, InsertUserFeedback,
-  supportTickets, SupportTicket, InsertSupportTicket
+  supportTickets, SupportTicket, InsertSupportTicket,
+  // Business Credits
+  businessCredits, BusinessCredit, InsertBusinessCredit,
+  businessCreditTransactions, BusinessCreditTransaction, InsertBusinessCreditTransaction
 } from "@shared/schema";
 import expressSession from "express-session";
 import createMemoryStore from "memorystore";
@@ -340,6 +343,13 @@ export interface IStorage {
   createUserFeedback(feedback: InsertUserFeedback): Promise<UserFeedback>;
   createSupportTicket(ticket: InsertSupportTicket): Promise<SupportTicket>;
   
+  // Business Credits (Ad-only credits for signup bonus)
+  getBusinessCredit(businessId: number): Promise<BusinessCredit | undefined>;
+  createBusinessCredit(credit: InsertBusinessCredit): Promise<BusinessCredit>;
+  updateBusinessCreditBalance(businessId: number, newBalance: string): Promise<BusinessCredit>;
+  deductBusinessCredit(businessId: number, amount: number, description: string, referenceId?: number, referenceType?: string): Promise<BusinessCreditTransaction>;
+  getBusinessCreditTransactions(businessId: number, limit?: number): Promise<BusinessCreditTransaction[]>;
+  
   getTransactionReport(startDate: Date, endDate: Date): Promise<any>;
   getDisputeReport(startDate: Date, endDate: Date): Promise<any>;
 
@@ -511,6 +521,10 @@ export class MemStorage implements IStorage {
   private eventPhotosMap: Map<number, EventPhoto>;
   private eventRatingsMap: Map<number, EventRating>;
 
+  // Business Credits maps
+  private businessCreditsMap: Map<number, BusinessCredit>;
+  private businessCreditTransactionsMap: Map<number, BusinessCreditTransaction>;
+
   sessionStore: any; // MemoryStore instance
 
   private userCurrentId: number;
@@ -575,6 +589,10 @@ export class MemStorage implements IStorage {
 
   // Order system IDs
   private orderItemCurrentId: number;
+
+  // Business Credits IDs
+  private businessCreditCurrentId: number;
+  private businessCreditTransactionCurrentId: number;
 
   constructor() {
     // Use PostgreSQL for persistent session storage
@@ -651,6 +669,10 @@ export class MemStorage implements IStorage {
     this.eventPhotosMap = new Map();
     this.eventRatingsMap = new Map();
 
+    // Business Credits maps
+    this.businessCreditsMap = new Map();
+    this.businessCreditTransactionsMap = new Map();
+
     this.userCurrentId = 1;
     this.businessCurrentId = 1;
     this.businessCategoryCurrentId = 1;
@@ -718,6 +740,10 @@ export class MemStorage implements IStorage {
 
     // Order system IDs
     this.orderItemCurrentId = 1;
+
+    // Business Credits IDs
+    this.businessCreditCurrentId = 1;
+    this.businessCreditTransactionCurrentId = 1;
 
     // Sample initialization with default data will happen in routes.ts
   }
@@ -4137,6 +4163,77 @@ export class MemStorage implements IStorage {
     this.eventRatingsMap.set(id, newRating);
     return newRating;
   }
+
+  // Business Credits methods (MemStorage implementation)
+  async getBusinessCredit(businessId: number): Promise<BusinessCredit | undefined> {
+    return Array.from(this.businessCreditsMap.values()).find(credit => credit.businessId === businessId);
+  }
+
+  async createBusinessCredit(credit: InsertBusinessCredit): Promise<BusinessCredit> {
+    const id = this.businessCreditCurrentId++;
+    const now = new Date();
+    const newCredit: BusinessCredit = {
+      ...credit,
+      id,
+      balance: credit.balance || '0',
+      creditType: credit.creditType || 'AD_ONLY',
+      expiresAt: credit.expiresAt || null,
+      createdAt: now,
+      updatedAt: now
+    };
+    this.businessCreditsMap.set(id, newCredit);
+    return newCredit;
+  }
+
+  async updateBusinessCreditBalance(businessId: number, newBalance: string): Promise<BusinessCredit> {
+    const credit = await this.getBusinessCredit(businessId);
+    if (!credit) throw new Error(`Business credit not found for business: ${businessId}`);
+    
+    const updatedCredit: BusinessCredit = {
+      ...credit,
+      balance: newBalance,
+      updatedAt: new Date()
+    };
+    this.businessCreditsMap.set(credit.id, updatedCredit);
+    return updatedCredit;
+  }
+
+  async deductBusinessCredit(businessId: number, amount: number, description: string, referenceId?: number, referenceType?: string): Promise<BusinessCreditTransaction> {
+    const credit = await this.getBusinessCredit(businessId);
+    if (!credit) throw new Error(`Business credit not found for business: ${businessId}`);
+    
+    const currentBalance = parseFloat(credit.balance || '0');
+    if (currentBalance < amount) {
+      throw new Error(`Insufficient credit balance. Available: ${currentBalance}, Required: ${amount}`);
+    }
+    
+    const newBalance = (currentBalance - amount).toFixed(2);
+    await this.updateBusinessCreditBalance(businessId, newBalance);
+    
+    const transactionId = this.businessCreditTransactionCurrentId++;
+    const transaction: BusinessCreditTransaction = {
+      id: transactionId,
+      businessCreditId: credit.id,
+      businessId,
+      amount: amount.toString(),
+      transactionType: 'DEBIT',
+      origin: 'MANUAL',
+      description,
+      referenceId: referenceId || null,
+      referenceType: referenceType || null,
+      createdAt: new Date()
+    };
+    this.businessCreditTransactionsMap.set(transactionId, transaction);
+    return transaction;
+  }
+
+  async getBusinessCreditTransactions(businessId: number, limit?: number): Promise<BusinessCreditTransaction[]> {
+    const transactions = Array.from(this.businessCreditTransactionsMap.values())
+      .filter(t => t.businessId === businessId)
+      .sort((a, b) => new Date(b.createdAt!).getTime() - new Date(a.createdAt!).getTime());
+    
+    return limit ? transactions.slice(0, limit) : transactions;
+  }
 }
 
 import { db } from "./db";
@@ -5004,6 +5101,73 @@ export class DatabaseStorage implements IStorage {
 
   async getPermissionsByRole(role: string): Promise<Permission[]> {
     return await db.select().from(permissions).where(eq(permissions.role, role));
+  }
+
+  // Business Credits methods (DatabaseStorage implementation)
+  async getBusinessCredit(businessId: number): Promise<BusinessCredit | undefined> {
+    const [credit] = await db.select().from(businessCredits).where(eq(businessCredits.businessId, businessId));
+    return credit || undefined;
+  }
+
+  async createBusinessCredit(credit: InsertBusinessCredit): Promise<BusinessCredit> {
+    const [newCredit] = await db.insert(businessCredits).values({
+      ...credit,
+      createdAt: new Date(),
+      updatedAt: new Date()
+    }).returning();
+    return newCredit;
+  }
+
+  async updateBusinessCreditBalance(businessId: number, newBalance: string): Promise<BusinessCredit> {
+    const [updatedCredit] = await db
+      .update(businessCredits)
+      .set({ balance: newBalance, updatedAt: new Date() })
+      .where(eq(businessCredits.businessId, businessId))
+      .returning();
+    
+    if (!updatedCredit) {
+      throw new Error(`Business credit not found for business: ${businessId}`);
+    }
+    return updatedCredit;
+  }
+
+  async deductBusinessCredit(businessId: number, amount: number, description: string, referenceId?: number, referenceType?: string): Promise<BusinessCreditTransaction> {
+    const credit = await this.getBusinessCredit(businessId);
+    if (!credit) throw new Error(`Business credit not found for business: ${businessId}`);
+    
+    const currentBalance = parseFloat(credit.balance || '0');
+    if (currentBalance < amount) {
+      throw new Error(`Insufficient credit balance. Available: ${currentBalance}, Required: ${amount}`);
+    }
+    
+    const newBalance = (currentBalance - amount).toFixed(2);
+    await this.updateBusinessCreditBalance(businessId, newBalance);
+    
+    const [transaction] = await db.insert(businessCreditTransactions).values({
+      businessCreditId: credit.id,
+      businessId,
+      amount: amount.toString(),
+      transactionType: 'DEBIT',
+      origin: 'MANUAL',
+      description,
+      referenceId: referenceId || null,
+      referenceType: referenceType || null,
+      createdAt: new Date()
+    }).returning();
+    
+    return transaction;
+  }
+
+  async getBusinessCreditTransactions(businessId: number, limit?: number): Promise<BusinessCreditTransaction[]> {
+    let query = db.select().from(businessCreditTransactions)
+      .where(eq(businessCreditTransactions.businessId, businessId))
+      .orderBy(desc(businessCreditTransactions.createdAt));
+    
+    if (limit) {
+      query = query.limit(limit) as any;
+    }
+    
+    return await query;
   }
 }
 
