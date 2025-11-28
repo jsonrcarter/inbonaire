@@ -52,6 +52,9 @@ const menuItemSchema = z.object({
   name: z.string().min(2, "Name must be at least 2 characters"),
   description: z.string().optional(),
   price: z.coerce.number().min(0, "Price can't be negative"),
+  priceKids: z.coerce.number().optional().nullable(),
+  priceSmall: z.coerce.number().optional().nullable(),
+  priceLarge: z.coerce.number().optional().nullable(),
   categoryId: z.coerce.number().min(1, "Category is required"),
   imageUrl: z.string().optional(),
   isPopular: z.boolean().default(false),
@@ -99,6 +102,9 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
       name: '',
       description: '',
       price: 0,
+      priceKids: null,
+      priceSmall: null,
+      priceLarge: null,
       categoryId: 0,
       imageUrl: '',
       isPopular: false,
@@ -227,6 +233,9 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
       name: '',
       description: '',
       price: 0,
+      priceKids: null,
+      priceSmall: null,
+      priceLarge: null,
       categoryId: categories?.[0]?.id || 0,
       imageUrl: '',
       isPopular: false,
@@ -247,6 +256,9 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
       name: item.name,
       description: item.description || '',
       price: parseFloat(item.price),
+      priceKids: item.priceKids ? parseFloat(item.priceKids) : null,
+      priceSmall: item.priceSmall ? parseFloat(item.priceSmall) : null,
+      priceLarge: item.priceLarge ? parseFloat(item.priceLarge) : null,
       categoryId: item.categoryId,
       imageUrl: item.imageUrl || '',
       isPopular: item.isPopular || false,
@@ -329,6 +341,9 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
 
   const quantityMode = form.watch('quantityMode');
   const selectedDietaryTags = form.watch('dietaryTags');
+  const sizeKidsAvailable = form.watch('sizeKidsAvailable');
+  const sizeSmallAvailable = form.watch('sizeSmallAvailable');
+  const sizeLargeAvailable = form.watch('sizeLargeAvailable');
 
   const MenuItemForm = () => (
     <Form {...form}>
@@ -465,44 +480,114 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
         </div>
 
         <div className="space-y-3">
-          <FormLabel>Size Options</FormLabel>
-          <div className="grid grid-cols-3 gap-3">
-            <FormField
-              control={form.control}
-              name="sizeKidsAvailable"
-              render={({ field }) => (
-                <FormItem className="flex items-center justify-between rounded-lg border p-3">
-                  <FormLabel className="text-sm">Kids</FormLabel>
-                  <FormControl>
-                    <Switch checked={field.value} onCheckedChange={field.onChange} data-testid="switch-size-kids" />
-                  </FormControl>
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name="sizeSmallAvailable"
-              render={({ field }) => (
-                <FormItem className="flex items-center justify-between rounded-lg border p-3">
-                  <FormLabel className="text-sm">Small</FormLabel>
-                  <FormControl>
-                    <Switch checked={field.value} onCheckedChange={field.onChange} data-testid="switch-size-small" />
-                  </FormControl>
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name="sizeLargeAvailable"
-              render={({ field }) => (
-                <FormItem className="flex items-center justify-between rounded-lg border p-3">
-                  <FormLabel className="text-sm">Large</FormLabel>
-                  <FormControl>
-                    <Switch checked={field.value} onCheckedChange={field.onChange} data-testid="switch-size-large" />
-                  </FormControl>
-                </FormItem>
-              )}
-            />
+          <FormLabel>Size Options & Pricing</FormLabel>
+          <FormDescription className="text-xs">Enable size options and set their prices (leave empty to use default price)</FormDescription>
+          <div className="space-y-3">
+            <div className="grid grid-cols-2 gap-3 items-center rounded-lg border p-3">
+              <FormField
+                control={form.control}
+                name="sizeKidsAvailable"
+                render={({ field }) => (
+                  <FormItem className="flex items-center gap-2 space-y-0">
+                    <FormControl>
+                      <Switch checked={field.value} onCheckedChange={field.onChange} data-testid="switch-size-kids" />
+                    </FormControl>
+                    <FormLabel className="text-sm font-medium">Kids Size</FormLabel>
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="priceKids"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormControl>
+                      <Input 
+                        type="number" 
+                        step="0.01" 
+                        placeholder="Kids price"
+                        disabled={!sizeKidsAvailable}
+                        {...field} 
+                        value={field.value ?? ''} 
+                        onChange={(e) => field.onChange(e.target.value ? parseFloat(e.target.value) : null)}
+                        data-testid="input-price-kids"
+                        className="h-8"
+                      />
+                    </FormControl>
+                  </FormItem>
+                )}
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-3 items-center rounded-lg border p-3">
+              <FormField
+                control={form.control}
+                name="sizeSmallAvailable"
+                render={({ field }) => (
+                  <FormItem className="flex items-center gap-2 space-y-0">
+                    <FormControl>
+                      <Switch checked={field.value} onCheckedChange={field.onChange} data-testid="switch-size-small" />
+                    </FormControl>
+                    <FormLabel className="text-sm font-medium">Small Size</FormLabel>
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="priceSmall"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormControl>
+                      <Input 
+                        type="number" 
+                        step="0.01" 
+                        placeholder="Small price"
+                        disabled={!sizeSmallAvailable}
+                        {...field} 
+                        value={field.value ?? ''} 
+                        onChange={(e) => field.onChange(e.target.value ? parseFloat(e.target.value) : null)}
+                        data-testid="input-price-small"
+                        className="h-8"
+                      />
+                    </FormControl>
+                  </FormItem>
+                )}
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-3 items-center rounded-lg border p-3">
+              <FormField
+                control={form.control}
+                name="sizeLargeAvailable"
+                render={({ field }) => (
+                  <FormItem className="flex items-center gap-2 space-y-0">
+                    <FormControl>
+                      <Switch checked={field.value} onCheckedChange={field.onChange} data-testid="switch-size-large" />
+                    </FormControl>
+                    <FormLabel className="text-sm font-medium">Large Size</FormLabel>
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="priceLarge"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormControl>
+                      <Input 
+                        type="number" 
+                        step="0.01" 
+                        placeholder="Large price"
+                        disabled={!sizeLargeAvailable}
+                        {...field} 
+                        value={field.value ?? ''} 
+                        onChange={(e) => field.onChange(e.target.value ? parseFloat(e.target.value) : null)}
+                        data-testid="input-price-large"
+                        className="h-8"
+                      />
+                    </FormControl>
+                  </FormItem>
+                )}
+              />
+            </div>
           </div>
         </div>
 
