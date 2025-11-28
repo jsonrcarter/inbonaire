@@ -1841,6 +1841,58 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Update menu category
+  app.put("/api/business/menu-categories/:id", async (req, res) => {
+    if (!req.isAuthenticated()) return res.sendStatus(401);
+
+    try {
+      const userId = req.user.id;
+      const categoryId = parseInt(req.params.id);
+      const businessAccount = await storage.getBusinessAccountByUserId(userId);
+
+      if (!businessAccount) {
+        return res.status(404).json({ message: "Business account not found" });
+      }
+
+      const category = await storage.getMenuCategory(categoryId);
+      if (!category || category.businessId !== businessAccount.businessId) {
+        return res.status(404).json({ message: "Category not found" });
+      }
+
+      const updatedCategory = await storage.updateMenuCategory(categoryId, req.body);
+      res.json(updatedCategory);
+    } catch (error) {
+      console.error("Error updating menu category:", error);
+      res.status(500).json({ message: "Failed to update menu category" });
+    }
+  });
+
+  // Delete menu category
+  app.delete("/api/business/menu-categories/:id", async (req, res) => {
+    if (!req.isAuthenticated()) return res.sendStatus(401);
+
+    try {
+      const userId = req.user.id;
+      const categoryId = parseInt(req.params.id);
+      const businessAccount = await storage.getBusinessAccountByUserId(userId);
+
+      if (!businessAccount) {
+        return res.status(404).json({ message: "Business account not found" });
+      }
+
+      const category = await storage.getMenuCategory(categoryId);
+      if (!category || category.businessId !== businessAccount.businessId) {
+        return res.status(404).json({ message: "Category not found" });
+      }
+
+      await storage.deleteMenuCategory(categoryId);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting menu category:", error);
+      res.status(500).json({ message: "Failed to delete menu category" });
+    }
+  });
+
 app.post("/api/business/settings/delivery", async (req, res) => {
   if (!req.isAuthenticated()) return res.sendStatus(401);
 

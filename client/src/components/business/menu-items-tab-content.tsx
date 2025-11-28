@@ -24,8 +24,14 @@ import {
   UtensilsCrossed,
   ChefHat,
   Leaf,
-  AlertCircle
+  AlertCircle,
+  FolderPlus,
+  Folder,
+  ChevronDown,
+  ChevronUp,
+  GripVertical
 } from 'lucide-react';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 
 const DIETARY_TAGS = [
   { value: 'VEGAN', label: 'Vegan' },
@@ -60,6 +66,14 @@ const menuItemSchema = z.object({
 
 type MenuItemFormValues = z.infer<typeof menuItemSchema>;
 
+const categorySchema = z.object({
+  name: z.string().min(2, "Category name must be at least 2 characters"),
+  description: z.string().optional(),
+  displayOrder: z.coerce.number().default(0),
+});
+
+type CategoryFormValues = z.infer<typeof categorySchema>;
+
 interface MenuItemsTabContentProps {
   businessAccount: any;
 }
@@ -72,6 +86,12 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
   const [showEditDialog, setShowEditDialog] = useState(false);
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [selectedItem, setSelectedItem] = useState<any | null>(null);
+  
+  const [categoriesOpen, setCategoriesOpen] = useState(false);
+  const [showAddCategoryDialog, setShowAddCategoryDialog] = useState(false);
+  const [showEditCategoryDialog, setShowEditCategoryDialog] = useState(false);
+  const [showDeleteCategoryDialog, setShowDeleteCategoryDialog] = useState(false);
+  const [selectedCategory, setSelectedCategory] = useState<any | null>(null);
 
   const form = useForm<MenuItemFormValues>({
     resolver: zodResolver(menuItemSchema),
@@ -98,6 +118,15 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
 
   const { data: categories } = useQuery<any[]>({
     queryKey: ['/api/business/menu-categories'],
+  });
+
+  const categoryForm = useForm<CategoryFormValues>({
+    resolver: zodResolver(categorySchema),
+    defaultValues: {
+      name: '',
+      description: '',
+      displayOrder: 0,
+    },
   });
 
   const createMutation = useMutation({
@@ -143,6 +172,53 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
     },
     onError: (error: any) => {
       toast({ title: "Error", description: error.message || "Failed to delete menu item", variant: "destructive" });
+    },
+  });
+
+  const createCategoryMutation = useMutation({
+    mutationFn: async (data: CategoryFormValues) => {
+      return apiRequest('POST', '/api/business/menu-categories', data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/business/menu-categories'] });
+      setShowAddCategoryDialog(false);
+      categoryForm.reset();
+      toast({ title: "Success", description: "Category created successfully" });
+    },
+    onError: (error: any) => {
+      toast({ title: "Error", description: error.message || "Failed to create category", variant: "destructive" });
+    },
+  });
+
+  const updateCategoryMutation = useMutation({
+    mutationFn: async ({ id, data }: { id: number; data: CategoryFormValues }) => {
+      return apiRequest('PUT', `/api/business/menu-categories/${id}`, data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/business/menu-categories'] });
+      setShowEditCategoryDialog(false);
+      setSelectedCategory(null);
+      categoryForm.reset();
+      toast({ title: "Success", description: "Category updated successfully" });
+    },
+    onError: (error: any) => {
+      toast({ title: "Error", description: error.message || "Failed to update category", variant: "destructive" });
+    },
+  });
+
+  const deleteCategoryMutation = useMutation({
+    mutationFn: async (id: number) => {
+      return apiRequest('DELETE', `/api/business/menu-categories/${id}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/business/menu-categories'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/business/menu-items'] });
+      setShowDeleteCategoryDialog(false);
+      setSelectedCategory(null);
+      toast({ title: "Success", description: "Category deleted successfully" });
+    },
+    onError: (error: any) => {
+      toast({ title: "Error", description: error.message || "Failed to delete category", variant: "destructive" });
     },
   });
 
@@ -196,6 +272,42 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
     } else {
       createMutation.mutate(values);
     }
+  };
+
+  const handleAddCategory = () => {
+    categoryForm.reset({
+      name: '',
+      description: '',
+      displayOrder: (categories?.length || 0) + 1,
+    });
+    setShowAddCategoryDialog(true);
+  };
+
+  const handleEditCategory = (category: any) => {
+    setSelectedCategory(category);
+    categoryForm.reset({
+      name: category.name,
+      description: category.description || '',
+      displayOrder: category.displayOrder || 0,
+    });
+    setShowEditCategoryDialog(true);
+  };
+
+  const handleDeleteCategory = (category: any) => {
+    setSelectedCategory(category);
+    setShowDeleteCategoryDialog(true);
+  };
+
+  const onCategorySubmit = (values: CategoryFormValues) => {
+    if (showEditCategoryDialog && selectedCategory) {
+      updateCategoryMutation.mutate({ id: selectedCategory.id, data: values });
+    } else {
+      createCategoryMutation.mutate(values);
+    }
+  };
+
+  const getItemCountForCategory = (categoryId: number) => {
+    return menuItems?.filter(item => item.categoryId === categoryId).length || 0;
   };
 
   const filteredItems = menuItems?.filter(item => {
@@ -505,6 +617,86 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
       </div>
 
       <Card>
+        <Collapsible open={categoriesOpen} onOpenChange={setCategoriesOpen}>
+          <CardHeader className="pb-3">
+            <CollapsibleTrigger asChild>
+              <div className="flex items-center justify-between cursor-pointer">
+                <div>
+                  <CardTitle className="flex items-center gap-2">
+                    <Folder className="h-5 w-5" />
+                    Menu Categories
+                  </CardTitle>
+                  <CardDescription>Organize your menu items into categories</CardDescription>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Badge variant="outline">{categories?.length || 0} categories</Badge>
+                  {categoriesOpen ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+                </div>
+              </div>
+            </CollapsibleTrigger>
+          </CardHeader>
+          <CollapsibleContent>
+            <CardContent className="pt-0">
+              <div className="flex justify-between items-center mb-4">
+                <p className="text-sm text-muted-foreground">
+                  Categories help customers find items quickly
+                </p>
+                <Button size="sm" onClick={handleAddCategory} data-testid="button-add-category">
+                  <FolderPlus className="h-4 w-4 mr-2" />
+                  Add Category
+                </Button>
+              </div>
+              <div className="space-y-2">
+                {categories?.length === 0 && (
+                  <p className="text-sm text-muted-foreground text-center py-4">
+                    No categories yet. Create your first category to organize your menu.
+                  </p>
+                )}
+                {categories?.sort((a, b) => (a.displayOrder || 0) - (b.displayOrder || 0)).map((category) => (
+                  <div 
+                    key={category.id} 
+                    className="flex items-center justify-between p-3 rounded-lg border bg-muted/30 hover:bg-muted/50 transition-colors"
+                    data-testid={`category-row-${category.id}`}
+                  >
+                    <div className="flex items-center gap-3">
+                      <GripVertical className="h-4 w-4 text-muted-foreground cursor-move" />
+                      <div>
+                        <p className="font-medium">{category.name}</p>
+                        {category.description && (
+                          <p className="text-xs text-muted-foreground">{category.description}</p>
+                        )}
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Badge variant="secondary" className="text-xs">
+                        {getItemCountForCategory(category.id)} items
+                      </Badge>
+                      <Button 
+                        variant="ghost" 
+                        size="icon" 
+                        onClick={() => handleEditCategory(category)}
+                        data-testid={`button-edit-category-${category.id}`}
+                      >
+                        <Pencil className="h-4 w-4" />
+                      </Button>
+                      <Button 
+                        variant="ghost" 
+                        size="icon" 
+                        onClick={() => handleDeleteCategory(category)}
+                        data-testid={`button-delete-category-${category.id}`}
+                      >
+                        <Trash2 className="h-4 w-4 text-destructive" />
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </CardContent>
+          </CollapsibleContent>
+        </Collapsible>
+      </Card>
+
+      <Card>
         <CardHeader>
           <CardTitle>Menu Items</CardTitle>
           <CardDescription>Your items that customers can order</CardDescription>
@@ -656,6 +848,156 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
               data-testid="button-confirm-delete"
             >
               {deleteMutation.isPending ? 'Deleting...' : 'Delete'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={showAddCategoryDialog} onOpenChange={setShowAddCategoryDialog}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Add Category</DialogTitle>
+            <DialogDescription>Create a new category for your menu items</DialogDescription>
+          </DialogHeader>
+          <Form {...categoryForm}>
+            <form onSubmit={categoryForm.handleSubmit(onCategorySubmit)} className="space-y-4">
+              <FormField
+                control={categoryForm.control}
+                name="name"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Category Name *</FormLabel>
+                    <FormControl>
+                      <Input placeholder="e.g., Main Courses, Beverages" {...field} data-testid="input-category-name" />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={categoryForm.control}
+                name="description"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Description</FormLabel>
+                    <FormControl>
+                      <Textarea placeholder="Optional description for this category" {...field} data-testid="input-category-description" />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={categoryForm.control}
+                name="displayOrder"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Display Order</FormLabel>
+                    <FormControl>
+                      <Input type="number" placeholder="1" {...field} data-testid="input-category-order" />
+                    </FormControl>
+                    <FormDescription className="text-xs">Lower numbers appear first</FormDescription>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <DialogFooter>
+                <Button type="button" variant="outline" onClick={() => setShowAddCategoryDialog(false)}>
+                  Cancel
+                </Button>
+                <Button type="submit" disabled={createCategoryMutation.isPending} data-testid="button-save-category">
+                  {createCategoryMutation.isPending ? 'Creating...' : 'Create Category'}
+                </Button>
+              </DialogFooter>
+            </form>
+          </Form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={showEditCategoryDialog} onOpenChange={setShowEditCategoryDialog}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Edit Category</DialogTitle>
+            <DialogDescription>Update "{selectedCategory?.name}"</DialogDescription>
+          </DialogHeader>
+          <Form {...categoryForm}>
+            <form onSubmit={categoryForm.handleSubmit(onCategorySubmit)} className="space-y-4">
+              <FormField
+                control={categoryForm.control}
+                name="name"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Category Name *</FormLabel>
+                    <FormControl>
+                      <Input placeholder="e.g., Main Courses, Beverages" {...field} data-testid="input-edit-category-name" />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={categoryForm.control}
+                name="description"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Description</FormLabel>
+                    <FormControl>
+                      <Textarea placeholder="Optional description for this category" {...field} data-testid="input-edit-category-description" />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={categoryForm.control}
+                name="displayOrder"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Display Order</FormLabel>
+                    <FormControl>
+                      <Input type="number" placeholder="1" {...field} data-testid="input-edit-category-order" />
+                    </FormControl>
+                    <FormDescription className="text-xs">Lower numbers appear first</FormDescription>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <DialogFooter>
+                <Button type="button" variant="outline" onClick={() => setShowEditCategoryDialog(false)}>
+                  Cancel
+                </Button>
+                <Button type="submit" disabled={updateCategoryMutation.isPending} data-testid="button-update-category">
+                  {updateCategoryMutation.isPending ? 'Saving...' : 'Save Changes'}
+                </Button>
+              </DialogFooter>
+            </form>
+          </Form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={showDeleteCategoryDialog} onOpenChange={setShowDeleteCategoryDialog}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Delete Category</DialogTitle>
+            <DialogDescription>
+              Are you sure you want to delete "{selectedCategory?.name}"?
+              {getItemCountForCategory(selectedCategory?.id) > 0 && (
+                <span className="block mt-2 text-amber-600">
+                  Warning: This category has {getItemCountForCategory(selectedCategory?.id)} item(s). 
+                  These items will need to be reassigned to another category.
+                </span>
+              )}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowDeleteCategoryDialog(false)}>Cancel</Button>
+            <Button 
+              variant="destructive" 
+              onClick={() => selectedCategory && deleteCategoryMutation.mutate(selectedCategory.id)}
+              disabled={deleteCategoryMutation.isPending}
+              data-testid="button-confirm-delete-category"
+            >
+              {deleteCategoryMutation.isPending ? 'Deleting...' : 'Delete Category'}
             </Button>
           </DialogFooter>
         </DialogContent>
