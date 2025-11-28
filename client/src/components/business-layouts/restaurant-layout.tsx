@@ -37,7 +37,18 @@ interface MenuItem {
   category: string;
   dietary?: string[];
   popular?: boolean;
+  isPopular?: boolean;
+  sizeKidsAvailable?: boolean;
+  sizeSmallAvailable?: boolean;
+  sizeLargeAvailable?: boolean;
+  availableQuantity?: number | null;
+  quantityMode?: 'manual' | 'neutral' | 'MANUAL' | 'NEUTRAL';
 }
+
+// Helper to check quantity mode (case-insensitive)
+const isManualMode = (mode: string | undefined) => {
+  return mode?.toUpperCase() === 'MANUAL';
+};
 
 interface RestaurantLayoutProps {
   business: {
@@ -120,6 +131,7 @@ export function RestaurantLayout({
   const [veganFilterActive, setVeganFilterActive] = useState(false);
   const [glutenFreeFilterActive, setGlutenFreeFilterActive] = useState(false);
   const [healthyChoiceFilterActive, setHealthyChoiceFilterActive] = useState(false);
+  const [pescatarianFilterActive, setPescatarianFilterActive] = useState(false);
   const [isOrderPopupOpen, setIsOrderPopupOpen] = useState(false);
   const [selectedMenuItem, setSelectedMenuItem] = useState<MenuItem | null>(null);
   const [showMenuItemDetails, setShowMenuItemDetails] = useState(false);
@@ -153,15 +165,25 @@ export function RestaurantLayout({
 
   const getTotalItems = () => Object.values(cart).reduce((sum, qty) => sum + qty, 0);
 
+  // Helper to check dietary tags (case-insensitive)
+  const hasDietaryTag = (dietary: string[] | undefined, tag: string) => {
+    if (!dietary) return false;
+    const lowerTag = tag.toLowerCase();
+    return dietary.some(d => d.toLowerCase() === lowerTag || d.toLowerCase().replace(/_/g, '-') === lowerTag);
+  };
+
   // Filter menu items based on dietary preferences
   const filteredMenuItems = menuItems.filter(item => {
-    if (veganFilterActive && !item.dietary?.includes('vegan')) {
+    if (veganFilterActive && !hasDietaryTag(item.dietary, 'vegan')) {
       return false;
     }
-    if (glutenFreeFilterActive && !item.dietary?.includes('gluten-free')) {
+    if (glutenFreeFilterActive && !hasDietaryTag(item.dietary, 'gluten-free') && !hasDietaryTag(item.dietary, 'gluten_free')) {
       return false;
     }
-    if (healthyChoiceFilterActive && !item.dietary?.includes('healthy')) {
+    if (healthyChoiceFilterActive && !hasDietaryTag(item.dietary, 'healthy')) {
+      return false;
+    }
+    if (pescatarianFilterActive && !hasDietaryTag(item.dietary, 'pescatarian')) {
       return false;
     }
     return true;
@@ -170,9 +192,10 @@ export function RestaurantLayout({
   const categories = Array.from(new Set(filteredMenuItems.map(item => item.category)));
 
   // Check if any menu items match the dietary filters
-  const hasVeganItems = menuItems.some(item => item.dietary?.includes('vegan'));
-  const hasGlutenFreeItems = menuItems.some(item => item.dietary?.includes('gluten-free'));
-  const hasHealthyItems = menuItems.some(item => item.dietary?.includes('healthy'));
+  const hasVeganItems = menuItems.some(item => hasDietaryTag(item.dietary, 'vegan'));
+  const hasGlutenFreeItems = menuItems.some(item => hasDietaryTag(item.dietary, 'gluten-free') || hasDietaryTag(item.dietary, 'gluten_free'));
+  const hasHealthyItems = menuItems.some(item => hasDietaryTag(item.dietary, 'healthy'));
+  const hasPescatarianItems = menuItems.some(item => hasDietaryTag(item.dietary, 'pescatarian'));
 
   return (
     <div className="max-w-6xl mx-auto space-y-6 relative">
@@ -488,15 +511,17 @@ export function RestaurantLayout({
           </CardHeader>
           <CardContent>
             {/* Dietary Filters - Only show if items exist for each filter */}
-            {(hasVeganItems || hasGlutenFreeItems || hasHealthyItems) && (
+            {(hasVeganItems || hasGlutenFreeItems || hasHealthyItems || hasPescatarianItems) && (
               <div className="mb-6">
                 <DietaryFilters
                   veganActive={veganFilterActive}
                   glutenFreeActive={glutenFreeFilterActive}
                   healthyChoiceActive={healthyChoiceFilterActive}
+                  pescatarianActive={pescatarianFilterActive}
                   onToggleVegan={() => setVeganFilterActive(!veganFilterActive)}
                   onToggleGlutenFree={() => setGlutenFreeFilterActive(!glutenFreeFilterActive)}
                   onToggleHealthyChoice={() => setHealthyChoiceFilterActive(!healthyChoiceFilterActive)}
+                  onTogglePescatarian={() => setPescatarianFilterActive(!pescatarianFilterActive)}
                 />
               </div>
             )}
@@ -542,22 +567,52 @@ export function RestaurantLayout({
                             <div className="flex-1 min-w-0">
                               <div className="flex items-start justify-between">
                                 <div className="flex-1">
-                                  <div className="flex items-center gap-2 mb-1">
+                                  <div className="flex items-center gap-2 mb-1 flex-wrap">
                                     <h3 className="font-semibold text-lg">{item.name}</h3>
-                                    {item.popular && (
-                                      <Badge variant="secondary" className="text-xs">
+                                    {(item.popular || item.isPopular) && (
+                                      <Badge className="text-xs bg-amber-500 hover:bg-amber-600 text-white">
                                         Popular
+                                      </Badge>
+                                    )}
+                                    {isManualMode(item.quantityMode) && item.availableQuantity !== null && item.availableQuantity !== undefined && item.availableQuantity <= 5 && item.availableQuantity > 0 && (
+                                      <Badge variant="outline" className="text-xs text-orange-600 border-orange-600">
+                                        Only {item.availableQuantity} left
+                                      </Badge>
+                                    )}
+                                    {isManualMode(item.quantityMode) && item.availableQuantity === 0 && (
+                                      <Badge variant="destructive" className="text-xs">
+                                        Sold Out
                                       </Badge>
                                     )}
                                   </div>
                                   <p className="text-muted-foreground text-sm mb-2 line-clamp-2">
                                     {item.description}
                                   </p>
-                                  {item.dietary && item.dietary.length > 0 && (
+                                  {/* Size options */}
+                                  {(item.sizeKidsAvailable || item.sizeSmallAvailable || item.sizeLargeAvailable) && (
                                     <div className="flex gap-1 mb-2">
+                                      {item.sizeKidsAvailable && (
+                                        <Badge variant="outline" className="text-xs bg-blue-50 border-blue-200 text-blue-700">
+                                          Kids
+                                        </Badge>
+                                      )}
+                                      {item.sizeSmallAvailable && (
+                                        <Badge variant="outline" className="text-xs bg-green-50 border-green-200 text-green-700">
+                                          Small
+                                        </Badge>
+                                      )}
+                                      {item.sizeLargeAvailable && (
+                                        <Badge variant="outline" className="text-xs bg-purple-50 border-purple-200 text-purple-700">
+                                          Large
+                                        </Badge>
+                                      )}
+                                    </div>
+                                  )}
+                                  {item.dietary && item.dietary.length > 0 && (
+                                    <div className="flex gap-1 mb-2 flex-wrap">
                                       {item.dietary.map(diet => (
-                                        <Badge key={diet} variant="outline" className="text-xs">
-                                          {diet}
+                                        <Badge key={diet} variant="outline" className="text-xs capitalize">
+                                          {diet.replace('-', ' ')}
                                         </Badge>
                                       ))}
                                     </div>
@@ -566,12 +621,16 @@ export function RestaurantLayout({
                                 <div className="text-right flex-shrink-0 ml-4">
                                   <span className="text-xl font-bold">${item.price}</span>
                                   <div className="flex items-center gap-2 mt-2">
-                                    {cart[item.id] ? (
+                                    {isManualMode(item.quantityMode) && item.availableQuantity === 0 ? (
+                                      <Button size="sm" disabled variant="outline">
+                                        Sold Out
+                                      </Button>
+                                    ) : cart[item.id] ? (
                                       <div className="flex items-center gap-2">
                                         <Button
                                           size="sm"
                                           variant="outline"
-                                          onClick={() => updateCart(item.id, -1)}
+                                          onClick={(e) => { e.stopPropagation(); updateCart(item.id, -1); }}
                                         >
                                           <Minus className="h-3 w-3" />
                                         </Button>
@@ -581,7 +640,8 @@ export function RestaurantLayout({
                                         <Button
                                           size="sm"
                                           variant="outline"
-                                          onClick={() => updateCart(item.id, 1)}
+                                          onClick={(e) => { e.stopPropagation(); updateCart(item.id, 1); }}
+                                          disabled={isManualMode(item.quantityMode) && item.availableQuantity !== null && cart[item.id] >= item.availableQuantity}
                                         >
                                           <Plus className="h-3 w-3" />
                                         </Button>
@@ -589,7 +649,7 @@ export function RestaurantLayout({
                                     ) : (
                                       <Button
                                         size="sm"
-                                        onClick={() => updateCart(item.id, 1)}
+                                        onClick={(e) => { e.stopPropagation(); updateCart(item.id, 1); }}
                                       >
                                         Add
                                       </Button>

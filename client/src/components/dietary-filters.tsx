@@ -1,15 +1,17 @@
 import React from 'react';
 import { Button } from '@/components/ui/button';
-import { Leaf, Wheat, Heart, Phone, MapPin } from 'lucide-react';
+import { Leaf, Wheat, Heart, Phone, MapPin, Fish } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 interface DietaryFiltersProps {
   veganActive: boolean;
   glutenFreeActive: boolean;
   healthyChoiceActive: boolean;
+  pescatarianActive?: boolean;
   onToggleVegan: () => void;
   onToggleGlutenFree: () => void;
   onToggleHealthyChoice: () => void;
+  onTogglePescatarian?: () => void;
 }
 
 interface BusinessContactProps {
@@ -68,12 +70,14 @@ export function DietaryFilters({
   veganActive,
   glutenFreeActive,
   healthyChoiceActive,
+  pescatarianActive,
   onToggleVegan,
   onToggleGlutenFree,
-  onToggleHealthyChoice
+  onToggleHealthyChoice,
+  onTogglePescatarian
 }: DietaryFiltersProps) {
   return (
-    <div className="flex gap-2 mb-4">
+    <div className="flex flex-wrap gap-2 mb-4">
       {/* Vegan Filter - Green */}
       <Button
         variant={veganActive ? "default" : "outline"}
@@ -121,6 +125,24 @@ export function DietaryFilters({
         <Heart className="h-4 w-4" />
         <span className="font-medium">Healthy Choice</span>
       </Button>
+
+      {/* Pescatarian Filter - Blue */}
+      {onTogglePescatarian && (
+        <Button
+          variant={pescatarianActive ? "default" : "outline"}
+          size="sm"
+          onClick={onTogglePescatarian}
+          className={cn(
+            "flex items-center gap-2 transition-all duration-200 whitespace-nowrap",
+            pescatarianActive
+              ? "bg-blue-500 hover:bg-blue-600 text-white border-blue-500"
+              : "text-blue-600 border-blue-500 hover:bg-blue-50 bg-transparent"
+          )}
+        >
+          <Fish className="h-4 w-4" />
+          <span className="font-medium">Pescatarian</span>
+        </Button>
+      )}
     </div>
   );
 }
