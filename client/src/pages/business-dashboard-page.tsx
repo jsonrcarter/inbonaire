@@ -37,6 +37,8 @@ import { Badge } from "@/components/ui/badge";
 import { AppHeader } from "@/components/app-header";
 import { BusinessUpload } from "@/components/business/business-upload";
 import { ServiceDashboard } from "@/components/business/service-dashboard";
+import { MenuItemsTabContent } from "@/components/business/menu-items-tab-content";
+import { UtensilsCrossed } from "lucide-react";
 import { 
   Dialog,
   DialogContent,
@@ -175,8 +177,9 @@ export default function BusinessDashboardPage() {
           </div>
 
         <Tabs defaultValue="overview" value={activeTab} onValueChange={setActiveTab}>
-          <TabsList className="grid w-full grid-cols-3">
+          <TabsList className="grid w-full grid-cols-4">
             <TabsTrigger value="overview">Overview</TabsTrigger>
+            <TabsTrigger value="menu-items" data-testid="tab-menu-items">Menu Items</TabsTrigger>
             <TabsTrigger value="orders">Orders</TabsTrigger>
             <TabsTrigger value="upload">Upload</TabsTrigger>
           </TabsList>
@@ -318,6 +321,10 @@ export default function BusinessDashboardPage() {
                 </p>
               </CardContent>
             </Card>
+          </TabsContent>
+
+          <TabsContent value="menu-items">
+            <MenuItemsTabContent businessAccount={businessAccount} />
           </TabsContent>
 
           <TabsContent value="orders">

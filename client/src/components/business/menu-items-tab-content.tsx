@@ -1,0 +1,665 @@
+import { useState } from 'react';
+import { useQuery, useMutation } from '@tanstack/react-query';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
+import { useToast } from '@/hooks/use-toast';
+import { Input } from '@/components/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Badge } from '@/components/ui/badge';
+import { Switch } from '@/components/ui/switch';
+import { Textarea } from '@/components/ui/textarea';
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage, FormDescription } from '@/components/ui/form';
+import { z } from 'zod';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { queryClient, apiRequest } from '@/lib/queryClient';
+import { 
+  Search, 
+  Plus, 
+  Pencil,
+  Trash2,
+  Star,
+  ImagePlus,
+  UtensilsCrossed,
+  ChefHat,
+  Leaf,
+  AlertCircle
+} from 'lucide-react';
+
+const DIETARY_TAGS = [
+  { value: 'VEGAN', label: 'Vegan' },
+  { value: 'VEGETARIAN', label: 'Vegetarian' },
+  { value: 'GLUTEN_FREE', label: 'Gluten-Free' },
+  { value: 'DAIRY_FREE', label: 'Dairy-Free' },
+  { value: 'PESCATARIAN', label: 'Pescatarian' },
+  { value: 'HEALTHY', label: 'Healthy' },
+  { value: 'NUT_FREE', label: 'Nut-Free' },
+  { value: 'HALAL', label: 'Halal' },
+  { value: 'KOSHER', label: 'Kosher' },
+  { value: 'SPICY', label: 'Spicy' },
+  { value: 'ORGANIC', label: 'Organic' },
+  { value: 'LOCAL', label: 'Local' },
+];
+
+const menuItemSchema = z.object({
+  name: z.string().min(2, "Name must be at least 2 characters"),
+  description: z.string().optional(),
+  price: z.coerce.number().min(0, "Price can't be negative"),
+  categoryId: z.coerce.number().min(1, "Category is required"),
+  imageUrl: z.string().optional(),
+  isPopular: z.boolean().default(false),
+  isAvailable: z.boolean().default(true),
+  sizeKidsAvailable: z.boolean().default(false),
+  sizeSmallAvailable: z.boolean().default(true),
+  sizeLargeAvailable: z.boolean().default(true),
+  quantityMode: z.enum(['MANUAL', 'NEUTRAL']).default('NEUTRAL'),
+  availableQuantity: z.coerce.number().optional().nullable(),
+  dietaryTags: z.array(z.string()).default([]),
+});
+
+type MenuItemFormValues = z.infer<typeof menuItemSchema>;
+
+interface MenuItemsTabContentProps {
+  businessAccount: any;
+}
+
+export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProps) {
+  const { toast } = useToast();
+  const [searchQuery, setSearchQuery] = useState('');
+  const [categoryFilter, setCategoryFilter] = useState('all');
+  const [showAddDialog, setShowAddDialog] = useState(false);
+  const [showEditDialog, setShowEditDialog] = useState(false);
+  const [showDeleteDialog, setShowDeleteDialog] = useState(false);
+  const [selectedItem, setSelectedItem] = useState<any | null>(null);
+
+  const form = useForm<MenuItemFormValues>({
+    resolver: zodResolver(menuItemSchema),
+    defaultValues: {
+      name: '',
+      description: '',
+      price: 0,
+      categoryId: 0,
+      imageUrl: '',
+      isPopular: false,
+      isAvailable: true,
+      sizeKidsAvailable: false,
+      sizeSmallAvailable: true,
+      sizeLargeAvailable: true,
+      quantityMode: 'NEUTRAL',
+      availableQuantity: null,
+      dietaryTags: [],
+    },
+  });
+
+  const { data: menuItems, isLoading } = useQuery<any[]>({
+    queryKey: ['/api/business/menu-items'],
+  });
+
+  const { data: categories } = useQuery<any[]>({
+    queryKey: ['/api/business/menu-categories'],
+  });
+
+  const createMutation = useMutation({
+    mutationFn: async (data: MenuItemFormValues) => {
+      return apiRequest('POST', '/api/business/menu-items', data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/business/menu-items'] });
+      setShowAddDialog(false);
+      form.reset();
+      toast({ title: "Success", description: "Menu item created successfully" });
+    },
+    onError: (error: any) => {
+      toast({ title: "Error", description: error.message || "Failed to create menu item", variant: "destructive" });
+    },
+  });
+
+  const updateMutation = useMutation({
+    mutationFn: async ({ id, data }: { id: number; data: MenuItemFormValues }) => {
+      return apiRequest('PUT', `/api/business/menu-items/${id}`, data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/business/menu-items'] });
+      setShowEditDialog(false);
+      setSelectedItem(null);
+      form.reset();
+      toast({ title: "Success", description: "Menu item updated successfully" });
+    },
+    onError: (error: any) => {
+      toast({ title: "Error", description: error.message || "Failed to update menu item", variant: "destructive" });
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: async (id: number) => {
+      return apiRequest('DELETE', `/api/business/menu-items/${id}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/business/menu-items'] });
+      setShowDeleteDialog(false);
+      setSelectedItem(null);
+      toast({ title: "Success", description: "Menu item deleted successfully" });
+    },
+    onError: (error: any) => {
+      toast({ title: "Error", description: error.message || "Failed to delete menu item", variant: "destructive" });
+    },
+  });
+
+  const handleAdd = () => {
+    form.reset({
+      name: '',
+      description: '',
+      price: 0,
+      categoryId: categories?.[0]?.id || 0,
+      imageUrl: '',
+      isPopular: false,
+      isAvailable: true,
+      sizeKidsAvailable: false,
+      sizeSmallAvailable: true,
+      sizeLargeAvailable: true,
+      quantityMode: 'NEUTRAL',
+      availableQuantity: null,
+      dietaryTags: [],
+    });
+    setShowAddDialog(true);
+  };
+
+  const handleEdit = (item: any) => {
+    setSelectedItem(item);
+    form.reset({
+      name: item.name,
+      description: item.description || '',
+      price: parseFloat(item.price),
+      categoryId: item.categoryId,
+      imageUrl: item.imageUrl || '',
+      isPopular: item.isPopular || false,
+      isAvailable: item.isAvailable ?? true,
+      sizeKidsAvailable: item.sizeKidsAvailable || false,
+      sizeSmallAvailable: item.sizeSmallAvailable ?? true,
+      sizeLargeAvailable: item.sizeLargeAvailable ?? true,
+      quantityMode: item.quantityMode || 'NEUTRAL',
+      availableQuantity: item.availableQuantity,
+      dietaryTags: item.dietaryTags || [],
+    });
+    setShowEditDialog(true);
+  };
+
+  const handleDelete = (item: any) => {
+    setSelectedItem(item);
+    setShowDeleteDialog(true);
+  };
+
+  const onSubmit = (values: MenuItemFormValues) => {
+    if (showEditDialog && selectedItem) {
+      updateMutation.mutate({ id: selectedItem.id, data: values });
+    } else {
+      createMutation.mutate(values);
+    }
+  };
+
+  const filteredItems = menuItems?.filter(item => {
+    const matchesSearch = searchQuery === '' || 
+      item.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      item.description?.toLowerCase().includes(searchQuery.toLowerCase());
+    const matchesCategory = categoryFilter === 'all' || item.categoryId.toString() === categoryFilter;
+    return matchesSearch && matchesCategory;
+  }) || [];
+
+  const toggleDietaryTag = (tag: string) => {
+    const current = form.getValues('dietaryTags');
+    if (current.includes(tag)) {
+      form.setValue('dietaryTags', current.filter(t => t !== tag));
+    } else {
+      form.setValue('dietaryTags', [...current, tag]);
+    }
+  };
+
+  const quantityMode = form.watch('quantityMode');
+  const selectedDietaryTags = form.watch('dietaryTags');
+
+  const MenuItemForm = () => (
+    <Form {...form}>
+      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+        <div className="grid grid-cols-2 gap-4">
+          <FormField
+            control={form.control}
+            name="name"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Item Name *</FormLabel>
+                <FormControl>
+                  <Input placeholder="e.g., Grilled Fish" {...field} data-testid="input-menu-item-name" />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+          <FormField
+            control={form.control}
+            name="price"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Price (USD) *</FormLabel>
+                <FormControl>
+                  <Input type="number" step="0.01" placeholder="0.00" {...field} data-testid="input-menu-item-price" />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+        </div>
+
+        <FormField
+          control={form.control}
+          name="description"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Description</FormLabel>
+              <FormControl>
+                <Textarea placeholder="Describe the dish..." {...field} data-testid="input-menu-item-description" />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
+        <div className="grid grid-cols-2 gap-4">
+          <FormField
+            control={form.control}
+            name="categoryId"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Category *</FormLabel>
+                <Select onValueChange={(v) => field.onChange(parseInt(v))} value={field.value?.toString()}>
+                  <FormControl>
+                    <SelectTrigger data-testid="select-menu-item-category">
+                      <SelectValue placeholder="Select category" />
+                    </SelectTrigger>
+                  </FormControl>
+                  <SelectContent>
+                    {categories?.map((cat) => (
+                      <SelectItem key={cat.id} value={cat.id.toString()}>{cat.name}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+          <FormField
+            control={form.control}
+            name="imageUrl"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Image URL</FormLabel>
+                <FormControl>
+                  <Input placeholder="https://..." {...field} data-testid="input-menu-item-image" />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+        </div>
+
+        <div className="space-y-3">
+          <FormLabel>Dietary Tags</FormLabel>
+          <div className="flex flex-wrap gap-2">
+            {DIETARY_TAGS.map((tag) => (
+              <Badge
+                key={tag.value}
+                variant={selectedDietaryTags.includes(tag.value) ? "default" : "outline"}
+                className="cursor-pointer"
+                onClick={() => toggleDietaryTag(tag.value)}
+                data-testid={`tag-${tag.value.toLowerCase()}`}
+              >
+                {tag.label}
+              </Badge>
+            ))}
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-4">
+          <FormField
+            control={form.control}
+            name="isPopular"
+            render={({ field }) => (
+              <FormItem className="flex items-center justify-between rounded-lg border p-3">
+                <div className="space-y-0.5">
+                  <FormLabel>Popular Item</FormLabel>
+                  <FormDescription className="text-xs">Show "Popular" badge</FormDescription>
+                </div>
+                <FormControl>
+                  <Switch checked={field.value} onCheckedChange={field.onChange} data-testid="switch-popular" />
+                </FormControl>
+              </FormItem>
+            )}
+          />
+          <FormField
+            control={form.control}
+            name="isAvailable"
+            render={({ field }) => (
+              <FormItem className="flex items-center justify-between rounded-lg border p-3">
+                <div className="space-y-0.5">
+                  <FormLabel>Available</FormLabel>
+                  <FormDescription className="text-xs">Show on menu</FormDescription>
+                </div>
+                <FormControl>
+                  <Switch checked={field.value} onCheckedChange={field.onChange} data-testid="switch-available" />
+                </FormControl>
+              </FormItem>
+            )}
+          />
+        </div>
+
+        <div className="space-y-3">
+          <FormLabel>Size Options</FormLabel>
+          <div className="grid grid-cols-3 gap-3">
+            <FormField
+              control={form.control}
+              name="sizeKidsAvailable"
+              render={({ field }) => (
+                <FormItem className="flex items-center justify-between rounded-lg border p-3">
+                  <FormLabel className="text-sm">Kids</FormLabel>
+                  <FormControl>
+                    <Switch checked={field.value} onCheckedChange={field.onChange} data-testid="switch-size-kids" />
+                  </FormControl>
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="sizeSmallAvailable"
+              render={({ field }) => (
+                <FormItem className="flex items-center justify-between rounded-lg border p-3">
+                  <FormLabel className="text-sm">Small</FormLabel>
+                  <FormControl>
+                    <Switch checked={field.value} onCheckedChange={field.onChange} data-testid="switch-size-small" />
+                  </FormControl>
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="sizeLargeAvailable"
+              render={({ field }) => (
+                <FormItem className="flex items-center justify-between rounded-lg border p-3">
+                  <FormLabel className="text-sm">Large</FormLabel>
+                  <FormControl>
+                    <Switch checked={field.value} onCheckedChange={field.onChange} data-testid="switch-size-large" />
+                  </FormControl>
+                </FormItem>
+              )}
+            />
+          </div>
+        </div>
+
+        <div className="space-y-3">
+          <FormLabel>Quantity Management</FormLabel>
+          <div className="grid grid-cols-2 gap-4">
+            <FormField
+              control={form.control}
+              name="quantityMode"
+              render={({ field }) => (
+                <FormItem>
+                  <Select onValueChange={field.onChange} value={field.value}>
+                    <FormControl>
+                      <SelectTrigger data-testid="select-quantity-mode">
+                        <SelectValue />
+                      </SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                      <SelectItem value="NEUTRAL">Neutral (Always Available)</SelectItem>
+                      <SelectItem value="MANUAL">Manual Quantity</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <FormDescription className="text-xs">
+                    {field.value === 'NEUTRAL' ? 'Item always shows as available' : 'Track specific quantity'}
+                  </FormDescription>
+                </FormItem>
+              )}
+            />
+            {quantityMode === 'MANUAL' && (
+              <FormField
+                control={form.control}
+                name="availableQuantity"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormControl>
+                      <Input 
+                        type="number" 
+                        placeholder="Quantity" 
+                        {...field} 
+                        value={field.value ?? ''} 
+                        onChange={(e) => field.onChange(e.target.value ? parseInt(e.target.value) : null)}
+                        data-testid="input-quantity"
+                      />
+                    </FormControl>
+                    <FormDescription className="text-xs">0 = Unavailable</FormDescription>
+                  </FormItem>
+                )}
+              />
+            )}
+          </div>
+        </div>
+
+        <DialogFooter>
+          <Button type="button" variant="outline" onClick={() => {
+            setShowAddDialog(false);
+            setShowEditDialog(false);
+          }}>
+            Cancel
+          </Button>
+          <Button type="submit" disabled={createMutation.isPending || updateMutation.isPending} data-testid="button-save-menu-item">
+            {createMutation.isPending || updateMutation.isPending ? 'Saving...' : 'Save Item'}
+          </Button>
+        </DialogFooter>
+      </form>
+    </Form>
+  );
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+        <div>
+          <h1 className="text-2xl font-semibold">Menu Items</h1>
+          <p className="text-sm text-muted-foreground mt-1">
+            Manage your menu items that appear on your public menu
+          </p>
+        </div>
+        <Button onClick={handleAdd} data-testid="button-add-menu-item">
+          <Plus className="h-4 w-4 mr-2" />
+          Add Menu Item
+        </Button>
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <Card>
+          <CardContent className="p-4">
+            <div className="flex flex-col">
+              <p className="text-sm font-medium text-muted-foreground">Total Items</p>
+              <p className="text-2xl font-bold">{menuItems?.length || 0}</p>
+            </div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="p-4">
+            <div className="flex flex-col">
+              <p className="text-sm font-medium text-muted-foreground">Available</p>
+              <p className="text-2xl font-bold text-green-600">
+                {menuItems?.filter(i => i.isAvailable).length || 0}
+              </p>
+            </div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="p-4">
+            <div className="flex flex-col">
+              <p className="text-sm font-medium text-muted-foreground">Popular Items</p>
+              <p className="text-2xl font-bold text-amber-600">
+                {menuItems?.filter(i => i.isPopular).length || 0}
+              </p>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Menu Items</CardTitle>
+          <CardDescription>Your items that customers can order</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="flex flex-col sm:flex-row gap-4 mb-4">
+            <div className="flex-1 relative">
+              <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+              <Input
+                type="search"
+                placeholder="Search items..."
+                className="pl-8"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                data-testid="input-search-menu-items"
+              />
+            </div>
+            <Select value={categoryFilter} onValueChange={setCategoryFilter}>
+              <SelectTrigger className="w-[180px]" data-testid="select-filter-category">
+                <SelectValue placeholder="All Categories" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Categories</SelectItem>
+                {categories?.map((cat) => (
+                  <SelectItem key={cat.id} value={cat.id.toString()}>{cat.name}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          {isLoading ? (
+            <div className="text-center py-8 text-muted-foreground">Loading menu items...</div>
+          ) : filteredItems.length === 0 ? (
+            <div className="text-center py-8">
+              <UtensilsCrossed className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
+              <p className="text-muted-foreground">No menu items found</p>
+              <Button variant="outline" className="mt-4" onClick={handleAdd}>
+                <Plus className="h-4 w-4 mr-2" />
+                Add Your First Item
+              </Button>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {filteredItems.map((item) => (
+                <div
+                  key={item.id}
+                  className="flex items-center gap-4 p-4 border rounded-lg hover:bg-muted/50 transition-colors"
+                  data-testid={`menu-item-${item.id}`}
+                >
+                  <div className="w-16 h-16 rounded-lg overflow-hidden bg-muted flex-shrink-0">
+                    {item.imageUrl ? (
+                      <img src={item.imageUrl} alt={item.name} className="w-full h-full object-cover" />
+                    ) : (
+                      <div className="w-full h-full flex items-center justify-center">
+                        <ChefHat className="h-6 w-6 text-muted-foreground" />
+                      </div>
+                    )}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2 mb-1">
+                      <h3 className="font-medium truncate">{item.name}</h3>
+                      {item.isPopular && (
+                        <Badge variant="secondary" className="bg-amber-100 text-amber-700">
+                          <Star className="h-3 w-3 mr-1" />
+                          Popular
+                        </Badge>
+                      )}
+                      {!item.isAvailable && (
+                        <Badge variant="destructive">Unavailable</Badge>
+                      )}
+                      {item.quantityMode === 'MANUAL' && item.availableQuantity === 0 && (
+                        <Badge variant="outline" className="text-red-500 border-red-500">
+                          <AlertCircle className="h-3 w-3 mr-1" />
+                          Out of Stock
+                        </Badge>
+                      )}
+                    </div>
+                    <p className="text-sm text-muted-foreground truncate">{item.description || 'No description'}</p>
+                    <div className="flex items-center gap-2 mt-1">
+                      <span className="font-semibold">${parseFloat(item.price).toFixed(2)}</span>
+                      <span className="text-muted-foreground">|</span>
+                      <span className="text-sm text-muted-foreground">{item.categoryName}</span>
+                      {item.dietaryTags?.length > 0 && (
+                        <>
+                          <span className="text-muted-foreground">|</span>
+                          <div className="flex gap-1">
+                            {item.dietaryTags.slice(0, 3).map((tag: string) => (
+                              <Badge key={tag} variant="outline" className="text-xs">
+                                {DIETARY_TAGS.find(t => t.value === tag)?.label || tag}
+                              </Badge>
+                            ))}
+                            {item.dietaryTags.length > 3 && (
+                              <Badge variant="outline" className="text-xs">+{item.dietaryTags.length - 3}</Badge>
+                            )}
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                  <div className="flex gap-2">
+                    <Button variant="outline" size="icon" onClick={() => handleEdit(item)} data-testid={`button-edit-${item.id}`}>
+                      <Pencil className="h-4 w-4" />
+                    </Button>
+                    <Button variant="outline" size="icon" onClick={() => handleDelete(item)} data-testid={`button-delete-${item.id}`}>
+                      <Trash2 className="h-4 w-4 text-destructive" />
+                    </Button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      <Dialog open={showAddDialog} onOpenChange={setShowAddDialog}>
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Add Menu Item</DialogTitle>
+            <DialogDescription>Create a new item for your menu</DialogDescription>
+          </DialogHeader>
+          <MenuItemForm />
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={showEditDialog} onOpenChange={setShowEditDialog}>
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Edit Menu Item</DialogTitle>
+            <DialogDescription>Update "{selectedItem?.name}"</DialogDescription>
+          </DialogHeader>
+          <MenuItemForm />
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Delete Menu Item</DialogTitle>
+            <DialogDescription>
+              Are you sure you want to delete "{selectedItem?.name}"? This action cannot be undone.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowDeleteDialog(false)}>Cancel</Button>
+            <Button 
+              variant="destructive" 
+              onClick={() => selectedItem && deleteMutation.mutate(selectedItem.id)}
+              disabled={deleteMutation.isPending}
+              data-testid="button-confirm-delete"
+            >
+              {deleteMutation.isPending ? 'Deleting...' : 'Delete'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
