@@ -1,0 +1,121 @@
+Menu Items Tab & Inventory Behavior**
+
+1. Tab Renaming & Purpose
+
+Keep the existing Inventory Management tab, but rename it to “Menu Items.”
+
+This tab is where the business account user can upload, create, edit, and manage menu items that appear publicly in their inBonaire menu.
+
+2. Menu Item Data Structure & Editable Fields
+
+Inside the Menu Items tab, the business user must be able to upload and manage the following details per item. These fields must sync directly with the restaurant layout & menu display in the inBonaire app.
+
+Displayed on Menu List (restaurant-layout.tsx):
+
+Item Name – Main title of the dish
+
+Description – Detailed description
+
+Price – Cost in USD
+
+Image – 24×24 thumbnail in list; larger in details
+
+Category – Appetizers, Mains, Desserts, Beverages, etc.
+
+Dietary Tags – Multiple selectable badges:
+
+Vegan
+
+Gluten-free
+
+Healthy
+
+Pescatarian
+
+Popular Badge – Toggle to mark an item as “Popular”
+
+Quantity Controls – Add/Minus buttons for user cart
+
+Current Cart Quantity – Auto-managed by cart system
+
+Displayed in Menu Item Details Dialog:
+
+Full-size Image
+
+Expanded Description
+
+Prominent Price
+
+Category
+
+Dietary Badges
+
+Size Selection (Required Dropdown)
+Only show the sizes marked by the business as “available”:
+
+Kids
+
+Small
+
+Large
+If a size is disabled for an item, do not display it in the customer-facing UI.
+
+3. Menu Editing & Uploading Behavior
+
+Inside the Menu Items tab, the business account user can:
+
+Add new menu items
+
+Upload/edit images
+
+Edit all listed properties
+
+Enable/disable item sizes
+
+Update category and dietary tags
+
+Delete menu items
+
+Any changes made here must immediately sync with the main inBonaire app.
+
+4. Availability & Quantity System (Hybrid Inventory)
+
+Each menu item must include an optional “Available Quantity” field:
+
+Available Quantity Options:
+
+Manual Quantity (number)
+
+Business user can manually set how many units remain.
+
+When quantity reaches 0, item becomes Unavailable.
+
+Neutral Mode (No Quantity Tracking)
+
+User can set quantity to “Neutral.”
+
+In this mode, the item always appears available unless updated by the Teams app.
+
+5. Synchronization With inBonaire Teams App
+
+Very Important:
+
+If the business uses the companion inBonaire Teams app, the availability set there overrides the business account values.
+
+Meaning:
+
+If Teams app marks an item unavailable → it becomes unavailable in the main app.
+
+If Teams app updates quantity → it replaces the business account quantity.
+
+The business Menu Items tab still displays the fields, but Teams takes priority during sync.
+
+6. App-Wide Synchronization Requirements
+
+When a business adds a new menu item → it instantly appears in the live menu.
+
+When a business removes/disables an item → it is removed from the customer view.
+
+When quantity hits zero (manual or Teams-synced) → item becomes unavailable and unorderable.
+
+When an item is edited → restaurant layout & item detail modal update accordingly.

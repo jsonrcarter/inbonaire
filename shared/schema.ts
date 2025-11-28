@@ -990,7 +990,15 @@ export const dietaryTagEnum = pgEnum('dietary_tag', [
   'KOSHER',
   'SPICY',
   'ORGANIC',
-  'LOCAL'
+  'LOCAL',
+  'PESCATARIAN',
+  'HEALTHY'
+]);
+
+// Menu item quantity mode enum
+export const quantityModeEnum = pgEnum('quantity_mode', [
+  'MANUAL',
+  'NEUTRAL'
 ]);
 
 // Permission types enum
@@ -1296,8 +1304,16 @@ export const menuItems = pgTable("menu_items", {
   name: text("name").notNull(),
   description: text("description"),
   price: decimal("price", { precision: 10, scale: 2 }).notNull(),
-  imageId: integer("image_id"), // Reference to business_media
+  imageId: integer("image_id"),
+  imageUrl: text("image_url"),
   isAvailable: boolean("is_available").default(true),
+  isPopular: boolean("is_popular").default(false),
+  sizeKidsAvailable: boolean("size_kids_available").default(false),
+  sizeSmallAvailable: boolean("size_small_available").default(true),
+  sizeLargeAvailable: boolean("size_large_available").default(true),
+  availableQuantity: integer("available_quantity"),
+  quantityMode: quantityModeEnum("quantity_mode").default('NEUTRAL'),
+  teamsSyncOverride: boolean("teams_sync_override").default(false),
   displayOrder: integer("display_order").default(999),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
