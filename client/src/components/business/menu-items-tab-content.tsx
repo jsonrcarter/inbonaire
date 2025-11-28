@@ -9,6 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Badge } from '@/components/ui/badge';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage, FormDescription } from '@/components/ui/form';
 import { z } from 'zod';
 import { useForm } from 'react-hook-form';
@@ -29,7 +30,9 @@ import {
   Folder,
   ChevronDown,
   ChevronUp,
-  GripVertical
+  GripVertical,
+  CheckSquare,
+  Square
 } from 'lucide-react';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 
@@ -95,6 +98,10 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
   const [showEditCategoryDialog, setShowEditCategoryDialog] = useState(false);
   const [showDeleteCategoryDialog, setShowDeleteCategoryDialog] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState<any | null>(null);
+  
+  const [selectedItems, setSelectedItems] = useState<Set<number>>(new Set());
+  const [showBulkDeleteDialog, setShowBulkDeleteDialog] = useState(false);
+  const [bulkSelectMode, setBulkSelectMode] = useState(false);
 
   const form = useForm<MenuItemFormValues>({
     resolver: zodResolver(menuItemSchema),
@@ -228,6 +235,39 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
     },
   });
 
+  const bulkDeleteMutation = useMutation({
+    mutationFn: async (ids: number[]) => {
+      const results = await Promise.allSettled(
+        ids.map(id => apiRequest('DELETE', `/api/business/menu-items/${id}`))
+      );
+      const successCount = results.filter(r => r.status === 'fulfilled').length;
+      const failedCount = results.filter(r => r.status === 'rejected').length;
+      return { successCount, failedCount, totalRequested: ids.length };
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ['/api/business/menu-items'] });
+      setShowBulkDeleteDialog(false);
+      const itemCount = selectedItems.size;
+      setSelectedItems(new Set());
+      setBulkSelectMode(false);
+      
+      if (data.failedCount === 0) {
+        toast({ title: "Success", description: `${data.successCount} items deleted successfully` });
+      } else if (data.successCount > 0) {
+        toast({ 
+          title: "Partial Success", 
+          description: `${data.successCount} items deleted, ${data.failedCount} failed`,
+          variant: "destructive" 
+        });
+      } else {
+        toast({ title: "Error", description: "Failed to delete items", variant: "destructive" });
+      }
+    },
+    onError: (error: any) => {
+      toast({ title: "Error", description: error.message || "Failed to delete items", variant: "destructive" });
+    },
+  });
+
   const handleAdd = () => {
     form.reset({
       name: '',
@@ -320,6 +360,41 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
 
   const getItemCountForCategory = (categoryId: number) => {
     return menuItems?.filter(item => item.categoryId === categoryId).length || 0;
+  };
+
+  const toggleItemSelection = (itemId: number) => {
+    setSelectedItems(prev => {
+      const newSet = new Set(prev);
+      if (newSet.has(itemId)) {
+        newSet.delete(itemId);
+      } else {
+        newSet.add(itemId);
+      }
+      return newSet;
+    });
+  };
+
+  const selectAllItems = () => {
+    if (filteredItems && filteredItems.length > 0) {
+      setSelectedItems(new Set(filteredItems.map(item => item.id)));
+    }
+  };
+
+  const deselectAllItems = () => {
+    setSelectedItems(new Set());
+  };
+
+  const handleBulkDelete = () => {
+    if (selectedItems.size > 0) {
+      setShowBulkDeleteDialog(true);
+    }
+  };
+
+  const toggleBulkSelectMode = () => {
+    if (bulkSelectMode) {
+      setSelectedItems(new Set());
+    }
+    setBulkSelectMode(!bulkSelectMode);
   };
 
   const filteredItems = menuItems?.filter(item => {
@@ -782,11 +857,44 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
       </Card>
 
       <Card>
-        <CardHeader>
-          <CardTitle>Menu Items</CardTitle>
-          <CardDescription>Your items that customers can order</CardDescription>
+        <CardHeader className="flex flex-row items-center justify-between">
+          <div>
+            <CardTitle>Menu Items</CardTitle>
+            <CardDescription>Your items that customers can order</CardDescription>
+          </div>
+          <Button
+            variant={bulkSelectMode ? "default" : "outline"}
+            size="sm"
+            onClick={toggleBulkSelectMode}
+            data-testid="button-toggle-bulk-select"
+          >
+            {bulkSelectMode ? <CheckSquare className="h-4 w-4 mr-2" /> : <Square className="h-4 w-4 mr-2" />}
+            {bulkSelectMode ? "Exit Selection" : "Select Items"}
+          </Button>
         </CardHeader>
         <CardContent>
+          {bulkSelectMode && (
+            <div className="flex items-center gap-2 mb-4 p-3 bg-muted/50 rounded-lg">
+              <span className="text-sm font-medium">{selectedItems.size} selected</span>
+              <div className="flex-1" />
+              <Button variant="outline" size="sm" onClick={selectAllItems} data-testid="button-select-all">
+                Select All
+              </Button>
+              <Button variant="outline" size="sm" onClick={deselectAllItems} data-testid="button-deselect-all">
+                Deselect All
+              </Button>
+              <Button 
+                variant="destructive" 
+                size="sm" 
+                onClick={handleBulkDelete}
+                disabled={selectedItems.size === 0}
+                data-testid="button-bulk-delete"
+              >
+                <Trash2 className="h-4 w-4 mr-2" />
+                Delete Selected
+              </Button>
+            </div>
+          )}
           <div className="flex flex-col sm:flex-row gap-4 mb-4">
             <div className="flex-1 relative">
               <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
@@ -828,9 +936,16 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
               {filteredItems.map((item) => (
                 <div
                   key={item.id}
-                  className="flex items-center gap-4 p-4 border rounded-lg hover:bg-muted/50 transition-colors"
+                  className={`flex items-center gap-4 p-4 border rounded-lg hover:bg-muted/50 transition-colors ${selectedItems.has(item.id) ? 'bg-primary/10 border-primary' : ''}`}
                   data-testid={`menu-item-${item.id}`}
                 >
+                  {bulkSelectMode && (
+                    <Checkbox
+                      checked={selectedItems.has(item.id)}
+                      onCheckedChange={() => toggleItemSelection(item.id)}
+                      data-testid={`checkbox-item-${item.id}`}
+                    />
+                  )}
                   <div className="w-16 h-16 rounded-lg overflow-hidden bg-muted flex-shrink-0">
                     {item.imageUrl ? (
                       <img src={item.imageUrl} alt={item.name} className="w-full h-full object-cover" />
@@ -862,6 +977,18 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
                     <p className="text-sm text-muted-foreground truncate">{item.description || 'No description'}</p>
                     <div className="flex items-center gap-2 mt-1">
                       <span className="font-semibold">${parseFloat(item.price).toFixed(2)}</span>
+                      {(item.priceSmall || item.priceLarge || item.priceKids) && (
+                        <>
+                          <span className="text-muted-foreground">|</span>
+                          <span className="text-xs text-muted-foreground">
+                            {item.priceKids && `Kids $${parseFloat(item.priceKids).toFixed(2)}`}
+                            {item.priceKids && (item.priceSmall || item.priceLarge) && ', '}
+                            {item.priceSmall && `Sm $${parseFloat(item.priceSmall).toFixed(2)}`}
+                            {item.priceSmall && item.priceLarge && ', '}
+                            {item.priceLarge && `Lg $${parseFloat(item.priceLarge).toFixed(2)}`}
+                          </span>
+                        </>
+                      )}
                       <span className="text-muted-foreground">|</span>
                       <span className="text-sm text-muted-foreground">{item.categoryName}</span>
                       {item.dietaryTags?.length > 0 && (
@@ -881,14 +1008,16 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
                       )}
                     </div>
                   </div>
-                  <div className="flex gap-2">
-                    <Button variant="outline" size="icon" onClick={() => handleEdit(item)} data-testid={`button-edit-${item.id}`}>
-                      <Pencil className="h-4 w-4" />
-                    </Button>
-                    <Button variant="outline" size="icon" onClick={() => handleDelete(item)} data-testid={`button-delete-${item.id}`}>
-                      <Trash2 className="h-4 w-4 text-destructive" />
-                    </Button>
-                  </div>
+                  {!bulkSelectMode && (
+                    <div className="flex gap-2">
+                      <Button variant="outline" size="icon" onClick={() => handleEdit(item)} data-testid={`button-edit-${item.id}`}>
+                        <Pencil className="h-4 w-4" />
+                      </Button>
+                      <Button variant="outline" size="icon" onClick={() => handleDelete(item)} data-testid={`button-delete-${item.id}`}>
+                        <Trash2 className="h-4 w-4 text-destructive" />
+                      </Button>
+                    </div>
+                  )}
                 </div>
               ))}
             </div>
@@ -1083,6 +1212,28 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
               data-testid="button-confirm-delete-category"
             >
               {deleteCategoryMutation.isPending ? 'Deleting...' : 'Delete Category'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={showBulkDeleteDialog} onOpenChange={setShowBulkDeleteDialog}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Delete Multiple Items</DialogTitle>
+            <DialogDescription>
+              Are you sure you want to delete {selectedItems.size} selected menu item(s)? This action cannot be undone.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowBulkDeleteDialog(false)}>Cancel</Button>
+            <Button 
+              variant="destructive" 
+              onClick={() => bulkDeleteMutation.mutate(Array.from(selectedItems))}
+              disabled={bulkDeleteMutation.isPending}
+              data-testid="button-confirm-bulk-delete"
+            >
+              {bulkDeleteMutation.isPending ? 'Deleting...' : `Delete ${selectedItems.size} Items`}
             </Button>
           </DialogFooter>
         </DialogContent>
