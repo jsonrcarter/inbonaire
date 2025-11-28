@@ -15,6 +15,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import { 
   Store, 
   Settings, 
@@ -30,13 +31,40 @@ import {
   MessageSquare,
   Eye,
   Coins,
-  FileText
+  FileText,
+  TrendingUp,
+  Heart,
+  BarChart3,
+  Upload,
+  ChefHat,
+  Plus,
+  AlertTriangle,
+  Utensils,
+  Receipt,
+  Gift,
+  Camera,
+  Trophy,
+  CreditCard,
+  Building2,
+  Phone,
+  Mail,
+  Globe,
+  DollarSign,
+  Truck,
+  PieChart,
+  Activity
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { AppHeader } from "@/components/app-header";
 import { BusinessUpload } from "@/components/business/business-upload";
 import { ServiceDashboard } from "@/components/business/service-dashboard";
 import { MenuItemsTabContent } from "@/components/business/menu-items-tab-content";
+import { CRPTabContent } from "@/components/business/crp-tab-content";
+import { InventoryTabContent } from "@/components/business/inventory-tab-content";
+import { BusinessOrderSettings } from "@/components/business-order-settings";
+import BusinessChallengeManager from "@/components/business-challenge-manager";
+import { BusinessManagementTabs } from "@/components/business/management-tabs";
+import { Separator } from "@/components/ui/separator";
 
 interface BusinessCreditInfo {
   balance: string;
@@ -46,16 +74,77 @@ interface BusinessCreditInfo {
   isExpired?: boolean;
 }
 
+interface Challenge {
+  id: number;
+  title: string;
+  description: string;
+  type: string;
+  status: 'ACTIVE' | 'COMPLETED' | 'UPCOMING' | 'DRAFT';
+  startDate: Date;
+  endDate: Date;
+  participants: number;
+  maxParticipants?: number;
+  prize: string;
+  imageUrl?: string;
+  requirements?: string;
+  createdAt: Date;
+}
+
 export default function BusinessDashboardPage() {
   const [, navigate] = useLocation();
   const { user } = useAuth();
   const { business, businessAccount, isLoading, error, hasBusinessAccount } = useBusinessAccount();
   const [activeTab, setActiveTab] = React.useState("overview");
+  const { toast } = useToast();
+  const [challenges, setChallenges] = React.useState<Challenge[]>([]);
 
   const { data: creditInfo } = useQuery<BusinessCreditInfo>({
     queryKey: ['/api/business/credits', business?.id],
     enabled: !!business?.id
   });
+
+  const handleChallengeCreate = React.useCallback((data: any) => {
+    const newChallenge: Challenge = {
+      id: Date.now(),
+      title: data.title,
+      description: data.description,
+      type: data.type,
+      status: 'DRAFT',
+      startDate: new Date(data.startDate),
+      endDate: new Date(data.endDate),
+      participants: 0,
+      maxParticipants: data.maxParticipants,
+      prize: data.prize,
+      imageUrl: data.imageUrl,
+      requirements: data.requirements,
+      createdAt: new Date(),
+    };
+    setChallenges(prev => [...prev, newChallenge]);
+    toast({ title: "Challenge created successfully!" });
+  }, [toast]);
+
+  const handleChallengeUpdate = React.useCallback((id: number, data: any) => {
+    setChallenges(prev => prev.map(c => 
+      c.id === id ? {
+        ...c,
+        title: data.title,
+        description: data.description,
+        type: data.type,
+        startDate: new Date(data.startDate),
+        endDate: new Date(data.endDate),
+        prize: data.prize,
+        imageUrl: data.imageUrl,
+        requirements: data.requirements,
+        maxParticipants: data.maxParticipants,
+      } : c
+    ));
+    toast({ title: "Challenge updated successfully!" });
+  }, [toast]);
+
+  const handleChallengeDelete = React.useCallback((id: number) => {
+    setChallenges(prev => prev.filter(c => c.id !== id));
+    toast({ title: "Challenge deleted successfully!" });
+  }, [toast]);
 
   if (isLoading) {
     return (
@@ -124,8 +213,19 @@ export default function BusinessDashboardPage() {
     );
   }
 
-  // Check if this is a service business to render the appropriate dashboard
   const isServiceBusiness = business?.businessType === 'SERVICE';
+
+  const quickActions = [
+    { icon: Plus, label: "Add Menu Item", action: () => setActiveTab("menu"), color: "text-orange-600" },
+    { icon: Gift, label: "Create Deal", action: () => setActiveTab("marketing"), color: "text-green-600" },
+    { icon: ShoppingCart, label: "View Orders", action: () => setActiveTab("orders"), color: "text-blue-600" },
+    { icon: Camera, label: "Upload Photos", action: () => setActiveTab("media"), color: "text-purple-600" },
+    { icon: Clock, label: "Manage Hours", action: () => setActiveTab("settings"), color: "text-amber-600" },
+    { icon: BarChart3, label: "View Analytics", action: () => setActiveTab("analytics"), color: "text-cyan-600" },
+    { icon: Trophy, label: "Start Challenge", action: () => setActiveTab("marketing"), color: "text-pink-600" },
+    { icon: MessageSquare, label: "Respond to Reviews", action: () => setActiveTab("engagement"), color: "text-indigo-600" },
+    { icon: Package, label: "Check Inventory", action: () => setActiveTab("menu"), color: "text-slate-600" },
+  ];
 
   return (
     <div className="min-h-screen bg-background">
@@ -154,148 +254,200 @@ export default function BusinessDashboardPage() {
           </div>
 
           <Tabs defaultValue="overview" value={activeTab} onValueChange={setActiveTab}>
-            <TabsList className="grid w-full grid-cols-4 lg:grid-cols-8">
-              <TabsTrigger value="overview" className="flex items-center gap-1">
-                <Store className="h-4 w-4" />
-                <span className="hidden sm:inline">Overview</span>
-              </TabsTrigger>
-              <TabsTrigger value="profile" className="flex items-center gap-1">
-                <Settings className="h-4 w-4" />
-                <span className="hidden sm:inline">Profile</span>
-              </TabsTrigger>
-              <TabsTrigger value="menu" className="flex items-center gap-1">
-                <FileText className="h-4 w-4" />
-                <span className="hidden sm:inline">Menu</span>
-              </TabsTrigger>
-              <TabsTrigger value="orders" className="flex items-center gap-1">
-                <ShoppingCart className="h-4 w-4" />
-                <span className="hidden sm:inline">Orders</span>
-              </TabsTrigger>
-              <TabsTrigger value="advertising" className="flex items-center gap-1">
-                <Megaphone className="h-4 w-4" />
-                <span className="hidden sm:inline">Advertising</span>
-              </TabsTrigger>
-              <TabsTrigger value="challenges" className="flex items-center gap-1">
-                <Star className="h-4 w-4" />
-                <span className="hidden sm:inline">Challenges</span>
-              </TabsTrigger>
-              <TabsTrigger value="bookings" className="flex items-center gap-1">
-                <Calendar className="h-4 w-4" />
-                <span className="hidden sm:inline">Bookings</span>
-              </TabsTrigger>
-              <TabsTrigger value="inventory" className="flex items-center gap-1">
-                <Package className="h-4 w-4" />
-                <span className="hidden sm:inline">Inventory</span>
-              </TabsTrigger>
-            </TabsList>
+            <ScrollArea className="w-full whitespace-nowrap">
+              <TabsList className="inline-flex w-max h-12 p-1">
+                <TabsTrigger value="overview" className="flex items-center gap-2 px-4" data-testid="tab-overview">
+                  <Store className="h-4 w-4" />
+                  <span>Overview</span>
+                </TabsTrigger>
+                <TabsTrigger value="menu" className="flex items-center gap-2 px-4" data-testid="tab-menu">
+                  <Utensils className="h-4 w-4" />
+                  <span>Menu & Products</span>
+                </TabsTrigger>
+                <TabsTrigger value="orders" className="flex items-center gap-2 px-4" data-testid="tab-orders">
+                  <Receipt className="h-4 w-4" />
+                  <span>Orders</span>
+                </TabsTrigger>
+                <TabsTrigger value="marketing" className="flex items-center gap-2 px-4" data-testid="tab-marketing">
+                  <Megaphone className="h-4 w-4" />
+                  <span>Marketing</span>
+                </TabsTrigger>
+                <TabsTrigger value="engagement" className="flex items-center gap-2 px-4" data-testid="tab-engagement">
+                  <Heart className="h-4 w-4" />
+                  <span>Engagement</span>
+                </TabsTrigger>
+                <TabsTrigger value="settings" className="flex items-center gap-2 px-4" data-testid="tab-settings">
+                  <Settings className="h-4 w-4" />
+                  <span>Settings</span>
+                </TabsTrigger>
+                <TabsTrigger value="analytics" className="flex items-center gap-2 px-4" data-testid="tab-analytics">
+                  <BarChart3 className="h-4 w-4" />
+                  <span>Analytics</span>
+                </TabsTrigger>
+                <TabsTrigger value="media" className="flex items-center gap-2 px-4" data-testid="tab-media">
+                  <Camera className="h-4 w-4" />
+                  <span>Media</span>
+                </TabsTrigger>
+              </TabsList>
+              <ScrollBar orientation="horizontal" />
+            </ScrollArea>
 
             {/* OVERVIEW TAB */}
-            <TabsContent value="overview" className="space-y-4">
+            <TabsContent value="overview" className="space-y-6 mt-6">
+              {/* Stats Cards Row */}
+              <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+                <Card>
+                  <CardContent className="p-6">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <p className="text-sm text-muted-foreground font-medium">Today's Revenue</p>
+                        <p className="text-2xl font-bold">$0.00</p>
+                        <p className="text-xs text-muted-foreground mt-1">Updated just now</p>
+                      </div>
+                      <div className="w-12 h-12 rounded-lg bg-green-100 dark:bg-green-900/30 flex items-center justify-center">
+                        <DollarSign className="h-6 w-6 text-green-600 dark:text-green-400" />
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+
+                <Card>
+                  <CardContent className="p-6">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <p className="text-sm text-muted-foreground font-medium">Pending Orders</p>
+                        <p className="text-2xl font-bold">0</p>
+                        <p className="text-xs text-muted-foreground mt-1">No pending orders</p>
+                      </div>
+                      <div className="w-12 h-12 rounded-lg bg-blue-100 dark:bg-blue-900/30 flex items-center justify-center">
+                        <ShoppingCart className="h-6 w-6 text-blue-600 dark:text-blue-400" />
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+
+                <Card>
+                  <CardContent className="p-6">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <p className="text-sm text-muted-foreground font-medium">Active Customers</p>
+                        <p className="text-2xl font-bold">0</p>
+                        <p className="text-xs text-muted-foreground mt-1">This month</p>
+                      </div>
+                      <div className="w-12 h-12 rounded-lg bg-purple-100 dark:bg-purple-900/30 flex items-center justify-center">
+                        <Users className="h-6 w-6 text-purple-600 dark:text-purple-400" />
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+
+                <Card>
+                  <CardContent className="p-6">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <p className="text-sm text-muted-foreground font-medium">Low Stock Alerts</p>
+                        <p className="text-2xl font-bold">0</p>
+                        <p className="text-xs text-muted-foreground mt-1">All items in stock</p>
+                      </div>
+                      <div className="w-12 h-12 rounded-lg bg-amber-100 dark:bg-amber-900/30 flex items-center justify-center">
+                        <AlertTriangle className="h-6 w-6 text-amber-600 dark:text-amber-400" />
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+              </div>
+
+              {/* Ad Credit Balance Card */}
+              {creditInfo && (
+                <Card className="border-emerald-200 bg-gradient-to-r from-emerald-50 to-teal-50 dark:from-emerald-950/30 dark:to-teal-950/30">
+                  <CardContent className="p-6">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-4">
+                        <div className="w-12 h-12 rounded-lg bg-emerald-100 dark:bg-emerald-900/50 flex items-center justify-center">
+                          <Coins className="h-6 w-6 text-emerald-600 dark:text-emerald-400" />
+                        </div>
+                        <div>
+                          <p className="text-sm text-emerald-700 dark:text-emerald-300 font-medium">
+                            {creditInfo.creditType === 'AD_ONLY' ? 'Advertisement Credit' : 'Business Credit'}
+                          </p>
+                          <p className="text-3xl font-bold text-emerald-800 dark:text-emerald-200">
+                            ${creditInfo.balance}
+                          </p>
+                        </div>
+                      </div>
+                      <Badge variant={creditInfo.hasCredit ? "default" : "secondary"}>
+                        {creditInfo.hasCredit ? 'Active' : 'No Credit'}
+                      </Badge>
+                    </div>
+                  </CardContent>
+                </Card>
+              )}
+
+              {/* Quick Actions Grid */}
               <Card>
                 <CardHeader>
-                  <CardTitle>Business Overview</CardTitle>
-                  <CardDescription>Quick stats and recent activity</CardDescription>
+                  <CardTitle>Quick Actions</CardTitle>
+                  <CardDescription>Common tasks for managing your business</CardDescription>
                 </CardHeader>
                 <CardContent>
-                  <div className="grid gap-4 md:grid-cols-3">
-                    <Card className="border-slate-200 bg-slate-50/50">
-                      <CardContent className="p-6">
-                        <div className="flex items-center justify-between">
-                          <div>
-                            <p className="text-sm text-slate-600 font-medium">Monthly Revenue</p>
-                            <p className="text-2xl font-bold text-slate-800">$1,250.00</p>
-                            <p className="text-xs text-slate-500 mt-1">+12% from last month</p>
-                          </div>
-                          <div className="w-12 h-12 rounded-lg bg-slate-100 flex items-center justify-center">
-                            <span className="text-slate-600 text-xl">💰</span>
-                          </div>
-                        </div>
-                      </CardContent>
-                    </Card>
-
-                    <Card className="border-slate-200 bg-slate-50/50">
-                      <CardContent className="p-6">
-                        <div className="flex items-center justify-between">
-                          <div>
-                            <p className="text-sm text-slate-600 font-medium">Total Orders</p>
-                            <p className="text-2xl font-bold text-slate-800">42</p>
-                            <p className="text-xs text-slate-500 mt-1">+8 this week</p>
-                          </div>
-                          <div className="w-12 h-12 rounded-lg bg-slate-100 flex items-center justify-center">
-                            <span className="text-slate-600 text-xl">📋</span>
-                          </div>
-                        </div>
-                      </CardContent>
-                    </Card>
-
-                    <Card className="border-slate-200 bg-slate-50/50">
-                      <CardContent className="p-6">
-                        <div className="flex items-center justify-between">
-                          <div>
-                            <p className="text-sm text-slate-600 font-medium">Active Customers</p>
-                            <p className="text-2xl font-bold text-slate-800">124</p>
-                            <p className="text-xs text-slate-500 mt-1">+15 new this month</p>
-                          </div>
-                          <div className="w-12 h-12 rounded-lg bg-slate-100 flex items-center justify-center">
-                            <span className="text-slate-600 text-xl">👥</span>
-                          </div>
-                        </div>
-                      </CardContent>
-                    </Card>
+                  <div className="grid grid-cols-3 gap-3">
+                    {quickActions.map((action, index) => (
+                      <Button 
+                        key={index}
+                        variant="outline" 
+                        className="h-20 flex flex-col gap-2 hover:bg-muted/50"
+                        onClick={action.action}
+                        data-testid={`quick-action-${action.label.toLowerCase().replace(/\s+/g, '-')}`}
+                      >
+                        <action.icon className={`h-5 w-5 ${action.color}`} />
+                        <span className="text-xs text-center">{action.label}</span>
+                      </Button>
+                    ))}
                   </div>
-
-                  {creditInfo && (
-                    <Card className="mt-4 border-emerald-200 bg-gradient-to-r from-emerald-50 to-teal-50">
-                      <CardContent className="p-6">
-                        <div className="flex items-center justify-between">
-                          <div className="flex items-center gap-4">
-                            <div className="w-12 h-12 rounded-lg bg-emerald-100 flex items-center justify-center">
-                              <Coins className="h-6 w-6 text-emerald-600" />
-                            </div>
-                            <div>
-                              <p className="text-sm text-emerald-700 font-medium">
-                                {creditInfo.creditType === 'AD_ONLY' ? 'Advertisement Credit' : 'Business Credit'}
-                              </p>
-                              <p className="text-3xl font-bold text-emerald-800">
-                                ${creditInfo.balance}
-                              </p>
-                            </div>
-                          </div>
-                          <Badge variant={creditInfo.hasCredit ? "default" : "secondary"}>
-                            {creditInfo.hasCredit ? 'Active' : 'No Credit'}
-                          </Badge>
-                        </div>
-                      </CardContent>
-                    </Card>
-                  )}
                 </CardContent>
               </Card>
 
-              <Card className="border-blue-200 bg-blue-50/50">
+              {/* Recent Activity Feed */}
+              <Card>
                 <CardHeader>
-                  <CardTitle className="text-blue-800 flex items-center gap-2">
+                  <CardTitle>Recent Activity</CardTitle>
+                  <CardDescription>Latest updates from your business</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <div className="text-center py-8 text-muted-foreground">
+                    <Activity className="h-12 w-12 mx-auto mb-2 opacity-50" />
+                    <p>No recent activity</p>
+                    <p className="text-sm mt-1">Activity from orders, reviews, and check-ins will appear here</p>
+                  </div>
+                </CardContent>
+              </Card>
+
+              {/* Teams App Notice */}
+              <Card className="border-blue-200 bg-blue-50/50 dark:bg-blue-950/20">
+                <CardHeader>
+                  <CardTitle className="text-blue-800 dark:text-blue-300 flex items-center gap-2">
                     <Store className="h-5 w-5" />
                     Advanced Business Management
                   </CardTitle>
-                  <CardDescription className="text-blue-700">
+                  <CardDescription className="text-blue-700 dark:text-blue-400">
                     Access advanced features through inBonaire Teams
                   </CardDescription>
                 </CardHeader>
-                <CardContent className="text-blue-700">
+                <CardContent className="text-blue-700 dark:text-blue-400">
                   <p className="mb-3">
                     For comprehensive business management, use the <strong>inBonaire Teams</strong> companion app to access:
                   </p>
                   <ul className="space-y-2">
                     <li className="flex items-start gap-2">
-                      <span className="text-blue-600 mt-1">•</span>
+                      <span className="text-blue-600 dark:text-blue-400 mt-1">•</span>
                       <span><strong>Inventory Management</strong> - Track stock levels, manage products</span>
                     </li>
                     <li className="flex items-start gap-2">
-                      <span className="text-blue-600 mt-1">•</span>
+                      <span className="text-blue-600 dark:text-blue-400 mt-1">•</span>
                       <span><strong>Analytics Dashboard</strong> - Detailed insights and performance metrics</span>
                     </li>
                     <li className="flex items-start gap-2">
-                      <span className="text-blue-600 mt-1">•</span>
+                      <span className="text-blue-600 dark:text-blue-400 mt-1">•</span>
                       <span><strong>Customer Relationship Program</strong> - Loyalty programs</span>
                     </li>
                   </ul>
@@ -303,283 +455,689 @@ export default function BusinessDashboardPage() {
               </Card>
             </TabsContent>
 
-            {/* PROFILE & BRANDING TAB */}
-            <TabsContent value="profile" className="space-y-4">
-              <Card>
-                <CardHeader>
-                  <CardTitle>Profile & Branding</CardTitle>
-                  <CardDescription>Manage your business identity and contact information</CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                  <div className="grid md:grid-cols-2 gap-4">
-                    <Button variant="outline" className="h-20 flex flex-col gap-2">
-                      <Image className="h-6 w-6" />
-                      Profile Photo & Logo
-                    </Button>
-                    <Button variant="outline" className="h-20 flex flex-col gap-2">
-                      <Image className="h-6 w-6" />
-                      Cover/Banner Image
-                    </Button>
-                    <Button variant="outline" className="h-20 flex flex-col gap-2">
-                      <FileText className="h-6 w-6" />
-                      Business Description
-                    </Button>
-                    <Button variant="outline" className="h-20 flex flex-col gap-2">
-                      <MapPin className="h-6 w-6" />
-                      Location & Address
-                    </Button>
-                  </div>
-
-                  <div className="border-t pt-4">
-                    <h3 className="font-semibold mb-3">Contact Information</h3>
-                    <div className="space-y-2">
-                      <p><strong>Email:</strong> {business?.email || "Not set"}</p>
-                      <p><strong>Phone:</strong> {business?.phone || "Not set"}</p>
-                      <p><strong>Website:</strong> {business?.website || "Not set"}</p>
-                      <p><strong>Address:</strong> {business?.address || "Not set"}</p>
-                    </div>
-                  </div>
-
-                  <div className="border-t pt-4">
-                    <h3 className="font-semibold mb-3">Business Hours</h3>
-                    <Button variant="outline" className="w-full">
-                      <Clock className="h-4 w-4 mr-2" />
-                      Configure Opening Hours
-                    </Button>
-                  </div>
-
-                  <div className="border-t pt-4">
-                    <h3 className="font-semibold mb-3">Photo Gallery</h3>
-                    <Button variant="outline" className="w-full">
-                      <Image className="h-4 w-4 mr-2" />
-                      Manage Business Photos
-                    </Button>
-                  </div>
-                </CardContent>
-              </Card>
-            </TabsContent>
-
-            {/* MENU MANAGEMENT TAB */}
-            <TabsContent value="menu">
+            {/* MENU & PRODUCTS TAB */}
+            <TabsContent value="menu" className="space-y-6 mt-6">
               <MenuItemsTabContent businessAccount={businessAccount} />
             </TabsContent>
 
-            {/* ORDERS TAB */}
-            <TabsContent value="orders" className="space-y-4">
-              <Card>
-                <CardHeader>
-                  <CardTitle>Order Management</CardTitle>
-                  <CardDescription>Configure service options and manage orders</CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                  <div className="grid md:grid-cols-3 gap-4">
-                    <Card className="border">
-                      <CardContent className="p-4">
-                        <h4 className="font-semibold mb-2">Dine-In</h4>
-                        <p className="text-sm text-muted-foreground mb-3">Table service orders</p>
-                        <Button variant="outline" size="sm" className="w-full">Configure</Button>
-                      </CardContent>
-                    </Card>
-                    <Card className="border">
-                      <CardContent className="p-4">
-                        <h4 className="font-semibold mb-2">Pickup</h4>
-                        <p className="text-sm text-muted-foreground mb-3">Customer pickup orders</p>
-                        <Button variant="outline" size="sm" className="w-full">Configure</Button>
-                      </CardContent>
-                    </Card>
-                    <Card className="border">
-                      <CardContent className="p-4">
-                        <h4 className="font-semibold mb-2">Delivery</h4>
-                        <p className="text-sm text-muted-foreground mb-3">Delivery service setup</p>
-                        <Button variant="outline" size="sm" className="w-full">Configure</Button>
-                      </CardContent>
-                    </Card>
-                  </div>
+            {/* ORDERS & FULFILLMENT TAB */}
+            <TabsContent value="orders" className="space-y-6 mt-6">
+              <Tabs defaultValue="active" className="w-full">
+                <TabsList className="mb-4">
+                  <TabsTrigger value="active">Active Orders</TabsTrigger>
+                  <TabsTrigger value="history">Order History</TabsTrigger>
+                  <TabsTrigger value="settings">Service Settings</TabsTrigger>
+                  <TabsTrigger value="fulfillment">Fulfillment</TabsTrigger>
+                </TabsList>
 
-                  <div className="border-t pt-4">
-                    <h3 className="font-semibold mb-3">Recent Orders</h3>
-                    <div className="text-center py-8 text-muted-foreground">
-                      <ShoppingCart className="h-12 w-12 mx-auto mb-2 opacity-50" />
-                      <p>No recent orders</p>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
+                <TabsContent value="active">
+                  <Card>
+                    <CardHeader>
+                      <CardTitle>Active Orders</CardTitle>
+                      <CardDescription>Real-time order management</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                      <div className="text-center py-12 text-muted-foreground">
+                        <ShoppingCart className="h-16 w-16 mx-auto mb-4 opacity-50" />
+                        <h3 className="text-lg font-semibold mb-2">No Active Orders</h3>
+                        <p className="text-sm">New orders will appear here in real-time</p>
+                      </div>
+                    </CardContent>
+                  </Card>
+                </TabsContent>
+
+                <TabsContent value="history">
+                  <Card>
+                    <CardHeader>
+                      <CardTitle>Order History</CardTitle>
+                      <CardDescription>View past orders and analytics</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                      <div className="text-center py-12 text-muted-foreground">
+                        <Receipt className="h-16 w-16 mx-auto mb-4 opacity-50" />
+                        <h3 className="text-lg font-semibold mb-2">No Order History</h3>
+                        <p className="text-sm">Completed orders will be recorded here</p>
+                      </div>
+                    </CardContent>
+                  </Card>
+                </TabsContent>
+
+                <TabsContent value="settings">
+                  {business?.id && <BusinessOrderSettings businessId={business.id} />}
+                </TabsContent>
+
+                <TabsContent value="fulfillment">
+                  <Card>
+                    <CardHeader>
+                      <CardTitle>Fulfillment Options</CardTitle>
+                      <CardDescription>Configure delivery zones, pickup instructions, and table management</CardDescription>
+                    </CardHeader>
+                    <CardContent className="space-y-6">
+                      <div className="grid md:grid-cols-3 gap-4">
+                        <Card className="border">
+                          <CardContent className="p-4">
+                            <div className="flex items-center gap-2 mb-2">
+                              <MapPin className="h-5 w-5 text-blue-600" />
+                              <h4 className="font-semibold">Delivery Zones</h4>
+                            </div>
+                            <p className="text-sm text-muted-foreground mb-3">Define areas where you deliver</p>
+                            <Button variant="outline" size="sm" className="w-full">Configure Zones</Button>
+                          </CardContent>
+                        </Card>
+                        <Card className="border">
+                          <CardContent className="p-4">
+                            <div className="flex items-center gap-2 mb-2">
+                              <Store className="h-5 w-5 text-green-600" />
+                              <h4 className="font-semibold">Pickup Instructions</h4>
+                            </div>
+                            <p className="text-sm text-muted-foreground mb-3">Set pickup location details</p>
+                            <Button variant="outline" size="sm" className="w-full">Edit Instructions</Button>
+                          </CardContent>
+                        </Card>
+                        <Card className="border">
+                          <CardContent className="p-4">
+                            <div className="flex items-center gap-2 mb-2">
+                              <Users className="h-5 w-5 text-purple-600" />
+                              <h4 className="font-semibold">Table Management</h4>
+                            </div>
+                            <p className="text-sm text-muted-foreground mb-3">Manage dine-in tables</p>
+                            <Button variant="outline" size="sm" className="w-full">Manage Tables</Button>
+                          </CardContent>
+                        </Card>
+                      </div>
+                    </CardContent>
+                  </Card>
+                </TabsContent>
+              </Tabs>
             </TabsContent>
 
-            {/* ADVERTISING TAB */}
-            <TabsContent value="advertising" className="space-y-4">
-              <Card>
-                <CardHeader>
-                  <CardTitle>Advertising & Promotions</CardTitle>
-                  <CardDescription>Promote your business with deals and advertisements</CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-4">
+            {/* MARKETING & PROMOTIONS TAB */}
+            <TabsContent value="marketing" className="space-y-6 mt-6">
+              <Tabs defaultValue="active" className="w-full">
+                <TabsList className="mb-4">
+                  <TabsTrigger value="active">Active Promotions</TabsTrigger>
+                  <TabsTrigger value="create">Create Promotion</TabsTrigger>
+                  <TabsTrigger value="challenges">Challenges</TabsTrigger>
+                  <TabsTrigger value="credits">Ad Credits</TabsTrigger>
+                </TabsList>
+
+                <TabsContent value="active">
+                  <Card>
+                    <CardHeader>
+                      <CardTitle>Active Promotions</CardTitle>
+                      <CardDescription>View and manage your current promotions</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                      <div className="text-center py-12 text-muted-foreground">
+                        <Megaphone className="h-16 w-16 mx-auto mb-4 opacity-50" />
+                        <h3 className="text-lg font-semibold mb-2">No Active Promotions</h3>
+                        <p className="text-sm mb-4">Create a promotion to start attracting customers</p>
+                        <Button onClick={() => {
+                          const tabsTrigger = document.querySelector('[value="create"]') as HTMLElement;
+                          tabsTrigger?.click();
+                        }}>Create Promotion</Button>
+                      </div>
+                    </CardContent>
+                  </Card>
+                </TabsContent>
+
+                <TabsContent value="create">
                   <div className="grid md:grid-cols-2 gap-4">
-                    <Card className="border border-orange-200 bg-orange-50/50">
-                      <CardContent className="p-4">
-                        <div className="flex items-center gap-2 mb-2">
-                          <Megaphone className="h-5 w-5 text-orange-600" />
-                          <h4 className="font-semibold">Banner Ads</h4>
+                    <Card className="border-orange-200 bg-orange-50/50 dark:bg-orange-950/20">
+                      <CardContent className="p-6">
+                        <div className="flex items-center gap-3 mb-3">
+                          <div className="w-10 h-10 rounded-lg bg-orange-100 dark:bg-orange-900/50 flex items-center justify-center">
+                            <Megaphone className="h-5 w-5 text-orange-600" />
+                          </div>
+                          <div>
+                            <h4 className="font-semibold">Banner Ads</h4>
+                            <p className="text-sm text-muted-foreground">$40/month</p>
+                          </div>
                         </div>
-                        <p className="text-sm text-muted-foreground mb-3">
-                          Slideshow banner advertisements - $40/month
+                        <p className="text-sm text-muted-foreground mb-4">
+                          Slideshow banner advertisements on the homepage
                         </p>
-                        <Button variant="outline" size="sm" className="w-full">Create Banner Ad</Button>
+                        <Button variant="outline" className="w-full">Create Banner Ad</Button>
                       </CardContent>
                     </Card>
 
-                    <Card className="border border-green-200 bg-green-50/50">
-                      <CardContent className="p-4">
-                        <div className="flex items-center gap-2 mb-2">
-                          <Star className="h-5 w-5 text-green-600" />
-                          <h4 className="font-semibold">Deal of the Week</h4>
+                    <Card className="border-green-200 bg-green-50/50 dark:bg-green-950/20">
+                      <CardContent className="p-6">
+                        <div className="flex items-center gap-3 mb-3">
+                          <div className="w-10 h-10 rounded-lg bg-green-100 dark:bg-green-900/50 flex items-center justify-center">
+                            <Star className="h-5 w-5 text-green-600" />
+                          </div>
+                          <div>
+                            <h4 className="font-semibold">Deal of the Week</h4>
+                            <p className="text-sm text-muted-foreground">$15/week</p>
+                          </div>
                         </div>
-                        <p className="text-sm text-muted-foreground mb-3">
-                          Featured weekly promotion - $15/week
+                        <p className="text-sm text-muted-foreground mb-4">
+                          Featured weekly promotion in deals section
                         </p>
-                        <Button variant="outline" size="sm" className="w-full">Create Deal</Button>
+                        <Button variant="outline" className="w-full">Create Deal</Button>
                       </CardContent>
                     </Card>
 
-                    <Card className="border border-purple-200 bg-purple-50/50">
-                      <CardContent className="p-4">
-                        <div className="flex items-center gap-2 mb-2">
-                          <Clock className="h-5 w-5 text-purple-600" />
-                          <h4 className="font-semibold">Happy Hour</h4>
+                    <Card className="border-purple-200 bg-purple-50/50 dark:bg-purple-950/20">
+                      <CardContent className="p-6">
+                        <div className="flex items-center gap-3 mb-3">
+                          <div className="w-10 h-10 rounded-lg bg-purple-100 dark:bg-purple-900/50 flex items-center justify-center">
+                            <Clock className="h-5 w-5 text-purple-600" />
+                          </div>
+                          <div>
+                            <h4 className="font-semibold">Happy Hour</h4>
+                            <p className="text-sm text-muted-foreground">Custom pricing</p>
+                          </div>
                         </div>
-                        <p className="text-sm text-muted-foreground mb-3">
-                          Time-based special offers
+                        <p className="text-sm text-muted-foreground mb-4">
+                          Time-based special offers and discounts
                         </p>
-                        <Button variant="outline" size="sm" className="w-full">Set Happy Hour</Button>
+                        <Button variant="outline" className="w-full">Set Happy Hour</Button>
                       </CardContent>
                     </Card>
 
-                    <Card className="border border-blue-200 bg-blue-50/50">
-                      <CardContent className="p-4">
-                        <div className="flex items-center gap-2 mb-2">
-                          <FileText className="h-5 w-5 text-blue-600" />
-                          <h4 className="font-semibold">Featured Posts</h4>
+                    <Card className="border-blue-200 bg-blue-50/50 dark:bg-blue-950/20">
+                      <CardContent className="p-6">
+                        <div className="flex items-center gap-3 mb-3">
+                          <div className="w-10 h-10 rounded-lg bg-blue-100 dark:bg-blue-900/50 flex items-center justify-center">
+                            <FileText className="h-5 w-5 text-blue-600" />
+                          </div>
+                          <div>
+                            <h4 className="font-semibold">Featured Posts</h4>
+                            <p className="text-sm text-muted-foreground">Daily $5.50 / Weekly $17.50 / Monthly $40</p>
+                          </div>
                         </div>
-                        <p className="text-sm text-muted-foreground mb-3">
-                          Daily/weekly/monthly specials
+                        <p className="text-sm text-muted-foreground mb-4">
+                          Highlight your business in the feed
                         </p>
-                        <Button variant="outline" size="sm" className="w-full">Create Post</Button>
+                        <Button variant="outline" className="w-full">Create Post</Button>
                       </CardContent>
                     </Card>
                   </div>
+                </TabsContent>
 
-                  <div className="border-t pt-4">
-                    <h3 className="font-semibold mb-3">Active Promotions</h3>
-                    <div className="text-center py-8 text-muted-foreground">
-                      <Megaphone className="h-12 w-12 mx-auto mb-2 opacity-50" />
-                      <p>No active promotions</p>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
+                <TabsContent value="challenges">
+                  {business?.id && (
+                    <BusinessChallengeManager 
+                      businessId={business.id}
+                      challenges={challenges}
+                      onChallengeCreate={handleChallengeCreate}
+                      onChallengeUpdate={handleChallengeUpdate}
+                      onChallengeDelete={handleChallengeDelete}
+                    />
+                  )}
+                </TabsContent>
+
+                <TabsContent value="credits">
+                  <Card>
+                    <CardHeader>
+                      <CardTitle>Ad Credit Management</CardTitle>
+                      <CardDescription>View and manage your advertising credits</CardDescription>
+                    </CardHeader>
+                    <CardContent className="space-y-6">
+                      {creditInfo ? (
+                        <div className="grid md:grid-cols-3 gap-4">
+                          <Card className="border-emerald-200 bg-gradient-to-r from-emerald-50 to-teal-50 dark:from-emerald-950/30 dark:to-teal-950/30">
+                            <CardContent className="p-6">
+                              <p className="text-sm text-emerald-700 dark:text-emerald-300 font-medium mb-1">Current Balance</p>
+                              <p className="text-3xl font-bold text-emerald-800 dark:text-emerald-200">${creditInfo.balance}</p>
+                            </CardContent>
+                          </Card>
+                          <Card>
+                            <CardContent className="p-6">
+                              <p className="text-sm text-muted-foreground font-medium mb-1">Credit Type</p>
+                              <p className="text-lg font-semibold">
+                                {creditInfo.creditType === 'AD_ONLY' ? 'Ads Only' : 'General Credit'}
+                              </p>
+                            </CardContent>
+                          </Card>
+                          <Card>
+                            <CardContent className="p-6">
+                              <p className="text-sm text-muted-foreground font-medium mb-1">Expiration</p>
+                              <p className="text-lg font-semibold">
+                                {creditInfo.expiresAt ? new Date(creditInfo.expiresAt).toLocaleDateString() : 'No expiration'}
+                              </p>
+                            </CardContent>
+                          </Card>
+                        </div>
+                      ) : (
+                        <div className="text-center py-8 text-muted-foreground">
+                          <Coins className="h-12 w-12 mx-auto mb-2 opacity-50" />
+                          <p>No ad credits available</p>
+                          <Button variant="outline" className="mt-4">Purchase Credits</Button>
+                        </div>
+                      )}
+                    </CardContent>
+                  </Card>
+                </TabsContent>
+              </Tabs>
             </TabsContent>
 
-            {/* CHALLENGES TAB */}
-            <TabsContent value="challenges" className="space-y-4">
-              <Card>
-                <CardHeader>
-                  <CardTitle>Community Challenges</CardTitle>
-                  <CardDescription>Engage customers with interactive challenges</CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                  <div className="grid md:grid-cols-2 gap-4">
-                    <Button variant="outline" className="h-20 flex flex-col gap-2">
-                      <Star className="h-6 w-6" />
-                      Photo Contest
-                    </Button>
-                    <Button variant="outline" className="h-20 flex flex-col gap-2">
-                      <MapPin className="h-6 w-6" />
-                      Check-In Challenge
-                    </Button>
-                    <Button variant="outline" className="h-20 flex flex-col gap-2">
-                      <ShoppingCart className="h-6 w-6" />
-                      Purchase Goal
-                    </Button>
-                    <Button variant="outline" className="h-20 flex flex-col gap-2">
-                      <MessageSquare className="h-6 w-6" />
-                      Trivia Challenge
-                    </Button>
-                  </div>
+            {/* CUSTOMER ENGAGEMENT TAB */}
+            <TabsContent value="engagement" className="space-y-6 mt-6">
+              <Tabs defaultValue="crp" className="w-full">
+                <TabsList className="mb-4">
+                  <TabsTrigger value="crp">Loyalty Program</TabsTrigger>
+                  <TabsTrigger value="reviews">Reviews</TabsTrigger>
+                  <TabsTrigger value="bookings">Bookings</TabsTrigger>
+                  <TabsTrigger value="insights">Customer Insights</TabsTrigger>
+                </TabsList>
 
-                  <div className="border-t pt-4">
-                    <h3 className="font-semibold mb-3">Active Challenges</h3>
-                    <div className="text-center py-8 text-muted-foreground">
-                      <Star className="h-12 w-12 mx-auto mb-2 opacity-50" />
-                      <p>No active challenges</p>
-                      <Button variant="outline" size="sm" className="mt-4">Create Challenge</Button>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
+                <TabsContent value="crp">
+                  <CRPTabContent businessAccount={businessAccount} />
+                </TabsContent>
+
+                <TabsContent value="reviews">
+                  <Card>
+                    <CardHeader>
+                      <CardTitle>Reviews & Ratings</CardTitle>
+                      <CardDescription>Manage customer feedback</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                      <div className="text-center py-12 text-muted-foreground">
+                        <Star className="h-16 w-16 mx-auto mb-4 opacity-50" />
+                        <h3 className="text-lg font-semibold mb-2">No Reviews Yet</h3>
+                        <p className="text-sm">Customer reviews will appear here</p>
+                      </div>
+                    </CardContent>
+                  </Card>
+                </TabsContent>
+
+                <TabsContent value="bookings">
+                  <Card>
+                    <CardHeader>
+                      <CardTitle>Bookings & Reservations</CardTitle>
+                      <CardDescription>Manage table bookings and appointments</CardDescription>
+                    </CardHeader>
+                    <CardContent className="space-y-6">
+                      <div className="grid md:grid-cols-2 gap-4">
+                        <Button variant="outline" className="h-20 flex flex-col gap-2">
+                          <Users className="h-6 w-6" />
+                          Table Management
+                        </Button>
+                        <Button variant="outline" className="h-20 flex flex-col gap-2">
+                          <Calendar className="h-6 w-6" />
+                          Booking Calendar
+                        </Button>
+                        <Button variant="outline" className="h-20 flex flex-col gap-2">
+                          <Clock className="h-6 w-6" />
+                          Availability Settings
+                        </Button>
+                        <Button variant="outline" className="h-20 flex flex-col gap-2">
+                          <FileText className="h-6 w-6" />
+                          Cancellation Policy
+                        </Button>
+                      </div>
+                      <Separator />
+                      <div>
+                        <h4 className="font-semibold mb-3">Recent Bookings</h4>
+                        <div className="text-center py-8 text-muted-foreground">
+                          <Calendar className="h-12 w-12 mx-auto mb-2 opacity-50" />
+                          <p>No recent bookings</p>
+                        </div>
+                      </div>
+                    </CardContent>
+                  </Card>
+                </TabsContent>
+
+                <TabsContent value="insights">
+                  <Card>
+                    <CardHeader>
+                      <CardTitle>Customer Insights</CardTitle>
+                      <CardDescription>Understand your customer base</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                      <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-4">
+                        <Card>
+                          <CardContent className="p-4 text-center">
+                            <p className="text-2xl font-bold">0</p>
+                            <p className="text-sm text-muted-foreground">Top Customers</p>
+                          </CardContent>
+                        </Card>
+                        <Card>
+                          <CardContent className="p-4 text-center">
+                            <p className="text-2xl font-bold">0</p>
+                            <p className="text-sm text-muted-foreground">Avg. Visits/Month</p>
+                          </CardContent>
+                        </Card>
+                        <Card>
+                          <CardContent className="p-4 text-center">
+                            <p className="text-2xl font-bold">$0</p>
+                            <p className="text-sm text-muted-foreground">Avg. Order Value</p>
+                          </CardContent>
+                        </Card>
+                        <Card>
+                          <CardContent className="p-4 text-center">
+                            <p className="text-2xl font-bold">0</p>
+                            <p className="text-sm text-muted-foreground">Customer Segments</p>
+                          </CardContent>
+                        </Card>
+                      </div>
+                    </CardContent>
+                  </Card>
+                </TabsContent>
+              </Tabs>
             </TabsContent>
 
-            {/* BOOKINGS TAB */}
-            <TabsContent value="bookings" className="space-y-4">
-              <Card>
-                <CardHeader>
-                  <CardTitle>Booking & Reservations</CardTitle>
-                  <CardDescription>Manage table bookings and reservations</CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                  <div className="grid md:grid-cols-2 gap-4">
-                    <Button variant="outline" className="h-20 flex flex-col gap-2">
-                      <Users className="h-6 w-6" />
-                      Table Management
-                    </Button>
-                    <Button variant="outline" className="h-20 flex flex-col gap-2">
-                      <Clock className="h-6 w-6" />
-                      Availability Settings
-                    </Button>
-                    <Button variant="outline" className="h-20 flex flex-col gap-2">
-                      <Calendar className="h-6 w-6" />
-                      Booking Calendar
-                    </Button>
-                    <Button variant="outline" className="h-20 flex flex-col gap-2">
-                      <FileText className="h-6 w-6" />
-                      Cancellation Policy
-                    </Button>
-                  </div>
+            {/* BUSINESS SETTINGS TAB */}
+            <TabsContent value="settings" className="space-y-6 mt-6">
+              <Tabs defaultValue="profile" className="w-full">
+                <TabsList className="mb-4">
+                  <TabsTrigger value="profile">Business Profile</TabsTrigger>
+                  <TabsTrigger value="hours">Operating Hours</TabsTrigger>
+                  <TabsTrigger value="chef">Chef Profile</TabsTrigger>
+                  <TabsTrigger value="frontpage">Front Page</TabsTrigger>
+                  <TabsTrigger value="payment">Payment</TabsTrigger>
+                </TabsList>
 
-                  <div className="border-t pt-4">
-                    <h3 className="font-semibold mb-3">Recent Bookings</h3>
-                    <div className="text-center py-8 text-muted-foreground">
-                      <Calendar className="h-12 w-12 mx-auto mb-2 opacity-50" />
-                      <p>No recent bookings</p>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
+                <TabsContent value="profile">
+                  <Card>
+                    <CardHeader>
+                      <CardTitle>Business Profile</CardTitle>
+                      <CardDescription>Manage your business information</CardDescription>
+                    </CardHeader>
+                    <CardContent className="space-y-6">
+                      <div className="grid md:grid-cols-2 gap-6">
+                        <div className="space-y-4">
+                          <div className="flex items-center gap-3">
+                            <Building2 className="h-5 w-5 text-muted-foreground" />
+                            <div>
+                              <p className="text-sm text-muted-foreground">Business Name</p>
+                              <p className="font-medium">{business?.name || "Not set"}</p>
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-3">
+                            <Mail className="h-5 w-5 text-muted-foreground" />
+                            <div>
+                              <p className="text-sm text-muted-foreground">Email</p>
+                              <p className="font-medium">{business?.email || "Not set"}</p>
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-3">
+                            <Phone className="h-5 w-5 text-muted-foreground" />
+                            <div>
+                              <p className="text-sm text-muted-foreground">Phone</p>
+                              <p className="font-medium">{business?.phone || "Not set"}</p>
+                            </div>
+                          </div>
+                        </div>
+                        <div className="space-y-4">
+                          <div className="flex items-center gap-3">
+                            <Globe className="h-5 w-5 text-muted-foreground" />
+                            <div>
+                              <p className="text-sm text-muted-foreground">Website</p>
+                              <p className="font-medium">{business?.website || "Not set"}</p>
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-3">
+                            <MapPin className="h-5 w-5 text-muted-foreground" />
+                            <div>
+                              <p className="text-sm text-muted-foreground">Address</p>
+                              <p className="font-medium">{business?.address || "Not set"}</p>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                      <Separator />
+                      <Button onClick={() => navigate("/business-profile-edit")}>
+                        Edit Business Profile
+                      </Button>
+                    </CardContent>
+                  </Card>
+                </TabsContent>
+
+                <TabsContent value="hours">
+                  <Card>
+                    <CardHeader>
+                      <CardTitle>Operating Hours</CardTitle>
+                      <CardDescription>Set your business hours for each day</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                      <div className="space-y-4">
+                        {['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].map((day) => (
+                          <div key={day} className="flex items-center justify-between py-2 border-b last:border-0">
+                            <span className="font-medium">{day}</span>
+                            <span className="text-muted-foreground">9:00 AM - 10:00 PM</span>
+                          </div>
+                        ))}
+                      </div>
+                      <Button variant="outline" className="mt-4 w-full">
+                        <Clock className="h-4 w-4 mr-2" />
+                        Edit Operating Hours
+                      </Button>
+                    </CardContent>
+                  </Card>
+                </TabsContent>
+
+                <TabsContent value="chef">
+                  <Card>
+                    <CardHeader>
+                      <CardTitle>Chef Profile</CardTitle>
+                      <CardDescription>Showcase your head chef (for restaurants)</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                      <div className="text-center py-12">
+                        <ChefHat className="h-16 w-16 mx-auto mb-4 text-muted-foreground opacity-50" />
+                        <h3 className="text-lg font-semibold mb-2">No Chef Profile</h3>
+                        <p className="text-muted-foreground mb-4">Add a chef profile to personalize your restaurant</p>
+                        <Button variant="outline">Add Chef Profile</Button>
+                      </div>
+                    </CardContent>
+                  </Card>
+                </TabsContent>
+
+                <TabsContent value="frontpage">
+                  <BusinessManagementTabs business={business} />
+                </TabsContent>
+
+                <TabsContent value="payment">
+                  <Card>
+                    <CardHeader>
+                      <CardTitle>Payment & Banking</CardTitle>
+                      <CardDescription>Manage payment methods and banking details</CardDescription>
+                    </CardHeader>
+                    <CardContent className="space-y-6">
+                      <div className="grid md:grid-cols-2 gap-4">
+                        <Card className="border">
+                          <CardContent className="p-4">
+                            <div className="flex items-center gap-2 mb-2">
+                              <CreditCard className="h-5 w-5 text-blue-600" />
+                              <h4 className="font-semibold">Payment Methods</h4>
+                            </div>
+                            <p className="text-sm text-muted-foreground mb-3">Configure accepted payment methods</p>
+                            <Button variant="outline" size="sm" className="w-full">Configure</Button>
+                          </CardContent>
+                        </Card>
+                        <Card className="border">
+                          <CardContent className="p-4">
+                            <div className="flex items-center gap-2 mb-2">
+                              <DollarSign className="h-5 w-5 text-green-600" />
+                              <h4 className="font-semibold">Bank Account</h4>
+                            </div>
+                            <p className="text-sm text-muted-foreground mb-3">Link your bank for payouts</p>
+                            <Button variant="outline" size="sm" className="w-full">Link Account</Button>
+                          </CardContent>
+                        </Card>
+                      </div>
+                    </CardContent>
+                  </Card>
+                </TabsContent>
+              </Tabs>
             </TabsContent>
 
-            {/* INVENTORY TAB */}
-            <TabsContent value="inventory" className="space-y-4">
+            {/* ANALYTICS & REPORTS TAB */}
+            <TabsContent value="analytics" className="space-y-6 mt-6">
+              <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-4">
+                <Card>
+                  <CardContent className="p-6">
+                    <div className="flex items-center justify-between mb-2">
+                      <p className="text-sm text-muted-foreground">Total Revenue</p>
+                      <TrendingUp className="h-4 w-4 text-green-600" />
+                    </div>
+                    <p className="text-2xl font-bold">$0.00</p>
+                    <p className="text-xs text-muted-foreground">This month</p>
+                  </CardContent>
+                </Card>
+                <Card>
+                  <CardContent className="p-6">
+                    <div className="flex items-center justify-between mb-2">
+                      <p className="text-sm text-muted-foreground">Total Orders</p>
+                      <ShoppingCart className="h-4 w-4 text-blue-600" />
+                    </div>
+                    <p className="text-2xl font-bold">0</p>
+                    <p className="text-xs text-muted-foreground">This month</p>
+                  </CardContent>
+                </Card>
+                <Card>
+                  <CardContent className="p-6">
+                    <div className="flex items-center justify-between mb-2">
+                      <p className="text-sm text-muted-foreground">Avg Order Value</p>
+                      <DollarSign className="h-4 w-4 text-purple-600" />
+                    </div>
+                    <p className="text-2xl font-bold">$0.00</p>
+                    <p className="text-xs text-muted-foreground">Per order</p>
+                  </CardContent>
+                </Card>
+                <Card>
+                  <CardContent className="p-6">
+                    <div className="flex items-center justify-between mb-2">
+                      <p className="text-sm text-muted-foreground">Customer Rating</p>
+                      <Star className="h-4 w-4 text-amber-500" />
+                    </div>
+                    <p className="text-2xl font-bold">--</p>
+                    <p className="text-xs text-muted-foreground">No reviews yet</p>
+                  </CardContent>
+                </Card>
+              </div>
+
+              <div className="grid md:grid-cols-2 gap-6">
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="flex items-center gap-2">
+                      <BarChart3 className="h-5 w-5" />
+                      Revenue Analytics
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="h-64 flex items-center justify-center text-muted-foreground">
+                      <div className="text-center">
+                        <PieChart className="h-12 w-12 mx-auto mb-2 opacity-50" />
+                        <p>No revenue data available</p>
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="flex items-center gap-2">
+                      <TrendingUp className="h-5 w-5" />
+                      Order Trends
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="h-64 flex items-center justify-center text-muted-foreground">
+                      <div className="text-center">
+                        <Activity className="h-12 w-12 mx-auto mb-2 opacity-50" />
+                        <p>No order data available</p>
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+              </div>
+
               <Card>
                 <CardHeader>
-                  <CardTitle>Inventory Management</CardTitle>
-                  <CardDescription>Track stock levels and manage inventory</CardDescription>
+                  <CardTitle>Menu Performance</CardTitle>
+                  <CardDescription>See which items are selling best</CardDescription>
                 </CardHeader>
                 <CardContent>
-                  <div className="text-center py-12">
-                    <Package className="h-16 w-16 mx-auto mb-4 text-muted-foreground opacity-50" />
-                    <h3 className="text-lg font-semibold mb-2">Advanced Inventory in Teams App</h3>
-                    <p className="text-muted-foreground mb-4">
-                      Access full inventory management features in the inBonaire Teams companion app
-                    </p>
-                    <div className="space-y-2">
-                      <p className="text-sm">• Barcode scanning</p>
-                      <p className="text-sm">• Stock level tracking</p>
-                      <p className="text-sm">• Restock alerts</p>
-                      <p className="text-sm">• Supplier management</p>
-                    </div>
+                  <div className="text-center py-8 text-muted-foreground">
+                    <Utensils className="h-12 w-12 mx-auto mb-2 opacity-50" />
+                    <p>No menu performance data available yet</p>
+                    <p className="text-sm mt-1">Start receiving orders to see your bestsellers</p>
                   </div>
                 </CardContent>
               </Card>
+            </TabsContent>
+
+            {/* MEDIA & GALLERY TAB */}
+            <TabsContent value="media" className="space-y-6 mt-6">
+              <Tabs defaultValue="gallery" className="w-full">
+                <TabsList className="mb-4">
+                  <TabsTrigger value="gallery">Photo Gallery</TabsTrigger>
+                  <TabsTrigger value="upload">Upload Center</TabsTrigger>
+                  <TabsTrigger value="profile-media">Profile Media</TabsTrigger>
+                </TabsList>
+
+                <TabsContent value="gallery">
+                  <Card>
+                    <CardHeader>
+                      <CardTitle>Photo Gallery</CardTitle>
+                      <CardDescription>Manage images displayed on your business page</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                      <div className="text-center py-12">
+                        <Image className="h-16 w-16 mx-auto mb-4 text-muted-foreground opacity-50" />
+                        <h3 className="text-lg font-semibold mb-2">No Photos Yet</h3>
+                        <p className="text-muted-foreground mb-4">Upload photos to showcase your business</p>
+                        <Button variant="outline">
+                          <Upload className="h-4 w-4 mr-2" />
+                          Upload Photos
+                        </Button>
+                      </div>
+                    </CardContent>
+                  </Card>
+                </TabsContent>
+
+                <TabsContent value="upload">
+                  <BusinessUpload business={business as any} businessAccount={businessAccount as any} />
+                </TabsContent>
+
+                <TabsContent value="profile-media">
+                  <Card>
+                    <CardHeader>
+                      <CardTitle>Profile Media</CardTitle>
+                      <CardDescription>Manage your logo, cover image, and profile photos</CardDescription>
+                    </CardHeader>
+                    <CardContent className="space-y-6">
+                      <div className="grid md:grid-cols-3 gap-4">
+                        <Card className="border">
+                          <CardContent className="p-4 text-center">
+                            <div className="w-20 h-20 mx-auto mb-3 rounded-full bg-muted flex items-center justify-center">
+                              <Store className="h-10 w-10 text-muted-foreground" />
+                            </div>
+                            <h4 className="font-semibold mb-1">Logo / Profile</h4>
+                            <p className="text-xs text-muted-foreground mb-3">Square image, 400x400px</p>
+                            <Button variant="outline" size="sm" className="w-full">Upload</Button>
+                          </CardContent>
+                        </Card>
+                        <Card className="border">
+                          <CardContent className="p-4 text-center">
+                            <div className="w-full h-20 mb-3 rounded-lg bg-muted flex items-center justify-center">
+                              <Image className="h-10 w-10 text-muted-foreground" />
+                            </div>
+                            <h4 className="font-semibold mb-1">Cover Image</h4>
+                            <p className="text-xs text-muted-foreground mb-3">Wide image, 1200x400px</p>
+                            <Button variant="outline" size="sm" className="w-full">Upload</Button>
+                          </CardContent>
+                        </Card>
+                        <Card className="border">
+                          <CardContent className="p-4 text-center">
+                            <div className="w-20 h-20 mx-auto mb-3 rounded-full bg-muted flex items-center justify-center">
+                              <ChefHat className="h-10 w-10 text-muted-foreground" />
+                            </div>
+                            <h4 className="font-semibold mb-1">Chef Photo</h4>
+                            <p className="text-xs text-muted-foreground mb-3">Portrait image, 400x500px</p>
+                            <Button variant="outline" size="sm" className="w-full">Upload</Button>
+                          </CardContent>
+                        </Card>
+                      </div>
+                    </CardContent>
+                  </Card>
+                </TabsContent>
+              </Tabs>
             </TabsContent>
           </Tabs>
         </div>

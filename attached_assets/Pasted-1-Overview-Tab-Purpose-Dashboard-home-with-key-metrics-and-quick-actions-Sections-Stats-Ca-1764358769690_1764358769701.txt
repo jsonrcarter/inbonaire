@@ -1,0 +1,303 @@
+1. Overview Tab
+Purpose: Dashboard home with key metrics and quick actions
+
+Sections:
+
+Stats Cards Row (Current + Enhanced):
+
+Today's Revenue
+Pending Orders
+Active Customers
+Low Stock Alerts (if inventory enabled)
+Ad Credit Balance (existing component from rag://rag_source_0)
+Quick Actions Grid (3x3):
+
+Add Menu Item
+Create Deal
+View Orders
+Upload Photos
+Manage Hours
+View Analytics
+Start Challenge
+Respond to Reviews
+Check Inventory
+Recent Activity Feed:
+
+Latest orders (5 most recent)
+New reviews
+Customer check-ins
+Low stock warnings
+Teams App Integration Notice (keep existing from rag://rag_source_0)
+
+2. Menu & Products Tab
+Purpose: Complete menu management system
+
+Sub-tabs:
+
+Menu Items (use existing rag://rag_source_4 component)
+
+All current functionality preserved
+Category management (collapsible section)
+Bulk operations
+Size pricing options
+Dietary tags
+Quantity tracking
+Categories
+
+Create/Edit/Delete categories
+Drag-to-reorder functionality
+Item count per category
+Display order management
+Pricing & Availability
+
+Bulk price updates
+Availability toggles
+Popular items designation
+Price range settings ($, $$, $$$)
+Dietary Options
+
+Manage dietary tags across all items
+Filter items by dietary restrictions
+Vegan/Vegetarian/Gluten-free badges
+3. Orders & Fulfillment Tab
+Purpose: Order management and service configuration
+
+Sub-tabs:
+
+Active Orders
+
+Real-time order list
+Status management (Pending, Preparing, Ready, Completed)
+Order details popup
+Quick actions (Accept, Reject, Complete)
+Order History
+
+Searchable order archive
+Date range filters
+Export capabilities
+Customer order patterns
+Service Settings (use rag://rag_source_8 component)
+
+Pickup toggle & estimated time
+Delivery toggle, radius, and time
+Dine-in toggle
+Minimum order amounts
+Max orders per hour
+Auto-accept orders toggle
+Fulfillment Options
+
+Delivery zones configuration
+Pickup instructions
+Table management (for dine-in)
+4. Marketing & Promotions Tab
+Purpose: All advertising and promotional features
+
+Sub-tabs:
+
+Active Promotions
+
+Current deals overview
+Performance metrics (views, clicks)
+Quick edit/deactivate
+Create Promotion (integrate rag://rag_source_6 deal management)
+
+Deal of the Week ($15/week)
+Happy Hour specials
+Custom special offers
+Banner advertisements ($40/month)
+Featured posts (Daily $5.50, Weekly $17.50, Monthly $40)
+Challenges (use rag://rag_source_7 component)
+
+Create/manage challenges
+Challenge types: Photo Contest, Check-in, Purchase Goal, Trivia, Social Share, Scavenger Hunt
+Participant tracking
+Prize management
+Ad Credit Management
+
+Current balance display
+Credit type (AD_ONLY vs general)
+Expiration tracking
+Usage history
+5. Customer Engagement Tab
+Purpose: Build and maintain customer relationships
+
+Sub-tabs:
+
+Customer Relationship Program (CRP) (use rag://rag_source_1)
+
+Points system configuration
+Tier management (Bronze, Silver, Gold, Platinum)
+Rewards catalog
+Point expiration rules
+Tier benefits setup
+Reviews & Ratings
+
+Recent reviews feed
+Rating overview (flamingo system)
+Response management
+Review moderation settings
+Bookings & Reservations
+
+Table management
+Availability calendar
+Booking settings
+Cancellation policies
+Waitlist management
+Customer Insights
+
+Top customers
+Visit frequency
+Average order value
+Customer segments
+6. Business Settings Tab
+Purpose: Core business configuration
+
+Sub-tabs:
+
+Business Profile (from rag://rag_source_2 & rag://rag_source_6)
+
+Business name & description
+Contact information (email, phone, website)
+Physical address
+Location coordinates (map integration)
+Business categories/tags
+Premium badge status
+Operating Hours
+
+Daily hours configuration
+Closed days
+Holiday schedules
+Special hours
+Chef Profile (for restaurants)
+
+Chef photo upload
+Name & biography
+Credentials & experience
+Front Page Customization (from rag://rag_source_6)
+
+Section visibility toggles:
+Menu display
+Photo gallery
+About section
+Business hours
+Location map
+Customer reviews
+Chef profile
+Featured items highlight
+Price visibility toggle
+Layout preferences
+Payment & Banking
+
+Payment methods accepted
+Bank account details
+Transaction settings
+Platform fees acknowledgment
+7. Analytics & Reports Tab
+Purpose: Performance tracking and insights
+
+Sections:
+
+Revenue Analytics
+
+Daily/Weekly/Monthly charts
+Revenue trends
+Payment method breakdown
+Peak earning hours
+Order Analytics
+
+Order volume trends
+Average order value
+Popular items report
+Order type distribution (pickup/delivery/dine-in)
+Customer Analytics
+
+New vs returning customers
+Customer acquisition
+Geographic distribution
+Customer lifetime value
+Menu Performance
+
+Best-selling items
+Low-performing items
+Category performance
+Dietary preference trends
+Inventory Reports (if enabled)
+
+Stock levels overview
+Consumption rates
+Restock recommendations
+Waste tracking
+8. Media & Gallery Tab
+Purpose: Manage all visual content
+
+Sub-tabs:
+
+Photo Gallery
+
+Upload multiple images
+Drag-to-reorder
+Image categories (food, interior, exterior, team)
+Delete/replace images
+Display on front page toggle
+Upload Center (use existing rag://rag_source_3)
+
+Single upload
+Bulk upload (CSV/Excel)
+Image gallery management
+Upload guidelines
+Profile Media
+
+Logo/profile photo
+Cover/banner image
+Chef photo
+Business images
+Technical Implementation Requirements
+Preserve Existing Components:
+
+Keep MenuItemsTabContent (rag://rag_source_4)
+Keep BusinessUpload (rag://rag_source_3)
+Keep CRPTabContent (rag://rag_source_1)
+Keep InventoryTabContent (rag://rag_source_5) - expose in Teams notice
+Keep BusinessManagementTabs (rag://rag_source_6) components
+Keep BusinessChallengeManager (rag://rag_source_7)
+Keep BusinessOrderSettings (rag://rag_source_8)
+UI/UX Standards:
+
+Use shadcn/ui Tabs component (rag://rag_source_9)
+Consistent Card layouts (rag://rag_source_10)
+Responsive grid system (mobile-first)
+Loading states for all data fetching
+Error boundaries for each tab
+Clear visual hierarchy with proper spacing
+Consistent iconography (Lucide React)
+Navigation:
+
+Tabs should be scrollable horizontally on mobile
+Active tab state persistence (URL params or local storage)
+Breadcrumb navigation for nested views
+Back button support
+Data Management:
+
+Use React Query for all data fetching
+Optimistic updates where appropriate
+Form validation with zod
+Toast notifications for success/error states
+Performance:
+
+Lazy load tab content
+Virtualize long lists
+Debounce search inputs
+Memoize expensive computations
+Accessibility:
+
+Keyboard navigation support
+ARIA labels for all interactive elements
+Focus management
+Screen reader friendly
+Design Guidelines
+Visual Hierarchy:
+
+Primary tabs: Bold, larger text
+Sub-tabs: Medium weight, slightly smaller
+Section headers: Semibold, adequate spacing
+Content: Regular weight, readable line height

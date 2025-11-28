@@ -46,6 +46,25 @@ You can use Replit's rollback feature to return to this exact state. This checkp
 
 ## Recent Updates
 
+**November 28, 2025 - Business Dashboard Reorganization:**
+- ✅ **Complete Dashboard Restructure**: Reorganized business dashboard from scattered 8 tabs to well-organized 8 primary tabs with clear sub-sections
+- ✅ **Overview Tab**: Stats cards (Revenue, Orders, Customers, Alerts), Ad Credits card, Quick Actions grid (9 actions), Recent Activity feed, Teams notice
+- ✅ **Menu & Products Tab**: Uses MenuItemsTabContent with categories, bulk operations, dietary tags, size-based pricing
+- ✅ **Orders & Fulfillment Tab**: Sub-tabs for Active Orders, Order History, Service Settings, Fulfillment Options
+- ✅ **Marketing & Promotions Tab**: Sub-tabs for Active Promotions, Create Promotion (Banner Ads, Deals, Happy Hour, Featured Posts), Challenges, Ad Credits
+- ✅ **Customer Engagement Tab**: Sub-tabs for CRP (loyalty), Reviews, Bookings, Customer Insights
+- ✅ **Business Settings Tab**: Sub-tabs for Profile, Operating Hours, Chef Profile, Front Page Customization, Payment
+- ✅ **Analytics & Reports Tab**: Revenue analytics, Order trends, Menu performance sections
+- ✅ **Media & Gallery Tab**: Sub-tabs for Photo Gallery, Upload Center, Profile Media
+- ✅ **Mobile-Friendly Tabs**: Horizontal scrollable tabs using ScrollArea component
+- 📝 **Note**: Challenges feature uses local state - API integration needed for persistence in future iteration
+
+**November 28, 2025 - Menu Items Management System:**
+- ✅ **WebSocket Sync**: Real-time menu updates broadcast to all clients (business and customers)
+- ✅ **Menu Categories Management**: Collapsible section with CRUD operations, drag handles for reordering
+- ✅ **Size-Based Pricing**: priceKids, priceSmall, priceLarge fields with toggle-enabled inputs
+- ✅ **Bulk Operations**: Select mode with checkboxes for batch deletion with proper async handling
+
 **November 11, 2025 - UI Updates & Fixes:**
 - ✅ **Restaurant Locations Map Removed**: Removed the Restaurant Locations map segment from Food tab as requested
 - ✅ **Price Range for All Businesses**: Price range now calculates and displays for ALL business types (restaurants, shops, services) with fallback to enum-based ranges (LOW=$5-15, MEDIUM=$15-35, HIGH=$35-75)
