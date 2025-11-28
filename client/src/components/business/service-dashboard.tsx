@@ -1,23 +1,23 @@
 import * as React from "react";
 import { useState } from "react";
-import { 
-  Card, 
-  CardContent, 
-  CardDescription, 
-  CardHeader, 
-  CardTitle 
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle
 } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
-import { 
-  Home, 
-  Package, 
-  Calendar, 
-  Clock, 
-  Users, 
-  Image, 
-  Star, 
+import {
+  Home,
+  Package,
+  Calendar,
+  Clock,
+  Users,
+  Image,
+  Star,
   Settings,
   MapPin,
   Phone,
@@ -34,6 +34,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { ServiceUploadForm } from "@/components/business/service-upload-form";
 
 interface ServiceDashboardProps {
   businessAccount: any;

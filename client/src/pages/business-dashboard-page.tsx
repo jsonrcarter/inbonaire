@@ -35,8 +35,6 @@ import {
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { AppHeader } from "@/components/app-header";
-import { CRPTabContent } from "@/components/business/crp-tab-content";
-import { InventorySimple } from "@/components/business/inventory-simple";
 import { BusinessUpload } from "@/components/business/business-upload";
 import { ServiceDashboard } from "@/components/business/service-dashboard";
 import { 
@@ -177,13 +175,10 @@ export default function BusinessDashboardPage() {
           </div>
 
         <Tabs defaultValue="overview" value={activeTab} onValueChange={setActiveTab}>
-          <TabsList className="grid w-full grid-cols-6">
+          <TabsList className="grid w-full grid-cols-3">
             <TabsTrigger value="overview">Overview</TabsTrigger>
             <TabsTrigger value="orders">Orders</TabsTrigger>
-            <TabsTrigger value="inventory">Inventory</TabsTrigger>
             <TabsTrigger value="upload">Upload</TabsTrigger>
-            <TabsTrigger value="analytics">Analytics</TabsTrigger>
-            <TabsTrigger value="crp">CRP</TabsTrigger>
           </TabsList>
 
           <TabsContent value="overview" className="space-y-4">
@@ -288,6 +283,41 @@ export default function BusinessDashboardPage() {
                 )}
               </CardContent>
             </Card>
+
+            {/* Teams App Notice */}
+            <Card className="border-blue-200 bg-blue-50/50 dark:bg-blue-950/30 dark:border-blue-800">
+              <CardHeader>
+                <CardTitle className="text-blue-800 dark:text-blue-200 flex items-center gap-2">
+                  <Store className="h-5 w-5" />
+                  Advanced Business Management
+                </CardTitle>
+                <CardDescription className="text-blue-700 dark:text-blue-300">
+                  Access advanced features through inBonaire Teams
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="text-blue-700 dark:text-blue-300">
+                <p className="mb-3">
+                  For comprehensive business management, use the <strong>inBonaire Teams</strong> companion app to access:
+                </p>
+                <ul className="space-y-2 mb-4">
+                  <li className="flex items-start gap-2">
+                    <span className="text-blue-600 dark:text-blue-400 mt-1">•</span>
+                    <span><strong>Inventory Management</strong> - Track stock levels, manage products, and get restock alerts</span>
+                  </li>
+                  <li className="flex items-start gap-2">
+                    <span className="text-blue-600 dark:text-blue-400 mt-1">•</span>
+                    <span><strong>Analytics Dashboard</strong> - Detailed insights, reports, and performance metrics</span>
+                  </li>
+                  <li className="flex items-start gap-2">
+                    <span className="text-blue-600 dark:text-blue-400 mt-1">•</span>
+                    <span><strong>Customer Relationship Program (CRP)</strong> - Loyalty programs and customer engagement</span>
+                  </li>
+                </ul>
+                <p className="text-sm">
+                  All data syncs automatically between inBonaire and Teams apps in real-time.
+                </p>
+              </CardContent>
+            </Card>
           </TabsContent>
 
           <TabsContent value="orders">
@@ -302,28 +332,8 @@ export default function BusinessDashboardPage() {
             </Card>
           </TabsContent>
 
-          <TabsContent value="analytics">
-            <Card>
-              <CardHeader>
-                <CardTitle>Analytics</CardTitle>
-                <CardDescription>View detailed business analytics</CardDescription>
-              </CardHeader>
-              <CardContent>
-                {/* Analytics content will be implemented separately */}
-              </CardContent>
-            </Card>
-          </TabsContent>
-
-          <TabsContent value="inventory">
-            <InventorySimple businessAccount={businessAccount || {}} />
-          </TabsContent>
-
           <TabsContent value="upload">
             <BusinessUpload business={business} businessAccount={businessAccount} />
-          </TabsContent>
-
-          <TabsContent value="crp">
-            <CRPTabContent businessAccount={businessAccount || {}} />
           </TabsContent>
         </Tabs>
         </div>
