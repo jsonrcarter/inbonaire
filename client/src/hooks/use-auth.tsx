@@ -44,13 +44,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     refetchInterval: false, // Disable automatic polling
   });
 
-  // Auto-login effect for demo consumer account
+  // Auto-login effect for demo restaurant business account
   useEffect(() => {
     if (!user && !isLoading && !autoLoginAttempted && !loginMutation.isPending) {
       setAutoLoginAttempted(true);
-      // Auto-login with demo consumer account
+      // Auto-login with demo restaurant business account
       loginMutation.mutate({
-        username: 'demo_user',
+        username: 'demo_restaurant_owner',
         password: 'Demo123!',
         keepLoggedIn: true
       }, {
@@ -70,7 +70,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       queryClient.setQueryData(["/api/user"], user);
       toast({
         title: "Welcome back!",
-        description: "You have successfully logged in as demo consumer.",
+        description: user.role === 'BUSINESS' 
+          ? "You have successfully logged in as demo restaurant owner."
+          : "You have successfully logged in as demo consumer.",
       });
 
       // User preferences will be applied by their respective providers when they detect user changes
