@@ -4907,11 +4907,18 @@ export class DatabaseStorage implements IStorage {
   }
 
   async createBusinessAccount(account: InsertBusinessAccount): Promise<BusinessAccount> {
-    throw new Error("Business account creation not implemented in memory storage");
+    const [newAccount] = await db.insert(businessAccounts).values(account).returning();
+    return newAccount;
   }
 
   async updateBusinessAccount(id: number, data: Partial<InsertBusinessAccount>): Promise<BusinessAccount> {
-    throw new Error("Business account update not implemented in memory storage");
+    const [updatedAccount] = await db
+      .update(businessAccounts)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(businessAccounts.id, id))
+      .returning();
+    if (!updatedAccount) throw new Error(`Business account not found: ${id}`);
+    return updatedAccount;
   }
 
   // Vibes Feature methods (Event Photo Albums)
