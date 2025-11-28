@@ -1,9 +1,11 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useParams, useLocation } from 'wouter';
 import { useQuery } from "@tanstack/react-query";
 import { AppHeader } from "@/components/app-header";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
+import { useWebSocket } from "@/hooks/use-websocket";
+import { queryClient } from "@/lib/queryClient";
 import { BookingCalendar } from "@/components/booking-calendar";
 import { RestaurantLayout } from "@/components/business-layouts/restaurant-layout";
 import { RetailLayout } from "@/components/business-layouts/retail-layout";
@@ -37,6 +39,7 @@ export default function BusinessDetailPage() {
   const [, navigate] = useLocation();
   const { toast } = useToast();
   const [isBookingOpen, setIsBookingOpen] = useState(false);
+  const { lastMessage } = useWebSocket();
 
   // Fetch business details
   const { data: business, isLoading } = useQuery({
@@ -48,7 +51,23 @@ export default function BusinessDetailPage() {
     }
   });
 
-  // Remove unused demo data reference since we're using specific imports
+  // Fetch menu items from database
+  const { data: dbMenuItems } = useQuery<any[]>({
+    queryKey: ['/api/menu-items', id],
+    queryFn: async () => {
+      const res = await fetch(`/api/menu-items/${id}`);
+      if (!res.ok) return [];
+      return res.json();
+    },
+    enabled: !!id && business?.businessType === 'RESTAURANT'
+  });
+
+  // Listen for menu updates via WebSocket
+  useEffect(() => {
+    if (lastMessage?.type === 'menu_updated' && (lastMessage as any)?.businessId === parseInt(id || '0')) {
+      queryClient.invalidateQueries({ queryKey: ['/api/menu-items', id] });
+    }
+  }, [lastMessage, id]);
 
   if (isLoading) {
     return (
@@ -96,21 +115,41 @@ export default function BusinessDetailPage() {
       deliveryAvailable: business.deliveryAvailable
     };
 
+    // Transform database menu items to RestaurantLayout format
+    const menuItemsForLayout = (dbMenuItems && dbMenuItems.length > 0) 
+      ? dbMenuItems.map(item => ({
+          id: item.id,
+          name: item.name,
+          description: item.description || '',
+          price: item.price?.toString() || '0',
+          image: item.imageUrl || 'https://images.unsplash.com/photo-1414235077428-338989a2e8c0?w=400&h=400&fit=crop&auto=format&q=80',
+          category: item.categoryName || item.category || 'Menu',
+          dietary: item.dietaryTags || [],
+          popular: item.isPopular || false,
+          isPopular: item.isPopular || false,
+          sizeKidsAvailable: item.sizeKidsAvailable || false,
+          sizeSmallAvailable: item.sizeSmallAvailable || false,
+          sizeLargeAvailable: item.sizeLargeAvailable || false,
+          availableQuantity: item.availableQuantity,
+          quantityMode: item.quantityMode
+        }))
+      : restaurantMenuItems.map(item => ({
+          id: item.id,
+          name: item.name,
+          description: item.description,
+          price: item.price,
+          image: item.image,
+          category: item.category,
+          dietary: item.dietary || [],
+          popular: item.popular || false
+        }));
+
     switch (business.businessType) {
       case 'RESTAURANT':
         return (
           <RestaurantLayout
             business={businessData}
-            menuItems={restaurantMenuItems.map(item => ({
-              id: item.id,
-              name: item.name,
-              description: item.description,
-              price: item.price,
-              image: item.image,
-              category: item.category,
-              dietary: item.dietary || [],
-              popular: item.popular || false
-            }))}
+            menuItems={menuItemsForLayout}
             onReserveTable={() => setIsBookingOpen(true)}
             onOrderItem={(item, quantity) => {
               toast({

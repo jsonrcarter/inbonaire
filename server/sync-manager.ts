@@ -185,16 +185,33 @@ class SyncManager {
     });
   }
 
-  // Sync menu updates
+  // Sync menu updates - broadcast to all connected clients
   syncMenuUpdated(businessId: number, menuData: any) {
-    this.broadcastToBusiness(businessId, {
+    const message: SyncMessage = {
       type: 'menu_updated',
       data: menuData,
+      businessId,
       timestamp: new Date()
+    };
+
+    // Broadcast to business owners
+    this.broadcastToBusiness(businessId, message);
+
+    // Also broadcast to all connected clients (customers viewing the restaurant)
+    this.clients.forEach((client, clientId) => {
+      if (client.ws.readyState === WebSocket.OPEN) {
+        try {
+          client.ws.send(JSON.stringify(message));
+        } catch (error) {
+          logger.error(`Failed to broadcast menu update to client ${clientId}:`, error);
+        }
+      }
     });
 
-    // Also notify customers who have this business favorited
-    // This would require additional customer targeting logic
+    logger.info(`Menu update broadcast for business ${businessId}`, {
+      action: menuData.action,
+      totalClients: this.clients.size
+    });
   }
 
   // Sync business status changes

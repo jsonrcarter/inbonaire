@@ -1749,6 +1749,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Get the tags for response
       const tags = await storage.getMenuItemDietaryTags(menuItemId);
 
+      // Get business ID for sync
+      const menuItemForSync = await storage.getMenuItem(menuItemId);
+      if (menuItemForSync) {
+        syncManager.syncMenuUpdated(menuItemForSync.businessId, { action: 'updated', menuItem: menuItemForSync });
+      }
+
       res.json({
         ...menuItem,
         dietaryTags: tags.map(t => t.tag)
@@ -1766,6 +1772,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const menuItemId = parseInt(req.params.id);
       
+      // Get menu item before deletion for sync
+      const menuItemForSync = await storage.getMenuItem(menuItemId);
+      const businessId = menuItemForSync?.businessId;
+      
       // Delete dietary tags first
       const existingTags = await storage.getMenuItemDietaryTags(menuItemId);
       for (const tag of existingTags) {
@@ -1774,6 +1784,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       // Delete menu item
       await storage.deleteMenuItem(menuItemId);
+      
+      // Sync deletion via WebSocket
+      if (businessId) {
+        syncManager.syncMenuUpdated(businessId, { action: 'deleted', menuItemId });
+      }
+      
       res.json({ success: true });
     } catch (error) {
       console.error("Error deleting menu item:", error);
