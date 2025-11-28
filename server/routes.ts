@@ -1637,55 +1637,193 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Menu item management endpoints
-app.post("/api/business/menu-items", async (req, res) => {
-  if (!req.isAuthenticated()) return res.sendStatus(401);
+  
+  // Get all menu items for business owner
+  app.get("/api/business/menu-items", async (req, res) => {
+    if (!req.isAuthenticated()) return res.sendStatus(401);
 
-  try {
-    const userId = req.user.id;
-    const businessAccount = await storage.getBusinessAccountByUserId(userId);
+    try {
+      const userId = req.user.id;
+      const businessAccount = await storage.getBusinessAccountByUserId(userId);
 
-    if (!businessAccount) {
-      return res.status(404).json({ message: "Business account not found" });
+      if (!businessAccount) {
+        return res.status(404).json({ message: "Business account not found" });
+      }
+
+      const menuItems = await storage.getMenuItemsByBusiness(businessAccount.businessId);
+      
+      // Get dietary tags and category for each menu item
+      const menuItemsWithDetails = await Promise.all(
+        menuItems.map(async (item) => {
+          const dietaryTags = await storage.getMenuItemDietaryTags(item.id);
+          const category = await storage.getMenuCategory(item.categoryId);
+          return {
+            ...item,
+            categoryName: category?.name || 'Uncategorized',
+            dietaryTags: dietaryTags.map(t => t.tag)
+          };
+        })
+      );
+      
+      res.json(menuItemsWithDetails);
+    } catch (error) {
+      console.error("Error fetching menu items:", error);
+      res.status(500).json({ message: "Failed to fetch menu items" });
     }
+  });
 
-    const menuItem = await storage.createMenuItem({
-      ...req.body,
-      businessId: businessAccount.businessId
-    });
+  // Create menu item with dietary tags
+  app.post("/api/business/menu-items", async (req, res) => {
+    if (!req.isAuthenticated()) return res.sendStatus(401);
 
-    // Sync menu item creation via WebSocket
-    syncManager.syncMenuUpdated(businessAccount.businessId, menuItem);
+    try {
+      const userId = req.user.id;
+      const businessAccount = await storage.getBusinessAccountByUserId(userId);
 
-    res.status(201).json(menuItem);
-  } catch (error) {
-    console.error("Error creating menu item:", error);
-    res.status(500).json({ message: "Failed to create menu item" });
-  }
-});
+      if (!businessAccount) {
+        return res.status(404).json({ message: "Business account not found" });
+      }
 
-app.put("/api/business/menu-items/:id", async (req, res) => {
-  if (!req.isAuthenticated()) return res.sendStatus(401);
+      const { dietaryTags, ...menuItemData } = req.body;
 
-  try {
-    const menuItem = await storage.updateMenuItem(parseInt(req.params.id), req.body);
-    res.json(menuItem);
-  } catch (error) {
-    console.error("Error updating menu item:", error);
-    res.status(500).json({ message: "Failed to update menu item" });
-  }
-});
+      // Create the menu item
+      const menuItem = await storage.createMenuItem({
+        ...menuItemData,
+        businessId: businessAccount.businessId
+      });
 
-app.delete("/api/business/menu-items/:id", async (req, res) => {
-  if (!req.isAuthenticated()) return res.sendStatus(401);
+      // Add dietary tags if provided
+      if (dietaryTags && Array.isArray(dietaryTags)) {
+        for (const tag of dietaryTags) {
+          await storage.createMenuItemDietaryTag({
+            menuItemId: menuItem.id,
+            tag: tag
+          });
+        }
+      }
 
-  try {
-    await storage.deleteMenuItem(parseInt(req.params.id));
-    res.json({ success: true });
-  } catch (error) {
-    console.error("Error deleting menu item:", error);
-    res.status(500).json({ message: "Failed to delete menu item" });
-  }
-});
+      // Get the tags for response
+      const tags = await storage.getMenuItemDietaryTags(menuItem.id);
+
+      // Sync menu item creation via WebSocket
+      syncManager.syncMenuUpdated(businessAccount.businessId, menuItem);
+
+      res.status(201).json({
+        ...menuItem,
+        dietaryTags: tags.map(t => t.tag)
+      });
+    } catch (error) {
+      console.error("Error creating menu item:", error);
+      res.status(500).json({ message: "Failed to create menu item" });
+    }
+  });
+
+  // Update menu item with dietary tags
+  app.put("/api/business/menu-items/:id", async (req, res) => {
+    if (!req.isAuthenticated()) return res.sendStatus(401);
+
+    try {
+      const menuItemId = parseInt(req.params.id);
+      const { dietaryTags, ...menuItemData } = req.body;
+      
+      // Update menu item
+      const menuItem = await storage.updateMenuItem(menuItemId, menuItemData);
+
+      // Update dietary tags if provided
+      if (dietaryTags && Array.isArray(dietaryTags)) {
+        // Remove existing tags
+        const existingTags = await storage.getMenuItemDietaryTags(menuItemId);
+        for (const tag of existingTags) {
+          await storage.deleteMenuItemDietaryTag(menuItemId, tag.tag);
+        }
+        
+        // Add new tags
+        for (const tag of dietaryTags) {
+          await storage.createMenuItemDietaryTag({
+            menuItemId: menuItemId,
+            tag: tag
+          });
+        }
+      }
+
+      // Get the tags for response
+      const tags = await storage.getMenuItemDietaryTags(menuItemId);
+
+      res.json({
+        ...menuItem,
+        dietaryTags: tags.map(t => t.tag)
+      });
+    } catch (error) {
+      console.error("Error updating menu item:", error);
+      res.status(500).json({ message: "Failed to update menu item" });
+    }
+  });
+
+  // Delete menu item
+  app.delete("/api/business/menu-items/:id", async (req, res) => {
+    if (!req.isAuthenticated()) return res.sendStatus(401);
+
+    try {
+      const menuItemId = parseInt(req.params.id);
+      
+      // Delete dietary tags first
+      const existingTags = await storage.getMenuItemDietaryTags(menuItemId);
+      for (const tag of existingTags) {
+        await storage.deleteMenuItemDietaryTag(menuItemId, tag.tag);
+      }
+      
+      // Delete menu item
+      await storage.deleteMenuItem(menuItemId);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting menu item:", error);
+      res.status(500).json({ message: "Failed to delete menu item" });
+    }
+  });
+
+  // Get menu categories for business
+  app.get("/api/business/menu-categories", async (req, res) => {
+    if (!req.isAuthenticated()) return res.sendStatus(401);
+
+    try {
+      const userId = req.user.id;
+      const businessAccount = await storage.getBusinessAccountByUserId(userId);
+
+      if (!businessAccount) {
+        return res.status(404).json({ message: "Business account not found" });
+      }
+
+      const categories = await storage.getMenuCategoriesByBusiness(businessAccount.businessId);
+      res.json(categories);
+    } catch (error) {
+      console.error("Error fetching menu categories:", error);
+      res.status(500).json({ message: "Failed to fetch menu categories" });
+    }
+  });
+
+  // Create menu category
+  app.post("/api/business/menu-categories", async (req, res) => {
+    if (!req.isAuthenticated()) return res.sendStatus(401);
+
+    try {
+      const userId = req.user.id;
+      const businessAccount = await storage.getBusinessAccountByUserId(userId);
+
+      if (!businessAccount) {
+        return res.status(404).json({ message: "Business account not found" });
+      }
+
+      const category = await storage.createMenuCategory({
+        ...req.body,
+        businessId: businessAccount.businessId
+      });
+
+      res.status(201).json(category);
+    } catch (error) {
+      console.error("Error creating menu category:", error);
+      res.status(500).json({ message: "Failed to create menu category" });
+    }
+  });
 
 app.post("/api/business/settings/delivery", async (req, res) => {
   if (!req.isAuthenticated()) return res.sendStatus(401);
@@ -4500,61 +4638,47 @@ app.post("/api/user/profile-picture", async (req, res) => {
   // COMPREHENSIVE PAYMENT & ORDERING SYSTEM ENDPOINTS
   // ===============================
 
-  // Menu Items API
+  // Menu Items API - Get all menu items for a business with dietary tags
   app.get('/api/menu-items/:businessId', async (req, res) => {
     try {
       const businessId = parseInt(req.params.businessId);
       
-      // Mock menu items data for demonstration
-      const menuItems = [
-        {
-          id: 1,
-          name: "Grilled Fish of the Day",
-          description: "Fresh local catch grilled to perfection with island spices",
-          price: 28.50,
-          imageUrl: "https://images.unsplash.com/photo-1544197150-b99a580bb7a8",
-          category: "Main Course",
-          isAvailable: true,
-          preparationTime: 25,
-          dietaryInfo: ["Gluten-Free", "Healthy Choice"]
-        },
-        {
-          id: 2,
-          name: "Caribbean Lobster Tail",
-          description: "Butter-poached lobster tail with coconut rice and plantains",
-          price: 42.00,
-          imageUrl: "https://images.unsplash.com/photo-1559847844-d721426d6edc",
-          category: "Premium",
-          isAvailable: true,
-          preparationTime: 35,
-          dietaryInfo: ["Gluten-Free"]
-        },
-        {
-          id: 3,
-          name: "Vegetarian Buddha Bowl",
-          description: "Quinoa, roasted vegetables, avocado, and tahini dressing",
-          price: 18.50,
-          imageUrl: "https://images.unsplash.com/photo-1512621776951-a57141f2eefd",
-          category: "Healthy",
-          isAvailable: true,
-          preparationTime: 15,
-          dietaryInfo: ["Vegan", "Gluten-Free", "Healthy Choice"]
-        },
-        {
-          id: 4,
-          name: "Island Chicken Curry",
-          description: "Coconut curry with local spices served with rice and beans",
-          price: 22.00,
-          imageUrl: "https://images.unsplash.com/photo-1565299624946-b28f40a0ca4b",
-          category: "Main Course",
-          isAvailable: true,
-          preparationTime: 20,
-          dietaryInfo: ["Gluten-Free"]
-        }
-      ];
+      // Get menu items from database
+      const menuItems = await storage.getMenuItemsByBusiness(businessId);
       
-      res.json(menuItems);
+      // Get dietary tags for each menu item
+      const menuItemsWithTags = await Promise.all(
+        menuItems.map(async (item) => {
+          const dietaryTags = await storage.getMenuItemDietaryTags(item.id);
+          const category = await storage.getMenuCategory(item.categoryId);
+          return {
+            ...item,
+            category: category?.name || 'Uncategorized',
+            dietaryTags: dietaryTags.map(t => t.tag),
+            dietaryInfo: dietaryTags.map(t => {
+              const tagMap: Record<string, string> = {
+                'VEGAN': 'Vegan',
+                'VEGETARIAN': 'Vegetarian',
+                'GLUTEN_FREE': 'Gluten-Free',
+                'DAIRY_FREE': 'Dairy-Free',
+                'NUT_FREE': 'Nut-Free',
+                'HALAL': 'Halal',
+                'KOSHER': 'Kosher',
+                'SPICY': 'Spicy',
+                'ORGANIC': 'Organic',
+                'LOCAL': 'Local',
+                'PESCATARIAN': 'Pescatarian',
+                'HEALTHY': 'Healthy Choice'
+              };
+              return tagMap[t.tag] || t.tag;
+            })
+          };
+        })
+      );
+      
+      res.json(menuItemsWithTags);
     } catch (error) {
+      console.error('Error fetching menu items:', error);
       res.status(500).json({ error: 'Failed to fetch menu items' });
     }
   });
