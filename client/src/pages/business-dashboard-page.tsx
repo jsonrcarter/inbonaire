@@ -234,66 +234,76 @@ export default function BusinessDashboardPage() {
       {isServiceBusiness ? (
         <ServiceDashboard businessAccount={businessAccount} business={business} />
       ) : (
-        <div className="container mx-auto py-6 space-y-6">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="flex items-center gap-4">
-              <div className="w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center text-primary">
-                <Store className="h-8 w-8" />
+        <div className="min-h-screen">
+          {/* Header Section */}
+          <div className="container mx-auto px-6 py-6">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="flex items-center gap-4">
+                <div className="w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center text-primary">
+                  <Store className="h-8 w-8" />
+                </div>
+                <div>
+                  <h1 className="text-2xl font-bold">{business?.name || "Business Dashboard"}</h1>
+                  <p className="text-muted-foreground">Manage your business operations</p>
+                </div>
               </div>
-              <div>
-                <h1 className="text-2xl font-bold">{business?.name || "Business Dashboard"}</h1>
-                <p className="text-muted-foreground">Manage your business operations</p>
-              </div>
-            </div>
 
-            <div className="flex items-center gap-2">
-              <Badge variant="outline" className="text-xs">
-                {businessAccount?.subscriptionTier || "Basic Plan"}
-              </Badge>
+              <div className="flex items-center gap-2">
+                <Badge variant="outline" className="text-xs">
+                  {businessAccount?.subscriptionTier || "Basic Plan"}
+                </Badge>
+              </div>
             </div>
           </div>
 
           <Tabs defaultValue="overview" value={activeTab} onValueChange={setActiveTab}>
-            <ScrollArea className="w-full whitespace-nowrap">
-              <TabsList className="inline-flex w-max h-12 p-1">
-                <TabsTrigger value="overview" className="flex items-center gap-2 px-4" data-testid="tab-overview">
-                  <Store className="h-4 w-4" />
-                  <span>Overview</span>
-                </TabsTrigger>
-                <TabsTrigger value="menu" className="flex items-center gap-2 px-4" data-testid="tab-menu">
-                  <Utensils className="h-4 w-4" />
-                  <span>Menu & Products</span>
-                </TabsTrigger>
-                <TabsTrigger value="orders" className="flex items-center gap-2 px-4" data-testid="tab-orders">
-                  <Receipt className="h-4 w-4" />
-                  <span>Orders</span>
-                </TabsTrigger>
-                <TabsTrigger value="marketing" className="flex items-center gap-2 px-4" data-testid="tab-marketing">
-                  <Megaphone className="h-4 w-4" />
-                  <span>Marketing</span>
-                </TabsTrigger>
-                <TabsTrigger value="engagement" className="flex items-center gap-2 px-4" data-testid="tab-engagement">
-                  <Heart className="h-4 w-4" />
-                  <span>Engagement</span>
-                </TabsTrigger>
-                <TabsTrigger value="settings" className="flex items-center gap-2 px-4" data-testid="tab-settings">
-                  <Settings className="h-4 w-4" />
-                  <span>Settings</span>
-                </TabsTrigger>
-                <TabsTrigger value="analytics" className="flex items-center gap-2 px-4" data-testid="tab-analytics">
-                  <BarChart3 className="h-4 w-4" />
-                  <span>Analytics</span>
-                </TabsTrigger>
-                <TabsTrigger value="media" className="flex items-center gap-2 px-4" data-testid="tab-media">
-                  <Camera className="h-4 w-4" />
-                  <span>Media</span>
-                </TabsTrigger>
-              </TabsList>
-              <ScrollBar orientation="horizontal" />
-            </ScrollArea>
+            {/* Sticky Tab Bar */}
+            <div className="sticky top-0 z-40 bg-background border-b">
+              <div className="container mx-auto px-6">
+                <ScrollArea className="w-full whitespace-nowrap">
+                  <TabsList className="inline-flex w-max h-12 p-1 bg-transparent">
+                    <TabsTrigger value="overview" className="flex items-center gap-2 px-4" data-testid="tab-overview">
+                      <Store className="h-4 w-4" />
+                      <span>Overview</span>
+                    </TabsTrigger>
+                    <TabsTrigger value="menu" className="flex items-center gap-2 px-4" data-testid="tab-menu">
+                      <Utensils className="h-4 w-4" />
+                      <span>Menu & Products</span>
+                    </TabsTrigger>
+                    <TabsTrigger value="orders" className="flex items-center gap-2 px-4" data-testid="tab-orders">
+                      <Receipt className="h-4 w-4" />
+                      <span>Orders</span>
+                    </TabsTrigger>
+                    <TabsTrigger value="marketing" className="flex items-center gap-2 px-4" data-testid="tab-marketing">
+                      <Megaphone className="h-4 w-4" />
+                      <span>Marketing</span>
+                    </TabsTrigger>
+                    <TabsTrigger value="engagement" className="flex items-center gap-2 px-4" data-testid="tab-engagement">
+                      <Heart className="h-4 w-4" />
+                      <span>Engagement</span>
+                    </TabsTrigger>
+                    <TabsTrigger value="settings" className="flex items-center gap-2 px-4" data-testid="tab-settings">
+                      <Settings className="h-4 w-4" />
+                      <span>Settings</span>
+                    </TabsTrigger>
+                    <TabsTrigger value="analytics" className="flex items-center gap-2 px-4" data-testid="tab-analytics">
+                      <BarChart3 className="h-4 w-4" />
+                      <span>Analytics</span>
+                    </TabsTrigger>
+                    <TabsTrigger value="media" className="flex items-center gap-2 px-4" data-testid="tab-media">
+                      <Camera className="h-4 w-4" />
+                      <span>Media</span>
+                    </TabsTrigger>
+                  </TabsList>
+                  <ScrollBar orientation="horizontal" />
+                </ScrollArea>
+              </div>
+            </div>
 
-            {/* OVERVIEW TAB */}
-            <TabsContent value="overview" className="space-y-6 mt-6">
+            {/* Content Area with consistent padding */}
+            <div className="container mx-auto px-6 py-6">
+              {/* OVERVIEW TAB */}
+              <TabsContent value="overview" className="space-y-6 mt-0">
               {/* Stats Cards Row */}
               <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
                 <Card>
@@ -1139,6 +1149,7 @@ export default function BusinessDashboardPage() {
                 </TabsContent>
               </Tabs>
             </TabsContent>
+            </div>
           </Tabs>
         </div>
       )}
