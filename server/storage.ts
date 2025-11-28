@@ -4903,7 +4903,18 @@ export class DatabaseStorage implements IStorage {
 
   // Business account methods
   async getBusinessAccount(businessId: number): Promise<BusinessAccount | undefined> {
-    return this.businessAccounts.get(businessId);
+    const [account] = await db.select().from(businessAccounts).where(eq(businessAccounts.id, businessId)).limit(1);
+    return account;
+  }
+
+  async getBusinessAccountByUserId(userId: number): Promise<BusinessAccount | undefined> {
+    const [account] = await db.select().from(businessAccounts).where(eq(businessAccounts.userId, userId)).limit(1);
+    return account;
+  }
+
+  async getBusinessAccountByBusinessId(businessId: number): Promise<BusinessAccount | undefined> {
+    const [account] = await db.select().from(businessAccounts).where(eq(businessAccounts.businessId, businessId)).limit(1);
+    return account;
   }
 
   async createBusinessAccount(account: InsertBusinessAccount): Promise<BusinessAccount> {

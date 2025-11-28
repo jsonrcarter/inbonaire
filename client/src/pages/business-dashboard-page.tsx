@@ -304,8 +304,8 @@ export default function BusinessDashboardPage() {
             <div className="container mx-auto px-6 py-6">
               {/* OVERVIEW TAB */}
               <TabsContent value="overview" className="space-y-6 mt-0">
-              {/* Stats Cards Row */}
-              <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+                {/* Stats Cards Row */}
+                <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
                 <Card>
                   <CardContent className="p-6">
                     <div className="flex items-center justify-between">
@@ -393,77 +393,83 @@ export default function BusinessDashboardPage() {
                 </Card>
               )}
 
-              {/* Quick Actions Grid */}
-              <Card>
-                <CardHeader>
-                  <CardTitle>Quick Actions</CardTitle>
-                  <CardDescription>Common tasks for managing your business</CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <div className="grid grid-cols-3 gap-3">
-                    {quickActions.map((action, index) => (
-                      <Button 
-                        key={index}
-                        variant="outline" 
-                        className="h-20 flex flex-col gap-2 hover:bg-muted/50"
-                        onClick={action.action}
-                        data-testid={`quick-action-${action.label.toLowerCase().replace(/\s+/g, '-')}`}
-                      >
-                        <action.icon className={`h-5 w-5 ${action.color}`} />
-                        <span className="text-xs text-center">{action.label}</span>
-                      </Button>
-                    ))}
-                  </div>
-                </CardContent>
-              </Card>
+                <Separator className="my-6" />
 
-              {/* Recent Activity Feed */}
-              <Card>
-                <CardHeader>
-                  <CardTitle>Recent Activity</CardTitle>
-                  <CardDescription>Latest updates from your business</CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <div className="text-center py-8 text-muted-foreground">
-                    <Activity className="h-12 w-12 mx-auto mb-2 opacity-50" />
-                    <p>No recent activity</p>
-                    <p className="text-sm mt-1">Activity from orders, reviews, and check-ins will appear here</p>
-                  </div>
-                </CardContent>
-              </Card>
+                {/* Quick Actions Grid */}
+                <Card>
+                  <CardHeader>
+                    <CardTitle>Quick Actions</CardTitle>
+                    <CardDescription>Common tasks for managing your business</CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="grid grid-cols-3 gap-4">
+                      {quickActions.map((action, index) => (
+                        <Button 
+                          key={index}
+                          variant="outline" 
+                          className="h-20 flex flex-col gap-2 hover:bg-muted/50"
+                          onClick={action.action}
+                          data-testid={`quick-action-${action.label.toLowerCase().replace(/\s+/g, '-')}`}
+                        >
+                          <action.icon className={`h-5 w-5 ${action.color}`} />
+                          <span className="text-xs text-center">{action.label}</span>
+                        </Button>
+                      ))}
+                    </div>
+                  </CardContent>
+                </Card>
 
-              {/* Teams App Notice */}
-              <Card className="border-blue-200 bg-blue-50/50 dark:bg-blue-950/20">
-                <CardHeader>
-                  <CardTitle className="text-blue-800 dark:text-blue-300 flex items-center gap-2">
-                    <Store className="h-5 w-5" />
-                    Advanced Business Management
-                  </CardTitle>
-                  <CardDescription className="text-blue-700 dark:text-blue-400">
-                    Access advanced features through inBonaire Teams
-                  </CardDescription>
-                </CardHeader>
-                <CardContent className="text-blue-700 dark:text-blue-400">
-                  <p className="mb-3">
-                    For comprehensive business management, use the <strong>inBonaire Teams</strong> companion app to access:
-                  </p>
-                  <ul className="space-y-2">
-                    <li className="flex items-start gap-2">
-                      <span className="text-blue-600 dark:text-blue-400 mt-1">•</span>
-                      <span><strong>Inventory Management</strong> - Track stock levels, manage products</span>
-                    </li>
-                    <li className="flex items-start gap-2">
-                      <span className="text-blue-600 dark:text-blue-400 mt-1">•</span>
-                      <span><strong>Analytics Dashboard</strong> - Detailed insights and performance metrics</span>
-                    </li>
-                    <li className="flex items-start gap-2">
-                      <span className="text-blue-600 dark:text-blue-400 mt-1">•</span>
-                      <span><strong>Customer Relationship Program</strong> - Loyalty programs</span>
-                    </li>
-                  </ul>
-                </CardContent>
-              </Card>
-            </TabsContent>
+                <Separator className="my-6" />
+
+                {/* Recent Activity Feed */}
+                <Card>
+                  <CardHeader>
+                    <CardTitle>Recent Activity</CardTitle>
+                    <CardDescription>Latest updates from your business</CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="text-center py-8 text-muted-foreground">
+                      <Activity className="h-12 w-12 mx-auto mb-2 opacity-50" />
+                      <p>No recent activity</p>
+                      <p className="text-sm mt-1">Activity from orders, reviews, and check-ins will appear here</p>
+                    </div>
+                  </CardContent>
+                </Card>
+
+                <Separator className="my-6" />
+
+                {/* Teams App Notice */}
+                <Card className="border-blue-200 bg-blue-50/50 dark:bg-blue-950/20">
+                  <CardHeader>
+                    <CardTitle className="text-blue-800 dark:text-blue-300 flex items-center gap-2">
+                      <Store className="h-5 w-5" />
+                      Advanced Business Management
+                    </CardTitle>
+                    <CardDescription className="text-blue-700 dark:text-blue-400">
+                      Access advanced features through inBonaire Teams
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent className="text-blue-700 dark:text-blue-400">
+                    <p className="mb-3">
+                      For comprehensive business management, use the <strong>inBonaire Teams</strong> companion app to access:
+                    </p>
+                    <ul className="space-y-2">
+                      <li className="flex items-start gap-2">
+                        <span className="text-blue-600 dark:text-blue-400 mt-1">•</span>
+                        <span><strong>Inventory Management</strong> - Track stock levels, manage products</span>
+                      </li>
+                      <li className="flex items-start gap-2">
+                        <span className="text-blue-600 dark:text-blue-400 mt-1">•</span>
+                        <span><strong>Analytics Dashboard</strong> - Detailed insights and performance metrics</span>
+                      </li>
+                      <li className="flex items-start gap-2">
+                        <span className="text-blue-600 dark:text-blue-400 mt-1">•</span>
+                        <span><strong>Customer Relationship Program</strong> - Loyalty programs</span>
+                      </li>
+                    </ul>
+                  </CardContent>
+                </Card>
+              </TabsContent>
 
             {/* MENU & PRODUCTS TAB */}
             <TabsContent value="menu" className="space-y-6 mt-6">
