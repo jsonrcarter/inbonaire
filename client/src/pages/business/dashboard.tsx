@@ -186,9 +186,8 @@ export const BusinessDashboard: React.FC = () => {
   return (
     <div className="p-4 space-y-4">
       <Tabs defaultValue="orders" className="w-full" onValueChange={setActiveTab}>
-        <TabsList className="grid w-full grid-cols-3">
+        <TabsList className="grid w-full grid-cols-2">
           <TabsTrigger value="orders">{t('business.dashboard.tabs.orders')}</TabsTrigger>
-          <TabsTrigger value="analytics">{t('business.dashboard.tabs.analytics')}</TabsTrigger>
           <TabsTrigger value="profile">{t('business.dashboard.tabs.profile')}</TabsTrigger>
         </TabsList>
         
@@ -286,20 +285,6 @@ export const BusinessDashboard: React.FC = () => {
                   </Button>
                 </div>
               )}
-            </CardContent>
-          </Card>
-        </TabsContent>
-        
-        <TabsContent value="analytics" className="mt-6">
-          <Card>
-            <CardHeader>
-              <CardTitle>{t('business.dashboard.analytics')}</CardTitle>
-              <CardDescription>
-                {t('business.dashboard.analyticsDescription')}
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              {/* Analytics content will be implemented separately */}
             </CardContent>
           </Card>
         </TabsContent>
