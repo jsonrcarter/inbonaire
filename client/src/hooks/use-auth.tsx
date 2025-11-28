@@ -48,9 +48,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!user && !isLoading && !autoLoginAttempted && !loginMutation.isPending) {
       setAutoLoginAttempted(true);
-      // Auto-login with demo user (will need to check if restaurant owner exists)
+      // Auto-login with demo restaurant business account
       loginMutation.mutate({
-        username: 'demo_user',
+        username: 'demo_restaurant_owner',
         password: 'Demo123!',
         keepLoggedIn: true
       }, {

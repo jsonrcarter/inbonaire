@@ -76,7 +76,18 @@ async function seedDatabase() {
       emailVerified: true
     });
 
-    // Create mock restaurant business
+    // Create demo restaurant owner user
+    const demoRestaurantPassword = await hashPassword("Demo123!");
+    const demoRestaurantOwner = await storage.createUser({
+      username: "demo_restaurant_owner",
+      email: "demo.restaurant@inbonaire.com",
+      password: demoRestaurantPassword,
+      fullName: "Demo Restaurant Owner",
+      role: "BUSINESS",
+      emailVerified: true
+    });
+
+    // Create mock restaurant business owned by demo restaurant owner
     const oceanViewRestaurant = await storage.createBusiness({
       name: "Ocean View Restaurant",
       description: "Fresh seafood restaurant with stunning ocean views",
@@ -89,7 +100,8 @@ async function seedDatabase() {
       longitude: "-68.2775",
       priceRange: "MEDIUM",
       businessType: "RESTAURANT",
-      isPremium: true
+      isPremium: true,
+      ownerId: demoRestaurantOwner.id
     });
 
     await storage.createBusinessCategory({
@@ -100,6 +112,16 @@ async function seedDatabase() {
     await storage.createBusinessCategory({
       businessId: oceanViewRestaurant.id,
       category: "DINING"
+    });
+
+    // Create business account for demo restaurant owner
+    await storage.createBusinessAccount({
+      userId: demoRestaurantOwner.id,
+      businessId: oceanViewRestaurant.id,
+      acceptsOrders: true,
+      deliveryAvailable: true,
+      deliveryRadius: "5.0",
+      minOrderAmount: "10.00"
     });
 
     // Add business hours for Ocean View
