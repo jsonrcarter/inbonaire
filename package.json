@@ -17,7 +17,7 @@
   "dependencies": {
     "@adminjs/express": "^6.1.1",
     "@aws-sdk/client-cognito-identity-provider": "^3.796.0",
-    "@google-cloud/storage": "^7.16.0",
+    "@google-cloud/storage": "^7.18.0",
     "@hookform/resolvers": "^3.9.1",
     "@jridgewell/trace-mapping": "^0.3.25",
     "@neondatabase/serverless": "^0.10.4",
@@ -83,6 +83,7 @@
     "firebase": "^11.6.1",
     "firebase-admin": "^13.4.0",
     "framer-motion": "^11.13.1",
+    "googleapis": "^167.0.0",
     "identity-obj-proxy": "^3.0.0",
     "input-otp": "^1.2.4",
     "jest": "^30.1.3",

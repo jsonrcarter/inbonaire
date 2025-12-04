@@ -1,32 +1,66 @@
+
+import { Storage } from '@google-cloud/storage';
 import { logger } from './logger';
 
-// Implementation for file storage
+let storage: Storage | null = null;
+const bucketName = process.env.GOOGLE_CLOUD_BUCKET_NAME;
+
+// Initialize Google Cloud Storage
+try {
+  if (process.env.GOOGLE_CLOUD_SERVICE_ACCOUNT) {
+    const credentials = JSON.parse(process.env.GOOGLE_CLOUD_SERVICE_ACCOUNT);
+    storage = new Storage({
+      projectId: credentials.project_id,
+      credentials: credentials
+    });
+    logger.info('Google Cloud Storage initialized successfully');
+  } else {
+    logger.warn('Google Cloud Storage credentials not found, using local storage');
+  }
+} catch (error) {
+  logger.error('Failed to initialize Google Cloud Storage:', error);
+}
+
+// Upload file to Google Cloud Storage
 export const uploadFile = async (filePath: string, buffer: Buffer) => {
   try {
-    // Create a local path for file storage
-    const fs = require('fs');
-    const path = require('path');
-    
-    // Create directory if it doesn't exist
-    const dir = path.dirname(filePath);
-    if (!fs.existsSync(dir)) {
-      fs.mkdirSync(dir, { recursive: true });
+    if (storage && bucketName) {
+      const bucket = storage.bucket(bucketName);
+      const file = bucket.file(filePath);
+      
+      await file.save(buffer, {
+        metadata: {
+          contentType: 'auto'
+        }
+      });
+      
+      // Make file publicly accessible (optional)
+      await file.makePublic();
+      
+      // Return the public URL
+      return `https://storage.googleapis.com/${bucketName}/${filePath}`;
+    } else {
+      // Fallback to local storage
+      const fs = require('fs');
+      const path = require('path');
+      
+      const dir = path.dirname(filePath);
+      if (!fs.existsSync(dir)) {
+        fs.mkdirSync(dir, { recursive: true });
+      }
+      
+      fs.writeFileSync(filePath, buffer);
+      return filePath;
     }
-    
-    // Write file
-    fs.writeFileSync(filePath, buffer);
-    
-    // Return the file path for storage in the database
-    return filePath;
   } catch (error: any) {
     logger.error(`Error uploading file to ${filePath}: ${error}`);
     throw new Error(`File upload failed: ${error.message}`);
   }
 };
 
+// Save to Firestore (keeping existing implementation)
 export const saveToFirestore = async (collection: string, document: any) => {
   try {
-    // For now, we'll use a simple file-based storage as a fallback
     const fs = require('fs');
     const path = require('path');
     
@@ -49,7 +83,6 @@ export const saveToFirestore = async (collection: string, document: any) => {
 
 export const getFromFirestore = async (collection: string, id: string) => {
   try {
-    // For now, we'll use a simple file-based storage as a fallback
     const fs = require('fs');
     const path = require('path');
     
