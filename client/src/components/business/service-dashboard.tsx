@@ -19,16 +19,11 @@ import {
   Image,
   Star,
   Settings,
-  MapPin,
-  Phone,
-  Mail,
-  CreditCard,
   Plus,
   Edit,
   Trash2,
   CheckCircle,
   XCircle,
-  AlertCircle,
   DollarSign
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
@@ -413,7 +408,7 @@ export function ServiceDashboard({ businessAccount, business }: ServiceDashboard
   return (
     <div className="container max-w-7xl mx-auto p-4">
       <Tabs value={activeTab} onValueChange={setActiveTab}>
-        <TabsList className="grid w-full grid-cols-8">
+        <TabsList className="grid w-full grid-cols-7">
           <TabsTrigger value="overview" className="flex items-center gap-2">
             <Home className="h-4 w-4" />
             Overview
