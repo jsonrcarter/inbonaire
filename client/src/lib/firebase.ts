@@ -1,6 +1,7 @@
 import { initializeApp, getApps, getApp } from "firebase/app";
 import { getAuth, GoogleAuthProvider, FacebookAuthProvider, sendPasswordResetEmail } from "firebase/auth";
 import { getFirestore, doc, setDoc, getDoc, updateDoc, deleteDoc, collection, query, where, getDocs } from "firebase/firestore";
+import { getStorage, ref, uploadBytes, getDownloadURL, deleteObject } from "firebase/storage";
 
 // Check if Firebase is properly configured
 const isFirebaseConfigured = !!(
@@ -23,6 +24,7 @@ const firebaseConfig = {
 let app: any = null;
 let auth: any = null;
 let db: any = null;
+let storage: any = null;
 let googleProvider: GoogleAuthProvider | null = null;
 let facebookProvider: FacebookAuthProvider | null = null;
 
@@ -32,6 +34,7 @@ try {
     app = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
     auth = getAuth(app);
     db = getFirestore(app);
+    storage = getStorage(app);
     googleProvider = new GoogleAuthProvider();
     facebookProvider = new FacebookAuthProvider();
     console.log("Firebase initialized successfully");
@@ -64,7 +67,34 @@ export async function deleteUserProfile(userId: string): Promise<void> {
   await deleteDoc(doc(db, "users", userId));
 }
 
-export { auth, db, googleProvider, facebookProvider, isFirebaseConfigured, doc, setDoc, getDoc, updateDoc, collection, query, where, getDocs };
+// Firebase Storage helper functions
+export async function uploadImage(file: File, userId: string): Promise<string> {
+  if (!storage) throw new Error("Firebase Storage not initialized");
+  const storageRef = ref(storage, `uploads/${userId}/${file.name}`);
+  await uploadBytes(storageRef, file);
+  return await getDownloadURL(storageRef);
+}
+
+export async function uploadFile(file: File, path: string): Promise<string> {
+  if (!storage) throw new Error("Firebase Storage not initialized");
+  const storageRef = ref(storage, path);
+  await uploadBytes(storageRef, file);
+  return await getDownloadURL(storageRef);
+}
+
+export async function deleteFile(path: string): Promise<void> {
+  if (!storage) throw new Error("Firebase Storage not initialized");
+  const storageRef = ref(storage, path);
+  await deleteObject(storageRef);
+}
+
+export async function getFileUrl(path: string): Promise<string> {
+  if (!storage) throw new Error("Firebase Storage not initialized");
+  const storageRef = ref(storage, path);
+  return await getDownloadURL(storageRef);
+}
+
+export { auth, db, storage, googleProvider, facebookProvider, isFirebaseConfigured, doc, setDoc, getDoc, updateDoc, collection, query, where, getDocs, ref, uploadBytes, getDownloadURL, deleteObject };
 
 // Password reset function
 export const resetPassword = async (email: string): Promise<void> => {
