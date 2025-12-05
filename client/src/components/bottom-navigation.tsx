@@ -58,32 +58,6 @@ export function BottomNavigation() {
           </Link>
 
           <Link
-            href="/business-inventory"
-            className={cn(
-              "flex flex-col items-center justify-center space-y-1 text-xs transition-all duration-300 min-w-0 flex-1",
-              isActive('/business-inventory') 
-                ? "text-orange-500 drop-shadow-[0_0_8px_rgba(249,115,22,0.6)] scale-105" 
-                : "text-muted-foreground hover:text-foreground"
-            )}
-          >
-            <Package className="h-6 w-6" />
-            <span className="font-medium">{t('business.inventory.title', 'Inventory')}</span>
-          </Link>
-
-          <Link
-            href="/business-analytics"
-            className={cn(
-              "flex flex-col items-center justify-center space-y-1 text-xs transition-all duration-300 min-w-0 flex-1",
-              isActive('/business-analytics') 
-                ? "text-orange-500 drop-shadow-[0_0_8px_rgba(249,115,22,0.6)] scale-105" 
-                : "text-muted-foreground hover:text-foreground"
-            )}
-          >
-            <BarChart3 className="h-6 w-6" />
-            <span className="font-medium">{t('navigation.analytics')}</span>
-          </Link>
-
-          <Link
             href="/profile"
             className={cn(
               "flex flex-col items-center justify-center space-y-1 text-xs transition-all duration-300 min-w-0 flex-1",
