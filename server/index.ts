@@ -3,7 +3,7 @@ import { registerRoutes } from "./routes";
 import { setupVite, serveStatic, log } from "./vite";
 import { createServer } from 'http';
 import fileUpload from 'express-fileupload';
-import { firestoreRoutes } from './firestore/routes';
+import firestoreRoutes from './firestore/routes';
 import uploadRoutes from './routes/upload';
 
 const app = express();
