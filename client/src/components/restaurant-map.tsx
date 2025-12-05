@@ -163,19 +163,7 @@ export function RestaurantMap({ restaurants, userLocation, className }: Restaura
   const [mapCenter, setMapCenter] = useState({ lat: 12.1500, lng: -68.2667 }); // Bonaire center
   const [mapZoom, setMapZoom] = useState(12);
 
-  // Temporarily disable Google Maps to bypass loading error
-  const [mapError, setMapError] = useState<Error | null>(new Error('Google Maps temporarily disabled'));
-  const [mapLoaded, setMapLoaded] = useState(false);
-
-  // Disabled Google Maps loading for now
-  useEffect(() => {
-    // Temporarily bypass Google Maps loading
-    setMapError(new Error('Google Maps temporarily disabled'));
-    setMapLoaded(false);
-  }, []);
-
-  const isLoaded = false; // Force to false to show fallback
-  const loadError = mapError;
+  const { isLoaded, loadError } = useGoogleMaps();
 
   // Update map center when user location changes
   useEffect(() => {
@@ -223,8 +211,7 @@ export function RestaurantMap({ restaurants, userLocation, className }: Restaura
     setIsFullScreen(!isFullScreen);
   };
 
-  // Temporarily show restaurant list instead of Google Maps to avoid context errors
-  if (true) {
+  if (loadError) {
     return (
       <Card className={className}>
         <CardContent className="p-6">
