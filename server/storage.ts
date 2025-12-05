@@ -452,6 +452,7 @@ export interface IStorage {
   getOrder(id: number): Promise<any>;
   updateOrder(id: number, data: any): Promise<any>;
   getUserOrders(userId: number): Promise<any[]>;
+  getOrdersByBusinessId(businessId: number): Promise<any[]>;
   getOrderByGroupToken(token: string): Promise<any>;
   getGroupOrderMembers(mainOrderId: number): Promise<any[]>;
   createOrderItem(orderItem: any): Promise<any>;
@@ -4814,6 +4815,10 @@ export class DatabaseStorage implements IStorage {
 
   async getUserOrders(userId: number): Promise<any[]> {
     return Array.from(this.orders.values()).filter(order => order.userId === userId);
+  }
+
+  async getOrdersByBusinessId(businessId: number): Promise<any[]> {
+    return Array.from(this.orders.values()).filter(order => order.businessId === businessId);
   }
 
   async getOrderByGroupToken(token: string): Promise<any> {

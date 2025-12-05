@@ -1,154 +1,138 @@
-import { Home, UtensilsCrossed, Calendar, LayoutDashboard, User, Store, ShoppingCart, Package, BarChart3, ShoppingBag, Wrench } from "lucide-react";
+import { Home, UtensilsCrossed, Calendar, LayoutDashboard, User, ShoppingCart, ShoppingBag, Wrench, BarChart3 } from "lucide-react";
 import { useLocation, Link } from "wouter";
 import { cn } from "@/lib/utils";
-import { useTheme } from "@/hooks/use-theme-minimal";
 import { useAuth } from "@/hooks/use-auth";
-import { useState, useEffect } from "react";
+import { useBusinessAccount } from "@/hooks/use-business-account";
 import { useLanguage } from '@/hooks/use-language';
-
-const navigationItems = [
-  { icon: UtensilsCrossed, label: "Food", path: "/" },
-  { icon: ShoppingBag, label: "Shopping", path: "/shopping" },
-  { icon: ShoppingCart, label: "Orders", path: "/orders" },
-  { icon: Calendar, label: "Events", path: "/events" },
-  { icon: User, label: "Profile", path: "/profile" },
-];
 
 export function BottomNavigation() {
   const [location] = useLocation();
   const { user } = useAuth();
+  const { business, isLoading: isBusinessLoading } = useBusinessAccount();
   const { t } = useLanguage();
 
   const isActive = (path: string) => {
     if (path === '/') {
-      return location === path;
+      return location === path || location === '/food';
     }
     return location.startsWith(path);
   };
 
-  // Show business navigation for business users
+  const linkClass = (path: string) => cn(
+    "flex flex-col items-center justify-center space-y-1 text-xs transition-all duration-300 min-w-0 flex-1",
+    isActive(path) 
+      ? "text-foreground font-semibold" 
+      : "text-muted-foreground hover:text-foreground"
+  );
+
+  // LOGGED IN USER - BUSINESS ACCOUNT (ALL TYPES)
   if (user && user.role === "BUSINESS") {
+    const businessId = business?.id;
+    const isServiceBusiness = business?.businessType === "SERVICE";
+
     return (
       <nav className="fixed bottom-0 left-0 right-0 backdrop-blur-md border-t border-border z-40 bg-white/25 dark:bg-black/25">
         <div className="flex items-center justify-around h-16 max-w-md mx-auto px-4">
+          {/* 1. Home - View business page as consumer sees it */}
+          <Link
+            href={businessId ? `/business/${businessId}` : "/"}
+            className={linkClass(businessId ? `/business/${businessId}` : "/")}
+            data-testid="nav-home"
+          >
+            <Home className="h-6 w-6" />
+            <span className="font-medium">{t('navigation.home', 'Home')}</span>
+          </Link>
+
+          {/* 2. Dashboard */}
           <Link
             href="/business-dashboard"
-            className={cn(
-              "flex flex-col items-center justify-center space-y-1 text-xs transition-all duration-300 min-w-0 flex-1",
-              isActive('/business-dashboard') 
-                ? "text-orange-500 drop-shadow-[0_0_8px_rgba(249,115,22,0.6)] scale-105" 
-                : "text-muted-foreground hover:text-foreground"
-            )}
+            className={linkClass('/business-dashboard')}
+            data-testid="nav-dashboard"
           >
-            <Store className="h-6 w-6" />
-            <span className="font-medium">{t('navigation.dashboard')}</span>
+            <LayoutDashboard className="h-6 w-6" />
+            <span className="font-medium">{t('navigation.dashboard', 'Dashboard')}</span>
           </Link>
 
+          {/* 3. Orders */}
           <Link
-            href="/business-orders"
-            className={cn(
-              "flex flex-col items-center justify-center space-y-1 text-xs transition-all duration-300 min-w-0 flex-1",
-              isActive('/business-orders') 
-                ? "text-orange-500 drop-shadow-[0_0_8px_rgba(249,115,22,0.6)] scale-105" 
-                : "text-muted-foreground hover:text-foreground"
-            )}
+            href="/orders"
+            className={linkClass('/orders')}
+            data-testid="nav-orders"
           >
             <ShoppingCart className="h-6 w-6" />
-            <span className="font-medium">{t('navigation.orders')}</span>
+            <span className="font-medium">{t('navigation.orders', 'Orders')}</span>
           </Link>
 
+          {/* 4. Profile */}
           <Link
             href="/profile"
-            className={cn(
-              "flex flex-col items-center justify-center space-y-1 text-xs transition-all duration-300 min-w-0 flex-1",
-              isActive('/profile') 
-                ? "text-orange-500 drop-shadow-[0_0_8px_rgba(249,115,22,0.6)] scale-105" 
-                : "text-muted-foreground hover:text-foreground"
-            )}
+            className={linkClass('/profile')}
+            data-testid="nav-profile"
           >
             <User className="h-6 w-6" />
-            <span className="font-medium">{t('navigation.profile')}</span>
+            <span className="font-medium">{t('navigation.profile', 'Profile')}</span>
           </Link>
+
+          {/* 5. Analytics - ONLY for SERVICE business type */}
+          {isServiceBusiness && (
+            <Link
+              href="/business-analytics"
+              className={linkClass('/business-analytics')}
+              data-testid="nav-analytics"
+            >
+              <BarChart3 className="h-6 w-6" />
+              <span className="font-medium">{t('navigation.analytics', 'Analytics')}</span>
+            </Link>
+          )}
         </div>
       </nav>
     );
   }
 
-  // Show consumer navigation for regular users or non-authenticated users
+  // LOGGED OUT USER or LOGGED IN USER - CONSUMER ACCOUNT
+  // Both show: Food, Shopping, Events, Services
   return (
     <nav className="fixed bottom-0 left-0 right-0 backdrop-blur-md border-t border-border z-40 bg-white/25 dark:bg-black/25">
       <div className="flex items-center justify-around h-16 max-w-md mx-auto px-4">
+        {/* 1. Food */}
         <Link
           href="/"
-          className={cn(
-            "flex flex-col items-center justify-center space-y-1 text-xs transition-all duration-300 min-w-0 flex-1",
-            isActive('/') 
-              ? "text-orange-500 drop-shadow-[0_0_8px_rgba(249,115,22,0.6)] scale-105" 
-              : "text-muted-foreground hover:text-foreground"
-          )}
+          className={linkClass('/')}
           data-testid="nav-food"
         >
           <UtensilsCrossed className="h-6 w-6" />
-          <span className="font-medium">{t('navigation.food')}</span>
+          <span className="font-medium">{t('navigation.food', 'Food')}</span>
         </Link>
 
+        {/* 2. Shopping */}
         <Link
           href="/shopping"
-          className={cn(
-            "flex flex-col items-center justify-center space-y-1 text-xs transition-all duration-300 min-w-0 flex-1",
-            isActive('/shopping') 
-              ? "text-orange-500 drop-shadow-[0_0_8px_rgba(249,115,22,0.6)] scale-105" 
-              : "text-muted-foreground hover:text-foreground"
-          )}
+          className={linkClass('/shopping')}
           data-testid="nav-shopping"
         >
           <ShoppingBag className="h-6 w-6" />
-          <span className="font-medium">{t('navigation.shopping')}</span>
+          <span className="font-medium">{t('navigation.shopping', 'Shopping')}</span>
         </Link>
 
-        <Link
-          href="/orders"
-          className={cn(
-            "flex flex-col items-center justify-center space-y-1 text-xs transition-all duration-300 min-w-0 flex-1",
-            isActive('/orders') 
-              ? "text-orange-500 drop-shadow-[0_0_8px_rgba(249,115,22,0.6)] scale-105" 
-              : "text-muted-foreground hover:text-foreground"
-          )}
-          data-testid="nav-orders"
-        >
-          <ShoppingCart className="h-6 w-6" />
-          <span className="font-medium">{t('navigation.orders', 'Orders')}</span>
-        </Link>
-
+        {/* 3. Events */}
         <Link
           href="/events"
-          className={cn(
-            "flex flex-col items-center justify-center space-y-1 text-xs transition-all duration-300 min-w-0 flex-1",
-            isActive('/events') 
-              ? "text-orange-500 drop-shadow-[0_0_8px_rgba(249,115,22,0.6)] scale-105" 
-              : "text-muted-foreground hover:text-foreground"
-          )}
+          className={linkClass('/events')}
           data-testid="nav-events"
         >
           <Calendar className="h-6 w-6" />
-          <span className="font-medium">{t('navigation.events')}</span>
+          <span className="font-medium">{t('navigation.events', 'Events')}</span>
         </Link>
 
-        {user && (
-          <Link
-            href="/profile"
-            className={cn(
-              "flex flex-col items-center justify-center space-y-1 text-xs transition-all duration-300 min-w-0 flex-1",
-              isActive('/profile') 
-                ? "text-orange-500 drop-shadow-[0_0_8px_rgba(249,115,22,0.6)] scale-105" 
-                : "text-muted-foreground hover:text-foreground"
-            )}
-            data-testid="nav-profile"
-          >
-            <User className="h-6 w-6" />
-            <span className="font-medium">{t('navigation.profile')}</span>
-          </Link>
-        )}
+        {/* 4. Services */}
+        <Link
+          href="/services"
+          className={linkClass('/services')}
+          data-testid="nav-services"
+        >
+          <Wrench className="h-6 w-6" />
+          <span className="font-medium">{t('navigation.services', 'Services')}</span>
+        </Link>
       </div>
     </nav>
   );

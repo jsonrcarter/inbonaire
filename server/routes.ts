@@ -3668,6 +3668,26 @@ app.post("/api/business/setup", async (req, res) => {
     }
   });
 
+  // Get business orders (orders received by the business)
+  app.get('/api/business/orders/:businessId', authMiddleware, async (req, res) => {
+    try {
+      const businessId = parseInt(req.params.businessId);
+      
+      // Verify user owns this business
+      const businessAccount = await storage.getBusinessAccountByUserId(req.user.id);
+      if (!businessAccount || businessAccount.businessId !== businessId) {
+        return res.status(403).json({ error: 'Access denied' });
+      }
+      
+      // Get all orders for this business
+      const orders = await storage.getOrdersByBusinessId(businessId);
+      res.json(orders);
+    } catch (error) {
+      logger.error('Error fetching business orders:', error);
+      res.status(500).json({ error: 'Failed to fetch business orders' });
+    }
+  });
+
   // Dashboard API Routes
   app.get('/api/dashboard/overview', authMiddleware, async (req, res) => {
     try {

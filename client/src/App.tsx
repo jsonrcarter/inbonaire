@@ -46,6 +46,7 @@ import ContactlessPaymentPage from '@/pages/contactless-payment-page';
 import QRPaymentPage from '@/pages/qr-payment-page';
 import LoadingScreenTest from '@/pages/LoadingScreenTest';
 import OrdersPage from "@/pages/orders-page";
+import BusinessAnalyticsPage from "@/pages/business-analytics-page";
 
 // Import route protection components
 import { ProtectedRoute } from "@/lib/protected-route";
@@ -76,6 +77,7 @@ export default function App() {
                     <ProtectedRoute path="/dashboard" component={DashboardPage} />
                     <Route path="/business-setup" component={BusinessSetupPage} />
                     <Route path="/business-dashboard" component={BusinessDashboardPage} />
+                    <ProtectedRoute path="/business-analytics" component={BusinessAnalyticsPage} />
                     <Route path="/business/:id" component={BusinessDetailPage} />
                     <Route path="/settings/theme" component={ThemeSettingsPage} />
                     <Route path="/settings/language" component={LanguageSettingsPage} />

@@ -1,33 +1,35 @@
-import { useEffect } from "react";
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { useAuth } from "@/hooks/use-auth";
+import { useBusinessAccount } from "@/hooks/use-business-account";
 import { AppHeader } from "@/components/app-header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Store, Clock, CheckCircle, XCircle, Package, MapPin, Phone, Mail } from "lucide-react";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Store, Clock, CheckCircle, XCircle, Package, MapPin, Phone, Mail, ShoppingCart, Receipt } from "lucide-react";
 import { formatCurrency } from "@/lib/utils/formatting";
 import { useLanguage } from "@/hooks/use-language";
 
 export default function OrdersPage() {
   const { user } = useAuth();
+  const { business, businessAccount, isLoading: isBusinessLoading } = useBusinessAccount();
   const [, navigate] = useLocation();
   const { t } = useLanguage();
+  const [activeTab, setActiveTab] = useState("incoming");
   
-  const isBusinessUser = user?.accountType === 'business';
+  const isBusinessUser = user?.role === 'BUSINESS';
 
-  // Redirect business users to business dashboard
-  useEffect(() => {
-    if (isBusinessUser) {
-      navigate('/business-dashboard');
-    }
-  }, [isBusinessUser, navigate]);
+  const { data: incomingOrders = [], isLoading: loadingIncoming } = useQuery<any[]>({
+    queryKey: [`/api/business/orders/${business?.id}`],
+    enabled: isBusinessUser && !!business?.id,
+  });
 
-  const { data: orders = [], isLoading: loadingOrders } = useQuery<any[]>({
+  const { data: myPurchases = [], isLoading: loadingPurchases } = useQuery<any[]>({
     queryKey: ['/api/orders'],
-    enabled: !!user && !isBusinessUser,
+    enabled: !!user,
   });
 
   const getStatusIcon = (status: string) => {
@@ -69,7 +71,7 @@ export default function OrdersPage() {
   if (!user) {
     return (
       <div className="min-h-screen bg-background">
-        <AppHeader title="My Orders" showBackButton={false} />
+        <AppHeader title="Orders" showBackButton={false} />
         <div className="container mx-auto px-4 py-8">
           <Card>
             <CardContent className="text-center py-12">
@@ -83,131 +85,126 @@ export default function OrdersPage() {
     );
   }
 
+  const OrdersList = ({ orders, loading, emptyMessage }: { orders: any[], loading: boolean, emptyMessage: string }) => {
+    if (loading) {
+      return (
+        <div className="space-y-4">
+          {[1, 2, 3].map((i) => (
+            <Card key={i} className="animate-pulse">
+              <CardContent className="p-4">
+                <div className="h-4 bg-muted rounded w-3/4 mb-3"></div>
+                <div className="h-3 bg-muted rounded w-1/2 mb-2"></div>
+                <div className="h-3 bg-muted rounded w-2/3"></div>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      );
+    }
+
+    if (orders.length === 0) {
+      return (
+        <Card>
+          <CardContent className="text-center py-12">
+            <ShoppingCart className="h-16 w-16 mx-auto mb-4 opacity-20" />
+            <p className="text-muted-foreground">{emptyMessage}</p>
+          </CardContent>
+        </Card>
+      );
+    }
+
+    return (
+      <div className="space-y-4">
+        {orders.map((order) => (
+          <Card key={order.id} className="overflow-hidden">
+            <CardContent className="p-4">
+              <div className="flex items-start justify-between mb-3">
+                <div>
+                  <h3 className="font-semibold">Order #{order.id}</h3>
+                  <p className="text-sm text-muted-foreground">
+                    {order.createdAt ? new Date(order.createdAt).toLocaleDateString() : 'N/A'}
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  {getStatusIcon(order.status)}
+                  <Badge variant="outline" className={getStatusColor(order.status)}>
+                    {getStatusText(order.status)}
+                  </Badge>
+                </div>
+              </div>
+              
+              <div className="border-t pt-3 mt-3">
+                <div className="flex justify-between items-center">
+                  <span className="text-sm text-muted-foreground">Total</span>
+                  <span className="font-semibold">{formatCurrency(order.totalAmount || 0)}</span>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+    );
+  };
+
+  // Business user view with tabs for incoming orders and personal purchases
+  if (isBusinessUser) {
+    return (
+      <div className="min-h-screen bg-background pb-20">
+        <AppHeader title="Orders" showBackButton={false} />
+        
+        <div className="container mx-auto px-4 py-6">
+          <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
+            <TabsList className="grid w-full grid-cols-2 mb-6">
+              <TabsTrigger value="incoming" className="flex items-center gap-2">
+                <Receipt className="h-4 w-4" />
+                Incoming Orders
+              </TabsTrigger>
+              <TabsTrigger value="purchases" className="flex items-center gap-2">
+                <ShoppingCart className="h-4 w-4" />
+                My Purchases
+              </TabsTrigger>
+            </TabsList>
+
+            <TabsContent value="incoming">
+              <div className="mb-4">
+                <h2 className="text-lg font-semibold">Orders for {business?.name || 'Your Business'}</h2>
+                <p className="text-sm text-muted-foreground">Manage orders received by your business</p>
+              </div>
+              <OrdersList 
+                orders={incomingOrders} 
+                loading={loadingIncoming || isBusinessLoading}
+                emptyMessage="No incoming orders yet"
+              />
+            </TabsContent>
+
+            <TabsContent value="purchases">
+              <div className="mb-4">
+                <h2 className="text-lg font-semibold">My Purchases</h2>
+                <p className="text-sm text-muted-foreground">Orders you've made from other businesses</p>
+              </div>
+              <OrdersList 
+                orders={myPurchases} 
+                loading={loadingPurchases}
+                emptyMessage="You haven't made any purchases yet"
+              />
+            </TabsContent>
+          </Tabs>
+        </div>
+      </div>
+    );
+  }
+
+  // Consumer user view (should not reach here based on navigation, but fallback)
   return (
     <div className="min-h-screen bg-background pb-20">
       <AppHeader title="My Orders" showBackButton={false} />
       
       <div className="container mx-auto px-4 py-6">
-        <div className="space-y-4">
-          {loadingOrders ? (
-            <div className="space-y-4">
-              {[1, 2, 3].map((i) => (
-                <Card key={i} className="animate-pulse">
-                  <CardContent className="p-4">
-                    <div className="h-4 bg-muted rounded w-3/4 mb-3"></div>
-                    <div className="h-3 bg-muted rounded w-1/2 mb-2"></div>
-                    <div className="h-3 bg-muted rounded w-2/3"></div>
-                  </CardContent>
-                </Card>
-              ))}
-            </div>
-          ) : orders.length === 0 ? (
-            <Card>
-              <CardContent className="text-center py-12">
-                <Store className="h-16 w-16 mx-auto mb-4 opacity-20" />
-                <p className="text-muted-foreground">No orders yet</p>
-                <p className="text-sm text-muted-foreground mt-1">
-                  Start exploring local businesses and place your first order!
-                </p>
-                <Button 
-                  variant="outline" 
-                  className="mt-4"
-                  onClick={() => navigate('/')}
-                >
-                  Browse Restaurants
-                </Button>
-              </CardContent>
-            </Card>
-          ) : (
-            <div className="space-y-4">
-              {orders.map((order) => (
-                <Card 
-                  key={order.id} 
-                  className="overflow-hidden cursor-pointer hover:shadow-lg transition-shadow"
-                  onClick={() => navigate(`/order/${order.id}`)}
-                >
-                  <CardHeader className="pb-3">
-                    <div className="flex justify-between items-start">
-                      <div className="flex-1">
-                        <CardTitle className="text-lg flex items-center gap-2">
-                          {getStatusIcon(order.status)}
-                          Order #{order.id}
-                        </CardTitle>
-                        <CardDescription className="mt-1">
-                          {new Date(order.createdAt).toLocaleDateString('en-US', {
-                            weekday: 'short',
-                            year: 'numeric',
-                            month: 'short',
-                            day: 'numeric',
-                            hour: '2-digit',
-                            minute: '2-digit'
-                          })}
-                        </CardDescription>
-                      </div>
-                      <Badge 
-                        className={`${getStatusColor(order.status)} text-white`}
-                      >
-                        {getStatusText(order.status)}
-                      </Badge>
-                    </div>
-                  </CardHeader>
-                  
-                  <CardContent className="space-y-3">
-                    {/* Business Info */}
-                    <div className="flex items-center gap-2 text-sm">
-                      <Store className="h-4 w-4 text-muted-foreground" />
-                      <span className="font-medium">{order.businessName || 'Restaurant'}</span>
-                    </div>
-
-                    {/* Order Items Summary */}
-                    <div className="space-y-1">
-                      {order.items?.slice(0, 3).map((item: any, idx: number) => (
-                        <div key={idx} className="flex justify-between text-sm">
-                          <span className="text-muted-foreground">
-                            {item.quantity}x {item.name}
-                          </span>
-                          <span className="font-medium">
-                            {formatCurrency(item.price * item.quantity)}
-                          </span>
-                        </div>
-                      ))}
-                      {order.items && order.items.length > 3 && (
-                        <p className="text-xs text-muted-foreground">
-                          +{order.items.length - 3} more items
-                        </p>
-                      )}
-                    </div>
-
-                    {/* Total */}
-                    <div className="flex justify-between items-center pt-2 border-t">
-                      <span className="font-semibold">Total</span>
-                      <span className="text-lg font-bold text-primary">
-                        {formatCurrency(order.total)}
-                      </span>
-                    </div>
-
-                    {/* Order Type */}
-                    {order.isDelivery !== undefined && (
-                      <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                        {order.isDelivery ? (
-                          <>
-                            <MapPin className="h-4 w-4" />
-                            <span>Delivery</span>
-                          </>
-                        ) : (
-                          <>
-                            <Package className="h-4 w-4" />
-                            <span>Pickup</span>
-                          </>
-                        )}
-                      </div>
-                    )}
-                  </CardContent>
-                </Card>
-              ))}
-            </div>
-          )}
-        </div>
+        <OrdersList 
+          orders={myPurchases} 
+          loading={loadingPurchases}
+          emptyMessage="No orders yet. Start exploring local businesses!"
+        />
       </div>
     </div>
   );
