@@ -175,6 +175,7 @@ export function PaymentDialog({
   
   // Calculate transaction fee based on payment method using shared helpers
   // Fee is applied to subtotal + serviceFee (before tips and tax)
+  // Cash = in-person rate, all others (card, qr, wallet, contactless) = online rate
   const isInPersonPayment = paymentMethod === 'cash';
   const feeBase = subtotal + serviceFee;
   const transactionFee = isInPersonPayment
@@ -315,23 +316,19 @@ export function PaymentDialog({
       return;
     }
     
-    // If wallet payment is selected, use wallet payment flow
-    if (paymentMethod === 'wallet') {
-      if (walletBalance < total) {
-        toast({
-          title: "Insufficient Wallet Balance",
-          description: "Please add funds to your wallet or use another payment method",
-          variant: "destructive"
-        });
-        return;
-      }
-      
-      setIsProcessing(true);
-      const processed = handleWalletPayment();
-      if (processed) return;
+    // ===== SHARED VALIDATIONS (apply to all payment methods) =====
+    
+    // Email receipt validation (applies to all methods)
+    if (emitReceipt && receiptType === 'email' && !receiptEmail) {
+      toast({
+        title: "Email Required",
+        description: "Please enter an email for the receipt",
+        variant: "destructive"
+      });
+      return;
     }
     
-    // If using pool payment and all members have paid, process the payment
+    // Pool payment validation (applies to all methods when pool mode is active)
     if (poolPaymentMode) {
       const unpaidMembers = poolMembers.filter(m => !m.paid);
       if (unpaidMembers.length > 0) {
@@ -352,9 +349,9 @@ export function PaymentDialog({
         return;
       }
       
+      // All pool validations passed - process pool payment
       setIsProcessing(true);
       
-      // Simulate payment processing for pool
       setTimeout(() => {
         const paymentData: PaymentData = {
           paymentMethod: 'pool',
@@ -385,7 +382,59 @@ export function PaymentDialog({
       return;
     }
     
-    // Regular non-pool payment flow
+    // ===== PAYMENT METHOD SPECIFIC HANDLING =====
+    
+    // QR code payment - simulate QR payment verification
+    if (paymentMethod === 'qr') {
+      setIsProcessing(true);
+      
+      // Simulate QR payment verification (in production, this would poll for payment confirmation)
+      setTimeout(() => {
+        const paymentData: PaymentData = {
+          paymentMethod: 'qr',
+          orderId: orderInfo?.orderId,
+          tableNumber: tableInfo?.tableNumber,
+          amount: subtotal,
+          tip: tipAmount,
+          total,
+          timestamp: new Date(),
+          receiptType: emitReceipt ? receiptType : 'none',
+          receiptEmail: emitReceipt && receiptType === 'email' ? receiptEmail : undefined,
+          inviteCode: `QR-${inviteCode}`,
+        };
+
+        onPaymentComplete(paymentData);
+        setIsProcessing(false);
+        
+        toast({
+          title: "QR Payment Verified",
+          description: `${formatCurrency(total)} payment confirmed via QR code`,
+          variant: "default"
+        });
+        
+        onClose();
+      }, 2000);
+      
+      return;
+    }
+    
+    // Wallet payment - validate balance then process
+    if (paymentMethod === 'wallet') {
+      if (walletBalance < total) {
+        toast({
+          title: "Insufficient Wallet Balance",
+          description: "Please add funds to your wallet or use another payment method",
+          variant: "destructive"
+        });
+        return;
+      }
+      
+      setIsProcessing(true);
+      const processed = handleWalletPayment();
+      if (processed) return;
+    }
+    
+    // Card payment - validate last 4 digits
     if (paymentMethod === 'card' && !cardLastFour) {
       toast({
         title: "Card Information Required",
@@ -399,15 +448,6 @@ export function PaymentDialog({
       toast({
         title: "Invalid Cash Amount",
         description: "Please enter a cash amount that covers the total",
-        variant: "destructive"
-      });
-      return;
-    }
-
-    if (emitReceipt && receiptType === 'email' && !receiptEmail) {
-      toast({
-        title: "Email Required",
-        description: "Please enter an email for the receipt",
         variant: "destructive"
       });
       return;
@@ -674,6 +714,24 @@ export function PaymentDialog({
                   </div>
                   <RadioGroupItem value="wallet" id="wallet-payment" />
                 </Label>
+
+                <Label
+                  htmlFor="qr-payment"
+                  className={`flex items-center justify-between p-4 rounded-lg border-2 ${
+                    paymentMethod === 'qr'
+                      ? 'border-primary bg-primary/5'
+                      : 'border-gray-200 dark:border-gray-800'
+                  } cursor-pointer transition-colors`}
+                >
+                  <div className="flex items-center gap-3">
+                    <div className="text-primary">{PaymentIcons.qr}</div>
+                    <div>
+                      <p className="font-medium">QR Code</p>
+                      <p className="text-xs text-gray-500">Scan to pay</p>
+                    </div>
+                  </div>
+                  <RadioGroupItem value="qr" id="qr-payment" />
+                </Label>
               </RadioGroup>
 
               {/* Payment method specific inputs */}
@@ -705,6 +763,59 @@ export function PaymentDialog({
                       Change: {formatCurrency(change)}
                     </p>
                   )}
+                </div>
+              )}
+
+              {paymentMethod === 'qr' && (
+                <div className="space-y-4">
+                  <div className="flex flex-col items-center justify-center p-6 border-2 border-dashed border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-900">
+                    <div className="w-48 h-48 bg-white p-2 rounded-lg shadow-sm flex items-center justify-center">
+                      <div className="w-full h-full relative">
+                        {/* QR Code Pattern */}
+                        <svg viewBox="0 0 100 100" className="w-full h-full">
+                          <rect x="0" y="0" width="100" height="100" fill="white"/>
+                          <rect x="5" y="5" width="25" height="25" fill="black"/>
+                          <rect x="10" y="10" width="15" height="15" fill="white"/>
+                          <rect x="13" y="13" width="9" height="9" fill="black"/>
+                          <rect x="70" y="5" width="25" height="25" fill="black"/>
+                          <rect x="75" y="10" width="15" height="15" fill="white"/>
+                          <rect x="78" y="13" width="9" height="9" fill="black"/>
+                          <rect x="5" y="70" width="25" height="25" fill="black"/>
+                          <rect x="10" y="75" width="15" height="15" fill="white"/>
+                          <rect x="13" y="78" width="9" height="9" fill="black"/>
+                          <rect x="35" y="5" width="5" height="5" fill="black"/>
+                          <rect x="45" y="5" width="5" height="5" fill="black"/>
+                          <rect x="55" y="5" width="5" height="5" fill="black"/>
+                          <rect x="35" y="15" width="5" height="5" fill="black"/>
+                          <rect x="50" y="15" width="5" height="5" fill="black"/>
+                          <rect x="60" y="15" width="5" height="5" fill="black"/>
+                          <rect x="35" y="35" width="30" height="30" fill="black"/>
+                          <rect x="40" y="40" width="20" height="20" fill="white"/>
+                          <rect x="45" y="45" width="10" height="10" fill="black"/>
+                          <rect x="5" y="35" width="5" height="5" fill="black"/>
+                          <rect x="15" y="40" width="5" height="5" fill="black"/>
+                          <rect x="5" y="50" width="5" height="5" fill="black"/>
+                          <rect x="20" y="55" width="5" height="5" fill="black"/>
+                          <rect x="70" y="35" width="5" height="5" fill="black"/>
+                          <rect x="80" y="40" width="5" height="5" fill="black"/>
+                          <rect x="90" y="45" width="5" height="5" fill="black"/>
+                          <rect x="75" y="55" width="5" height="5" fill="black"/>
+                          <rect x="35" y="70" width="5" height="5" fill="black"/>
+                          <rect x="45" y="75" width="5" height="5" fill="black"/>
+                          <rect x="55" y="80" width="5" height="5" fill="black"/>
+                          <rect x="70" y="70" width="25" height="25" fill="black"/>
+                          <rect x="75" y="75" width="15" height="15" fill="white"/>
+                          <rect x="78" y="78" width="9" height="9" fill="black"/>
+                        </svg>
+                      </div>
+                    </div>
+                    <p className="mt-4 text-sm text-gray-500 dark:text-gray-400">Scan this QR code to pay</p>
+                    <p className="mt-1 font-semibold text-lg">{formatCurrency(total)}</p>
+                    <p className="text-xs text-gray-400 mt-2">Payment ID: QR-{inviteCode}</p>
+                  </div>
+                  <div className="text-center text-sm text-gray-500">
+                    <p>Open your banking app and scan the QR code to complete payment</p>
+                  </div>
                 </div>
               )}
 
@@ -898,15 +1009,21 @@ export function PaymentDialog({
         </Tabs>
 
         <DialogFooter>
-          <Button variant="outline" onClick={onClose}>
+          <Button variant="outline" onClick={onClose} data-testid="button-cancel-payment">
             Cancel
           </Button>
           {paymentMethod !== 'contactless' && (
             <Button 
               onClick={handleProcessPayment}
               disabled={isProcessing}
+              data-testid="button-process-payment"
             >
-              {isProcessing ? "Processing..." : `Pay ${formatCurrency(total)}`}
+              {isProcessing 
+                ? "Processing..." 
+                : paymentMethod === 'qr' 
+                  ? "Verify QR Payment" 
+                  : `Pay ${formatCurrency(total)}`
+              }
             </Button>
           )}
           {paymentMethod === 'contactless' && (
