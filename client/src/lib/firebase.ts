@@ -1,5 +1,6 @@
 import { initializeApp, getApps, getApp } from "firebase/app";
 import { getAuth, GoogleAuthProvider, FacebookAuthProvider, sendPasswordResetEmail } from "firebase/auth";
+import { getFirestore, doc, setDoc, getDoc, updateDoc, deleteDoc, collection, query, where, getDocs } from "firebase/firestore";
 
 // Check if Firebase is properly configured
 const isFirebaseConfigured = !!(
@@ -21,6 +22,7 @@ const firebaseConfig = {
 // Initialize Firebase only if configured (prevent duplicate initialization during HMR)
 let app: any = null;
 let auth: any = null;
+let db: any = null;
 let googleProvider: GoogleAuthProvider | null = null;
 let facebookProvider: FacebookAuthProvider | null = null;
 
@@ -29,6 +31,7 @@ try {
     // Check if Firebase app already exists (for HMR support)
     app = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
     auth = getAuth(app);
+    db = getFirestore(app);
     googleProvider = new GoogleAuthProvider();
     facebookProvider = new FacebookAuthProvider();
     console.log("Firebase initialized successfully");
@@ -39,7 +42,29 @@ try {
   console.error("Firebase initialization error:", error);
 }
 
-export { auth, googleProvider, facebookProvider, isFirebaseConfigured };
+// Firestore helper functions
+export async function createUserProfile(userId: string, data: Record<string, any>): Promise<void> {
+  if (!db) throw new Error("Firestore not initialized");
+  await setDoc(doc(db, "users", userId), data);
+}
+
+export async function getUserProfile(userId: string): Promise<Record<string, any> | null> {
+  if (!db) throw new Error("Firestore not initialized");
+  const docSnap = await getDoc(doc(db, "users", userId));
+  return docSnap.exists() ? docSnap.data() : null;
+}
+
+export async function updateUserProfile(userId: string, data: Record<string, any>): Promise<void> {
+  if (!db) throw new Error("Firestore not initialized");
+  await updateDoc(doc(db, "users", userId), data);
+}
+
+export async function deleteUserProfile(userId: string): Promise<void> {
+  if (!db) throw new Error("Firestore not initialized");
+  await deleteDoc(doc(db, "users", userId));
+}
+
+export { auth, db, googleProvider, facebookProvider, isFirebaseConfigured, doc, setDoc, getDoc, updateDoc, collection, query, where, getDocs };
 
 // Password reset function
 export const resetPassword = async (email: string): Promise<void> => {
