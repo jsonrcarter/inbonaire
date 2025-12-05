@@ -432,7 +432,7 @@ export default function AuthPage() {
                 {/* Business Account Button */}
                 <Button
                   variant="outline" 
-                  className="w-full h-16 flex flex-col items-center justify-center gap-2 border-2 border-gray-300 dark:border-gray-600 hover:border-primary hover:bg-primary/5 bg-white dark:bg-gray-800"
+                  className="w-full h-auto py-4 flex flex-col items-center justify-center gap-2 border-2 hover:border-primary hover:bg-primary/5"
                   onClick={() => {
                     setSelectedAccountType('business');
                     setRegistrationOpen(true);
@@ -440,8 +440,8 @@ export default function AuthPage() {
                 >
                   <Building2 className="h-6 w-6 text-primary" />
                   <div className="text-center">
-                    <div className="font-medium text-gray-800 dark:text-gray-100">Business Account</div>
-                    <div className="text-xs text-gray-700 dark:text-gray-400">Business account for local entrepreneurs</div>
+                    <div className="font-medium">Business Account</div>
+                    <div className="text-xs text-muted-foreground">Business account for local entrepreneurs</div>
                   </div>
                 </Button>
               </div>
