@@ -9,9 +9,9 @@ import { useLanguage } from '@/hooks/use-language';
 const navigationItems = [
   { icon: UtensilsCrossed, label: "Food", path: "/" },
   { icon: ShoppingBag, label: "Shopping", path: "/shopping" },
+  { icon: ShoppingCart, label: "Orders", path: "/orders" },
   { icon: Calendar, label: "Events", path: "/events" },
-  { icon: Wrench, label: "Services", path: "/services" },
-  { icon: LayoutDashboard, label: "Dashboard", path: "/dashboard" },
+  { icon: User, label: "Profile", path: "/profile" },
 ];
 
 export function BottomNavigation() {
@@ -133,6 +133,20 @@ export function BottomNavigation() {
         </Link>
 
         <Link
+          href="/orders"
+          className={cn(
+            "flex flex-col items-center justify-center space-y-1 text-xs transition-all duration-300 min-w-0 flex-1",
+            isActive('/orders') 
+              ? "text-orange-500 drop-shadow-[0_0_8px_rgba(249,115,22,0.6)] scale-105" 
+              : "text-muted-foreground hover:text-foreground"
+          )}
+          data-testid="nav-orders"
+        >
+          <ShoppingCart className="h-6 w-6" />
+          <span className="font-medium">{t('navigation.orders', 'Orders')}</span>
+        </Link>
+
+        <Link
           href="/events"
           className={cn(
             "flex flex-col items-center justify-center space-y-1 text-xs transition-all duration-300 min-w-0 flex-1",
@@ -147,17 +161,17 @@ export function BottomNavigation() {
         </Link>
 
         <Link
-          href="/services"
+          href="/profile"
           className={cn(
             "flex flex-col items-center justify-center space-y-1 text-xs transition-all duration-300 min-w-0 flex-1",
-            isActive('/services') 
+            isActive('/profile') 
               ? "text-orange-500 drop-shadow-[0_0_8px_rgba(249,115,22,0.6)] scale-105" 
               : "text-muted-foreground hover:text-foreground"
           )}
-          data-testid="nav-services"
+          data-testid="nav-profile"
         >
-          <Wrench className="h-6 w-6" />
-          <span className="font-medium">{t('navigation.services')}</span>
+          <User className="h-6 w-6" />
+          <span className="font-medium">{t('navigation.profile')}</span>
         </Link>
       </div>
     </nav>

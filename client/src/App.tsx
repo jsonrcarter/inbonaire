@@ -45,6 +45,7 @@ import SubscriptionSuccessPage from '@/pages/subscription-success-page';
 import ContactlessPaymentPage from '@/pages/contactless-payment-page';
 import QRPaymentPage from '@/pages/qr-payment-page';
 import LoadingScreenTest from '@/pages/LoadingScreenTest';
+import OrdersPage from "@/pages/orders-page";
 
 // Import route protection components
 import { ProtectedRoute } from "@/lib/protected-route";
@@ -67,6 +68,7 @@ export default function App() {
                     <Route path="/food" component={FoodPage} />
                     <Route path="/shopping" component={ShoppingPage} />
                     <Route path="/services" component={ServicesPage} />
+                    <Route path="/orders" component={OrdersPage} />
                     <Route path="/events" component={EventsPage} />
                     <Route path="/auth" component={AuthPage} />
                     <Route path="/profile/:userId" component={PublicProfilePage} />
