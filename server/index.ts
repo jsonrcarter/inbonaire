@@ -3,6 +3,8 @@ import { registerRoutes } from "./routes";
 import { setupVite, serveStatic, log } from "./vite";
 import { createServer } from 'http';
 import fileUpload from 'express-fileupload';
+import { firestoreRoutes } from './firestore/routes';
+import uploadRoutes from './routes/upload';
 
 const app = express();
 app.use(express.json());
@@ -47,6 +49,12 @@ app.use((req, res, next) => {
 (async () => {
   await registerRoutes(app);
 
+  // Firestore routes
+  app.use('/api/firestore', firestoreRoutes);
+
+  // File upload routes
+  app.use('/api', uploadRoutes);
+
   app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
     const status = err.status || err.statusCode || 500;
     const message = err.message || "Internal Server Error";
@@ -57,7 +65,7 @@ app.use((req, res, next) => {
 
   // Create HTTP server before Vite setup
   const httpServer = createServer(app);
-  
+
   // importantly only setup vite in development and after
   // setting up all the other routes so the catch-all route
   // doesn't interfere with the other routes
