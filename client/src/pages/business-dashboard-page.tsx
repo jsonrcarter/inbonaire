@@ -1,4 +1,3 @@
-
 import * as React from "react";
 import { useLocation } from "wouter";
 import { useAuth } from "@/hooks/use-auth";
@@ -58,6 +57,8 @@ import { Badge } from "@/components/ui/badge";
 import { AppHeader } from "@/components/app-header";
 import { BusinessUpload } from "@/components/business/business-upload";
 import { ServiceDashboard } from "@/components/business/service-dashboard";
+import { RestaurantDashboard } from "@/components/business/restaurant-dashboard"; // Assuming this component will be created
+import { RetailDashboard } from "@/components/business/retail-dashboard"; // Assuming this component will be created
 import { MenuItemsTabContent } from "@/components/business/menu-items-tab-content";
 import { CRPTabContent } from "@/components/business/crp-tab-content";
 import { InventoryTabContent } from "@/components/business/inventory-tab-content";
@@ -102,18 +103,18 @@ export default function BusinessDashboardPage() {
   const [activeTab, setActiveTab] = React.useState("overview");
   const { toast } = useToast();
   const [challenges, setChallenges] = React.useState<Challenge[]>([]);
-  
+
   const [chefName, setChefName] = React.useState(business?.chefName || "");
   const [chefBio, setChefBio] = React.useState(business?.chefBio || "");
   const [chefPhotoUrl, setChefPhotoUrl] = React.useState(business?.chefPhotoUrl || "");
   const [isChefDialogOpen, setIsChefDialogOpen] = React.useState(false);
   const [isSavingChef, setIsSavingChef] = React.useState(false);
-  
+
   const [businessDescription, setBusinessDescription] = React.useState(business?.description || "");
   const [cuisineCategories, setCuisineCategories] = React.useState<string[]>(business?.cuisineCategories || []);
   const [isEditingProfile, setIsEditingProfile] = React.useState(false);
   const [isSavingProfile, setIsSavingProfile] = React.useState(false);
-  
+
   const [operatingHours, setOperatingHours] = React.useState<Record<string, {open: string, close: string, closed: boolean}>>({
     Monday: { open: "09:00", close: "22:00", closed: false },
     Tuesday: { open: "09:00", close: "22:00", closed: false },
@@ -125,7 +126,7 @@ export default function BusinessDashboardPage() {
   });
   const [isEditingHours, setIsEditingHours] = React.useState(false);
   const [isSavingHours, setIsSavingHours] = React.useState(false);
-  
+
   React.useEffect(() => {
     if (business) {
       setChefName(business.chefName || "");
@@ -138,7 +139,7 @@ export default function BusinessDashboardPage() {
       }
     }
   }, [business]);
-  
+
   const handleSaveChefProfile = async () => {
     if (!business?.id) return;
     setIsSavingChef(true);
@@ -157,7 +158,7 @@ export default function BusinessDashboardPage() {
       setIsSavingChef(false);
     }
   };
-  
+
   const handleSaveBusinessProfile = async () => {
     if (!business?.id) return;
     setIsSavingProfile(true);
@@ -175,7 +176,7 @@ export default function BusinessDashboardPage() {
       setIsSavingProfile(false);
     }
   };
-  
+
   const handleSaveOperatingHours = async () => {
     if (!business?.id) return;
     setIsSavingHours(true);
@@ -192,12 +193,12 @@ export default function BusinessDashboardPage() {
       setIsSavingHours(false);
     }
   };
-  
+
   const availableCuisineTypes = [
     "Caribbean", "Seafood", "Local Cuisine", "Fine Dining", "Italian", "Mexican", 
     "Asian", "American", "Vegetarian", "Vegan", "BBQ", "Fast Food", "Café", "Bakery"
   ];
-  
+
   const toggleCuisineCategory = (category: string) => {
     setCuisineCategories(prev => 
       prev.includes(category) 
@@ -321,26 +322,18 @@ export default function BusinessDashboardPage() {
     );
   }
 
-  const isServiceBusiness = business?.businessType === 'SERVICE';
-
-  const quickActions = [
-    { icon: Plus, label: "Add Menu Item", action: () => setActiveTab("menu"), color: "text-orange-600" },
-    { icon: Gift, label: "Create Deal", action: () => setActiveTab("marketing"), color: "text-green-600" },
-    { icon: ShoppingCart, label: "View Orders", action: () => setActiveTab("orders"), color: "text-blue-600" },
-    { icon: Camera, label: "Upload Photos", action: () => setActiveTab("media"), color: "text-purple-600" },
-    { icon: Clock, label: "Manage Hours", action: () => setActiveTab("settings"), color: "text-amber-600" },
-    { icon: BarChart3, label: "View Analytics", action: () => setActiveTab("analytics"), color: "text-cyan-600" },
-    { icon: Trophy, label: "Start Challenge", action: () => setActiveTab("marketing"), color: "text-pink-600" },
-    { icon: MessageSquare, label: "Respond to Reviews", action: () => setActiveTab("engagement"), color: "text-indigo-600" },
-    { icon: Package, label: "Check Inventory", action: () => setActiveTab("menu"), color: "text-slate-600" },
-  ];
+  const businessType = business?.businessType;
 
   return (
     <div className="min-h-screen bg-background">
       <AppHeader />
 
-      {isServiceBusiness ? (
+      {businessType === 'SERVICE' ? (
         <ServiceDashboard businessAccount={businessAccount} business={business} />
+      ) : businessType === 'RESTAURANT' ? (
+        <RestaurantDashboard businessAccount={businessAccount} business={business} />
+      ) : businessType === 'SHOP' ? (
+        <RetailDashboard businessAccount={businessAccount} business={business} />
       ) : (
         <div className="min-h-screen">
           {/* Header Section */}
@@ -1003,9 +996,9 @@ export default function BusinessDashboardPage() {
                           </div>
                         </div>
                       </div>
-                      
+
                       <Separator />
-                      
+
                       <div className="space-y-4">
                         <div>
                           <Label className="text-sm font-medium">Business Description</Label>
@@ -1024,7 +1017,7 @@ export default function BusinessDashboardPage() {
                             </p>
                           )}
                         </div>
-                        
+
                         {business?.businessType === 'restaurant' && (
                           <div>
                             <Label className="text-sm font-medium">Cuisine Categories</Label>
@@ -1056,9 +1049,9 @@ export default function BusinessDashboardPage() {
                           </div>
                         )}
                       </div>
-                      
+
                       <Separator />
-                      
+
                       <div className="flex gap-2">
                         {isEditingProfile ? (
                           <>
@@ -1206,7 +1199,7 @@ export default function BusinessDashboardPage() {
                           </Button>
                         </div>
                       )}
-                      
+
                       <Dialog open={isChefDialogOpen} onOpenChange={setIsChefDialogOpen}>
                         <DialogContent className="max-w-lg">
                           <DialogHeader>
@@ -1223,7 +1216,7 @@ export default function BusinessDashboardPage() {
                                 data-testid="input-chef-name"
                               />
                             </div>
-                            
+
                             <div className="space-y-2">
                               <Label htmlFor="chef-photo">Chef Photo URL</Label>
                               <Input 
@@ -1245,7 +1238,7 @@ export default function BusinessDashboardPage() {
                                 </div>
                               )}
                             </div>
-                            
+
                             <div className="space-y-2">
                               <Label htmlFor="chef-bio">Chef Bio</Label>
                               <Textarea 
@@ -1258,7 +1251,7 @@ export default function BusinessDashboardPage() {
                               />
                               <p className="text-xs text-muted-foreground">{chefBio.length}/500 characters</p>
                             </div>
-                            
+
                             <div className="flex gap-2 pt-4">
                               <Button onClick={handleSaveChefProfile} disabled={isSavingChef || !chefName} data-testid="button-save-chef">
                                 {isSavingChef ? "Saving..." : "Save Chef Profile"}
