@@ -134,19 +134,21 @@ export function BottomNavigation() {
           <span className="font-medium">{t('navigation.events')}</span>
         </Link>
 
-        <Link
-          href="/profile"
-          className={cn(
-            "flex flex-col items-center justify-center space-y-1 text-xs transition-all duration-300 min-w-0 flex-1",
-            isActive('/profile') 
-              ? "text-orange-500 drop-shadow-[0_0_8px_rgba(249,115,22,0.6)] scale-105" 
-              : "text-muted-foreground hover:text-foreground"
-          )}
-          data-testid="nav-profile"
-        >
-          <User className="h-6 w-6" />
-          <span className="font-medium">{t('navigation.profile')}</span>
-        </Link>
+        {user && (
+          <Link
+            href="/profile"
+            className={cn(
+              "flex flex-col items-center justify-center space-y-1 text-xs transition-all duration-300 min-w-0 flex-1",
+              isActive('/profile') 
+                ? "text-orange-500 drop-shadow-[0_0_8px_rgba(249,115,22,0.6)] scale-105" 
+                : "text-muted-foreground hover:text-foreground"
+            )}
+            data-testid="nav-profile"
+          >
+            <User className="h-6 w-6" />
+            <span className="font-medium">{t('navigation.profile')}</span>
+          </Link>
+        )}
       </div>
     </nav>
   );
