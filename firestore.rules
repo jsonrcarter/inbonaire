@@ -2,237 +2,102 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Helper functions
-    function isAuthenticated() {
-      return request.auth != null;
-    }
-
-    function isOwner(userId) {
-      return isAuthenticated() && request.auth.uid == userId;
-    }
-
-    function getUserData() {
-      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
-    }
-
-    function isSupport() {
-      return isAuthenticated() && getUserData().accountType == 'support';
-    }
-
-    function isBusinessOwner(businessId) {
-      return isAuthenticated() && 
-             get(/databases/$(database)/documents/businesses/$(businessId)).data.ownerId == request.auth.uid;
-    }
-
-    function isTeamMember(businessId) {
-      let subscription = get(/databases/$(database)/documents/inbonaireTeamsSubscriptions/$(businessId)).data;
-      return subscription != null && 
-             subscription.isActive == true && 
-             request.auth.uid in subscription.teamMembers;
-    }
-
-    function hasBusinessAccess(businessId) {
-      return isBusinessOwner(businessId) || isTeamMember(businessId) || isSupport();
-    }
-
-    function isValidTimestamp() {
-      return request.resource.data.createdAt == request.time;
-    }
-
-    // ==================== USERS ====================
     match /users/{userId} {
-      allow read: if isOwner(userId) || isSupport();
-      allow create: if isOwner(userId);
-      allow update: if isOwner(userId) || isSupport();
-      allow delete: if isSupport();
+      allow read, update: if request.auth.uid == userId;
+      allow create: if request.auth != null;
     }
 
-    // ==================== BUSINESSES ====================
     match /businesses/{businessId} {
       allow read: if true;
-      allow create: if isAuthenticated() && 
-                      request.resource.data.ownerId == request.auth.uid;
-      allow update: if hasBusinessAccess(businessId);
-      allow delete: if isBusinessOwner(businessId) || isSupport();
+      allow write: if request.auth != null;
     }
 
-    // ==================== PRODUCTS ====================
     match /products/{productId} {
       allow read: if true;
-      allow create: if isAuthenticated() && 
-                      hasBusinessAccess(request.resource.data.businessId);
-      allow update: if hasBusinessAccess(resource.data.businessId);
-      allow delete: if hasBusinessAccess(resource.data.businessId);
+      allow write: if request.auth != null;
     }
 
-    // ==================== MENU ITEMS ====================
     match /menuItems/{menuItemId} {
       allow read: if true;
-      allow create: if isAuthenticated() && 
-                      hasBusinessAccess(request.resource.data.businessId);
-      allow update: if hasBusinessAccess(resource.data.businessId);
-      allow delete: if hasBusinessAccess(resource.data.businessId);
+      allow write: if request.auth != null;
     }
 
-    // ==================== ORDERS ====================
     match /orders/{orderId} {
-      allow read: if isOwner(resource.data.userId) || 
-                    hasBusinessAccess(resource.data.businessId);
-      allow create: if isAuthenticated() && 
-                      request.resource.data.userId == request.auth.uid;
-      allow update: if isOwner(resource.data.userId) || 
-                      hasBusinessAccess(resource.data.businessId);
-      allow delete: if isSupport();
+      allow read: if request.auth != null;
+      allow write: if request.auth != null;
     }
 
-    // ==================== EVENTS ====================
     match /events/{eventId} {
       allow read: if true;
-      allow create: if isAuthenticated() && 
-                      hasBusinessAccess(request.resource.data.organizerBusinessId);
-      allow update: if hasBusinessAccess(resource.data.organizerBusinessId);
-      allow delete: if hasBusinessAccess(resource.data.organizerBusinessId) || isSupport();
+      allow write: if request.auth != null;
     }
 
-    // ==================== TICKETS ====================
     match /tickets/{ticketId} {
-      allow read: if isOwner(resource.data.ownerId) || isSupport();
-      allow create: if isAuthenticated() && 
-                      request.resource.data.ownerId == request.auth.uid;
-      allow update: if isOwner(resource.data.ownerId) || isSupport();
-      allow delete: if isSupport();
+      allow read: if request.auth.uid == resource.data.ownerId;
+      allow write: if request.auth != null;
     }
 
-    // ==================== VIBES ALBUMS ====================
     match /vibesAlbums/{albumId} {
       allow read: if true;
-      allow create: if isAuthenticated() && 
-                      hasBusinessAccess(request.resource.data.organizerBusinessId);
-      allow update: if isSupport();
-      allow delete: if isSupport();
+      allow write: if request.auth != null;
     }
 
-    // ==================== VIBES PHOTOS ====================
     match /vibesPhotos/{photoId} {
-      allow read: if resource.data.isHidden == false || 
-                    isOwner(resource.data.uploaderId) || 
-                    isSupport();
-      allow create: if isAuthenticated() && 
-                      request.resource.data.uploaderId == request.auth.uid &&
-                      request.resource.data.caption.size() <= 50;
-      allow update: if isOwner(resource.data.uploaderId) || isSupport();
-      allow delete: if isOwner(resource.data.uploaderId) || isSupport();
+      allow read: if true;
+      allow write: if request.auth != null;
     }
 
-    // ==================== CHALLENGES ====================
     match /challenges/{challengeId} {
       allow read: if true;
-      allow create: if isAuthenticated() && 
-                      hasBusinessAccess(request.resource.data.businessId);
-      allow update: if hasBusinessAccess(resource.data.businessId) || 
-                      (isAuthenticated() && 
-                       request.resource.data.diff(resource.data).affectedKeys().hasOnly(['participants', 'completionStatusByUser']));
-      allow delete: if hasBusinessAccess(resource.data.businessId) || isSupport();
+      allow write: if request.auth != null;
     }
 
-    // ==================== FAVORITES ====================
     match /favorites/{userId} {
-      allow read: if isOwner(userId);
-      allow create: if isOwner(userId);
-      allow update: if isOwner(userId);
-      allow delete: if isOwner(userId);
+      allow read, write: if request.auth.uid == userId;
     }
 
-    // ==================== WISHLISTS ====================
     match /wishlists/{userId} {
-      allow read: if isOwner(userId);
-      allow create: if isOwner(userId);
-      allow update: if isOwner(userId);
-      allow delete: if isOwner(userId);
+      allow read, write: if request.auth.uid == userId;
     }
 
-    // ==================== GIFTS ====================
     match /gifts/{giftId} {
-      allow read: if isOwner(resource.data.senderId) || 
-                    isOwner(resource.data.receiverId) || 
-                    isSupport();
-      allow create: if isAuthenticated() && 
-                      request.resource.data.senderId == request.auth.uid;
-      allow update: if isOwner(resource.data.receiverId) || isSupport();
-      allow delete: if isSupport();
+      allow read: if request.auth != null;
+      allow write: if request.auth != null;
     }
 
-    // ==================== FRIENDSHIPS ====================
     match /friendships/{friendshipId} {
-      allow read: if isOwner(resource.data.userA) || 
-                    isOwner(resource.data.userB) || 
-                    isSupport();
-      allow create: if isAuthenticated() && 
-                      request.resource.data.userA == request.auth.uid;
-      allow update: if isOwner(resource.data.userA) || 
-                      isOwner(resource.data.userB);
-      allow delete: if isOwner(resource.data.userA) || 
-                      isOwner(resource.data.userB) || 
-                      isSupport();
+      allow read: if request.auth != null;
+      allow write: if request.auth != null;
     }
 
-    // ==================== POOL SHARES ====================
     match /poolShares/{poolId} {
-      allow read: if isOwner(resource.data.ownerId) || 
-                    request.auth.uid in resource.data.participants || 
-                    isSupport();
-      allow create: if isAuthenticated() && 
-                      request.resource.data.ownerId == request.auth.uid;
-      allow update: if isOwner(resource.data.ownerId) || 
-                      request.auth.uid in resource.data.participants;
-      allow delete: if isOwner(resource.data.ownerId) || isSupport();
+      allow read: if request.auth != null;
+      allow write: if request.auth != null;
     }
 
-    // ==================== MESSAGES ====================
     match /messages/{messageId} {
-      allow read: if isOwner(resource.data.senderId) || 
-                    isOwner(resource.data.receiverId) || 
-                    isSupport();
-      allow create: if isAuthenticated() && 
-                      request.resource.data.senderId == request.auth.uid;
-      allow update: if isOwner(resource.data.receiverId);
-      allow delete: if isSupport();
+      allow read: if request.auth != null;
+      allow write: if request.auth != null;
     }
 
-    // ==================== SUPPORT TICKETS ====================
     match /supportTickets/{ticketId} {
-      allow read: if isOwner(resource.data.userId) || isSupport();
-      allow create: if isAuthenticated() && 
-                      request.resource.data.userId == request.auth.uid;
-      allow update: if isSupport();
-      allow delete: if isSupport();
+      allow read: if request.auth.uid == resource.data.userId;
+      allow create: if request.auth != null;
     }
 
-    // ==================== ADS ====================
     match /ads/{adId} {
       allow read: if true;
-      allow create: if isAuthenticated() && 
-                      hasBusinessAccess(request.resource.data.businessId);
-      allow update: if hasBusinessAccess(resource.data.businessId);
-      allow delete: if hasBusinessAccess(resource.data.businessId) || isSupport();
+      allow write: if request.auth != null;
     }
 
-    // ==================== TRANSACTIONS ====================
     match /transactions/{transactionId} {
-      allow read: if isOwner(resource.data.userId) || 
-                    hasBusinessAccess(resource.data.businessId) || 
-                    isSupport();
-      allow create: if isAuthenticated();
-      allow update: if isSupport();
-      allow delete: if isSupport();
+      allow read: if request.auth != null;
+      allow write: if request.auth != null;
     }
 
-    // ==================== TEAMS SUBSCRIPTIONS ====================
     match /inbonaireTeamsSubscriptions/{businessId} {
-      allow read: if hasBusinessAccess(businessId) || isSupport();
-      allow create: if isBusinessOwner(businessId);
-      allow update: if isBusinessOwner(businessId) || isSupport();
-      allow delete: if isSupport();
+      allow read: if request.auth != null;
+      allow write: if request.auth != null;
     }
   }
 }
