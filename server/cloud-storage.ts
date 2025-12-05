@@ -7,8 +7,8 @@ const bucketName = process.env.GOOGLE_CLOUD_BUCKET_NAME;
 
 // Initialize Google Cloud Storage
 try {
-  if (process.env.GOOGLE_CLOUD_SERVICE_ACCOUNT) {
-    const credentials = JSON.parse(process.env.GOOGLE_CLOUD_SERVICE_ACCOUNT);
+  if (process.env.GOOGLE_APPLICATION_CREDENTIALS_JSON) {
+    const credentials = JSON.parse(process.env.GOOGLE_APPLICATION_CREDENTIALS_JSON);
     storage = new Storage({
       projectId: credentials.project_id,
       credentials: credentials
