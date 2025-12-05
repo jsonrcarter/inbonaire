@@ -15,13 +15,8 @@ import {
   Home,
   Package,
   ShoppingBag,
-  TrendingUp,
-  Users,
-  Image,
   Settings,
   DollarSign,
-  Truck,
-  BarChart3,
   Tags,
   Grid3X3
 } from "lucide-react";
@@ -46,7 +41,7 @@ export function RetailDashboard({ businessAccount, business }: RetailDashboardPr
   return (
     <div className="container max-w-7xl mx-auto p-4">
       <Tabs value={activeTab} onValueChange={setActiveTab}>
-        <TabsList className="grid w-full grid-cols-8">
+        <TabsList className="grid w-full grid-cols-6">
           <TabsTrigger value="overview" className="flex items-center gap-2">
             <Home className="h-4 w-4" />
             Overview
@@ -66,14 +61,6 @@ export function RetailDashboard({ businessAccount, business }: RetailDashboardPr
           <TabsTrigger value="categories" className="flex items-center gap-2">
             <Tags className="h-4 w-4" />
             Categories
-          </TabsTrigger>
-          <TabsTrigger value="shipping" className="flex items-center gap-2">
-            <Truck className="h-4 w-4" />
-            Shipping
-          </TabsTrigger>
-          <TabsTrigger value="analytics" className="flex items-center gap-2">
-            <BarChart3 className="h-4 w-4" />
-            Analytics
           </TabsTrigger>
           <TabsTrigger value="settings" className="flex items-center gap-2">
             <Settings className="h-4 w-4" />
@@ -242,34 +229,6 @@ export function RetailDashboard({ businessAccount, business }: RetailDashboardPr
             <CardContent>
               <p className="text-center py-8 text-gray-500">
                 Category management will be implemented here
-              </p>
-            </CardContent>
-          </Card>
-        </TabsContent>
-
-        <TabsContent value="shipping">
-          <Card>
-            <CardHeader>
-              <CardTitle>Shipping & Delivery</CardTitle>
-              <CardDescription>Configure shipping options and delivery zones</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <p className="text-center py-8 text-gray-500">
-                Shipping configuration will be implemented here
-              </p>
-            </CardContent>
-          </Card>
-        </TabsContent>
-
-        <TabsContent value="analytics">
-          <Card>
-            <CardHeader>
-              <CardTitle>Sales Analytics</CardTitle>
-              <CardDescription>View sales trends and performance metrics</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <p className="text-center py-8 text-gray-500">
-                Analytics dashboard will be implemented here
               </p>
             </CardContent>
           </Card>
