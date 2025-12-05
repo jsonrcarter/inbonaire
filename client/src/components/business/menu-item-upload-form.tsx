@@ -10,7 +10,7 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
-import { 
+import {
   Select,
   SelectContent,
   SelectItem,
@@ -22,7 +22,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
-import { Camera, Loader2, Plus, X } from "lucide-react";
+import { Camera, Loader2, Plus, X, Image as ImageIcon } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
@@ -43,17 +43,17 @@ const menuItemSchema = z.object({
 });
 
 const DIETARY_TAGS = [
-  "vegetarian", "vegan", "gluten-free", "dairy-free", "nut-free", 
+  "vegetarian", "vegan", "gluten-free", "dairy-free", "nut-free",
   "low-carb", "keto", "paleo", "healthy", "organic"
 ];
 
 const ALLERGENS = [
-  "milk", "eggs", "fish", "shellfish", "tree-nuts", "peanuts", 
+  "milk", "eggs", "fish", "shellfish", "tree-nuts", "peanuts",
   "wheat", "soybeans", "sesame"
 ];
 
 const CATEGORIES = [
-  "APPETIZERS", "MAIN_COURSES", "DESSERTS", "BEVERAGES", 
+  "APPETIZERS", "MAIN_COURSES", "DESSERTS", "BEVERAGES",
   "SALADS", "SOUPS", "SIDES", "SPECIALS"
 ];
 
@@ -65,6 +65,9 @@ export function MenuItemUploadForm({ businessId }: MenuItemUploadFormProps) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  const [imageFile, setImageFile] = useState<File | null>(null);
+  const [imagePreview, setImagePreview] = useState<string | null>(null);
+  const [uploadedImageUrl, setUploadedImageUrl] = useState<string | null>(null);
 
   const form = useForm<z.infer<typeof menuItemSchema>>({
     resolver: zodResolver(menuItemSchema),
@@ -102,6 +105,9 @@ export function MenuItemUploadForm({ businessId }: MenuItemUploadFormProps) {
       });
       form.reset();
       queryClient.invalidateQueries({ queryKey: ["/api/business", businessId, "menu-items"] });
+      setImageFile(null);
+      setImagePreview(null);
+      setUploadedImageUrl(null);
     },
     onError: (error: any) => {
       toast({
@@ -112,10 +118,59 @@ export function MenuItemUploadForm({ businessId }: MenuItemUploadFormProps) {
     },
   });
 
+  const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      setImageFile(file);
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        setImagePreview(reader.result as string);
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
+  const handleImageUpload = async () => {
+    if (!imageFile) return null;
+
+    const formData = new FormData();
+    formData.append('file', imageFile);
+    formData.append('businessId', businessId.toString());
+
+    try {
+      const response = await fetch('/api/upload', {
+        method: 'POST',
+        body: formData,
+      });
+
+      if (!response.ok) {
+        throw new Error('Upload failed');
+      }
+
+      const data = await response.json();
+      return data.url;
+    } catch (error) {
+      console.error('Image upload error:', error);
+      throw error;
+    }
+  };
+
   const handleSubmit = async (values: z.infer<typeof menuItemSchema>) => {
     setIsSubmitting(true);
     try {
-      await createMenuItemMutation.mutateAsync(values);
+      let imageUrl = uploadedImageUrl;
+      if (imageFile && !uploadedImageUrl) {
+        imageUrl = await handleImageUpload();
+        setUploadedImageUrl(imageUrl);
+      }
+
+      const menuItemData = {
+        ...values,
+        businessId,
+        imageUrl: imageUrl || values.imageUrl, // Use uploaded image URL or existing one
+        displayOrder: 0,
+      };
+      await createMenuItemMutation.mutateAsync(menuItemData);
     } finally {
       setIsSubmitting(false);
     }
@@ -148,6 +203,43 @@ export function MenuItemUploadForm({ businessId }: MenuItemUploadFormProps) {
   return (
     <Form {...form}>
       <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-6">
+        {/* Image Upload Section */}
+        <div className="space-y-3">
+          <FormLabel>Item Image</FormLabel>
+          <div className="mt-2 flex items-center gap-4">
+            <Input
+              id="itemImage"
+              type="file"
+              accept="image/*"
+              onChange={handleImageChange}
+              className="max-w-xs cursor-pointer"
+            />
+            {imagePreview && (
+              <div className="relative w-24 h-24 rounded-md overflow-hidden">
+                <img
+                  src={imagePreview}
+                  alt="Preview"
+                  className="w-full h-full object-cover"
+                />
+                {uploadedImageUrl && (
+                  <div className="absolute -top-1 -right-1 bg-green-500 text-white rounded-full h-5 w-5 flex items-center justify-center text-xs">
+                    ✓
+                  </div>
+                )}
+              </div>
+            )}
+            {!imagePreview && form.getValues("imageUrl") && (
+              <div className="relative w-24 h-24 rounded-md overflow-hidden border">
+                <img
+                  src={form.getValues("imageUrl")}
+                  alt="Existing Image"
+                  className="w-full h-full object-cover"
+                />
+              </div>
+            )}
+          </div>
+        </div>
+
         {/* Basic Information */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <FormField
@@ -197,10 +289,10 @@ export function MenuItemUploadForm({ businessId }: MenuItemUploadFormProps) {
             <FormItem>
               <FormLabel>Description*</FormLabel>
               <FormControl>
-                <Textarea 
+                <Textarea
                   placeholder="Describe your menu item, ingredients, and what makes it special..."
                   rows={3}
-                  {...field} 
+                  {...field}
                 />
               </FormControl>
               <FormMessage />
@@ -278,17 +370,18 @@ export function MenuItemUploadForm({ businessId }: MenuItemUploadFormProps) {
           />
         </div>
 
-        {/* Image URL */}
+        {/* Image URL - this is now handled by the file upload above */}
         <FormField
           control={form.control}
           name="imageUrl"
           render={({ field }) => (
-            <FormItem>
+            <FormItem className="hidden"> {/* Hidden as it's now handled by file upload */}
               <FormLabel>Image URL</FormLabel>
               <FormControl>
-                <Input 
-                  placeholder="https://example.com/dish-image.jpg" 
-                  {...field} 
+                <Input
+                  placeholder="https://example.com/dish-image.jpg"
+                  {...field}
+                  value={uploadedImageUrl || field.value} // Ensure form value is updated
                 />
               </FormControl>
               <FormMessage />
@@ -394,18 +487,23 @@ export function MenuItemUploadForm({ businessId }: MenuItemUploadFormProps) {
 
         {/* Submit Button */}
         <div className="flex gap-4">
-          <Button 
-            type="submit" 
-            disabled={isSubmitting || createMenuItemMutation.isPending}
+          <Button
+            type="submit"
+            disabled={isSubmitting || createMenuItemMutation.isPending || !imageFile} // Disable if no image is selected and no existing image URL
             className="flex-1"
           >
             {(isSubmitting || createMenuItemMutation.isPending) && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
             Add Menu Item
           </Button>
-          <Button 
-            type="button" 
-            variant="outline" 
-            onClick={() => form.reset()}
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => {
+              form.reset();
+              setImageFile(null);
+              setImagePreview(null);
+              setUploadedImageUrl(null);
+            }}
             disabled={isSubmitting || createMenuItemMutation.isPending}
           >
             Clear Form
