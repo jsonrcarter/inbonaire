@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -22,9 +22,11 @@ import {
   Mail,
   Trash2,
   Copy,
-  UserPlus
+  UserPlus,
+  AlertCircle
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/hooks/use-auth";
 import { calculateInPersonFee, calculateOnlineFee, PRICING } from "@shared/pricing";
 
 interface OrderItem {
@@ -54,8 +56,9 @@ export function OrderPopup({
   businessAddress, 
   businessPhone 
 }: OrderPopupProps) {
+  const { user } = useAuth();
   const [orderType, setOrderType] = useState<"pickup" | "delivery">("pickup");
-  const [paymentMethod, setPaymentMethod] = useState<"card" | "cash">("card");
+  const [paymentMethod, setPaymentMethod] = useState<"card" | "cash" | "pool">("card");
   const [isPoolOrder, setIsPoolOrder] = useState(false);
   const [poolCode, setPoolCode] = useState("");
   const [customerInfo, setCustomerInfo] = useState({
@@ -68,6 +71,18 @@ export function OrderPopup({
   const [inviteEmails, setInviteEmails] = useState<string[]>([]);
   const [newInviteEmail, setNewInviteEmail] = useState("");
   const { toast } = useToast();
+  
+  // Auto-fill customer info from logged-in user
+  useEffect(() => {
+    if (isOpen && user) {
+      setCustomerInfo(prev => ({
+        ...prev,
+        name: prev.name || user.username || "",
+        email: prev.email || user.email || "",
+        phone: prev.phone || user.phone || "",
+      }));
+    }
+  }, [isOpen, user]);
 
   const orderItems: OrderItem[] = Object.entries(cart).map(([itemId, quantity]) => {
     const item = menuItems.find(m => m.id === parseInt(itemId));
@@ -136,14 +151,16 @@ export function OrderPopup({
 
   const processPayment = async () => {
     if (paymentMethod === "card") {
-      // Integrate with Stripe payment
       toast({
         title: "Processing Payment",
         description: "Redirecting to secure payment...",
       });
-      // Implementation for Stripe payment would go here
+    } else if (paymentMethod === "pool") {
+      toast({
+        title: "Pool Order Submitted",
+        description: `Share code ${poolCode} with friends. Each person pays their share when joining.`,
+      });
     } else {
-      // Cash payment
       toast({
         title: "Order Confirmed",
         description: "Your order has been placed. Pay with cash on pickup/delivery.",
@@ -429,11 +446,12 @@ export function OrderPopup({
                   <CardTitle>Payment Method</CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-4">
-                  <div className="grid grid-cols-2 gap-4">
+                  <div className="grid grid-cols-3 gap-4">
                     <Button
                       variant={paymentMethod === "card" ? "default" : "outline"}
                       onClick={() => setPaymentMethod("card")}
                       className="h-20 flex flex-col items-center gap-2"
+                      data-testid="button-payment-card"
                     >
                       <CreditCard className="h-5 w-5" />
                       <span>Credit/Debit Card</span>
@@ -443,10 +461,26 @@ export function OrderPopup({
                       variant={paymentMethod === "cash" ? "default" : "outline"}
                       onClick={() => setPaymentMethod("cash")}
                       className="h-20 flex flex-col items-center gap-2"
+                      data-testid="button-payment-cash"
                     >
                       <span className="text-2xl">💵</span>
                       <span>Cash</span>
                       <span className="text-xs">Pay on {orderType}</span>
+                    </Button>
+                    <Button
+                      variant={paymentMethod === "pool" ? "default" : "outline"}
+                      onClick={() => {
+                        setPaymentMethod("pool");
+                        if (!isPoolOrder) {
+                          generatePoolCode();
+                        }
+                      }}
+                      className="h-20 flex flex-col items-center gap-2"
+                      data-testid="button-payment-pool"
+                    >
+                      <Users className="h-5 w-5" />
+                      <span>Pool Payment</span>
+                      <span className="text-xs">Split with friends</span>
                     </Button>
                   </div>
 
@@ -455,6 +489,31 @@ export function OrderPopup({
                       <p className="text-sm text-muted-foreground">
                         You will be redirected to a secure payment page to complete your order.
                       </p>
+                    </div>
+                  )}
+
+                  {paymentMethod === "pool" && isPoolOrder && (
+                    <div className="space-y-4 p-4 border-2 border-green-200 bg-green-50 rounded-lg">
+                      <div className="flex items-start gap-3">
+                        <AlertCircle className="h-5 w-5 text-green-600 mt-0.5 flex-shrink-0" />
+                        <div className="space-y-2">
+                          <h4 className="font-semibold text-green-900">Pool Payment Active</h4>
+                          <p className="text-sm text-green-800">
+                            Pool Order Code: <span className="font-bold text-base">{poolCode}</span>
+                          </p>
+                          <p className="text-sm text-green-700">
+                            Share this code with friends to add items to your order and split the cost.
+                          </p>
+                          <div className="mt-3 pt-3 border-t border-green-200">
+                            <p className="text-xs text-green-600 font-medium">
+                              ✓ {inviteEmails.length} friend{inviteEmails.length !== 1 ? 's' : ''} invited
+                            </p>
+                            <p className="text-xs text-green-600">
+                              Total cost will be split among all participants
+                            </p>
+                          </div>
+                        </div>
+                      </div>
                     </div>
                   )}
 
