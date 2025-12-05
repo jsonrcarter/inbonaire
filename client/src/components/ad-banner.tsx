@@ -129,12 +129,12 @@ export function AdBanner() {
 
   const currentAds = getAdsForCurrentPage();
 
-  // Auto-scroll every 10 seconds
+  // Auto-scroll every 4 seconds
   useEffect(() => {
     if (emblaApi) {
       const intervalId = setInterval(() => {
         emblaApi.scrollNext();
-      }, 10000);
+      }, 4000);
 
       return () => clearInterval(intervalId);
     }
