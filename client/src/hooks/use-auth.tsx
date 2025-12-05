@@ -26,8 +26,6 @@ type LoginData = {
 export const AuthContext = createContext<AuthContextType | null>(null);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const { toast } = useToast();
-  const [autoLoginAttempted, setAutoLoginAttempted] = useState(false);
-
   const {
     data: user,
     error,
@@ -43,23 +41,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     refetchOnReconnect: false, // Prevent refetch on network reconnect
     refetchInterval: false, // Disable automatic polling
   });
-
-  // Auto-login effect for demo restaurant business account
-  useEffect(() => {
-    if (!user && !isLoading && !autoLoginAttempted && !loginMutation.isPending) {
-      setAutoLoginAttempted(true);
-      // Auto-login with demo restaurant business account
-      loginMutation.mutate({
-        username: 'demo_restaurant_owner',
-        password: 'Demo123!',
-        keepLoggedIn: true
-      }, {
-        onError: () => {
-          console.log('Auto-login failed - user can login manually');
-        }
-      });
-    }
-  }, [user, isLoading, autoLoginAttempted]);
 
   const loginMutation = useMutation({
     mutationFn: async (credentials: LoginData) => {
@@ -78,8 +59,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // User preferences will be applied by their respective providers when they detect user changes
     },
     onError: (error: Error) => {
-      console.log("Demo login attempt - will try again if needed");
-      // Silently fail for auto-login attempts
+      toast({
+        title: "Login failed",
+        description: error.message,
+        variant: "destructive",
+      });
     },
   });
 
