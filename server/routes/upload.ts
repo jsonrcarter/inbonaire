@@ -1,8 +1,8 @@
 
 import { Request, Response, Router } from 'express';
 import multer from 'multer';
-import { uploadFile } from './cloud-storage';
-import { logger } from './logger';
+import { uploadFile } from '../cloud-storage';
+import { logger } from '../logger';
 
 const router = Router();
 
