@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { useAuth } from "@/hooks/use-auth";
@@ -14,16 +15,19 @@ export default function OrdersPage() {
   const { user } = useAuth();
   const [, navigate] = useLocation();
   const { t } = useLanguage();
+  
+  const isBusinessUser = user?.accountType === 'business';
 
-  // Check if user is a business owner - redirect to business dashboard
-  if (user && user.accountType === 'business') {
-    navigate('/business-dashboard');
-    return null;
-  }
+  // Redirect business users to business dashboard
+  useEffect(() => {
+    if (isBusinessUser) {
+      navigate('/business-dashboard');
+    }
+  }, [isBusinessUser, navigate]);
 
   const { data: orders = [], isLoading: loadingOrders } = useQuery<any[]>({
     queryKey: ['/api/orders'],
-    enabled: !!user,
+    enabled: !!user && !isBusinessUser,
   });
 
   const getStatusIcon = (status: string) => {
