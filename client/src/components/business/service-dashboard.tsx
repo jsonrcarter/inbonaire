@@ -24,7 +24,8 @@ import {
   Trash2,
   CheckCircle,
   XCircle,
-  DollarSign
+  DollarSign,
+  BarChart3
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -408,7 +409,7 @@ export function ServiceDashboard({ businessAccount, business }: ServiceDashboard
   return (
     <div className="container max-w-7xl mx-auto p-4">
       <Tabs value={activeTab} onValueChange={setActiveTab}>
-        <TabsList className="grid w-full grid-cols-7">
+        <TabsList className="grid w-full grid-cols-8">
           <TabsTrigger value="overview" className="flex items-center gap-2">
             <Home className="h-4 w-4" />
             Overview
@@ -436,6 +437,10 @@ export function ServiceDashboard({ businessAccount, business }: ServiceDashboard
           <TabsTrigger value="reviews" className="flex items-center gap-2">
             <Star className="h-4 w-4" />
             Reviews
+          </TabsTrigger>
+          <TabsTrigger value="analytics" className="flex items-center gap-2">
+            <BarChart3 className="h-4 w-4" />
+            Analytics
           </TabsTrigger>
           <TabsTrigger value="businessInfo" className="flex items-center gap-2">
             <Settings className="h-4 w-4" />
@@ -516,6 +521,20 @@ export function ServiceDashboard({ businessAccount, business }: ServiceDashboard
             <CardContent>
               <p className="text-center py-8 text-gray-500">
                 Reviews management will be implemented here
+              </p>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="analytics">
+          <Card>
+            <CardHeader>
+              <CardTitle>Business Analytics</CardTitle>
+              <CardDescription>View performance metrics and insights</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <p className="text-center py-8 text-gray-500">
+                Analytics dashboard will be implemented here
               </p>
             </CardContent>
           </Card>
