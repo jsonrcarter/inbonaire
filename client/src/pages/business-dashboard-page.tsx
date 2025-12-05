@@ -65,6 +65,11 @@ import { BusinessOrderSettings } from "@/components/business-order-settings";
 import BusinessChallengeManager from "@/components/business-challenge-manager";
 import { BusinessManagementTabs } from "@/components/business/management-tabs";
 import { Separator } from "@/components/ui/separator";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Label } from "@/components/ui/label";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { apiRequest, queryClient } from "@/lib/queryClient";
 
 interface BusinessCreditInfo {
   balance: string;
@@ -97,6 +102,109 @@ export default function BusinessDashboardPage() {
   const [activeTab, setActiveTab] = React.useState("overview");
   const { toast } = useToast();
   const [challenges, setChallenges] = React.useState<Challenge[]>([]);
+  
+  const [chefName, setChefName] = React.useState(business?.chefName || "");
+  const [chefBio, setChefBio] = React.useState(business?.chefBio || "");
+  const [chefPhotoUrl, setChefPhotoUrl] = React.useState(business?.chefPhotoUrl || "");
+  const [isChefDialogOpen, setIsChefDialogOpen] = React.useState(false);
+  const [isSavingChef, setIsSavingChef] = React.useState(false);
+  
+  const [businessDescription, setBusinessDescription] = React.useState(business?.description || "");
+  const [cuisineCategories, setCuisineCategories] = React.useState<string[]>(business?.cuisineCategories || []);
+  const [isEditingProfile, setIsEditingProfile] = React.useState(false);
+  const [isSavingProfile, setIsSavingProfile] = React.useState(false);
+  
+  const [operatingHours, setOperatingHours] = React.useState<Record<string, {open: string, close: string, closed: boolean}>>({
+    Monday: { open: "09:00", close: "22:00", closed: false },
+    Tuesday: { open: "09:00", close: "22:00", closed: false },
+    Wednesday: { open: "09:00", close: "22:00", closed: false },
+    Thursday: { open: "09:00", close: "22:00", closed: false },
+    Friday: { open: "09:00", close: "22:00", closed: false },
+    Saturday: { open: "10:00", close: "23:00", closed: false },
+    Sunday: { open: "10:00", close: "21:00", closed: false },
+  });
+  const [isEditingHours, setIsEditingHours] = React.useState(false);
+  const [isSavingHours, setIsSavingHours] = React.useState(false);
+  
+  React.useEffect(() => {
+    if (business) {
+      setChefName(business.chefName || "");
+      setChefBio(business.chefBio || "");
+      setChefPhotoUrl(business.chefPhotoUrl || "");
+      setBusinessDescription(business.description || "");
+      setCuisineCategories(business.cuisineCategories || []);
+      if (business.operatingHours) {
+        setOperatingHours(business.operatingHours as any);
+      }
+    }
+  }, [business]);
+  
+  const handleSaveChefProfile = async () => {
+    if (!business?.id) return;
+    setIsSavingChef(true);
+    try {
+      await apiRequest("PATCH", `/api/businesses/${business.id}`, {
+        chefName,
+        chefBio,
+        chefPhotoUrl
+      });
+      queryClient.invalidateQueries({ queryKey: ['/api/businesses'] });
+      toast({ title: "Chef profile saved successfully!" });
+      setIsChefDialogOpen(false);
+    } catch (error) {
+      toast({ title: "Failed to save chef profile", variant: "destructive" });
+    } finally {
+      setIsSavingChef(false);
+    }
+  };
+  
+  const handleSaveBusinessProfile = async () => {
+    if (!business?.id) return;
+    setIsSavingProfile(true);
+    try {
+      await apiRequest("PATCH", `/api/businesses/${business.id}`, {
+        description: businessDescription,
+        cuisineCategories
+      });
+      queryClient.invalidateQueries({ queryKey: ['/api/businesses'] });
+      toast({ title: "Business profile saved successfully!" });
+      setIsEditingProfile(false);
+    } catch (error) {
+      toast({ title: "Failed to save business profile", variant: "destructive" });
+    } finally {
+      setIsSavingProfile(false);
+    }
+  };
+  
+  const handleSaveOperatingHours = async () => {
+    if (!business?.id) return;
+    setIsSavingHours(true);
+    try {
+      await apiRequest("PATCH", `/api/businesses/${business.id}`, {
+        operatingHours
+      });
+      queryClient.invalidateQueries({ queryKey: ['/api/businesses'] });
+      toast({ title: "Operating hours saved successfully!" });
+      setIsEditingHours(false);
+    } catch (error) {
+      toast({ title: "Failed to save operating hours", variant: "destructive" });
+    } finally {
+      setIsSavingHours(false);
+    }
+  };
+  
+  const availableCuisineTypes = [
+    "Caribbean", "Seafood", "Local Cuisine", "Fine Dining", "Italian", "Mexican", 
+    "Asian", "American", "Vegetarian", "Vegan", "BBQ", "Fast Food", "Café", "Bakery"
+  ];
+  
+  const toggleCuisineCategory = (category: string) => {
+    setCuisineCategories(prev => 
+      prev.includes(category) 
+        ? prev.filter(c => c !== category)
+        : [...prev, category]
+    );
+  };
 
   const { data: creditInfo } = useQuery<BusinessCreditInfo>({
     queryKey: ['/api/business/credits', business?.id],
@@ -910,18 +1018,79 @@ export default function BusinessDashboardPage() {
                       <CardDescription>Set your business hours for each day</CardDescription>
                     </CardHeader>
                     <CardContent>
-                      <div className="space-y-4">
-                        {['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].map((day) => (
-                          <div key={day} className="flex items-center justify-between py-2 border-b last:border-0">
-                            <span className="font-medium">{day}</span>
-                            <span className="text-muted-foreground">9:00 AM - 10:00 PM</span>
+                      {!isEditingHours ? (
+                        <>
+                          <div className="space-y-4">
+                            {['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].map((day) => (
+                              <div key={day} className="flex items-center justify-between py-2 border-b last:border-0">
+                                <span className="font-medium">{day}</span>
+                                <span className="text-muted-foreground">
+                                  {operatingHours[day]?.closed 
+                                    ? "Closed" 
+                                    : `${operatingHours[day]?.open || "09:00"} - ${operatingHours[day]?.close || "22:00"}`}
+                                </span>
+                              </div>
+                            ))}
                           </div>
-                        ))}
-                      </div>
-                      <Button variant="outline" className="mt-4 w-full">
-                        <Clock className="h-4 w-4 mr-2" />
-                        Edit Operating Hours
-                      </Button>
+                          <Button variant="outline" className="mt-4 w-full" onClick={() => setIsEditingHours(true)}>
+                            <Clock className="h-4 w-4 mr-2" />
+                            Edit Operating Hours
+                          </Button>
+                        </>
+                      ) : (
+                        <div className="space-y-4">
+                          {['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].map((day) => (
+                            <div key={day} className="flex items-center gap-4 py-2 border-b last:border-0">
+                              <span className="font-medium w-24">{day}</span>
+                              <label className="flex items-center gap-2">
+                                <input 
+                                  type="checkbox" 
+                                  checked={operatingHours[day]?.closed || false}
+                                  onChange={(e) => setOperatingHours(prev => ({
+                                    ...prev,
+                                    [day]: { ...prev[day], closed: e.target.checked }
+                                  }))}
+                                  className="rounded"
+                                />
+                                <span className="text-sm">Closed</span>
+                              </label>
+                              {!operatingHours[day]?.closed && (
+                                <>
+                                  <Input 
+                                    type="time" 
+                                    value={operatingHours[day]?.open || "09:00"}
+                                    onChange={(e) => setOperatingHours(prev => ({
+                                      ...prev,
+                                      [day]: { ...prev[day], open: e.target.value }
+                                    }))}
+                                    className="w-32"
+                                    data-testid={`input-hours-open-${day.toLowerCase()}`}
+                                  />
+                                  <span>to</span>
+                                  <Input 
+                                    type="time" 
+                                    value={operatingHours[day]?.close || "22:00"}
+                                    onChange={(e) => setOperatingHours(prev => ({
+                                      ...prev,
+                                      [day]: { ...prev[day], close: e.target.value }
+                                    }))}
+                                    className="w-32"
+                                    data-testid={`input-hours-close-${day.toLowerCase()}`}
+                                  />
+                                </>
+                              )}
+                            </div>
+                          ))}
+                          <div className="flex gap-2 mt-4">
+                            <Button onClick={handleSaveOperatingHours} disabled={isSavingHours} data-testid="button-save-hours">
+                              {isSavingHours ? "Saving..." : "Save Hours"}
+                            </Button>
+                            <Button variant="outline" onClick={() => setIsEditingHours(false)} data-testid="button-cancel-hours">
+                              Cancel
+                            </Button>
+                          </div>
+                        </div>
+                      )}
                     </CardContent>
                   </Card>
                 </TabsContent>
@@ -933,12 +1102,101 @@ export default function BusinessDashboardPage() {
                       <CardDescription>Showcase your head chef (for restaurants)</CardDescription>
                     </CardHeader>
                     <CardContent>
-                      <div className="text-center py-12">
-                        <ChefHat className="h-16 w-16 mx-auto mb-4 text-muted-foreground opacity-50" />
-                        <h3 className="text-lg font-semibold mb-2">No Chef Profile</h3>
-                        <p className="text-muted-foreground mb-4">Add a chef profile to personalize your restaurant</p>
-                        <Button variant="outline">Add Chef Profile</Button>
-                      </div>
+                      {chefName ? (
+                        <div className="space-y-6">
+                          <div className="flex gap-6">
+                            {chefPhotoUrl && (
+                              <div className="w-32 h-48 flex-shrink-0">
+                                <img 
+                                  src={chefPhotoUrl} 
+                                  alt={chefName}
+                                  className="w-full h-full object-cover rounded-lg"
+                                />
+                              </div>
+                            )}
+                            <div className="flex-1">
+                              <h3 className="text-xl font-semibold mb-2">{chefName}</h3>
+                              <p className="text-muted-foreground">{chefBio || "No bio provided."}</p>
+                            </div>
+                          </div>
+                          <Button variant="outline" onClick={() => setIsChefDialogOpen(true)} data-testid="button-edit-chef">
+                            Edit Chef Profile
+                          </Button>
+                        </div>
+                      ) : (
+                        <div className="text-center py-12">
+                          <ChefHat className="h-16 w-16 mx-auto mb-4 text-muted-foreground opacity-50" />
+                          <h3 className="text-lg font-semibold mb-2">No Chef Profile</h3>
+                          <p className="text-muted-foreground mb-4">Add a chef profile to personalize your restaurant</p>
+                          <Button variant="outline" onClick={() => setIsChefDialogOpen(true)} data-testid="button-add-chef">
+                            Add Chef Profile
+                          </Button>
+                        </div>
+                      )}
+                      
+                      <Dialog open={isChefDialogOpen} onOpenChange={setIsChefDialogOpen}>
+                        <DialogContent className="max-w-lg">
+                          <DialogHeader>
+                            <DialogTitle>{chefName ? "Edit" : "Add"} Chef Profile</DialogTitle>
+                          </DialogHeader>
+                          <div className="space-y-4 py-4">
+                            <div className="space-y-2">
+                              <Label htmlFor="chef-name">Chef Name</Label>
+                              <Input 
+                                id="chef-name"
+                                value={chefName}
+                                onChange={(e) => setChefName(e.target.value)}
+                                placeholder="e.g., Chef Carlos Rodriguez"
+                                data-testid="input-chef-name"
+                              />
+                            </div>
+                            
+                            <div className="space-y-2">
+                              <Label htmlFor="chef-photo">Chef Photo URL</Label>
+                              <Input 
+                                id="chef-photo"
+                                value={chefPhotoUrl}
+                                onChange={(e) => setChefPhotoUrl(e.target.value)}
+                                placeholder="https://example.com/chef-photo.jpg"
+                                data-testid="input-chef-photo"
+                              />
+                              <p className="text-xs text-muted-foreground">Enter a URL for the chef's photo (portrait orientation recommended)</p>
+                              {chefPhotoUrl && (
+                                <div className="mt-2">
+                                  <img 
+                                    src={chefPhotoUrl} 
+                                    alt="Preview"
+                                    className="w-20 h-28 object-cover rounded"
+                                    onError={(e) => (e.target as HTMLImageElement).style.display = 'none'}
+                                  />
+                                </div>
+                              )}
+                            </div>
+                            
+                            <div className="space-y-2">
+                              <Label htmlFor="chef-bio">Chef Bio</Label>
+                              <Textarea 
+                                id="chef-bio"
+                                value={chefBio}
+                                onChange={(e) => setChefBio(e.target.value)}
+                                placeholder="Describe the chef's background, experience, and culinary philosophy..."
+                                rows={4}
+                                data-testid="input-chef-bio"
+                              />
+                              <p className="text-xs text-muted-foreground">{chefBio.length}/500 characters</p>
+                            </div>
+                            
+                            <div className="flex gap-2 pt-4">
+                              <Button onClick={handleSaveChefProfile} disabled={isSavingChef || !chefName} data-testid="button-save-chef">
+                                {isSavingChef ? "Saving..." : "Save Chef Profile"}
+                              </Button>
+                              <Button variant="outline" onClick={() => setIsChefDialogOpen(false)} data-testid="button-cancel-chef">
+                                Cancel
+                              </Button>
+                            </div>
+                          </div>
+                        </DialogContent>
+                      </Dialog>
                     </CardContent>
                   </Card>
                 </TabsContent>
