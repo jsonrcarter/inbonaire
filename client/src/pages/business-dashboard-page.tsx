@@ -1003,10 +1003,83 @@ export default function BusinessDashboardPage() {
                           </div>
                         </div>
                       </div>
+                      
                       <Separator />
-                      <Button onClick={() => navigate("/business-profile-edit")}>
-                        Edit Business Profile
-                      </Button>
+                      
+                      <div className="space-y-4">
+                        <div>
+                          <Label className="text-sm font-medium">Business Description</Label>
+                          {isEditingProfile ? (
+                            <Textarea 
+                              value={businessDescription}
+                              onChange={(e) => setBusinessDescription(e.target.value)}
+                              placeholder="Describe your business, what makes it special, and what customers can expect..."
+                              rows={4}
+                              className="mt-2"
+                              data-testid="input-business-description"
+                            />
+                          ) : (
+                            <p className="text-muted-foreground mt-1">
+                              {business?.description || "No description set. Click edit to add one."}
+                            </p>
+                          )}
+                        </div>
+                        
+                        {business?.businessType === 'restaurant' && (
+                          <div>
+                            <Label className="text-sm font-medium">Cuisine Categories</Label>
+                            {isEditingProfile ? (
+                              <div className="flex flex-wrap gap-2 mt-2">
+                                {availableCuisineTypes.map((category) => (
+                                  <Badge 
+                                    key={category}
+                                    variant={cuisineCategories.includes(category) ? "default" : "outline"}
+                                    className="cursor-pointer"
+                                    onClick={() => toggleCuisineCategory(category)}
+                                    data-testid={`badge-cuisine-${category.toLowerCase().replace(/\s/g, '-')}`}
+                                  >
+                                    {category}
+                                  </Badge>
+                                ))}
+                              </div>
+                            ) : (
+                              <div className="flex flex-wrap gap-2 mt-2">
+                                {(business?.cuisineCategories || []).length > 0 ? (
+                                  (business?.cuisineCategories as string[] || []).map((cat) => (
+                                    <Badge key={cat} variant="secondary">{cat}</Badge>
+                                  ))
+                                ) : (
+                                  <p className="text-muted-foreground">No cuisine categories set</p>
+                                )}
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                      
+                      <Separator />
+                      
+                      <div className="flex gap-2">
+                        {isEditingProfile ? (
+                          <>
+                            <Button onClick={handleSaveBusinessProfile} disabled={isSavingProfile} data-testid="button-save-profile">
+                              {isSavingProfile ? "Saving..." : "Save Changes"}
+                            </Button>
+                            <Button variant="outline" onClick={() => setIsEditingProfile(false)} data-testid="button-cancel-profile">
+                              Cancel
+                            </Button>
+                          </>
+                        ) : (
+                          <>
+                            <Button variant="outline" onClick={() => setIsEditingProfile(true)} data-testid="button-edit-description">
+                              Edit Description & Categories
+                            </Button>
+                            <Button onClick={() => navigate("/business-profile-edit")} data-testid="button-edit-profile">
+                              Edit Full Profile
+                            </Button>
+                          </>
+                        )}
+                      </div>
                     </CardContent>
                   </Card>
                 </TabsContent>

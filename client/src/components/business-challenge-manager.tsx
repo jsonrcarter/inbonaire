@@ -1,4 +1,4 @@
-import { useState } from "react";
+import React, { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -37,6 +37,7 @@ import {
   Edit3,
   Trash2,
   Camera,
+  Upload,
   MapPin,
   Target,
   Star,
@@ -445,6 +446,47 @@ function ChallengeForm({
   onSubmit: (data: ChallengeFormData) => void; 
   isEditing: boolean;
 }) {
+  const { toast } = useToast();
+  const [isUploading, setIsUploading] = useState(false);
+  const fileInputRef = React.useRef<HTMLInputElement>(null);
+  
+  const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    
+    if (!file.type.startsWith('image/')) {
+      toast({ title: "Please select an image file", variant: "destructive" });
+      return;
+    }
+    
+    if (file.size > 5 * 1024 * 1024) {
+      toast({ title: "Image must be less than 5MB", variant: "destructive" });
+      return;
+    }
+    
+    setIsUploading(true);
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+      formData.append('type', 'challenge');
+      
+      const response = await fetch('/api/upload', {
+        method: 'POST',
+        body: formData
+      });
+      
+      if (!response.ok) throw new Error('Upload failed');
+      
+      const data = await response.json();
+      form.setValue('imageUrl', data.url);
+      toast({ title: "Photo uploaded successfully!" });
+    } catch (error) {
+      toast({ title: "Failed to upload photo", variant: "destructive" });
+    } finally {
+      setIsUploading(false);
+    }
+  };
+  
   return (
     <Form {...form}>
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
@@ -557,10 +599,53 @@ function ChallengeForm({
           name="imageUrl"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Challenge Image URL (Optional)</FormLabel>
-              <FormControl>
-                <Input placeholder="https://example.com/challenge-image.jpg" {...field} />
-              </FormControl>
+              <FormLabel>Challenge Image (Optional)</FormLabel>
+              <div className="space-y-3">
+                <div className="flex gap-2">
+                  <FormControl>
+                    <Input 
+                      placeholder="https://example.com/challenge-image.jpg" 
+                      {...field} 
+                      className="flex-1"
+                      data-testid="input-challenge-image-url"
+                    />
+                  </FormControl>
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="image/*"
+                    onChange={handlePhotoUpload}
+                    className="hidden"
+                    data-testid="input-challenge-image-file"
+                  />
+                  <Button 
+                    type="button"
+                    variant="outline"
+                    onClick={() => fileInputRef.current?.click()}
+                    disabled={isUploading}
+                    data-testid="button-upload-challenge-image"
+                  >
+                    {isUploading ? (
+                      <span className="animate-spin">...</span>
+                    ) : (
+                      <Upload className="h-4 w-4" />
+                    )}
+                  </Button>
+                </div>
+                {field.value && (
+                  <div className="relative w-24 h-24">
+                    <img 
+                      src={field.value} 
+                      alt="Preview" 
+                      className="w-full h-full object-cover rounded-lg"
+                      onError={(e) => (e.target as HTMLImageElement).style.display = 'none'}
+                    />
+                  </div>
+                )}
+                <p className="text-xs text-muted-foreground">
+                  Upload an image or paste a URL. Max 5MB for uploads.
+                </p>
+              </div>
               <FormMessage />
             </FormItem>
           )}

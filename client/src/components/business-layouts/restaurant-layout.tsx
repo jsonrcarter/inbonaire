@@ -50,6 +50,20 @@ const isManualMode = (mode: string | undefined) => {
   return mode?.toUpperCase() === 'MANUAL';
 };
 
+interface GalleryPhoto {
+  url: string;
+  title: string;
+}
+
+interface Deal {
+  id: number;
+  title: string;
+  description: string;
+  type?: string;
+  validUntil?: string;
+  color?: 'primary' | 'green' | 'orange' | 'blue';
+}
+
 interface RestaurantLayoutProps {
   business: {
     id: number;
@@ -63,8 +77,15 @@ interface RestaurantLayoutProps {
     isPremium?: boolean;
     premiumStatus?: string;
     deliveryAvailable?: boolean;
+    chefName?: string;
+    chefBio?: string;
+    chefPhotoUrl?: string;
+    cuisineCategories?: string[];
+    operatingHours?: Record<string, {open: string, close: string, closed: boolean}>;
   };
   menuItems?: MenuItem[];
+  galleryPhotos?: GalleryPhoto[];
+  deals?: Deal[];
   onReserveTable?: () => void;
   onOrderItem?: (item: MenuItem, quantity: number) => void;
 }
@@ -121,6 +142,8 @@ function GalleryContent({ photos, selectedIndex, isOpen }: {
 export function RestaurantLayout({ 
   business, 
   menuItems = [], 
+  galleryPhotos = [],
+  deals = [],
   onReserveTable,
   onOrderItem 
 }: RestaurantLayoutProps) {
@@ -142,8 +165,7 @@ export function RestaurantLayout({
   const [reviewText, setReviewText] = useState("");
   const [selectedMenuItemSize, setSelectedMenuItemSize] = useState<string>("");
 
-  // Photo gallery with titles
-  const photoGallery = [
+  const defaultPhotos: GalleryPhoto[] = [
     { url: "https://images.unsplash.com/photo-1414235077428-338989a2e8c0?w=800&h=600&fit=crop&auto=format&q=80", title: "Restaurant Interior" },
     { url: "https://images.unsplash.com/photo-1478145046317-39f10e56b5e9?w=800&h=600&fit=crop&auto=format&q=80", title: "Signature Dish" },
     { url: "https://images.unsplash.com/photo-1484980972926-edee96e0960d?w=800&h=600&fit=crop&auto=format&q=80", title: "Fresh Ingredients" },
@@ -151,6 +173,35 @@ export function RestaurantLayout({
     { url: "https://images.unsplash.com/photo-1550966871-3ed3cdb5ed0c?w=800&h=600&fit=crop&auto=format&q=80", title: "Restaurant Atmosphere" },
     { url: "https://images.unsplash.com/photo-1559339352-11d035aa65de?w=800&h=600&fit=crop&auto=format&q=80", title: "Outdoor Seating" }
   ];
+  
+  const photoGallery = galleryPhotos.length > 0 ? galleryPhotos : defaultPhotos;
+  
+  const defaultDeals: Deal[] = [
+    { id: 1, title: "New Menu Launch", description: "Try our new seasonal menu featuring fresh lobster and local catch specials!", type: "new", validUntil: "Available now", color: "primary" },
+    { id: 2, title: "Seafood Special", description: "20% off all seafood dishes every Tuesday. Fresh catch of the day included!", type: "discount", validUntil: "Every Tuesday", color: "green" },
+    { id: 3, title: "Happy Hour", description: "Sunset cocktails and appetizers at 30% off. Perfect for watching the Caribbean sunset!", type: "happy_hour", validUntil: "5:00 PM - 7:00 PM daily", color: "orange" }
+  ];
+  
+  const displayDeals = deals.length > 0 ? deals : defaultDeals;
+  
+  const getDealStyles = (color: string = 'primary') => {
+    switch (color) {
+      case 'green': return { bg: 'bg-green-50 dark:bg-green-900/20', border: 'border-green-500', text: 'text-green-600 dark:text-green-400' };
+      case 'orange': return { bg: 'bg-orange-50 dark:bg-orange-900/20', border: 'border-orange-500', text: 'text-orange-600 dark:text-orange-400' };
+      case 'blue': return { bg: 'bg-blue-50 dark:bg-blue-900/20', border: 'border-blue-500', text: 'text-blue-600 dark:text-blue-400' };
+      default: return { bg: 'bg-primary/10', border: 'border-primary', text: 'text-primary' };
+    }
+  };
+  
+  const getDealEmoji = (type: string = '') => {
+    switch (type) {
+      case 'new': return '🎉';
+      case 'discount': return '🍤';
+      case 'happy_hour': return '🌅';
+      case 'special': return '⭐';
+      default: return '📢';
+    }
+  };
 
   const updateCart = (itemId: number, change: number) => {
     setCart(prev => {
