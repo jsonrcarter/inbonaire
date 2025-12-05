@@ -1,6 +1,6 @@
 import { initializeApp, getApps, getApp } from "firebase/app";
 import { getAuth, GoogleAuthProvider, FacebookAuthProvider, sendPasswordResetEmail } from "firebase/auth";
-import { getFirestore, doc, setDoc, getDoc, updateDoc, deleteDoc, collection, query, where, getDocs } from "firebase/firestore";
+import { getFirestore, doc, setDoc, getDoc, updateDoc, deleteDoc, collection, query, where, getDocs, addDoc, orderBy, limit, arrayUnion, arrayRemove, increment } from "firebase/firestore";
 import { getStorage, ref, uploadBytes, getDownloadURL, deleteObject } from "firebase/storage";
 
 // Check if Firebase is properly configured
@@ -94,7 +94,7 @@ export async function getFileUrl(path: string): Promise<string> {
   return await getDownloadURL(storageRef);
 }
 
-export { auth, db, storage, googleProvider, facebookProvider, isFirebaseConfigured, doc, setDoc, getDoc, updateDoc, collection, query, where, getDocs, ref, uploadBytes, getDownloadURL, deleteObject };
+export { auth, db, storage, googleProvider, facebookProvider, isFirebaseConfigured, doc, setDoc, getDoc, updateDoc, collection, query, where, getDocs, addDoc, orderBy, limit, arrayUnion, arrayRemove, increment, ref, uploadBytes, getDownloadURL, deleteObject };
 
 // Password reset function
 export const resetPassword = async (email: string): Promise<void> => {

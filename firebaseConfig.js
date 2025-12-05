@@ -4,7 +4,7 @@ import { getStorage } from "firebase/storage";
 import { getAuth } from "firebase/auth";
 
 const firebaseConfig = {
-  apiKey: "AIzaSyCyour-api-key-here",
+  apiKey: "",
   authDomain: "inbonaire-v2-1.firebaseapp.com",
   projectId: "inbonaire-v2-1",
   storageBucket: "inbonaire-v2-1.firebasestorage.app",
