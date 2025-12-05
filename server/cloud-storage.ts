@@ -1,14 +1,47 @@
 
 import { Storage } from '@google-cloud/storage';
 import { logger } from './logger';
+import * as fs from 'fs';
+import * as path from 'path';
 
 let storage: Storage | null = null;
-const bucketName = process.env.GOOGLE_CLOUD_BUCKET_NAME;
+const bucketName = process.env.GOOGLE_CLOUD_BUCKET_NAME || 'inbonaire-v2-1.firebasestorage.app';
 
 // Initialize Google Cloud Storage
 try {
+  let credentials: any = null;
+  
+  // Try to read from environment variable first
   if (process.env.GOOGLE_APPLICATION_CREDENTIALS_JSON) {
-    const credentials = JSON.parse(process.env.GOOGLE_APPLICATION_CREDENTIALS_JSON);
+    try {
+      credentials = JSON.parse(process.env.GOOGLE_APPLICATION_CREDENTIALS_JSON);
+    } catch (e) {
+      // Not valid JSON, try file path
+    }
+  }
+  
+  // Try to read from attached credentials file
+  if (!credentials) {
+    const credentialsFiles = [
+      'attached_assets/inbonaire-v2-1-firebase-adminsdk-fbsvc-4c4741e678_1764965217786.json',
+      'attached_assets/Pasted--type-service-account-project-id-inbonaire-v2-1-private_1764965497186.txt'
+    ];
+    
+    for (const filePath of credentialsFiles) {
+      try {
+        const fullPath = path.join(process.cwd(), filePath);
+        if (fs.existsSync(fullPath)) {
+          const fileContent = fs.readFileSync(fullPath, 'utf8');
+          credentials = JSON.parse(fileContent);
+          break;
+        }
+      } catch (e) {
+        // Continue to next file
+      }
+    }
+  }
+  
+  if (credentials) {
     storage = new Storage({
       projectId: credentials.project_id,
       credentials: credentials
