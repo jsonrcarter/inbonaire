@@ -108,10 +108,52 @@ export function setupAuth(app: Express) {
         return res.status(400).send("Email already exists");
       }
 
-      const user = await storage.createUser({
-        ...req.body,
+      // Extract only valid user fields (fields that exist in the users table)
+      const validUserFields = {
+        username: req.body.username,
+        email: req.body.email,
         password: await hashPassword(req.body.password),
-      });
+        fullName: req.body.fullName || null,
+        profilePicture: req.body.profilePicture || null,
+        profilePictureType: req.body.profilePictureType || null,
+        authProvider: req.body.authProvider || 'LOCAL',
+        authProviderId: req.body.authProviderId || null,
+        role: req.body.role || 'CUSTOMER',
+        emailVerified: req.body.emailVerified || false,
+        preferredLanguage: req.body.preferredLanguage || 'en',
+      };
+
+      const user = await storage.createUser(validUserFields);
+
+      // If this is a business registration, create the business record
+      if (req.body.role === 'BUSINESS' && req.body.businessName) {
+        try {
+          const business = await storage.createBusiness({
+            name: req.body.businessName,
+            description: req.body.businessDescription || '',
+            businessType: req.body.businessType || 'RESTAURANT',
+            category: req.body.businessCategory || 'OTHER',
+            address: req.body.businessAddress || '',
+            phone: req.body.businessPhone || '',
+            website: req.body.businessWebsite || null,
+            ownerId: user.id,
+            isPremium: false,
+            isVerified: false,
+          });
+
+          // Create business account linking user to business
+          await storage.createBusinessAccount({
+            userId: user.id,
+            businessId: business.id,
+            subscriptionType: 'NONE',
+            isActive: true,
+          });
+        } catch (businessError) {
+          logger.error('Failed to create business during registration:', businessError);
+          // Continue with user registration even if business creation fails
+          // The user can complete business setup later
+        }
+      }
 
       // Remove password from the response
       const userResponse = { ...user, password: undefined };
