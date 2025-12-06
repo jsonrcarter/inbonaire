@@ -1,9 +1,11 @@
 import * as React from 'react';
+import { useState, useEffect } from 'react';
 import { Router, Route, Switch } from 'wouter';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { queryClient } from '@/lib/queryClient';
 import { Toaster } from '@/components/ui/toaster';
 import { BottomNavigation } from '@/components/bottom-navigation';
+import { AnimatedLoadingScreen } from '@/components/loading-fallback';
 
 // Import providers
 import { AuthProvider } from '@/hooks/use-auth';
@@ -52,6 +54,20 @@ import BusinessAnalyticsPage from "@/pages/business-analytics-page";
 import { ProtectedRoute } from "@/lib/protected-route";
 
 export default function App() {
+  const [isInitialLoading, setIsInitialLoading] = useState(true);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setIsInitialLoading(false);
+    }, 2500);
+
+    return () => clearTimeout(timer);
+  }, []);
+
+  if (isInitialLoading) {
+    return <AnimatedLoadingScreen />;
+  }
+
   return (
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
