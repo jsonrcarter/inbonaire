@@ -11,7 +11,7 @@ import {
 } from "lucide-react";
 import { motion } from "framer-motion";
 import logoImage from "@assets/inBonaire -05.png";
-import backgroundImage from "@assets/backgroun loading screen_1762777051677.jpg";
+import backgroundImage from "@assets/ChatGPT_Image_Dec_5,_2025,_08_45_10_PM_1764964418082.jpg";
 
 // Animated loading screen with spinning rings and flamingo logo
 export function AnimatedLoadingScreen() {
