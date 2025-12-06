@@ -11,10 +11,25 @@ import {
 } from "lucide-react";
 import { motion } from "framer-motion";
 import logoImage from "@assets/inBonaire -05.png";
-import backgroundImage from "@assets/ChatGPT_Image_Dec_5,_2025,_08_45_10_PM_1764964418082.jpg";
+import desktopBackgroundImage from "@assets/ChatGPT_Image_Dec_5,_2025,_08_45_10_PM_1764964418082.jpg";
+import mobileBackgroundImage from "@assets/ChatGPT_Image_Dec_5,_2025,_09_15_12_PM_1764965852210.png";
 
 // Animated loading screen with spinning rings and flamingo logo
 export function AnimatedLoadingScreen() {
+  const [isMobile, setIsMobile] = useState(false);
+
+  useEffect(() => {
+    const checkMobile = () => {
+      setIsMobile(window.innerWidth < 768);
+    };
+    
+    checkMobile();
+    window.addEventListener('resize', checkMobile);
+    return () => window.removeEventListener('resize', checkMobile);
+  }, []);
+
+  const backgroundImage = isMobile ? mobileBackgroundImage : desktopBackgroundImage;
+
   return (
     <div 
       className="min-h-screen flex items-center justify-center relative overflow-hidden bg-cover bg-center bg-no-repeat"
