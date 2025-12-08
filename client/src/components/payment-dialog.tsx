@@ -111,12 +111,6 @@ export function PaymentDialog({
     setActiveTab(tab);
   };
   
-  // Auto-sync cash amount with total when cash is selected
-  useEffect(() => {
-    if (paymentMethod === 'cash') {
-      setCashAmount(total.toFixed(2));
-    }
-  }, [paymentMethod, total]);
   const [tipPercentage, setTipPercentage] = useState<number | null>(18);
   const [customTip, setCustomTip] = useState('');
   const [cashAmount, setCashAmount] = useState('');
@@ -150,6 +144,13 @@ export function PaymentDialog({
   // Use cents for pool calculations to avoid floating point issues
   const totalPoolContributions = poolMembers.reduce((sum, m) => sum + m.contribution, 0);
   const remainingPoolAmount = Math.max(0, Math.round((total - totalPoolContributions) * 100) / 100);
+  
+  // Auto-sync cash amount with total when cash is selected
+  useEffect(() => {
+    if (paymentMethod === 'cash') {
+      setCashAmount(total.toFixed(2));
+    }
+  }, [paymentMethod, total]);
   
   // Reset state when dialog opens
   useEffect(() => {
