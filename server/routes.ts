@@ -5231,6 +5231,436 @@ app.post("/api/user/profile-picture", async (req, res) => {
     }
   });
 
+  // ============================================================================
+  // GIFT ORDER SYSTEM - API Endpoints
+  // ============================================================================
+
+  // Generate a unique gift code
+  function generateGiftCode(): string {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    let code = 'GIFT-';
+    for (let i = 0; i < 8; i++) {
+      code += chars.charAt(Math.floor(Math.random() * chars.length));
+    }
+    return code;
+  }
+
+  // Business POS: Initiate a gift order (generates QR code)
+  app.post('/api/gifts/initiate', authMiddleware, async (req, res) => {
+    try {
+      const { businessId, items, subtotal, tipAmount, transactionFee, total } = req.body;
+
+      if (!businessId || !items || !total) {
+        return res.status(400).json({ error: 'Missing required gift order data' });
+      }
+
+      // Generate unique gift code
+      const giftCode = generateGiftCode();
+
+      // Create gift order in INITIATED state
+      const giftOrder = await storage.createGiftOrder({
+        giftCode,
+        businessId,
+        items,
+        subtotal: subtotal || total,
+        tipAmount: tipAmount || '0.00',
+        transactionFee: transactionFee || '0.00',
+        total,
+        status: 'INITIATED'
+      });
+
+      // Return gift order with QR code data
+      res.json({
+        success: true,
+        giftOrder,
+        qrCodeData: JSON.stringify({
+          type: 'GIFT_ORDER',
+          giftCode,
+          giftId: giftOrder.id,
+          businessId,
+          total
+        })
+      });
+    } catch (error) {
+      console.error('Gift initiate error:', error);
+      res.status(500).json({ error: 'Failed to initiate gift order' });
+    }
+  });
+
+  // Consumer: Claim a gift by scanning QR code
+  app.post('/api/gifts/:giftCode/claim', authMiddleware, async (req, res) => {
+    try {
+      const { giftCode } = req.params;
+      const userId = req.user?.id;
+
+      if (!userId) {
+        return res.status(401).json({ error: 'Authentication required' });
+      }
+
+      // Find the gift order
+      const giftOrder = await storage.getGiftOrderByCode(giftCode);
+      if (!giftOrder) {
+        return res.status(404).json({ error: 'Gift order not found' });
+      }
+
+      if (giftOrder.status !== 'INITIATED') {
+        return res.status(400).json({ error: 'Gift order already claimed or expired' });
+      }
+
+      // Update gift order with sender info
+      const updatedGift = await storage.updateGiftOrder(giftOrder.id, {
+        senderUserId: userId
+      });
+
+      // Get user's available wallet balance
+      const availableBalance = await storage.getUserAvailableBalance(userId);
+
+      // Get user's friends list for recipient selection
+      const friends = await storage.getUserFriends(userId);
+
+      res.json({
+        success: true,
+        giftOrder: updatedGift,
+        walletBalance: availableBalance,
+        hasSufficientFunds: availableBalance >= parseFloat(giftOrder.total),
+        friends
+      });
+    } catch (error) {
+      console.error('Gift claim error:', error);
+      res.status(500).json({ error: 'Failed to claim gift order' });
+    }
+  });
+
+  // Consumer: Confirm gift (select recipient, freeze funds)
+  app.post('/api/gifts/:giftId/confirm', authMiddleware, async (req, res) => {
+    try {
+      const { giftId } = req.params;
+      const { recipientUserId, giftMessage } = req.body;
+      const senderUserId = req.user?.id;
+
+      if (!senderUserId) {
+        return res.status(401).json({ error: 'Authentication required' });
+      }
+
+      if (!recipientUserId) {
+        return res.status(400).json({ error: 'Recipient is required' });
+      }
+
+      // Get the gift order
+      const giftOrder = await storage.getGiftOrder(parseInt(giftId));
+      if (!giftOrder) {
+        return res.status(404).json({ error: 'Gift order not found' });
+      }
+
+      if (giftOrder.senderUserId !== senderUserId) {
+        return res.status(403).json({ error: 'Not authorized' });
+      }
+
+      // Check sender's available balance
+      const availableBalance = await storage.getUserAvailableBalance(senderUserId);
+      const giftTotal = parseFloat(giftOrder.total);
+
+      if (availableBalance < giftTotal) {
+        return res.status(400).json({ error: 'Insufficient wallet balance' });
+      }
+
+      // Create wallet hold (freeze funds)
+      const expiresAt = new Date();
+      expiresAt.setHours(expiresAt.getHours() + 48);
+
+      const hold = await storage.createWalletHold({
+        userId: senderUserId,
+        giftId: parseInt(giftId),
+        amount: giftOrder.total,
+        reason: `Gift order #${giftOrder.giftCode} - awaiting recipient response`,
+        expiresAt
+      });
+
+      // Update gift order with recipient and hold info
+      const updatedGift = await storage.updateGiftOrder(parseInt(giftId), {
+        recipientUserId,
+        giftMessage: giftMessage || null,
+        holdId: hold.id,
+        expiresAt,
+        status: 'PENDING_RECIPIENT'
+      });
+
+      // Create notification for recipient
+      await storage.createGiftNotification({
+        giftId: parseInt(giftId),
+        userId: recipientUserId,
+        type: 'GIFT_RECEIVED',
+        message: `You received a gift! ${giftMessage || ''}`
+      });
+
+      // Broadcast gift notification via WebSocket
+      wss.clients.forEach(client => {
+        if (client.readyState === WebSocket.OPEN) {
+          client.send(JSON.stringify({
+            type: 'GIFT_NOTIFICATION',
+            data: {
+              recipientUserId,
+              giftId: parseInt(giftId),
+              message: 'New gift received'
+            }
+          }));
+        }
+      });
+
+      res.json({
+        success: true,
+        giftOrder: updatedGift,
+        holdId: hold.id,
+        expiresAt
+      });
+    } catch (error) {
+      console.error('Gift confirm error:', error);
+      res.status(500).json({ error: 'Failed to confirm gift' });
+    }
+  });
+
+  // Recipient: Respond to gift (accept or reject)
+  app.post('/api/gifts/:giftId/respond', authMiddleware, async (req, res) => {
+    try {
+      const { giftId } = req.params;
+      const { response } = req.body; // 'ACCEPT' or 'REJECT'
+      const userId = req.user?.id;
+
+      if (!userId) {
+        return res.status(401).json({ error: 'Authentication required' });
+      }
+
+      if (!['ACCEPT', 'REJECT'].includes(response)) {
+        return res.status(400).json({ error: 'Invalid response. Must be ACCEPT or REJECT' });
+      }
+
+      // Get the gift order
+      const giftOrder = await storage.getGiftOrder(parseInt(giftId));
+      if (!giftOrder) {
+        return res.status(404).json({ error: 'Gift order not found' });
+      }
+
+      if (giftOrder.recipientUserId !== userId) {
+        return res.status(403).json({ error: 'Not authorized - you are not the recipient' });
+      }
+
+      if (giftOrder.status !== 'PENDING_RECIPIENT') {
+        return res.status(400).json({ error: 'Gift cannot be responded to' });
+      }
+
+      if (response === 'ACCEPT') {
+        // Deduct frozen funds from sender's wallet
+        if (giftOrder.holdId) {
+          await storage.deductWalletHold(giftOrder.holdId);
+        }
+
+        // Update gift order status
+        await storage.updateGiftOrderStatus(parseInt(giftId), 'ACCEPTED');
+
+        // Create notification for sender
+        await storage.createGiftNotification({
+          giftId: parseInt(giftId),
+          userId: giftOrder.senderUserId,
+          type: 'GIFT_ACCEPTED',
+          message: 'Your gift was accepted!'
+        });
+
+        // Broadcast to WebSocket
+        wss.clients.forEach(client => {
+          if (client.readyState === WebSocket.OPEN) {
+            client.send(JSON.stringify({
+              type: 'GIFT_ACCEPTED',
+              data: { giftId: parseInt(giftId), businessId: giftOrder.businessId }
+            }));
+          }
+        });
+
+        res.json({ success: true, status: 'ACCEPTED' });
+      } else {
+        // REJECT - Release frozen funds
+        if (giftOrder.holdId) {
+          await storage.releaseWalletHold(giftOrder.holdId);
+        }
+
+        // Update gift order status
+        await storage.updateGiftOrderStatus(parseInt(giftId), 'REJECTED');
+
+        // Create notification for sender
+        await storage.createGiftNotification({
+          giftId: parseInt(giftId),
+          userId: giftOrder.senderUserId,
+          type: 'GIFT_REJECTED',
+          message: 'Your gift was declined.'
+        });
+
+        // Create notification for business
+        // Business will see this in their orders dashboard
+
+        // Broadcast to WebSocket
+        wss.clients.forEach(client => {
+          if (client.readyState === WebSocket.OPEN) {
+            client.send(JSON.stringify({
+              type: 'GIFT_REJECTED',
+              data: { giftId: parseInt(giftId), businessId: giftOrder.businessId }
+            }));
+          }
+        });
+
+        res.json({ success: true, status: 'REJECTED' });
+      }
+    } catch (error) {
+      console.error('Gift respond error:', error);
+      res.status(500).json({ error: 'Failed to respond to gift' });
+    }
+  });
+
+  // Get pending gifts for recipient
+  app.get('/api/gifts/pending', authMiddleware, async (req, res) => {
+    try {
+      const userId = req.user?.id;
+      if (!userId) {
+        return res.status(401).json({ error: 'Authentication required' });
+      }
+
+      const pendingGifts = await storage.getGiftOrdersForRecipient(userId);
+      res.json(pendingGifts);
+    } catch (error) {
+      console.error('Get pending gifts error:', error);
+      res.status(500).json({ error: 'Failed to get pending gifts' });
+    }
+  });
+
+  // Get sent gifts for user
+  app.get('/api/gifts/sent', authMiddleware, async (req, res) => {
+    try {
+      const userId = req.user?.id;
+      if (!userId) {
+        return res.status(401).json({ error: 'Authentication required' });
+      }
+
+      const sentGifts = await storage.getGiftOrdersBySender(userId);
+      res.json(sentGifts);
+    } catch (error) {
+      console.error('Get sent gifts error:', error);
+      res.status(500).json({ error: 'Failed to get sent gifts' });
+    }
+  });
+
+  // Get gift notifications
+  app.get('/api/gifts/notifications', authMiddleware, async (req, res) => {
+    try {
+      const userId = req.user?.id;
+      if (!userId) {
+        return res.status(401).json({ error: 'Authentication required' });
+      }
+
+      const notifications = await storage.getGiftNotifications(userId);
+      res.json(notifications);
+    } catch (error) {
+      console.error('Get gift notifications error:', error);
+      res.status(500).json({ error: 'Failed to get notifications' });
+    }
+  });
+
+  // Mark gift notification as read
+  app.patch('/api/gifts/notifications/:id/read', authMiddleware, async (req, res) => {
+    try {
+      const { id } = req.params;
+      const updated = await storage.markGiftNotificationAsRead(parseInt(id));
+      res.json(updated);
+    } catch (error) {
+      console.error('Mark notification read error:', error);
+      res.status(500).json({ error: 'Failed to update notification' });
+    }
+  });
+
+  // Get user's available wallet balance
+  app.get('/api/wallet/balance', authMiddleware, async (req, res) => {
+    try {
+      const userId = req.user?.id;
+      if (!userId) {
+        return res.status(401).json({ error: 'Authentication required' });
+      }
+
+      const user = await storage.getUser(userId);
+      const availableBalance = await storage.getUserAvailableBalance(userId);
+      const activeHolds = await storage.getActiveWalletHolds(userId);
+
+      res.json({
+        totalBalance: parseFloat(user?.walletBalance || '0'),
+        availableBalance,
+        heldAmount: activeHolds.reduce((sum, h) => sum + parseFloat(h.amount), 0),
+        activeHolds
+      });
+    } catch (error) {
+      console.error('Get wallet balance error:', error);
+      res.status(500).json({ error: 'Failed to get wallet balance' });
+    }
+  });
+
+  // Get user's friends for recipient selection
+  app.get('/api/friends', authMiddleware, async (req, res) => {
+    try {
+      const userId = req.user?.id;
+      if (!userId) {
+        return res.status(401).json({ error: 'Authentication required' });
+      }
+
+      const friends = await storage.getUserFriends(userId);
+      res.json(friends);
+    } catch (error) {
+      console.error('Get friends error:', error);
+      res.status(500).json({ error: 'Failed to get friends list' });
+    }
+  });
+
+  // Business: Get gift orders for their business
+  app.get('/api/business/:businessId/gifts', authMiddleware, async (req, res) => {
+    try {
+      const { businessId } = req.params;
+      const gifts = await storage.getGiftOrdersByBusiness(parseInt(businessId));
+      res.json(gifts);
+    } catch (error) {
+      console.error('Get business gifts error:', error);
+      res.status(500).json({ error: 'Failed to get gift orders' });
+    }
+  });
+
+  // Background job endpoint: Expire stale gift orders
+  app.post('/api/gifts/expire-stale', async (req, res) => {
+    try {
+      const expiredGifts = await storage.getExpiredGiftOrders();
+      let processedCount = 0;
+
+      for (const gift of expiredGifts) {
+        // Release the wallet hold
+        if (gift.holdId) {
+          await storage.releaseWalletHold(gift.holdId);
+        }
+
+        // Update gift status to EXPIRED
+        await storage.updateGiftOrderStatus(gift.id, 'EXPIRED');
+
+        // Notify sender
+        if (gift.senderUserId) {
+          await storage.createGiftNotification({
+            giftId: gift.id,
+            userId: gift.senderUserId,
+            type: 'GIFT_EXPIRED',
+            message: `Your gift order ${gift.giftCode} expired. Funds have been released.`
+          });
+        }
+
+        processedCount++;
+      }
+
+      res.json({ success: true, processedCount });
+    } catch (error) {
+      console.error('Expire gifts error:', error);
+      res.status(500).json({ error: 'Failed to expire stale gifts' });
+    }
+  });
+
   const httpServer = createServer(app);
 
   // Add WebSocket server on a distinct path to avoid conflicting with Vite's HMR
