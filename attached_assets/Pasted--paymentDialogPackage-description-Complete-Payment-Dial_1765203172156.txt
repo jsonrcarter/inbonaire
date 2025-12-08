@@ -1,0 +1,170 @@
+{
+  "paymentDialogPackage": {
+    "description": "Complete Payment Dialog Component Package - includes all UI components, dependencies, and implementation code ready for InBonaire companion app",
+    "version": "1.0.0",
+    "lastUpdated": "2025-01-16",
+
+    "mainComponent": {
+      "name": "PaymentDialog",
+      "filePath": "src/components/payment-dialog.tsx",
+      "description": "Main payment processing dialog with multiple payment methods, pool payments, tips, and receipt generation",
+      "code": "import React, { useState, useEffect } from 'react';\nimport {\n  Dialog,\n  DialogContent,\n  DialogDescription,\n  DialogFooter,\n  DialogHeader,\n  DialogTitle,\n} from \"@/components/ui/dialog\";\nimport { Button } from \"@/components/ui/button\";\nimport { Input } from \"@/components/ui/input\";\nimport { Label } from \"@/components/ui/label\";\nimport { Separator } from \"@/components/ui/separator\";\nimport { Tabs, TabsContent, TabsList, TabsTrigger } from \"@/components/ui/tabs\";\nimport { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from \"@/components/ui/card\";\nimport { RadioGroup, RadioGroupItem } from \"@/components/ui/radio-group\";\nimport { Switch } from \"@/components/ui/switch\";\nimport { Badge } from \"@/components/ui/badge\";\nimport { Progress } from \"@/components/ui/progress\";\nimport { toast } from \"@/hooks/use-toast\";\nimport { Icon } from '@/components/custom-icons';\n\n// Payment method icons\nconst PaymentIcons = {\n  card: (\n    <svg xmlns=\"http://www.w3.org/2000/svg\" width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" strokeWidth=\"2\" strokeLinecap=\"round\" strokeLinejoin=\"round\">\n      <rect width=\"20\" height=\"14\" x=\"2\" y=\"5\" rx=\"2\" />\n      <line x1=\"2\" x2=\"22\" y1=\"10\" y2=\"10\" />\n    </svg>\n  ),\n  cash: (\n    <svg xmlns=\"http://www.w3.org/2000/svg\" width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" strokeWidth=\"2\" strokeLinecap=\"round\" strokeLinejoin=\"round\">\n      <rect width=\"18\" height=\"12\" x=\"3\" y=\"6\" rx=\"2\" />\n      <circle cx=\"12\" cy=\"12\" r=\"2\" />\n      <path d=\"M7 15h.01\" />\n      <path d=\"M17 15h.01\" />\n    </svg>\n  ),\n  qr: (\n    <svg xmlns=\"http://www.w3.org/2000/svg\" width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" strokeWidth=\"2\" strokeLinecap=\"round\" strokeLinejoin=\"round\">\n      <rect width=\"5\" height=\"5\" x=\"3\" y=\"3\" rx=\"1\" />\n      <rect width=\"5\" height=\"5\" x=\"16\" y=\"3\" rx=\"1\" />\n      <rect width=\"5\" height=\"5\" x=\"3\" y=\"16\" rx=\"1\" />\n      <path d=\"M21 16v3a2 2 0 0 1-2 2h-3\" />\n      <path d=\"M21 10V8\" />\n      <path d=\"M10 3v3\" />\n      <path d=\"M10 16v5\" />\n      <path d=\"M3 10v6\" />\n      <path d=\"M14 10v4\" />\n      <path d=\"M14 3v3\" />\n    </svg>\n  ),\n  wallet: (\n    <svg xmlns=\"http://www.w3.org/2000/svg\" width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" strokeWidth=\"2\" strokeLinecap=\"round\" strokeLinejoin=\"round\">\n      <path d=\"M2 6h20v12H2z\" />\n      <path d=\"M22 10H6.83a2 2 0 0 1-1.41-.59L2 6\" />\n      <path d=\"M22 18H6.83a2 2 0 0 1-1.41-.59L2 14\" />\n      <path d=\"M18 10v4\" />\n    </svg>\n  )\n};\n\ninterface PaymentItem {\n  id: string;\n  name: string;\n  price: number;\n  quantity: number;\n  discount?: number;\n  note?: string;\n}\n\ninterface PaymentDialogProps {\n  open: boolean;\n  onClose: () => void;\n  onPaymentComplete: (paymentData: PaymentData) => void;\n  tableInfo?: {\n    tableNumber: string;\n    numberOfPeople: number;\n  };\n  orderInfo?: {\n    orderId: string;\n    customerName?: string;\n    phoneNumber?: string;\n  };\n  items: PaymentItem[];\n  subtotal: number;\n  taxRate?: number;\n  tipSuggestions?: number[];\n  serviceFee?: number;\n  isOnlineOrder?: boolean;\n  orderType?: 'dine-in' | 'takeout' | 'delivery' | 'retail' | 'rental';\n}\n\nexport interface PaymentData {\n  paymentMethod: string;\n  orderId?: string;\n  tableNumber?: string;\n  amount: number;\n  tip: number;\n  total: number;\n  change?: number;\n  cardLastFour?: string;\n  receiptType?: 'email' | 'print' | 'none';\n  receiptEmail?: string;\n  timestamp: Date;\n  inviteCode?: string;\n  qrCodeUrl?: string;\n  poolMembers?: Array<{\n    name: string;\n    contribution: number;\n    paid: boolean;\n    paymentMethod?: string;\n  }>;\n  transactionFee?: number;\n  transactionFeeRate?: string;\n  transactionFeePaidBy?: 'consumer' | 'business';\n}\n\nexport function PaymentDialog({\n  open,\n  onClose,\n  onPaymentComplete,\n  tableInfo,\n  orderInfo,\n  items,\n  subtotal,\n  taxRate = 0.06,\n  tipSuggestions = [15, 18, 20],\n  serviceFee = 0,\n  isOnlineOrder = false,\n  orderType = 'dine-in'\n}: PaymentDialogProps) {\n  // Payment state\n  const [paymentMethod, setPaymentMethod] = useState<string>('card');\n  const [tipPercentage, setTipPercentage] = useState<number | null>(null);\n  const [customTipAmount, setCustomTipAmount] = useState<string>('');\n  const [cashAmount, setCashAmount] = useState<string>('');\n  const [cardLastFour, setCardLastFour] = useState<string>('');\n  const [emitReceipt, setEmitReceipt] = useState<boolean>(true);\n  const [receiptType, setReceiptType] = useState<'email' | 'print'>('print');\n  const [receiptEmail, setReceiptEmail] = useState<string>('');\n  const [isProcessing, setIsProcessing] = useState<boolean>(false);\n  const [splitBill, setSplitBill] = useState<boolean>(false);\n  const [splitParts, setSplitParts] = useState<number>(2);\n  \n  // Wallet payment state\n  const [walletBalance, setWalletBalance] = useState<number>(200);\n  const [walletTransactionId, setWalletTransactionId] = useState<string>('');\n  const [isBiometricVerified, setIsBiometricVerified] = useState<boolean>(false);\n  const [showBiometricPrompt, setShowBiometricPrompt] = useState<boolean>(false);\n  \n  // Pool payment state\n  const [poolPaymentMode, setPoolPaymentMode] = useState<boolean>(false);\n  const [inviteCode, setInviteCode] = useState<string>('');\n  const [poolMembers, setPoolMembers] = useState<Array<{\n    name: string;\n    contribution: number;\n    paid: boolean;\n    paymentMethod?: string;\n  }>>([]);\n  \n  // Calculate totals\n  const tax = subtotal * taxRate;\n  const tipAmount = tipPercentage ? (subtotal * (tipPercentage / 100)) : (customTipAmount ? parseFloat(customTipAmount) : 0);\n  const transactionFeePercentage = 0.019;\n  const transactionFeeFixed = isOnlineOrder ? 0.12 : 0.10;\n  const baseTotal = subtotal + tax + tipAmount + serviceFee;\n  const transactionFee = Math.round(((baseTotal * transactionFeePercentage) + transactionFeeFixed) * 100) / 100;\n  const total = isOnlineOrder ? Math.round((baseTotal + transactionFee) * 100) / 100 : Math.round(baseTotal * 100) / 100;\n  const change = paymentMethod === 'cash' && cashAmount ? Math.max(0, parseFloat(cashAmount) - total) : 0;\n  \n  // Generate invite code\n  useEffect(() => {\n    if (open) {\n      const numbers = Math.floor(1000 + Math.random() * 9000).toString();\n      const letters = 'ABCDEFGHJKLMNPQRSTUVWXYZ';\n      const letter1 = letters.charAt(Math.floor(Math.random() * letters.length));\n      const letter2 = letters.charAt(Math.floor(Math.random() * letters.length));\n      setInviteCode(numbers + letter1 + letter2);\n    }\n  }, [open]);\n  \n  // Format currency\n  const formatCurrency = (amount: number) => {\n    return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(amount);\n  };\n  \n  // Handle payment processing\n  const handleProcessPayment = () => {\n    if (paymentMethod === 'wallet') {\n      if (walletBalance < total) {\n        toast({ title: \"Insufficient Wallet Balance\", variant: \"destructive\" });\n        return;\n      }\n      setIsProcessing(true);\n      setShowBiometricPrompt(true);\n      setTimeout(() => {\n        setIsBiometricVerified(true);\n        const transactionId = `WB-${Math.floor(10000 + Math.random() * 90000)}`;\n        setTimeout(() => {\n          setWalletTransactionId(transactionId);\n          setWalletBalance(prev => prev - total);\n          onPaymentComplete({\n            paymentMethod: 'wallet',\n            orderId: orderInfo?.orderId,\n            tableNumber: tableInfo?.tableNumber,\n            amount: subtotal,\n            tip: tipAmount,\n            total,\n            timestamp: new Date(),\n            receiptType: emitReceipt ? receiptType : 'none',\n            receiptEmail: emitReceipt && receiptType === 'email' ? receiptEmail : undefined,\n            transactionFee,\n            transactionFeeRate: isOnlineOrder ? '1.9% + $0.12' : '1.9% + $0.10',\n            transactionFeePaidBy: isOnlineOrder ? 'consumer' : 'business',\n          });\n          setIsProcessing(false);\n          toast({ title: \"Payment Successful\", description: `${formatCurrency(total)} paid via inWallet` });\n        }, 1500);\n      }, 1500);\n      return;\n    }\n    \n    setIsProcessing(true);\n    setTimeout(() => {\n      const paymentData: PaymentData = {\n        paymentMethod,\n        orderId: orderInfo?.orderId,\n        tableNumber: tableInfo?.tableNumber,\n        amount: subtotal,\n        tip: tipAmount,\n        total,\n        timestamp: new Date(),\n        receiptType: emitReceipt ? receiptType : 'none',\n        receiptEmail: emitReceipt && receiptType === 'email' ? receiptEmail : undefined,\n        transactionFee,\n        transactionFeeRate: isOnlineOrder ? '1.9% + $0.12' : '1.9% + $0.10',\n        transactionFeePaidBy: isOnlineOrder ? 'consumer' : 'business',\n      };\n      if (paymentMethod === 'cash') paymentData.change = change;\n      if (paymentMethod === 'card') paymentData.cardLastFour = cardLastFour;\n      onPaymentComplete(paymentData);\n      setIsProcessing(false);\n      toast({ title: \"Payment Successful\" });\n      onClose();\n    }, 1500);\n  };\n  \n  return (\n    <Dialog open={open} onOpenChange={onClose}>\n      <DialogContent className=\"sm:max-w-[600px]\">\n        <DialogHeader>\n          <DialogTitle className=\"text-xl\">Process Payment</DialogTitle>\n          <DialogDescription>\n            {tableInfo ? `Table ${tableInfo.tableNumber}` : `Order ${orderInfo?.orderId}`}\n          </DialogDescription>\n        </DialogHeader>\n        \n        <Tabs defaultValue=\"summary\" className=\"w-full\">\n          <TabsList className=\"grid w-full grid-cols-3\">\n            <TabsTrigger value=\"summary\">Summary</TabsTrigger>\n            <TabsTrigger value=\"payment\">Payment</TabsTrigger>\n            <TabsTrigger value=\"receipt\">Receipt</TabsTrigger>\n          </TabsList>\n          \n          <TabsContent value=\"summary\" className=\"space-y-4 py-4\">\n            <div className=\"max-h-64 overflow-y-auto space-y-3\">\n              {items.map((item) => (\n                <div key={item.id} className=\"flex justify-between items-center\">\n                  <div className=\"flex-1\">\n                    <span className=\"font-medium mr-2\">{item.quantity}×</span>\n                    <span>{item.name}</span>\n                  </div>\n                  <span className=\"font-medium\">{formatCurrency(item.price * item.quantity)}</span>\n                </div>\n              ))}\n            </div>\n            <Separator />\n            <div className=\"space-y-2 text-sm\">\n              <div className=\"flex justify-between\"><span>Subtotal</span><span>{formatCurrency(subtotal)}</span></div>\n              <div className=\"flex justify-between\"><span>Tax ({(taxRate * 100).toFixed(0)}%)</span><span>{formatCurrency(tax)}</span></div>\n              {tipAmount > 0 && <div className=\"flex justify-between\"><span>Tip</span><span>{formatCurrency(tipAmount)}</span></div>}\n              <div className=\"flex justify-between pt-2 border-t\"><span>Transaction Fee</span><span>{formatCurrency(transactionFee)}</span></div>\n            </div>\n            <Separator />\n            <div className=\"flex justify-between font-semibold text-lg\"><span>Total</span><span>{formatCurrency(total)}</span></div>\n          </TabsContent>\n          \n          <TabsContent value=\"payment\" className=\"space-y-4 py-4\">\n            <div className=\"space-y-4\">\n              <Label className=\"text-base\">Payment Method</Label>\n              <RadioGroup value={paymentMethod} onValueChange={setPaymentMethod} className=\"grid grid-cols-2 gap-4\">\n                <Label htmlFor=\"card-payment\" className={`flex items-center justify-between p-4 rounded-lg border-2 ${paymentMethod === 'card' ? 'border-primary bg-primary/5' : 'border-gray-200'} cursor-pointer`}>\n                  <div className=\"flex items-center gap-3\">\n                    <div className=\"text-primary\">{PaymentIcons.card}</div>\n                    <div><p className=\"font-medium\">Card</p><p className=\"text-xs text-gray-500\">Credit or Debit</p></div>\n                  </div>\n                  <RadioGroupItem value=\"card\" id=\"card-payment\" className=\"sr-only\" />\n                </Label>\n                <Label htmlFor=\"cash-payment\" className={`flex items-center justify-between p-4 rounded-lg border-2 ${paymentMethod === 'cash' ? 'border-primary bg-primary/5' : 'border-gray-200'} cursor-pointer`}>\n                  <div className=\"flex items-center gap-3\">\n                    <div className=\"text-primary\">{PaymentIcons.cash}</div>\n                    <div><p className=\"font-medium\">Cash</p><p className=\"text-xs text-gray-500\">Physical Payment</p></div>\n                  </div>\n                  <RadioGroupItem value=\"cash\" id=\"cash-payment\" className=\"sr-only\" />\n                </Label>\n                <Label htmlFor=\"qr-payment\" className={`flex items-center justify-between p-4 rounded-lg border-2 ${paymentMethod === 'qr' ? 'border-primary bg-primary/5' : 'border-gray-200'} cursor-pointer`}>\n                  <div className=\"flex items-center gap-3\">\n                    <div className=\"text-primary\">{PaymentIcons.qr}</div>\n                    <div><p className=\"font-medium\">QR Code</p><p className=\"text-xs text-gray-500\">Scan to pay</p></div>\n                  </div>\n                  <RadioGroupItem value=\"qr\" id=\"qr-payment\" className=\"sr-only\" />\n                </Label>\n                <Label htmlFor=\"wallet-payment\" className={`flex items-center justify-between p-4 rounded-lg border-2 ${paymentMethod === 'wallet' ? 'border-primary bg-primary/5' : 'border-gray-200'} cursor-pointer`}>\n                  <div className=\"flex items-center gap-3\">\n                    <div className=\"text-primary\">{PaymentIcons.wallet}</div>\n                    <div><p className=\"font-medium\">inWallet</p><p className=\"text-xs text-gray-500\">INBONAIRE Balance</p></div>\n                  </div>\n                  <RadioGroupItem value=\"wallet\" id=\"wallet-payment\" className=\"sr-only\" />\n                </Label>\n              </RadioGroup>\n            </div>\n            <Separator />\n            <div className=\"space-y-4\">\n              <Label className=\"text-base\">Add Tip</Label>\n              <div className=\"grid grid-cols-3 gap-3\">\n                {tipSuggestions.map((percentage) => (\n                  <Button key={percentage} variant={tipPercentage === percentage ? \"default\" : \"outline\"} className=\"h-16\" onClick={() => { setTipPercentage(percentage); setCustomTipAmount(''); }}>\n                    <div className=\"flex flex-col items-center\"><span className=\"text-lg font-bold\">{percentage}%</span><span className=\"text-xs\">{formatCurrency(subtotal * (percentage / 100))}</span></div>\n                  </Button>\n                ))}\n              </div>\n            </div>\n          </TabsContent>\n          \n          <TabsContent value=\"receipt\" className=\"space-y-4 py-4\">\n            <div className=\"flex items-center space-x-2\">\n              <Switch id=\"emit-receipt\" checked={emitReceipt} onCheckedChange={setEmitReceipt} />\n              <Label htmlFor=\"emit-receipt\" className=\"cursor-pointer\">Generate Receipt</Label>\n            </div>\n            {emitReceipt && (\n              <div className=\"space-y-4\">\n                <RadioGroup value={receiptType} onValueChange={(value) => setReceiptType(value as 'email' | 'print')} className=\"grid grid-cols-2 gap-4\">\n                  <Label htmlFor=\"print-receipt\" className={`flex items-center p-4 rounded-lg border-2 ${receiptType === 'print' ? 'border-primary bg-primary/5' : 'border-gray-200'} cursor-pointer`}>\n                    <div><p className=\"font-medium\">Print</p><p className=\"text-xs text-gray-500\">Physical receipt</p></div>\n                    <RadioGroupItem value=\"print\" id=\"print-receipt\" className=\"sr-only\" />\n                  </Label>\n                  <Label htmlFor=\"email-receipt\" className={`flex items-center p-4 rounded-lg border-2 ${receiptType === 'email' ? 'border-primary bg-primary/5' : 'border-gray-200'} cursor-pointer`}>\n                    <div><p className=\"font-medium\">Email</p><p className=\"text-xs text-gray-500\">Digital receipt</p></div>\n                    <RadioGroupItem value=\"email\" id=\"email-receipt\" className=\"sr-only\" />\n                  </Label>\n                </RadioGroup>\n                {receiptType === 'email' && (\n                  <div className=\"space-y-2\">\n                    <Label htmlFor=\"receipt-email\">Email Address</Label>\n                    <Input id=\"receipt-email\" type=\"email\" placeholder=\"customer@example.com\" value={receiptEmail} onChange={(e) => setReceiptEmail(e.target.value)} />\n                  </div>\n                )}\n              </div>\n            )}\n          </TabsContent>\n        </Tabs>\n        \n        <DialogFooter className=\"flex-col sm:flex-row gap-2\">\n          <div className=\"text-xl font-bold mr-auto\">Total: {formatCurrency(total)}</div>\n          <Button variant=\"outline\" onClick={onClose} disabled={isProcessing}>Cancel</Button>\n          <Button onClick={handleProcessPayment} disabled={isProcessing}>\n            {isProcessing ? 'Processing...' : 'Process Payment'}\n          </Button>\n        </DialogFooter>\n        \n        {showBiometricPrompt && (\n          <div className=\"fixed inset-0 bg-black/50 flex items-center justify-center z-50\">\n            <div className=\"bg-white dark:bg-gray-900 rounded-lg p-6 max-w-sm w-full mx-4\">\n              <div className=\"text-center mb-4\">\n                <h3 className=\"text-lg font-semibold\">Biometric Verification</h3>\n                <p className=\"text-sm text-gray-500 mt-1\">Verify your identity to complete payment</p>\n              </div>\n              <div className=\"animate-pulse flex justify-center my-6\">\n                <svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" strokeWidth=\"1\">\n                  <path d=\"M12 11c0 1.66-1.34 3-3 3s-3-1.34-3-3 1.34-3 3-3 3 1.34 3 3\" />\n                </svg>\n              </div>\n              <p className=\"text-center text-sm text-gray-500\">Scan in progress...</p>\n            </div>\n          </div>\n        )}\n      </DialogContent>\n    </Dialog>\n  );\n}"
+    },
+
+    "uiComponents": {
+      "description": "All shadcn/ui components required for the payment dialog",
+      "components": [
+        {
+          "name": "Dialog",
+          "filePath": "src/components/ui/dialog.tsx",
+          "installCommand": "npx shadcn-ui@latest add dialog",
+          "code": "\"use client\"\n\nimport * as React from \"react\"\nimport * as DialogPrimitive from \"@radix-ui/react-dialog\"\nimport { X } from \"lucide-react\"\nimport { cn } from \"@/lib/utils\"\n\nconst Dialog = DialogPrimitive.Root\nconst DialogTrigger = DialogPrimitive.Trigger\nconst DialogPortal = DialogPrimitive.Portal\nconst DialogClose = DialogPrimitive.Close\n\nconst DialogOverlay = React.forwardRef<React.ElementRef<typeof DialogPrimitive.Overlay>, React.ComponentPropsWithoutRef<typeof DialogPrimitive.Overlay>>(({ className, ...props }, ref) => (\n  <DialogPrimitive.Overlay ref={ref} className={cn(\"fixed inset-0 z-50 bg-black/80 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0\", className)} {...props} />\n))\nDialogOverlay.displayName = DialogPrimitive.Overlay.displayName\n\nconst DialogContent = React.forwardRef<React.ElementRef<typeof DialogPrimitive.Content>, React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content>>(({ className, children, ...props }, ref) => (\n  <DialogPortal>\n    <DialogOverlay />\n    <DialogPrimitive.Content ref={ref} className={cn(\"fixed left-[50%] top-[50%] z-50 grid w-full max-w-lg max-h-[90vh] translate-x-[-50%] translate-y-[-50%] gap-4 border bg-background p-6 shadow-lg duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 sm:rounded-lg overflow-y-auto\", className)} {...props}>\n      {children}\n      <DialogPrimitive.Close className=\"absolute right-4 top-4 rounded-sm opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none data-[state=open]:bg-accent data-[state=open]:text-muted-foreground\">\n        <X className=\"h-4 w-4\" />\n        <span className=\"sr-only\">Close</span>\n      </DialogPrimitive.Close>\n    </DialogPrimitive.Content>\n  </DialogPortal>\n))\nDialogContent.displayName = DialogPrimitive.Content.displayName\n\nconst DialogHeader = ({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) => (\n  <div className={cn(\"flex flex-col space-y-1.5 text-center sm:text-left\", className)} {...props} />\n)\nDialogHeader.displayName = \"DialogHeader\"\n\nconst DialogFooter = ({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) => (\n  <div className={cn(\"flex flex-col-reverse sm:flex-row sm:justify-end sm:space-x-2\", className)} {...props} />\n)\nDialogFooter.displayName = \"DialogFooter\"\n\nconst DialogTitle = React.forwardRef<React.ElementRef<typeof DialogPrimitive.Title>, React.ComponentPropsWithoutRef<typeof DialogPrimitive.Title>>(({ className, ...props }, ref) => (\n  <DialogPrimitive.Title ref={ref} className={cn(\"text-lg font-semibold leading-none tracking-tight\", className)} {...props} />\n))\nDialogTitle.displayName = DialogPrimitive.Title.displayName\n\nconst DialogDescription = React.forwardRef<React.ElementRef<typeof DialogPrimitive.Description>, React.ComponentPropsWithoutRef<typeof DialogPrimitive.Description>>(({ className, ...props }, ref) => (\n  <DialogPrimitive.Description ref={ref} className={cn(\"text-sm text-muted-foreground\", className)} {...props} />\n))\nDialogDescription.displayName = DialogPrimitive.Description.displayName\n\nexport { Dialog, DialogPortal, DialogOverlay, DialogClose, DialogTrigger, DialogContent, DialogHeader, DialogFooter, DialogTitle, DialogDescription }"
+        },
+        {
+          "name": "Button",
+          "filePath": "src/components/ui/button.tsx",
+          "installCommand": "npx shadcn-ui@latest add button"
+        },
+        {
+          "name": "Input",
+          "filePath": "src/components/ui/input.tsx",
+          "installCommand": "npx shadcn-ui@latest add input"
+        },
+        {
+          "name": "Label",
+          "filePath": "src/components/ui/label.tsx",
+          "installCommand": "npx shadcn-ui@latest add label"
+        },
+        {
+          "name": "Separator",
+          "filePath": "src/components/ui/separator.tsx",
+          "installCommand": "npx shadcn-ui@latest add separator"
+        },
+        {
+          "name": "Tabs",
+          "filePath": "src/components/ui/tabs.tsx",
+          "installCommand": "npx shadcn-ui@latest add tabs"
+        },
+        {
+          "name": "Card",
+          "filePath": "src/components/ui/card.tsx",
+          "installCommand": "npx shadcn-ui@latest add card"
+        },
+        {
+          "name": "RadioGroup",
+          "filePath": "src/components/ui/radio-group.tsx",
+          "installCommand": "npx shadcn-ui@latest add radio-group"
+        },
+        {
+          "name": "Switch",
+          "filePath": "src/components/ui/switch.tsx",
+          "installCommand": "npx shadcn-ui@latest add switch"
+        },
+        {
+          "name": "Badge",
+          "filePath": "src/components/ui/badge.tsx",
+          "installCommand": "npx shadcn-ui@latest add badge"
+        },
+        {
+          "name": "Progress",
+          "filePath": "src/components/ui/progress.tsx",
+          "installCommand": "npx shadcn-ui@latest add progress"
+        }
+      ]
+    },
+
+    "hooks": {
+      "useToast": {
+        "filePath": "src/hooks/use-toast.ts",
+        "installCommand": "npx shadcn-ui@latest add toast",
+        "description": "Toast notification hook for user feedback"
+      }
+    },
+
+    "installationInstructions": {
+      "step1": "Install all shadcn/ui components using: npx shadcn-ui@latest add dialog button input label separator tabs card radio-group switch badge progress toast",
+      "step2": "Copy the PaymentDialog component code to src/components/payment-dialog.tsx",
+      "step3": "Ensure you have the custom-icons component or replace Icon usage with standard icons",
+      "step4": "Import and use the PaymentDialog in your application"
+    },
+
+    "usageExample": {
+      "code": "import { PaymentDialog } from '@/components/payment-dialog';\nimport { useState } from 'react';\n\nfunction App() {\n  const [showPayment, setShowPayment] = useState(false);\n  \n  const handlePaymentComplete = (paymentData) => {\n    console.log('Payment completed:', paymentData);\n    setShowPayment(false);\n  };\n  \n  return (\n    <div>\n      <button onClick={() => setShowPayment(true)}>Open Payment</button>\n      \n      <PaymentDialog\n        open={showPayment}\n        onClose={() => setShowPayment(false)}\n        onPaymentComplete={handlePaymentComplete}\n        items={[\n          { id: '1', name: 'Product A', price: 29.99, quantity: 2 },\n          { id: '2', name: 'Product B', price: 15.50, quantity: 1 }\n        ]}\n        subtotal={75.48}\n        taxRate={0.06}\n        tipSuggestions={[15, 18, 20]}\n        isOnlineOrder={false}\n      />\n    </div>\n  );\n}"
+    },
+
+    "features": [
+      "Multiple payment methods (Card, Cash, QR Code, Wallet)",
+      "Tip selection with customizable percentages",
+      "Receipt generation (email or print)",
+      "Transaction fee calculation and display",
+      "Wallet integration with biometric verification",
+      "Split bill functionality",
+      "Real-time balance updates",
+      "Responsive dialog UI with tabs",
+      "Order summary with itemized list",
+      "Tax and service fee calculations",
+      "Change calculation for cash payments",
+      "Email receipt delivery option",
+      "Processing states and loading indicators"
+    ],
+
+    "paymentMethods": {
+      "card": {
+        "name": "Credit/Debit Card",
+        "fields": ["Last 4 digits of card"],
+        "icon": "Card icon SVG"
+      },
+      "cash": {
+        "name": "Cash Payment",
+        "fields": ["Cash amount", "Change calculation"],
+        "icon": "Cash icon SVG"
+      },
+      "qr": {
+        "name": "QR Code Payment",
+        "fields": ["QR code display"],
+        "icon": "QR code icon SVG"
+      },
+      "wallet": {
+        "name": "inWallet (INBONAIRE)",
+        "fields": ["Wallet balance", "Biometric verification"],
+        "icon": "Wallet icon SVG",
+        "features": [
+          "Balance check",
+          "Biometric auth",
+          "Transaction ID generation"
+        ]
+      }
+    },
+
+    "dependencies": {
+      "required": [
+        "@radix-ui/react-dialog",
+        "@radix-ui/react-label",
+        "@radix-ui/react-radio-group",
+        "@radix-ui/react-separator",
+        "@radix-ui/react-switch",
+        "@radix-ui/react-tabs",
+        "@radix-ui/react-progress",
+        "class-variance-authority",
+        "clsx",
+        "tailwind-merge",
+        "lucide-react"
+      ],
+      "devDependencies": [
+        "typescript",
+        "tailwindcss",
+        "@types/react",
+        "@types/react-dom"
+      ]
+    },
+
+    "notes": [
+      "Replace the Icon component with your own icon system or use lucide-react icons",
+      "Customize the business name, logo, and contact info in the receipt preview",
+      "Adjust tax rates and tip percentages based on your business requirements",
+      "Wallet balance and biometric verification are simulated - integrate with your backend",
+      "Transaction fee rates can be customized based on payment processor",
+      "All monetary values are formatted as USD - adjust formatCurrency for other currencies"
+    ]
+  }
+}
