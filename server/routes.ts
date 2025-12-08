@@ -102,7 +102,11 @@ async function seedDatabase() {
       priceRange: "MEDIUM",
       businessType: "RESTAURANT",
       isPremium: true,
-      ownerId: demoRestaurantOwner.id
+      ownerId: demoRestaurantOwner.id,
+      hasTableReservation: true,
+      acceptsOrders: true,
+      deliveryAvailable: true,
+      giftsEnabled: true
     });
 
     await storage.createBusinessCategory({
@@ -149,7 +153,10 @@ async function seedDatabase() {
       longitude: "-68.2795",
       priceRange: "HIGH",
       businessType: "SERVICE",
-      isPremium: false
+      isPremium: false,
+      hasBookingCalendar: true,
+      mobileServiceAvailable: true,
+      giftsEnabled: true
     });
 
     await storage.createBusinessCategory({
@@ -171,7 +178,10 @@ async function seedDatabase() {
       longitude: "-68.2789",
       priceRange: "LOW",
       businessType: "RESTAURANT",
-      isPremium: false
+      isPremium: false,
+      acceptsOrders: true,
+      deliveryAvailable: false,
+      giftsEnabled: true
     });
 
     await storage.createBusinessCategory({
@@ -191,7 +201,11 @@ async function seedDatabase() {
       longitude: "-68.2805",
       priceRange: "HIGH",
       businessType: "RESTAURANT",
-      isPremium: true
+      isPremium: true,
+      hasTableReservation: true,
+      acceptsOrders: true,
+      deliveryAvailable: false,
+      giftsEnabled: true
     });
 
     await storage.createBusinessCategory({
@@ -216,7 +230,10 @@ async function seedDatabase() {
       longitude: "-68.2820",
       priceRange: "MEDIUM",
       businessType: "RESTAURANT",
-      isPremium: false
+      isPremium: false,
+      acceptsOrders: true,
+      deliveryAvailable: false,
+      giftsEnabled: true
     });
 
     await storage.createBusinessCategory({
@@ -236,7 +253,10 @@ async function seedDatabase() {
       longitude: "-68.2756",
       priceRange: "MEDIUM",
       businessType: "RESTAURANT",
-      isPremium: true
+      isPremium: true,
+      acceptsOrders: true,
+      deliveryAvailable: true,
+      giftsEnabled: true
     });
 
     await storage.createBusinessCategory({

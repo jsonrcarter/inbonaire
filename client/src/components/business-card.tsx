@@ -1,4 +1,4 @@
-import { Star, MapPin, Clock, Heart, ExternalLink, ChefHat, Truck } from "lucide-react";
+import { Star, MapPin, Clock, Heart, ExternalLink, ChefHat, Truck, Store, ShoppingBag, Calendar, Wrench, Gift } from "lucide-react";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -30,6 +30,11 @@ interface BusinessCardProps {
     priceRangeMin?: number | null;
     priceRangeMax?: number | null;
     deliveryAvailable?: boolean;
+    acceptsOrders?: boolean;
+    hasTableReservation?: boolean;
+    hasBookingCalendar?: boolean;
+    mobileServiceAvailable?: boolean;
+    giftsEnabled?: boolean;
   };
   compact?: boolean;
   onViewMenu?: (business: any) => void;
@@ -216,7 +221,7 @@ export function BusinessCard({ business, compact = false, onViewMenu, showOrderB
           </div>
         )}
 
-        {/* Open/Closed Status Badge with Delivery Icon - Under Price Range */}
+        {/* Open/Closed Status Badge - Under Price Range */}
         {business.isOpen !== undefined && (
           <div className="mt-2 flex items-center gap-2">
             <Badge 
@@ -229,15 +234,44 @@ export function BusinessCard({ business, compact = false, onViewMenu, showOrderB
             >
               {business.isOpen ? "Open" : "Closed"}
             </Badge>
-            
-            {/* Delivery Icon - Only shown if business offers delivery */}
-            {business.deliveryAvailable && (
-              <div className="flex items-center" title="Delivery Available">
-                <Truck className="h-4 w-4 text-green-600 dark:text-green-400" />
-              </div>
-            )}
           </div>
         )}
+
+        {/* Order Type Indicators - Right under Open/Closed */}
+        {(() => {
+          const indicators: { icon: any; label: string; available: boolean }[] = [];
+          
+          if (business.businessType === 'RESTAURANT') {
+            if (business.hasTableReservation) indicators.push({ icon: Store, label: 'Dine-In', available: true });
+            if (business.acceptsOrders) indicators.push({ icon: ShoppingBag, label: 'Takeout', available: true });
+            if (business.deliveryAvailable) indicators.push({ icon: Truck, label: 'Delivery', available: true });
+          } else if (business.businessType === 'SERVICE') {
+            if (business.hasBookingCalendar) indicators.push({ icon: Calendar, label: 'Booking', available: true });
+            if (business.mobileServiceAvailable) indicators.push({ icon: Wrench, label: 'Mobile', available: true });
+          } else if (business.businessType === 'SHOP') {
+            if (business.acceptsOrders) indicators.push({ icon: ShoppingBag, label: 'Pickup', available: true });
+            if (business.deliveryAvailable) indicators.push({ icon: Truck, label: 'Delivery', available: true });
+          }
+          
+          if (business.giftsEnabled) indicators.push({ icon: Gift, label: 'Gift', available: true });
+          
+          if (indicators.length === 0) return null;
+          
+          return (
+            <div className="mt-1.5 flex flex-wrap items-center gap-1.5" data-testid={`order-types-${business.id}`}>
+              {indicators.map(({ icon: Icon, label }) => (
+                <div 
+                  key={label}
+                  className="flex items-center gap-1 px-1.5 py-0.5 rounded bg-muted/60 border border-border/50"
+                  title={label}
+                >
+                  <Icon className="h-3 w-3 text-muted-foreground" />
+                  <span className="text-[10px] font-medium text-muted-foreground">{label}</span>
+                </div>
+              ))}
+            </div>
+          );
+        })()}
       </CardHeader>
 
       <CardContent className="pt-0">

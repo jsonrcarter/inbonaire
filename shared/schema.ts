@@ -153,6 +153,12 @@ export const businesses = pgTable("businesses", {
   hasBookingCalendar: boolean("has_booking_calendar").default(false),
   hasStaffAssignment: boolean("has_staff_assignment").default(false),
 
+  // Order capability flags
+  acceptsOrders: boolean("accepts_orders").default(true),
+  deliveryAvailable: boolean("delivery_available").default(false),
+  mobileServiceAvailable: boolean("mobile_service_available").default(false),
+  giftsEnabled: boolean("gifts_enabled").default(true),
+
   // Layout preferences
   layoutStyle: text("layout_style"), // "restaurant", "retail", "service"
   displayMode: text("display_mode").default("grid"), // "grid", "list", "card"
