@@ -79,7 +79,7 @@ export function EnhancedOrderPopup({
   onOrderComplete 
 }: EnhancedOrderPopupProps) {
   const [orderType, setOrderType] = useState<"pickup" | "delivery">("pickup");
-  const [paymentMethod, setPaymentMethod] = useState<"inwallet" | "pool" | "card" | "cash">("card");
+  const [paymentMethod, setPaymentMethod] = useState<"inwallet" | "pool" | "card" | "cash" | "qr">("card");
   const [poolCode, setPoolCode] = useState("");
   const [poolQRCode, setPoolQRCode] = useState("");
   const [clientInfo, setClientInfo] = useState<ClientInfo>({
@@ -877,6 +877,21 @@ export function EnhancedOrderPopup({
                       <Badge variant="secondary" className="text-xs">Place Order</Badge>
                     </CardContent>
                   </Card>
+
+                  {/* QR Code */}
+                  <Card
+                    className={`cursor-pointer transition-all hover:shadow-lg ${
+                      paymentMethod === "qr" ? "ring-2 ring-primary" : ""
+                    }`}
+                    onClick={() => setPaymentMethod("qr")}
+                    data-testid="payment-tile-qr"
+                  >
+                    <CardContent className="p-4 flex flex-col items-center gap-2 text-center">
+                      <QrCode className="h-8 w-8 text-indigo-600" />
+                      <p className="font-medium text-sm">QR Code</p>
+                      <Badge variant="secondary" className="text-xs">Scan to Pay</Badge>
+                    </CardContent>
+                  </Card>
                 </div>
 
                 {/* Payment Method Details */}
@@ -1024,6 +1039,54 @@ export function EnhancedOrderPopup({
                   </Card>
                 )}
 
+                {paymentMethod === "qr" && (
+                  <Card className="border-indigo-200 bg-indigo-50/50">
+                    <CardHeader>
+                      <CardTitle className="text-base flex items-center gap-2">
+                        <QrCode className="h-5 w-5 text-indigo-600" />
+                        QR Code Payment
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent className="space-y-4">
+                      <p className="text-sm text-muted-foreground">
+                        Scan the QR code with your banking app to complete payment.
+                      </p>
+                      <div className="flex flex-col items-center justify-center p-4 bg-white rounded border">
+                        <div className="w-40 h-40 bg-white p-2 rounded-lg shadow-sm flex items-center justify-center">
+                          <svg viewBox="0 0 100 100" className="w-full h-full">
+                            <rect x="0" y="0" width="100" height="100" fill="white"/>
+                            <rect x="5" y="5" width="25" height="25" fill="black"/>
+                            <rect x="10" y="10" width="15" height="15" fill="white"/>
+                            <rect x="13" y="13" width="9" height="9" fill="black"/>
+                            <rect x="70" y="5" width="25" height="25" fill="black"/>
+                            <rect x="75" y="10" width="15" height="15" fill="white"/>
+                            <rect x="78" y="13" width="9" height="9" fill="black"/>
+                            <rect x="5" y="70" width="25" height="25" fill="black"/>
+                            <rect x="10" y="75" width="15" height="15" fill="white"/>
+                            <rect x="13" y="78" width="9" height="9" fill="black"/>
+                            <rect x="35" y="5" width="5" height="5" fill="black"/>
+                            <rect x="45" y="5" width="5" height="5" fill="black"/>
+                            <rect x="55" y="5" width="5" height="5" fill="black"/>
+                            <rect x="35" y="15" width="5" height="5" fill="black"/>
+                            <rect x="50" y="15" width="5" height="5" fill="black"/>
+                            <rect x="60" y="15" width="5" height="5" fill="black"/>
+                            <rect x="35" y="35" width="30" height="30" fill="black"/>
+                            <rect x="40" y="40" width="20" height="20" fill="white"/>
+                            <rect x="45" y="45" width="10" height="10" fill="black"/>
+                          </svg>
+                        </div>
+                        <p className="text-lg font-semibold mt-3">${total.toFixed(2)}</p>
+                        <p className="text-xs text-muted-foreground mt-1">
+                          Payment ID: QR-{Math.random().toString(36).substring(2, 8).toUpperCase()}
+                        </p>
+                      </div>
+                      <p className="text-xs text-center text-muted-foreground">
+                        Open your banking app and scan the QR code to complete payment
+                      </p>
+                    </CardContent>
+                  </Card>
+                )}
+
                 <Separator />
 
                 {/* Order Summary */}
@@ -1043,7 +1106,8 @@ export function EnhancedOrderPopup({
                       <span className="capitalize">
                         {paymentMethod === "inwallet" ? "InWallet" : 
                          paymentMethod === "pool" ? "Pool Payment" :
-                         paymentMethod === "card" ? "Card" : "Cash/Tap"}
+                         paymentMethod === "card" ? "Card" :
+                         paymentMethod === "qr" ? "QR Code" : "Cash/Tap"}
                       </span>
                     </div>
                     <Separator className="my-2" />
