@@ -2032,3 +2032,133 @@ export type InsertPhotoFlag = z.infer<typeof insertPhotoFlagSchema>;
 
 export type EventRating = typeof eventRatings.$inferSelect;
 export type InsertEventRating = z.infer<typeof insertEventRatingSchema>;
+
+// ============= GIFT ORDER SYSTEM =============
+
+// Gift order status enum
+export const giftOrderStatusEnum = pgEnum('gift_order_status', [
+  'INITIATED',       // Gift order created, waiting for QR scan
+  'PENDING_RECIPIENT', // Sender confirmed, waiting for recipient response
+  'ACCEPTED',        // Recipient accepted, order is active
+  'REJECTED',        // Recipient rejected the gift
+  'EXPIRED',         // 48-hour timeout, no response
+  'CANCELLED'        // Cancelled by sender or system
+]);
+
+// Wallet hold status enum
+export const walletHoldStatusEnum = pgEnum('wallet_hold_status', [
+  'ACTIVE',          // Funds are frozen
+  'RELEASED',        // Funds released back to user
+  'DEDUCTED'         // Funds deducted for completed transaction
+]);
+
+// Wallet transaction type enum
+export const walletTransactionTypeEnum = pgEnum('wallet_transaction_type', [
+  'CREDIT',          // Add funds
+  'DEBIT',           // Remove funds
+  'HOLD',            // Freeze funds
+  'RELEASE',         // Unfreeze funds
+  'GIFT_SENT',       // Gift payment sent
+  'GIFT_RECEIVED'    // Gift payment received
+]);
+
+// Gift Orders table
+export const giftOrders = pgTable("gift_orders", {
+  id: serial("id").primaryKey(),
+  giftCode: text("gift_code").notNull().unique(), // Unique code for QR
+  orderId: integer("order_id"), // Links to orders table when activated
+  businessId: integer("business_id").notNull(),
+  senderUserId: integer("sender_user_id"), // Null until consumer scans QR
+  recipientUserId: integer("recipient_user_id"), // Null until sender selects recipient
+  subtotal: decimal("subtotal", { precision: 10, scale: 2 }).notNull(),
+  tipAmount: decimal("tip_amount", { precision: 10, scale: 2 }).default('0.00'),
+  transactionFee: decimal("transaction_fee", { precision: 10, scale: 2 }).default('0.00'),
+  total: decimal("total", { precision: 10, scale: 2 }).notNull(),
+  giftMessage: text("gift_message"), // Optional message from sender
+  items: json("items").notNull(), // Snapshot of order items
+  status: giftOrderStatusEnum("status").default('INITIATED').notNull(),
+  holdId: integer("hold_id"), // Links to wallet_holds when funds frozen
+  expiresAt: timestamp("expires_at"), // 48-hour expiration for recipient response
+  respondedAt: timestamp("responded_at"), // When recipient accepted/rejected
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertGiftOrderSchema = createInsertSchema(giftOrders).omit({
+  id: true,
+  orderId: true,
+  holdId: true,
+  expiresAt: true,
+  respondedAt: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+// Wallet Holds table - tracks frozen funds
+export const walletHolds = pgTable("wallet_holds", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull(),
+  giftId: integer("gift_id"), // Links to gift_orders
+  amount: decimal("amount", { precision: 10, scale: 2 }).notNull(),
+  reason: text("reason").notNull(), // Description of why funds are held
+  status: walletHoldStatusEnum("status").default('ACTIVE').notNull(),
+  expiresAt: timestamp("expires_at"),
+  releasedAt: timestamp("released_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertWalletHoldSchema = createInsertSchema(walletHolds).omit({
+  id: true,
+  status: true,
+  releasedAt: true,
+  createdAt: true,
+});
+
+// Wallet Transactions table - audit trail for all wallet operations
+export const walletTransactions = pgTable("wallet_transactions", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull(),
+  type: walletTransactionTypeEnum("type").notNull(),
+  amount: decimal("amount", { precision: 10, scale: 2 }).notNull(),
+  balanceBefore: decimal("balance_before", { precision: 10, scale: 2 }).notNull(),
+  balanceAfter: decimal("balance_after", { precision: 10, scale: 2 }).notNull(),
+  description: text("description"),
+  giftId: integer("gift_id"), // Links to gift_orders if related
+  holdId: integer("hold_id"), // Links to wallet_holds if related
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertWalletTransactionSchema = createInsertSchema(walletTransactions).omit({
+  id: true,
+  createdAt: true,
+});
+
+// Gift notification table - track notifications sent for gifts
+export const giftNotifications = pgTable("gift_notifications", {
+  id: serial("id").primaryKey(),
+  giftId: integer("gift_id").notNull(),
+  userId: integer("user_id").notNull(), // Recipient
+  type: text("type").notNull(), // 'GIFT_RECEIVED', 'GIFT_REMINDER', 'GIFT_EXPIRED'
+  message: text("message"),
+  isRead: boolean("is_read").default(false).notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertGiftNotificationSchema = createInsertSchema(giftNotifications).omit({
+  id: true,
+  isRead: true,
+  createdAt: true,
+});
+
+// Gift types
+export type GiftOrder = typeof giftOrders.$inferSelect;
+export type InsertGiftOrder = z.infer<typeof insertGiftOrderSchema>;
+
+export type WalletHold = typeof walletHolds.$inferSelect;
+export type InsertWalletHold = z.infer<typeof insertWalletHoldSchema>;
+
+export type WalletTransaction = typeof walletTransactions.$inferSelect;
+export type InsertWalletTransaction = z.infer<typeof insertWalletTransactionSchema>;
+
+export type GiftNotification = typeof giftNotifications.$inferSelect;
+export type InsertGiftNotification = z.infer<typeof insertGiftNotificationSchema>;
