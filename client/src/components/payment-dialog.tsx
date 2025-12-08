@@ -18,7 +18,7 @@ import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { useToast } from "@/hooks/use-toast";
-import { CreditCard, Banknote, QrCode, Wallet, Fingerprint, Mail, Printer, Check, Loader2, Users } from "lucide-react";
+import { CreditCard, Banknote, QrCode, Wallet, Fingerprint, Mail, Printer, Check, Loader2, Users, Gift } from "lucide-react";
 
 // Types
 export interface PaymentItem {
@@ -63,6 +63,7 @@ interface PaymentDialogProps {
   orderId?: string;
   tipSuggestions?: number[];
   isOnlineOrder?: boolean;
+  isGiftOrder?: boolean;
 }
 
 // Utility functions
@@ -99,12 +100,20 @@ export function PaymentDialog({
   orderId,
   tipSuggestions = [15, 18, 20, 25],
   isOnlineOrder = false,
+  isGiftOrder = false,
 }: PaymentDialogProps) {
   const { toast } = useToast();
   
-  // State
+  // State - auto-select wallet for gift orders
   const [activeTab, setActiveTab] = useState('payment');
-  const [paymentMethod, setPaymentMethod] = useState<'card' | 'cash' | 'qr' | 'wallet' | 'pool'>('card');
+  const [paymentMethod, setPaymentMethod] = useState<'card' | 'cash' | 'qr' | 'wallet' | 'pool'>(isGiftOrder ? 'wallet' : 'card');
+  
+  // Force wallet payment for gift orders
+  useEffect(() => {
+    if (isGiftOrder && paymentMethod !== 'wallet') {
+      setPaymentMethod('wallet');
+    }
+  }, [isGiftOrder, paymentMethod]);
   
   // Handle tab change (no automatic payment method changes - radio controls method)
   const handleTabChange = (tab: string) => {
@@ -338,7 +347,15 @@ export function PaymentDialog({
 
             {/* Payment Tab */}
             <TabsContent value="payment" className="space-y-4 mt-4">
+              {isGiftOrder && (
+                <div className="p-3 bg-primary/10 rounded-lg border border-primary/20 flex items-center gap-2">
+                  <Gift className="h-4 w-4 text-primary" />
+                  <span className="text-sm text-primary font-medium">Gift orders can only be paid with inWallet</span>
+                </div>
+              )}
+              
               <RadioGroup value={paymentMethod} onValueChange={(v) => {
+                if (isGiftOrder) return; // Prevent changing payment method for gift orders
                 const newMethod = v as typeof paymentMethod;
                 setPaymentMethod(newMethod);
                 // Reset biometric state when switching away from wallet
@@ -350,7 +367,9 @@ export function PaymentDialog({
                 {/* Card Payment */}
                 <Label
                   htmlFor="method-card"
-                  className={`flex items-center justify-between p-4 rounded-lg border-2 cursor-pointer transition-colors ${
+                  className={`flex items-center justify-between p-4 rounded-lg border-2 transition-colors ${
+                    isGiftOrder ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'
+                  } ${
                     paymentMethod === 'card' ? 'border-primary bg-primary/5' : 'border-muted'
                   }`}
                   data-testid="payment-method-card"
@@ -362,13 +381,15 @@ export function PaymentDialog({
                       <p className="text-xs text-muted-foreground">Visa, Mastercard, Amex</p>
                     </div>
                   </div>
-                  <RadioGroupItem value="card" id="method-card" />
+                  <RadioGroupItem value="card" id="method-card" disabled={isGiftOrder} />
                 </Label>
 
                 {/* Cash Payment */}
                 <Label
                   htmlFor="method-cash"
-                  className={`flex items-center justify-between p-4 rounded-lg border-2 cursor-pointer transition-colors ${
+                  className={`flex items-center justify-between p-4 rounded-lg border-2 transition-colors ${
+                    isGiftOrder ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'
+                  } ${
                     paymentMethod === 'cash' ? 'border-primary bg-primary/5' : 'border-muted'
                   }`}
                   data-testid="payment-method-cash"
@@ -380,13 +401,15 @@ export function PaymentDialog({
                       <p className="text-xs text-muted-foreground">Pay with cash</p>
                     </div>
                   </div>
-                  <RadioGroupItem value="cash" id="method-cash" />
+                  <RadioGroupItem value="cash" id="method-cash" disabled={isGiftOrder} />
                 </Label>
 
                 {/* QR Code Payment */}
                 <Label
                   htmlFor="method-qr"
-                  className={`flex items-center justify-between p-4 rounded-lg border-2 cursor-pointer transition-colors ${
+                  className={`flex items-center justify-between p-4 rounded-lg border-2 transition-colors ${
+                    isGiftOrder ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'
+                  } ${
                     paymentMethod === 'qr' ? 'border-primary bg-primary/5' : 'border-muted'
                   }`}
                   data-testid="payment-method-qr"
@@ -398,7 +421,7 @@ export function PaymentDialog({
                       <p className="text-xs text-muted-foreground">Scan to pay</p>
                     </div>
                   </div>
-                  <RadioGroupItem value="qr" id="method-qr" />
+                  <RadioGroupItem value="qr" id="method-qr" disabled={isGiftOrder} />
                 </Label>
 
                 {/* inWallet Payment */}
@@ -422,7 +445,9 @@ export function PaymentDialog({
                 {/* Pool Payment */}
                 <Label
                   htmlFor="method-pool"
-                  className={`flex items-center justify-between p-4 rounded-lg border-2 cursor-pointer transition-colors ${
+                  className={`flex items-center justify-between p-4 rounded-lg border-2 transition-colors ${
+                    isGiftOrder ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'
+                  } ${
                     paymentMethod === 'pool' ? 'border-primary bg-primary/5' : 'border-muted'
                   }`}
                   data-testid="payment-method-pool"
@@ -434,7 +459,7 @@ export function PaymentDialog({
                       <p className="text-xs text-muted-foreground">Split with friends</p>
                     </div>
                   </div>
-                  <RadioGroupItem value="pool" id="method-pool" />
+                  <RadioGroupItem value="pool" id="method-pool" disabled={isGiftOrder} />
                 </Label>
               </RadioGroup>
 

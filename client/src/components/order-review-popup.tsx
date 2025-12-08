@@ -17,7 +17,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { PaymentDialog, PaymentItem, PaymentData } from "@/components/payment-dialog";
 import { useToast } from "@/hooks/use-toast";
-import { Plus, Minus, Trash2, ShoppingBag, MapPin, Clock, Store } from "lucide-react";
+import { Plus, Minus, Trash2, ShoppingBag, MapPin, Clock, Store, Gift } from "lucide-react";
 
 interface MenuItem {
   id: number;
@@ -62,13 +62,18 @@ export function OrderReviewPopup({
   const { toast } = useToast();
   
   // State
-  const [orderType, setOrderType] = useState<'dine-in' | 'takeout' | 'delivery'>('dine-in');
+  const [orderType, setOrderType] = useState<'dine-in' | 'takeout' | 'delivery' | 'gift'>('dine-in');
   const [customerName, setCustomerName] = useState('');
   const [customerPhone, setCustomerPhone] = useState('');
   const [deliveryAddress, setDeliveryAddress] = useState('');
   const [orderNotes, setOrderNotes] = useState('');
   const [tableNumber, setTableNumber] = useState('');
   const [showPaymentDialog, setShowPaymentDialog] = useState(false);
+  
+  // Gift order fields
+  const [recipientName, setRecipientName] = useState('');
+  const [recipientPhone, setRecipientPhone] = useState('');
+  const [giftMessage, setGiftMessage] = useState('');
   
   // Calculate cart items with details
   const cartItems = Object.entries(cart).map(([id, quantity]) => {
@@ -124,6 +129,25 @@ export function OrderReviewPopup({
       return false;
     }
     
+    if (orderType === 'gift') {
+      if (!recipientName.trim()) {
+        toast({
+          title: "Recipient Name Required",
+          description: "Please enter the gift recipient's name.",
+          variant: "destructive"
+        });
+        return false;
+      }
+      if (!recipientPhone.trim()) {
+        toast({
+          title: "Recipient Phone Required",
+          description: "Please enter the gift recipient's phone number.",
+          variant: "destructive"
+        });
+        return false;
+      }
+    }
+    
     return true;
   };
   
@@ -143,6 +167,11 @@ export function OrderReviewPopup({
       orderNotes,
       items: cartItems,
       businessName,
+      // Gift order data
+      isGift: orderType === 'gift',
+      recipientName: orderType === 'gift' ? recipientName : undefined,
+      recipientPhone: orderType === 'gift' ? recipientPhone : undefined,
+      giftMessage: orderType === 'gift' ? giftMessage : undefined,
     };
     
     toast({
@@ -179,7 +208,7 @@ export function OrderReviewPopup({
               {/* Order Type Selection */}
               <div className="space-y-3">
                 <Label className="text-base font-medium">Order Type</Label>
-                <RadioGroup value={orderType} onValueChange={(v) => setOrderType(v as typeof orderType)} className="grid grid-cols-3 gap-2">
+                <RadioGroup value={orderType} onValueChange={(v) => setOrderType(v as typeof orderType)} className="grid grid-cols-4 gap-2">
                   <Label
                     htmlFor="type-dine-in"
                     className={`flex flex-col items-center justify-center p-3 rounded-lg border-2 cursor-pointer transition-colors ${
@@ -187,8 +216,8 @@ export function OrderReviewPopup({
                     }`}
                     data-testid="order-type-dine-in"
                   >
-                    <Store className="h-5 w-5 mb-1" />
-                    <span className="text-sm">Dine-in</span>
+                    <Store className="h-4 w-4 mb-1" />
+                    <span className="text-xs">Dine-in</span>
                     <RadioGroupItem value="dine-in" id="type-dine-in" className="sr-only" />
                   </Label>
                   <Label
@@ -198,8 +227,8 @@ export function OrderReviewPopup({
                     }`}
                     data-testid="order-type-takeout"
                   >
-                    <ShoppingBag className="h-5 w-5 mb-1" />
-                    <span className="text-sm">Takeout</span>
+                    <ShoppingBag className="h-4 w-4 mb-1" />
+                    <span className="text-xs">Takeout</span>
                     <RadioGroupItem value="takeout" id="type-takeout" className="sr-only" />
                   </Label>
                   <Label
@@ -209,11 +238,25 @@ export function OrderReviewPopup({
                     }`}
                     data-testid="order-type-delivery"
                   >
-                    <MapPin className="h-5 w-5 mb-1" />
-                    <span className="text-sm">Delivery</span>
+                    <MapPin className="h-4 w-4 mb-1" />
+                    <span className="text-xs">Delivery</span>
                     <RadioGroupItem value="delivery" id="type-delivery" className="sr-only" />
                   </Label>
+                  <Label
+                    htmlFor="type-gift"
+                    className={`flex flex-col items-center justify-center p-3 rounded-lg border-2 cursor-pointer transition-colors ${
+                      orderType === 'gift' ? 'border-primary bg-primary/5' : 'border-muted'
+                    }`}
+                    data-testid="order-type-gift"
+                  >
+                    <Gift className="h-4 w-4 mb-1" />
+                    <span className="text-xs">Send Gift</span>
+                    <RadioGroupItem value="gift" id="type-gift" className="sr-only" />
+                  </Label>
                 </RadioGroup>
+                {orderType === 'gift' && (
+                  <p className="text-xs text-muted-foreground">Gift orders require payment via inWallet</p>
+                )}
               </div>
 
               {/* Customer Info */}
@@ -265,6 +308,50 @@ export function OrderReviewPopup({
                       rows={2}
                       data-testid="input-delivery-address"
                     />
+                  </div>
+                )}
+                
+                {orderType === 'gift' && (
+                  <div className="space-y-3 p-3 bg-primary/5 rounded-lg border border-primary/20">
+                    <div className="flex items-center gap-2 text-primary">
+                      <Gift className="h-4 w-4" />
+                      <span className="text-sm font-medium">Gift Recipient Details</span>
+                    </div>
+                    <div className="grid grid-cols-2 gap-3">
+                      <div className="space-y-2">
+                        <Label htmlFor="recipient-name">Recipient Name *</Label>
+                        <Input
+                          id="recipient-name"
+                          placeholder="Recipient's name"
+                          value={recipientName}
+                          onChange={(e) => setRecipientName(e.target.value)}
+                          data-testid="input-recipient-name"
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="recipient-phone">Recipient Phone *</Label>
+                        <Input
+                          id="recipient-phone"
+                          placeholder="Recipient's phone"
+                          value={recipientPhone}
+                          onChange={(e) => setRecipientPhone(e.target.value)}
+                          data-testid="input-recipient-phone"
+                        />
+                      </div>
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="gift-message">Gift Message (optional)</Label>
+                      <Textarea
+                        id="gift-message"
+                        placeholder="Add a personal message..."
+                        value={giftMessage}
+                        onChange={(e) => setGiftMessage(e.target.value)}
+                        rows={2}
+                        maxLength={200}
+                        data-testid="input-gift-message"
+                      />
+                      <p className="text-xs text-muted-foreground text-right">{giftMessage.length}/200</p>
+                    </div>
                   </div>
                 )}
               </div>
@@ -374,6 +461,7 @@ export function OrderReviewPopup({
         subtotal={subtotal}
         businessName={businessName}
         isOnlineOrder={orderType === 'delivery'}
+        isGiftOrder={orderType === 'gift'}
       />
     </>
   );
