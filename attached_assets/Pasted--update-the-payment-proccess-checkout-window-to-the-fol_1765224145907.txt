@@ -1,0 +1,73 @@
+/ update the payment proccess / checkout window to the following.
+
+Tab 1 =  Summary (Order summary)
+
+Show purchaced items and detail + cost (order summary)
+
+Do not show or add TAX (6%)
+
+Display Aditional cost here for online Bookng or Deliver cost or mobile service fee depending on the selection of the order type selected by user only dusplay whats neccesary.
+
+Consummer account online order : Display transaction fee (total only) customer pay this fee. ( 1.9% + $0.10)
+
+Business account in person, POS order : DO NOT SHOW OR DISPLAY TRANSACTION FEE ON RECEIPT or in Summary. (BUSINESS OWNER PAYS TRANSACTON FEE and they can see it in order history tab internally)  ( 1.9% + $0.10)
+
+Tip Box (Add Tip):  10% - 15% - 20% - Custom   (tips are optional, not required)
+Next Button (to next tab in the checkout process)
+
+
+Tab 2 = Order Type (Restaurant business type)
+
+Dine-in  (only show option If available by business) - (When selected open/show/display booking calendar showing availability and booking time selection and other booking detail), make sure this is super well developped)
+
+Take Out (only show option If available by business)
+
+Delivery (only show option If available by business)
+
+Send gift button
+
+
+Order Type (Service business Type)
+
+Online Booking :  (only show option If available by business) - (When selected open/show/display booking calendar showing availability and booking time selection and other booking detail), make sure this is super well developped)
+
+Mobile Service (Come to you):  (only show option If available by business)
+
+Send gift button
+
+
+Order Type (Retail business Type)
+
+Pick Up   ( grab and go) (only show option If available by business)
+
+Delivery (only show option If available by business)
+
+Send gift button  (only show option If available by business)
+
+MAKE SURE EACH BUSINESS TYPE HAS THEIR SPECIFICATIONS FOR PLACING ORDERS.
+
+
+REMEMBER NOT ALL BUSINESS OFFER ONLINE ORDERING AND BOOKINGS,  SO BUSINESSES CAN TURN OFF ALL OPTION FOR ONLINE ORDERS, PICKUP, GIFTS ECT. WHEN TURNED OFF AND NOT AVAILABLE BY BUSINEDD. DO NOT DISPLAY ANY OPTIONS TO ADD TO CART, FAVORATES OR BOOKING. ALL BUSINESS TYPS.!
+
+TAB 3 = Payment:
+
+Pool Payment:  Enable Pool payment button.  When clicked. payment methods are hidden (no longer visible). and pool payment details / menu opens.   ( Pool members (add members button) and pool members name box, ammount paying and payment options per guest. -  Total Contribution, Bill total,  Status display (access/shortage).
+
+Pool Status and indicator (glowing animated meter display
+
+Invite to Pool (invite to table pot) Unique/Exclusive QR Code, Share button, Invicte code display)
+
+Place Order Button (after order is placed, automatically goes to Last tab (Tab 4) whitch Receipt tab
+
+
+Tab 4 = Receipt  (Only opens after Place order button was clicked (order made)
+
+Print (physical receipt button and funtion) BUSINESS ACCOUNT ONLY* button
+
+Email (Digital Receipt).  button (BUSINESS ACCOUNTS ONLY**)
+
+Download (Digital Receipt).   button
+
+Receipt Preview window/box
+
+Finish Button ((Add to my transaction history tab/digital book))   (all the way on the bottom. when clicked. checkout window closes.
