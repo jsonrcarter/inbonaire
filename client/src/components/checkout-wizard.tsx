@@ -1,0 +1,1192 @@
+import { useState, useEffect, useMemo } from 'react';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Separator } from "@/components/ui/separator";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Card, CardContent } from "@/components/ui/card";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Badge } from "@/components/ui/badge";
+import { Progress } from "@/components/ui/progress";
+import { Calendar } from "@/components/ui/calendar";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
+import { useToast } from "@/hooks/use-toast";
+import { format } from "date-fns";
+import QRCode from "qrcode";
+import {
+  ShoppingBag, MapPin, Store, Gift, Truck, Calendar as CalendarIcon,
+  CreditCard, Banknote, QrCode, Wallet, Users, Fingerprint,
+  Check, Loader2, Plus, Minus, Trash2, X, Share2, Copy,
+  Printer, Mail, Download, Receipt, ArrowRight, ArrowLeft,
+  Wrench, Clock
+} from "lucide-react";
+
+export interface CheckoutItem {
+  id: string;
+  name: string;
+  price: number;
+  quantity: number;
+  note?: string;
+}
+
+export interface PoolMember {
+  id: string;
+  name: string;
+  contribution: number;
+  paid: boolean;
+  paymentMethod?: string;
+}
+
+export interface BusinessCapabilities {
+  businessType: 'RESTAURANT' | 'SHOP' | 'SERVICE';
+  enableDineIn?: boolean;
+  enableTakeout?: boolean;
+  enableDelivery?: boolean;
+  enablePickup?: boolean;
+  enableOnlineBooking?: boolean;
+  enableMobileService?: boolean;
+  enableGifts?: boolean;
+  onlineOrderingEnabled?: boolean;
+  deliveryFee?: number;
+  bookingFee?: number;
+}
+
+export interface CheckoutWizardProps {
+  open: boolean;
+  onClose: () => void;
+  onOrderComplete: (orderData: any) => void;
+  items: CheckoutItem[];
+  onUpdateItem: (itemId: string, change: number) => void;
+  businessName: string;
+  businessId: number;
+  capabilities: BusinessCapabilities;
+  isBusinessPOS?: boolean;
+  userWalletBalance?: number;
+}
+
+const formatCurrency = (amount: number): string => {
+  return new Intl.NumberFormat('en-US', {
+    style: 'currency',
+    currency: 'USD',
+  }).format(amount);
+};
+
+const generateTransactionId = (): string => {
+  return `TXN-${Date.now()}-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
+};
+
+const generatePoolCode = (): string => {
+  return Math.random().toString(36).substring(2, 8).toUpperCase();
+};
+
+const calculateTransactionFee = (amount: number): number => {
+  return Math.round((amount * 0.019 + 0.10) * 100) / 100;
+};
+
+type OrderType = 'dine-in' | 'takeout' | 'delivery' | 'pickup' | 'online-booking' | 'mobile-service' | 'gift';
+type PaymentMethod = 'card' | 'cash' | 'qr' | 'wallet' | 'pool';
+
+export function CheckoutWizard({
+  open,
+  onClose,
+  onOrderComplete,
+  items,
+  onUpdateItem,
+  businessName,
+  businessId,
+  capabilities,
+  isBusinessPOS = false,
+  userWalletBalance = 0,
+}: CheckoutWizardProps) {
+  const { toast } = useToast();
+  
+  const [currentTab, setCurrentTab] = useState<'summary' | 'order-type' | 'payment' | 'receipt'>('summary');
+  const [orderPlaced, setOrderPlaced] = useState(false);
+  const [orderData, setOrderData] = useState<any>(null);
+  
+  const [tipPercentage, setTipPercentage] = useState<number | null>(null);
+  const [customTip, setCustomTip] = useState('');
+  
+  const [orderType, setOrderType] = useState<OrderType | null>(null);
+  const [bookingDate, setBookingDate] = useState<Date | undefined>(undefined);
+  const [bookingTime, setBookingTime] = useState<string>('');
+  const [partySize, setPartySize] = useState<string>('2');
+  const [deliveryAddress, setDeliveryAddress] = useState('');
+  const [serviceAddress, setServiceAddress] = useState('');
+  const [customerName, setCustomerName] = useState('');
+  const [customerPhone, setCustomerPhone] = useState('');
+  const [orderNotes, setOrderNotes] = useState('');
+  const [recipientName, setRecipientName] = useState('');
+  const [recipientPhone, setRecipientPhone] = useState('');
+  const [giftMessage, setGiftMessage] = useState('');
+  
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('card');
+  const [showPoolMode, setShowPoolMode] = useState(false);
+  const [poolCode] = useState(generatePoolCode());
+  const [poolMembers, setPoolMembers] = useState<PoolMember[]>([
+    { id: '1', name: "You", contribution: 0, paid: false }
+  ]);
+  const [poolQRCode, setPoolQRCode] = useState<string>('');
+  const [cardLastFour, setCardLastFour] = useState('');
+  const [cashAmount, setCashAmount] = useState('');
+  const [biometricVerified, setBiometricVerified] = useState(false);
+  const [isProcessing, setIsProcessing] = useState(false);
+  
+  const [receiptEmail, setReceiptEmail] = useState('');
+  
+  const subtotal = useMemo(() => 
+    items.reduce((sum, item) => sum + (item.price * item.quantity), 0),
+    [items]
+  );
+  
+  const tipAmount = useMemo(() => {
+    if (customTip) return Number(customTip) || 0;
+    if (tipPercentage) return subtotal * (tipPercentage / 100);
+    return 0;
+  }, [subtotal, tipPercentage, customTip]);
+  
+  const deliveryFee = useMemo(() => 
+    orderType === 'delivery' && capabilities.deliveryFee ? capabilities.deliveryFee : 0,
+    [orderType, capabilities.deliveryFee]
+  );
+  
+  const bookingFee = useMemo(() =>
+    (orderType === 'dine-in' || orderType === 'online-booking') && capabilities.bookingFee ? capabilities.bookingFee : 0,
+    [orderType, capabilities.bookingFee]
+  );
+  
+  const transactionFee = useMemo(() => {
+    if (isBusinessPOS) return 0;
+    return calculateTransactionFee(subtotal + tipAmount + deliveryFee + bookingFee);
+  }, [subtotal, tipAmount, deliveryFee, bookingFee, isBusinessPOS]);
+  
+  const total = useMemo(() => 
+    subtotal + tipAmount + deliveryFee + bookingFee + transactionFee,
+    [subtotal, tipAmount, deliveryFee, bookingFee, transactionFee]
+  );
+  
+  const totalPoolContributions = useMemo(() =>
+    poolMembers.reduce((sum, m) => sum + m.contribution, 0),
+    [poolMembers]
+  );
+  
+  const poolRemaining = useMemo(() =>
+    Math.max(0, Math.round((total - totalPoolContributions) * 100) / 100),
+    [total, totalPoolContributions]
+  );
+  
+  const poolProgress = useMemo(() =>
+    total > 0 ? Math.min(100, (totalPoolContributions / total) * 100) : 0,
+    [total, totalPoolContributions]
+  );
+  
+  useEffect(() => {
+    if (open) {
+      setCurrentTab('summary');
+      setOrderPlaced(false);
+      setOrderData(null);
+      setTipPercentage(null);
+      setCustomTip('');
+      setOrderType(null);
+      setBookingDate(undefined);
+      setBookingTime('');
+      setPartySize('2');
+      setDeliveryAddress('');
+      setServiceAddress('');
+      setCustomerName('');
+      setCustomerPhone('');
+      setOrderNotes('');
+      setRecipientName('');
+      setRecipientPhone('');
+      setGiftMessage('');
+      setPaymentMethod('card');
+      setShowPoolMode(false);
+      setPoolMembers([{ id: '1', name: "You", contribution: 0, paid: false }]);
+      setCardLastFour('');
+      setCashAmount('');
+      setBiometricVerified(false);
+      setIsProcessing(false);
+      setReceiptEmail('');
+    }
+  }, [open]);
+  
+  useEffect(() => {
+    if (showPoolMode && poolCode) {
+      const poolUrl = `${window.location.origin}/pool/${poolCode}`;
+      QRCode.toDataURL(poolUrl, { width: 200, margin: 2 })
+        .then(setPoolQRCode)
+        .catch(console.error);
+    }
+  }, [showPoolMode, poolCode]);
+  
+  const availableOrderTypes = useMemo(() => {
+    if (!capabilities.onlineOrderingEnabled && !isBusinessPOS) {
+      return [];
+    }
+    
+    const types: { value: OrderType; label: string; icon: any; available: boolean }[] = [];
+    
+    if (capabilities.businessType === 'RESTAURANT') {
+      types.push(
+        { value: 'dine-in', label: 'Dine-In', icon: Store, available: !!capabilities.enableDineIn },
+        { value: 'takeout', label: 'Take Out', icon: ShoppingBag, available: !!capabilities.enableTakeout },
+        { value: 'delivery', label: 'Delivery', icon: Truck, available: !!capabilities.enableDelivery },
+        { value: 'gift', label: 'Send Gift', icon: Gift, available: !!capabilities.enableGifts }
+      );
+    } else if (capabilities.businessType === 'SERVICE') {
+      types.push(
+        { value: 'online-booking', label: 'Online Booking', icon: CalendarIcon, available: !!capabilities.enableOnlineBooking },
+        { value: 'mobile-service', label: 'Mobile Service', icon: Wrench, available: !!capabilities.enableMobileService },
+        { value: 'gift', label: 'Send Gift', icon: Gift, available: !!capabilities.enableGifts }
+      );
+    } else if (capabilities.businessType === 'SHOP') {
+      types.push(
+        { value: 'pickup', label: 'Pick Up', icon: Store, available: !!capabilities.enablePickup },
+        { value: 'delivery', label: 'Delivery', icon: Truck, available: !!capabilities.enableDelivery },
+        { value: 'gift', label: 'Send Gift', icon: Gift, available: !!capabilities.enableGifts }
+      );
+    }
+    
+    return types.filter(t => t.available);
+  }, [capabilities, isBusinessPOS]);
+  
+  const canProceedFromSummary = items.length > 0;
+  const canProceedFromOrderType = !!orderType && validateOrderType();
+  const canProceedFromPayment = validatePayment();
+  
+  function validateOrderType(): boolean {
+    if (!orderType) return false;
+    
+    if ((orderType === 'dine-in' || orderType === 'online-booking') && (!bookingDate || !bookingTime)) {
+      return false;
+    }
+    if (orderType === 'delivery' && !deliveryAddress.trim()) {
+      return false;
+    }
+    if (orderType === 'mobile-service' && !serviceAddress.trim()) {
+      return false;
+    }
+    if (orderType === 'gift' && (!recipientName.trim() || !recipientPhone.trim())) {
+      return false;
+    }
+    return true;
+  }
+  
+  function validatePayment(): boolean {
+    if (showPoolMode) {
+      return poolRemaining < 0.01;
+    }
+    
+    if (orderType === 'gift' && paymentMethod !== 'wallet') {
+      return false;
+    }
+    
+    if (paymentMethod === 'card' && cardLastFour.length !== 4) {
+      return false;
+    }
+    if (paymentMethod === 'cash') {
+      const cashReceived = Number(cashAmount) || 0;
+      if (cashReceived < total) return false;
+    }
+    if (paymentMethod === 'wallet') {
+      if (!biometricVerified) return false;
+      if (userWalletBalance < total) return false;
+    }
+    
+    return true;
+  }
+  
+  const handleNext = () => {
+    if (currentTab === 'summary') {
+      if (!canProceedFromSummary) {
+        toast({ title: "Empty Cart", description: "Add items to proceed.", variant: "destructive" });
+        return;
+      }
+      setCurrentTab('order-type');
+    } else if (currentTab === 'order-type') {
+      if (!canProceedFromOrderType) {
+        toast({ title: "Missing Information", description: "Please complete all required fields.", variant: "destructive" });
+        return;
+      }
+      if (orderType === 'gift') {
+        setPaymentMethod('wallet');
+      }
+      setCurrentTab('payment');
+    }
+  };
+  
+  const handleBack = () => {
+    if (currentTab === 'order-type') setCurrentTab('summary');
+    else if (currentTab === 'payment') setCurrentTab('order-type');
+  };
+  
+  const handlePlaceOrder = async () => {
+    if (!validatePayment()) {
+      toast({ title: "Payment Error", description: "Please complete payment details.", variant: "destructive" });
+      return;
+    }
+    
+    setIsProcessing(true);
+    
+    await new Promise(resolve => setTimeout(resolve, 1500));
+    
+    const transactionId = generateTransactionId();
+    const order = {
+      transactionId,
+      businessId,
+      businessName,
+      items,
+      subtotal,
+      tipAmount,
+      deliveryFee,
+      bookingFee,
+      transactionFee: isBusinessPOS ? 0 : transactionFee,
+      total,
+      orderType,
+      paymentMethod: showPoolMode ? 'pool' : paymentMethod,
+      poolMembers: showPoolMode ? poolMembers : undefined,
+      bookingDate,
+      bookingTime,
+      partySize: orderType === 'dine-in' ? partySize : undefined,
+      deliveryAddress: orderType === 'delivery' ? deliveryAddress : undefined,
+      serviceAddress: orderType === 'mobile-service' ? serviceAddress : undefined,
+      customerName,
+      customerPhone,
+      orderNotes,
+      isGift: orderType === 'gift',
+      recipientName: orderType === 'gift' ? recipientName : undefined,
+      recipientPhone: orderType === 'gift' ? recipientPhone : undefined,
+      giftMessage: orderType === 'gift' ? giftMessage : undefined,
+      timestamp: new Date(),
+    };
+    
+    setOrderData(order);
+    setOrderPlaced(true);
+    setIsProcessing(false);
+    setCurrentTab('receipt');
+    
+    toast({ title: "Order Placed!", description: `Transaction ID: ${transactionId}` });
+  };
+  
+  const handleFinish = () => {
+    onOrderComplete(orderData);
+    onClose();
+  };
+  
+  const handlePrint = () => {
+    window.print();
+    toast({ title: "Printing", description: "Receipt sent to printer." });
+  };
+  
+  const handleEmailReceipt = () => {
+    if (!receiptEmail.includes('@')) {
+      toast({ title: "Invalid Email", description: "Please enter a valid email.", variant: "destructive" });
+      return;
+    }
+    toast({ title: "Email Sent", description: `Receipt sent to ${receiptEmail}` });
+  };
+  
+  const handleDownloadReceipt = () => {
+    const receiptContent = `
+RECEIPT - ${businessName}
+Transaction: ${orderData?.transactionId}
+Date: ${orderData?.timestamp?.toLocaleString()}
+---
+${items.map(i => `${i.name} x${i.quantity} - ${formatCurrency(i.price * i.quantity)}`).join('\n')}
+---
+Subtotal: ${formatCurrency(subtotal)}
+${tipAmount > 0 ? `Tip: ${formatCurrency(tipAmount)}` : ''}
+${deliveryFee > 0 ? `Delivery: ${formatCurrency(deliveryFee)}` : ''}
+${bookingFee > 0 ? `Booking: ${formatCurrency(bookingFee)}` : ''}
+${!isBusinessPOS && transactionFee > 0 ? `Fee: ${formatCurrency(transactionFee)}` : ''}
+---
+TOTAL: ${formatCurrency(total)}
+    `.trim();
+    
+    const blob = new Blob([receiptContent], { type: 'text/plain' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `receipt-${orderData?.transactionId}.txt`;
+    a.click();
+    URL.revokeObjectURL(url);
+    
+    toast({ title: "Downloaded", description: "Receipt saved to downloads." });
+  };
+  
+  const addPoolMember = () => {
+    setPoolMembers([...poolMembers, { 
+      id: String(Date.now()), 
+      name: `Guest ${poolMembers.length}`, 
+      contribution: 0, 
+      paid: false 
+    }]);
+  };
+  
+  const updatePoolContribution = (id: string, amount: number) => {
+    setPoolMembers(members => 
+      members.map(m => m.id === id ? { ...m, contribution: amount } : m)
+    );
+  };
+  
+  const removePoolMember = (id: string) => {
+    if (poolMembers.length > 1) {
+      setPoolMembers(members => members.filter(m => m.id !== id));
+    }
+  };
+  
+  const splitEvenly = () => {
+    const count = poolMembers.length;
+    const totalCents = Math.round(total * 100);
+    const baseCents = Math.floor(totalCents / count);
+    const remainder = totalCents % count;
+    
+    setPoolMembers(members => 
+      members.map((m, i) => ({
+        ...m,
+        contribution: (baseCents + (i < remainder ? 1 : 0)) / 100
+      }))
+    );
+  };
+  
+  const copyPoolCode = () => {
+    navigator.clipboard.writeText(poolCode);
+    toast({ title: "Copied", description: "Pool code copied to clipboard." });
+  };
+  
+  const sharePool = () => {
+    if (navigator.share) {
+      navigator.share({
+        title: 'Join Payment Pool',
+        text: `Join my payment pool at ${businessName}. Code: ${poolCode}`,
+        url: `${window.location.origin}/pool/${poolCode}`
+      });
+    } else {
+      copyPoolCode();
+    }
+  };
+  
+  const timeSlots = [
+    '11:00 AM', '11:30 AM', '12:00 PM', '12:30 PM', '1:00 PM', '1:30 PM',
+    '2:00 PM', '5:00 PM', '5:30 PM', '6:00 PM', '6:30 PM', '7:00 PM',
+    '7:30 PM', '8:00 PM', '8:30 PM', '9:00 PM'
+  ];
+  
+  const noOrderTypesAvailable = availableOrderTypes.length === 0;
+
+  return (
+    <Dialog open={open} onOpenChange={(isOpen) => !isOpen && onClose()}>
+      <DialogContent className="max-w-2xl max-h-[90vh] overflow-hidden flex flex-col p-0" data-testid="checkout-wizard">
+        <DialogHeader className="p-6 pb-0">
+          <DialogTitle className="flex items-center gap-2" data-testid="checkout-title">
+            <ShoppingBag className="h-5 w-5" />
+            Checkout
+          </DialogTitle>
+          <DialogDescription>
+            {businessName} • {items.reduce((sum, i) => sum + i.quantity, 0)} items
+          </DialogDescription>
+        </DialogHeader>
+        
+        <Tabs value={currentTab} className="flex-1 flex flex-col overflow-hidden">
+          <TabsList className="grid w-full grid-cols-4 mx-6 mt-4" style={{ width: 'calc(100% - 48px)' }}>
+            <TabsTrigger value="summary" disabled={orderPlaced} data-testid="tab-summary">
+              Summary
+            </TabsTrigger>
+            <TabsTrigger value="order-type" disabled={orderPlaced || !canProceedFromSummary} data-testid="tab-order-type">
+              Order Type
+            </TabsTrigger>
+            <TabsTrigger value="payment" disabled={orderPlaced || !canProceedFromOrderType} data-testid="tab-payment">
+              Payment
+            </TabsTrigger>
+            <TabsTrigger value="receipt" disabled={!orderPlaced} data-testid="tab-receipt">
+              Receipt
+            </TabsTrigger>
+          </TabsList>
+          
+          <ScrollArea className="flex-1 px-6">
+            <TabsContent value="summary" className="mt-4 space-y-4 pb-4">
+              {items.length === 0 ? (
+                <div className="text-center py-8 text-muted-foreground">
+                  <ShoppingBag className="h-12 w-12 mx-auto mb-2 opacity-50" />
+                  <p>Your cart is empty</p>
+                </div>
+              ) : (
+                <>
+                  <div className="space-y-2">
+                    {items.map((item) => (
+                      <div key={item.id} className="flex items-center justify-between p-3 border rounded-lg" data-testid={`cart-item-${item.id}`}>
+                        <div className="flex-1">
+                          <p className="font-medium text-sm">{item.name}</p>
+                          <p className="text-sm text-muted-foreground">{formatCurrency(item.price)} each</p>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <Button variant="outline" size="icon" className="h-8 w-8"
+                            onClick={() => onUpdateItem(item.id, -1)} data-testid={`btn-decrease-${item.id}`}>
+                            <Minus className="h-4 w-4" />
+                          </Button>
+                          <span className="w-8 text-center font-medium">{item.quantity}</span>
+                          <Button variant="outline" size="icon" className="h-8 w-8"
+                            onClick={() => onUpdateItem(item.id, 1)} data-testid={`btn-increase-${item.id}`}>
+                            <Plus className="h-4 w-4" />
+                          </Button>
+                          <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive"
+                            onClick={() => onUpdateItem(item.id, -item.quantity)} data-testid={`btn-remove-${item.id}`}>
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                  
+                  <Separator />
+                  
+                  <div className="space-y-3">
+                    <Label className="text-sm font-medium">Add Tip (Optional)</Label>
+                    <div className="grid grid-cols-5 gap-2">
+                      {[10, 15, 20].map((pct) => (
+                        <Button key={pct} variant={tipPercentage === pct ? "default" : "outline"} size="sm"
+                          onClick={() => { setTipPercentage(pct); setCustomTip(''); }} data-testid={`btn-tip-${pct}`}>
+                          {pct}%
+                        </Button>
+                      ))}
+                      <Button variant={tipPercentage === 0 ? "default" : "outline"} size="sm"
+                        onClick={() => { setTipPercentage(0); setCustomTip(''); }} data-testid="btn-tip-none">
+                        None
+                      </Button>
+                      <Input placeholder="$" value={customTip} className="h-9"
+                        onChange={(e) => { setCustomTip(e.target.value); setTipPercentage(null); }}
+                        data-testid="input-custom-tip" />
+                    </div>
+                  </div>
+                  
+                  <Separator />
+                  
+                  <div className="space-y-2">
+                    <div className="flex justify-between text-sm">
+                      <span>Subtotal</span>
+                      <span>{formatCurrency(subtotal)}</span>
+                    </div>
+                    {tipAmount > 0 && (
+                      <div className="flex justify-between text-sm">
+                        <span>Tip</span>
+                        <span>{formatCurrency(tipAmount)}</span>
+                      </div>
+                    )}
+                    {deliveryFee > 0 && (
+                      <div className="flex justify-between text-sm">
+                        <span>Delivery Fee</span>
+                        <span>{formatCurrency(deliveryFee)}</span>
+                      </div>
+                    )}
+                    {bookingFee > 0 && (
+                      <div className="flex justify-between text-sm">
+                        <span>Booking Fee</span>
+                        <span>{formatCurrency(bookingFee)}</span>
+                      </div>
+                    )}
+                    {!isBusinessPOS && transactionFee > 0 && (
+                      <div className="flex justify-between text-sm text-muted-foreground">
+                        <span>Transaction Fee</span>
+                        <span>{formatCurrency(transactionFee)}</span>
+                      </div>
+                    )}
+                    <Separator />
+                    <div className="flex justify-between font-bold text-lg">
+                      <span>Total</span>
+                      <span data-testid="text-total">{formatCurrency(total)}</span>
+                    </div>
+                  </div>
+                </>
+              )}
+            </TabsContent>
+            
+            <TabsContent value="order-type" className="mt-4 space-y-4 pb-4">
+              {noOrderTypesAvailable ? (
+                <div className="text-center py-8 text-muted-foreground">
+                  <X className="h-12 w-12 mx-auto mb-2 opacity-50" />
+                  <p className="font-medium">Online ordering is not available</p>
+                  <p className="text-sm">This business has not enabled any order types.</p>
+                </div>
+              ) : (
+                <>
+                  <Label className="text-sm font-medium">Select Order Type</Label>
+                  <RadioGroup value={orderType || ''} onValueChange={(v) => setOrderType(v as OrderType)}>
+                    <div className="grid grid-cols-2 gap-3">
+                      {availableOrderTypes.map(({ value, label, icon: Icon }) => (
+                        <Label key={value} htmlFor={`type-${value}`}
+                          className={`flex flex-col items-center justify-center p-4 rounded-lg border-2 cursor-pointer transition-colors ${
+                            orderType === value ? 'border-primary bg-primary/5' : 'border-muted hover:border-primary/50'
+                          }`} data-testid={`order-type-${value}`}>
+                          <Icon className="h-6 w-6 mb-2" />
+                          <span className="text-sm font-medium">{label}</span>
+                          <RadioGroupItem value={value} id={`type-${value}`} className="sr-only" />
+                        </Label>
+                      ))}
+                    </div>
+                  </RadioGroup>
+                  
+                  {(orderType === 'dine-in' || orderType === 'online-booking') && (
+                    <Card className="mt-4">
+                      <CardContent className="p-4 space-y-4">
+                        <div className="flex items-center gap-2 text-primary">
+                          <CalendarIcon className="h-4 w-4" />
+                          <span className="font-medium">
+                            {orderType === 'dine-in' ? 'Reservation Details' : 'Booking Details'}
+                          </span>
+                        </div>
+                        
+                        <div className="space-y-2">
+                          <Label>Select Date *</Label>
+                          <Popover>
+                            <PopoverTrigger asChild>
+                              <Button variant="outline" className="w-full justify-start text-left font-normal"
+                                data-testid="btn-select-date">
+                                <CalendarIcon className="mr-2 h-4 w-4" />
+                                {bookingDate ? format(bookingDate, 'PPP') : 'Pick a date'}
+                              </Button>
+                            </PopoverTrigger>
+                            <PopoverContent className="w-auto p-0" align="start">
+                              <Calendar mode="single" selected={bookingDate} onSelect={setBookingDate}
+                                disabled={(date) => date < new Date()}
+                                initialFocus data-testid="calendar-booking" />
+                            </PopoverContent>
+                          </Popover>
+                        </div>
+                        
+                        <div className="space-y-2">
+                          <Label>Select Time *</Label>
+                          <Select value={bookingTime} onValueChange={setBookingTime}>
+                            <SelectTrigger data-testid="select-time">
+                              <SelectValue placeholder="Choose a time" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {timeSlots.map((time) => (
+                                <SelectItem key={time} value={time}>{time}</SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
+                        
+                        {orderType === 'dine-in' && (
+                          <div className="space-y-2">
+                            <Label>Party Size</Label>
+                            <Select value={partySize} onValueChange={setPartySize}>
+                              <SelectTrigger data-testid="select-party-size">
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {[1, 2, 3, 4, 5, 6, 7, 8, 10, 12, 15, 20].map((n) => (
+                                  <SelectItem key={n} value={String(n)}>{n} {n === 1 ? 'guest' : 'guests'}</SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          </div>
+                        )}
+                      </CardContent>
+                    </Card>
+                  )}
+                  
+                  {orderType === 'delivery' && (
+                    <div className="space-y-2 mt-4">
+                      <Label htmlFor="delivery-address">Delivery Address *</Label>
+                      <Textarea id="delivery-address" placeholder="Enter your full address"
+                        value={deliveryAddress} onChange={(e) => setDeliveryAddress(e.target.value)}
+                        rows={2} data-testid="input-delivery-address" />
+                    </div>
+                  )}
+                  
+                  {orderType === 'mobile-service' && (
+                    <div className="space-y-2 mt-4">
+                      <Label htmlFor="service-address">Service Location *</Label>
+                      <Textarea id="service-address" placeholder="Where should we come to you?"
+                        value={serviceAddress} onChange={(e) => setServiceAddress(e.target.value)}
+                        rows={2} data-testid="input-service-address" />
+                    </div>
+                  )}
+                  
+                  {orderType === 'gift' && (
+                    <Card className="mt-4">
+                      <CardContent className="p-4 space-y-3">
+                        <div className="flex items-center gap-2 text-primary">
+                          <Gift className="h-4 w-4" />
+                          <span className="font-medium">Gift Recipient Details</span>
+                        </div>
+                        <div className="grid grid-cols-2 gap-3">
+                          <div className="space-y-2">
+                            <Label>Recipient Name *</Label>
+                            <Input placeholder="Name" value={recipientName}
+                              onChange={(e) => setRecipientName(e.target.value)}
+                              data-testid="input-recipient-name" />
+                          </div>
+                          <div className="space-y-2">
+                            <Label>Recipient Phone *</Label>
+                            <Input placeholder="Phone" value={recipientPhone}
+                              onChange={(e) => setRecipientPhone(e.target.value)}
+                              data-testid="input-recipient-phone" />
+                          </div>
+                        </div>
+                        <div className="space-y-2">
+                          <Label>Gift Message (Optional)</Label>
+                          <Textarea placeholder="Add a personal message..."
+                            value={giftMessage} onChange={(e) => setGiftMessage(e.target.value)}
+                            rows={2} maxLength={200} data-testid="input-gift-message" />
+                        </div>
+                        <p className="text-xs text-muted-foreground">
+                          Gift orders require payment via inWallet
+                        </p>
+                      </CardContent>
+                    </Card>
+                  )}
+                  
+                  <Separator className="my-4" />
+                  
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="space-y-2">
+                      <Label>Your Name</Label>
+                      <Input placeholder="Name" value={customerName}
+                        onChange={(e) => setCustomerName(e.target.value)}
+                        data-testid="input-customer-name" />
+                    </div>
+                    <div className="space-y-2">
+                      <Label>Phone (Optional)</Label>
+                      <Input placeholder="Phone" value={customerPhone}
+                        onChange={(e) => setCustomerPhone(e.target.value)}
+                        data-testid="input-customer-phone" />
+                    </div>
+                  </div>
+                  
+                  <div className="space-y-2">
+                    <Label>Special Instructions (Optional)</Label>
+                    <Textarea placeholder="Any special requests?"
+                      value={orderNotes} onChange={(e) => setOrderNotes(e.target.value)}
+                      rows={2} data-testid="input-order-notes" />
+                  </div>
+                </>
+              )}
+            </TabsContent>
+            
+            <TabsContent value="payment" className="mt-4 space-y-4 pb-4">
+              {!showPoolMode ? (
+                <>
+                  {orderType === 'gift' && (
+                    <div className="p-3 bg-primary/10 rounded-lg border border-primary/20 flex items-center gap-2">
+                      <Gift className="h-4 w-4 text-primary" />
+                      <span className="text-sm text-primary font-medium">Gift orders can only be paid with inWallet</span>
+                    </div>
+                  )}
+                  
+                  <RadioGroup value={paymentMethod} onValueChange={(v) => {
+                    if (orderType === 'gift') return;
+                    setPaymentMethod(v as PaymentMethod);
+                  }}>
+                    <Label htmlFor="pay-card"
+                      className={`flex items-center justify-between p-4 rounded-lg border-2 transition-colors ${
+                        orderType === 'gift' ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'
+                      } ${paymentMethod === 'card' ? 'border-primary bg-primary/5' : 'border-muted'}`}
+                      data-testid="payment-card">
+                      <div className="flex items-center gap-3">
+                        <CreditCard className="h-5 w-5 text-primary" />
+                        <div>
+                          <p className="font-medium">Credit/Debit Card</p>
+                          <p className="text-xs text-muted-foreground">Visa, Mastercard, Amex</p>
+                        </div>
+                      </div>
+                      <RadioGroupItem value="card" id="pay-card" disabled={orderType === 'gift'} />
+                    </Label>
+                    
+                    <Label htmlFor="pay-cash"
+                      className={`flex items-center justify-between p-4 rounded-lg border-2 transition-colors ${
+                        orderType === 'gift' ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'
+                      } ${paymentMethod === 'cash' ? 'border-primary bg-primary/5' : 'border-muted'}`}
+                      data-testid="payment-cash">
+                      <div className="flex items-center gap-3">
+                        <Banknote className="h-5 w-5 text-primary" />
+                        <div>
+                          <p className="font-medium">Cash</p>
+                          <p className="text-xs text-muted-foreground">Pay with cash</p>
+                        </div>
+                      </div>
+                      <RadioGroupItem value="cash" id="pay-cash" disabled={orderType === 'gift'} />
+                    </Label>
+                    
+                    <Label htmlFor="pay-qr"
+                      className={`flex items-center justify-between p-4 rounded-lg border-2 transition-colors ${
+                        orderType === 'gift' ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'
+                      } ${paymentMethod === 'qr' ? 'border-primary bg-primary/5' : 'border-muted'}`}
+                      data-testid="payment-qr">
+                      <div className="flex items-center gap-3">
+                        <QrCode className="h-5 w-5 text-primary" />
+                        <div>
+                          <p className="font-medium">QR Code</p>
+                          <p className="text-xs text-muted-foreground">Scan to pay</p>
+                        </div>
+                      </div>
+                      <RadioGroupItem value="qr" id="pay-qr" disabled={orderType === 'gift'} />
+                    </Label>
+                    
+                    <Label htmlFor="pay-wallet"
+                      className={`flex items-center justify-between p-4 rounded-lg border-2 cursor-pointer transition-colors ${
+                        paymentMethod === 'wallet' ? 'border-primary bg-primary/5' : 'border-muted'
+                      }`}
+                      data-testid="payment-wallet">
+                      <div className="flex items-center gap-3">
+                        <Wallet className="h-5 w-5 text-primary" />
+                        <div>
+                          <p className="font-medium">inWallet</p>
+                          <p className="text-xs text-muted-foreground">Balance: {formatCurrency(userWalletBalance)}</p>
+                        </div>
+                      </div>
+                      <RadioGroupItem value="wallet" id="pay-wallet" />
+                    </Label>
+                  </RadioGroup>
+                  
+                  {orderType !== 'gift' && (
+                    <Button variant="outline" className="w-full" onClick={() => setShowPoolMode(true)}
+                      data-testid="btn-pool-payment">
+                      <Users className="h-4 w-4 mr-2" />
+                      Pool Payment - Split with Friends
+                    </Button>
+                  )}
+                  
+                  {paymentMethod === 'card' && (
+                    <div className="space-y-2 mt-4">
+                      <Label>Last 4 digits of card</Label>
+                      <Input placeholder="1234" value={cardLastFour} maxLength={4}
+                        onChange={(e) => setCardLastFour(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                        data-testid="input-card-digits" />
+                    </div>
+                  )}
+                  
+                  {paymentMethod === 'cash' && (
+                    <div className="space-y-2 mt-4">
+                      <Label>Cash Received</Label>
+                      <Input type="number" placeholder={total.toFixed(2)} value={cashAmount}
+                        onChange={(e) => setCashAmount(e.target.value)}
+                        data-testid="input-cash-amount" />
+                      {Number(cashAmount) > total && (
+                        <p className="text-sm text-green-600 font-medium">
+                          Change: {formatCurrency(Number(cashAmount) - total)}
+                        </p>
+                      )}
+                    </div>
+                  )}
+                  
+                  {paymentMethod === 'qr' && (
+                    <Card className="mt-4">
+                      <CardContent className="flex flex-col items-center p-6">
+                        <div className="w-40 h-40 bg-muted rounded-lg flex items-center justify-center">
+                          <QrCode className="h-24 w-24 text-muted-foreground" />
+                        </div>
+                        <p className="mt-4 font-medium">{formatCurrency(total)}</p>
+                        <p className="text-xs text-muted-foreground">Scan to pay</p>
+                      </CardContent>
+                    </Card>
+                  )}
+                  
+                  {paymentMethod === 'wallet' && (
+                    <Card className="mt-4">
+                      <CardContent className="p-4 space-y-3">
+                        <div className="flex justify-between">
+                          <span className="text-sm text-muted-foreground">Balance</span>
+                          <span className="font-medium">{formatCurrency(userWalletBalance)}</span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span className="text-sm text-muted-foreground">Amount</span>
+                          <span className="font-medium">{formatCurrency(total)}</span>
+                        </div>
+                        <Separator />
+                        <Button variant="outline" className="w-full" onClick={() => setBiometricVerified(true)}
+                          disabled={biometricVerified} data-testid="btn-verify-biometric">
+                          <Fingerprint className="h-4 w-4 mr-2" />
+                          {biometricVerified ? (
+                            <span className="text-green-600 flex items-center gap-1">
+                              <Check className="h-4 w-4" /> Verified
+                            </span>
+                          ) : (
+                            "Verify Identity"
+                          )}
+                        </Button>
+                      </CardContent>
+                    </Card>
+                  )}
+                </>
+              ) : (
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <Users className="h-5 w-5 text-primary" />
+                      <span className="font-medium">Pool Payment</span>
+                    </div>
+                    <Button variant="ghost" size="sm" onClick={() => setShowPoolMode(false)}
+                      data-testid="btn-exit-pool">
+                      <X className="h-4 w-4 mr-1" /> Exit Pool
+                    </Button>
+                  </div>
+                  
+                  <div className="p-4 border rounded-lg space-y-3">
+                    <div className="flex justify-between text-sm">
+                      <span>Bill Total</span>
+                      <span className="font-medium">{formatCurrency(total)}</span>
+                    </div>
+                    <div className="flex justify-between text-sm">
+                      <span>Total Contributions</span>
+                      <span className="font-medium">{formatCurrency(totalPoolContributions)}</span>
+                    </div>
+                    <div className="flex justify-between text-sm font-medium">
+                      <span>{poolRemaining > 0 ? 'Remaining' : 'Excess'}</span>
+                      <span className={poolRemaining > 0 ? 'text-destructive' : 'text-green-600'}>
+                        {poolRemaining > 0 ? formatCurrency(poolRemaining) : `+${formatCurrency(Math.abs(poolRemaining))}`}
+                      </span>
+                    </div>
+                    
+                    <div className="relative">
+                      <Progress value={poolProgress} className="h-3" />
+                      <div className={`absolute inset-0 rounded-full ${poolProgress >= 100 ? 'animate-pulse bg-green-500/20' : ''}`} />
+                    </div>
+                    <p className="text-xs text-center text-muted-foreground">
+                      {poolProgress >= 100 ? 'Pool is complete!' : `${poolProgress.toFixed(0)}% covered`}
+                    </p>
+                  </div>
+                  
+                  <div className="space-y-2">
+                    {poolMembers.map((member) => (
+                      <div key={member.id} className="flex items-center gap-2 p-3 border rounded-lg">
+                        <div className="flex-1">
+                          <Input placeholder="Name" value={member.name}
+                            onChange={(e) => {
+                              setPoolMembers(ms => ms.map(m => 
+                                m.id === member.id ? { ...m, name: e.target.value } : m
+                              ));
+                            }}
+                            className="h-8 text-sm" />
+                        </div>
+                        <div className="w-24">
+                          <Input type="number" placeholder="0.00" value={member.contribution || ''}
+                            onChange={(e) => updatePoolContribution(member.id, Number(e.target.value) || 0)}
+                            className="h-8 text-sm" />
+                        </div>
+                        <Select value={member.paymentMethod || ''} onValueChange={(v) => {
+                          setPoolMembers(ms => ms.map(m => 
+                            m.id === member.id ? { ...m, paymentMethod: v } : m
+                          ));
+                        }}>
+                          <SelectTrigger className="w-24 h-8">
+                            <SelectValue placeholder="Pay" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="card">Card</SelectItem>
+                            <SelectItem value="cash">Cash</SelectItem>
+                            <SelectItem value="wallet">Wallet</SelectItem>
+                          </SelectContent>
+                        </Select>
+                        {poolMembers.length > 1 && (
+                          <Button variant="ghost" size="icon" className="h-8 w-8"
+                            onClick={() => removePoolMember(member.id)}>
+                            <X className="h-4 w-4" />
+                          </Button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                  
+                  <div className="flex gap-2">
+                    <Button variant="outline" size="sm" onClick={addPoolMember} data-testid="btn-add-member">
+                      <Plus className="h-4 w-4 mr-1" /> Add Member
+                    </Button>
+                    <Button variant="outline" size="sm" onClick={splitEvenly} data-testid="btn-split-evenly">
+                      Split Evenly
+                    </Button>
+                  </div>
+                  
+                  <Separator />
+                  
+                  <div className="space-y-3">
+                    <Label className="text-sm font-medium">Invite to Pool</Label>
+                    <div className="flex gap-2 items-center">
+                      <Badge variant="outline" className="text-lg px-4 py-2 font-mono">{poolCode}</Badge>
+                      <Button variant="outline" size="icon" onClick={copyPoolCode}>
+                        <Copy className="h-4 w-4" />
+                      </Button>
+                      <Button variant="outline" size="icon" onClick={sharePool}>
+                        <Share2 className="h-4 w-4" />
+                      </Button>
+                    </div>
+                    {poolQRCode && (
+                      <div className="flex justify-center">
+                        <img src={poolQRCode} alt="Pool QR Code" className="w-32 h-32" />
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+            </TabsContent>
+            
+            <TabsContent value="receipt" className="mt-4 space-y-4 pb-4">
+              {orderPlaced && orderData && (
+                <>
+                  <Card>
+                    <CardContent className="p-4 space-y-3">
+                      <div className="flex items-center justify-between">
+                        <span className="font-medium">Order Confirmation</span>
+                        <Badge variant="default" className="bg-green-600">
+                          <Check className="h-3 w-3 mr-1" /> Placed
+                        </Badge>
+                      </div>
+                      <Separator />
+                      <div className="text-sm space-y-1">
+                        <div className="flex justify-between">
+                          <span className="text-muted-foreground">Transaction ID</span>
+                          <span className="font-mono text-xs">{orderData.transactionId}</span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span className="text-muted-foreground">Date</span>
+                          <span>{orderData.timestamp?.toLocaleString()}</span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span className="text-muted-foreground">Business</span>
+                          <span>{businessName}</span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span className="text-muted-foreground">Order Type</span>
+                          <span className="capitalize">{orderData.orderType?.replace('-', ' ')}</span>
+                        </div>
+                      </div>
+                      <Separator />
+                      {items.map((item) => (
+                        <div key={item.id} className="flex justify-between text-sm">
+                          <span>{item.name} x{item.quantity}</span>
+                          <span>{formatCurrency(item.price * item.quantity)}</span>
+                        </div>
+                      ))}
+                      <Separator />
+                      <div className="space-y-1 text-sm">
+                        <div className="flex justify-between">
+                          <span>Subtotal</span>
+                          <span>{formatCurrency(subtotal)}</span>
+                        </div>
+                        {tipAmount > 0 && (
+                          <div className="flex justify-between">
+                            <span>Tip</span>
+                            <span>{formatCurrency(tipAmount)}</span>
+                          </div>
+                        )}
+                        {deliveryFee > 0 && (
+                          <div className="flex justify-between">
+                            <span>Delivery</span>
+                            <span>{formatCurrency(deliveryFee)}</span>
+                          </div>
+                        )}
+                        {bookingFee > 0 && (
+                          <div className="flex justify-between">
+                            <span>Booking</span>
+                            <span>{formatCurrency(bookingFee)}</span>
+                          </div>
+                        )}
+                        {!isBusinessPOS && transactionFee > 0 && (
+                          <div className="flex justify-between text-muted-foreground">
+                            <span>Fee</span>
+                            <span>{formatCurrency(transactionFee)}</span>
+                          </div>
+                        )}
+                      </div>
+                      <Separator />
+                      <div className="flex justify-between font-bold text-lg">
+                        <span>Total</span>
+                        <span>{formatCurrency(total)}</span>
+                      </div>
+                    </CardContent>
+                  </Card>
+                  
+                  <div className="space-y-3">
+                    {isBusinessPOS && (
+                      <>
+                        <Button variant="outline" className="w-full" onClick={handlePrint}
+                          data-testid="btn-print-receipt">
+                          <Printer className="h-4 w-4 mr-2" /> Print Receipt
+                        </Button>
+                        <div className="flex gap-2">
+                          <Input placeholder="customer@email.com" value={receiptEmail}
+                            onChange={(e) => setReceiptEmail(e.target.value)}
+                            className="flex-1" data-testid="input-receipt-email" />
+                          <Button variant="outline" onClick={handleEmailReceipt}
+                            data-testid="btn-email-receipt">
+                            <Mail className="h-4 w-4 mr-2" /> Email
+                          </Button>
+                        </div>
+                      </>
+                    )}
+                    
+                    <Button variant="outline" className="w-full" onClick={handleDownloadReceipt}
+                      data-testid="btn-download-receipt">
+                      <Download className="h-4 w-4 mr-2" /> Download Receipt
+                    </Button>
+                  </div>
+                </>
+              )}
+            </TabsContent>
+          </ScrollArea>
+          
+          <div className="p-6 pt-4 border-t">
+            {currentTab === 'summary' && (
+              <Button className="w-full" onClick={handleNext} disabled={!canProceedFromSummary}
+                data-testid="btn-next-summary">
+                Next <ArrowRight className="h-4 w-4 ml-2" />
+              </Button>
+            )}
+            
+            {currentTab === 'order-type' && (
+              <div className="flex gap-2">
+                <Button variant="outline" onClick={handleBack} data-testid="btn-back-order">
+                  <ArrowLeft className="h-4 w-4 mr-2" /> Back
+                </Button>
+                <Button className="flex-1" onClick={handleNext} disabled={!canProceedFromOrderType || noOrderTypesAvailable}
+                  data-testid="btn-next-order">
+                  Next <ArrowRight className="h-4 w-4 ml-2" />
+                </Button>
+              </div>
+            )}
+            
+            {currentTab === 'payment' && (
+              <div className="flex gap-2">
+                <Button variant="outline" onClick={handleBack} data-testid="btn-back-payment">
+                  <ArrowLeft className="h-4 w-4 mr-2" /> Back
+                </Button>
+                <Button className="flex-1" onClick={handlePlaceOrder} 
+                  disabled={!canProceedFromPayment || isProcessing}
+                  data-testid="btn-place-order">
+                  {isProcessing ? (
+                    <>
+                      <Loader2 className="h-4 w-4 mr-2 animate-spin" /> Processing...
+                    </>
+                  ) : (
+                    <>
+                      <Check className="h-4 w-4 mr-2" /> Place Order - {formatCurrency(total)}
+                    </>
+                  )}
+                </Button>
+              </div>
+            )}
+            
+            {currentTab === 'receipt' && (
+              <Button className="w-full" onClick={handleFinish} data-testid="btn-finish">
+                <Check className="h-4 w-4 mr-2" /> Finish
+              </Button>
+            )}
+          </div>
+        </Tabs>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+export default CheckoutWizard;

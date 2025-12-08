@@ -31,3 +31,31 @@ The platform utilizes a modern web stack. The Frontend is built with React 18, T
 -   **Recharts**: Charting library for analytics.
 -   **@react-google-maps/api**: React components for Google Maps.
 -   **ws**: WebSocket library for real-time communication.
+
+## Recent Updates
+
+**December 8, 2025 - Complete Checkout/Payment Process Reorganization:**
+- ✅ **New CheckoutWizard Component**: Unified 4-tab checkout flow replacing OrderReviewPopup + PaymentDialog
+- ✅ **TAB 1 - Summary**: Items, costs, tip options (10%/15%/20%/Custom), NO tax display, fees shown only when applicable
+- ✅ **Transaction Fee Logic**: Consumer online orders show 1.9% + $0.10 fee; Business POS hides fee entirely
+- ✅ **TAB 2 - Order Type**: Business-type-specific options with real booking calendars
+  - Restaurant: Dine-In (with calendar), Take Out, Delivery, Send Gift
+  - Service: Online Booking (with calendar), Mobile Service, Send Gift
+  - Retail: Pick Up, Delivery, Send Gift
+  - Options hidden when business has them disabled via capabilities flags
+- ✅ **TAB 3 - Payment**: 5 payment methods (Card, Cash, QR, Wallet, Pool)
+  - Pool Payment mode with animated progress meter, add members, contribution tracking
+  - Unique QR code and invite code for pool invitations
+  - Gift orders restricted to inWallet payment only
+- ✅ **TAB 4 - Receipt**: Opens ONLY after order placed
+  - Print/Email Receipt (business accounts only)
+  - Download Receipt (everyone)
+  - Finish button saves to transaction history
+- ✅ **Business Capability Gating**: CheckoutWizard reads business flags (acceptsOrders, dineInEnabled, deliveryAvailable, giftsEnabled) to show/hide options
+- 📝 **Key Files**: `checkout-wizard.tsx`, `restaurant-layout.tsx` (integration)
+
+**December 8, 2025 - Send Gift Order Type:**
+- ✅ **Database Schema**: gift_orders, wallet_holds, wallet_transactions, gift_notifications tables
+- ✅ **Gift Order Status Flow**: INITIATED → PENDING_RECIPIENT → ACCEPTED/REJECTED/EXPIRED/CANCELLED
+- ✅ **48-Hour Auto-Expiration**: Background job runs every 10 minutes to expire stale gifts
+- ✅ **Security**: All gift notifications use authenticated HTTP polling

@@ -1,0 +1,151 @@
+update the checkout/payment process to the following structure:
+
+
+---
+
+TAB 1 — SUMMARY (ORDER SUMMARY)
+
+Show purchased items + details + cost.
+
+Do NOT display or calculate TAX (6%).
+
+Show only the necessary additional costs depending on order type (online booking, delivery, or mobile service).
+
+Consumer online orders: show transaction fee (total only). Customer pays this fee.
+
+Fee: 1.9% + $0.10
+
+
+Business in-person/POS orders: DO NOT show transaction fee anywhere in the summary or on the receipt.
+
+Business owner pays the fee, visible ONLY in their internal order history tab.
+
+
+Add Tip box with quick options: 10% / 15% / 20% / Custom (tips optional).
+
+“Next” button → goes to Tab 2.
+
+
+
+---
+
+TAB 2 — ORDER TYPE
+
+Restaurant Businesses
+
+Show only the options the business has enabled:
+
+Dine-In
+
+When selected → open fully developed booking calendar (availability + time selection + booking details).
+
+
+Take-Out
+
+Delivery
+
+Send Gift
+
+
+Service Businesses
+
+Only show options enabled by the business:
+
+Online Booking
+
+Opens booking calendar with full availability/time selection and booking details.
+
+
+Mobile Service (We come to you)
+
+Send Gift
+
+
+Retail Businesses
+
+Only show options enabled by the business:
+
+Pick-Up (Grab & Go)
+
+Delivery
+
+Send Gift
+
+
+IMPORTANT
+
+Each business type must follow its own order-placement rules.
+
+If a business turns off online ordering, pickup, delivery, booking, or gifts →
+DO NOT display add-to-cart, favorites, booking, or any ordering options.
+No option = No visibility. Period.
+
+
+
+---
+
+TAB 3 — PAYMENT
+
+Pool Payment Mode
+
+Add Pool Payment button.
+
+When activated → hide all regular payment methods and open Pool Payment UI.
+
+
+Pool Payment UI Requirements:
+
+Add Pool Members button
+
+Member name fields, amount each pays, and payment method per member
+
+Show:
+
+Total Contribution
+
+Bill Total
+
+Status indicator (excess / shortage)
+
+
+Add Pool Status meter (glowing animated progress indicator)
+
+
+Invite Features:
+
+“Invite to Pool” (Invite to table pot)
+
+Generate unique/exclusive QR code
+
+Share button
+
+Invite code display
+
+
+Final Action:
+
+Place Order button
+
+After order is placed → automatically open Tab 4 (Receipt)
+
+
+
+---
+
+TAB 4 — RECEIPT (opens ONLY after order is placed)
+
+Buttons:
+
+Print Receipt — Business accounts only
+
+Email Receipt — Business accounts only
+
+Download Digital Receipt — available to all
+
+Receipt preview window/box
+
+Finish button
+
+Saves to transaction history / digital book
+
+Closes the checkout window

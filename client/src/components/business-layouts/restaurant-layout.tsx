@@ -11,7 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Label } from "@/components/ui/label";
 import { DietaryFilters } from "@/components/dietary-filters";
 import { PremiumTag } from "@/components/premium-tag";
-import { OrderReviewPopup } from "@/components/order-review-popup";
+import { CheckoutWizard, CheckoutItem, BusinessCapabilities } from "@/components/checkout-wizard";
 import { useAuth } from "@/hooks/use-auth";
 import { useToast } from "@/hooks/use-toast";
 import { 
@@ -1222,17 +1222,36 @@ export function RestaurantLayout({
         </DialogContent>
       </Dialog>
 
-      {/* Order Review Popup with Payment */}
-      <OrderReviewPopup
+      {/* Checkout Wizard with 4-Tab Structure */}
+      <CheckoutWizard
         open={isOrderPopupOpen}
         onClose={() => setIsOrderPopupOpen(false)}
-        cart={cart}
-        menuItems={menuItems}
-        businessName={business.name}
-        businessAddress={business.address}
-        businessPhone={business.phone}
-        onUpdateCart={updateCart}
         onOrderComplete={handleOrderComplete}
+        items={Object.entries(cart).map(([id, quantity]) => {
+          const item = menuItems.find(m => m.id === Number(id));
+          if (!item) return null;
+          return {
+            id: String(id),
+            name: item.name,
+            price: typeof item.price === 'string' ? parseFloat(item.price) : item.price,
+            quantity,
+          };
+        }).filter(Boolean) as CheckoutItem[]}
+        onUpdateItem={(itemId, change) => updateCart(Number(itemId), change)}
+        businessName={business.name}
+        businessId={business.id}
+        capabilities={{
+          businessType: 'RESTAURANT',
+          enableDineIn: (business as any).dineInEnabled ?? (business as any).acceptsOrders ?? true,
+          enableTakeout: (business as any).takeoutEnabled ?? (business as any).acceptsOrders ?? true,
+          enableDelivery: business.deliveryAvailable ?? false,
+          enableGifts: (business as any).giftsEnabled ?? true,
+          onlineOrderingEnabled: (business as any).acceptsOrders ?? (business as any).onlineOrderingEnabled ?? true,
+          deliveryFee: (business as any).deliveryFee ?? 3.99,
+          bookingFee: (business as any).bookingFee ?? 0,
+        }}
+        isBusinessPOS={false}
+        userWalletBalance={user?.walletBalance ?? 0}
       />
     </div>
   );
