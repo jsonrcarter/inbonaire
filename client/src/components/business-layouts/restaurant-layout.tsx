@@ -1,4 +1,6 @@
-import React, { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef } from "react";
+import { useMutation } from "@tanstack/react-query";
+import { apiRequest, queryClient } from "@/lib/queryClient";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -215,6 +217,50 @@ export function RestaurantLayout({
   };
 
   const getTotalItems = () => Object.values(cart).reduce((sum, qty) => sum + qty, 0);
+  
+  // Order creation mutation
+  const createOrderMutation = useMutation({
+    mutationFn: async (orderData: any) => {
+      const response = await apiRequest('POST', '/api/orders', orderData);
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/orders'] });
+      setCart({});
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Order Failed",
+        description: error.message || "Failed to submit order. Please try again.",
+        variant: "destructive"
+      });
+    }
+  });
+  
+  const handleOrderComplete = (orderData: any) => {
+    // Submit order to backend with payment data
+    createOrderMutation.mutate({
+      businessId: business.id,
+      items: orderData.items.map((item: any) => ({
+        menuItemId: parseInt(item.id),
+        quantity: item.quantity,
+        price: item.price,
+        name: item.name
+      })),
+      subtotal: orderData.subtotal,
+      tipAmount: orderData.tipAmount,
+      total: orderData.total,
+      paymentMethod: orderData.paymentMethod,
+      transactionId: orderData.transactionId,
+      orderType: orderData.orderType,
+      customerName: orderData.customerName,
+      customerPhone: orderData.customerPhone,
+      deliveryAddress: orderData.deliveryAddress,
+      tableNumber: orderData.tableNumber,
+      orderNotes: orderData.orderNotes,
+      status: 'pending'
+    });
+  };
 
   // Helper to check dietary tags (case-insensitive)
   const hasDietaryTag = (dietary: string[] | undefined, tag: string) => {
@@ -1186,7 +1232,7 @@ export function RestaurantLayout({
         businessAddress={business.address}
         businessPhone={business.phone}
         onUpdateCart={updateCart}
-        onOrderComplete={() => setCart({})}
+        onOrderComplete={handleOrderComplete}
       />
     </div>
   );
