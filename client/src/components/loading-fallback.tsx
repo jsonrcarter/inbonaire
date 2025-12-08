@@ -17,15 +17,26 @@ import mobileBackgroundImage from "@assets/ChatGPT_Image_Dec_5,_2025,_09_15_12_P
 // Animated loading screen with spinning rings and flamingo logo
 export function AnimatedLoadingScreen() {
   const [isMobile, setIsMobile] = useState(false);
+  const [minLoadTime, setMinLoadTime] = useState(true);
 
   useEffect(() => {
     const checkMobile = () => {
-      setIsMobile(window.innerWidth < 768);
+      // Use mobile background for mobile and tablet vertical orientation
+      setIsMobile(window.innerWidth < 1024);
     };
     
     checkMobile();
     window.addEventListener('resize', checkMobile);
     return () => window.removeEventListener('resize', checkMobile);
+  }, []);
+
+  useEffect(() => {
+    // Ensure loading screen displays for minimum 3.5 seconds
+    const timer = setTimeout(() => {
+      setMinLoadTime(false);
+    }, 3500);
+    
+    return () => clearTimeout(timer);
   }, []);
 
   const backgroundImage = isMobile ? mobileBackgroundImage : desktopBackgroundImage;
