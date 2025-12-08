@@ -127,7 +127,7 @@ export function PaymentDialog({
   orderInfo,
   items,
   subtotal,
-  taxRate = 0.06,
+  taxRate = 0, // Tax removed from order summaries
   tipSuggestions = [15, 18, 20],
   serviceFee = 0
 }: PaymentDialogProps) {
@@ -165,8 +165,7 @@ export function PaymentDialog({
 
   const { toast } = useToast();
 
-  // Calculate order totals
-  const tax = subtotal * taxRate;
+  // Calculate order totals (tax removed from display and calculation)
   
   // Calculate tip amount based on percentage or custom amount
   const tipAmount = tipPercentage 
@@ -182,7 +181,7 @@ export function PaymentDialog({
     ? calculateInPersonFee(feeBase)
     : calculateOnlineFee(feeBase);
   
-  const total = subtotal + tax + tipAmount + serviceFee + transactionFee;
+  const total = subtotal + tipAmount + serviceFee + transactionFee;
   
   // Pool members state for pool payment
   const [poolMembers, setPoolMembers] = useState<Array<{
@@ -556,10 +555,6 @@ export function PaymentDialog({
               <div className="flex justify-between">
                 <span>Subtotal</span>
                 <span>{formatCurrency(subtotal)}</span>
-              </div>
-              <div className="flex justify-between">
-                <span>Tax ({formatPercentage(taxRate * 100)})</span>
-                <span>{formatCurrency(tax)}</span>
               </div>
               {serviceFee > 0 && (
                 <div className="flex justify-between">

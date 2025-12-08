@@ -219,8 +219,8 @@ export function EnhancedOrderPopup({
     ? calculateInPersonFee(feeBase)
     : calculateOnlineFee(feeBase);
 
-  const tax = subtotal * PRICING.TAX_RATES.SERVICES; // 6% tax for restaurant services (Bonaire rate)
-  const total = subtotal + deliveryFee + transactionFee + tax;
+  // Tax removed from order summaries per business requirement
+  const total = subtotal + deliveryFee + transactionFee;
 
   // Validation function
   const validateCurrentStep = () => {
@@ -355,7 +355,7 @@ export function EnhancedOrderPopup({
         price: parseFloat(item.price)
       })),
       subtotal,
-      taxAmount: tax,
+      taxAmount: 0, // Tax removed from orders
       deliveryFee: deliveryFee,
       transactionFee: transactionFee,
       totalAmount: total,
@@ -615,10 +615,6 @@ export function EnhancedOrderPopup({
                       </span>
                     </span>
                     <span>${transactionFee.toFixed(2)}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span>Tax (6%):</span>
-                    <span>${tax.toFixed(2)}</span>
                   </div>
                   <Separator />
                   <div className="flex justify-between font-bold text-lg">

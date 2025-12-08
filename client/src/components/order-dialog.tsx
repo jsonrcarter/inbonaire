@@ -129,10 +129,9 @@ export function OrderDialog({
   };
 
   const subtotal = orderItems.reduce((sum, item) => sum + calculateItemPrice(item), 0);
-  const taxRate = 0.06;
-  const tax = subtotal * taxRate;
+  // Tax removed from order summaries per business requirement
   const serviceFee = serviceType === 'DELIVERY' ? 3.99 : 0;
-  const total = subtotal + tax + serviceFee;
+  const total = subtotal + serviceFee;
 
   // Generate order number
   const generateOrderNumber = () => {
@@ -250,7 +249,7 @@ export function OrderDialog({
         price: calculateItemPrice(item)
       })),
       subtotal,
-      tax,
+      taxAmount: 0, // Tax removed from orders
       serviceFee,
       total,
       specialInstructions,
@@ -482,10 +481,6 @@ export function OrderDialog({
                       <span>Subtotal</span>
                       <span>{formatCurrency(subtotal)}</span>
                     </div>
-                    <div className="flex justify-between">
-                      <span>Tax</span>
-                      <span>{formatCurrency(tax)}</span>
-                    </div>
                     {serviceFee > 0 && (
                       <div className="flex justify-between">
                         <span>Service Fee</span>
@@ -647,7 +642,7 @@ export function OrderDialog({
           }}
           items={paymentItems}
           subtotal={subtotal}
-          taxRate={taxRate}
+          taxRate={0}
           serviceFee={serviceFee}
           tipSuggestions={[15, 18, 20]}
         />

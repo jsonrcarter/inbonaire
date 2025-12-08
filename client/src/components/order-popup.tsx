@@ -99,7 +99,7 @@ export function OrderPopup({
   }, 0);
 
   const deliveryFee = orderType === "delivery" ? 3.50 : 0;
-  const tax = subtotal * PRICING.TAX_RATES.SERVICES; // 6% tax for restaurant services (Bonaire rate)
+  // Tax removed from order summaries per business requirement
   
   // Calculate transaction fee based on payment method
   // Cash = in-person (2.9%), Card = online (2.9% + $0.30)
@@ -108,7 +108,7 @@ export function OrderPopup({
     ? calculateInPersonFee(baseAmountForFee)
     : calculateOnlineFee(baseAmountForFee);
   
-  const total = subtotal + deliveryFee + tax + transactionFee;
+  const total = subtotal + deliveryFee + transactionFee;
 
   const generatePoolCode = () => {
     const code = Math.random().toString(36).substring(2, 8).toUpperCase();
@@ -224,10 +224,6 @@ export function OrderPopup({
                         <span>${deliveryFee.toFixed(2)}</span>
                       </div>
                     )}
-                    <div className="flex justify-between">
-                      <span>Tax (6%):</span>
-                      <span>${tax.toFixed(2)}</span>
-                    </div>
                     <div className="flex justify-between">
                       <span>Transaction Fee ({paymentMethod === "cash" ? "In-Person" : "Online"}):</span>
                       <span>${transactionFee.toFixed(2)}</span>
@@ -530,10 +526,6 @@ export function OrderPopup({
                         <span>${deliveryFee.toFixed(2)}</span>
                       </div>
                     )}
-                    <div className="flex justify-between text-sm">
-                      <span>Tax (6%):</span>
-                      <span>${tax.toFixed(2)}</span>
-                    </div>
                     <div className="flex justify-between text-sm">
                       <span>Transaction Fee ({paymentMethod === "cash" ? "In-Person" : "Online"}):</span>
                       <span>${transactionFee.toFixed(2)}</span>
