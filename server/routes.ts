@@ -5385,7 +5385,7 @@ app.post("/api/user/profile-picture", async (req, res) => {
         status: 'PENDING_RECIPIENT'
       });
 
-      // Create notification for recipient
+      // Create notification for recipient (stored in database, client polls for updates)
       await storage.createGiftNotification({
         giftId: parseInt(giftId),
         userId: recipientUserId,
@@ -5393,19 +5393,8 @@ app.post("/api/user/profile-picture", async (req, res) => {
         message: `You received a gift! ${giftMessage || ''}`
       });
 
-      // Broadcast gift notification via WebSocket
-      wss.clients.forEach(client => {
-        if (client.readyState === WebSocket.OPEN) {
-          client.send(JSON.stringify({
-            type: 'GIFT_NOTIFICATION',
-            data: {
-              recipientUserId,
-              giftId: parseInt(giftId),
-              message: 'New gift received'
-            }
-          }));
-        }
-      });
+      // Note: WebSocket notifications are sent via targeted messaging after wss is initialized
+      // The frontend polls /api/gifts/notifications for new notifications
 
       res.json({
         success: true,
@@ -5457,7 +5446,7 @@ app.post("/api/user/profile-picture", async (req, res) => {
         // Update gift order status
         await storage.updateGiftOrderStatus(parseInt(giftId), 'ACCEPTED');
 
-        // Create notification for sender
+        // Create notification for sender (stored in database, client polls for updates)
         await storage.createGiftNotification({
           giftId: parseInt(giftId),
           userId: giftOrder.senderUserId,
@@ -5465,15 +5454,7 @@ app.post("/api/user/profile-picture", async (req, res) => {
           message: 'Your gift was accepted!'
         });
 
-        // Broadcast to WebSocket
-        wss.clients.forEach(client => {
-          if (client.readyState === WebSocket.OPEN) {
-            client.send(JSON.stringify({
-              type: 'GIFT_ACCEPTED',
-              data: { giftId: parseInt(giftId), businessId: giftOrder.businessId }
-            }));
-          }
-        });
+        // Note: WebSocket notifications sent via targeted messaging (polling for now)
 
         res.json({ success: true, status: 'ACCEPTED' });
       } else {
@@ -5485,7 +5466,7 @@ app.post("/api/user/profile-picture", async (req, res) => {
         // Update gift order status
         await storage.updateGiftOrderStatus(parseInt(giftId), 'REJECTED');
 
-        // Create notification for sender
+        // Create notification for sender (stored in database, client polls for updates)
         await storage.createGiftNotification({
           giftId: parseInt(giftId),
           userId: giftOrder.senderUserId,
@@ -5493,18 +5474,7 @@ app.post("/api/user/profile-picture", async (req, res) => {
           message: 'Your gift was declined.'
         });
 
-        // Create notification for business
-        // Business will see this in their orders dashboard
-
-        // Broadcast to WebSocket
-        wss.clients.forEach(client => {
-          if (client.readyState === WebSocket.OPEN) {
-            client.send(JSON.stringify({
-              type: 'GIFT_REJECTED',
-              data: { giftId: parseInt(giftId), businessId: giftOrder.businessId }
-            }));
-          }
-        });
+        // Note: Business will see this in their orders dashboard (polling)
 
         res.json({ success: true, status: 'REJECTED' });
       }
@@ -5734,8 +5704,10 @@ app.post("/api/user/profile-picture", async (req, res) => {
   const wss = new WebSocketServer({ server: httpServer, path: '/ws' });
 
   // Store connected clients for Teams sync
-  const connectedClients = new Map();
-  const teamsConnections = new Map();
+  // NOTE: User-scoped messaging (sendToUser/sendToBusiness) removed due to auth concerns
+  // Gift notifications now use authenticated HTTP polling instead of WebSocket
+  const connectedClients = new Map<string, { ws: WebSocket; teamCode: string | null; userId: number | null }>();
+  const teamsConnections = new Map<string, Set<string>>();
 
   wss.on('connection', (ws: WebSocket) => {
     console.log('Client connected to WebSocket');
@@ -5752,6 +5724,9 @@ app.post("/api/user/profile-picture", async (req, res) => {
       try {
         const data = JSON.parse(message.toString());
         console.log('Received message:', data);
+
+        // NOTE: User-scoped WebSocket messaging removed for security
+        // Gift notifications now use authenticated HTTP polling (/api/gifts/notifications)
 
         // Handle Teams sync messages
         if (data.type === 'CONNECT_TO_TEAMS') {
@@ -5866,6 +5841,53 @@ app.post("/api/user/profile-picture", async (req, res) => {
       connectedClients.delete(clientId);
     });
   });
+
+  // ============================================================================
+  // BACKGROUND JOB SCHEDULER - Gift Expiration (runs every 10 minutes)
+  // ============================================================================
+  const runGiftExpirationJob = async () => {
+    try {
+      const expiredGifts = await storage.getExpiredGiftOrders();
+      let processedCount = 0;
+
+      for (const gift of expiredGifts) {
+        // Release the wallet hold
+        if (gift.holdId) {
+          await storage.releaseWalletHold(gift.holdId);
+        }
+
+        // Update gift status to EXPIRED
+        await storage.updateGiftOrderStatus(gift.id, 'EXPIRED');
+
+        // Notify sender via database notification (frontend polls /api/gifts/notifications)
+        if (gift.senderUserId) {
+          await storage.createGiftNotification({
+            giftId: gift.id,
+            userId: gift.senderUserId,
+            type: 'GIFT_EXPIRED',
+            message: `Your gift order ${gift.giftCode} expired. Funds have been released.`
+          });
+        }
+
+        // Note: Gift notifications rely on frontend polling with authenticated HTTP requests
+        // WebSocket targeted messaging deferred to future implementation with proper auth
+
+        processedCount++;
+      }
+
+      if (processedCount > 0) {
+        console.log(`[Gift Expiration Job] Processed ${processedCount} expired gifts`);
+      }
+    } catch (error) {
+      console.error('[Gift Expiration Job] Error:', error);
+    }
+  };
+
+  // Run immediately on startup then every 10 minutes
+  setTimeout(runGiftExpirationJob, 5000); // Run 5 seconds after startup
+  setInterval(runGiftExpirationJob, 10 * 60 * 1000); // Run every 10 minutes
+
+  console.log('[Gift Expiration Job] Background scheduler started');
 
   return httpServer;
 }
