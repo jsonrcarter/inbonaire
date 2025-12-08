@@ -88,8 +88,6 @@ export default function DashboardPage() {
   const [selectedTicket, setSelectedTicket] = useState<any>(null);
   const [selectedChallenge, setSelectedChallenge] = useState<any>(null);
   const [selectedEvent, setSelectedEvent] = useState<any>(null);
-  const [showOrderDetails, setShowOrderDetails] = useState(false);
-  const [selectedOrder, setSelectedOrder] = useState<any>(null);
 
   // Fetch user's favorites
   const { data: favorites = [], isLoading: loadingFavorites } = useQuery<any[]>({

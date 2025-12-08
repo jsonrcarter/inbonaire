@@ -41,7 +41,6 @@ export default function FoodPage() {
   const [showSponsoredPopup, setShowSponsoredPopup] = useState(false);
   const [showMenuPopup, setShowMenuPopup] = useState(false);
   const [selectedRestaurant, setSelectedRestaurant] = useState<any>(null);
-  const [showOrderDialog, setShowOrderDialog] = useState(false);
   const [showWalletDialog, setShowWalletDialog] = useState(false);
 
   // Fetch restaurants
@@ -70,10 +69,9 @@ export default function FoodPage() {
     setShowMenuPopup(true);
   };
 
-  // Handle order now
+  // Handle order now - navigate to business detail page
   const handleOrderNow = (restaurant: any) => {
-    setSelectedRestaurant(restaurant);
-    setShowOrderDialog(true);
+    navigate(`/business/${restaurant.id}`);
   };
 
   // Toggle dietary filters

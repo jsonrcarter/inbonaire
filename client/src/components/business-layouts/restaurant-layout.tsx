@@ -9,6 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Label } from "@/components/ui/label";
 import { DietaryFilters } from "@/components/dietary-filters";
 import { PremiumTag } from "@/components/premium-tag";
+import { OrderReviewPopup } from "@/components/order-review-popup";
 import { useAuth } from "@/hooks/use-auth";
 import { useToast } from "@/hooks/use-toast";
 import { 
@@ -1175,6 +1176,18 @@ export function RestaurantLayout({
         </DialogContent>
       </Dialog>
 
+      {/* Order Review Popup with Payment */}
+      <OrderReviewPopup
+        open={isOrderPopupOpen}
+        onClose={() => setIsOrderPopupOpen(false)}
+        cart={cart}
+        menuItems={menuItems}
+        businessName={business.name}
+        businessAddress={business.address}
+        businessPhone={business.phone}
+        onUpdateCart={updateCart}
+        onOrderComplete={() => setCart({})}
+      />
     </div>
   );
 }
