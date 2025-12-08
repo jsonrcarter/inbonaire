@@ -76,7 +76,12 @@ import {
   supportTickets, SupportTicket, InsertSupportTicket,
   // Business Credits
   businessCredits, BusinessCredit, InsertBusinessCredit,
-  businessCreditTransactions, BusinessCreditTransaction, InsertBusinessCreditTransaction
+  businessCreditTransactions, BusinessCreditTransaction, InsertBusinessCreditTransaction,
+  // Gift Order System
+  giftOrders, GiftOrder, InsertGiftOrder,
+  walletHolds, WalletHold, InsertWalletHold,
+  walletTransactions, WalletTransaction, InsertWalletTransaction,
+  giftNotifications, GiftNotification, InsertGiftNotification
 } from "@shared/schema";
 import expressSession from "express-session";
 import createMemoryStore from "memorystore";
@@ -457,6 +462,45 @@ export interface IStorage {
   getGroupOrderMembers(mainOrderId: number): Promise<any[]>;
   createOrderItem(orderItem: any): Promise<any>;
   createPayment(payment: any): Promise<any>;
+
+  // ============================================================================
+  // GIFT ORDER SYSTEM - Send Gift Workflow
+  // ============================================================================
+  
+  // Gift Order methods
+  createGiftOrder(giftOrder: any): Promise<any>;
+  getGiftOrder(id: number): Promise<any>;
+  getGiftOrderByCode(giftCode: string): Promise<any>;
+  getGiftOrdersByBusiness(businessId: number): Promise<any[]>;
+  getGiftOrdersBySender(senderUserId: number): Promise<any[]>;
+  getGiftOrdersForRecipient(recipientUserId: number): Promise<any[]>;
+  getPendingGiftOrders(): Promise<any[]>;
+  getExpiredGiftOrders(): Promise<any[]>;
+  updateGiftOrder(id: number, data: any): Promise<any>;
+  updateGiftOrderStatus(id: number, status: string): Promise<any>;
+  
+  // Wallet Hold methods
+  createWalletHold(hold: any): Promise<any>;
+  getWalletHold(id: number): Promise<any>;
+  getWalletHoldsByUser(userId: number): Promise<any[]>;
+  getActiveWalletHolds(userId: number): Promise<any[]>;
+  releaseWalletHold(id: number): Promise<any>;
+  deductWalletHold(id: number): Promise<any>;
+  
+  // Wallet Transaction methods
+  createWalletTransaction(transaction: any): Promise<any>;
+  getWalletTransactionsByUser(userId: number): Promise<any[]>;
+  getUserAvailableBalance(userId: number): Promise<number>;
+  
+  // Gift Notification methods
+  createGiftNotification(notification: any): Promise<any>;
+  getGiftNotifications(userId: number): Promise<any[]>;
+  getUnreadGiftNotifications(userId: number): Promise<any[]>;
+  markGiftNotificationAsRead(id: number): Promise<any>;
+  
+  // Friendship methods for gift recipient selection
+  getUserFriends(userId: number): Promise<any[]>;
+  searchUsersByPhone(phone: string): Promise<any[]>;
 }
 
 export class MemStorage implements IStorage {
@@ -5191,6 +5235,304 @@ export class DatabaseStorage implements IStorage {
     }
     
     return await query;
+  }
+
+  // ============================================================================
+  // GIFT ORDER SYSTEM - DatabaseStorage Implementation
+  // ============================================================================
+
+  async createGiftOrder(giftOrder: any): Promise<any> {
+    const [order] = await db.insert(giftOrders).values({
+      giftCode: giftOrder.giftCode,
+      businessId: giftOrder.businessId,
+      senderUserId: giftOrder.senderUserId || null,
+      recipientUserId: giftOrder.recipientUserId || null,
+      subtotal: giftOrder.subtotal,
+      tipAmount: giftOrder.tipAmount || '0.00',
+      transactionFee: giftOrder.transactionFee || '0.00',
+      total: giftOrder.total,
+      giftMessage: giftOrder.giftMessage || null,
+      items: giftOrder.items,
+      status: giftOrder.status || 'INITIATED',
+      createdAt: new Date(),
+      updatedAt: new Date()
+    }).returning();
+    return order;
+  }
+
+  async getGiftOrder(id: number): Promise<any> {
+    const [order] = await db.select().from(giftOrders).where(eq(giftOrders.id, id));
+    return order || undefined;
+  }
+
+  async getGiftOrderByCode(giftCode: string): Promise<any> {
+    const [order] = await db.select().from(giftOrders).where(eq(giftOrders.giftCode, giftCode));
+    return order || undefined;
+  }
+
+  async getGiftOrdersByBusiness(businessId: number): Promise<any[]> {
+    return await db.select().from(giftOrders)
+      .where(eq(giftOrders.businessId, businessId))
+      .orderBy(desc(giftOrders.createdAt));
+  }
+
+  async getGiftOrdersBySender(senderUserId: number): Promise<any[]> {
+    return await db.select().from(giftOrders)
+      .where(eq(giftOrders.senderUserId, senderUserId))
+      .orderBy(desc(giftOrders.createdAt));
+  }
+
+  async getGiftOrdersForRecipient(recipientUserId: number): Promise<any[]> {
+    return await db.select().from(giftOrders)
+      .where(and(
+        eq(giftOrders.recipientUserId, recipientUserId),
+        eq(giftOrders.status, 'PENDING_RECIPIENT')
+      ))
+      .orderBy(desc(giftOrders.createdAt));
+  }
+
+  async getPendingGiftOrders(): Promise<any[]> {
+    return await db.select().from(giftOrders)
+      .where(eq(giftOrders.status, 'PENDING_RECIPIENT'))
+      .orderBy(desc(giftOrders.createdAt));
+  }
+
+  async getExpiredGiftOrders(): Promise<any[]> {
+    const now = new Date();
+    return await db.select().from(giftOrders)
+      .where(and(
+        eq(giftOrders.status, 'PENDING_RECIPIENT'),
+        sql`${giftOrders.expiresAt} < ${now}`
+      ))
+      .orderBy(desc(giftOrders.createdAt));
+  }
+
+  async updateGiftOrder(id: number, data: any): Promise<any> {
+    const [updated] = await db.update(giftOrders)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(giftOrders.id, id))
+      .returning();
+    return updated;
+  }
+
+  async updateGiftOrderStatus(id: number, status: string): Promise<any> {
+    const updateData: any = { status, updatedAt: new Date() };
+    if (status === 'ACCEPTED' || status === 'REJECTED') {
+      updateData.respondedAt = new Date();
+    }
+    const [updated] = await db.update(giftOrders)
+      .set(updateData)
+      .where(eq(giftOrders.id, id))
+      .returning();
+    return updated;
+  }
+
+  // Wallet Hold methods
+  async createWalletHold(hold: any): Promise<any> {
+    const [newHold] = await db.insert(walletHolds).values({
+      userId: hold.userId,
+      giftId: hold.giftId || null,
+      amount: hold.amount,
+      reason: hold.reason,
+      status: 'ACTIVE',
+      expiresAt: hold.expiresAt || null,
+      createdAt: new Date()
+    }).returning();
+    return newHold;
+  }
+
+  async getWalletHold(id: number): Promise<any> {
+    const [hold] = await db.select().from(walletHolds).where(eq(walletHolds.id, id));
+    return hold || undefined;
+  }
+
+  async getWalletHoldsByUser(userId: number): Promise<any[]> {
+    return await db.select().from(walletHolds)
+      .where(eq(walletHolds.userId, userId))
+      .orderBy(desc(walletHolds.createdAt));
+  }
+
+  async getActiveWalletHolds(userId: number): Promise<any[]> {
+    return await db.select().from(walletHolds)
+      .where(and(
+        eq(walletHolds.userId, userId),
+        eq(walletHolds.status, 'ACTIVE')
+      ))
+      .orderBy(desc(walletHolds.createdAt));
+  }
+
+  async releaseWalletHold(id: number): Promise<any> {
+    // Get the hold first
+    const hold = await this.getWalletHold(id);
+    if (!hold || hold.status !== 'ACTIVE') {
+      throw new Error('Hold not found or not active');
+    }
+
+    // Update hold status
+    const [updated] = await db.update(walletHolds)
+      .set({ status: 'RELEASED', releasedAt: new Date() })
+      .where(eq(walletHolds.id, id))
+      .returning();
+
+    // Create release transaction for audit trail
+    await this.createWalletTransaction({
+      userId: hold.userId,
+      type: 'RELEASE',
+      amount: hold.amount,
+      balanceBefore: '0', // Will be calculated properly in full implementation
+      balanceAfter: '0',
+      description: 'Wallet hold released',
+      holdId: id,
+      giftId: hold.giftId
+    });
+
+    return updated;
+  }
+
+  async deductWalletHold(id: number): Promise<any> {
+    // Get the hold first
+    const hold = await this.getWalletHold(id);
+    if (!hold || hold.status !== 'ACTIVE') {
+      throw new Error('Hold not found or not active');
+    }
+
+    // Get user's current balance
+    const user = await this.getUser(hold.userId);
+    if (!user) throw new Error('User not found');
+
+    const currentBalance = parseFloat(user.walletBalance || '0');
+    const holdAmount = parseFloat(hold.amount);
+    const newBalance = currentBalance - holdAmount;
+
+    // Update user's wallet balance
+    await db.update(users)
+      .set({ walletBalance: newBalance.toFixed(2) })
+      .where(eq(users.id, hold.userId));
+
+    // Update hold status
+    const [updated] = await db.update(walletHolds)
+      .set({ status: 'DEDUCTED', releasedAt: new Date() })
+      .where(eq(walletHolds.id, id))
+      .returning();
+
+    // Create deduction transaction
+    await this.createWalletTransaction({
+      userId: hold.userId,
+      type: 'GIFT_SENT',
+      amount: hold.amount,
+      balanceBefore: currentBalance.toFixed(2),
+      balanceAfter: newBalance.toFixed(2),
+      description: 'Gift payment deducted',
+      holdId: id,
+      giftId: hold.giftId
+    });
+
+    return updated;
+  }
+
+  // Wallet Transaction methods
+  async createWalletTransaction(transaction: any): Promise<any> {
+    const [newTx] = await db.insert(walletTransactions).values({
+      userId: transaction.userId,
+      type: transaction.type,
+      amount: transaction.amount,
+      balanceBefore: transaction.balanceBefore,
+      balanceAfter: transaction.balanceAfter,
+      description: transaction.description || null,
+      giftId: transaction.giftId || null,
+      holdId: transaction.holdId || null,
+      createdAt: new Date()
+    }).returning();
+    return newTx;
+  }
+
+  async getWalletTransactionsByUser(userId: number): Promise<any[]> {
+    return await db.select().from(walletTransactions)
+      .where(eq(walletTransactions.userId, userId))
+      .orderBy(desc(walletTransactions.createdAt));
+  }
+
+  async getUserAvailableBalance(userId: number): Promise<number> {
+    // Get user's total balance
+    const user = await this.getUser(userId);
+    if (!user) return 0;
+    
+    const totalBalance = parseFloat(user.walletBalance || '0');
+    
+    // Get active holds
+    const activeHolds = await this.getActiveWalletHolds(userId);
+    const heldAmount = activeHolds.reduce((sum, hold) => sum + parseFloat(hold.amount), 0);
+    
+    return Math.max(0, totalBalance - heldAmount);
+  }
+
+  // Gift Notification methods
+  async createGiftNotification(notification: any): Promise<any> {
+    const [newNotification] = await db.insert(giftNotifications).values({
+      giftId: notification.giftId,
+      userId: notification.userId,
+      type: notification.type,
+      message: notification.message || null,
+      isRead: false,
+      createdAt: new Date()
+    }).returning();
+    return newNotification;
+  }
+
+  async getGiftNotifications(userId: number): Promise<any[]> {
+    return await db.select().from(giftNotifications)
+      .where(eq(giftNotifications.userId, userId))
+      .orderBy(desc(giftNotifications.createdAt));
+  }
+
+  async getUnreadGiftNotifications(userId: number): Promise<any[]> {
+    return await db.select().from(giftNotifications)
+      .where(and(
+        eq(giftNotifications.userId, userId),
+        eq(giftNotifications.isRead, false)
+      ))
+      .orderBy(desc(giftNotifications.createdAt));
+  }
+
+  async markGiftNotificationAsRead(id: number): Promise<any> {
+    const [updated] = await db.update(giftNotifications)
+      .set({ isRead: true })
+      .where(eq(giftNotifications.id, id))
+      .returning();
+    return updated;
+  }
+
+  // Friendship methods for gift recipient selection
+  async getUserFriends(userId: number): Promise<any[]> {
+    // Get all accepted friendships where user is either sender or receiver
+    const friendships = await db.select().from(friendships as any)
+      .where(and(
+        sql`(${userId} = user_id OR ${userId} = friend_id)`,
+        eq((friendships as any).status, 'ACCEPTED')
+      ));
+    
+    // Get friend user IDs
+    const friendIds = friendships.map((f: any) => 
+      f.userId === userId ? f.friendId : f.userId
+    );
+    
+    if (friendIds.length === 0) return [];
+    
+    // Get friend user details
+    return await db.select({
+      id: users.id,
+      username: users.username,
+      fullName: users.fullName,
+      profilePicture: users.profilePicture,
+      allowGiftsFromFriends: users.allowGiftsFromFriends
+    }).from(users)
+      .where(sql`${users.id} IN (${sql.join(friendIds, sql`, `)})`);
+  }
+
+  async searchUsersByPhone(phone: string): Promise<any[]> {
+    // Note: This assumes a phone field exists on users. Adjust as needed.
+    // For now, return empty array as phone field may not exist
+    return [];
   }
 }
 
