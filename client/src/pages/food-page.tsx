@@ -20,7 +20,6 @@ import { useAuth } from '@/hooks/use-auth';
 import { useLocation } from "wouter";
 import { useUserTour } from '@/hooks/use-user-tour';
 import UserTour from '@/components/user-tour';
-import { OrderDialog } from "@/components/order-dialog";
 import { WalletIntegration } from "@/components/wallet-integration";
 import { RestaurantMap } from "@/components/restaurant-map";
 import { useLocation as useUserLocation } from "@/hooks/use-location";
@@ -529,13 +528,6 @@ export default function FoodPage() {
           </DialogContent>
         </Dialog>
 
-        {/* Order Dialog */}
-        <OrderDialog
-          open={showOrderDialog}
-          onClose={() => setShowOrderDialog(false)}
-          businessId={selectedRestaurant?.id || 0}
-          businessName={selectedRestaurant?.name || ""}
-        />
 
         {/* Wallet Integration */}
         <WalletIntegration

@@ -49,7 +49,6 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { TicketDetailsPopup } from "@/components/events/TicketDetailsPopup";
-import { OrderDetailsPopup } from "@/components/orders/OrderDetailsPopup";
 import { format } from "date-fns";
 
 export default function DashboardPage() {
@@ -1139,12 +1138,6 @@ export default function DashboardPage() {
         ticket={selectedTicket}
       />
 
-      {/* Order Details Popup */}
-      <OrderDetailsPopup
-        open={showOrderDetails}
-        onOpenChange={setShowOrderDetails}
-        order={selectedOrder}
-      />
     </div>
   );
 }

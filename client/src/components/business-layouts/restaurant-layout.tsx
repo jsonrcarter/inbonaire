@@ -8,7 +8,6 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
 import { DietaryFilters } from "@/components/dietary-filters";
-import { OrderPopup } from "@/components/order-popup";
 import { PremiumTag } from "@/components/premium-tag";
 import { useAuth } from "@/hooks/use-auth";
 import { useToast } from "@/hooks/use-toast";
@@ -1176,16 +1175,6 @@ export function RestaurantLayout({
         </DialogContent>
       </Dialog>
 
-      {/* Order Popup */}
-      <OrderPopup
-        isOpen={isOrderPopupOpen}
-        onClose={() => setIsOrderPopupOpen(false)}
-        cart={cart}
-        menuItems={menuItems}
-        businessName={business.name}
-        businessAddress={business.address}
-        businessPhone={business.phone}
-      />
     </div>
   );
 }

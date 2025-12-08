@@ -40,12 +40,8 @@ import NotFound from '@/pages/not-found';
 import ChallengesRedesigned from '@/pages/challenges-redesigned';
 import ChallengeBoardPage from '@/pages/challenge-board-page';
 import DemoLoginPage from '@/pages/demo-login-page';
-import OrderingDemo from '@/pages/ordering-demo';
-import PaymentDemoPage from '@/pages/payment-demo-page';
 import SyncDemoPage from '@/pages/sync-demo-page';
 import SubscriptionSuccessPage from '@/pages/subscription-success-page';
-import ContactlessPaymentPage from '@/pages/contactless-payment-page';
-import QRPaymentPage from '@/pages/qr-payment-page';
 import LoadingScreenTest from '@/pages/LoadingScreenTest';
 import OrdersPage from "@/pages/orders-page";
 import BusinessAnalyticsPage from "@/pages/business-analytics-page";
@@ -102,12 +98,8 @@ export default function App() {
                     <Route path="/challenges" component={ChallengesRedesigned} />
                     <Route path="/challenge-board" component={ChallengeBoardPage} />
                     <Route path="/demo-login" component={DemoLoginPage} />
-                    <Route path="/ordering-demo" component={OrderingDemo} />
-                    <Route path="/payment-demo" component={PaymentDemoPage} />
                     <Route path="/sync-demo" component={SyncDemoPage} />
                     <Route path="/subscription-success" component={SubscriptionSuccessPage} />
-                    <Route path="/contactless-payment" component={ContactlessPaymentPage} />
-                    <Route path="/qr-payment" component={QRPaymentPage} />
                     <Route path="/loading-test" component={LoadingScreenTest} />
                     <Route component={NotFound} />
                   </Switch>
