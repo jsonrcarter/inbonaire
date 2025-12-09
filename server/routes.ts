@@ -52,7 +52,14 @@ const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
 // Seed the database with only superadmin
 async function seedDatabase() {
   try {
-    // Clear existing data
+    // Check if data already exists - only seed if database is empty
+    const existingBusinesses = await storage.getBusinesses();
+    if (existingBusinesses.length > 0) {
+      console.log("Database already seeded, skipping...");
+      return;
+    }
+    
+    // Clear existing data (only runs if no businesses exist)
     await storage.clearAllData();
 
     // Create superadmin user
