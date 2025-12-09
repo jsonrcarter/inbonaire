@@ -6,6 +6,7 @@ import { queryClient } from '@/lib/queryClient';
 import { Toaster } from '@/components/ui/toaster';
 import { BottomNavigation } from '@/components/bottom-navigation';
 import { AnimatedLoadingScreen } from '@/components/loading-fallback';
+import { DevAccessGate } from '@/components/dev-access-gate';
 
 // Import providers
 import { AuthProvider } from '@/hooks/use-auth';
@@ -60,61 +61,62 @@ export default function App() {
     return () => clearTimeout(timer);
   }, []);
 
-  if (isInitialLoading) {
-    return <AnimatedLoadingScreen />;
-  }
-
   return (
-    <QueryClientProvider client={queryClient}>
-      <AuthProvider>
-        <ThemeProvider>
-          <LanguageProvider>
-            <LocationProvider>
-              <NotificationProvider>
-                <TourProvider>
-                  <SwipeNavigationProvider>
-                    <Router>
-                <div className="min-h-screen bg-background text-foreground">
-                  <Switch>
-                    <Route path="/" component={FoodPage} />
-                    <Route path="/home" component={HomePage} />
-                    <Route path="/food" component={FoodPage} />
-                    <Route path="/shopping" component={ShoppingPage} />
-                    <Route path="/services" component={ServicesPage} />
-                    <Route path="/orders" component={OrdersPage} />
-                    <Route path="/events" component={EventsPage} />
-                    <Route path="/auth" component={AuthPage} />
-                    <Route path="/profile/:userId" component={PublicProfilePage} />
-                    <ProtectedRoute path="/profile" component={ProfilePage} />
-                    <ProtectedRoute path="/dashboard" component={DashboardPage} />
-                    <Route path="/business-setup" component={BusinessSetupPage} />
-                    <Route path="/business-dashboard" component={BusinessDashboardPage} />
-                    <ProtectedRoute path="/business-analytics" component={BusinessAnalyticsPage} />
-                    <Route path="/business/:id" component={BusinessDetailPage} />
-                    <Route path="/settings/theme" component={ThemeSettingsPage} />
-                    <Route path="/settings/language" component={LanguageSettingsPage} />
-                    <Route path="/settings/location" component={LocationSettingsPage} />
-                    <Route path="/settings/notifications" component={NotificationSettingsPage} />
-                    <Route path="/challenges" component={ChallengesRedesigned} />
-                    <Route path="/challenge-board" component={ChallengeBoardPage} />
-                    <Route path="/demo-login" component={DemoLoginPage} />
-                    <Route path="/sync-demo" component={SyncDemoPage} />
-                    <Route path="/subscription-success" component={SubscriptionSuccessPage} />
-                    <Route path="/loading-test" component={LoadingScreenTest} />
-                    <Route component={NotFound} />
-                  </Switch>
-
-                  <BottomNavigation />
-                  <Toaster />
-                </div>
-                  </Router>
-                  </SwipeNavigationProvider>
-                </TourProvider>
-              </NotificationProvider>
-            </LocationProvider>
-          </LanguageProvider>
-        </ThemeProvider>
-      </AuthProvider>
-    </QueryClientProvider>
+    <DevAccessGate>
+      {isInitialLoading ? (
+        <AnimatedLoadingScreen />
+      ) : (
+        <QueryClientProvider client={queryClient}>
+          <AuthProvider>
+            <ThemeProvider>
+              <LanguageProvider>
+                <LocationProvider>
+                  <NotificationProvider>
+                    <TourProvider>
+                      <SwipeNavigationProvider>
+                        <Router>
+                          <div className="min-h-screen bg-background text-foreground">
+                            <Switch>
+                              <Route path="/" component={FoodPage} />
+                              <Route path="/home" component={HomePage} />
+                              <Route path="/food" component={FoodPage} />
+                              <Route path="/shopping" component={ShoppingPage} />
+                              <Route path="/services" component={ServicesPage} />
+                              <Route path="/orders" component={OrdersPage} />
+                              <Route path="/events" component={EventsPage} />
+                              <Route path="/auth" component={AuthPage} />
+                              <Route path="/profile/:userId" component={PublicProfilePage} />
+                              <ProtectedRoute path="/profile" component={ProfilePage} />
+                              <ProtectedRoute path="/dashboard" component={DashboardPage} />
+                              <Route path="/business-setup" component={BusinessSetupPage} />
+                              <Route path="/business-dashboard" component={BusinessDashboardPage} />
+                              <ProtectedRoute path="/business-analytics" component={BusinessAnalyticsPage} />
+                              <Route path="/business/:id" component={BusinessDetailPage} />
+                              <Route path="/settings/theme" component={ThemeSettingsPage} />
+                              <Route path="/settings/language" component={LanguageSettingsPage} />
+                              <Route path="/settings/location" component={LocationSettingsPage} />
+                              <Route path="/settings/notifications" component={NotificationSettingsPage} />
+                              <Route path="/challenges" component={ChallengesRedesigned} />
+                              <Route path="/challenge-board" component={ChallengeBoardPage} />
+                              <Route path="/demo-login" component={DemoLoginPage} />
+                              <Route path="/sync-demo" component={SyncDemoPage} />
+                              <Route path="/subscription-success" component={SubscriptionSuccessPage} />
+                              <Route path="/loading-test" component={LoadingScreenTest} />
+                              <Route component={NotFound} />
+                            </Switch>
+                            <BottomNavigation />
+                            <Toaster />
+                          </div>
+                        </Router>
+                      </SwipeNavigationProvider>
+                    </TourProvider>
+                  </NotificationProvider>
+                </LocationProvider>
+              </LanguageProvider>
+            </ThemeProvider>
+          </AuthProvider>
+        </QueryClientProvider>
+      )}
+    </DevAccessGate>
   );
 }
