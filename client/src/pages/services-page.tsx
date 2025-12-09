@@ -9,7 +9,7 @@ import {
   Briefcase, Baby, Camera, Plus, Calendar, 
   MessageCircle, BadgeCheck, Key, Package,
   Sparkles, Activity, Stethoscope, Bike, Building2,
-  HardHat, Hammer, GraduationCap, Scale, Tv, Megaphone, Radio, Shirt, Truck
+  HardHat, Hammer, GraduationCap, Scale, Tv, Megaphone, Radio, Shirt, Truck, Gift
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PremiumBadge } from "@/components/ui/premium-badge";
@@ -552,9 +552,9 @@ export default function ServicesPage() {
                               </div>
                             )}
                             
-                            {/* Open/Closed Status Badge with Delivery Icon */}
+                            {/* Open/Closed Status Badge */}
                             {service.isOpen !== undefined && (
-                              <div className="mb-2 flex items-center gap-2">
+                              <div className="mb-1 flex items-center gap-2">
                                 <Badge 
                                   className={cn(
                                     "text-xs font-semibold",
@@ -565,15 +565,34 @@ export default function ServicesPage() {
                                 >
                                   {service.isOpen ? "Open" : "Closed"}
                                 </Badge>
-                                
-                                {/* Delivery Icon - Only shown if business offers delivery */}
-                                {service.deliveryAvailable && (
-                                  <div className="flex items-center" title="Delivery Available">
-                                    <Truck className="h-4 w-4 text-green-600 dark:text-green-400" />
-                                  </div>
-                                )}
                               </div>
                             )}
+                            
+                            {/* Order Type Indicators */}
+                            {(() => {
+                              const indicators: { icon: any; label: string }[] = [];
+                              if (service.hasBookingCalendar) indicators.push({ icon: Calendar, label: 'Booking' });
+                              if (service.mobileServiceAvailable) indicators.push({ icon: Wrench, label: 'Mobile' });
+                              if (service.deliveryAvailable) indicators.push({ icon: Truck, label: 'Delivery' });
+                              if (service.giftsEnabled) indicators.push({ icon: Gift, label: 'Gift' });
+                              
+                              if (indicators.length === 0) return null;
+                              
+                              return (
+                                <div className="mb-2 flex flex-wrap items-center gap-1">
+                                  {indicators.map(({ icon: Icon, label }) => (
+                                    <div 
+                                      key={label}
+                                      className="flex items-center gap-0.5 px-1 py-0.5 rounded bg-muted/60 border border-border/50"
+                                      title={label}
+                                    >
+                                      <Icon className="h-2.5 w-2.5 text-muted-foreground" />
+                                      <span className="text-[9px] font-medium text-muted-foreground">{label}</span>
+                                    </div>
+                                  ))}
+                                </div>
+                              );
+                            })()}
                             
                             <div className="flex items-center text-xs text-muted-foreground mt-auto">
                               <MapPin className="mr-1 h-3 w-3 flex-shrink-0" />
@@ -918,9 +937,9 @@ export default function ServicesPage() {
                               </div>
                             )}
                             
-                            {/* Open/Closed Status Badge with Delivery Icon */}
+                            {/* Open/Closed Status Badge */}
                             {service.isOpen !== undefined && (
-                              <div className="mb-2 flex items-center gap-2">
+                              <div className="mb-1 flex items-center gap-2">
                                 <Badge 
                                   className={cn(
                                     "text-xs font-semibold",
@@ -931,15 +950,34 @@ export default function ServicesPage() {
                                 >
                                   {service.isOpen ? "Open" : "Closed"}
                                 </Badge>
-                                
-                                {/* Delivery Icon - Only shown if business offers delivery */}
-                                {service.deliveryAvailable && (
-                                  <div className="flex items-center" title="Delivery Available">
-                                    <Truck className="h-4 w-4 text-green-600 dark:text-green-400" />
-                                  </div>
-                                )}
                               </div>
                             )}
+                            
+                            {/* Order Type Indicators */}
+                            {(() => {
+                              const indicators: { icon: any; label: string }[] = [];
+                              if (service.hasBookingCalendar) indicators.push({ icon: Calendar, label: 'Booking' });
+                              if (service.mobileServiceAvailable) indicators.push({ icon: Wrench, label: 'Mobile' });
+                              if (service.deliveryAvailable) indicators.push({ icon: Truck, label: 'Delivery' });
+                              if (service.giftsEnabled) indicators.push({ icon: Gift, label: 'Gift' });
+                              
+                              if (indicators.length === 0) return null;
+                              
+                              return (
+                                <div className="mb-2 flex flex-wrap items-center gap-1">
+                                  {indicators.map(({ icon: Icon, label }) => (
+                                    <div 
+                                      key={label}
+                                      className="flex items-center gap-0.5 px-1 py-0.5 rounded bg-muted/60 border border-border/50"
+                                      title={label}
+                                    >
+                                      <Icon className="h-2.5 w-2.5 text-muted-foreground" />
+                                      <span className="text-[9px] font-medium text-muted-foreground">{label}</span>
+                                    </div>
+                                  ))}
+                                </div>
+                              );
+                            })()}
                             
                             <div className="flex items-center text-xs text-muted-foreground mt-auto">
                               <MapPin className="mr-1 h-3 w-3 flex-shrink-0" />
@@ -1090,9 +1128,9 @@ export default function ServicesPage() {
                               </div>
                             )}
                             
-                            {/* Open/Closed Status Badge with Delivery Icon */}
+                            {/* Open/Closed Status Badge */}
                             {service.isOpen !== undefined && (
-                              <div className="mb-2 flex items-center gap-2">
+                              <div className="mb-1 flex items-center gap-2">
                                 <Badge 
                                   className={cn(
                                     "text-xs font-semibold",
@@ -1103,15 +1141,34 @@ export default function ServicesPage() {
                                 >
                                   {service.isOpen ? "Open" : "Closed"}
                                 </Badge>
-                                
-                                {/* Delivery Icon - Only shown if business offers delivery */}
-                                {service.deliveryAvailable && (
-                                  <div className="flex items-center" title="Delivery Available">
-                                    <Truck className="h-4 w-4 text-green-600 dark:text-green-400" />
-                                  </div>
-                                )}
                               </div>
                             )}
+                            
+                            {/* Order Type Indicators */}
+                            {(() => {
+                              const indicators: { icon: any; label: string }[] = [];
+                              if (service.hasBookingCalendar) indicators.push({ icon: Calendar, label: 'Booking' });
+                              if (service.mobileServiceAvailable) indicators.push({ icon: Wrench, label: 'Mobile' });
+                              if (service.deliveryAvailable) indicators.push({ icon: Truck, label: 'Delivery' });
+                              if (service.giftsEnabled) indicators.push({ icon: Gift, label: 'Gift' });
+                              
+                              if (indicators.length === 0) return null;
+                              
+                              return (
+                                <div className="mb-2 flex flex-wrap items-center gap-1">
+                                  {indicators.map(({ icon: Icon, label }) => (
+                                    <div 
+                                      key={label}
+                                      className="flex items-center gap-0.5 px-1 py-0.5 rounded bg-muted/60 border border-border/50"
+                                      title={label}
+                                    >
+                                      <Icon className="h-2.5 w-2.5 text-muted-foreground" />
+                                      <span className="text-[9px] font-medium text-muted-foreground">{label}</span>
+                                    </div>
+                                  ))}
+                                </div>
+                              );
+                            })()}
                             
                             <div className="flex items-center text-xs text-muted-foreground mt-auto">
                               <MapPin className="mr-1 h-3 w-3 flex-shrink-0" />

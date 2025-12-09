@@ -594,6 +594,42 @@ export function RestaurantLayout({
         </Card>
       </div>
 
+      {/* Available Order Types Banner */}
+      {(() => {
+        const orderTypes: { icon: any; label: string; available: boolean }[] = [
+          { icon: Store, label: 'Dine-In', available: (business as any).hasTableReservation === true || (business as any).dineInEnabled === true },
+          { icon: ShoppingBag, label: 'Takeout', available: (business as any).takeoutEnabled === true || (business as any).acceptsOrders === true },
+          { icon: Truck, label: 'Delivery', available: business.deliveryAvailable === true },
+          { icon: Gift, label: 'Gift', available: (business as any).giftsEnabled === true },
+        ];
+        const availableTypes = orderTypes.filter(t => t.available);
+        
+        if (availableTypes.length === 0) return null;
+        
+        return (
+          <Card className="bg-gradient-to-r from-orange-50 to-amber-50 dark:from-orange-950/30 dark:to-amber-950/30 border-orange-200 dark:border-orange-800">
+            <CardContent className="py-4">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <span className="text-sm font-medium text-muted-foreground">Order Options:</span>
+                </div>
+                <div className="flex items-center gap-3">
+                  {availableTypes.map(({ icon: Icon, label }) => (
+                    <div 
+                      key={label}
+                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white dark:bg-gray-800 shadow-sm border"
+                    >
+                      <Icon className="h-4 w-4 text-orange-600 dark:text-orange-400" />
+                      <span className="text-sm font-medium">{label}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        );
+      })()}
+
       {/* Menu Section */}
       {menuItems.length > 0 && (
         <Card>

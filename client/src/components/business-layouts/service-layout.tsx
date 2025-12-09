@@ -19,7 +19,9 @@ import {
   ChevronLeft,
   ChevronRight,
   ShoppingCart,
-  Truck
+  Truck,
+  Gift,
+  Wrench
 } from "lucide-react";
 
 interface ServiceItem {
@@ -300,6 +302,42 @@ export function ServiceLayout({
           </CardContent>
         </Card>
       )}
+
+      {/* Available Order Types Banner */}
+      {(() => {
+        const orderTypes: { icon: any; label: string; available: boolean }[] = [
+          { icon: Calendar, label: 'Booking', available: (business as any).hasBookingCalendar === true },
+          { icon: Wrench, label: 'Mobile Service', available: (business as any).mobileServiceAvailable === true },
+          { icon: Truck, label: 'Delivery', available: business.deliveryAvailable === true },
+          { icon: Gift, label: 'Gift', available: (business as any).giftsEnabled === true },
+        ];
+        const availableTypes = orderTypes.filter(t => t.available);
+        
+        if (availableTypes.length === 0) return null;
+        
+        return (
+          <Card className="bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-blue-950/30 dark:to-indigo-950/30 border-blue-200 dark:border-blue-800">
+            <CardContent className="py-4">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <span className="text-sm font-medium text-muted-foreground">Service Options:</span>
+                </div>
+                <div className="flex items-center gap-3">
+                  {availableTypes.map(({ icon: Icon, label }) => (
+                    <div 
+                      key={label}
+                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white dark:bg-gray-800 shadow-sm border"
+                    >
+                      <Icon className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+                      <span className="text-sm font-medium">{label}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        );
+      })()}
 
       {/* Services Section */}
       {services.length > 0 && (
