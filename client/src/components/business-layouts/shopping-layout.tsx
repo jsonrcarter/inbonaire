@@ -20,8 +20,10 @@ import {
   ShoppingCart,
   Gift,
   ChevronLeft,
-  ChevronRight
+  ChevronRight,
+  User
 } from "lucide-react";
+import { CheckoutWizard, CheckoutItem, BusinessCapabilities } from "@/components/checkout-wizard";
 
 interface ProductSize {
   name: string;
@@ -76,8 +78,9 @@ export function ShoppingLayout({
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
   const [reviewRating, setReviewRating] = useState(0); // State for review rating
   const [reviewComment, setReviewComment] = useState(""); // State for review comment
-  const [cartItems, setCartItems] = useState<Array<{id: number, name: string, size: string, quantity: number, price: number}>>([]);
+  const [cartItems, setCartItems] = useState<Array<{id: number, name: string, size: string, quantity: number, price: number, imageUrl?: string}>>([]);
   const [showCheckout, setShowCheckout] = useState(false);
+  const [showCheckoutWizard, setShowCheckoutWizard] = useState(false);
 
   // Mock products if none provided (50% smaller than service layout thumbnails)
   const displayProducts = products.length > 0 ? products : [
@@ -190,7 +193,8 @@ export function ShoppingLayout({
       name: selectedProduct.name,
       size: selectedSize,
       quantity: 1,
-      price: currentPrice > 0 ? currentPrice : selectedProduct.basePrice
+      price: currentPrice > 0 ? currentPrice : selectedProduct.basePrice,
+      imageUrl: selectedProduct.imageUrl
     };
     
     setCartItems(prev => {
@@ -256,6 +260,35 @@ export function ShoppingLayout({
   };
 
   const currentImages = selectedProduct?.images || [selectedProduct?.imageUrl || ""];
+
+  // Handle order completion from CheckoutWizard
+  const handleOrderComplete = (orderId: string) => {
+    toast({
+      title: "Order Placed Successfully!",
+      description: `Your order #${orderId} has been confirmed.`,
+    });
+    setCartItems([]);
+    setShowCheckoutWizard(false);
+    setShowCheckout(false);
+  };
+
+  // Update cart item quantity (for CheckoutWizard)
+  const handleUpdateCartItem = (itemId: string, change: number) => {
+    setCartItems(prev => {
+      const index = parseInt(itemId, 10);
+      if (index >= 0 && index < prev.length) {
+        const updated = [...prev];
+        const newQuantity = updated[index].quantity + change;
+        if (newQuantity <= 0) {
+          updated.splice(index, 1);
+        } else {
+          updated[index].quantity = newQuantity;
+        }
+        return updated;
+      }
+      return prev;
+    });
+  };
 
   // Function to handle submitting a review
   const handleSubmitReview = () => {
@@ -414,6 +447,41 @@ export function ShoppingLayout({
           </CardContent>
         </Card>
       </div>
+
+      {/* Meet Our Manager Section */}
+      <Card data-testid="card-manager-section">
+        <CardHeader>
+          <div className="flex items-center gap-2">
+            <User className="h-5 w-5" />
+            <CardTitle>Meet Our Manager</CardTitle>
+          </div>
+        </CardHeader>
+        <CardContent>
+          <div className="flex gap-4">
+            {/* Manager Photo (4x6 ratio - left side) */}
+            <div className="w-24 h-36 flex-shrink-0">
+              <img 
+                src="https://images.unsplash.com/photo-1560250097-0b93528c311a?w=200&h=300&fit=crop&auto=format&q=80"
+                alt="Store Manager"
+                className="w-full h-full object-cover rounded-lg"
+                data-testid="img-manager-photo"
+              />
+            </div>
+
+            {/* Manager Bio (right side) */}
+            <div className="flex-1">
+              <h4 className="font-semibold mb-2" data-testid="text-manager-name">Maria van der Berg</h4>
+              <p className="text-sm text-muted-foreground leading-relaxed" data-testid="text-manager-bio">
+                With over 10 years of retail experience in Bonaire, Maria brings passion for customer service and deep knowledge of local products. She personally curates our selection to ensure every item meets our quality standards and serves our community's needs.
+              </p>
+              <div className="mt-3 flex items-center gap-2">
+                <Badge variant="secondary" className="text-xs" data-testid="badge-manager-experience">10+ Years Experience</Badge>
+                <Badge variant="secondary" className="text-xs" data-testid="badge-manager-expertise">Local Expert</Badge>
+              </div>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
 
       {/* Products Section */}
       {displayProducts.length > 0 && (
@@ -879,20 +947,46 @@ export function ShoppingLayout({
                 <Button
                   className="flex-1"
                   onClick={() => {
-                    toast({
-                      title: "Proceeding to Checkout",
-                      description: "Redirecting to payment...",
-                    });
-                    // Here you would navigate to checkout page
+                    setShowCheckout(false);
+                    setShowCheckoutWizard(true);
                   }}
+                  data-testid="button-proceed-checkout"
                 >
-                  Checkout
+                  Proceed to Checkout
                 </Button>
               </div>
             </div>
           </div>
         </DialogContent>
       </Dialog>
+
+      {/* Checkout Wizard with 4-Tab Structure */}
+      <CheckoutWizard
+        open={showCheckoutWizard}
+        onClose={() => setShowCheckoutWizard(false)}
+        onOrderComplete={handleOrderComplete}
+        items={cartItems.map((item, index) => ({
+          id: String(index),
+          name: `${item.name} (${item.size})`,
+          price: item.price,
+          quantity: item.quantity,
+        }))}
+        onUpdateItem={handleUpdateCartItem}
+        businessName={business.name}
+        businessId={business.id}
+        capabilities={{
+          businessType: 'SHOP',
+          enableDineIn: false,
+          enableTakeout: true,
+          enableDelivery: true,
+          enableGifts: true,
+          onlineOrderingEnabled: true,
+          deliveryFee: 5.99,
+          bookingFee: 0,
+        }}
+        isBusinessPOS={false}
+        userWalletBalance={user?.walletBalance ?? 0}
+      />
     </div>
   );
 }
