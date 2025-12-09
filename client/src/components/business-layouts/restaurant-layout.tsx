@@ -23,11 +23,14 @@ import {
   Plus,
   Minus,
   ShoppingCart,
+  ShoppingBag,
   Calendar,
   Navigation,
   Globe,
   X as CloseIcon,
-  Truck
+  Truck,
+  Store,
+  Gift
 } from "lucide-react";
 
 interface MenuItem {
