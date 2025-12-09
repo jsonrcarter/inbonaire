@@ -9,7 +9,7 @@ import { DietaryFilters } from "@/components/dietary-filters";
 import { LoadingSkeleton, ErrorFallback } from "@/components/loading-skeleton";
 import React, { useState, useCallback, useEffect } from "react";
 import useEmblaCarousel from 'embla-carousel-react';
-import { ArrowLeft, ArrowRight } from 'lucide-react';
+import { ArrowLeft, ArrowRight, LayoutGrid, TreePalm, Wine, Globe, Sandwich, Truck } from 'lucide-react';
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
@@ -100,11 +100,11 @@ export default function FoodPage() {
 
   // Restaurant categories with icons - Updated names
   const RESTAURANT_CATEGORIES = [
-    { id: "LOCAL_SOUL_FOOD", label: "Local Cuisine", icon: "🌴" },
-    { id: "FINE_DINING", label: "Fine Dining", icon: "🍽️" },
-    { id: "INTERNATIONAL", label: "International", icon: "🌎" },
-    { id: "FAST_FOOD", label: "Fast Food", icon: "🍔" },
-    { id: "FOOD_TRUCK", label: "Food Truck", icon: "🚚" }
+    { id: "LOCAL_SOUL_FOOD", label: "Local Cuisine", icon: TreePalm },
+    { id: "FINE_DINING", label: "Fine Dining", icon: Wine },
+    { id: "INTERNATIONAL", label: "International", icon: Globe },
+    { id: "FAST_FOOD", label: "Fast Food", icon: Sandwich },
+    { id: "FOOD_TRUCK", label: "Food Truck", icon: Truck }
   ];
 
   // Sample menu items for popup (fallback if no real menu available)
@@ -324,43 +324,49 @@ export default function FoodPage() {
                     : "bg-orange-100 text-orange-800 hover:bg-orange-200"
                 )}
               >
-                <span className="text-base">🍴</span>
+                <LayoutGrid className="h-4 w-4" />
                 All
               </button>
-              {RESTAURANT_CATEGORIES.slice(0, 2).map((category) => (
-                <button
-                  key={category.id}
-                  onClick={() => setSelectedCategory(category.id)}
-                  className={cn(
-                    "flex items-center justify-center gap-1 px-3 py-2 rounded-md font-medium transition-all duration-300 text-sm",
-                    selectedCategory === category.id
-                      ? "bg-orange-500 text-white shadow-md"
-                      : "bg-orange-100 text-orange-800 hover:bg-orange-200"
-                  )}
-                >
-                  <span className="text-base">{category.icon}</span>
-                  {category.label}
-                </button>
-              ))}
+              {RESTAURANT_CATEGORIES.slice(0, 2).map((category) => {
+                const IconComponent = category.icon;
+                return (
+                  <button
+                    key={category.id}
+                    onClick={() => setSelectedCategory(category.id)}
+                    className={cn(
+                      "flex items-center justify-center gap-1 px-3 py-2 rounded-md font-medium transition-all duration-300 text-sm",
+                      selectedCategory === category.id
+                        ? "bg-orange-500 text-white shadow-md"
+                        : "bg-orange-100 text-orange-800 hover:bg-orange-200"
+                    )}
+                  >
+                    <IconComponent className="h-4 w-4" />
+                    {category.label}
+                  </button>
+                );
+              })}
             </div>
             
             {/* Second row */}
             <div className="grid grid-cols-3 gap-2">
-              {RESTAURANT_CATEGORIES.slice(2).map((category) => (
-                <button
-                  key={category.id}
-                  onClick={() => setSelectedCategory(category.id)}
-                  className={cn(
-                    "flex items-center justify-center gap-1 px-3 py-2 rounded-md font-medium transition-all duration-300 text-sm",
-                    selectedCategory === category.id
-                      ? "bg-orange-500 text-white shadow-md"
-                      : "bg-orange-100 text-orange-800 hover:bg-orange-200"
-                  )}
-                >
-                  <span className="text-base">{category.icon}</span>
-                  {category.label}
-                </button>
-              ))}
+              {RESTAURANT_CATEGORIES.slice(2).map((category) => {
+                const IconComponent = category.icon;
+                return (
+                  <button
+                    key={category.id}
+                    onClick={() => setSelectedCategory(category.id)}
+                    className={cn(
+                      "flex items-center justify-center gap-1 px-3 py-2 rounded-md font-medium transition-all duration-300 text-sm",
+                      selectedCategory === category.id
+                        ? "bg-orange-500 text-white shadow-md"
+                        : "bg-orange-100 text-orange-800 hover:bg-orange-200"
+                    )}
+                  >
+                    <IconComponent className="h-4 w-4" />
+                    {category.label}
+                  </button>
+                );
+              })}
             </div>
           </div>
 
