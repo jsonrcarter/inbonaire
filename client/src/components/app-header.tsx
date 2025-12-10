@@ -99,17 +99,23 @@ export function AppHeader({
             </Button>
           )}
 
-          <img 
-            src="/assets/Inbonaire-02 3d.png" 
-            alt="inBonaire" 
-            className="h-8 w-8"
-          />
-          <span className={cn(
-            "text-lg font-bold",
-            "text-foreground"
-          )}>
-            inBonaire
-          </span>
+          <button 
+            onClick={() => navigate('/food')}
+            className="flex items-center space-x-2 cursor-pointer hover:opacity-80 transition-opacity"
+            data-testid="button-home-logo"
+          >
+            <img 
+              src="/assets/Inbonaire-02 3d.png" 
+              alt="inBonaire" 
+              className="h-8 w-8"
+            />
+            <span className={cn(
+              "text-lg font-bold",
+              "text-foreground"
+            )}>
+              inBonaire
+            </span>
+          </button>
         </div>
 
         {/* Right Section - Messages + Menu button + Theme toggle + Profile thumbnail */}
