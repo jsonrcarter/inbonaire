@@ -81,7 +81,8 @@ import {
   giftOrders, GiftOrder, InsertGiftOrder,
   walletHolds, WalletHold, InsertWalletHold,
   walletTransactions, WalletTransaction, InsertWalletTransaction,
-  giftNotifications, GiftNotification, InsertGiftNotification
+  giftNotifications, GiftNotification, InsertGiftNotification,
+  loadingBackgrounds, LoadingBackground, InsertLoadingBackground
 } from "@shared/schema";
 import expressSession from "express-session";
 import createMemoryStore from "memorystore";
@@ -501,6 +502,15 @@ export interface IStorage {
   // Friendship methods for gift recipient selection
   getUserFriends(userId: number): Promise<any[]>;
   searchUsersByPhone(phone: string): Promise<any[]>;
+  
+  // Loading Screen Background methods (inBonaire Support app)
+  listLoadingBackgrounds(includeArchived?: boolean): Promise<LoadingBackground[]>;
+  getActiveLoadingBackground(): Promise<LoadingBackground | undefined>;
+  createLoadingBackground(background: InsertLoadingBackground): Promise<LoadingBackground>;
+  updateLoadingBackground(id: number, data: Partial<LoadingBackground>): Promise<LoadingBackground>;
+  setActiveLoadingBackground(id: number): Promise<LoadingBackground>;
+  archiveLoadingBackground(id: number): Promise<LoadingBackground>;
+  deleteLoadingBackground(id: number): Promise<void>;
 }
 
 export class MemStorage implements IStorage {
@@ -5533,6 +5543,72 @@ export class DatabaseStorage implements IStorage {
     // Note: This assumes a phone field exists on users. Adjust as needed.
     // For now, return empty array as phone field may not exist
     return [];
+  }
+
+  // Loading Screen Background methods (inBonaire Support app)
+  async listLoadingBackgrounds(includeArchived: boolean = false): Promise<LoadingBackground[]> {
+    if (includeArchived) {
+      return await db.select().from(loadingBackgrounds)
+        .orderBy(desc(loadingBackgrounds.uploadedAt));
+    }
+    return await db.select().from(loadingBackgrounds)
+      .where(eq(loadingBackgrounds.isArchived, false))
+      .orderBy(desc(loadingBackgrounds.uploadedAt));
+  }
+
+  async getActiveLoadingBackground(): Promise<LoadingBackground | undefined> {
+    const [active] = await db.select().from(loadingBackgrounds)
+      .where(and(
+        eq(loadingBackgrounds.isActive, true),
+        eq(loadingBackgrounds.isArchived, false)
+      ))
+      .limit(1);
+    return active;
+  }
+
+  async createLoadingBackground(background: InsertLoadingBackground): Promise<LoadingBackground> {
+    const [newBackground] = await db.insert(loadingBackgrounds).values({
+      ...background,
+      isActive: false,
+      isArchived: false,
+      uploadedAt: new Date(),
+      updatedAt: new Date()
+    }).returning();
+    return newBackground;
+  }
+
+  async updateLoadingBackground(id: number, data: Partial<LoadingBackground>): Promise<LoadingBackground> {
+    const [updated] = await db.update(loadingBackgrounds)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(loadingBackgrounds.id, id))
+      .returning();
+    return updated;
+  }
+
+  async setActiveLoadingBackground(id: number): Promise<LoadingBackground> {
+    // First, deactivate all other backgrounds
+    await db.update(loadingBackgrounds)
+      .set({ isActive: false, updatedAt: new Date() })
+      .where(eq(loadingBackgrounds.isActive, true));
+    
+    // Then activate the selected one
+    const [activated] = await db.update(loadingBackgrounds)
+      .set({ isActive: true, updatedAt: new Date() })
+      .where(eq(loadingBackgrounds.id, id))
+      .returning();
+    return activated;
+  }
+
+  async archiveLoadingBackground(id: number): Promise<LoadingBackground> {
+    const [archived] = await db.update(loadingBackgrounds)
+      .set({ isArchived: true, isActive: false, updatedAt: new Date() })
+      .where(eq(loadingBackgrounds.id, id))
+      .returning();
+    return archived;
+  }
+
+  async deleteLoadingBackground(id: number): Promise<void> {
+    await db.delete(loadingBackgrounds).where(eq(loadingBackgrounds.id, id));
   }
 }
 

@@ -11,13 +11,43 @@ import {
 } from "lucide-react";
 import { motion } from "framer-motion";
 import logoImage from "@assets/inBonaire -05.png";
-import desktopBackgroundImage from "@assets/ChatGPT_Image_Dec_5,_2025,_08_45_10_PM_1764964418082.jpg";
-import mobileBackgroundImage from "@assets/christmas_loading_mobile_1765293599000.png";
+import defaultDesktopBackground from "@assets/ChatGPT_Image_Dec_5,_2025,_08_45_10_PM_1764964418082.jpg";
+import defaultMobileBackground from "@assets/christmas_loading_mobile_1765293599000.png";
+
+// Hook to fetch dynamic loading background from API
+function useDynamicBackground() {
+  const [dynamicUrl, setDynamicUrl] = useState<string | null>(null);
+  const [hasFetched, setHasFetched] = useState(false);
+
+  useEffect(() => {
+    const fetchActiveBackground = async () => {
+      try {
+        const response = await fetch('/api/loading-backgrounds/active');
+        if (response.ok) {
+          const data = await response.json();
+          if (data.url) {
+            setDynamicUrl(data.url);
+          }
+        }
+        // 404 means no active background - this is fine, use defaults
+      } catch (error) {
+        // Network error - silently fall back to default backgrounds
+      } finally {
+        setHasFetched(true);
+      }
+    };
+    
+    fetchActiveBackground();
+  }, []);
+
+  return { dynamicUrl, hasFetched };
+}
 
 // Animated loading screen with spinning rings and flamingo logo
 export function AnimatedLoadingScreen() {
   const [isMobile, setIsMobile] = useState(false);
   const [minLoadTime, setMinLoadTime] = useState(true);
+  const { dynamicUrl } = useDynamicBackground();
 
   useEffect(() => {
     const checkMobile = () => {
@@ -39,7 +69,8 @@ export function AnimatedLoadingScreen() {
     return () => clearTimeout(timer);
   }, []);
 
-  const backgroundImage = isMobile ? mobileBackgroundImage : desktopBackgroundImage;
+  // Use dynamic background if available, otherwise fall back to defaults
+  const backgroundImage = dynamicUrl || (isMobile ? defaultMobileBackground : defaultDesktopBackground);
 
   return (
     <div 

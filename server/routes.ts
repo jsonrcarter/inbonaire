@@ -19,6 +19,7 @@ import { randomUUID, createHash } from 'crypto';
 import { SubscriptionService } from './subscription-service';
 import { TRANSACTION_FEES, PRICING } from '@shared/pricing';
 import firestoreRoutes from './firestore/routes';
+import { uploadFile } from './cloud-storage';
 
 // Utility function to check if a business is currently open based on hours
 function isBusinessOpen(hours: any[]): boolean {
@@ -1545,6 +1546,181 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // Register Firestore API routes
   app.use('/api/firestore', firestoreRoutes);
+
+  // ============================================================================
+  // LOADING SCREEN BACKGROUND API (for inBonaire Support app)
+  // ============================================================================
+  
+  // Public endpoint: Get active loading background (no auth required)
+  app.get("/api/loading-backgrounds/active", async (req, res) => {
+    try {
+      const activeBackground = await storage.getActiveLoadingBackground();
+      if (!activeBackground) {
+        return res.status(404).json({ message: "No active background set" });
+      }
+      res.json({
+        url: activeBackground.publicUrl,
+        label: activeBackground.label,
+        lastUpdated: activeBackground.updatedAt
+      });
+    } catch (error) {
+      console.error("Error fetching active loading background:", error);
+      res.status(500).json({ message: "Error fetching active background" });
+    }
+  });
+
+  // List all loading backgrounds (admin/support only)
+  app.get("/api/loading-backgrounds", async (req, res) => {
+    if (!req.isAuthenticated() || !req.user) return res.sendStatus(401);
+    
+    // Check for admin/support role
+    const userRole = (req.user as any).role;
+    if (!userRole || !['ADMIN', 'SUPERADMIN', 'MANAGER'].includes(userRole)) {
+      return res.status(403).json({ message: "Access denied. Support staff only." });
+    }
+    
+    try {
+      const includeArchived = req.query.includeArchived === 'true';
+      const backgrounds = await storage.listLoadingBackgrounds(includeArchived);
+      // Shape response to expose only necessary fields
+      const shaped = backgrounds.map(bg => ({
+        id: bg.id,
+        label: bg.label,
+        publicUrl: bg.publicUrl,
+        mimeType: bg.mimeType,
+        isActive: bg.isActive,
+        isArchived: bg.isArchived,
+        uploadedAt: bg.uploadedAt,
+        updatedAt: bg.updatedAt
+      }));
+      res.json(shaped);
+    } catch (error) {
+      console.error("Error listing loading backgrounds:", error);
+      res.status(500).json({ message: "Error listing backgrounds" });
+    }
+  });
+
+  // Upload new loading background (admin/support only)
+  app.post("/api/loading-backgrounds", async (req, res) => {
+    if (!req.isAuthenticated() || !req.user) return res.sendStatus(401);
+    
+    const userRole = (req.user as any).role;
+    if (!userRole || !['ADMIN', 'SUPERADMIN', 'MANAGER'].includes(userRole)) {
+      return res.status(403).json({ message: "Access denied. Support staff only." });
+    }
+    
+    try {
+      const { label, imageData, mimeType, fileName } = req.body;
+      
+      if (!label || !imageData || !mimeType) {
+        return res.status(400).json({ message: "Missing required fields: label, imageData, mimeType" });
+      }
+      
+      // Decode base64 image data
+      const buffer = Buffer.from(imageData, 'base64');
+      const fileSize = buffer.length;
+      
+      // Generate unique file path
+      const extension = mimeType.split('/')[1] || 'jpg';
+      const gcsPath = `loading-backgrounds/${randomUUID()}.${extension}`;
+      
+      // Upload to cloud storage
+      const publicUrl = await uploadFile(gcsPath, buffer);
+      
+      // Create database record
+      const background = await storage.createLoadingBackground({
+        label,
+        gcsPath,
+        publicUrl,
+        mimeType,
+        fileSize,
+        uploadedByUserId: (req.user as any).id
+      });
+      
+      res.status(201).json(background);
+    } catch (error) {
+      console.error("Error uploading loading background:", error);
+      res.status(500).json({ message: "Error uploading background" });
+    }
+  });
+
+  // Update loading background metadata (admin/support only)
+  app.patch("/api/loading-backgrounds/:id", async (req, res) => {
+    if (!req.isAuthenticated() || !req.user) return res.sendStatus(401);
+    
+    const userRole = (req.user as any).role;
+    if (!userRole || !['ADMIN', 'SUPERADMIN', 'MANAGER'].includes(userRole)) {
+      return res.status(403).json({ message: "Access denied. Support staff only." });
+    }
+    
+    try {
+      const id = parseInt(req.params.id);
+      const { label } = req.body;
+      
+      const updated = await storage.updateLoadingBackground(id, { label });
+      res.json(updated);
+    } catch (error) {
+      console.error("Error updating loading background:", error);
+      res.status(500).json({ message: "Error updating background" });
+    }
+  });
+
+  // Set active loading background (admin/support only)
+  app.post("/api/loading-backgrounds/:id/activate", async (req, res) => {
+    if (!req.isAuthenticated() || !req.user) return res.sendStatus(401);
+    
+    const userRole = (req.user as any).role;
+    if (!userRole || !['ADMIN', 'SUPERADMIN', 'MANAGER'].includes(userRole)) {
+      return res.status(403).json({ message: "Access denied. Support staff only." });
+    }
+    
+    try {
+      const id = parseInt(req.params.id);
+      const activated = await storage.setActiveLoadingBackground(id);
+      res.json(activated);
+    } catch (error) {
+      console.error("Error activating loading background:", error);
+      res.status(500).json({ message: "Error activating background" });
+    }
+  });
+
+  // Archive loading background (admin/support only)
+  app.post("/api/loading-backgrounds/:id/archive", async (req, res) => {
+    if (!req.isAuthenticated() || !req.user) return res.sendStatus(401);
+    
+    const userRole = (req.user as any).role;
+    if (!userRole || !['ADMIN', 'SUPERADMIN', 'MANAGER'].includes(userRole)) {
+      return res.status(403).json({ message: "Access denied. Support staff only." });
+    }
+    
+    try {
+      const id = parseInt(req.params.id);
+      const archived = await storage.archiveLoadingBackground(id);
+      res.json(archived);
+    } catch (error) {
+      console.error("Error archiving loading background:", error);
+      res.status(500).json({ message: "Error archiving background" });
+    }
+  });
+
+  // Delete loading background permanently (admin/support only)
+  app.delete("/api/loading-backgrounds/:id", async (req, res) => {
+    if (!req.isAuthenticated() || !req.user) return res.sendStatus(401);
+    
+    const userRole = (req.user as any).role;
+    if (!userRole || !['ADMIN', 'SUPERADMIN', 'MANAGER'].includes(userRole)) {
+      return res.status(403).json({ message: "Access denied. Support staff only." });
+    }
+    
+    try {
+      const id = parseInt(req.params.id);
+      await storage.deleteLoadingBackground(id);
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error deleting loading background:", error);
+      res.status(500).json({ message: "Error deleting background" });
+    }
+  });
 
   // Business routes
   app.get("/api/user/business", async (req, res) => {

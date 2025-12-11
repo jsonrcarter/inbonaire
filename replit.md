@@ -54,6 +54,21 @@ The platform utilizes a modern web stack. The Frontend is built with React 18, T
 - ✅ **Business Capability Gating**: CheckoutWizard reads business flags (acceptsOrders, dineInEnabled, deliveryAvailable, giftsEnabled) to show/hide options
 - 📝 **Key Files**: `checkout-wizard.tsx`, `restaurant-layout.tsx` (integration)
 
+**December 11, 2025 - Loading Screen Background Management API (for inBonaire Support app):**
+- ✅ **Database Schema**: `loading_backgrounds` table with id, label, gcsPath, publicUrl, mimeType, fileSize, isActive, isArchived, uploadedByUserId, timestamps
+- ✅ **API Endpoints**:
+  - `GET /api/loading-backgrounds/active` - Public endpoint for main app to fetch current active background
+  - `GET /api/loading-backgrounds` - Admin-only: List all backgrounds
+  - `POST /api/loading-backgrounds` - Admin-only: Upload new background (base64 encoded)
+  - `PATCH /api/loading-backgrounds/:id` - Admin-only: Update metadata (label)
+  - `POST /api/loading-backgrounds/:id/activate` - Admin-only: Set as active background
+  - `POST /api/loading-backgrounds/:id/archive` - Admin-only: Archive background
+  - `DELETE /api/loading-backgrounds/:id` - Admin-only: Permanently delete
+- ✅ **Access Control**: Routes restricted to ADMIN, SUPERADMIN, and MANAGER roles
+- ✅ **Dynamic Loading**: Main app loading screen fetches active background from API, falls back to default assets if none set
+- ✅ **Storage**: Images stored in Google Cloud Storage under `loading-backgrounds/` folder
+- 📝 **Key Files**: `shared/schema.ts`, `server/storage.ts`, `server/routes.ts`, `client/src/components/loading-fallback.tsx`, `client/src/components/dev-access-gate.tsx`
+
 **December 8, 2025 - Send Gift Order Type:**
 - ✅ **Database Schema**: gift_orders, wallet_holds, wallet_transactions, gift_notifications tables
 - ✅ **Gift Order Status Flow**: INITIATED → PENDING_RECIPIENT → ACCEPTED/REJECTED/EXPIRED/CANCELLED

@@ -1,8 +1,8 @@
 import { useState, useEffect, useRef } from "react";
 import { motion } from "framer-motion";
 import logoImage from "@assets/inBonaire -05.png";
-import desktopBackgroundImage from "@assets/ChatGPT_Image_Dec_5,_2025,_08_45_10_PM_1764964418082.jpg";
-import mobileBackgroundImage from "@assets/christmas_loading_mobile_1765293599000.png";
+import defaultDesktopBackground from "@assets/ChatGPT_Image_Dec_5,_2025,_08_45_10_PM_1764964418082.jpg";
+import defaultMobileBackground from "@assets/christmas_loading_mobile_1765293599000.png";
 
 const DEV_PASSWORD = import.meta.env.VITE_DEV_ACCESS_CODE || "1134";
 const SESSION_KEY = "inbonaire_dev_access";
@@ -17,6 +17,7 @@ export function DevAccessGate({ children }: DevAccessGateProps) {
   const [digits, setDigits] = useState(["", "", "", ""]);
   const [error, setError] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
+  const [dynamicBackground, setDynamicBackground] = useState<string | null>(null);
   const inputRefs = useRef<(HTMLInputElement | null)[]>([]);
 
   useEffect(() => {
@@ -27,6 +28,26 @@ export function DevAccessGate({ children }: DevAccessGateProps) {
     checkMobile();
     window.addEventListener('resize', checkMobile);
     return () => window.removeEventListener('resize', checkMobile);
+  }, []);
+
+  // Fetch dynamic background from API
+  useEffect(() => {
+    const fetchActiveBackground = async () => {
+      try {
+        const response = await fetch('/api/loading-backgrounds/active');
+        if (response.ok) {
+          const data = await response.json();
+          if (data.url) {
+            setDynamicBackground(data.url);
+          }
+        }
+      } catch (error) {
+        // Silently fall back to default backgrounds
+        console.log('Using default loading background');
+      }
+    };
+    
+    fetchActiveBackground();
   }, []);
 
   useEffect(() => {
@@ -82,7 +103,8 @@ export function DevAccessGate({ children }: DevAccessGateProps) {
     return <>{children}</>;
   }
 
-  const backgroundImage = isMobile ? mobileBackgroundImage : desktopBackgroundImage;
+  // Use dynamic background if available, otherwise fall back to defaults
+  const backgroundImage = dynamicBackground || (isMobile ? defaultMobileBackground : defaultDesktopBackground);
 
   return (
     <div 
