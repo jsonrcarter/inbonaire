@@ -234,6 +234,112 @@ export function setupAuth(app: Express) {
     }
   });
 
+  // Consumer social login verification (Google/Facebook)
+  app.post("/api/auth/social-verify", async (req, res) => {
+    try {
+      const { idToken, provider } = req.body;
+
+      if (!idToken) {
+        return res.status(400).json({ message: "ID token is required" });
+      }
+
+      const decodedToken = await verifyFirebaseToken(idToken);
+
+      if (!decodedToken) {
+        return res.status(401).json({ message: "Invalid ID token" });
+      }
+
+      // Find or create user
+      let user = await storage.getUserByAuthProviderId(decodedToken.uid);
+
+      if (!user) {
+        // Also check by email for existing users
+        const existingUser = await storage.getUserByEmail(decodedToken.email || '');
+
+        if (existingUser) {
+          // Update existing user with Firebase auth details
+          const authProvider = provider === 'facebook' ? 'FACEBOOK' : 'GOOGLE';
+          user = await storage.updateUser(existingUser.id, {
+            authProvider: authProvider,
+            authProviderId: decodedToken.uid,
+            profilePicture: decodedToken.picture || existingUser.profilePicture,
+            fullName: decodedToken.name || existingUser.fullName
+          });
+        } else {
+          // Create new user with CUSTOMER role
+          const authProvider = provider === 'facebook' ? 'FACEBOOK' : 'GOOGLE';
+          user = await storage.createUser({
+            email: decodedToken.email || `user-${decodedToken.uid}@example.com`,
+            username: decodedToken.name?.replace(/\s+/g, '').toLowerCase() || `user-${decodedToken.uid}`,
+            fullName: decodedToken.name || null,
+            profilePicture: decodedToken.picture || null,
+            authProvider: authProvider,
+            authProviderId: decodedToken.uid,
+            role: "CUSTOMER",
+            password: await hashPassword(Math.random().toString(36))
+          });
+
+          logger.info(`New consumer user created via ${authProvider}: ${user.id} (${user.email})`);
+        }
+      }
+
+      // Create session using passport login
+      req.login(user, (err) => {
+        if (err) {
+          logger.error("Session creation error:", err);
+          return res.status(500).json({ message: "Session creation failed" });
+        }
+
+        res.json({ 
+          user: {
+            id: user.id,
+            email: user.email,
+            fullName: user.fullName,
+            username: user.username,
+            role: user.role,
+            profilePicture: user.profilePicture
+          }
+        });
+      });
+    } catch (error) {
+      logger.error("Social authentication error:", error);
+      res.status(500).json({ message: "Authentication failed" });
+    }
+  });
+
+  // Delete user account
+  app.delete("/api/user/delete", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "Not authenticated" });
+    }
+
+    try {
+      const userId = req.user.id;
+
+      // Delete user from database
+      await storage.deleteUser(userId);
+
+      // Log out the user and destroy session
+      req.logout((err) => {
+        if (err) {
+          logger.error("Logout error during account deletion:", err);
+        }
+        req.session.destroy((sessionErr) => {
+          if (sessionErr) {
+            logger.error("Session destroy error:", sessionErr);
+          }
+          res.clearCookie('inbonaire.sid');
+          res.json({ message: "Account deleted successfully" });
+        });
+      });
+
+      logger.info(`User account deleted: ${userId}`);
+    } catch (error) {
+      logger.error("Account deletion error:", error);
+      res.status(500).json({ message: "Failed to delete account" });
+    }
+  });
+
   // Business account routes
   app.post("/api/business-auth/verify", async (req, res) => {
     try {
