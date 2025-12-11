@@ -51,22 +51,28 @@ export default function ProfilePage() {
         throw new Error(error.message || 'Failed to delete account');
       }
       
+      // Wait for the response to complete
+      await response.json();
+      
       toast({
         title: "Account Deleted",
         description: "Your account has been permanently deleted.",
         variant: "default",
       });
       
-      // Clear query cache and redirect to auth
+      // Clear query cache and redirect to auth after successful deletion
       queryClient.clear();
-      navigate('/auth');
+      
+      // Use setTimeout to ensure toast is shown before redirect
+      setTimeout(() => {
+        window.location.href = '/auth';
+      }, 500);
     } catch (error: any) {
       toast({
         title: "Error",
         description: error.message || "Failed to delete account. Please try again.",
         variant: "destructive",
       });
-    } finally {
       setIsDeletingAccount(false);
     }
   };

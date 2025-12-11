@@ -138,6 +138,7 @@ export default function AuthPage() {
         headers: {
           'Content-Type': 'application/json',
         },
+        credentials: 'include',
         body: JSON.stringify({ idToken, provider }),
       });
       
@@ -146,7 +147,13 @@ export default function AuthPage() {
         throw new Error(error.message || 'Backend authentication failed');
       }
       
-      // Refetch user data to update auth context
+      toast({
+        title: "Login Successful",
+        description: `Signed in with ${provider === 'google' ? 'Google' : 'Facebook'}`,
+        variant: "default",
+      });
+      
+      // Use page reload to ensure session cookies are properly set and auth context refreshes
       window.location.href = '/';
     } catch (error: any) {
       toast({

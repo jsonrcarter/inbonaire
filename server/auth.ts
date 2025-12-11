@@ -290,6 +290,7 @@ export function setupAuth(app: Express) {
           return res.status(500).json({ message: "Session creation failed" });
         }
 
+        // Return user without sensitive data
         res.json({ 
           user: {
             id: user.id,
@@ -316,24 +317,30 @@ export function setupAuth(app: Express) {
     try {
       const userId = req.user.id;
 
-      // Delete user from database
+      // Delete user from database (this cascades to related records)
       await storage.deleteUser(userId);
 
-      // Log out the user and destroy session
-      req.logout((err) => {
-        if (err) {
-          logger.error("Logout error during account deletion:", err);
+      logger.info(`User account deleted: ${userId}`);
+
+      // Log out the user and destroy session before sending response
+      req.logout((logoutErr) => {
+        if (logoutErr) {
+          logger.error("Logout error during account deletion:", logoutErr);
         }
-        req.session.destroy((sessionErr) => {
-          if (sessionErr) {
-            logger.error("Session destroy error:", sessionErr);
-          }
+        
+        if (req.session) {
+          req.session.destroy((sessionErr) => {
+            if (sessionErr) {
+              logger.error("Session destroy error:", sessionErr);
+            }
+            res.clearCookie('inbonaire.sid');
+            res.json({ message: "Account deleted successfully" });
+          });
+        } else {
           res.clearCookie('inbonaire.sid');
           res.json({ message: "Account deleted successfully" });
-        });
+        }
       });
-
-      logger.info(`User account deleted: ${userId}`);
     } catch (error) {
       logger.error("Account deletion error:", error);
       res.status(500).json({ message: "Failed to delete account" });
