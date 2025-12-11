@@ -46,6 +46,7 @@ import SubscriptionSuccessPage from '@/pages/subscription-success-page';
 import LoadingScreenTest from '@/pages/LoadingScreenTest';
 import OrdersPage from "@/pages/orders-page";
 import BusinessAnalyticsPage from "@/pages/business-analytics-page";
+import ChatPage from "@/pages/chat-page";
 
 // Import route protection components
 import { ProtectedRoute } from "@/lib/protected-route";
@@ -83,6 +84,7 @@ export default function App() {
                               <Route path="/shopping" component={ShoppingPage} />
                               <Route path="/services" component={ServicesPage} />
                               <Route path="/orders" component={OrdersPage} />
+                              <ProtectedRoute path="/chat" component={ChatPage} />
                               <Route path="/events" component={EventsPage} />
                               <Route path="/auth" component={AuthPage} />
                               <Route path="/profile/:userId" component={PublicProfilePage} />
