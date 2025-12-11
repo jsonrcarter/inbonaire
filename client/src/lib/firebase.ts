@@ -35,8 +35,15 @@ try {
     auth = getAuth(app);
     db = getFirestore(app);
     storage = getStorage(app);
+    
+    // Initialize Google provider
     googleProvider = new GoogleAuthProvider();
+    
+    // Initialize Facebook provider with proper scopes
     facebookProvider = new FacebookAuthProvider();
+    facebookProvider.addScope('email');
+    facebookProvider.addScope('public_profile');
+    
     console.log("Firebase initialized successfully");
   } else {
     console.warn("Firebase configuration missing. Social login features will be disabled.");
