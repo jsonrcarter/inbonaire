@@ -2168,31 +2168,3 @@ export type InsertWalletTransaction = z.infer<typeof insertWalletTransactionSche
 
 export type GiftNotification = typeof giftNotifications.$inferSelect;
 export type InsertGiftNotification = z.infer<typeof insertGiftNotificationSchema>;
-
-// Loading Screen Backgrounds - managed by inBonaire Support app
-export const loadingBackgrounds = pgTable("loading_backgrounds", {
-  id: serial("id").primaryKey(),
-  label: text("label").notNull(), // Display name for the background
-  gcsPath: text("gcs_path").notNull(), // Path in Google Cloud Storage
-  publicUrl: text("public_url").notNull(), // Public URL to access the image
-  mimeType: text("mime_type").notNull(), // Image format (image/jpeg, image/png, etc.)
-  fileSize: integer("file_size"), // File size in bytes
-  width: integer("width"), // Image width in pixels
-  height: integer("height"), // Image height in pixels
-  isActive: boolean("is_active").default(false).notNull(), // Only one can be active at a time
-  isArchived: boolean("is_archived").default(false).notNull(), // Soft delete
-  uploadedByUserId: integer("uploaded_by_user_id"), // Staff member who uploaded
-  uploadedAt: timestamp("uploaded_at").defaultNow(),
-  updatedAt: timestamp("updated_at").defaultNow(),
-});
-
-export const insertLoadingBackgroundSchema = createInsertSchema(loadingBackgrounds).omit({
-  id: true,
-  isActive: true,
-  isArchived: true,
-  uploadedAt: true,
-  updatedAt: true,
-});
-
-export type LoadingBackground = typeof loadingBackgrounds.$inferSelect;
-export type InsertLoadingBackground = z.infer<typeof insertLoadingBackgroundSchema>;
