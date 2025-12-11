@@ -7,7 +7,7 @@ async function throwIfResNotOk(res: Response) {
   }
 }
 
-export async functionapiRequest(
+export async function apiRequest(
   method: string,
   url: string,
   data?: any
@@ -26,11 +26,6 @@ export async functionapiRequest(
   }
 
   const response = await fetch(url, options);
-
-  if (response.status === 401) {
-    // Clear user data on authentication failure
-    queryClient.setQueryData(["/api/user"], null);
-  }
 
   if (!response.ok) {
     const errorText = await response.text();
@@ -56,8 +51,6 @@ export const getQueryFn: <T>(options: {
     });
 
     if (response.status === 401) {
-      // Clear any cached user data on 401
-      queryClient.setQueryData(["/api/user"], null);
       if (unauthorizedBehavior === "returnNull") {
         return null;
       }
