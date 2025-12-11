@@ -125,14 +125,29 @@ export default function AuthPage() {
       if (!authProvider) {
         throw new Error(`${provider} provider not configured`);
       }
-      await signInWithPopup(auth, authProvider);
-      // Firebase auth state will be handled by the FirebaseAuthProvider
-      toast({
-        title: "Login Successful",
-        description: `You've been signed in with ${provider === 'google' ? 'Google' : 'Facebook'}`,
-        variant: "default",
+      
+      // Sign in with Firebase
+      const result = await signInWithPopup(auth, authProvider);
+      
+      // Get the ID token from Firebase
+      const idToken = await result.user.getIdToken();
+      
+      // Verify with backend and create/login user
+      const response = await fetch('/api/auth/social-verify', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ idToken, provider }),
       });
-      navigate("/");
+      
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.message || 'Backend authentication failed');
+      }
+      
+      // Refetch user data to update auth context
+      window.location.href = '/';
     } catch (error: any) {
       toast({
         title: "Login Failed",

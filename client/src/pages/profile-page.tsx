@@ -4,7 +4,7 @@ import { AppHeader } from "@/components/app-header";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { LogOut, Heart, Bell, Globe, Camera, User, MapPin, Users, Wallet, Star, Trophy, Calendar, MessageSquare, ChevronDown, ShoppingBag, Settings, Gift, UserPlus, Clock, Headphones } from "lucide-react";
+import { LogOut, Heart, Bell, Globe, Camera, User, MapPin, Users, Wallet, Star, Trophy, Calendar, MessageSquare, ChevronDown, ShoppingBag, Settings, Gift, UserPlus, Clock, Headphones, Trash2 } from "lucide-react";
 import { useLocation } from "wouter";
 import { Skeleton } from "@/components/ui/skeleton";
 import { FriendList } from "@/components/friend-list";
@@ -35,6 +35,41 @@ export default function ProfilePage() {
   const [feedbackMessage, setFeedbackMessage] = React.useState("");
   const [supportMessage, setSupportMessage] = React.useState("");
   const { toast } = useToast();
+  const [isDeletingAccount, setIsDeletingAccount] = React.useState(false);
+
+  // Handle account deletion
+  const handleDeleteAccount = async () => {
+    setIsDeletingAccount(true);
+    try {
+      const response = await fetch('/api/user/delete', {
+        method: 'DELETE',
+        credentials: 'include',
+      });
+      
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.message || 'Failed to delete account');
+      }
+      
+      toast({
+        title: "Account Deleted",
+        description: "Your account has been permanently deleted.",
+        variant: "default",
+      });
+      
+      // Clear query cache and redirect to auth
+      queryClient.clear();
+      navigate('/auth');
+    } catch (error: any) {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to delete account. Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsDeletingAccount(false);
+    }
+  };
 
   // Redirect to auth page if not logged in
   React.useEffect(() => {
@@ -710,6 +745,51 @@ export default function ProfilePage() {
                 </AlertDialogContent>
               </AlertDialog>
             </div>
+
+            {/* Danger Zone - Delete Account */}
+            <Card className="border-destructive/50">
+              <div className="p-4">
+                <h3 className="text-lg font-semibold mb-2 text-destructive">Danger Zone</h3>
+                <p className="text-sm text-muted-foreground mb-4">
+                  Once you delete your account, there is no going back. Please be certain.
+                </p>
+                <AlertDialog>
+                  <AlertDialogTrigger asChild>
+                    <Button 
+                      variant="outline" 
+                      className="w-full h-12 border-destructive text-destructive hover:bg-destructive hover:text-destructive-foreground"
+                      data-testid="button-delete-account"
+                    >
+                      <Trash2 className="h-5 w-5 mr-2" />
+                      Delete Account
+                    </Button>
+                  </AlertDialogTrigger>
+                  <AlertDialogContent>
+                    <AlertDialogHeader>
+                      <AlertDialogTitle className="text-destructive">Delete Your Account?</AlertDialogTitle>
+                      <AlertDialogDescription>
+                        This action cannot be undone. This will permanently delete your account and remove all your data from our servers, including:
+                        <ul className="list-disc list-inside mt-2 space-y-1">
+                          <li>Your profile and personal information</li>
+                          <li>Order history and transactions</li>
+                          <li>Saved favorites and preferences</li>
+                          <li>inWallet balance and gift cards</li>
+                        </ul>
+                      </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                      <AlertDialogCancel>Cancel</AlertDialogCancel>
+                      <AlertDialogAction 
+                        onClick={handleDeleteAccount}
+                        className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                      >
+                        Yes, Delete My Account
+                      </AlertDialogAction>
+                    </AlertDialogFooter>
+                  </AlertDialogContent>
+                </AlertDialog>
+              </div>
+            </Card>
           </TabsContent>
         </Tabs>
       </div>
