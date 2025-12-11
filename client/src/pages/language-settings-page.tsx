@@ -19,7 +19,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 
 export default function LanguageSettingsPage() {
   const [, navigate] = useLocation();
-  const { user } = useAuth();
+  const { user, isLoading } = useAuth();
   const { language, setLanguage, languages, t, isRTL, formatDate, formatCurrency } = useLanguage();
   const [currentTab, setCurrentTab] = useState("language");
   
@@ -27,12 +27,12 @@ export default function LanguageSettingsPage() {
   const today = new Date();
   const samplePrice = 24.99;
   
-  // Redirect to auth if not signed in
+  // Redirect to auth if not signed in (wait for loading to complete first)
   useEffect(() => {
-    if (!user) {
+    if (!isLoading && !user) {
       navigate("/auth");
     }
-  }, [user, navigate]);
+  }, [user, isLoading, navigate]);
   
   return (
     <div className={`min-h-screen bg-background pb-16 ${isRTL ? 'rtl' : 'ltr'}`}>

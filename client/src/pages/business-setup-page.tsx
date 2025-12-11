@@ -58,18 +58,18 @@ type BusinessSetupValues = z.infer<typeof businessSetupSchema>;
 
 export default function BusinessSetupPage() {
   const [, navigate] = useLocation();
-  const { user } = useAuth();
+  const { user, isLoading } = useAuth();
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
-  // Redirect if user is not authenticated
+  // Redirect if user is not authenticated (wait for loading to complete first)
   useEffect(() => {
-    if (!user) {
+    if (!isLoading && !user) {
       navigate("/auth");
     }
     // Allow both CUSTOMER and BUSINESS users to access business setup
     // CUSTOMER users will be elevated to BUSINESS role upon successful setup
-  }, [user, navigate]);
+  }, [user, isLoading, navigate]);
 
   const form = useForm<BusinessSetupValues>({
     resolver: zodResolver(businessSetupSchema),

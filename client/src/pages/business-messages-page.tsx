@@ -53,21 +53,12 @@ interface Message {
 
 export default function BusinessMessagesPage() {
   const [, navigate] = useLocation();
-  const { user } = useAuth();
+  const { user, isLoading: authLoading } = useAuth();
   const { business, businessAccount, isLoading: businessLoading, hasBusinessAccount } = useBusinessAccount();
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedConversation, setSelectedConversation] = useState<Conversation | null>(null);
   const [message, setMessage] = useState("");
   const messageEndRef = useRef<HTMLDivElement>(null);
-
-  // Redirect if user is not authenticated or not a business account
-  useEffect(() => {
-    if (!user) {
-      navigate("/auth");
-    } else if (user.role !== "BUSINESS") {
-      navigate("/");
-    }
-  }, [user, navigate]);
 
   // Scroll to bottom of messages on load and when messages change
   useEffect(() => {
@@ -76,7 +67,16 @@ export default function BusinessMessagesPage() {
     }
   }, [selectedConversation]);
 
-  // Fetch conversations
+  // Redirect if user is not authenticated or not a business account (wait for loading first)
+  useEffect(() => {
+    if (!authLoading && !user) {
+      navigate("/auth");
+    } else if (!authLoading && user && user.role !== "BUSINESS") {
+      navigate("/");
+    }
+  }, [user, authLoading, navigate]);
+
+  // Fetch conversations - only when auth is resolved and user has business account
   const { data: conversations = [], isLoading, error } = useQuery({
     queryKey: ["/api/business/conversations"],
     queryFn: async () => {
@@ -165,8 +165,22 @@ export default function BusinessMessagesPage() {
         }
       ] as Conversation[];
     },
-    enabled: !!hasBusinessAccount && !!user,
+    enabled: !authLoading && !!hasBusinessAccount && !!user,
   });
+
+  // Show loading state while auth is being resolved
+  if (authLoading) {
+    return (
+      <div className="min-h-screen bg-background">
+        <AppHeader title="Messages" showBackButton showSearch={false} />
+        <div className="container mx-auto p-4">
+          <div className="flex items-center justify-center h-64">
+            <Skeleton className="h-8 w-32" />
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   // Filter conversations
   const filteredConversations = conversations.filter(convo => 

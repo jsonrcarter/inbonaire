@@ -55,20 +55,20 @@ interface OrderItem {
 
 export default function BusinessOrdersPage() {
   const [, navigate] = useLocation();
-  const { user } = useAuth();
+  const { user, isLoading: authLoading } = useAuth();
   const { business, businessAccount, isLoading: businessLoading, hasBusinessAccount } = useBusinessAccount();
   const [activeTab, setActiveTab] = useState("pending");
   
-  // Redirect if user is not authenticated or not a business account
+  // Redirect if user is not authenticated or not a business account (wait for loading first)
   useEffect(() => {
-    if (!user) {
+    if (!authLoading && !user) {
       navigate("/auth");
-    } else if (user.role !== "BUSINESS") {
+    } else if (!authLoading && user && user.role !== "BUSINESS") {
       navigate("/");
     }
-  }, [user, navigate]);
+  }, [user, authLoading, navigate]);
   
-  // Fetch orders based on active tab
+  // Fetch orders based on active tab - only when auth is resolved
   const { data, isLoading, error } = useQuery({
     queryKey: ["/api/business/orders", activeTab],
     queryFn: async () => {
@@ -141,8 +141,22 @@ export default function BusinessOrdersPage() {
         count: filteredOrders.length
       } as OrdersResponse;
     },
-    enabled: !!hasBusinessAccount,
+    enabled: !authLoading && !!hasBusinessAccount && !!user,
   });
+  
+  // Show loading state while auth is being resolved
+  if (authLoading) {
+    return (
+      <div className="min-h-screen bg-background">
+        <AppHeader title="Orders" showBackButton showSearch={false} />
+        <div className="container mx-auto p-4">
+          <div className="flex items-center justify-center h-64">
+            <Skeleton className="h-8 w-32" />
+          </div>
+        </div>
+      </div>
+    );
+  }
   
   // Helper to format status badges
   const getStatusBadge = (status: string) => {
