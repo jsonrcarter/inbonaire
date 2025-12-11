@@ -1,0 +1,215 @@
+import { Button } from "@/components/ui/button";
+import { Download, ArrowLeft } from "lucide-react";
+import { useLocation } from "wouter";
+
+export default function FeatureGapsReportPage() {
+  const [, navigate] = useLocation();
+
+  const handleDownloadPDF = () => {
+    window.print();
+  };
+
+  return (
+    <div className="min-h-screen bg-white">
+      <div className="print:hidden fixed top-4 left-4 right-4 z-50 flex justify-between items-center bg-white/90 backdrop-blur p-4 rounded-lg shadow-lg">
+        <Button variant="outline" onClick={() => navigate("/")}>
+          <ArrowLeft className="h-4 w-4 mr-2" />
+          Back to App
+        </Button>
+        <Button onClick={handleDownloadPDF}>
+          <Download className="h-4 w-4 mr-2" />
+          Download as PDF
+        </Button>
+      </div>
+
+      <div className="max-w-4xl mx-auto p-8 pt-24 print:pt-8">
+        <style>{`
+          @media print {
+            body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+            .print\\:hidden { display: none !important; }
+          }
+        `}</style>
+
+        <header className="text-center mb-12 border-b pb-8">
+          <h1 className="text-4xl font-bold text-gray-900 mb-2">inBonaire Platform</h1>
+          <h2 className="text-2xl text-gray-600 mb-4">Feature Gap Analysis Report</h2>
+          <p className="text-gray-500">Generated: {new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}</p>
+        </header>
+
+        <section className="mb-10">
+          <div className="flex items-center gap-3 mb-4">
+            <span className="w-4 h-4 rounded-full bg-red-500"></span>
+            <h3 className="text-2xl font-bold text-gray-900">Critical / Not Connected</h3>
+          </div>
+          
+          <div className="mb-6">
+            <h4 className="text-lg font-semibold text-gray-800 mb-3 border-b pb-2">Backend - Using Mock/Stub Data</h4>
+            <ol className="list-decimal list-inside space-y-2 text-gray-700 pl-4">
+              <li><strong>Messages System</strong> - Uses mock data, not connected to real database</li>
+              <li><strong>Bookings/Reservations</strong> - Mock booking data, no real storage</li>
+              <li><strong>Trading/Marketplace</strong> - Mock trading items, not implemented</li>
+              <li><strong>User Phone Numbers</strong> - TODO in code, no phone field support</li>
+              <li><strong>Real-time Stripe Subscriptions</strong> - Placeholder, needs real Stripe integration</li>
+            </ol>
+          </div>
+
+          <div>
+            <h4 className="text-lg font-semibold text-gray-800 mb-3 border-b pb-2">Payment/Wallet System</h4>
+            <ol className="list-decimal list-inside space-y-2 text-gray-700 pl-4" start={6}>
+              <li><strong>Payment Methods Storage</strong> - All methods throw "Not implemented"</li>
+              <li><strong>Saved Addresses</strong> - Methods throw "Not implemented"</li>
+              <li><strong>inWallet Balance</strong> - Uses simulated $250 balance, not real user wallet</li>
+              <li><strong>Biometric Verification</strong> - UI exists but just simulates, no real auth</li>
+            </ol>
+          </div>
+        </section>
+
+        <section className="mb-10">
+          <div className="flex items-center gap-3 mb-4">
+            <span className="w-4 h-4 rounded-full bg-orange-500"></span>
+            <h3 className="text-2xl font-bold text-gray-900">Partially Implemented</h3>
+          </div>
+
+          <div className="mb-6">
+            <h4 className="text-lg font-semibold text-gray-800 mb-3 border-b pb-2">Consumer App</h4>
+            <ol className="list-decimal list-inside space-y-2 text-gray-700 pl-4" start={10}>
+              <li><strong>Social Login (Google/Facebook)</strong> - Firebase configured but uses demo keys</li>
+              <li><strong>Google Calendar Integration</strong> - Credentials may be missing</li>
+              <li><strong>Push Notifications</strong> - Infrastructure exists but subscription methods return empty arrays</li>
+            </ol>
+          </div>
+
+          <div className="mb-6">
+            <h4 className="text-lg font-semibold text-gray-800 mb-3 border-b pb-2">Business Dashboard</h4>
+            <ol className="list-decimal list-inside space-y-2 text-gray-700 pl-4" start={13}>
+              <li><strong>Inventory Analytics</strong> - Falls back to mock data when no real transactions</li>
+              <li><strong>Order Management</strong> - API exists but returns mock data in some places</li>
+              <li><strong>Real-time Chat/Messaging</strong> - WebSocket exists but messages aren't persisted</li>
+              <li><strong>Staff Management</strong> - UI exists but storage not fully connected</li>
+            </ol>
+          </div>
+
+          <div>
+            <h4 className="text-lg font-semibold text-gray-800 mb-3 border-b pb-2">Checkout/Orders</h4>
+            <ol className="list-decimal list-inside space-y-2 text-gray-700 pl-4" start={17}>
+              <li><strong>Pool Payment Collection</strong> - UI complete, backend tracking incomplete</li>
+              <li><strong>Gift Order Delivery</strong> - 48hr expiration works, actual delivery notification partial</li>
+            </ol>
+          </div>
+        </section>
+
+        <section className="mb-10">
+          <div className="flex items-center gap-3 mb-4">
+            <span className="w-4 h-4 rounded-full bg-yellow-500"></span>
+            <h3 className="text-2xl font-bold text-gray-900">Planned but Not Built</h3>
+          </div>
+
+          <div className="mb-6">
+            <h4 className="text-lg font-semibold text-gray-800 mb-3 border-b pb-2">Support App (inBonaire Support)</h4>
+            <ol className="list-decimal list-inside space-y-2 text-gray-700 pl-4" start={19}>
+              <li><strong>User Management Dashboard</strong> - Not built</li>
+              <li><strong>Business Management Console</strong> - Not built</li>
+              <li><strong>Financial Oversight Tools</strong> - Not built</li>
+              <li><strong>System Monitoring</strong> - Not built</li>
+              <li><strong>Dispute Resolution System</strong> - Stub only</li>
+            </ol>
+          </div>
+
+          <div>
+            <h4 className="text-lg font-semibold text-gray-800 mb-3 border-b pb-2">Advanced Features (per roadmap)</h4>
+            <ol className="list-decimal list-inside space-y-2 text-gray-700 pl-4" start={24}>
+              <li><strong>AI Recommendations</strong> - Not built</li>
+              <li><strong>Voice Ordering</strong> - Not built</li>
+              <li><strong>AR Menu Previews</strong> - Not built</li>
+              <li><strong>Cross-Business Loyalty Programs</strong> - Not built</li>
+              <li><strong>Video Reviews</strong> - Not built</li>
+              <li><strong>Live Streaming</strong> - Not built</li>
+              <li><strong>Own Delivery Fleet Management</strong> - Not built</li>
+            </ol>
+          </div>
+        </section>
+
+        <section className="mb-10">
+          <div className="flex items-center gap-3 mb-4">
+            <span className="w-4 h-4 rounded-full bg-green-500"></span>
+            <h3 className="text-2xl font-bold text-gray-900">Implemented but Need Enhancement</h3>
+          </div>
+
+          <ol className="list-decimal list-inside space-y-2 text-gray-700 pl-4" start={31}>
+            <li><strong>Translation System</strong> - Google Translate API integrated (completed Dec 2024)</li>
+            <li><strong>Superadmin Analytics</strong> - Routes exist, need real data aggregation</li>
+            <li><strong>Community Challenges</strong> - Sample data, needs full CRUD operations</li>
+            <li><strong>Shopping Cart</strong> - Methods stubbed, needs implementation</li>
+            <li><strong>Saved Events</strong> - Methods stubbed, needs implementation</li>
+          </ol>
+        </section>
+
+        <section className="mb-10 page-break-before">
+          <h3 className="text-2xl font-bold text-gray-900 mb-4 border-b pb-2">Summary Statistics</h3>
+          <div className="grid grid-cols-2 gap-4">
+            <div className="bg-red-50 p-4 rounded-lg border border-red-200">
+              <div className="text-3xl font-bold text-red-600">9</div>
+              <div className="text-sm text-red-700">Critical Issues</div>
+            </div>
+            <div className="bg-orange-50 p-4 rounded-lg border border-orange-200">
+              <div className="text-3xl font-bold text-orange-600">9</div>
+              <div className="text-sm text-orange-700">Partially Implemented</div>
+            </div>
+            <div className="bg-yellow-50 p-4 rounded-lg border border-yellow-200">
+              <div className="text-3xl font-bold text-yellow-600">12</div>
+              <div className="text-sm text-yellow-700">Planned / Not Built</div>
+            </div>
+            <div className="bg-green-50 p-4 rounded-lg border border-green-200">
+              <div className="text-3xl font-bold text-green-600">5</div>
+              <div className="text-sm text-green-700">Need Enhancement</div>
+            </div>
+          </div>
+          <div className="mt-6 bg-gray-100 p-4 rounded-lg">
+            <div className="text-4xl font-bold text-gray-800 text-center">35</div>
+            <div className="text-center text-gray-600">Total Feature Gaps Identified</div>
+          </div>
+        </section>
+
+        <section className="mb-10">
+          <h3 className="text-2xl font-bold text-gray-900 mb-4 border-b pb-2">Recommended Priority Order</h3>
+          <div className="space-y-3">
+            <div className="flex items-start gap-3 p-3 bg-red-50 rounded-lg">
+              <span className="bg-red-500 text-white text-xs font-bold px-2 py-1 rounded">P1</span>
+              <div>
+                <strong>Messages System & Wallet Balance</strong>
+                <p className="text-sm text-gray-600">Critical for user experience - affects daily interactions</p>
+              </div>
+            </div>
+            <div className="flex items-start gap-3 p-3 bg-orange-50 rounded-lg">
+              <span className="bg-orange-500 text-white text-xs font-bold px-2 py-1 rounded">P2</span>
+              <div>
+                <strong>Payment Methods & Saved Addresses</strong>
+                <p className="text-sm text-gray-600">Required for seamless checkout experience</p>
+              </div>
+            </div>
+            <div className="flex items-start gap-3 p-3 bg-yellow-50 rounded-lg">
+              <span className="bg-yellow-500 text-white text-xs font-bold px-2 py-1 rounded">P3</span>
+              <div>
+                <strong>Social Login & Bookings</strong>
+                <p className="text-sm text-gray-600">Important for user acquisition and restaurant features</p>
+              </div>
+            </div>
+            <div className="flex items-start gap-3 p-3 bg-blue-50 rounded-lg">
+              <span className="bg-blue-500 text-white text-xs font-bold px-2 py-1 rounded">P4</span>
+              <div>
+                <strong>Support App Foundation</strong>
+                <p className="text-sm text-gray-600">Needed for platform operations and customer support</p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <footer className="text-center text-gray-500 text-sm border-t pt-8 mt-12">
+          <p>inBonaire Platform - Feature Gap Analysis</p>
+          <p>Document generated automatically by system analysis</p>
+          <p className="mt-2">© {new Date().getFullYear()} inBonaire. All rights reserved.</p>
+        </footer>
+      </div>
+    </div>
+  );
+}
