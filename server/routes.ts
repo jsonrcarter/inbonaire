@@ -2200,6 +2200,91 @@ app.post("/api/business/setup", async (req, res) => {
     }
   });
 
+  // Translation cache to avoid redundant API calls
+  const translationCache = new Map<string, { text: string; timestamp: number }>();
+  const CACHE_TTL = 24 * 60 * 60 * 1000; // 24 hours
+
+  // Initialize Google Cloud Translate client once
+  let translateClient: any = null;
+
+  async function getTranslateClient() {
+    if (translateClient) return translateClient;
+    
+    const { Translate } = await import('@google-cloud/translate').then(m => m.v2);
+    
+    let credentials;
+    if (process.env.GOOGLE_APPLICATION_CREDENTIALS_JSON) {
+      credentials = JSON.parse(process.env.GOOGLE_APPLICATION_CREDENTIALS_JSON);
+    }
+
+    translateClient = new Translate({
+      credentials,
+      projectId: credentials?.project_id || process.env.GOOGLE_CLOUD_PROJECT_ID
+    });
+    
+    return translateClient;
+  }
+
+  // Google Cloud Translate API endpoint
+  app.post("/api/translate", async (req, res) => {
+    try {
+      const { texts, targetLanguage, sourceLanguage = 'en' } = req.body;
+
+      if (!texts || !Array.isArray(texts) || texts.length === 0) {
+        return res.status(400).json({ message: "texts array is required" });
+      }
+
+      if (!targetLanguage) {
+        return res.status(400).json({ message: "targetLanguage is required" });
+      }
+
+      // If target is same as source, return texts as-is
+      if (targetLanguage === sourceLanguage) {
+        return res.json({ translations: texts });
+      }
+
+      const translate = await getTranslateClient();
+      const translations: string[] = [];
+      const textsToTranslate: string[] = [];
+      const textsIndices: number[] = [];
+
+      // Check cache and collect texts that need translation
+      for (let i = 0; i < texts.length; i++) {
+        const text = texts[i];
+        const cacheKey = `${text}:${sourceLanguage}:${targetLanguage}`;
+        const cached = translationCache.get(cacheKey);
+
+        if (cached && Date.now() - cached.timestamp < CACHE_TTL) {
+          translations[i] = cached.text;
+        } else {
+          textsToTranslate.push(text);
+          textsIndices.push(i);
+        }
+      }
+
+      // Batch translate all uncached texts in a single API call
+      if (textsToTranslate.length > 0) {
+        const [translatedTexts] = await translate.translate(textsToTranslate, targetLanguage);
+        const translatedArray = Array.isArray(translatedTexts) ? translatedTexts : [translatedTexts];
+
+        translatedArray.forEach((translation: string, idx: number) => {
+          const originalIndex = textsIndices[idx];
+          const originalText = texts[originalIndex];
+          
+          // Cache the result
+          const cacheKey = `${originalText}:${sourceLanguage}:${targetLanguage}`;
+          translationCache.set(cacheKey, { text: translation, timestamp: Date.now() });
+          translations[originalIndex] = translation;
+        });
+      }
+
+      res.json({ translations });
+    } catch (error: any) {
+      console.error("Translation error:", error);
+      res.status(500).json({ message: "Translation failed", error: error.message });
+    }
+  });
+
   // Seed the database
   await seedDatabase();
 

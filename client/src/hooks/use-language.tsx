@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import React, { createContext, useContext, useState, useEffect, ReactNode, useCallback, useRef } from 'react';
 import {
   Language,
   getDefaultLanguage,
@@ -9,11 +9,16 @@ import {
 } from '@/lib/i18n/translations';
 import { formatDate, formatCurrency, logMissingTranslations } from '@/lib/i18n/validation';
 
+// Translation cache for dynamic translations
+const dynamicTranslationCache = new Map<string, string>();
+
 // Define context shape with enhanced functionalities
 interface LanguageContextType {
   language: Language;
   setLanguage: (language: Language) => void;
   t: (path: TranslationPath, defaultValue?: string) => string;
+  translateText: (text: string) => string;
+  translateAsync: (text: string) => Promise<string>;
   formatDate: (date: Date) => string;
   formatCurrency: (amount: number) => string;
   isRTL: boolean;
@@ -25,6 +30,8 @@ const LanguageContext = createContext<LanguageContextType>({
   language: 'en',
   setLanguage: () => {},
   t: (path, defaultValue) => defaultValue || path,
+  translateText: (text) => text,
+  translateAsync: async (text) => text,
   formatDate: () => '',
   formatCurrency: () => '',
   isRTL: false,
@@ -39,11 +46,76 @@ interface LanguageProviderProps {
 // RTL languages
 const rtlLanguages: Language[] = []; // Add RTL languages like Arabic or Hebrew when needed
 
+// Pending translations for batching - each entry captures its target language
+let pendingTranslations: { text: string; targetLanguage: string; resolve: (value: string) => void }[] = [];
+let batchTimeout: ReturnType<typeof setTimeout> | null = null;
+
+// Batch translate function to optimize API calls
+async function batchTranslate(texts: string[], targetLanguage: string): Promise<string[]> {
+  if (targetLanguage === 'en') {
+    return texts;
+  }
+  
+  try {
+    const response = await fetch('/api/translate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ texts, targetLanguage, sourceLanguage: 'en' })
+    });
+    
+    if (!response.ok) {
+      console.error('Translation API error:', response.statusText);
+      return texts;
+    }
+    
+    const data = await response.json();
+    return data.translations || texts;
+  } catch (error) {
+    console.error('Translation failed:', error);
+    return texts;
+  }
+}
+
+// Process pending translations grouped by target language
+async function processPendingTranslations() {
+  if (pendingTranslations.length === 0) return;
+  
+  const toProcess = [...pendingTranslations];
+  pendingTranslations = [];
+  
+  // Group by target language to handle rapid language switches correctly
+  const groupedByLanguage = new Map<string, typeof toProcess>();
+  toProcess.forEach(pending => {
+    const group = groupedByLanguage.get(pending.targetLanguage) || [];
+    group.push(pending);
+    groupedByLanguage.set(pending.targetLanguage, group);
+  });
+  
+  // Process each language group separately
+  for (const [targetLanguage, group] of groupedByLanguage.entries()) {
+    const texts = group.map(p => p.text);
+    const translations = await batchTranslate(texts, targetLanguage);
+    
+    group.forEach((pending, index) => {
+      const translation = translations[index] || pending.text;
+      const cacheKey = `${pending.text}:en:${targetLanguage}`;
+      dynamicTranslationCache.set(cacheKey, translation);
+      pending.resolve(translation);
+    });
+  }
+}
+
 // Provider component
 export const LanguageProvider: React.FC<LanguageProviderProps> = ({ children }) => {
   // Initialize with default language
   const [language, setLanguageState] = useState<Language>(getDefaultLanguage());
   const [isRTL, setIsRTL] = useState<boolean>(rtlLanguages.includes(language));
+  const languageRef = useRef(language);
+  
+  // Keep ref in sync with state
+  useEffect(() => {
+    languageRef.current = language;
+  }, [language]);
 
   // Enhanced translation function with default value option
   const t = (path: TranslationPath, defaultValue?: string): string => {
@@ -54,6 +126,47 @@ export const LanguageProvider: React.FC<LanguageProviderProps> = ({ children }) 
     }
     return translation;
   };
+
+  // Synchronous translate that returns cached value or original
+  const translateText = useCallback((text: string): string => {
+    if (language === 'en' || !text) return text;
+    
+    const cacheKey = `${text}:en:${language}`;
+    const cached = dynamicTranslationCache.get(cacheKey);
+    
+    if (cached) return cached;
+    
+    // Trigger async translation in background
+    translateAsync(text);
+    
+    return text; // Return original while translation loads
+  }, [language]);
+
+  // Async translate that batches requests
+  const translateAsync = useCallback((text: string): Promise<string> => {
+    const currentLang = languageRef.current;
+    if (currentLang === 'en' || !text) {
+      return Promise.resolve(text);
+    }
+    
+    const cacheKey = `${text}:en:${currentLang}`;
+    const cached = dynamicTranslationCache.get(cacheKey);
+    
+    if (cached) {
+      return Promise.resolve(cached);
+    }
+    
+    return new Promise((resolve) => {
+      // Capture target language at time of request to handle rapid switches
+      pendingTranslations.push({ text, targetLanguage: currentLang, resolve });
+      
+      // Debounce batch processing
+      if (batchTimeout) clearTimeout(batchTimeout);
+      batchTimeout = setTimeout(() => {
+        processPendingTranslations();
+      }, 50); // 50ms debounce to batch multiple translations
+    });
+  }, []);
 
   // Date formatter based on current language
   const formatDateWithLang = (date: Date): string => {
@@ -115,6 +228,8 @@ export const LanguageProvider: React.FC<LanguageProviderProps> = ({ children }) 
     language,
     setLanguage,
     t,
+    translateText,
+    translateAsync,
     formatDate: formatDateWithLang,
     formatCurrency: formatCurrencyWithLang,
     isRTL,
