@@ -7,14 +7,14 @@ async function throwIfResNotOk(res: Response) {
   }
 }
 
-export async function apiRequest(
+export async functionapiRequest(
   method: string,
   url: string,
   data?: any
 ): Promise<Response> {
   const options: RequestInit = {
     method,
-    credentials: "include",
+    credentials: 'include', // Always include cookies for session management
     headers: {
       "Content-Type": "application/json",
       'Cache-Control': 'no-cache, no-store, must-revalidate',

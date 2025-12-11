@@ -32,7 +32,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     isLoading,
   } = useQuery<SelectUser | undefined, Error>({
     queryKey: ["/api/user"],
-    queryFn: getQueryFn({ on401: "returnNull" }),
+    queryFn: async () => {
+      try {
+        const response = await fetch('/api/user', {
+          credentials: 'include', // Always send cookies
+          headers: {
+            'Content-Type': 'application/json',
+          },
+        });
+        
+        if (response.status === 401) {
+          // Return null instead of throwing error to prevent logout
+          return null;
+        }
+        
+        if (!response.ok) {
+          throw new Error('Failed to fetch user');
+        }
+        
+        return await response.json();
+      } catch (error) {
+        console.error('User fetch error:', error);
+        return null; // Return null instead of throwing to prevent logout
+      }
+    },
     staleTime: Infinity, // Never mark as stale - keep user logged in
     gcTime: Infinity, // Never garbage collect - persistent session
     retry: false, // Don't retry to prevent logout loops

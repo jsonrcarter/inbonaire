@@ -33,14 +33,16 @@ async function comparePasswords(supplied: string, stored: string) {
 export function setupAuth(app: Express) {
   const sessionSettings: session.SessionOptions = {
     secret: process.env.SESSION_SECRET || "inbonaire-local-marketplace-secret-2024-secure-key",
-    resave: false,
+    resave: true, // Changed to true to save session on each request
     saveUninitialized: false,
+    rolling: true, // Reset maxAge on every response
     store: storage.sessionStore,
     cookie: {
-      secure: process.env.NODE_ENV === 'production', // Use secure cookies in production
+      secure: false, // Disabled for development - enable in production
       httpOnly: true, // Prevent XSS attacks
       maxAge: 365 * 24 * 60 * 60 * 1000, // 1 year for demo testing
       sameSite: 'lax', // CSRF protection
+      path: '/', // Ensure cookie is available on all paths
     },
     name: 'inbonaire.sid' // Custom session name
   };
