@@ -64,7 +64,7 @@ export function BusinessAuthForm() {
         title: t('success'),
         description: t('business.auth.signInSuccess'),
       });
-      setLocation('/business/dashboard');
+      setLocation('/business-dashboard');
     } catch (error) {
       console.error(error);
       toast({
@@ -121,7 +121,7 @@ export function BusinessAuthForm() {
         title: t('success'),
         description: t('business.auth.signUpSuccess'),
       });
-      setLocation('/business/setup');
+      setLocation('/business-setup');
     } catch (error) {
       console.error(error);
       toast({
@@ -165,9 +165,9 @@ export function BusinessAuthForm() {
       
       // If user exists, go to dashboard, otherwise setup
       if (userData.user.role === 'BUSINESS') {
-        setLocation('/business/dashboard');
+        setLocation('/business-dashboard');
       } else {
-        setLocation('/business/setup');
+        setLocation('/business-setup');
       }
     } catch (error) {
       console.error(error);
