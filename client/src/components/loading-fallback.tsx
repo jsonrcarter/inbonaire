@@ -12,7 +12,7 @@ import {
 import { motion } from "framer-motion";
 import logoImage from "@assets/inBonaire -05.png";
 import desktopBackgroundImage from "@assets/ChatGPT_Image_Dec_5,_2025,_08_45_10_PM_1764964418082.jpg";
-import mobileBackgroundImage from "@assets/ChatGPT_Image_Dec_5,_2025,_09_15_12_PM_1764965852210.png";
+import mobileBackgroundImage from "@assets/christmas_loading_mobile_1765293599000.png";
 
 // Animated loading screen with spinning rings and flamingo logo
 export function AnimatedLoadingScreen() {

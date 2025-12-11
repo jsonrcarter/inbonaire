@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import { motion } from "framer-motion";
 import logoImage from "@assets/inBonaire -05.png";
 import desktopBackgroundImage from "@assets/ChatGPT_Image_Dec_5,_2025,_08_45_10_PM_1764964418082.jpg";
-import mobileBackgroundImage from "@assets/ChatGPT_Image_Dec_5,_2025,_09_15_12_PM_1764965852210.png";
+import mobileBackgroundImage from "@assets/christmas_loading_mobile_1765293599000.png";
 
 const DEV_PASSWORD = import.meta.env.VITE_DEV_ACCESS_CODE || "1134";
 const SESSION_KEY = "inbonaire_dev_access";
