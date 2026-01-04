@@ -45,7 +45,9 @@ import {
   MapPinned,
   CheckCircle2,
   XCircle,
-  Loader2
+  Loader2,
+  Database,
+  Shield
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { TicketDetailsPopup } from "@/components/events/TicketDetailsPopup";
@@ -172,12 +174,28 @@ export default function DashboardPage() {
 
       <div className="container mx-auto px-4 py-6 pb-24 max-w-7xl">
         <div className="mb-6">
-          <h1 className="text-2xl font-bold mb-2">
-            {user ? `Welcome, ${user.fullName || user.username}!` : 'Account'}
-          </h1>
-          <p className="text-muted-foreground">
-            Manage your profile, preferences, and account settings
-          </p>
+          <div className="flex items-center justify-between">
+            <div>
+              <h1 className="text-2xl font-bold mb-2">
+                {user ? `Welcome, ${user.fullName || user.username}!` : 'Account'}
+              </h1>
+              <p className="text-muted-foreground">
+                Manage your profile, preferences, and account settings
+              </p>
+            </div>
+            {!isLoading && user?.role === 'SUPERADMIN' && (
+              <Button
+                onClick={() => navigate('/admin/migration')}
+                variant="outline"
+                className="flex items-center gap-2 border-amber-500 text-amber-600 hover:bg-amber-50"
+                data-testid="button-admin-migration"
+              >
+                <Shield className="h-4 w-4" />
+                <Database className="h-4 w-4" />
+                <span className="hidden sm:inline">Data Migration</span>
+              </Button>
+            )}
+          </div>
         </div>
 
         <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
