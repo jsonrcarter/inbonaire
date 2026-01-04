@@ -9,6 +9,7 @@ export const friendshipStatusEnum = pgEnum('friendship_status', ['PENDING', 'ACC
 
 export const users = pgTable("users", {
   id: serial("id").primaryKey(),
+  accountId: text("account_id").unique(),
   username: text("username").notNull().unique(),
   email: text("email").notNull().unique(),
   password: text("password"),
@@ -42,6 +43,7 @@ export const users = pgTable("users", {
 });
 
 export const insertUserSchema = createInsertSchema(users).pick({
+  accountId: true,
   username: true,
   email: true,
   password: true,

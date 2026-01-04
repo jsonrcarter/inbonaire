@@ -62,9 +62,10 @@ async function seedDatabase() {
     // Clear existing data (only runs if no businesses exist)
     await storage.clearAllData();
 
-    // Create superadmin user
+    // Create superadmin user with account ID #0001
     const adminPassword = await hashPassword("Bonaireishome01");
     await storage.createUser({
+      accountId: "0001",
       username: "MasterJ-son",
       email: "j-soncarter@hotmail.com",
       password: adminPassword,
