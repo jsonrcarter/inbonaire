@@ -5534,6 +5534,71 @@ export class DatabaseStorage implements IStorage {
     // For now, return empty array as phone field may not exist
     return [];
   }
+
+  // Migration helper methods - get all records from each table
+  async getAllUsers(): Promise<User[]> {
+    return await db.select().from(users);
+  }
+
+  async getAllBusinesses(): Promise<Business[]> {
+    return await db.select().from(businesses);
+  }
+
+  async getAllBusinessAccounts(): Promise<BusinessAccount[]> {
+    return await db.select().from(businessAccounts);
+  }
+
+  async getAllMenuItems(): Promise<MenuItem[]> {
+    return await db.select().from(menuItems);
+  }
+
+  async getAllProducts(): Promise<Product[]> {
+    return await db.select().from(products);
+  }
+
+  async getAllInventoryItems(): Promise<InventoryItem[]> {
+    return await db.select().from(inventoryItems);
+  }
+
+  async getAllOrders(): Promise<Order[]> {
+    return await db.select().from(orders);
+  }
+
+  async getAllPayments(): Promise<Payment[]> {
+    return await db.select().from(payments);
+  }
+
+  async getAllReviews(): Promise<Review[]> {
+    return await db.select().from(reviews);
+  }
+
+  async getAllEvents(): Promise<Event[]> {
+    return await db.select().from(events);
+  }
+
+  async getAllDeals(): Promise<Deal[]> {
+    return await db.select().from(deals);
+  }
+
+  async getAllChallenges(): Promise<Challenge[]> {
+    return await db.select().from(challenges);
+  }
+
+  async getAllBusinessCredits(): Promise<BusinessCredit[]> {
+    return await db.select().from(businessCredits);
+  }
+
+  async getAllAdCampaigns(): Promise<AdCampaign[]> {
+    return await db.select().from(adCampaigns);
+  }
+
+  async getAllBookings(): Promise<Booking[]> {
+    return await db.select().from(bookings);
+  }
+
+  async getAllBusinessServices(): Promise<BusinessService[]> {
+    return await db.select().from(businessServices);
+  }
 }
 
 // Using DatabaseStorage for persistent data storage

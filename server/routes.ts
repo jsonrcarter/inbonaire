@@ -6001,5 +6001,93 @@ app.post("/api/user/profile-picture", async (req, res) => {
 
   console.log('[Gift Expiration Job] Background scheduler started');
 
+  // ===== DATABASE MIGRATION API ENDPOINTS =====
+  // These endpoints allow migrating data from PostgreSQL to Google Cloud Firestore
+  
+  app.get('/api/admin/migration/status', authMiddleware, rbacMiddleware(['SUPERADMIN']), async (req, res) => {
+    try {
+      const { getMigrationStatus } = await import('./migration-service');
+      const status = await getMigrationStatus();
+      res.json(status);
+    } catch (error: any) {
+      logger.error('Error getting migration status:', error);
+      res.status(500).json({ error: 'Failed to get migration status', message: error.message });
+    }
+  });
+
+  app.post('/api/admin/migration/run-full', authMiddleware, rbacMiddleware(['SUPERADMIN']), async (req, res) => {
+    try {
+      const { runFullMigration } = await import('./migration-service');
+      
+      // Send immediate response that migration has started
+      res.json({ message: 'Migration started. Check /api/admin/migration/status for progress.' });
+      
+      // Run migration in background
+      runFullMigration().then(report => {
+        logger.info('Full migration completed:', report);
+      }).catch(error => {
+        logger.error('Full migration failed:', error);
+      });
+    } catch (error: any) {
+      logger.error('Error starting full migration:', error);
+      res.status(500).json({ error: 'Failed to start migration', message: error.message });
+    }
+  });
+
+  app.post('/api/admin/migration/run-collection', authMiddleware, rbacMiddleware(['SUPERADMIN']), async (req, res) => {
+    try {
+      const { collection } = req.body;
+      
+      if (!collection) {
+        return res.status(400).json({ error: 'Collection name is required' });
+      }
+      
+      const { migrateCollection } = await import('./migration-service');
+      const result = await migrateCollection(collection);
+      res.json(result);
+    } catch (error: any) {
+      logger.error('Error migrating collection:', error);
+      res.status(500).json({ error: 'Failed to migrate collection', message: error.message });
+    }
+  });
+
+  app.get('/api/admin/migration/collections', authMiddleware, rbacMiddleware(['SUPERADMIN']), async (req, res) => {
+    try {
+      const { COLLECTIONS } = await import('./migration-service');
+      res.json(Object.values(COLLECTIONS));
+    } catch (error: any) {
+      logger.error('Error getting collections:', error);
+      res.status(500).json({ error: 'Failed to get collections' });
+    }
+  });
+
+  // Get current database counts (PostgreSQL)
+  app.get('/api/admin/migration/source-counts', authMiddleware, rbacMiddleware(['SUPERADMIN']), async (req, res) => {
+    try {
+      const counts = {
+        users: (await storage.getAllUsers()).length,
+        businesses: (await storage.getAllBusinesses()).length,
+        businessAccounts: (await storage.getAllBusinessAccounts()).length,
+        menuItems: (await storage.getAllMenuItems()).length,
+        products: (await storage.getAllProducts()).length,
+        inventoryItems: (await storage.getAllInventoryItems()).length,
+        orders: (await storage.getAllOrders()).length,
+        payments: (await storage.getAllPayments()).length,
+        reviews: (await storage.getAllReviews()).length,
+        events: (await storage.getAllEvents()).length,
+        deals: (await storage.getAllDeals()).length,
+        challenges: (await storage.getAllChallenges()).length,
+        businessCredits: (await storage.getAllBusinessCredits()).length,
+        adCampaigns: (await storage.getAllAdCampaigns()).length,
+        bookings: (await storage.getAllBookings()).length,
+        businessServices: (await storage.getAllBusinessServices()).length
+      };
+      res.json(counts);
+    } catch (error: any) {
+      logger.error('Error getting source counts:', error);
+      res.status(500).json({ error: 'Failed to get source counts', message: error.message });
+    }
+  });
+
   return httpServer;
 }
