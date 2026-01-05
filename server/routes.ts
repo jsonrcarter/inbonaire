@@ -4585,6 +4585,224 @@ app.post("/api/business/setup", async (req, res) => {
     }
   });
 
+  // ===== UNIFIED UPLOAD ENDPOINT WITH ROLE-BASED ACCESS =====
+  // Upload types and their required roles:
+  // - profile: All authenticated users
+  // - business-logo: BUSINESS, MANAGER, ADMIN, SUPERADMIN (must own or manage the business)
+  // - menu-item: BUSINESS, MANAGER, ADMIN, SUPERADMIN (restaurant/retail businesses only)
+  // - event-image: BUSINESS, EVENT_ORGANIZER, ADMIN, SUPERADMIN
+  // - deal-image: BUSINESS with active subscription, ADMIN, SUPERADMIN
+  app.post("/api/upload/:type", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "You must be logged in to upload files" });
+    }
+
+    const { type } = req.params;
+    const { businessId, itemId } = req.body;
+    const userRole = req.user.role;
+
+    try {
+      // Validate upload type and role access
+      const uploadTypeConfig: Record<string, {
+        allowedRoles: string[];
+        requiresBusiness: boolean;
+        requiresSubscription: boolean;
+        folder: string;
+      }> = {
+        'profile': {
+          allowedRoles: ['CUSTOMER', 'BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN', 'EVENT_ORGANIZER', 'SUPPORT'],
+          requiresBusiness: false,
+          requiresSubscription: false,
+          folder: 'profile-pictures'
+        },
+        'business-logo': {
+          allowedRoles: ['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN'],
+          requiresBusiness: true,
+          requiresSubscription: false,
+          folder: 'business-logos'
+        },
+        'menu-item': {
+          allowedRoles: ['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN'],
+          requiresBusiness: true,
+          requiresSubscription: false,
+          folder: 'menu-items'
+        },
+        'event-image': {
+          allowedRoles: ['BUSINESS', 'EVENT_ORGANIZER', 'ADMIN', 'SUPERADMIN'],
+          requiresBusiness: false,
+          requiresSubscription: false,
+          folder: 'event-images'
+        },
+        'deal-image': {
+          allowedRoles: ['BUSINESS', 'ADMIN', 'SUPERADMIN'],
+          requiresBusiness: true,
+          requiresSubscription: true,
+          folder: 'deal-images'
+        }
+      };
+
+      const config = uploadTypeConfig[type];
+      if (!config) {
+        return res.status(400).json({ message: `Invalid upload type: ${type}` });
+      }
+
+      // Check if user role is allowed
+      if (!config.allowedRoles.includes(userRole)) {
+        return res.status(403).json({ 
+          message: `Your account type (${userRole}) cannot upload ${type} images` 
+        });
+      }
+
+      // Verify business ownership/access if required
+      if (config.requiresBusiness) {
+        if (!businessId) {
+          return res.status(400).json({ message: "Business ID is required for this upload type" });
+        }
+
+        const business = await storage.getBusiness(parseInt(businessId));
+        if (!business) {
+          return res.status(404).json({ message: "Business not found" });
+        }
+
+        // Check ownership or business account association (unless ADMIN/SUPERADMIN)
+        if (!['ADMIN', 'SUPERADMIN'].includes(userRole)) {
+          const isOwner = business.ownerId === req.user.id;
+          const businessAccount = await storage.getBusinessAccountByUserId(req.user.id);
+          const hasBusinessAccount = businessAccount && businessAccount.businessId === parseInt(businessId);
+          
+          if (!isOwner && !hasBusinessAccount) {
+            return res.status(403).json({ message: "You do not have permission to upload for this business" });
+          }
+        }
+
+        // Check subscription for deal images
+        if (config.requiresSubscription && !['ADMIN', 'SUPERADMIN'].includes(userRole)) {
+          if (!business.isPremium) {
+            return res.status(403).json({ 
+              message: "An active subscription is required to upload deal images. Please upgrade your business plan." 
+            });
+          }
+        }
+
+        // Verify menu-item uploads are for restaurant/retail
+        if (type === 'menu-item') {
+          if (!['RESTAURANT', 'RETAIL', 'CAFE'].includes(business.businessType || '')) {
+            return res.status(403).json({ 
+              message: "Menu item uploads are only available for restaurant, cafe, and retail businesses" 
+            });
+          }
+        }
+      }
+
+      // Validate file
+      if (!req.files || !req.files.file) {
+        return res.status(400).json({ message: "No file uploaded" });
+      }
+
+      const file = req.files.file as any;
+      
+      // Validate file type
+      const allowedTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
+      if (!allowedTypes.includes(file.mimetype)) {
+        return res.status(400).json({ message: "Invalid file type. Only JPEG, PNG, GIF, and WebP images are allowed." });
+      }
+      
+      // Validate file size (max 5MB)
+      const maxSize = 5 * 1024 * 1024;
+      if (file.size > maxSize) {
+        return res.status(400).json({ message: "File too large. Maximum size is 5MB." });
+      }
+      
+      const ext = file.name.split('.').pop()?.toLowerCase() || 'jpg';
+      let fileName: string;
+
+      // Generate appropriate file path based on type
+      switch (type) {
+        case 'profile':
+          fileName = `${config.folder}/${req.user.id}-${Date.now()}.${ext}`;
+          break;
+        case 'business-logo':
+          fileName = `${config.folder}/${businessId}-${Date.now()}.${ext}`;
+          break;
+        case 'menu-item':
+          fileName = `${config.folder}/${businessId}/${itemId || 'new'}-${Date.now()}.${ext}`;
+          break;
+        case 'event-image':
+          fileName = `${config.folder}/${itemId || req.user.id}-${Date.now()}.${ext}`;
+          break;
+        case 'deal-image':
+          fileName = `${config.folder}/${businessId}/${itemId || 'new'}-${Date.now()}.${ext}`;
+          break;
+        default:
+          fileName = `${config.folder}/${Date.now()}.${ext}`;
+      }
+
+      // Upload to storage
+      const url = await storage.uploadFile(fileName, file.data);
+
+      // Update relevant record if needed
+      if (type === 'profile') {
+        await storage.updateUser(req.user.id, { profilePicture: url });
+      } else if (type === 'business-logo' && businessId) {
+        await storage.updateBusiness(parseInt(businessId), { imageUrl: url });
+      }
+
+      res.json({ 
+        success: true, 
+        url,
+        type,
+        businessId: businessId || null,
+        itemId: itemId || null
+      });
+    } catch (error) {
+      console.error(`Error uploading ${type}:`, error);
+      res.status(500).json({ message: `Failed to upload ${type}` });
+    }
+  });
+
+  // Get upload permissions for current user
+  app.get("/api/upload/permissions", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "You must be logged in" });
+    }
+
+    const userRole = req.user.role;
+    
+    // Get businesses owned by user
+    const ownedBusinesses = await storage.getBusinessesByOwner(req.user.id);
+    
+    // Also check for business account association (for managers/staff)
+    const businessAccount = await storage.getBusinessAccountByUserId(req.user.id);
+    let accessibleBusinesses = [...ownedBusinesses];
+    
+    // If user has a business account but isn't owner, add that business
+    if (businessAccount) {
+      const associatedBusiness = await storage.getBusiness(businessAccount.businessId);
+      if (associatedBusiness && !ownedBusinesses.some(b => b.id === associatedBusiness.id)) {
+        accessibleBusinesses.push(associatedBusiness);
+      }
+    }
+    
+    const permissions = {
+      profile: true, // All authenticated users
+      businessLogo: ['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN'].includes(userRole) && accessibleBusinesses.length > 0,
+      menuItem: ['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN'].includes(userRole) && 
+                accessibleBusinesses.some(b => ['RESTAURANT', 'RETAIL', 'CAFE'].includes(b.businessType || '')),
+      eventImage: ['BUSINESS', 'EVENT_ORGANIZER', 'ADMIN', 'SUPERADMIN'].includes(userRole),
+      dealImage: ['BUSINESS', 'ADMIN', 'SUPERADMIN'].includes(userRole) && 
+                 accessibleBusinesses.some(b => b.isPremium),
+      accessibleBusinesses: accessibleBusinesses.map(b => ({
+        id: b.id,
+        name: b.name,
+        type: b.businessType,
+        isPremium: b.isPremium,
+        isOwner: ownedBusinesses.some(ob => ob.id === b.id)
+      }))
+    };
+
+    res.json(permissions);
+  });
+
   app.get('/api/superadmin/analytics/disputes', authMiddleware, rbacMiddleware(['SUPERADMIN']), async (req, res) => {
     try {
       const { startDate, endDate } = req.query;

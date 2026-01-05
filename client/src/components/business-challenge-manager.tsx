@@ -468,20 +468,23 @@ function ChallengeForm({
     try {
       const formData = new FormData();
       formData.append('file', file);
-      formData.append('type', 'challenge');
       
-      const response = await fetch('/api/upload', {
+      const response = await fetch('/api/upload/event-image', {
         method: 'POST',
-        body: formData
+        body: formData,
+        credentials: 'include',
       });
       
-      if (!response.ok) throw new Error('Upload failed');
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.message || 'Upload failed');
+      }
       
       const data = await response.json();
       form.setValue('imageUrl', data.url);
       toast({ title: "Photo uploaded successfully!" });
-    } catch (error) {
-      toast({ title: "Failed to upload photo", variant: "destructive" });
+    } catch (error: any) {
+      toast({ title: error.message || "Failed to upload photo", variant: "destructive" });
     } finally {
       setIsUploading(false);
     }

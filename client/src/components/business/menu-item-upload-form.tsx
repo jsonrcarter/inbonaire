@@ -138,13 +138,15 @@ export function MenuItemUploadForm({ businessId }: MenuItemUploadFormProps) {
     formData.append('businessId', businessId.toString());
 
     try {
-      const response = await fetch('/api/upload', {
+      const response = await fetch('/api/upload/menu-item', {
         method: 'POST',
         body: formData,
+        credentials: 'include',
       });
 
       if (!response.ok) {
-        throw new Error('Upload failed');
+        const errorData = await response.json();
+        throw new Error(errorData.message || 'Upload failed');
       }
 
       const data = await response.json();

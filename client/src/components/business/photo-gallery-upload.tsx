@@ -32,13 +32,15 @@ export function PhotoGalleryUpload({ businessId }: PhotoGalleryUploadProps) {
     formData.append('file', file);
     formData.append('businessId', businessId.toString());
 
-    const response = await fetch('/api/upload', {
+    const response = await fetch('/api/upload/business-logo', {
       method: 'POST',
       body: formData,
+      credentials: 'include',
     });
 
     if (!response.ok) {
-      throw new Error('Upload failed');
+      const errorData = await response.json();
+      throw new Error(errorData.message || 'Upload failed');
     }
 
     const data = await response.json();

@@ -121,6 +121,7 @@ export interface IStorage {
   // Business methods
   getBusiness(id: number): Promise<Business | undefined>;
   getBusinessesByType(type: string, limit?: number): Promise<Business[]>;
+  getBusinessesByOwner(ownerId: number): Promise<Business[]>;
   getBusinessCategories(businessId: number): Promise<BusinessCategory[]>;
   getBusinessHours(businessId: number): Promise<BusinessHours[]>;
   createBusiness(business: InsertBusiness): Promise<Business>;
@@ -1014,6 +1015,11 @@ export class MemStorage implements IStorage {
     return Array.from(this.businesses.values())
       .filter(business => business.businessType === type)
       .slice(0, limit);
+  }
+
+  async getBusinessesByOwner(ownerId: number): Promise<Business[]> {
+    return Array.from(this.businesses.values())
+      .filter(business => business.ownerId === ownerId);
   }
 
   async getBusinessCategories(businessId: number): Promise<BusinessCategory[]> {
@@ -4339,6 +4345,10 @@ export class DatabaseStorage implements IStorage {
 
   async getBusinessesByType(type: string, limit: number = 100): Promise<Business[]> {
     return await db.select().from(businesses).where(eq(businesses.businessType, type)).limit(limit);
+  }
+
+  async getBusinessesByOwner(ownerId: number): Promise<Business[]> {
+    return await db.select().from(businesses).where(eq(businesses.ownerId, ownerId));
   }
 
   async createBusiness(business: InsertBusiness): Promise<Business> {
