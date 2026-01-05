@@ -30,7 +30,8 @@ import {
   X as CloseIcon,
   Truck,
   Store,
-  Gift
+  Gift,
+  Pencil
 } from "lucide-react";
 
 interface MenuItem {
@@ -76,6 +77,8 @@ interface RestaurantLayoutProps {
     description: string;
     address: string;
     phone: string;
+    email?: string;
+    website?: string;
     imageUrl: string;
     rating?: number;
     priceRange: string;
@@ -87,12 +90,19 @@ interface RestaurantLayoutProps {
     chefPhotoUrl?: string;
     cuisineCategories?: string[];
     operatingHours?: Record<string, {open: string, close: string, closed: boolean}>;
+    galleryImages?: string[];
   };
   menuItems?: MenuItem[];
   galleryPhotos?: GalleryPhoto[];
   deals?: Deal[];
   onReserveTable?: () => void;
   onOrderItem?: (item: MenuItem, quantity: number) => void;
+  isOwner?: boolean;
+  onEditAbout?: () => void;
+  onEditContact?: () => void;
+  onEditHours?: () => void;
+  onEditGallery?: () => void;
+  onEditChef?: () => void;
 }
 
 // Gallery Content Component with auto-scroll to selected photo
@@ -150,7 +160,13 @@ export function RestaurantLayout({
   galleryPhotos = [],
   deals = [],
   onReserveTable,
-  onOrderItem 
+  onOrderItem,
+  isOwner = false,
+  onEditAbout,
+  onEditContact,
+  onEditHours,
+  onEditGallery,
+  onEditChef
 }: RestaurantLayoutProps) {
   const { user } = useAuth();
   const { toast } = useToast();
@@ -362,7 +378,15 @@ export function RestaurantLayout({
           {/* Card 1: Restaurant Description (Left) */}
           <Card>
             <CardHeader>
-              <CardTitle>About Our Restaurant</CardTitle>
+              <div className="flex items-center justify-between">
+                <CardTitle>About Our Restaurant</CardTitle>
+                {isOwner && onEditAbout && (
+                  <Button variant="ghost" size="sm" onClick={onEditAbout} data-testid="button-edit-about">
+                    <Pencil className="h-4 w-4 mr-1" />
+                    <span className="hidden sm:inline">Edit</span>
+                  </Button>
+                )}
+              </div>
             </CardHeader>
             <CardContent className="space-y-4">
               <p className="text-muted-foreground leading-relaxed">
@@ -402,7 +426,15 @@ export function RestaurantLayout({
           {/* Card 2: Location & Reviews (Right) */}
           <Card>
             <CardHeader>
-              <CardTitle>Location & Reviews</CardTitle>
+              <div className="flex items-center justify-between">
+                <CardTitle>Location & Reviews</CardTitle>
+                {isOwner && onEditContact && (
+                  <Button variant="ghost" size="sm" onClick={onEditContact} data-testid="button-edit-contact">
+                    <Pencil className="h-4 w-4 mr-1" />
+                    <span className="hidden sm:inline">Edit</span>
+                  </Button>
+                )}
+              </div>
             </CardHeader>
             <CardContent className="space-y-4">
               {/* Location Info */}
@@ -468,7 +500,15 @@ export function RestaurantLayout({
           {/* Card 3: Head Chef Profile (Left) */}
           <Card>
             <CardHeader>
-              <CardTitle>Meet Our Head Chef</CardTitle>
+              <div className="flex items-center justify-between">
+                <CardTitle>Meet Our Head Chef</CardTitle>
+                {isOwner && onEditChef && (
+                  <Button variant="ghost" size="sm" onClick={onEditChef} data-testid="button-edit-chef">
+                    <Pencil className="h-4 w-4 mr-1" />
+                    <span className="hidden sm:inline">Edit</span>
+                  </Button>
+                )}
+              </div>
             </CardHeader>
             <CardContent>
               <div className="flex gap-4">
@@ -525,7 +565,15 @@ export function RestaurantLayout({
         {/* Card 1: Restaurant Description */}
         <Card>
           <CardHeader>
-            <CardTitle>About Our Restaurant</CardTitle>
+            <div className="flex items-center justify-between">
+              <CardTitle>About Our Restaurant</CardTitle>
+              {isOwner && onEditAbout && (
+                <Button variant="ghost" size="sm" onClick={onEditAbout} data-testid="button-edit-about-mobile">
+                  <Pencil className="h-4 w-4 mr-1" />
+                  <span className="hidden sm:inline">Edit</span>
+                </Button>
+              )}
+            </div>
           </CardHeader>
           <CardContent className="space-y-4">
             <p className="text-muted-foreground leading-relaxed">
@@ -808,10 +856,20 @@ export function RestaurantLayout({
       {/* Photo Gallery */}
       <Card>
         <CardHeader>
-          <CardTitle>Photo Gallery</CardTitle>
-          <CardDescription>
-            See what makes our restaurant special
-          </CardDescription>
+          <div className="flex items-center justify-between">
+            <div>
+              <CardTitle>Photo Gallery</CardTitle>
+              <CardDescription>
+                See what makes our restaurant special
+              </CardDescription>
+            </div>
+            {isOwner && onEditGallery && (
+              <Button variant="ghost" size="sm" onClick={onEditGallery} data-testid="button-edit-gallery">
+                <Pencil className="h-4 w-4 mr-1" />
+                <span className="hidden sm:inline">Edit</span>
+              </Button>
+            )}
+          </div>
         </CardHeader>
         <CardContent>
           <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
@@ -837,7 +895,15 @@ export function RestaurantLayout({
         {/* Card 2: Location & Reviews (Mobile) */}
         <Card>
           <CardHeader>
-            <CardTitle>Location & Reviews</CardTitle>
+            <div className="flex items-center justify-between">
+              <CardTitle>Location & Reviews</CardTitle>
+              {isOwner && onEditContact && (
+                <Button variant="ghost" size="sm" onClick={onEditContact} data-testid="button-edit-contact-mobile">
+                  <Pencil className="h-4 w-4 mr-1" />
+                  <span className="hidden sm:inline">Edit</span>
+                </Button>
+              )}
+            </div>
           </CardHeader>
           <CardContent className="space-y-4">
             {/* Location Info */}
