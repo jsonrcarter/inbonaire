@@ -44,6 +44,14 @@ The platform utilizes a modern web stack. The Frontend is built with React 18, T
 
 ## Recent Updates
 
+**January 5, 2026 - P1 Database Persistence Fixes:**
+- ✅ **Wallet Balance System**: Replaced mock $250 balance with real database storage via users.walletBalance field
+- ✅ **Wallet Top-up/Transfer**: Now persists balance updates and creates transaction records with balanceBefore/balanceAfter tracking
+- ✅ **Wallet Transactions API**: Returns formatted transactions with descriptions, types, and balance history
+- ✅ **Messages System**: Connected to real database with sender metadata enrichment (senderName, businessName from joins)
+- ✅ **DatabaseStorage Methods**: Added createMessage, getMessagesByRecipient, getUnreadMessageCountForUser, markMessageAsRead
+- 📝 **Key Files Modified**: `shared/schema.ts`, `server/storage.ts`, `server/routes.ts`
+
 **December 8, 2025 - Complete Checkout/Payment Process Reorganization:**
 - ✅ **New CheckoutWizard Component**: Unified 4-tab checkout flow replacing OrderReviewPopup + PaymentDialog
 - ✅ **TAB 1 - Summary**: Items, costs, tip options (10%/15%/20%/Custom), NO tax display, fees shown only when applicable
