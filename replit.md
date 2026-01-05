@@ -44,6 +44,14 @@ The platform utilizes a modern web stack. The Frontend is built with React 18, T
 
 ## Recent Updates
 
+**January 5, 2026 - P2 Payment Methods & Addresses Storage:**
+- ✅ **Payment Methods Storage**: Full CRUD operations for saved payment methods with automatic default management
+- ✅ **Addresses Storage**: Full CRUD operations for saved addresses with automatic default management
+- ✅ **Default Uniqueness**: Only one default payment method and one default address per user enforced at storage level
+- ✅ **Auto-Promotion**: Deleting default item automatically promotes next item to default
+- ✅ **API Routes**: GET/POST/PATCH/DELETE for `/api/payment-methods` and `/api/addresses`
+- 📝 **Key Files Modified**: `server/storage.ts`, `server/routes.ts`
+
 **January 5, 2026 - P1 Database Persistence Fixes:**
 - ✅ **Wallet Balance System**: Replaced mock $250 balance with real database storage via users.walletBalance field
 - ✅ **Wallet Top-up/Transfer**: Now persists balance updates and creates transaction records with balanceBefore/balanceAfter tracking
