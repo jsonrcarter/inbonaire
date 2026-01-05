@@ -44,6 +44,23 @@ The platform utilizes a modern web stack. The Frontend is built with React 18, T
 
 ## Recent Updates
 
+**January 5, 2026 - P3 Social Login & Bookings System:**
+- ✅ **Consumer Social Login**: `/api/auth/social` endpoint for Google/Facebook login via Firebase
+  - Verifies Firebase ID tokens server-side
+  - Auto-creates users with CONSUMER role if not existing
+  - Detects provider (Google/Facebook) from `firebase.sign_in_provider`
+- ✅ **Bookings Database Storage**: Full CRUD operations with real PostgreSQL persistence
+  - getBooking, getBookingsByBusiness, getBookingsByCustomer
+  - createBooking, updateBooking, updateBookingStatus, cancelBooking, deleteBooking
+- ✅ **Business Services Storage**: Full CRUD for service offerings
+  - getBusinessServices, createBusinessService, updateBusinessService, deleteBusinessService
+- ✅ **Business Booking Settings**: Configuration for booking availability
+  - getBusinessBookingSettings, upsertBusinessBookingSettings
+- ✅ **Bookings API Routes**: GET/POST/PATCH/DELETE for `/api/bookings`
+- ✅ **Business Services API Routes**: GET/POST for `/api/business/:id/services`
+- ✅ **Booking Settings API Routes**: GET/PUT for `/api/business/:id/booking-settings`
+- 📝 **Key Files Modified**: `server/storage.ts`, `server/routes.ts`
+
 **January 5, 2026 - P2 Payment Methods & Addresses Storage:**
 - ✅ **Payment Methods Storage**: Full CRUD operations for saved payment methods with automatic default management
 - ✅ **Addresses Storage**: Full CRUD operations for saved addresses with automatic default management

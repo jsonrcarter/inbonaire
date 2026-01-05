@@ -3379,6 +3379,330 @@ app.post("/api/business/setup", async (req, res) => {
     }
   });
 
+  // Consumer social login verification (Google/Facebook via Firebase)
+  app.post("/api/auth/social", async (req, res) => {
+    try {
+      const { idToken } = req.body;
+
+      if (!idToken) {
+        return res.status(400).json({ message: "ID token is required" });
+      }
+
+      const decodedToken = await verifyFirebaseToken(idToken);
+
+      if (!decodedToken) {
+        return res.status(401).json({ message: "Invalid ID token" });
+      }
+
+      // Find or create user
+      let user = await storage.getUserByAuthProviderId(decodedToken.uid);
+
+      if (!user) {
+        // Determine auth provider from Firebase sign-in provider
+        let authProvider = 'LOCAL';
+        if (decodedToken.firebase?.sign_in_provider === 'google.com') {
+          authProvider = 'GOOGLE';
+        } else if (decodedToken.firebase?.sign_in_provider === 'facebook.com') {
+          authProvider = 'FACEBOOK';
+        }
+        
+        // Create new user with CONSUMER role
+        user = await storage.createUser({
+          email: decodedToken.email || `user-${decodedToken.uid}@example.com`,
+          username: decodedToken.name || decodedToken.email?.split('@')[0] || `user-${decodedToken.uid}`,
+          fullName: decodedToken.name || null,
+          profilePicture: decodedToken.picture || null,
+          authProvider: authProvider as any,
+          authProviderId: decodedToken.uid,
+          role: "CONSUMER"
+        });
+
+        logger.info(`New consumer user created: ${user.id} (${user.email}) via ${authProvider}`);
+      }
+
+      // Log the user in using Passport
+      req.login(user, (err) => {
+        if (err) {
+          logger.error("Session creation error:", err);
+          return res.status(500).json({ message: "Failed to create session" });
+        }
+
+        res.json({ 
+          user: {
+            id: user.id,
+            email: user.email,
+            fullName: user.fullName,
+            username: user.username,
+            role: user.role,
+            profilePicture: user.profilePicture
+          }
+        });
+      });
+    } catch (error) {
+      logger.error("Social authentication error:", error);
+      res.status(500).json({ message: "Authentication failed" });
+    }
+  });
+
+  // =====================================================
+  // BOOKINGS API ROUTES
+  // =====================================================
+
+  // Get all bookings for a business
+  app.get("/api/business/:businessId/bookings", async (req, res) => {
+    try {
+      const businessId = parseInt(req.params.businessId);
+      const bookings = await storage.getBookingsByBusiness(businessId);
+      res.json(bookings);
+    } catch (error) {
+      logger.error("Error fetching business bookings:", error);
+      res.status(500).json({ message: "Failed to fetch bookings" });
+    }
+  });
+
+  // Get user's bookings
+  app.get("/api/bookings", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "Authentication required" });
+    }
+
+    try {
+      const bookings = await storage.getBookingsByCustomer(req.user.id);
+      res.json(bookings);
+    } catch (error) {
+      logger.error("Error fetching user bookings:", error);
+      res.status(500).json({ message: "Failed to fetch bookings" });
+    }
+  });
+
+  // Get a specific booking
+  app.get("/api/bookings/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const booking = await storage.getBooking(id);
+      
+      if (!booking) {
+        return res.status(404).json({ message: "Booking not found" });
+      }
+
+      res.json(booking);
+    } catch (error) {
+      logger.error("Error fetching booking:", error);
+      res.status(500).json({ message: "Failed to fetch booking" });
+    }
+  });
+
+  // Create a new booking
+  app.post("/api/bookings", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "Authentication required" });
+    }
+
+    try {
+      const bookingData = {
+        ...req.body,
+        userId: req.user.id
+      };
+      
+      const booking = await storage.createBooking(bookingData);
+      res.status(201).json(booking);
+    } catch (error) {
+      logger.error("Error creating booking:", error);
+      res.status(500).json({ message: "Failed to create booking" });
+    }
+  });
+
+  // Update a booking
+  app.patch("/api/bookings/:id", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "Authentication required" });
+    }
+
+    try {
+      const id = parseInt(req.params.id);
+      const booking = await storage.getBooking(id);
+      
+      if (!booking) {
+        return res.status(404).json({ message: "Booking not found" });
+      }
+
+      // Check ownership
+      if (booking.userId !== req.user.id && req.user.role !== 'SUPERADMIN') {
+        return res.status(403).json({ message: "Not authorized to update this booking" });
+      }
+
+      const updated = await storage.updateBooking(id, req.body);
+      res.json(updated);
+    } catch (error) {
+      logger.error("Error updating booking:", error);
+      res.status(500).json({ message: "Failed to update booking" });
+    }
+  });
+
+  // Update booking status
+  app.patch("/api/bookings/:id/status", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const { status } = req.body;
+      
+      if (!status) {
+        return res.status(400).json({ message: "Status is required" });
+      }
+
+      const updated = await storage.updateBookingStatus(id, status);
+      res.json(updated);
+    } catch (error) {
+      logger.error("Error updating booking status:", error);
+      res.status(500).json({ message: "Failed to update booking status" });
+    }
+  });
+
+  // Cancel a booking
+  app.post("/api/bookings/:id/cancel", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "Authentication required" });
+    }
+
+    try {
+      const id = parseInt(req.params.id);
+      const { reason } = req.body;
+      
+      const booking = await storage.getBooking(id);
+      
+      if (!booking) {
+        return res.status(404).json({ message: "Booking not found" });
+      }
+
+      // Check ownership
+      if (booking.userId !== req.user.id && req.user.role !== 'SUPERADMIN') {
+        return res.status(403).json({ message: "Not authorized to cancel this booking" });
+      }
+
+      const cancelled = await storage.cancelBooking(id, reason);
+      res.json(cancelled);
+    } catch (error) {
+      logger.error("Error cancelling booking:", error);
+      res.status(500).json({ message: "Failed to cancel booking" });
+    }
+  });
+
+  // Delete a booking (admin only)
+  app.delete("/api/bookings/:id", async (req, res) => {
+    if (!req.isAuthenticated() || req.user.role !== 'SUPERADMIN') {
+      return res.status(403).json({ message: "Admin access required" });
+    }
+
+    try {
+      const id = parseInt(req.params.id);
+      await storage.deleteBooking(id);
+      res.status(204).send();
+    } catch (error) {
+      logger.error("Error deleting booking:", error);
+      res.status(500).json({ message: "Failed to delete booking" });
+    }
+  });
+
+  // =====================================================
+  // BUSINESS SERVICES API ROUTES
+  // =====================================================
+
+  // Get services for a business
+  app.get("/api/business/:businessId/services", async (req, res) => {
+    try {
+      const businessId = parseInt(req.params.businessId);
+      const services = await storage.getBusinessServices(businessId);
+      res.json(services);
+    } catch (error) {
+      logger.error("Error fetching business services:", error);
+      res.status(500).json({ message: "Failed to fetch services" });
+    }
+  });
+
+  // Create a business service
+  app.post("/api/business/:businessId/services", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "Authentication required" });
+    }
+
+    try {
+      const businessId = parseInt(req.params.businessId);
+      const serviceData = {
+        ...req.body,
+        businessId
+      };
+      
+      const service = await storage.createBusinessService(serviceData);
+      res.status(201).json(service);
+    } catch (error) {
+      logger.error("Error creating service:", error);
+      res.status(500).json({ message: "Failed to create service" });
+    }
+  });
+
+  // Update a business service
+  app.patch("/api/services/:id", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "Authentication required" });
+    }
+
+    try {
+      const id = parseInt(req.params.id);
+      const updated = await storage.updateBusinessService(id, req.body);
+      res.json(updated);
+    } catch (error) {
+      logger.error("Error updating service:", error);
+      res.status(500).json({ message: "Failed to update service" });
+    }
+  });
+
+  // Delete a business service
+  app.delete("/api/services/:id", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "Authentication required" });
+    }
+
+    try {
+      const id = parseInt(req.params.id);
+      await storage.deleteBusinessService(id);
+      res.status(204).send();
+    } catch (error) {
+      logger.error("Error deleting service:", error);
+      res.status(500).json({ message: "Failed to delete service" });
+    }
+  });
+
+  // =====================================================
+  // BUSINESS BOOKING SETTINGS API ROUTES
+  // =====================================================
+
+  // Get booking settings for a business
+  app.get("/api/business/:businessId/booking-settings", async (req, res) => {
+    try {
+      const businessId = parseInt(req.params.businessId);
+      const settings = await storage.getBusinessBookingSettings(businessId);
+      res.json(settings || { businessId, enableBookings: false });
+    } catch (error) {
+      logger.error("Error fetching booking settings:", error);
+      res.status(500).json({ message: "Failed to fetch booking settings" });
+    }
+  });
+
+  // Update booking settings for a business
+  app.put("/api/business/:businessId/booking-settings", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "Authentication required" });
+    }
+
+    try {
+      const businessId = parseInt(req.params.businessId);
+      const settings = await storage.upsertBusinessBookingSettings(businessId, req.body);
+      res.json(settings);
+    } catch (error) {
+      logger.error("Error updating booking settings:", error);
+      res.status(500).json({ message: "Failed to update booking settings" });
+    }
+  });
+
   // Stripe payment intent creation endpoint
   app.post('/api/create-payment-intent', async (req, res) => {
     try {

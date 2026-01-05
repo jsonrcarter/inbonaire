@@ -5753,6 +5753,124 @@ export class DatabaseStorage implements IStorage {
     return [];
   }
 
+  // Booking system methods - Real database implementation
+  async getBooking(id: number): Promise<Booking | undefined> {
+    const [booking] = await db.select().from(bookings).where(eq(bookings.id, id));
+    return booking || undefined;
+  }
+
+  async getBookingsByBusiness(businessId: number): Promise<Booking[]> {
+    return await db.select().from(bookings)
+      .where(eq(bookings.businessId, businessId))
+      .orderBy(desc(bookings.startTime));
+  }
+
+  async getBookingsByCustomer(userId: number): Promise<Booking[]> {
+    return await db.select().from(bookings)
+      .where(eq(bookings.userId, userId))
+      .orderBy(desc(bookings.startTime));
+  }
+
+  async createBooking(booking: InsertBooking): Promise<Booking> {
+    const [newBooking] = await db.insert(bookings).values({
+      ...booking,
+      createdAt: new Date(),
+      updatedAt: new Date()
+    }).returning();
+    return newBooking;
+  }
+
+  async updateBooking(id: number, data: Partial<InsertBooking>): Promise<Booking> {
+    const [updated] = await db.update(bookings)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(bookings.id, id))
+      .returning();
+    return updated;
+  }
+
+  async updateBookingStatus(id: number, status: string): Promise<Booking> {
+    const [updated] = await db.update(bookings)
+      .set({ status: status as any, updatedAt: new Date() })
+      .where(eq(bookings.id, id))
+      .returning();
+    return updated;
+  }
+
+  async cancelBooking(id: number, reason?: string): Promise<Booking> {
+    const [updated] = await db.update(bookings)
+      .set({ 
+        status: 'CANCELLED' as any, 
+        notes: reason || null,
+        updatedAt: new Date() 
+      })
+      .where(eq(bookings.id, id))
+      .returning();
+    return updated;
+  }
+
+  async deleteBooking(id: number): Promise<void> {
+    await db.delete(bookings).where(eq(bookings.id, id));
+  }
+
+  // Business Services methods - Real database implementation
+  async getBusinessServices(businessId: number): Promise<BusinessService[]> {
+    return await db.select().from(businessServices)
+      .where(eq(businessServices.businessId, businessId));
+  }
+
+  async getBusinessService(id: number): Promise<BusinessService | undefined> {
+    const [service] = await db.select().from(businessServices).where(eq(businessServices.id, id));
+    return service || undefined;
+  }
+
+  async createBusinessService(service: InsertBusinessService): Promise<BusinessService> {
+    const [newService] = await db.insert(businessServices).values({
+      ...service,
+      createdAt: new Date(),
+      updatedAt: new Date()
+    }).returning();
+    return newService;
+  }
+
+  async updateBusinessService(id: number, data: Partial<InsertBusinessService>): Promise<BusinessService> {
+    const [updated] = await db.update(businessServices)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(businessServices.id, id))
+      .returning();
+    return updated;
+  }
+
+  async deleteBusinessService(id: number): Promise<void> {
+    await db.delete(businessServices).where(eq(businessServices.id, id));
+  }
+
+  // Business Booking Settings methods
+  async getBusinessBookingSettings(businessId: number): Promise<BusinessBookingSettings | undefined> {
+    const [settings] = await db.select().from(businessBookingSettings)
+      .where(eq(businessBookingSettings.businessId, businessId));
+    return settings || undefined;
+  }
+
+  async upsertBusinessBookingSettings(businessId: number, data: Partial<InsertBusinessBookingSettings>): Promise<BusinessBookingSettings> {
+    const existing = await this.getBusinessBookingSettings(businessId);
+    
+    if (existing) {
+      const [updated] = await db.update(businessBookingSettings)
+        .set({ ...data, updatedAt: new Date() })
+        .where(eq(businessBookingSettings.businessId, businessId))
+        .returning();
+      return updated;
+    } else {
+      const [created] = await db.insert(businessBookingSettings).values({
+        businessId,
+        ...data,
+        createdAt: new Date(),
+        updatedAt: new Date()
+      }).returning();
+      return created;
+    }
+  }
+
   // Migration helper methods - get all records from each table
   async getAllUsers(): Promise<User[]> {
     return await db.select().from(users);
