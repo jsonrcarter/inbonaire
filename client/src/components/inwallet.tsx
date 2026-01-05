@@ -10,7 +10,8 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogD
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Badge } from '@/components/ui/badge';
 import { toast } from '@/hooks/use-toast';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useMutation } from '@tanstack/react-query';
+import { apiRequest, queryClient } from '@/lib/queryClient';
 import { 
   CreditCard, 
   Wallet, 
@@ -137,12 +138,6 @@ const mockTransactions: Transaction[] = [
   }
 ];
 
-const mockWalletBalance: WalletBalance = {
-  available: 125.43,
-  pending: 29.17,
-  reserved: 0.00
-};
-
 export default function InWallet() {
   const [activeTab, setActiveTab] = useState('overview');
   const [showTopUpDialog, setShowTopUpDialog] = useState(false);
@@ -151,6 +146,47 @@ export default function InWallet() {
   const [topUpAmount, setTopUpAmount] = useState('');
   const [joinCode, setJoinCode] = useState('');
   const [inviteCode, setInviteCode] = useState('');
+
+  // Fetch real wallet balance from API
+  const { data: walletBalanceData, isLoading: isLoadingBalance } = useQuery<{
+    totalBalance: number;
+    availableBalance: number;
+    heldAmount: number;
+  }>({
+    queryKey: ['/api/wallet/balance'],
+    staleTime: 10000
+  });
+
+  const walletBalance: WalletBalance = {
+    available: walletBalanceData?.availableBalance ?? 0,
+    pending: walletBalanceData?.heldAmount ?? 0,
+    reserved: 0
+  };
+
+  // Mutation for wallet top-up
+  const topUpMutation = useMutation({
+    mutationFn: async (amount: number) => {
+      const res = await apiRequest('POST', '/api/wallet/top-up', { amount });
+      return res.json();
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ['/api/wallet/balance'] });
+      toast({
+        title: "Top-up Successful",
+        description: `$${data.amount.toFixed(2)} has been added to your wallet. New balance: $${data.newBalance.toFixed(2)}`,
+        variant: "default"
+      });
+      setShowTopUpDialog(false);
+      setTopUpAmount('');
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Top-up Failed",
+        description: error.message || "Failed to process top-up",
+        variant: "destructive"
+      });
+    }
+  });
 
   // Handle wallet top-up
   const handleTopUp = () => {
@@ -164,17 +200,7 @@ export default function InWallet() {
       return;
     }
 
-    // In a real app, this would process the payment
-    console.log("Processing top-up:", amount);
-    
-    toast({
-      title: "Top-up Successful",
-      description: `$${amount.toFixed(2)} has been added to your wallet`,
-      variant: "default"
-    });
-
-    setShowTopUpDialog(false);
-    setTopUpAmount('');
+    topUpMutation.mutate(amount);
   };
 
   // Handle joining an order
@@ -219,7 +245,7 @@ export default function InWallet() {
 
   // Handle order payment
   const handlePayOrder = (orderId: string, amount: number) => {
-    if (mockWalletBalance.available < amount) {
+    if (walletBalance.available < amount) {
       toast({
         title: "Insufficient Funds",
         description: "Please top up your wallet to complete this payment",
@@ -277,19 +303,19 @@ export default function InWallet() {
               <div className="grid grid-cols-3 gap-4">
                 <div className="text-center">
                   <div className="text-2xl font-bold text-green-600">
-                    ${mockWalletBalance.available.toFixed(2)}
+                    {isLoadingBalance ? '...' : `$${walletBalance.available.toFixed(2)}`}
                   </div>
                   <div className="text-sm text-gray-500">Available</div>
                 </div>
                 <div className="text-center">
                   <div className="text-2xl font-bold text-orange-600">
-                    ${mockWalletBalance.pending.toFixed(2)}
+                    {isLoadingBalance ? '...' : `$${walletBalance.pending.toFixed(2)}`}
                   </div>
                   <div className="text-sm text-gray-500">Pending</div>
                 </div>
                 <div className="text-center">
                   <div className="text-2xl font-bold text-gray-600">
-                    ${mockWalletBalance.reserved.toFixed(2)}
+                    {isLoadingBalance ? '...' : `$${walletBalance.reserved.toFixed(2)}`}
                   </div>
                   <div className="text-sm text-gray-500">Reserved</div>
                 </div>

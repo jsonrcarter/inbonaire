@@ -943,6 +943,7 @@ export class MemStorage implements IStorage {
       preferredLanguage: insertUser.preferredLanguage || 'en',
       shareFavorites: true,
       allowGiftsFromFriends: true,
+      walletBalance: insertUser.walletBalance || '0.00',
       stripeCustomerId: null,
       stripeSubscriptionId: null,
       stripeSubscriptionStatus: null,
@@ -5508,6 +5509,70 @@ export class DatabaseStorage implements IStorage {
     const [updated] = await db.update(giftNotifications)
       .set({ isRead: true })
       .where(eq(giftNotifications.id, id))
+      .returning();
+    return updated;
+  }
+
+  // Message methods
+  async createMessage(message: InsertMessage): Promise<Message> {
+    const [newMessage] = await db.insert(messages).values({
+      ...message,
+      createdAt: new Date()
+    }).returning();
+    return newMessage;
+  }
+
+  async getMessagesByRecipient(recipientId: number, limit: number = 50): Promise<any[]> {
+    // Get messages with sender info
+    const messageList = await db.select().from(messages)
+      .where(eq(messages.recipientId, recipientId))
+      .orderBy(desc(messages.createdAt))
+      .limit(limit);
+    
+    // Enrich with sender names
+    const enrichedMessages = await Promise.all(messageList.map(async (msg) => {
+      let senderName = 'inBonaire';
+      let businessName = null;
+      
+      if (msg.senderId) {
+        const sender = await this.getUser(msg.senderId);
+        if (sender) {
+          senderName = sender.fullName || sender.username || 'User';
+        }
+      }
+      
+      if (msg.businessId) {
+        const business = await this.getBusiness(msg.businessId);
+        if (business) {
+          businessName = business.name;
+          senderName = business.name;
+        }
+      }
+      
+      return {
+        ...msg,
+        senderName,
+        businessName
+      };
+    }));
+    
+    return enrichedMessages;
+  }
+
+  async getUnreadMessageCountForUser(userId: number): Promise<number> {
+    const result = await db.select({ count: sql<number>`cast(count(*) as integer)` })
+      .from(messages)
+      .where(and(
+        eq(messages.recipientId, userId),
+        eq(messages.isRead, false)
+      ));
+    return Number(result[0]?.count) || 0;
+  }
+
+  async markMessageAsRead(id: number): Promise<Message> {
+    const [updated] = await db.update(messages)
+      .set({ isRead: true })
+      .where(eq(messages.id, id))
       .returning();
     return updated;
   }

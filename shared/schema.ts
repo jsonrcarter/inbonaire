@@ -55,6 +55,7 @@ export const insertUserSchema = createInsertSchema(users).pick({
   role: true,
   emailVerified: true,
   preferredLanguage: true,
+  walletBalance: true,
 });
 
 // Business Categories

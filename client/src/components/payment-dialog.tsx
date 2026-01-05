@@ -19,6 +19,7 @@ import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { useToast } from "@/hooks/use-toast";
 import { CreditCard, Banknote, QrCode, Wallet, Fingerprint, Mail, Printer, Check, Loader2, Users, Gift } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
 
 // Types
 export interface PaymentItem {
@@ -129,7 +130,14 @@ export function PaymentDialog({
   const [isProcessing, setIsProcessing] = useState(false);
   const [showBiometricModal, setShowBiometricModal] = useState(false);
   const [biometricVerified, setBiometricVerified] = useState(false);
-  const [walletBalance] = useState(250.00); // Simulated wallet balance
+  
+  // Fetch real wallet balance from API
+  const { data: walletData } = useQuery<{ totalBalance: number; availableBalance: number }>({
+    queryKey: ['/api/wallet/balance'],
+    enabled: open,
+    staleTime: 10000
+  });
+  const walletBalance = walletData?.availableBalance ?? 0;
   
   // Pool payment state
   const [poolCode] = useState(generatePoolCode());

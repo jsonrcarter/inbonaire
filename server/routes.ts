@@ -4013,58 +4013,40 @@ app.post("/api/business/setup", async (req, res) => {
     try {
       const userId = req.user.id;
       
-      // Mock message data - in real implementation would fetch from database
-      const mockMessages = [
-        {
-          id: 1,
-          senderName: "Ocean View Restaurant",
-          businessName: "Ocean View Restaurant",
-          content: "Your table reservation for tonight at 7 PM is confirmed. Looking forward to serving you!",
-          type: "reservation",
-          isRead: false,
-          priority: "normal",
-          createdAt: new Date(Date.now() - 15 * 60 * 1000), // 15 minutes ago
-          userId: userId
-        },
-        {
-          id: 2,
-          senderName: "Bonaire Diving Center",
-          businessName: "Bonaire Diving Center",
-          content: "Thank you for your diving equipment rental. Please return the gear by 5 PM tomorrow.",
-          type: "rental",
-          isRead: false,
-          priority: "normal",
-          createdAt: new Date(Date.now() - 2 * 60 * 60 * 1000), // 2 hours ago
-          userId: userId
-        },
-        {
-          id: 3,
-          senderName: "Support Team",
+      // Fetch real messages from database
+      const messages = await storage.getMessagesByRecipient(userId, 50);
+      
+      // If no messages yet, send a welcome message to new users
+      if (messages.length === 0) {
+        // Create welcome message for new users
+        const welcomeMessage = await storage.createMessage({
+          senderId: 1, // System/Admin user
+          recipientId: userId,
+          content: "Welcome to inBonaire! We're here to help you discover the best of our beautiful island. Explore restaurants, shops, and services around you.",
+          messageType: 'SYSTEM',
+          isRead: false
+        });
+        
+        res.json([{
+          ...welcomeMessage,
+          senderName: "inBonaire Support",
           businessName: "inBonaire Support",
-          content: "Welcome to inBonaire! We're here to help you discover the best of our beautiful island.",
           type: "welcome",
-          isRead: true,
-          priority: "normal",
-          createdAt: new Date(Date.now() - 24 * 60 * 60 * 1000), // 1 day ago
-          userId: userId
-        },
-        {
-          id: 4,
-          senderName: "Tropical Market",
-          businessName: "Tropical Market",
-          content: "Your grocery order is ready for pickup. We close at 8 PM today.",
-          type: "order",
-          isRead: false,
-          priority: "high",
-          createdAt: new Date(Date.now() - 45 * 60 * 1000), // 45 minutes ago
-          userId: userId
-        }
-      ];
+          priority: "normal"
+        }]);
+        return;
+      }
       
-      // Sort by creation date, newest first
-      const sortedMessages = mockMessages.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+      // Format messages with additional display info
+      const formattedMessages = messages.map(msg => ({
+        ...msg,
+        senderName: msg.senderName || "inBonaire",
+        businessName: msg.businessName || "inBonaire",
+        type: msg.messageType?.toLowerCase() || "message",
+        priority: "normal"
+      }));
       
-      res.json(sortedMessages);
+      res.json(formattedMessages);
     } catch (error) {
       logger.error('Error fetching messages:', error);
       res.status(500).json({ error: 'Failed to fetch messages' });
@@ -4074,23 +4056,22 @@ app.post("/api/business/setup", async (req, res) => {
   // Send message
   app.post('/api/messages', authMiddleware, async (req, res) => {
     try {
-      const { content, recipientId, businessId } = req.body;
+      const { content, recipientId, businessId, orderId } = req.body;
       
       if (!content || content.trim().length === 0) {
         return res.status(400).json({ error: 'Message content is required' });
       }
       
-      // In real implementation, would save to database and send notification
-      const newMessage = {
-        id: Date.now(),
+      // Save message to database
+      const newMessage = await storage.createMessage({
         senderId: req.user.id,
+        recipientId: recipientId || null,
+        businessId: businessId || null,
+        orderId: orderId || null,
         content: content.trim(),
-        recipientId,
-        businessId,
-        isRead: false,
-        createdAt: new Date(),
-        type: 'user_message'
-      };
+        messageType: 'USER',
+        isRead: false
+      });
       
       res.json({ success: true, message: newMessage });
     } catch (error) {
@@ -4103,7 +4084,10 @@ app.post("/api/business/setup", async (req, res) => {
   app.post('/api/messages/:id/read', authMiddleware, async (req, res) => {
     try {
       const messageId = parseInt(req.params.id);
-      // In real implementation, would update message status in database
+      
+      // Update message status in database
+      await storage.markMessageAsRead(messageId);
+      
       res.json({ success: true });
     } catch (error) {
       logger.error('Error marking message as read:', error);
@@ -5178,20 +5162,26 @@ app.post("/api/business/setup", async (req, res) => {
     try {
       const userId = parseInt(req.params.userId);
       
-      if (req.user?.id !== userId && req.user?.role !== 'ADMIN') {
+      if (req.user?.id !== userId && req.user?.role !== 'ADMIN' && req.user?.role !== 'SUPERADMIN') {
         return res.status(403).json({ error: 'Access denied' });
       }
 
-      // Mock wallet data
+      // Fetch real wallet data from database
+      const user = await storage.getUser(userId);
+      if (!user) {
+        return res.status(404).json({ error: 'User not found' });
+      }
+
       const walletData = {
-        balance: 200.00,
+        balance: parseFloat(user.walletBalance || '0'),
         currency: 'USD',
-        lastUpdated: new Date(),
+        lastUpdated: user.updatedAt || new Date(),
         status: 'ACTIVE'
       };
 
       res.json(walletData);
     } catch (error) {
+      console.error('Wallet balance error:', error);
       res.status(500).json({ error: 'Failed to fetch wallet balance' });
     }
   });
@@ -5201,53 +5191,56 @@ app.post("/api/business/setup", async (req, res) => {
     try {
       const userId = parseInt(req.params.userId);
       
-      if (req.user?.id !== userId && req.user?.role !== 'ADMIN') {
+      if (req.user?.id !== userId && req.user?.role !== 'ADMIN' && req.user?.role !== 'SUPERADMIN') {
         return res.status(403).json({ error: 'Access denied' });
       }
 
-      // Mock transaction data
-      const transactions = [
-        {
-          id: 'txn_001',
-          type: 'PAYMENT',
-          amount: 45.50,
-          description: 'Payment to Ocean View Restaurant',
-          timestamp: new Date(Date.now() - 2 * 60 * 60 * 1000), // 2 hours ago
-          status: 'COMPLETED',
-          businessName: 'Ocean View Restaurant',
-          orderId: 'T1234'
-        },
-        {
-          id: 'txn_002',
-          type: 'TOP_UP',
-          amount: 100.00,
-          description: 'Wallet top-up via credit card',
-          timestamp: new Date(Date.now() - 24 * 60 * 60 * 1000), // 1 day ago
-          status: 'COMPLETED'
-        },
-        {
-          id: 'txn_003',
-          type: 'REFUND',
-          amount: 22.50,
-          description: 'Refund from cancelled order',
-          timestamp: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000), // 3 days ago
-          status: 'COMPLETED',
-          businessName: 'Karel\'s Beach Bar',
-          orderId: 'T5678'
-        }
-      ];
+      // Fetch real transactions from database
+      const transactions = await storage.getWalletTransactionsByUser(userId);
 
-      res.json(transactions);
+      // Format transactions for frontend display
+      const formattedTransactions = transactions.map(tx => ({
+        id: `txn_${tx.id}`,
+        type: tx.type,
+        amount: parseFloat(tx.amount || '0'),
+        description: tx.description || getTransactionDescription(tx.type),
+        timestamp: tx.createdAt,
+        status: 'COMPLETED',
+        balanceBefore: tx.balanceBefore ? parseFloat(tx.balanceBefore) : null,
+        balanceAfter: tx.balanceAfter ? parseFloat(tx.balanceAfter) : null
+      }));
+
+      res.json(formattedTransactions);
     } catch (error) {
+      console.error('Wallet transactions error:', error);
       res.status(500).json({ error: 'Failed to fetch wallet transactions' });
     }
   });
+
+  // Helper function to get transaction description
+  function getTransactionDescription(type: string): string {
+    const descriptions: Record<string, string> = {
+      'TOP_UP': 'Wallet top-up',
+      'TRANSFER': 'Wallet transfer',
+      'PAYMENT': 'Order payment',
+      'REFUND': 'Order refund',
+      'GIFT_SENT': 'Gift sent',
+      'GIFT_RECEIVED': 'Gift received',
+      'HOLD': 'Funds on hold',
+      'RELEASE': 'Funds released'
+    };
+    return descriptions[type] || 'Transaction';
+  }
 
   // Wallet Top-up API
   app.post('/api/wallet/top-up', authMiddleware, async (req, res) => {
     try {
       const { amount } = req.body;
       const userId = req.user?.id;
+
+      if (!userId) {
+        return res.status(401).json({ error: 'Authentication required' });
+      }
 
       if (!amount || amount <= 0) {
         return res.status(400).json({ error: 'Invalid amount' });
@@ -5257,11 +5250,27 @@ app.post("/api/business/setup", async (req, res) => {
         return res.status(400).json({ error: 'Maximum top-up amount is $1,000' });
       }
 
-      // Simulate payment processing delay
-      await new Promise(resolve => setTimeout(resolve, 1500));
+      // Get current user balance from database
+      const user = await storage.getUser(userId);
+      if (!user) {
+        return res.status(404).json({ error: 'User not found' });
+      }
 
-      // Mock successful top-up
-      const newBalance = 200.00 + amount; // Current balance + top-up amount
+      const currentBalance = parseFloat(user.walletBalance || '0');
+      const newBalance = currentBalance + amount;
+
+      // Update user's wallet balance in database
+      await storage.updateUser(userId, { walletBalance: newBalance.toFixed(2) });
+
+      // Create wallet transaction record with balance tracking
+      await storage.createWalletTransaction({
+        userId,
+        type: 'TOP_UP',
+        amount: amount.toFixed(2),
+        balanceBefore: currentBalance.toFixed(2),
+        balanceAfter: newBalance.toFixed(2),
+        description: 'Wallet top-up via credit card'
+      });
       
       const transaction = {
         id: `topup_${Date.now()}`,
@@ -5273,6 +5282,7 @@ app.post("/api/business/setup", async (req, res) => {
 
       res.json(transaction);
     } catch (error) {
+      console.error('Wallet top-up error:', error);
       res.status(500).json({ error: 'Failed to process top-up' });
     }
   });
@@ -5283,6 +5293,10 @@ app.post("/api/business/setup", async (req, res) => {
       const { amount, recipient } = req.body;
       const userId = req.user?.id;
 
+      if (!userId) {
+        return res.status(401).json({ error: 'Authentication required' });
+      }
+
       if (!amount || amount <= 0) {
         return res.status(400).json({ error: 'Invalid amount' });
       }
@@ -5292,7 +5306,7 @@ app.post("/api/business/setup", async (req, res) => {
       }
 
       // Get actual balance from database
-      const sender = await storage.getUserById(userId);
+      const sender = await storage.getUser(userId);
       if (!sender) {
         return res.status(404).json({ error: 'User not found' });
       }
@@ -5302,11 +5316,19 @@ app.post("/api/business/setup", async (req, res) => {
         return res.status(400).json({ error: 'Insufficient balance' });
       }
 
-      // Simulate transfer processing delay
-      await new Promise(resolve => setTimeout(resolve, 1500));
-
-      // Mock successful transfer
+      // Update sender's balance in database
       const newBalance = currentBalance - amount;
+      await storage.updateUser(userId, { walletBalance: newBalance.toFixed(2) });
+
+      // Create wallet transaction record with balance tracking
+      await storage.createWalletTransaction({
+        userId,
+        type: 'TRANSFER',
+        amount: (-amount).toFixed(2),
+        balanceBefore: currentBalance.toFixed(2),
+        balanceAfter: newBalance.toFixed(2),
+        description: `Transfer to ${recipient}`
+      });
       
       const transaction = {
         id: `transfer_${Date.now()}`,
