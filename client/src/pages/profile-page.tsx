@@ -17,7 +17,8 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import type { Business } from "@shared/schema";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
@@ -38,6 +39,12 @@ export default function ProfilePage() {
   const { toast } = useToast();
   const [isDeletingAccount, setIsDeletingAccount] = React.useState(false);
   const [showProfileEditor, setShowProfileEditor] = React.useState(false);
+
+  // Fetch business data if user is a business owner
+  const { data: business, isLoading: isBusinessLoading } = useQuery<Business>({
+    queryKey: [`/api/businesses/${user?.businessId}`],
+    enabled: !!user?.businessId && user?.role === 'BUSINESS'
+  });
 
   // Handle account deletion
   const handleDeleteAccount = async () => {
@@ -619,102 +626,242 @@ export default function ProfilePage() {
 
           {/* Public Profile Tab */}
           <TabsContent value="public-profile" className="mt-4 space-y-4">
-            <Card>
-              <CardHeader>
-                <div className="flex items-center justify-between">
-                  <div>
-                    <CardTitle>Your Public Profile</CardTitle>
-                    <CardDescription>
-                      This is how others see your profile on inBonaire
-                    </CardDescription>
+            {/* Business Account Profile - Loading State */}
+            {user?.role === 'BUSINESS' && isBusinessLoading && (
+              <Card>
+                <CardHeader>
+                  <Skeleton className="h-6 w-48" />
+                  <Skeleton className="h-4 w-64 mt-2" />
+                </CardHeader>
+                <CardContent>
+                  <div className="border rounded-lg p-6 bg-muted/30">
+                    <div className="flex items-start gap-4">
+                      <Skeleton className="h-20 w-20 rounded-full" />
+                      <div className="flex-1 space-y-2">
+                        <Skeleton className="h-6 w-48" />
+                        <Skeleton className="h-4 w-24" />
+                        <Skeleton className="h-4 w-full" />
+                      </div>
+                    </div>
                   </div>
-                  <div className="flex gap-2">
-                    <Button 
-                      variant="outline" 
-                      size="sm"
-                      onClick={() => navigate(`/user/${user?.id}`)}
-                      data-testid="button-view-public-profile"
-                    >
-                      <ExternalLink className="h-4 w-4 mr-1" />
-                      View Live
-                    </Button>
-                    <Button 
-                      size="sm"
-                      onClick={() => setShowProfileEditor(true)}
-                      data-testid="button-edit-profile"
-                    >
-                      <Pencil className="h-4 w-4 mr-1" />
-                      Edit
-                    </Button>
+                </CardContent>
+              </Card>
+            )}
+            {/* Business Account Profile */}
+            {user?.role === 'BUSINESS' && !isBusinessLoading && business ? (
+              <Card>
+                <CardHeader>
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <CardTitle>Your Business Profile</CardTitle>
+                      <CardDescription>
+                        This is how customers see your business on inBonaire
+                      </CardDescription>
+                    </div>
+                    <div className="flex gap-2">
+                      <Button 
+                        variant="outline" 
+                        size="sm"
+                        onClick={() => navigate(`/business/${business.id}`)}
+                        data-testid="button-view-business-profile"
+                      >
+                        <ExternalLink className="h-4 w-4 mr-1" />
+                        View Live
+                      </Button>
+                      <Button 
+                        size="sm"
+                        onClick={() => navigate(`/business/${business.id}`)}
+                        data-testid="button-edit-business-profile"
+                      >
+                        <Pencil className="h-4 w-4 mr-1" />
+                        Edit Profile
+                      </Button>
+                    </div>
                   </div>
-                </div>
-              </CardHeader>
-              <CardContent>
-                {/* Profile Preview Card */}
-                <div className="border rounded-lg p-6 bg-muted/30">
-                  <div className="flex items-start gap-4">
-                    <Avatar className="h-20 w-20">
-                      <AvatarImage src={user?.profileImageUrl || undefined} />
-                      <AvatarFallback className="text-xl">{getInitials()}</AvatarFallback>
-                    </Avatar>
-                    <div className="flex-1">
-                      <h3 className="text-xl font-bold">{user?.fullName || user?.username}</h3>
-                      <p className="text-sm text-muted-foreground mb-2">@{user?.username}</p>
-                      <p className="text-sm text-muted-foreground">
-                        {user?.bio || "No bio yet. Add one to tell others about yourself!"}
-                      </p>
-                      {user?.location && (
-                        <div className="flex items-center gap-1 mt-2 text-sm text-muted-foreground">
-                          <MapPin className="h-4 w-4" />
-                          <span>{user.location}</span>
+                </CardHeader>
+                <CardContent>
+                  {/* Business Preview Card */}
+                  <div className="border rounded-lg p-6 bg-muted/30">
+                    <div className="flex items-start gap-4">
+                      <Avatar className="h-20 w-20">
+                        <AvatarImage src={business.imageUrl || undefined} />
+                        <AvatarFallback className="text-xl">{business.name?.slice(0, 2).toUpperCase()}</AvatarFallback>
+                      </Avatar>
+                      <div className="flex-1">
+                        <h3 className="text-xl font-bold">{business.name}</h3>
+                        <Badge variant="secondary" className="mt-1">{business.category}</Badge>
+                        <p className="text-sm text-muted-foreground mt-2">
+                          {business.description || "No description yet. Add one to tell customers about your business!"}
+                        </p>
+                        {business.address && (
+                          <div className="flex items-center gap-1 mt-2 text-sm text-muted-foreground">
+                            <MapPin className="h-4 w-4" />
+                            <span>{business.address}</span>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Business Info */}
+                    <div className="mt-4 grid grid-cols-2 gap-4">
+                      {business.phone && (
+                        <div className="text-sm">
+                          <span className="font-medium">Phone:</span> {business.phone}
+                        </div>
+                      )}
+                      {business.email && (
+                        <div className="text-sm">
+                          <span className="font-medium">Email:</span> {business.email}
                         </div>
                       )}
                     </div>
+
+                    {/* Business Stats Preview */}
+                    <div className="grid grid-cols-3 gap-4 mt-6 pt-4 border-t">
+                      <div className="text-center">
+                        <p className="text-2xl font-bold text-primary">{business.rating?.toFixed(1) || '0.0'}</p>
+                        <p className="text-xs text-muted-foreground">Rating</p>
+                      </div>
+                      <div className="text-center">
+                        <p className="text-2xl font-bold text-primary">{business.reviewCount || 0}</p>
+                        <p className="text-xs text-muted-foreground">Reviews</p>
+                      </div>
+                      <div className="text-center">
+                        <p className="text-2xl font-bold text-primary">{business.featured ? 'Yes' : 'No'}</p>
+                        <p className="text-xs text-muted-foreground">Featured</p>
+                      </div>
+                    </div>
                   </div>
 
-                  {/* Interests */}
-                  <div className="mt-4">
-                    <h4 className="text-sm font-medium mb-2">Interests</h4>
-                    <div className="flex flex-wrap gap-2">
-                      {(user as any)?.interests?.length > 0 ? (
-                        ((user as any).interests as string[]).map((interest: string, index: number) => (
-                          <Badge key={index} variant="secondary">{interest}</Badge>
-                        ))
-                      ) : (
-                        <p className="text-sm text-muted-foreground">No interests added yet</p>
-                      )}
+                  {/* Tips for improving business profile */}
+                  <div className="mt-4 p-4 bg-primary/5 rounded-lg border border-primary/20">
+                    <h4 className="font-medium text-sm mb-2">Tips to improve your business profile</h4>
+                    <ul className="text-sm text-muted-foreground space-y-1">
+                      {!business.description && <li>• Add a description to tell customers about your business</li>}
+                      {!business.imageUrl && <li>• Upload a business logo or photo</li>}
+                      {!business.phone && <li>• Add a phone number so customers can reach you</li>}
+                      {!business.website && <li>• Add your website URL</li>}
+                    </ul>
+                  </div>
+
+                  {/* Quick Actions */}
+                  <div className="mt-4 flex gap-2">
+                    <Button 
+                      variant="outline" 
+                      className="flex-1"
+                      onClick={() => navigate(`/business/${business.id}`)}
+                    >
+                      Manage Menu & Services
+                    </Button>
+                    <Button 
+                      variant="outline" 
+                      className="flex-1"
+                      onClick={() => navigate('/dashboard')}
+                    >
+                      View Dashboard
+                    </Button>
+                  </div>
+                </CardContent>
+              </Card>
+            ) : user?.role !== 'BUSINESS' ? (
+              /* Consumer Account Profile */
+              <Card>
+                <CardHeader>
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <CardTitle>Your Public Profile</CardTitle>
+                      <CardDescription>
+                        This is how others see your profile on inBonaire
+                      </CardDescription>
+                    </div>
+                    <div className="flex gap-2">
+                      <Button 
+                        variant="outline" 
+                        size="sm"
+                        onClick={() => navigate(`/user/${user?.id}`)}
+                        data-testid="button-view-public-profile"
+                      >
+                        <ExternalLink className="h-4 w-4 mr-1" />
+                        View Live
+                      </Button>
+                      <Button 
+                        size="sm"
+                        onClick={() => setShowProfileEditor(true)}
+                        data-testid="button-edit-profile"
+                      >
+                        <Pencil className="h-4 w-4 mr-1" />
+                        Edit
+                      </Button>
+                    </div>
+                  </div>
+                </CardHeader>
+                <CardContent>
+                  {/* Profile Preview Card */}
+                  <div className="border rounded-lg p-6 bg-muted/30">
+                    <div className="flex items-start gap-4">
+                      <Avatar className="h-20 w-20">
+                        <AvatarImage src={user?.profileImageUrl || undefined} />
+                        <AvatarFallback className="text-xl">{getInitials()}</AvatarFallback>
+                      </Avatar>
+                      <div className="flex-1">
+                        <h3 className="text-xl font-bold">{user?.fullName || user?.username}</h3>
+                        <p className="text-sm text-muted-foreground mb-2">@{user?.username}</p>
+                        <p className="text-sm text-muted-foreground">
+                          {user?.bio || "No bio yet. Add one to tell others about yourself!"}
+                        </p>
+                        {user?.location && (
+                          <div className="flex items-center gap-1 mt-2 text-sm text-muted-foreground">
+                            <MapPin className="h-4 w-4" />
+                            <span>{user.location}</span>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Interests */}
+                    <div className="mt-4">
+                      <h4 className="text-sm font-medium mb-2">Interests</h4>
+                      <div className="flex flex-wrap gap-2">
+                        {(user as any)?.interests?.length > 0 ? (
+                          ((user as any).interests as string[]).map((interest: string, index: number) => (
+                            <Badge key={index} variant="secondary">{interest}</Badge>
+                          ))
+                        ) : (
+                          <p className="text-sm text-muted-foreground">No interests added yet</p>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Stats Preview */}
+                    <div className="grid grid-cols-3 gap-4 mt-6 pt-4 border-t">
+                      <div className="text-center">
+                        <p className="text-2xl font-bold text-primary">{mockFavorites.length}</p>
+                        <p className="text-xs text-muted-foreground">Favorites</p>
+                      </div>
+                      <div className="text-center">
+                        <p className="text-2xl font-bold text-primary">12</p>
+                        <p className="text-xs text-muted-foreground">Friends</p>
+                      </div>
+                      <div className="text-center">
+                        <p className="text-2xl font-bold text-primary">{mockChallenges.filter(c => c.progress === 100).length}</p>
+                        <p className="text-xs text-muted-foreground">Badges</p>
+                      </div>
                     </div>
                   </div>
 
-                  {/* Stats Preview */}
-                  <div className="grid grid-cols-3 gap-4 mt-6 pt-4 border-t">
-                    <div className="text-center">
-                      <p className="text-2xl font-bold text-primary">{mockFavorites.length}</p>
-                      <p className="text-xs text-muted-foreground">Favorites</p>
-                    </div>
-                    <div className="text-center">
-                      <p className="text-2xl font-bold text-primary">12</p>
-                      <p className="text-xs text-muted-foreground">Friends</p>
-                    </div>
-                    <div className="text-center">
-                      <p className="text-2xl font-bold text-primary">{mockChallenges.filter(c => c.progress === 100).length}</p>
-                      <p className="text-xs text-muted-foreground">Badges</p>
-                    </div>
+                  {/* Tips for improving profile */}
+                  <div className="mt-4 p-4 bg-primary/5 rounded-lg border border-primary/20">
+                    <h4 className="font-medium text-sm mb-2">Tips to improve your profile</h4>
+                    <ul className="text-sm text-muted-foreground space-y-1">
+                      {!user?.bio && <li>• Add a bio to tell others about yourself</li>}
+                      {!(user as any)?.interests?.length && <li>• Add interests to connect with like-minded people</li>}
+                      {!user?.profileImageUrl && <li>• Upload a profile picture</li>}
+                      {!user?.location && <li>• Add your location</li>}
+                    </ul>
                   </div>
-                </div>
-
-                {/* Tips for improving profile */}
-                <div className="mt-4 p-4 bg-primary/5 rounded-lg border border-primary/20">
-                  <h4 className="font-medium text-sm mb-2">Tips to improve your profile</h4>
-                  <ul className="text-sm text-muted-foreground space-y-1">
-                    {!user?.bio && <li>• Add a bio to tell others about yourself</li>}
-                    {!(user as any)?.interests?.length && <li>• Add interests to connect with like-minded people</li>}
-                    {!user?.profileImageUrl && <li>• Upload a profile picture</li>}
-                    {!user?.location && <li>• Add your location</li>}
-                  </ul>
-                </div>
-              </CardContent>
-            </Card>
+                </CardContent>
+              </Card>
+            ) : null}
           </TabsContent>
 
           {/* Friends Tab */}
