@@ -80,6 +80,11 @@ export default function DashboardPage() {
   const [showChallenges, setShowChallenges] = useState(true);
   const [showEvents, setShowEvents] = useState(true);
 
+  // Wallet settings state
+  const [autoReloadEnabled, setAutoReloadEnabled] = useState(false);
+  const [autoReloadAmount, setAutoReloadAmount] = useState("50");
+  const [transactionNotificationsEnabled, setTransactionNotificationsEnabled] = useState(true);
+
   // Expandable card states
   const [favoritesExpanded, setFavoritesExpanded] = useState(false);
   const [friendsExpanded, setFriendsExpanded] = useState(false);
@@ -1012,27 +1017,72 @@ export default function DashboardPage() {
                 <div className="space-y-4">
                   <h3 className="font-semibold">Wallet Settings</h3>
                   <div className="space-y-3">
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <Label htmlFor="auto-reload">Auto-Reload</Label>
-                        <p className="text-sm text-muted-foreground">Automatically add funds when balance is low</p>
+                    <div className="space-y-3">
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <Label htmlFor="auto-reload">Auto-Reload</Label>
+                          <p className="text-sm text-muted-foreground">Automatically add funds when balance is low</p>
+                        </div>
+                        <Switch
+                          id="auto-reload"
+                          checked={autoReloadEnabled}
+                          onCheckedChange={setAutoReloadEnabled}
+                          data-testid="switch-auto-reload"
+                        />
                       </div>
-                      <Switch
-                        id="auto-reload"
-                        data-testid="switch-auto-reload"
-                      />
+                      {autoReloadEnabled && (
+                        <div className="pl-4 border-l-2 border-primary/20 space-y-2">
+                          <Label htmlFor="auto-reload-amount">Reload Amount (Max $200)</Label>
+                          <div className="flex items-center gap-2">
+                            <span className="text-muted-foreground">$</span>
+                            <Input
+                              id="auto-reload-amount"
+                              type="number"
+                              min="10"
+                              max="200"
+                              step="10"
+                              value={autoReloadAmount}
+                              onChange={(e) => {
+                                const value = Math.min(200, Math.max(10, parseInt(e.target.value) || 10));
+                                setAutoReloadAmount(value.toString());
+                              }}
+                              className="w-24"
+                              data-testid="input-auto-reload-amount"
+                            />
+                          </div>
+                          <p className="text-xs text-muted-foreground">
+                            When your balance drops below $10, we'll automatically add ${autoReloadAmount} to your wallet.
+                          </p>
+                        </div>
+                      )}
                     </div>
                     <Separator />
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <Label htmlFor="notifications">Transaction Notifications</Label>
-                        <p className="text-sm text-muted-foreground">Get notified for all transactions</p>
+                    <div className="space-y-3">
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <Label htmlFor="notifications">Transaction Notifications</Label>
+                          <p className="text-sm text-muted-foreground">Get notified for all transactions</p>
+                        </div>
+                        <Switch
+                          id="notifications"
+                          checked={transactionNotificationsEnabled}
+                          onCheckedChange={setTransactionNotificationsEnabled}
+                          data-testid="switch-notifications"
+                        />
                       </div>
-                      <Switch
-                        id="notifications"
-                        defaultChecked
-                        data-testid="switch-notifications"
-                      />
+                      {transactionNotificationsEnabled && (
+                        <div className="pl-4 border-l-2 border-primary/20 space-y-2">
+                          <p className="text-sm text-muted-foreground">
+                            <Bell className="h-4 w-4 inline mr-1" />
+                            Notifications are sent via:
+                          </p>
+                          <ul className="text-xs text-muted-foreground space-y-1 ml-5">
+                            <li>• Push notifications on your device</li>
+                            <li>• In-app notification bell (top right)</li>
+                            <li>• Each transaction appears in your Transaction History above</li>
+                          </ul>
+                        </div>
+                      )}
                     </div>
                   </div>
                 </div>
