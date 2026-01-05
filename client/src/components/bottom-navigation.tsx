@@ -25,6 +25,11 @@ export function BottomNavigation() {
       : "text-muted-foreground hover:text-foreground"
   );
 
+  const iconClass = (path: string) => cn(
+    "h-6 w-6 transition-colors duration-300",
+    isActive(path) ? "text-orange-500" : ""
+  );
+
   // LOGGED IN USER - BUSINESS ACCOUNT (ALL TYPES)
   if (user && user.role === "BUSINESS") {
     const businessId = business?.id;
@@ -39,7 +44,7 @@ export function BottomNavigation() {
             className={linkClass(businessId ? `/business/${businessId}` : "/")}
             data-testid="nav-home"
           >
-            <Home className="h-6 w-6" />
+            <Home className={iconClass(businessId ? `/business/${businessId}` : "/")} />
             <span className="font-medium">{t('navigation.home', 'Home')}</span>
           </Link>
 
@@ -49,7 +54,7 @@ export function BottomNavigation() {
             className={linkClass('/business-dashboard')}
             data-testid="nav-dashboard"
           >
-            <LayoutDashboard className="h-6 w-6" />
+            <LayoutDashboard className={iconClass('/business-dashboard')} />
             <span className="font-medium">{t('navigation.dashboard', 'Dashboard')}</span>
           </Link>
 
@@ -59,7 +64,7 @@ export function BottomNavigation() {
             className={linkClass('/orders')}
             data-testid="nav-orders"
           >
-            <ShoppingCart className="h-6 w-6" />
+            <ShoppingCart className={iconClass('/orders')} />
             <span className="font-medium">{t('navigation.orders', 'Orders')}</span>
           </Link>
 
@@ -69,7 +74,7 @@ export function BottomNavigation() {
             className={linkClass('/profile')}
             data-testid="nav-profile"
           >
-            <User className="h-6 w-6" />
+            <User className={iconClass('/profile')} />
             <span className="font-medium">{t('navigation.profile', 'Profile')}</span>
           </Link>
 
@@ -80,7 +85,7 @@ export function BottomNavigation() {
               className={linkClass('/business-analytics')}
               data-testid="nav-analytics"
             >
-              <BarChart3 className="h-6 w-6" />
+              <BarChart3 className={iconClass('/business-analytics')} />
               <span className="font-medium">{t('navigation.analytics', 'Analytics')}</span>
             </Link>
           )}
@@ -100,7 +105,7 @@ export function BottomNavigation() {
           className={linkClass('/')}
           data-testid="nav-food"
         >
-          <UtensilsCrossed className="h-6 w-6" />
+          <UtensilsCrossed className={iconClass('/')} />
           <span className="font-medium">{t('navigation.food', 'Food')}</span>
         </Link>
 
@@ -110,7 +115,7 @@ export function BottomNavigation() {
           className={linkClass('/shopping')}
           data-testid="nav-shopping"
         >
-          <ShoppingBag className="h-6 w-6" />
+          <ShoppingBag className={iconClass('/shopping')} />
           <span className="font-medium">{t('navigation.shopping', 'Shopping')}</span>
         </Link>
 
@@ -120,7 +125,7 @@ export function BottomNavigation() {
           className={linkClass('/events')}
           data-testid="nav-events"
         >
-          <Calendar className="h-6 w-6" />
+          <Calendar className={iconClass('/events')} />
           <span className="font-medium">{t('navigation.events', 'Events')}</span>
         </Link>
 
@@ -130,7 +135,7 @@ export function BottomNavigation() {
           className={linkClass('/services')}
           data-testid="nav-services"
         >
-          <Wrench className="h-6 w-6" />
+          <Wrench className={iconClass('/services')} />
           <span className="font-medium">{t('navigation.services', 'Services')}</span>
         </Link>
       </div>
