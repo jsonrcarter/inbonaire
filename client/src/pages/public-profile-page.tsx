@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useParams, useLocation } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import { AppHeader } from "@/components/app-header";
@@ -6,6 +7,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
+import { useAuth } from "@/hooks/use-auth";
+import { ConsumerProfileEditor } from "@/components/profile-editors";
 import {
   Heart,
   Calendar,
@@ -14,7 +17,8 @@ import {
   MessageSquare,
   MapPin,
   Cake,
-  ArrowLeft
+  ArrowLeft,
+  Pencil
 } from "lucide-react";
 
 interface PublicProfileData {
@@ -36,11 +40,17 @@ interface PublicProfileData {
 export default function PublicProfilePage() {
   const { userId } = useParams();
   const [, navigate] = useLocation();
+  const { user } = useAuth();
+  const [showProfileEditor, setShowProfileEditor] = useState(false);
   
   const { data: profile, isLoading } = useQuery<PublicProfileData>({
     queryKey: [`/api/users/${userId}/public-profile`],
     enabled: !!userId
   });
+
+  // Check if the logged-in user is viewing their own profile
+  // Normalize types for comparison (user.id may be string or number, userId is string from URL params)
+  const isOwner = user && userId && String(user.id) === String(userId);
 
   if (isLoading) {
     return (
@@ -97,10 +107,24 @@ export default function PublicProfilePage() {
 
         <Card>
           <CardHeader>
-            <CardTitle>{profile.fullName || profile.username}'s Profile</CardTitle>
-            <CardDescription>
-              Public profile information
-            </CardDescription>
+            <div className="flex items-center justify-between">
+              <div>
+                <CardTitle>{profile.fullName || profile.username}'s Profile</CardTitle>
+                <CardDescription>
+                  Public profile information
+                </CardDescription>
+              </div>
+              {isOwner && (
+                <Button 
+                  size="sm"
+                  onClick={() => setShowProfileEditor(true)}
+                  data-testid="button-edit-profile"
+                >
+                  <Pencil className="h-4 w-4 mr-1" />
+                  Edit Profile
+                </Button>
+              )}
+            </div>
           </CardHeader>
           <CardContent className="space-y-6">
             {/* Profile Header */}
@@ -256,6 +280,18 @@ export default function PublicProfilePage() {
           </CardContent>
         </Card>
       </div>
+
+      {/* Consumer Profile Editor Modal - Only for owner */}
+      {isOwner && user && (
+        <ConsumerProfileEditor
+          isOpen={showProfileEditor}
+          onClose={() => setShowProfileEditor(false)}
+          userId={user.id}
+          currentBio={user.bio || ''}
+          currentLocation={user.location || ''}
+          currentInterests={(user as any)?.interests || []}
+        />
+      )}
     </div>
   );
 }

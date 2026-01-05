@@ -21,7 +21,8 @@ import {
   ShoppingCart,
   Truck,
   Gift,
-  Wrench
+  Wrench,
+  Pencil
 } from "lucide-react";
 
 interface ServiceItem {
@@ -68,6 +69,11 @@ interface ServiceLayoutProps {
   photoGallery?: string[];
   onBookService?: (service: ServiceItem) => void;
   onViewCalendar?: () => void;
+  isOwner?: boolean;
+  onEditAbout?: () => void;
+  onEditContact?: () => void;
+  onEditHours?: () => void;
+  onEditGallery?: () => void;
 }
 
 export function ServiceLayout({ 
@@ -76,7 +82,12 @@ export function ServiceLayout({
   newProducts = [],
   photoGallery = [],
   onBookService,
-  onViewCalendar 
+  onViewCalendar,
+  isOwner = false,
+  onEditAbout,
+  onEditContact,
+  onEditHours,
+  onEditGallery
 }: ServiceLayoutProps) {
   const { toast } = useToast();
   const [selectedService, setSelectedService] = useState<ServiceItem | null>(null);
@@ -192,7 +203,15 @@ export function ServiceLayout({
         {/* About Us */}
         <Card>
           <CardHeader>
-            <CardTitle>About Us</CardTitle>
+            <div className="flex items-center justify-between">
+              <CardTitle>About Us</CardTitle>
+              {isOwner && onEditAbout && (
+                <Button variant="ghost" size="sm" onClick={onEditAbout} data-testid="button-edit-about">
+                  <Pencil className="h-4 w-4 mr-1" />
+                  <span className="hidden sm:inline">Edit</span>
+                </Button>
+              )}
+            </div>
           </CardHeader>
           <CardContent className="space-y-4">
             <p className="text-muted-foreground leading-relaxed">
@@ -218,14 +237,21 @@ export function ServiceLayout({
         {/* Business Hours */}
         <Card>
           <CardHeader>
-            <div className="flex items-center gap-2">
-              <Clock className="h-5 w-5" />
-              <CardTitle>Business Hours</CardTitle>
-              {/* Delivery Icon - Only shown if business offers delivery */}
-              {business.deliveryAvailable && (
-                <div className="ml-2 flex items-center" title="Delivery Available">
-                  <Truck className="h-5 w-5 text-green-600 dark:text-green-400" />
-                </div>
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Clock className="h-5 w-5" />
+                <CardTitle>Business Hours</CardTitle>
+                {business.deliveryAvailable && (
+                  <div className="ml-2 flex items-center" title="Delivery Available">
+                    <Truck className="h-5 w-5 text-green-600 dark:text-green-400" />
+                  </div>
+                )}
+              </div>
+              {isOwner && onEditHours && (
+                <Button variant="ghost" size="sm" onClick={onEditHours} data-testid="button-edit-hours">
+                  <Pencil className="h-4 w-4 mr-1" />
+                  <span className="hidden sm:inline">Edit</span>
+                </Button>
               )}
             </div>
           </CardHeader>
@@ -403,10 +429,20 @@ export function ServiceLayout({
       {/* Photo Gallery */}
       <Card>
         <CardHeader>
-          <CardTitle>Photo Gallery</CardTitle>
-          <CardDescription>
-            See our facility and services
-          </CardDescription>
+          <div className="flex items-center justify-between">
+            <div>
+              <CardTitle>Photo Gallery</CardTitle>
+              <CardDescription>
+                See our facility and services
+              </CardDescription>
+            </div>
+            {isOwner && onEditGallery && (
+              <Button variant="ghost" size="sm" onClick={onEditGallery} data-testid="button-edit-gallery">
+                <Pencil className="h-4 w-4 mr-1" />
+                <span className="hidden sm:inline">Edit</span>
+              </Button>
+            )}
+          </div>
         </CardHeader>
         <CardContent>
           <div className="grid grid-cols-2 md:grid-cols-3 gap-3">

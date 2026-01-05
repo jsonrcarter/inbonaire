@@ -5,11 +5,18 @@ import { AppHeader } from "@/components/app-header";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
 import { useWebSocket } from "@/hooks/use-websocket";
+import { useAuth } from "@/hooks/use-auth";
 import { queryClient } from "@/lib/queryClient";
 import { BookingCalendar } from "@/components/booking-calendar";
 import { RestaurantLayout } from "@/components/business-layouts/restaurant-layout";
 import { RetailLayout } from "@/components/business-layouts/retail-layout";
 import { ServiceLayout } from "@/components/business-layouts/service-layout";
+import { 
+  AboutEditor,
+  ContactInfoEditor,
+  BusinessHoursEditor,
+  GalleryEditor
+} from "@/components/profile-editors";
 import { 
   businessHeroImages, 
   restaurantMenuItems, 
@@ -38,8 +45,15 @@ export default function BusinessDetailPage() {
   const { id } = useParams<{ id: string }>();
   const [, navigate] = useLocation();
   const { toast } = useToast();
+  const { user } = useAuth();
   const [isBookingOpen, setIsBookingOpen] = useState(false);
   const { lastMessage } = useWebSocket();
+  
+  // Editor modal states
+  const [isAboutEditorOpen, setIsAboutEditorOpen] = useState(false);
+  const [isContactEditorOpen, setIsContactEditorOpen] = useState(false);
+  const [isHoursEditorOpen, setIsHoursEditorOpen] = useState(false);
+  const [isGalleryEditorOpen, setIsGalleryEditorOpen] = useState(false);
 
   // Fetch business details
   const { data: business, isLoading } = useQuery({
@@ -68,6 +82,13 @@ export default function BusinessDetailPage() {
       queryClient.invalidateQueries({ queryKey: ['/api/menu-items', id] });
     }
   }, [lastMessage, id]);
+
+  // Check if current user is the owner of this business
+  // Normalize types for comparison (user.businessId may be string, business.id is number)
+  const isOwner = user && business && (
+    user.role === 'SUPERADMIN' || 
+    (user.role === 'BUSINESS' && Number(user.businessId) === Number(business.id))
+  );
 
   if (isLoading) {
     return (
@@ -157,6 +178,11 @@ export default function BusinessDetailPage() {
                 description: `${item.name} x${quantity} added to your order`,
               });
             }}
+            isOwner={!!isOwner}
+            onEditAbout={() => setIsAboutEditorOpen(true)}
+            onEditContact={() => setIsContactEditorOpen(true)}
+            onEditHours={() => setIsHoursEditorOpen(true)}
+            onEditGallery={() => setIsGalleryEditorOpen(true)}
           />
         );
 
@@ -187,6 +213,11 @@ export default function BusinessDetailPage() {
                 description: `${product.name} has been added to your wishlist`,
               });
             }}
+            isOwner={!!isOwner}
+            onEditAbout={() => setIsAboutEditorOpen(true)}
+            onEditContact={() => setIsContactEditorOpen(true)}
+            onEditHours={() => setIsHoursEditorOpen(true)}
+            onEditGallery={() => setIsGalleryEditorOpen(true)}
           />
         );
 
@@ -206,6 +237,11 @@ export default function BusinessDetailPage() {
             }))}
             onBookService={() => setIsBookingOpen(true)}
             onViewCalendar={() => setIsBookingOpen(true)}
+            isOwner={!!isOwner}
+            onEditAbout={() => setIsAboutEditorOpen(true)}
+            onEditContact={() => setIsContactEditorOpen(true)}
+            onEditHours={() => setIsHoursEditorOpen(true)}
+            onEditGallery={() => setIsGalleryEditorOpen(true)}
           />
         );
 
@@ -241,6 +277,43 @@ export default function BusinessDetailPage() {
           />
         </DialogContent>
       </Dialog>
+
+      {/* Editor Modals - Only rendered for owners */}
+      {isOwner && business && (
+        <>
+          <AboutEditor
+            isOpen={isAboutEditorOpen}
+            onClose={() => setIsAboutEditorOpen(false)}
+            businessId={business.id}
+            currentDescription={business.description || ''}
+            currentTagline={business.tagline || ''}
+          />
+          
+          <ContactInfoEditor
+            isOpen={isContactEditorOpen}
+            onClose={() => setIsContactEditorOpen(false)}
+            businessId={business.id}
+            currentAddress={business.address || ''}
+            currentPhone={business.phone || ''}
+            currentEmail={business.email || ''}
+            currentWebsite={business.website || ''}
+          />
+          
+          <BusinessHoursEditor
+            isOpen={isHoursEditorOpen}
+            onClose={() => setIsHoursEditorOpen(false)}
+            businessId={business.id}
+            currentHours={business.businessHours || {}}
+          />
+          
+          <GalleryEditor
+            isOpen={isGalleryEditorOpen}
+            onClose={() => setIsGalleryEditorOpen(false)}
+            businessId={business.id}
+            currentPhotos={business.galleryPhotos || []}
+          />
+        </>
+      )}
     </div>
   );
 }

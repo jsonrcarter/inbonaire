@@ -1,10 +1,11 @@
 import * as React from 'react';
 import { useAuth } from "@/hooks/use-auth";
 import { AppHeader } from "@/components/app-header";
-import { Card } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { LogOut, Heart, Bell, Globe, Camera, User, MapPin, Users, Wallet, Star, Trophy, Calendar, MessageSquare, ChevronDown, ShoppingBag, Settings, Gift, UserPlus, Clock, Headphones, Trash2 } from "lucide-react";
+import { LogOut, Heart, Bell, Globe, Camera, User, MapPin, Users, Wallet, Star, Trophy, Calendar, MessageSquare, ChevronDown, ShoppingBag, Settings, Gift, UserPlus, Clock, Headphones, Trash2, Pencil, Eye, ExternalLink } from "lucide-react";
+import { ConsumerProfileEditor } from "@/components/profile-editors";
 import { useLocation } from "wouter";
 import { Skeleton } from "@/components/ui/skeleton";
 import { FriendList } from "@/components/friend-list";
@@ -36,6 +37,7 @@ export default function ProfilePage() {
   const [supportMessage, setSupportMessage] = React.useState("");
   const { toast } = useToast();
   const [isDeletingAccount, setIsDeletingAccount] = React.useState(false);
+  const [showProfileEditor, setShowProfileEditor] = React.useState(false);
 
   // Handle account deletion
   const handleDeleteAccount = async () => {
@@ -327,10 +329,14 @@ export default function ProfilePage() {
         </div>
 
         <Tabs defaultValue="overview" className="mt-8">
-          <TabsList className="grid w-full grid-cols-4">
+          <TabsList className="grid w-full grid-cols-5">
             <TabsTrigger value="overview" data-testid="tab-overview">
               <User className="h-4 w-4 mr-2" />
               Overview
+            </TabsTrigger>
+            <TabsTrigger value="public-profile" data-testid="tab-public-profile">
+              <Eye className="h-4 w-4 mr-2" />
+              Profile
             </TabsTrigger>
             <TabsTrigger value="friends" data-testid="tab-friends">
               <Users className="h-4 w-4 mr-2" />
@@ -608,6 +614,106 @@ export default function ProfilePage() {
                   ))}
                 </div>
               </div>
+            </Card>
+          </TabsContent>
+
+          {/* Public Profile Tab */}
+          <TabsContent value="public-profile" className="mt-4 space-y-4">
+            <Card>
+              <CardHeader>
+                <div className="flex items-center justify-between">
+                  <div>
+                    <CardTitle>Your Public Profile</CardTitle>
+                    <CardDescription>
+                      This is how others see your profile on inBonaire
+                    </CardDescription>
+                  </div>
+                  <div className="flex gap-2">
+                    <Button 
+                      variant="outline" 
+                      size="sm"
+                      onClick={() => navigate(`/user/${user?.id}`)}
+                      data-testid="button-view-public-profile"
+                    >
+                      <ExternalLink className="h-4 w-4 mr-1" />
+                      View Live
+                    </Button>
+                    <Button 
+                      size="sm"
+                      onClick={() => setShowProfileEditor(true)}
+                      data-testid="button-edit-profile"
+                    >
+                      <Pencil className="h-4 w-4 mr-1" />
+                      Edit
+                    </Button>
+                  </div>
+                </div>
+              </CardHeader>
+              <CardContent>
+                {/* Profile Preview Card */}
+                <div className="border rounded-lg p-6 bg-muted/30">
+                  <div className="flex items-start gap-4">
+                    <Avatar className="h-20 w-20">
+                      <AvatarImage src={user?.profileImageUrl || undefined} />
+                      <AvatarFallback className="text-xl">{getInitials()}</AvatarFallback>
+                    </Avatar>
+                    <div className="flex-1">
+                      <h3 className="text-xl font-bold">{user?.fullName || user?.username}</h3>
+                      <p className="text-sm text-muted-foreground mb-2">@{user?.username}</p>
+                      <p className="text-sm text-muted-foreground">
+                        {user?.bio || "No bio yet. Add one to tell others about yourself!"}
+                      </p>
+                      {user?.location && (
+                        <div className="flex items-center gap-1 mt-2 text-sm text-muted-foreground">
+                          <MapPin className="h-4 w-4" />
+                          <span>{user.location}</span>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Interests */}
+                  <div className="mt-4">
+                    <h4 className="text-sm font-medium mb-2">Interests</h4>
+                    <div className="flex flex-wrap gap-2">
+                      {(user as any)?.interests?.length > 0 ? (
+                        ((user as any).interests as string[]).map((interest: string, index: number) => (
+                          <Badge key={index} variant="secondary">{interest}</Badge>
+                        ))
+                      ) : (
+                        <p className="text-sm text-muted-foreground">No interests added yet</p>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Stats Preview */}
+                  <div className="grid grid-cols-3 gap-4 mt-6 pt-4 border-t">
+                    <div className="text-center">
+                      <p className="text-2xl font-bold text-primary">{mockFavorites.length}</p>
+                      <p className="text-xs text-muted-foreground">Favorites</p>
+                    </div>
+                    <div className="text-center">
+                      <p className="text-2xl font-bold text-primary">12</p>
+                      <p className="text-xs text-muted-foreground">Friends</p>
+                    </div>
+                    <div className="text-center">
+                      <p className="text-2xl font-bold text-primary">{mockChallenges.filter(c => c.progress === 100).length}</p>
+                      <p className="text-xs text-muted-foreground">Badges</p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Tips for improving profile */}
+                <div className="mt-4 p-4 bg-primary/5 rounded-lg border border-primary/20">
+                  <h4 className="font-medium text-sm mb-2">Tips to improve your profile</h4>
+                  <ul className="text-sm text-muted-foreground space-y-1">
+                    {!user?.bio && <li>• Add a bio to tell others about yourself</li>}
+                    {!(user as any)?.interests?.length && <li>• Add interests to connect with like-minded people</li>}
+                    {!user?.profileImageUrl && <li>• Upload a profile picture</li>}
+                    {!user?.location && <li>• Add your location</li>}
+                  </ul>
+                </div>
+              </CardContent>
             </Card>
           </TabsContent>
 
@@ -943,6 +1049,18 @@ export default function ProfilePage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Consumer Profile Editor */}
+      {user && (
+        <ConsumerProfileEditor
+          isOpen={showProfileEditor}
+          onClose={() => setShowProfileEditor(false)}
+          userId={user.id}
+          currentBio={user.bio || ''}
+          currentLocation={user.location || ''}
+          currentInterests={(user as any)?.interests || []}
+        />
+      )}
     </div>
   );
 }
