@@ -1602,6 +1602,60 @@ export const insertSupportTicketSchema = createInsertSchema(supportTickets).omit
 export type SupportTicket = typeof supportTickets.$inferSelect;
 export type InsertSupportTicket = z.infer<typeof insertSupportTicketSchema>;
 
+// ===========================================================================
+// KNOWLEDGE BASE FOR SUPPORT
+// ===========================================================================
+
+export const knowledgeBaseArticles = pgTable("knowledge_base_articles", {
+  id: serial("id").primaryKey(),
+  title: text("title").notNull(),
+  content: text("content").notNull(),
+  category: text("category").notNull(), // 'ORDERS', 'PAYMENTS', 'ACCOUNT', 'BUSINESSES', 'GENERAL'
+  tags: text("tags").array(),
+  isPublished: boolean("is_published").default(true),
+  viewCount: integer("view_count").default(0),
+  helpfulCount: integer("helpful_count").default(0),
+  notHelpfulCount: integer("not_helpful_count").default(0),
+  authorId: integer("author_id").references(() => users.id),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertKnowledgeBaseArticleSchema = createInsertSchema(knowledgeBaseArticles).omit({
+  id: true,
+  viewCount: true,
+  helpfulCount: true,
+  notHelpfulCount: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type KnowledgeBaseArticle = typeof knowledgeBaseArticles.$inferSelect;
+export type InsertKnowledgeBaseArticle = z.infer<typeof insertKnowledgeBaseArticleSchema>;
+
+// ===========================================================================
+// SUPPORT CHAT MESSAGES
+// ===========================================================================
+
+export const supportChatMessages = pgTable("support_chat_messages", {
+  id: serial("id").primaryKey(),
+  ticketId: integer("ticket_id").references(() => supportTickets.id).notNull(),
+  senderId: integer("sender_id").references(() => users.id).notNull(),
+  senderRole: text("sender_role").notNull(), // 'CUSTOMER', 'AGENT', 'SYSTEM'
+  message: text("message").notNull(),
+  isRead: boolean("is_read").default(false),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertSupportChatMessageSchema = createInsertSchema(supportChatMessages).omit({
+  id: true,
+  isRead: true,
+  createdAt: true,
+});
+
+export type SupportChatMessage = typeof supportChatMessages.$inferSelect;
+export type InsertSupportChatMessage = z.infer<typeof insertSupportChatMessageSchema>;
+
 export type AdminBiometric = typeof adminBiometrics.$inferSelect;
 export type InsertAdminBiometric = z.infer<typeof insertAdminBiometricSchema>;
 

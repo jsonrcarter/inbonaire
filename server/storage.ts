@@ -74,6 +74,8 @@ import {
   // Feedback and Support
   userFeedback, UserFeedback, InsertUserFeedback,
   supportTickets, SupportTicket, InsertSupportTicket,
+  knowledgeBaseArticles, KnowledgeBaseArticle, InsertKnowledgeBaseArticle,
+  supportChatMessages, SupportChatMessage, InsertSupportChatMessage,
   // Business Credits
   businessCredits, BusinessCredit, InsertBusinessCredit,
   businessCreditTransactions, BusinessCreditTransaction, InsertBusinessCreditTransaction,
@@ -5290,6 +5292,159 @@ export class DatabaseStorage implements IStorage {
   async createSupportTicket(ticket: InsertSupportTicket): Promise<SupportTicket> {
     const [newTicket] = await db.insert(supportTickets).values(ticket).returning();
     return newTicket;
+  }
+
+  async getSupportTicket(id: number): Promise<SupportTicket | undefined> {
+    const [ticket] = await db.select().from(supportTickets).where(eq(supportTickets.id, id));
+    return ticket || undefined;
+  }
+
+  async getSupportTickets(status?: string): Promise<SupportTicket[]> {
+    if (status) {
+      return await db.select().from(supportTickets)
+        .where(eq(supportTickets.status, status))
+        .orderBy(desc(supportTickets.createdAt));
+    }
+    return await db.select().from(supportTickets).orderBy(desc(supportTickets.createdAt));
+  }
+
+  async getSupportTicketsByUser(userId: number): Promise<SupportTicket[]> {
+    return await db.select().from(supportTickets)
+      .where(eq(supportTickets.userId, userId))
+      .orderBy(desc(supportTickets.createdAt));
+  }
+
+  async updateSupportTicket(id: number, data: Partial<SupportTicket>): Promise<SupportTicket> {
+    const [updated] = await db.update(supportTickets)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(supportTickets.id, id))
+      .returning();
+    return updated;
+  }
+
+  async updateSupportTicketStatus(id: number, status: string): Promise<SupportTicket> {
+    const [updated] = await db.update(supportTickets)
+      .set({ status, updatedAt: new Date() })
+      .where(eq(supportTickets.id, id))
+      .returning();
+    return updated;
+  }
+
+  async deleteSupportTicket(id: number): Promise<void> {
+    await db.delete(supportTickets).where(eq(supportTickets.id, id));
+  }
+
+  // Knowledge Base methods
+  async getKnowledgeBaseArticle(id: number): Promise<KnowledgeBaseArticle | undefined> {
+    const [article] = await db.select().from(knowledgeBaseArticles).where(eq(knowledgeBaseArticles.id, id));
+    return article || undefined;
+  }
+
+  async getKnowledgeBaseArticles(category?: string, publishedOnly: boolean = true): Promise<KnowledgeBaseArticle[]> {
+    let query = db.select().from(knowledgeBaseArticles);
+    
+    if (publishedOnly && category) {
+      return await db.select().from(knowledgeBaseArticles)
+        .where(and(
+          eq(knowledgeBaseArticles.isPublished, true),
+          eq(knowledgeBaseArticles.category, category)
+        ))
+        .orderBy(desc(knowledgeBaseArticles.viewCount));
+    } else if (publishedOnly) {
+      return await db.select().from(knowledgeBaseArticles)
+        .where(eq(knowledgeBaseArticles.isPublished, true))
+        .orderBy(desc(knowledgeBaseArticles.viewCount));
+    } else if (category) {
+      return await db.select().from(knowledgeBaseArticles)
+        .where(eq(knowledgeBaseArticles.category, category))
+        .orderBy(desc(knowledgeBaseArticles.createdAt));
+    }
+    
+    return await db.select().from(knowledgeBaseArticles).orderBy(desc(knowledgeBaseArticles.createdAt));
+  }
+
+  async searchKnowledgeBase(searchTerm: string): Promise<KnowledgeBaseArticle[]> {
+    return await db.select().from(knowledgeBaseArticles)
+      .where(and(
+        eq(knowledgeBaseArticles.isPublished, true),
+        sql`(${knowledgeBaseArticles.title} ILIKE ${'%' + searchTerm + '%'} OR ${knowledgeBaseArticles.content} ILIKE ${'%' + searchTerm + '%'})`
+      ))
+      .orderBy(desc(knowledgeBaseArticles.viewCount));
+  }
+
+  async createKnowledgeBaseArticle(article: InsertKnowledgeBaseArticle): Promise<KnowledgeBaseArticle> {
+    const [newArticle] = await db.insert(knowledgeBaseArticles).values({
+      ...article,
+      createdAt: new Date(),
+      updatedAt: new Date()
+    }).returning();
+    return newArticle;
+  }
+
+  async updateKnowledgeBaseArticle(id: number, data: Partial<InsertKnowledgeBaseArticle>): Promise<KnowledgeBaseArticle> {
+    const [updated] = await db.update(knowledgeBaseArticles)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(knowledgeBaseArticles.id, id))
+      .returning();
+    return updated;
+  }
+
+  async incrementArticleViewCount(id: number): Promise<void> {
+    await db.update(knowledgeBaseArticles)
+      .set({ viewCount: sql`COALESCE(${knowledgeBaseArticles.viewCount}, 0) + 1` })
+      .where(eq(knowledgeBaseArticles.id, id));
+  }
+
+  async markArticleHelpful(id: number, helpful: boolean): Promise<void> {
+    if (helpful) {
+      await db.update(knowledgeBaseArticles)
+        .set({ helpfulCount: sql`COALESCE(${knowledgeBaseArticles.helpfulCount}, 0) + 1` })
+        .where(eq(knowledgeBaseArticles.id, id));
+    } else {
+      await db.update(knowledgeBaseArticles)
+        .set({ notHelpfulCount: sql`COALESCE(${knowledgeBaseArticles.notHelpfulCount}, 0) + 1` })
+        .where(eq(knowledgeBaseArticles.id, id));
+    }
+  }
+
+  async deleteKnowledgeBaseArticle(id: number): Promise<void> {
+    await db.delete(knowledgeBaseArticles).where(eq(knowledgeBaseArticles.id, id));
+  }
+
+  // Support Chat Messages methods
+  async getSupportChatMessages(ticketId: number): Promise<SupportChatMessage[]> {
+    return await db.select().from(supportChatMessages)
+      .where(eq(supportChatMessages.ticketId, ticketId))
+      .orderBy(asc(supportChatMessages.createdAt));
+  }
+
+  async createSupportChatMessage(message: InsertSupportChatMessage): Promise<SupportChatMessage> {
+    const [newMessage] = await db.insert(supportChatMessages).values({
+      ...message,
+      createdAt: new Date()
+    }).returning();
+    return newMessage;
+  }
+
+  async markSupportChatMessagesAsRead(ticketId: number, readerRole: string): Promise<void> {
+    // Mark messages as read where the reader is not the sender
+    await db.update(supportChatMessages)
+      .set({ isRead: true })
+      .where(and(
+        eq(supportChatMessages.ticketId, ticketId),
+        sql`${supportChatMessages.senderRole} != ${readerRole}`
+      ));
+  }
+
+  async getUnreadSupportMessageCount(ticketId: number, forRole: string): Promise<number> {
+    const result = await db.select({ count: sql<number>`cast(count(*) as integer)` })
+      .from(supportChatMessages)
+      .where(and(
+        eq(supportChatMessages.ticketId, ticketId),
+        eq(supportChatMessages.isRead, false),
+        sql`${supportChatMessages.senderRole} != ${forRole}`
+      ));
+    return Number(result[0]?.count) || 0;
   }
 
   // Permission methods

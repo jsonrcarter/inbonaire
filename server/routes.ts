@@ -3703,6 +3703,352 @@ app.post("/api/business/setup", async (req, res) => {
     }
   });
 
+  // =====================================================
+  // SUPPORT TICKETS API ROUTES
+  // =====================================================
+
+  // Get all support tickets (admin/support only)
+  app.get("/api/support/tickets", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "Authentication required" });
+    }
+
+    // Only SUPERADMIN, ADMIN, or SUPPORT can view all tickets
+    if (!['SUPERADMIN', 'ADMIN', 'SUPPORT'].includes(req.user.role)) {
+      return res.status(403).json({ message: "Access denied" });
+    }
+
+    try {
+      const { status } = req.query;
+      const tickets = await storage.getSupportTickets(status as string);
+      res.json(tickets);
+    } catch (error) {
+      logger.error("Error fetching support tickets:", error);
+      res.status(500).json({ message: "Failed to fetch tickets" });
+    }
+  });
+
+  // Get user's own tickets
+  app.get("/api/support/my-tickets", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "Authentication required" });
+    }
+
+    try {
+      const tickets = await storage.getSupportTicketsByUser(req.user.id);
+      res.json(tickets);
+    } catch (error) {
+      logger.error("Error fetching user tickets:", error);
+      res.status(500).json({ message: "Failed to fetch tickets" });
+    }
+  });
+
+  // Get a specific ticket
+  app.get("/api/support/tickets/:id", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "Authentication required" });
+    }
+
+    try {
+      const id = parseInt(req.params.id);
+      const ticket = await storage.getSupportTicket(id);
+      
+      if (!ticket) {
+        return res.status(404).json({ message: "Ticket not found" });
+      }
+
+      // Check ownership or admin access
+      const isOwner = ticket.userId === req.user.id;
+      const isAdmin = ['SUPERADMIN', 'ADMIN', 'SUPPORT'].includes(req.user.role);
+      
+      if (!isOwner && !isAdmin) {
+        return res.status(403).json({ message: "Access denied" });
+      }
+
+      res.json(ticket);
+    } catch (error) {
+      logger.error("Error fetching ticket:", error);
+      res.status(500).json({ message: "Failed to fetch ticket" });
+    }
+  });
+
+  // Create a new support ticket
+  app.post("/api/support/tickets", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "Authentication required" });
+    }
+
+    try {
+      const ticketData = {
+        userId: req.user.id,
+        userName: req.user.fullName || req.user.username,
+        userEmail: req.user.email,
+        message: req.body.message
+      };
+      
+      const ticket = await storage.createSupportTicket(ticketData);
+      res.status(201).json(ticket);
+    } catch (error) {
+      logger.error("Error creating ticket:", error);
+      res.status(500).json({ message: "Failed to create ticket" });
+    }
+  });
+
+  // Update ticket status
+  app.patch("/api/support/tickets/:id/status", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "Authentication required" });
+    }
+
+    // Only admins/support can update ticket status
+    if (!['SUPERADMIN', 'ADMIN', 'SUPPORT'].includes(req.user.role)) {
+      return res.status(403).json({ message: "Access denied" });
+    }
+
+    try {
+      const id = parseInt(req.params.id);
+      const { status } = req.body;
+      
+      if (!status || !['OPEN', 'IN_PROGRESS', 'RESOLVED', 'CLOSED'].includes(status)) {
+        return res.status(400).json({ message: "Invalid status" });
+      }
+
+      const updated = await storage.updateSupportTicketStatus(id, status);
+      res.json(updated);
+    } catch (error) {
+      logger.error("Error updating ticket status:", error);
+      res.status(500).json({ message: "Failed to update ticket status" });
+    }
+  });
+
+  // Delete ticket (admin only)
+  app.delete("/api/support/tickets/:id", async (req, res) => {
+    if (!req.isAuthenticated() || req.user.role !== 'SUPERADMIN') {
+      return res.status(403).json({ message: "Admin access required" });
+    }
+
+    try {
+      const id = parseInt(req.params.id);
+      await storage.deleteSupportTicket(id);
+      res.status(204).send();
+    } catch (error) {
+      logger.error("Error deleting ticket:", error);
+      res.status(500).json({ message: "Failed to delete ticket" });
+    }
+  });
+
+  // =====================================================
+  // SUPPORT CHAT MESSAGES API ROUTES
+  // =====================================================
+
+  // Get chat messages for a ticket
+  app.get("/api/support/tickets/:id/messages", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "Authentication required" });
+    }
+
+    try {
+      const ticketId = parseInt(req.params.id);
+      const ticket = await storage.getSupportTicket(ticketId);
+      
+      if (!ticket) {
+        return res.status(404).json({ message: "Ticket not found" });
+      }
+
+      // Check ownership or admin access
+      const isOwner = ticket.userId === req.user.id;
+      const isAdmin = ['SUPERADMIN', 'ADMIN', 'SUPPORT'].includes(req.user.role);
+      
+      if (!isOwner && !isAdmin) {
+        return res.status(403).json({ message: "Access denied" });
+      }
+
+      const messages = await storage.getSupportChatMessages(ticketId);
+      
+      // Mark messages as read
+      const readerRole = isAdmin ? 'AGENT' : 'CUSTOMER';
+      await storage.markSupportChatMessagesAsRead(ticketId, readerRole);
+      
+      res.json(messages);
+    } catch (error) {
+      logger.error("Error fetching chat messages:", error);
+      res.status(500).json({ message: "Failed to fetch messages" });
+    }
+  });
+
+  // Send a chat message
+  app.post("/api/support/tickets/:id/messages", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "Authentication required" });
+    }
+
+    try {
+      const ticketId = parseInt(req.params.id);
+      const ticket = await storage.getSupportTicket(ticketId);
+      
+      if (!ticket) {
+        return res.status(404).json({ message: "Ticket not found" });
+      }
+
+      // Check ownership or admin access
+      const isOwner = ticket.userId === req.user.id;
+      const isAdmin = ['SUPERADMIN', 'ADMIN', 'SUPPORT'].includes(req.user.role);
+      
+      if (!isOwner && !isAdmin) {
+        return res.status(403).json({ message: "Access denied" });
+      }
+
+      const senderRole = isAdmin ? 'AGENT' : 'CUSTOMER';
+      
+      const messageData = {
+        ticketId,
+        senderId: req.user.id,
+        senderRole,
+        message: req.body.message
+      };
+      
+      const message = await storage.createSupportChatMessage(messageData);
+      
+      // Update ticket to IN_PROGRESS if it was OPEN and agent responded
+      if (isAdmin && ticket.status === 'OPEN') {
+        await storage.updateSupportTicketStatus(ticketId, 'IN_PROGRESS');
+      }
+      
+      res.status(201).json(message);
+    } catch (error) {
+      logger.error("Error sending chat message:", error);
+      res.status(500).json({ message: "Failed to send message" });
+    }
+  });
+
+  // =====================================================
+  // KNOWLEDGE BASE API ROUTES
+  // =====================================================
+
+  // Get all articles (public)
+  app.get("/api/knowledge-base/articles", async (req, res) => {
+    try {
+      const { category, search } = req.query;
+      
+      if (search) {
+        const articles = await storage.searchKnowledgeBase(search as string);
+        return res.json(articles);
+      }
+      
+      const articles = await storage.getKnowledgeBaseArticles(category as string, true);
+      res.json(articles);
+    } catch (error) {
+      logger.error("Error fetching knowledge base articles:", error);
+      res.status(500).json({ message: "Failed to fetch articles" });
+    }
+  });
+
+  // Get all articles including unpublished (admin only)
+  app.get("/api/knowledge-base/admin/articles", async (req, res) => {
+    if (!req.isAuthenticated() || !['SUPERADMIN', 'ADMIN', 'SUPPORT'].includes(req.user.role)) {
+      return res.status(403).json({ message: "Support access required" });
+    }
+
+    try {
+      const { category } = req.query;
+      const articles = await storage.getKnowledgeBaseArticles(category as string, false);
+      res.json(articles);
+    } catch (error) {
+      logger.error("Error fetching all articles:", error);
+      res.status(500).json({ message: "Failed to fetch articles" });
+    }
+  });
+
+  // Get a specific article
+  app.get("/api/knowledge-base/articles/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const article = await storage.getKnowledgeBaseArticle(id);
+      
+      if (!article) {
+        return res.status(404).json({ message: "Article not found" });
+      }
+
+      // Increment view count
+      await storage.incrementArticleViewCount(id);
+      
+      res.json(article);
+    } catch (error) {
+      logger.error("Error fetching article:", error);
+      res.status(500).json({ message: "Failed to fetch article" });
+    }
+  });
+
+  // Create a knowledge base article (admin only)
+  app.post("/api/knowledge-base/articles", async (req, res) => {
+    if (!req.isAuthenticated() || !['SUPERADMIN', 'ADMIN', 'SUPPORT'].includes(req.user.role)) {
+      return res.status(403).json({ message: "Support access required" });
+    }
+
+    try {
+      const articleData = {
+        ...req.body,
+        authorId: req.user.id
+      };
+      
+      const article = await storage.createKnowledgeBaseArticle(articleData);
+      res.status(201).json(article);
+    } catch (error) {
+      logger.error("Error creating article:", error);
+      res.status(500).json({ message: "Failed to create article" });
+    }
+  });
+
+  // Update a knowledge base article (admin only)
+  app.patch("/api/knowledge-base/articles/:id", async (req, res) => {
+    if (!req.isAuthenticated() || !['SUPERADMIN', 'ADMIN', 'SUPPORT'].includes(req.user.role)) {
+      return res.status(403).json({ message: "Support access required" });
+    }
+
+    try {
+      const id = parseInt(req.params.id);
+      const updated = await storage.updateKnowledgeBaseArticle(id, req.body);
+      res.json(updated);
+    } catch (error) {
+      logger.error("Error updating article:", error);
+      res.status(500).json({ message: "Failed to update article" });
+    }
+  });
+
+  // Rate article helpfulness
+  app.post("/api/knowledge-base/articles/:id/helpful", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const { helpful } = req.body;
+      
+      if (typeof helpful !== 'boolean') {
+        return res.status(400).json({ message: "helpful must be a boolean" });
+      }
+
+      await storage.markArticleHelpful(id, helpful);
+      res.json({ success: true });
+    } catch (error) {
+      logger.error("Error rating article:", error);
+      res.status(500).json({ message: "Failed to rate article" });
+    }
+  });
+
+  // Delete a knowledge base article (admin only)
+  app.delete("/api/knowledge-base/articles/:id", async (req, res) => {
+    if (!req.isAuthenticated() || !['SUPERADMIN', 'ADMIN', 'SUPPORT'].includes(req.user.role)) {
+      return res.status(403).json({ message: "Support access required" });
+    }
+
+    try {
+      const id = parseInt(req.params.id);
+      await storage.deleteKnowledgeBaseArticle(id);
+      res.status(204).send();
+    } catch (error) {
+      logger.error("Error deleting article:", error);
+      res.status(500).json({ message: "Failed to delete article" });
+    }
+  });
+
   // Stripe payment intent creation endpoint
   app.post('/api/create-payment-intent', async (req, res) => {
     try {
