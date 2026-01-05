@@ -1,0 +1,76 @@
+{
+  "task_type": "full_app_audit_review",
+  "action_mode": "review_only_no_changes",
+  "objective": "Perform a complete deep-dive analysis and testing of the entire application to determine real-world readiness and identify all missing, broken, or incomplete features.",
+  "scope": {
+    "coverage": [
+      "frontend",
+      "backend",
+      "all account types",
+      "all dashboards",
+      "all tabs",
+      "all pop-up windows",
+      "all buttons and user flows"
+    ]
+  },
+  "core_requirements": {
+    "data_persistence": [
+      "Verify uploaded content persists permanently",
+      "Ensure data does not reset or disappear after session ends"
+    ],
+    "account_creation": {
+      "consumer_account": true,
+      "business_accounts": {
+        "restaurant": true,
+        "retail": true,
+        "service_provider": true
+      }
+    },
+    "dashboard_verification": [
+      "Confirm all dashboards load correctly",
+      "Confirm all dashboard features function as intended",
+      "Verify dashboards are complete for each account type"
+    ],
+    "user_features": [
+      "Upload content",
+      "Leave reviews",
+      "Manage uploaded content",
+      "Sign in and sign out properly"
+    ],
+    "payments_and_wallet": {
+      "card_linking": "Visa card linking verification",
+      "inwallet_funding": "Upload funds to inWallet",
+      "financial_functionality": "Verify inWallet works for real transactions"
+    },
+    "transactions": [
+      "Place orders",
+      "Book appointments",
+      "Purchase event tickets"
+    ],
+    "community_features": {
+      "challenges": [
+        "Verify challenge participation",
+        "Verify progress tracking logic",
+        "Confirm completion logic"
+      ]
+    }
+  },
+  "bug_and_gap_analysis": {
+    "identify": [
+      "Non-functional buttons",
+      "Dead-end features",
+      "Missing edit/upload screens",
+      "Missing backend connections",
+      "Broken popups or flows"
+    ]
+  },
+  "final_output_required": {
+    "readiness_assessment": "Is the app ready for real-world use?",
+    "missing_items_list": "Detailed list of everything incomplete or missing",
+    "error_report": "List all bugs, errors, and broken flows"
+  },
+  "constraints": {
+    "no_code_changes": true,
+    "no_feature_additions": true
+  }
+}
