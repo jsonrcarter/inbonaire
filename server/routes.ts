@@ -1605,6 +1605,32 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // User privacy settings endpoint
+  app.patch("/api/user/privacy", async (req, res) => {
+    if (!req.isAuthenticated()) return res.sendStatus(401);
+
+    try {
+      const userId = req.user.id;
+      const { shareFavorites, shareWishlist, allowGiftsFromFriends } = req.body;
+
+      // Build update object with only provided fields
+      const updates: any = {};
+      if (typeof shareFavorites === 'boolean') updates.shareFavorites = shareFavorites;
+      if (typeof shareWishlist === 'boolean') updates.shareWishlist = shareWishlist;
+      if (typeof allowGiftsFromFriends === 'boolean') updates.allowGiftsFromFriends = allowGiftsFromFriends;
+
+      if (Object.keys(updates).length === 0) {
+        return res.status(400).json({ message: "No valid privacy settings provided" });
+      }
+
+      await storage.updateUser(userId, updates);
+      res.json({ success: true, message: "Privacy settings updated" });
+    } catch (error) {
+      console.error("Error updating privacy settings:", error);
+      res.status(500).json({ message: "Error updating privacy settings" });
+    }
+  });
+
   // User addresses endpoint for auto-filling delivery information
   app.get("/api/user/addresses", async (req, res) => {
     if (!req.isAuthenticated()) return res.sendStatus(401);
@@ -1635,16 +1661,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       // Return only public information (no sensitive data like email, password, etc.)
+      // Get user privacy settings
+      const showFavorites = user.shareFavorites !== false;
+      const showWishlist = (user as any).shareWishlist !== false;
+      
       const publicProfile = {
         id: user.id,
         username: user.username,
         fullName: user.fullName || user.username,
         profilePicture: user.profilePicture,
         // Mock data for now - in production, fetch from database based on user's privacy settings
-        favorites: [
+        favorites: showFavorites ? [
           { name: "Ocean View Restaurant", category: "Restaurant", rating: 4.8 },
           { name: "Island Wellness Spa", category: "Spa", rating: 4.9 }
-        ],
+        ] : [],
+        wishlist: showWishlist ? [
+          { name: "Sunset Cruise", category: "Activity", price: "$75" },
+          { name: "Diving Equipment", category: "Shopping", price: "$250" }
+        ] : [],
         reviews: [
           { business: "Ocean View Restaurant", rating: 5, comment: "Amazing seafood!", date: "2 days ago" }
         ],
@@ -1655,7 +1689,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
           { name: "Beach Cleanup Festival", date: "Tomorrow 9AM", location: "Sorobon Beach" }
         ],
         showBirthday: true,
-        showFavorites: true,
+        showFavorites: showFavorites,
+        showWishlist: showWishlist,
         showReviews: true,
         showChallenges: true,
         showEvents: true

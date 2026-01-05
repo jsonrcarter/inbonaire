@@ -18,7 +18,8 @@ import {
   MapPin,
   Cake,
   ArrowLeft,
-  Pencil
+  Pencil,
+  ShoppingBag
 } from "lucide-react";
 
 interface PublicProfileData {
@@ -27,11 +28,13 @@ interface PublicProfileData {
   fullName: string;
   profilePicture?: string;
   favorites?: Array<{ name: string; category: string; rating: number }>;
+  wishlist?: Array<{ name: string; category: string; price: string }>;
   reviews?: Array<{ business: string; rating: number; comment: string; date: string }>;
   challenges?: Array<{ name: string; status: string; progress: number }>;
   events?: Array<{ name: string; date: string; location: string }>;
   showBirthday?: boolean;
   showFavorites?: boolean;
+  showWishlist?: boolean;
   showReviews?: boolean;
   showChallenges?: boolean;
   showEvents?: boolean;
@@ -175,6 +178,33 @@ export default function PublicProfilePage() {
                   ))}
                 </div>
               </div>
+            )}
+
+            {/* Wishlist Section */}
+            {profile.showWishlist !== false && profile.wishlist && profile.wishlist.length > 0 && (
+              <>
+                <Separator />
+                <div className="space-y-3" data-testid="section-wishlist">
+                  <div className="flex items-center justify-between">
+                    <h4 className="font-semibold flex items-center gap-2">
+                      <ShoppingBag className="h-4 w-4 text-purple-500" />
+                      Wishlist
+                    </h4>
+                    <Badge variant="secondary" data-testid="badge-wishlist-count">{profile.wishlist.length}</Badge>
+                  </div>
+                  <div className="grid gap-2">
+                    {profile.wishlist.map((item, idx) => (
+                      <div key={idx} className="flex items-center justify-between p-3 bg-muted/50 rounded-lg" data-testid={`wishlist-item-${idx}`}>
+                        <div>
+                          <p className="font-medium text-sm">{item.name}</p>
+                          <p className="text-xs text-muted-foreground">{item.category}</p>
+                        </div>
+                        <span className="text-sm font-medium text-primary">{item.price}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </>
             )}
 
             {/* Reviews Section */}

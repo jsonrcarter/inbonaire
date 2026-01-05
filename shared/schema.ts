@@ -29,6 +29,7 @@ export const users = pgTable("users", {
   preferredLanguage: text("preferred_language").default('en'),
   // Privacy settings for friend interactions
   shareFavorites: boolean("share_favorites").default(true),
+  shareWishlist: boolean("share_wishlist").default(true),
   allowGiftsFromFriends: boolean("allow_gifts_from_friends").default(true),
   // inWallet balance
   walletBalance: decimal("wallet_balance", { precision: 10, scale: 2 }).default('0.00').notNull(),
