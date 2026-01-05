@@ -5157,6 +5157,200 @@ app.post("/api/business/setup", async (req, res) => {
     }
   });
 
+  // ============ Payment Methods API ============
+  
+  // Get user's payment methods
+  app.get('/api/payment-methods', authMiddleware, async (req, res) => {
+    try {
+      const userId = req.user?.id;
+      if (!userId) {
+        return res.status(401).json({ error: 'Authentication required' });
+      }
+      const methods = await storage.getPaymentMethodsByUser(userId);
+      res.json(methods);
+    } catch (error) {
+      console.error('Get payment methods error:', error);
+      res.status(500).json({ error: 'Failed to fetch payment methods' });
+    }
+  });
+
+  // Add new payment method
+  app.post('/api/payment-methods', authMiddleware, async (req, res) => {
+    try {
+      const userId = req.user?.id;
+      if (!userId) {
+        return res.status(401).json({ error: 'Authentication required' });
+      }
+      const { nickname, cardType, last4, expiryMonth, expiryYear, cardholderName, billingAddress, isDefault } = req.body;
+      
+      if (!last4 || !cardType) {
+        return res.status(400).json({ error: 'Card type and last 4 digits are required' });
+      }
+
+      const newMethod = await storage.createPaymentMethod({
+        userId,
+        nickname,
+        cardType,
+        last4,
+        expiryMonth,
+        expiryYear,
+        cardholderName,
+        billingAddress,
+        isDefault: isDefault || false
+      });
+      res.status(201).json(newMethod);
+    } catch (error) {
+      console.error('Create payment method error:', error);
+      res.status(500).json({ error: 'Failed to add payment method' });
+    }
+  });
+
+  // Set default payment method
+  app.patch('/api/payment-methods/:id/default', authMiddleware, async (req, res) => {
+    try {
+      const userId = req.user?.id;
+      const methodId = parseInt(req.params.id);
+      if (!userId) {
+        return res.status(401).json({ error: 'Authentication required' });
+      }
+      await storage.setDefaultPaymentMethod(methodId, userId);
+      res.json({ success: true });
+    } catch (error) {
+      console.error('Set default payment method error:', error);
+      res.status(500).json({ error: 'Failed to set default payment method' });
+    }
+  });
+
+  // Delete payment method
+  app.delete('/api/payment-methods/:id', authMiddleware, async (req, res) => {
+    try {
+      const userId = req.user?.id;
+      const methodId = parseInt(req.params.id);
+      if (!userId) {
+        return res.status(401).json({ error: 'Authentication required' });
+      }
+      // Verify ownership
+      const method = await storage.getPaymentMethod(methodId);
+      if (!method || method.userId !== userId) {
+        return res.status(404).json({ error: 'Payment method not found' });
+      }
+      await storage.deletePaymentMethod(methodId);
+      res.json({ success: true });
+    } catch (error) {
+      console.error('Delete payment method error:', error);
+      res.status(500).json({ error: 'Failed to delete payment method' });
+    }
+  });
+
+  // ============ Addresses API ============
+
+  // Get user's addresses
+  app.get('/api/addresses', authMiddleware, async (req, res) => {
+    try {
+      const userId = req.user?.id;
+      if (!userId) {
+        return res.status(401).json({ error: 'Authentication required' });
+      }
+      const addrs = await storage.getAddressesByUser(userId);
+      res.json(addrs);
+    } catch (error) {
+      console.error('Get addresses error:', error);
+      res.status(500).json({ error: 'Failed to fetch addresses' });
+    }
+  });
+
+  // Add new address
+  app.post('/api/addresses', authMiddleware, async (req, res) => {
+    try {
+      const userId = req.user?.id;
+      if (!userId) {
+        return res.status(401).json({ error: 'Authentication required' });
+      }
+      const { nickname, addressLine1, addressLine2, city, postalCode, state, country, isDefault, latitude, longitude, instructions } = req.body;
+      
+      if (!addressLine1 || !city) {
+        return res.status(400).json({ error: 'Address line 1 and city are required' });
+      }
+
+      const newAddr = await storage.createAddress({
+        userId,
+        nickname,
+        addressLine1,
+        addressLine2,
+        city,
+        postalCode,
+        state,
+        country: country || 'Caribbean Netherlands',
+        isDefault: isDefault || false,
+        latitude,
+        longitude,
+        instructions
+      });
+      res.status(201).json(newAddr);
+    } catch (error) {
+      console.error('Create address error:', error);
+      res.status(500).json({ error: 'Failed to add address' });
+    }
+  });
+
+  // Update address
+  app.patch('/api/addresses/:id', authMiddleware, async (req, res) => {
+    try {
+      const userId = req.user?.id;
+      const addrId = parseInt(req.params.id);
+      if (!userId) {
+        return res.status(401).json({ error: 'Authentication required' });
+      }
+      // Verify ownership
+      const addr = await storage.getAddress(addrId);
+      if (!addr || addr.userId !== userId) {
+        return res.status(404).json({ error: 'Address not found' });
+      }
+      const updated = await storage.updateAddress(addrId, req.body);
+      res.json(updated);
+    } catch (error) {
+      console.error('Update address error:', error);
+      res.status(500).json({ error: 'Failed to update address' });
+    }
+  });
+
+  // Set default address
+  app.patch('/api/addresses/:id/default', authMiddleware, async (req, res) => {
+    try {
+      const userId = req.user?.id;
+      const addrId = parseInt(req.params.id);
+      if (!userId) {
+        return res.status(401).json({ error: 'Authentication required' });
+      }
+      await storage.setDefaultAddress(addrId, userId);
+      res.json({ success: true });
+    } catch (error) {
+      console.error('Set default address error:', error);
+      res.status(500).json({ error: 'Failed to set default address' });
+    }
+  });
+
+  // Delete address
+  app.delete('/api/addresses/:id', authMiddleware, async (req, res) => {
+    try {
+      const userId = req.user?.id;
+      const addrId = parseInt(req.params.id);
+      if (!userId) {
+        return res.status(401).json({ error: 'Authentication required' });
+      }
+      // Verify ownership
+      const addr = await storage.getAddress(addrId);
+      if (!addr || addr.userId !== userId) {
+        return res.status(404).json({ error: 'Address not found' });
+      }
+      await storage.deleteAddress(addrId);
+      res.json({ success: true });
+    } catch (error) {
+      console.error('Delete address error:', error);
+      res.status(500).json({ error: 'Failed to delete address' });
+    }
+  });
+
   // Wallet Balance API
   app.get('/api/wallet/:userId', authMiddleware, async (req, res) => {
     try {

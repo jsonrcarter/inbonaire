@@ -4699,22 +4699,165 @@ export class DatabaseStorage implements IStorage {
     return [];
   }
 
-  // Add stubs for all other required methods to maintain interface compatibility
-  async getPaymentMethod(id: number): Promise<PaymentMethod | undefined> { return undefined; }
-  async getPaymentMethodsByUser(userId: number): Promise<PaymentMethod[]> { return []; }
-  async getDefaultPaymentMethod(userId: number): Promise<PaymentMethod | undefined> { return undefined; }
-  async createPaymentMethod(paymentMethod: InsertPaymentMethod): Promise<PaymentMethod> { throw new Error("Not implemented"); }
-  async updatePaymentMethod(id: number, data: Partial<InsertPaymentMethod>): Promise<PaymentMethod> { throw new Error("Not implemented"); }
-  async setDefaultPaymentMethod(id: number, userId: number): Promise<void> { }
-  async deletePaymentMethod(id: number): Promise<void> { }
+  // Payment Methods - Real database implementation
+  async getPaymentMethod(id: number): Promise<PaymentMethod | undefined> {
+    const [method] = await db.select().from(paymentMethods).where(eq(paymentMethods.id, id));
+    return method || undefined;
+  }
 
-  async getAddress(id: number): Promise<Address | undefined> { return undefined; }
-  async getAddressesByUser(userId: number): Promise<Address[]> { return []; }
-  async getDefaultAddress(userId: number): Promise<Address | undefined> { return undefined; }
-  async createAddress(address: InsertAddress): Promise<Address> { throw new Error("Not implemented"); }
-  async updateAddress(id: number, data: Partial<InsertAddress>): Promise<Address> { throw new Error("Not implemented"); }
-  async setDefaultAddress(id: number, userId: number): Promise<void> { }
-  async deleteAddress(id: number): Promise<void> { }
+  async getPaymentMethodsByUser(userId: number): Promise<PaymentMethod[]> {
+    return await db.select().from(paymentMethods)
+      .where(eq(paymentMethods.userId, userId))
+      .orderBy(desc(paymentMethods.isDefault), desc(paymentMethods.createdAt));
+  }
+
+  async getDefaultPaymentMethod(userId: number): Promise<PaymentMethod | undefined> {
+    const [method] = await db.select().from(paymentMethods)
+      .where(and(eq(paymentMethods.userId, userId), eq(paymentMethods.isDefault, true)));
+    return method || undefined;
+  }
+
+  async createPaymentMethod(paymentMethod: InsertPaymentMethod): Promise<PaymentMethod> {
+    // If this is the first payment method, make it default
+    const existing = await this.getPaymentMethodsByUser(paymentMethod.userId);
+    const shouldBeDefault = existing.length === 0 ? true : paymentMethod.isDefault;
+
+    // If new method should be default, clear existing defaults first
+    if (shouldBeDefault && existing.length > 0) {
+      await db.update(paymentMethods)
+        .set({ isDefault: false, updatedAt: new Date() })
+        .where(eq(paymentMethods.userId, paymentMethod.userId));
+    }
+
+    const [newMethod] = await db.insert(paymentMethods).values({
+      ...paymentMethod,
+      isDefault: shouldBeDefault,
+      createdAt: new Date(),
+      updatedAt: new Date()
+    }).returning();
+    return newMethod;
+  }
+
+  async updatePaymentMethod(id: number, data: Partial<InsertPaymentMethod>): Promise<PaymentMethod> {
+    // If setting as default, clear existing defaults first
+    if (data.isDefault === true) {
+      const method = await this.getPaymentMethod(id);
+      if (method) {
+        await db.update(paymentMethods)
+          .set({ isDefault: false, updatedAt: new Date() })
+          .where(eq(paymentMethods.userId, method.userId));
+      }
+    }
+    
+    const [updated] = await db.update(paymentMethods)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(paymentMethods.id, id))
+      .returning();
+    return updated;
+  }
+
+  async setDefaultPaymentMethod(id: number, userId: number): Promise<void> {
+    // Clear existing defaults for user
+    await db.update(paymentMethods)
+      .set({ isDefault: false, updatedAt: new Date() })
+      .where(eq(paymentMethods.userId, userId));
+    // Set new default
+    await db.update(paymentMethods)
+      .set({ isDefault: true, updatedAt: new Date() })
+      .where(eq(paymentMethods.id, id));
+  }
+
+  async deletePaymentMethod(id: number): Promise<void> {
+    const method = await this.getPaymentMethod(id);
+    await db.delete(paymentMethods).where(eq(paymentMethods.id, id));
+    // If deleted method was default, make another one default
+    if (method?.isDefault) {
+      const remaining = await this.getPaymentMethodsByUser(method.userId);
+      if (remaining.length > 0) {
+        await this.setDefaultPaymentMethod(remaining[0].id, method.userId);
+      }
+    }
+  }
+
+  // Addresses - Real database implementation
+  async getAddress(id: number): Promise<Address | undefined> {
+    const [addr] = await db.select().from(addresses).where(eq(addresses.id, id));
+    return addr || undefined;
+  }
+
+  async getAddressesByUser(userId: number): Promise<Address[]> {
+    return await db.select().from(addresses)
+      .where(eq(addresses.userId, userId))
+      .orderBy(desc(addresses.isDefault), desc(addresses.createdAt));
+  }
+
+  async getDefaultAddress(userId: number): Promise<Address | undefined> {
+    const [addr] = await db.select().from(addresses)
+      .where(and(eq(addresses.userId, userId), eq(addresses.isDefault, true)));
+    return addr || undefined;
+  }
+
+  async createAddress(address: InsertAddress): Promise<Address> {
+    // If this is the first address, make it default
+    const existing = await this.getAddressesByUser(address.userId);
+    const shouldBeDefault = existing.length === 0 ? true : address.isDefault;
+
+    // If new address should be default, clear existing defaults first
+    if (shouldBeDefault && existing.length > 0) {
+      await db.update(addresses)
+        .set({ isDefault: false, updatedAt: new Date() })
+        .where(eq(addresses.userId, address.userId));
+    }
+
+    const [newAddr] = await db.insert(addresses).values({
+      ...address,
+      isDefault: shouldBeDefault,
+      createdAt: new Date(),
+      updatedAt: new Date()
+    }).returning();
+    return newAddr;
+  }
+
+  async updateAddress(id: number, data: Partial<InsertAddress>): Promise<Address> {
+    // If setting as default, clear existing defaults first
+    if (data.isDefault === true) {
+      const addr = await this.getAddress(id);
+      if (addr) {
+        await db.update(addresses)
+          .set({ isDefault: false, updatedAt: new Date() })
+          .where(eq(addresses.userId, addr.userId));
+      }
+    }
+    
+    const [updated] = await db.update(addresses)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(addresses.id, id))
+      .returning();
+    return updated;
+  }
+
+  async setDefaultAddress(id: number, userId: number): Promise<void> {
+    // Clear existing defaults for user
+    await db.update(addresses)
+      .set({ isDefault: false, updatedAt: new Date() })
+      .where(eq(addresses.userId, userId));
+    // Set new default
+    await db.update(addresses)
+      .set({ isDefault: true, updatedAt: new Date() })
+      .where(eq(addresses.id, id));
+  }
+
+  async deleteAddress(id: number): Promise<void> {
+    const addr = await this.getAddress(id);
+    await db.delete(addresses).where(eq(addresses.id, id));
+    // If deleted address was default, make another one default
+    if (addr?.isDefault) {
+      const remaining = await this.getAddressesByUser(addr.userId);
+      if (remaining.length > 0) {
+        await this.setDefaultAddress(remaining[0].id, addr.userId);
+      }
+    }
+  }
 
   async getSavedEventsByUser(userId: number): Promise<SavedEvent[]> { return []; }
   async createSavedEvent(savedEvent: InsertSavedEvent): Promise<SavedEvent> { throw new Error("Not implemented"); }
