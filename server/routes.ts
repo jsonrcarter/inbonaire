@@ -4277,8 +4277,15 @@ app.post("/api/business/setup", async (req, res) => {
         return res.status(400).json({ error: 'Invalid date format' });
       }
 
+      const report = await storage.getTransactionReport(start, end);
+      res.json(report);
+    } catch (error) {
+      logger.error('Error generating transaction report:', error);
+      res.status(500).json({ error: 'Failed to generate transaction report' });
+    }
+  });
 
-app.post("/api/account/delete", async (req, res) => {
+  app.post("/api/account/delete", async (req, res) => {
   if (!req.isAuthenticated()) {
     return res.status(401).json({ message: "You must be logged in to delete your account" });
   }
@@ -4303,10 +4310,6 @@ app.post("/api/account/delete", async (req, res) => {
     res.status(500).json({ message: "Failed to initiate account deletion" });
   }
 });
-
-      const report = await storage.getTransactionReport(start, end);
-      res.json(report);
-    } catch (error) {
 
   // Community Challenge Board API Endpoints
   app.get("/api/challenges", async (req, res) => {
@@ -4539,36 +4542,46 @@ app.post("/api/account/delete", async (req, res) => {
     }
   });
 
-// Profile picture upload endpoint
-app.post("/api/user/profile-picture", async (req, res) => {
-  if (!req.isAuthenticated()) {
-    return res.status(401).json({ message: "You must be logged in to update your profile picture" });
-  }
-
-  try {
-    if (!req.files || !req.files.profilePicture) {
-      return res.status(400).json({ message: "No file uploaded" });
+  // Profile picture upload endpoint
+  app.post("/api/user/profile-picture", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "You must be logged in to update your profile picture" });
     }
 
-    const file = req.files.profilePicture;
-    const fileName = `profile-pictures/${req.user.id}-${Date.now()}.${file.name.split('.').pop()}`;
+    try {
+      if (!req.files || !req.files.profilePicture) {
+        return res.status(400).json({ message: "No file uploaded" });
+      }
 
-    // Upload to storage
-    const url = await storage.uploadFile(fileName, file.data);
+      const file = req.files.profilePicture as any;
+      
+      // Validate file type
+      const allowedTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
+      if (!allowedTypes.includes(file.mimetype)) {
+        return res.status(400).json({ message: "Invalid file type. Only JPEG, PNG, GIF, and WebP images are allowed." });
+      }
+      
+      // Validate file size (max 5MB)
+      const maxSize = 5 * 1024 * 1024;
+      if (file.size > maxSize) {
+        return res.status(400).json({ message: "File too large. Maximum size is 5MB." });
+      }
+      
+      const ext = file.name.split('.').pop()?.toLowerCase() || 'jpg';
+      const fileName = `profile-pictures/${req.user.id}-${Date.now()}.${ext}`;
 
-    // Update user profile with new picture URL
-    await storage.updateUser(req.user.id, {
-      profilePicture: url
-    });
+      // Upload to storage
+      const url = await storage.uploadFile(fileName, file.data);
 
-    res.json({ success: true, url });
-  } catch (error) {
-    console.error("Error uploading profile picture:", error);
-    res.status(500).json({ message: "Failed to upload profile picture" });
-  }
-});
-      logger.error('Error generating transaction report:', error);
-      res.status(500).json({ error: 'Failed to generate transaction report' });
+      // Update user profile with new picture URL
+      await storage.updateUser(req.user.id, {
+        profilePicture: url
+      });
+
+      res.json({ success: true, url });
+    } catch (error) {
+      console.error("Error uploading profile picture:", error);
+      res.status(500).json({ message: "Failed to upload profile picture" });
     }
   });
 
