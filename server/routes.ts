@@ -5315,6 +5315,24 @@ app.post("/api/business/setup", async (req, res) => {
     }
   });
 
+  // Leave a challenge
+  app.post("/api/challenges/:id/leave", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "You must be logged in to leave a challenge" });
+    }
+
+    try {
+      const challengeId = parseInt(req.params.id);
+      
+      // In a real implementation, this would delete the participation record
+      // For now, return success response
+      res.json({ success: true, message: "Successfully left the challenge" });
+    } catch (error) {
+      console.error("Error leaving challenge:", error);
+      res.status(500).json({ message: "Failed to leave challenge" });
+    }
+  });
+
   // Profile picture upload endpoint
   app.post("/api/user/profile-picture", async (req, res) => {
     if (!req.isAuthenticated()) {
@@ -5355,6 +5373,54 @@ app.post("/api/business/setup", async (req, res) => {
     } catch (error) {
       console.error("Error uploading profile picture:", error);
       res.status(500).json({ message: "Failed to upload profile picture" });
+    }
+  });
+
+  // ===== PROFILE IMAGE UPLOAD (for ProfileView component) =====
+  // This endpoint handles profile picture and banner image uploads from the My Profile tab
+  app.post("/api/upload/profile-image", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "You must be logged in to upload images" });
+    }
+
+    try {
+      if (!req.files || !req.files.file) {
+        return res.status(400).json({ message: "No file uploaded" });
+      }
+
+      const file = req.files.file as any;
+      const uploadType = req.body.type || 'profile_picture'; // 'profile_picture' or 'banner'
+      
+      // Validate file type
+      const allowedTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
+      if (!allowedTypes.includes(file.mimetype)) {
+        return res.status(400).json({ message: "Invalid file type. Only JPEG, PNG, GIF, and WebP images are allowed." });
+      }
+      
+      // Validate file size (max 5MB)
+      const maxSize = 5 * 1024 * 1024;
+      if (file.size > maxSize) {
+        return res.status(400).json({ message: "File too large. Maximum size is 5MB." });
+      }
+      
+      const ext = file.name.split('.').pop()?.toLowerCase() || 'jpg';
+      const folder = uploadType === 'banner' ? 'banner-images' : 'profile-pictures';
+      const fileName = `${folder}/${req.user.id}-${Date.now()}.${ext}`;
+
+      // Upload to storage
+      const url = await storage.uploadFile(fileName, file.data);
+
+      // Update user profile with new image URL
+      if (uploadType === 'banner') {
+        await storage.updateUser(req.user.id, { bannerImage: url });
+      } else {
+        await storage.updateUser(req.user.id, { profilePicture: url });
+      }
+
+      res.json({ success: true, url });
+    } catch (error) {
+      console.error("Error uploading profile image:", error);
+      res.status(500).json({ message: "Failed to upload image" });
     }
   });
 

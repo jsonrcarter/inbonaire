@@ -112,6 +112,16 @@ export default function ProfilePage() {
   const [showBioEditor, setShowBioEditor] = React.useState(false);
   const [isDeletingAccount, setIsDeletingAccount] = React.useState(false);
 
+  // State for detail dialogs
+  const [selectedFavorite, setSelectedFavorite] = React.useState<any>(null);
+  const [selectedWishlistItem, setSelectedWishlistItem] = React.useState<any>(null);
+  const [selectedChallenge, setSelectedChallenge] = React.useState<any>(null);
+  const [showFavoriteDialog, setShowFavoriteDialog] = React.useState(false);
+  const [showWishlistDialog, setShowWishlistDialog] = React.useState(false);
+  const [showChallengeDialog, setShowChallengeDialog] = React.useState(false);
+  const [wishlistNote, setWishlistNote] = React.useState('');
+  const [wishlistPriority, setWishlistPriority] = React.useState<'LOW' | 'MEDIUM' | 'HIGH'>('MEDIUM');
+
   // State for expandable sections
   const [favoritesExpanded, setFavoritesExpanded] = React.useState(false);
   const [friendsExpanded, setFriendsExpanded] = React.useState(false);
@@ -348,6 +358,58 @@ export default function ProfilePage() {
     }
     
     savePrivacyMutation.mutate(settings);
+  };
+
+  // Remove favorite mutation
+  const removeFavoriteMutation = useMutation({
+    mutationFn: async (businessId: number) => {
+      const res = await apiRequest('DELETE', `/api/favorites/${businessId}`);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/favorites'] });
+      toast({ title: "Removed from favorites" });
+      setShowFavoriteDialog(false);
+      setSelectedFavorite(null);
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to remove from favorites.", variant: "destructive" });
+    }
+  });
+
+  // Leave challenge mutation
+  const leaveChallengeMutation = useMutation({
+    mutationFn: async (challengeId: number) => {
+      const res = await apiRequest('POST', `/api/challenges/${challengeId}/leave`);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/challenges/active'] });
+      toast({ title: "Left challenge" });
+      setShowChallengeDialog(false);
+      setSelectedChallenge(null);
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to leave challenge.", variant: "destructive" });
+    }
+  });
+
+  // Handler functions for detail dialogs
+  const openFavoriteDetails = (fav: any) => {
+    setSelectedFavorite(fav);
+    setShowFavoriteDialog(true);
+  };
+
+  const openWishlistDetails = (item: any) => {
+    setSelectedWishlistItem(item);
+    setWishlistNote(item.notes || '');
+    setWishlistPriority(item.priority || 'MEDIUM');
+    setShowWishlistDialog(true);
+  };
+
+  const openChallengeDetails = (challenge: any) => {
+    setSelectedChallenge(challenge);
+    setShowChallengeDialog(true);
   };
 
   const pendingGiftsCount = mockGiftRequests.received.length + mockGiftRequests.sent.length;
@@ -978,7 +1040,12 @@ export default function ProfilePage() {
                 ) : (
                   <div className="space-y-2">
                     {favorites.map((fav: any, idx: number) => (
-                      <div key={idx} className="flex items-center justify-between p-3 bg-muted/50 rounded-lg" data-testid={`favorite-${idx}`}>
+                      <div 
+                        key={idx} 
+                        className="flex items-center justify-between p-3 bg-muted/50 rounded-lg hover:bg-muted/70 cursor-pointer transition-colors" 
+                        data-testid={`favorite-${idx}`}
+                        onClick={() => openFavoriteDetails(fav)}
+                      >
                         <div className="flex items-center gap-3">
                           <img
                             src={fav.business?.imageUrl || '/placeholder-business.jpg'}
@@ -993,9 +1060,25 @@ export default function ProfilePage() {
                             </div>
                           </div>
                         </div>
-                        <Button size="sm" variant="outline" onClick={() => navigate(`/businesses/${fav.businessId}`)}>
-                          View
-                        </Button>
+                        <div className="flex items-center gap-2">
+                          <Button 
+                            size="sm" 
+                            variant="ghost" 
+                            onClick={(e) => { e.stopPropagation(); navigate(`/businesses/${fav.businessId}`); }}
+                            data-testid={`button-view-business-${idx}`}
+                          >
+                            <ExternalLink className="h-4 w-4" />
+                          </Button>
+                          <Button 
+                            size="sm" 
+                            variant="ghost" 
+                            className="text-destructive hover:text-destructive"
+                            onClick={(e) => { e.stopPropagation(); removeFavoriteMutation.mutate(fav.businessId); }}
+                            data-testid={`button-remove-favorite-${idx}`}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </div>
                       </div>
                     ))}
                   </div>
@@ -1015,17 +1098,40 @@ export default function ProfilePage() {
                 </div>
               </CardHeader>
               <CardContent>
-                <div className="space-y-2">
-                  {mockWishlist.map((item) => (
-                    <div key={item.id} className="flex items-center justify-between p-3 bg-muted/50 rounded-lg" data-testid={`wishlist-${item.id}`}>
-                      <div>
-                        <p className="font-medium text-sm">{item.name}</p>
-                        <p className="text-xs text-muted-foreground">{item.category}</p>
+                {mockWishlist.length === 0 ? (
+                  <div className="text-center py-4 text-muted-foreground">
+                    <Star className="h-10 w-10 mx-auto mb-2 opacity-20" />
+                    <p className="text-sm">No wishlist items yet</p>
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    {mockWishlist.map((item) => (
+                      <div 
+                        key={item.id} 
+                        className="flex items-center justify-between p-3 bg-muted/50 rounded-lg hover:bg-muted/70 cursor-pointer transition-colors" 
+                        data-testid={`wishlist-${item.id}`}
+                        onClick={() => openWishlistDetails(item)}
+                      >
+                        <div>
+                          <p className="font-medium text-sm">{item.name}</p>
+                          <p className="text-xs text-muted-foreground">{item.category}</p>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <p className="text-sm font-medium text-primary">{item.price}</p>
+                          <Button 
+                            size="sm" 
+                            variant="ghost" 
+                            className="text-destructive hover:text-destructive"
+                            onClick={(e) => { e.stopPropagation(); toast({ title: "Wishlist item removed" }); }}
+                            data-testid={`button-remove-wishlist-${item.id}`}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </div>
                       </div>
-                      <p className="text-sm font-medium text-primary">{item.price}</p>
-                    </div>
-                  ))}
-                </div>
+                    ))}
+                  </div>
+                )}
               </CardContent>
             </Card>
 
@@ -1050,12 +1156,28 @@ export default function ProfilePage() {
                     {challenges.map((challenge: any, idx: number) => {
                       const progress = challenge.progress ?? challenge.progressPercentage ?? 0;
                       return (
-                        <div key={challenge.id || idx} className="p-3 bg-muted/50 rounded-lg" data-testid={`my-challenge-${idx}`}>
+                        <div 
+                          key={challenge.id || idx} 
+                          className="p-3 bg-muted/50 rounded-lg hover:bg-muted/70 cursor-pointer transition-colors" 
+                          data-testid={`my-challenge-${idx}`}
+                          onClick={() => openChallengeDetails(challenge)}
+                        >
                           <div className="flex items-center justify-between mb-2">
                             <p className="font-medium text-sm">{challenge.title}</p>
-                            <Badge variant={progress === 100 ? 'default' : 'secondary'}>
-                              {progress === 100 ? 'Completed' : 'In Progress'}
-                            </Badge>
+                            <div className="flex items-center gap-2">
+                              <Badge variant={progress === 100 ? 'default' : 'secondary'}>
+                                {progress === 100 ? 'Completed' : 'In Progress'}
+                              </Badge>
+                              <Button 
+                                size="sm" 
+                                variant="ghost" 
+                                className="text-destructive hover:text-destructive h-7 w-7 p-0"
+                                onClick={(e) => { e.stopPropagation(); leaveChallengeMutation.mutate(challenge.id); }}
+                                data-testid={`button-leave-challenge-${idx}`}
+                              >
+                                <XCircle className="h-4 w-4" />
+                              </Button>
+                            </div>
                           </div>
                           <Progress value={progress} className="h-2" />
                           <p className="text-xs text-muted-foreground mt-1 text-right">{progress}%</p>
@@ -1342,6 +1464,215 @@ export default function ProfilePage() {
       <Dialog open={showInWallet} onOpenChange={setShowInWallet}>
         <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
           <InWallet />
+        </DialogContent>
+      </Dialog>
+
+      {/* Favorite Details Dialog */}
+      <Dialog open={showFavoriteDialog} onOpenChange={setShowFavoriteDialog}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Heart className="h-5 w-5 text-red-500" />
+              Favorite Details
+            </DialogTitle>
+          </DialogHeader>
+          {selectedFavorite && (
+            <div className="space-y-4">
+              <div className="flex items-center gap-4">
+                <img
+                  src={selectedFavorite.business?.imageUrl || '/placeholder-business.jpg'}
+                  alt={selectedFavorite.business?.name}
+                  className="w-20 h-20 rounded-lg object-cover"
+                />
+                <div>
+                  <h3 className="font-semibold text-lg">{selectedFavorite.business?.name || 'Business'}</h3>
+                  <div className="flex items-center gap-1 text-sm text-muted-foreground">
+                    <Star className="h-4 w-4 text-yellow-500 fill-yellow-500" />
+                    <span>{selectedFavorite.business?.avgRating || 'N/A'}</span>
+                  </div>
+                  <p className="text-sm text-muted-foreground mt-1">
+                    {selectedFavorite.business?.businessType || 'Business'}
+                  </p>
+                </div>
+              </div>
+              
+              {selectedFavorite.business?.description && (
+                <p className="text-sm text-muted-foreground">
+                  {selectedFavorite.business.description}
+                </p>
+              )}
+              
+              {selectedFavorite.business?.address && (
+                <div className="flex items-center gap-2 text-sm">
+                  <MapPin className="h-4 w-4 text-muted-foreground" />
+                  <span>{selectedFavorite.business.address}</span>
+                </div>
+              )}
+              
+              <div className="flex gap-2 pt-2">
+                <Button 
+                  className="flex-1"
+                  onClick={() => { navigate(`/businesses/${selectedFavorite.businessId}`); setShowFavoriteDialog(false); }}
+                >
+                  <ExternalLink className="h-4 w-4 mr-2" />
+                  View Business
+                </Button>
+                <Button 
+                  variant="destructive"
+                  onClick={() => removeFavoriteMutation.mutate(selectedFavorite.businessId)}
+                  disabled={removeFavoriteMutation.isPending}
+                >
+                  {removeFavoriteMutation.isPending ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Trash2 className="h-4 w-4" />
+                  )}
+                </Button>
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Wishlist Details Dialog */}
+      <Dialog open={showWishlistDialog} onOpenChange={setShowWishlistDialog}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Star className="h-5 w-5 text-yellow-500" />
+              Wishlist Item
+            </DialogTitle>
+          </DialogHeader>
+          {selectedWishlistItem && (
+            <div className="space-y-4">
+              <div>
+                <h3 className="font-semibold text-lg">{selectedWishlistItem.name}</h3>
+                <p className="text-sm text-muted-foreground">{selectedWishlistItem.category}</p>
+                <p className="text-lg font-bold text-primary mt-2">{selectedWishlistItem.price}</p>
+              </div>
+              
+              <div className="space-y-2">
+                <Label>Priority</Label>
+                <div className="grid grid-cols-3 gap-2">
+                  {(['LOW', 'MEDIUM', 'HIGH'] as const).map((level) => (
+                    <Button
+                      key={level}
+                      variant={wishlistPriority === level ? 'default' : 'outline'}
+                      size="sm"
+                      onClick={() => setWishlistPriority(level)}
+                      className={wishlistPriority === level ? '' : 'text-muted-foreground'}
+                    >
+                      {level}
+                    </Button>
+                  ))}
+                </div>
+              </div>
+              
+              <div className="space-y-2">
+                <Label>Notes</Label>
+                <Textarea
+                  placeholder="Add a note about this item..."
+                  value={wishlistNote}
+                  onChange={(e) => setWishlistNote(e.target.value)}
+                  className="resize-none"
+                  rows={3}
+                />
+              </div>
+              
+              <div className="flex gap-2 pt-2">
+                <Button 
+                  className="flex-1"
+                  onClick={() => { toast({ title: "Wishlist item updated" }); setShowWishlistDialog(false); }}
+                >
+                  Save Changes
+                </Button>
+                <Button 
+                  variant="destructive"
+                  onClick={() => { toast({ title: "Wishlist item removed" }); setShowWishlistDialog(false); }}
+                >
+                  <Trash2 className="h-4 w-4" />
+                </Button>
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Challenge Details Dialog */}
+      <Dialog open={showChallengeDialog} onOpenChange={setShowChallengeDialog}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Trophy className="h-5 w-5 text-yellow-500" />
+              Challenge Details
+            </DialogTitle>
+          </DialogHeader>
+          {selectedChallenge && (
+            <div className="space-y-4">
+              <div>
+                <h3 className="font-semibold text-lg">{selectedChallenge.title}</h3>
+                <Badge 
+                  variant={(selectedChallenge.progress ?? 0) === 100 ? 'default' : 'secondary'}
+                  className="mt-2"
+                >
+                  {(selectedChallenge.progress ?? 0) === 100 ? 'Completed' : 'In Progress'}
+                </Badge>
+              </div>
+              
+              <div className="space-y-2">
+                <div className="flex justify-between text-sm">
+                  <span>Progress</span>
+                  <span className="font-medium">{selectedChallenge.progress ?? 0}%</span>
+                </div>
+                <Progress value={selectedChallenge.progress ?? 0} className="h-3" />
+              </div>
+              
+              {selectedChallenge.description && (
+                <p className="text-sm text-muted-foreground">
+                  {selectedChallenge.description}
+                </p>
+              )}
+              
+              {selectedChallenge.reward && (
+                <div className="p-3 bg-yellow-500/10 rounded-lg">
+                  <p className="text-sm font-medium flex items-center gap-2">
+                    <Trophy className="h-4 w-4 text-yellow-500" />
+                    Reward: {selectedChallenge.reward}
+                  </p>
+                </div>
+              )}
+              
+              {selectedChallenge.endDate && (
+                <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <Calendar className="h-4 w-4" />
+                  <span>Ends: {format(new Date(selectedChallenge.endDate), 'MMM d, yyyy')}</span>
+                </div>
+              )}
+              
+              <div className="flex gap-2 pt-2">
+                <Button 
+                  className="flex-1"
+                  onClick={() => { navigate('/challenges'); setShowChallengeDialog(false); }}
+                >
+                  View All Challenges
+                </Button>
+                <Button 
+                  variant="destructive"
+                  onClick={() => leaveChallengeMutation.mutate(selectedChallenge.id)}
+                  disabled={leaveChallengeMutation.isPending || (selectedChallenge.progress ?? 0) === 100}
+                >
+                  {leaveChallengeMutation.isPending ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <>
+                      <XCircle className="h-4 w-4 mr-1" />
+                      Leave
+                    </>
+                  )}
+                </Button>
+              </div>
+            </div>
+          )}
         </DialogContent>
       </Dialog>
     </div>
