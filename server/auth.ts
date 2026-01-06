@@ -17,6 +17,57 @@ declare global {
 
 const scryptAsync = promisify(scrypt);
 
+// Account number validation and generation utilities
+// Blocked number ranges and specific values
+const BLOCKED_NUMBER_RANGE_START = 10;
+const BLOCKED_NUMBER_RANGE_END = 100;
+const BLOCKED_SPECIFIC_NUMBERS = ['666', '3091993', '1132024'];
+
+// Check if an account number is blocked (reserved for master admin use only)
+export function isBlockedAccountNumber(accountNumber: string): boolean {
+  const num = parseInt(accountNumber, 10);
+  
+  // Check if it's in the blocked range (10-100)
+  if (!isNaN(num) && num >= BLOCKED_NUMBER_RANGE_START && num <= BLOCKED_NUMBER_RANGE_END) {
+    return true;
+  }
+  
+  // Check if it's one of the specific blocked numbers
+  if (BLOCKED_SPECIFIC_NUMBERS.includes(accountNumber)) {
+    return true;
+  }
+  
+  return false;
+}
+
+// Validate account number format (positive integer as string)
+export function isValidAccountNumberFormat(accountNumber: string): boolean {
+  // Must be a positive integer (no leading zeros allowed except for single digit)
+  const num = parseInt(accountNumber, 10);
+  return !isNaN(num) && num > 0 && accountNumber === String(num);
+}
+
+// Generate a unique account number (finds next available number starting from 101)
+export async function generateUniqueAccountNumber(): Promise<string> {
+  // Get the max account ID from storage to avoid loading all IDs
+  const maxAccountId = await storage.getMaxAccountId();
+  
+  // If no account IDs exist yet, start from 101 (after blocked range)
+  if (maxAccountId === null) {
+    return '101';
+  }
+  
+  // Start from max + 1, but ensure we're at least at 101
+  let candidate = Math.max(101, maxAccountId + 1);
+  
+  // Skip any blocked numbers
+  while (isBlockedAccountNumber(String(candidate))) {
+    candidate++;
+  }
+  
+  return String(candidate);
+}
+
 export async function hashPassword(password: string) {
   const salt = randomBytes(16).toString("hex");
   const buf = (await scryptAsync(password, salt, 64)) as Buffer;
@@ -116,8 +167,38 @@ export function setupAuth(app: Express) {
         return res.status(400).send("Email already exists");
       }
 
+      // Handle account number (accountId)
+      let accountId: string;
+      
+      if (req.body.accountId) {
+        // Manual account number provided
+        const providedAccountId = String(req.body.accountId).trim();
+        
+        // Validate format
+        if (!isValidAccountNumberFormat(providedAccountId)) {
+          return res.status(400).send("Invalid account number format. Must be a positive integer.");
+        }
+        
+        // Check if blocked (only master admin can use blocked numbers)
+        if (isBlockedAccountNumber(providedAccountId)) {
+          return res.status(400).send("This account number is reserved and cannot be used for registration.");
+        }
+        
+        // Check if already in use
+        const existingAccount = await storage.getUserByAccountId(providedAccountId);
+        if (existingAccount) {
+          return res.status(400).send("This account number is already taken.");
+        }
+        
+        accountId = providedAccountId;
+      } else {
+        // Auto-generate unique account number
+        accountId = await generateUniqueAccountNumber();
+      }
+
       // Extract only valid user fields (fields that exist in the users table)
       const validUserFields = {
+        accountId,
         username: req.body.username,
         email: req.body.email,
         password: await hashPassword(req.body.password),

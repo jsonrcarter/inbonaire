@@ -62,10 +62,10 @@ async function seedDatabase() {
     // Clear existing data (only runs if no businesses exist)
     await storage.clearAllData();
 
-    // Create superadmin user with account ID #0001
+    // Create superadmin user with account ID #1 (Master Admin)
     const adminPassword = await hashPassword("Bonaireishome01");
     await storage.createUser({
-      accountId: "0001",
+      accountId: "1",
       username: "MasterJ-son",
       email: "j-soncarter@hotmail.com",
       password: adminPassword,
@@ -7509,6 +7509,68 @@ app.post("/api/business/setup", async (req, res) => {
     } catch (error: any) {
       logger.error('Error getting source counts:', error);
       res.status(500).json({ error: 'Failed to get source counts', message: error.message });
+    }
+  });
+
+  // ===== MASTER ADMIN ACCOUNT NUMBER MANAGEMENT =====
+  // Only SUPERADMIN can assign blocked account numbers to users
+  
+  app.post('/api/admin/assign-blocked-account', authMiddleware, rbacMiddleware(['SUPERADMIN']), async (req, res) => {
+    try {
+      const { userId, accountId } = req.body;
+      
+      if (!userId || !accountId) {
+        return res.status(400).json({ error: 'User ID and account ID are required' });
+      }
+      
+      // Validate accountId format (must be positive integer)
+      const accountIdNum = parseInt(accountId, 10);
+      if (isNaN(accountIdNum) || accountIdNum <= 0 || String(accountIdNum) !== String(accountId).trim()) {
+        return res.status(400).json({ error: 'Account ID must be a positive integer' });
+      }
+      
+      // Verify target user exists
+      const targetUser = await storage.getUser(parseInt(userId));
+      if (!targetUser) {
+        return res.status(404).json({ error: 'Target user not found' });
+      }
+      
+      // Check if the account ID is already in use by another user
+      const existingUser = await storage.getUserByAccountId(String(accountIdNum));
+      if (existingUser && existingUser.id !== parseInt(userId)) {
+        return res.status(400).json({ error: 'This account number is already assigned to another user' });
+      }
+      
+      // Update the user's account ID (even if it's a blocked number, SUPERADMIN can do this)
+      const updatedUser = await storage.updateUser(parseInt(userId), { accountId: String(accountIdNum) });
+      
+      logger.info(`SUPERADMIN (${req.user?.username}) assigned account number ${accountIdNum} to user ${userId} (${targetUser.username})`);
+      
+      res.json({ 
+        success: true, 
+        message: `Account number ${accountIdNum} assigned successfully`,
+        user: { ...updatedUser, password: undefined }
+      });
+    } catch (error: any) {
+      logger.error('Error assigning blocked account number:', error);
+      res.status(500).json({ error: 'Failed to assign account number', message: error.message });
+    }
+  });
+
+  // Get list of blocked account numbers for reference
+  app.get('/api/admin/blocked-account-numbers', authMiddleware, rbacMiddleware(['SUPERADMIN']), async (req, res) => {
+    try {
+      const blockedRange = { start: 10, end: 100 };
+      const specificBlocked = ['666', '3091993', '1132024'];
+      
+      res.json({
+        blockedRange,
+        specificBlocked,
+        description: 'These account numbers are reserved and can only be assigned by the Master Admin'
+      });
+    } catch (error: any) {
+      logger.error('Error getting blocked account numbers:', error);
+      res.status(500).json({ error: 'Failed to get blocked account numbers' });
     }
   });
 

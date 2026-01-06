@@ -106,6 +106,8 @@ export interface IStorage {
   getUserByEmail(email: string): Promise<User | undefined>;
   getUserByAccountId(accountId: string): Promise<User | undefined>;
   getUserByAuthProviderId(authProviderId: string): Promise<User | undefined>;
+  getAllAccountIds(): Promise<string[]>;
+  getMaxAccountId(): Promise<number | null>;
   getUsers(role?: string, limit?: number): Promise<User[]>;
   createUser(user: InsertUser): Promise<User>;
   updateUser(id: number, data: Partial<Omit<InsertUser, 'email' | 'username'>>): Promise<User>;
@@ -929,6 +931,19 @@ export class MemStorage implements IStorage {
     return Array.from(this.users.values()).find(
       (user) => user.accountId === accountId,
     );
+  }
+
+  async getAllAccountIds(): Promise<string[]> {
+    return Array.from(this.users.values())
+      .map(user => user.accountId)
+      .filter((id): id is string => id !== null && id !== undefined);
+  }
+
+  async getMaxAccountId(): Promise<number | null> {
+    const ids = await this.getAllAccountIds();
+    const numericIds = ids.map(id => parseInt(id, 10)).filter(n => !isNaN(n));
+    if (numericIds.length === 0) return null;
+    return Math.max(...numericIds);
   }
 
   async getUserByAuthProviderId(authProviderId: string): Promise<User | undefined> {
@@ -4323,10 +4338,7 @@ export class MemStorage implements IStorage {
 }
 
 import { db } from "./db";
-import { eq, and, desc, asc, gte, lte, like, sql } from "drizzle-orm";
-
-import { db } from "./db";
-import { eq, and, desc, asc, gte, lte, like, sql } from "drizzle-orm";
+import { eq, and, desc, asc, gte, lte, like, sql, isNotNull } from "drizzle-orm";
 
 export class DatabaseStorage implements IStorage {
   sessionStore: session.SessionStore;
@@ -4357,6 +4369,20 @@ export class DatabaseStorage implements IStorage {
   async getUserByAccountId(accountId: string): Promise<User | undefined> {
     const [user] = await db.select().from(users).where(eq(users.accountId, accountId));
     return user || undefined;
+  }
+
+  async getAllAccountIds(): Promise<string[]> {
+    const results = await db.select({ accountId: users.accountId }).from(users).where(isNotNull(users.accountId));
+    return results.map(r => r.accountId!).filter(id => id !== null);
+  }
+
+  async getMaxAccountId(): Promise<number | null> {
+    const result = await db.select({ maxId: sql<string>`MAX(CAST(account_id AS INTEGER))` })
+      .from(users)
+      .where(sql`account_id ~ '^[0-9]+$'`);
+    
+    if (!result[0]?.maxId) return null;
+    return parseInt(result[0].maxId, 10);
   }
 
   async createUser(insertUser: InsertUser): Promise<User> {
