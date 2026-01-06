@@ -3,7 +3,8 @@ import { AppHeader } from "@/components/app-header";
 import { AdBanner } from "@/components/ad-banner";
 import { useState } from "react";
 import { 
-  MapPin, ChevronUp, ShoppingBag, ChevronDown, Truck
+  MapPin, ChevronUp, ShoppingBag, ChevronDown, Truck,
+  Shirt, Apple, Gift, Sofa, Wrench, Laptop
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -13,12 +14,6 @@ import { PremiumBadge } from "@/components/ui/premium-badge";
 import { InbonaireRating } from "@/components/inbonaire-rating";
 import { useLocation } from "wouter";
 import { SHOP_CATEGORIES } from "@/lib/utils/constants";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { useSwipeRegistration } from "@/hooks/use-swipe-registration";
 import { useLanguage } from '@/hooks/use-language';
 
@@ -90,44 +85,42 @@ export default function ShoppingPage() {
             <h2 className="text-xl font-bold">{t('navigation.shopping')}</h2>
           </div>
 
-          <div className="mb-4">
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button 
-                  variant="outline" 
-                  className="w-full h-10 justify-between text-foreground hover:text-foreground"
-                  style={{ 
-                    backgroundColor: 'rgba(255, 166, 0, 1)', 
-                    borderColor: 'rgba(255, 166, 0, 1)' 
-                  }}
-                >
-                  <span className="flex items-center gap-2">
-                    <ShoppingBag className="h-4 w-4" />
-                    {SHOP_CATEGORIES.find(cat => cat.id === selectedShopCategory)?.label || t('common.all', 'All')}
-                  </span>
-                  <ChevronDown className="h-4 w-4" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent 
-                className="w-full" 
-                align="start"
-                style={{ backgroundColor: 'rgba(255, 166, 0, 1)' }}
-              >
-                {SHOP_CATEGORIES.map((category) => (
-                  <DropdownMenuItem
+          {/* Category Filter Buttons - 1x1 Grid Style */}
+          <div className="mb-6">
+            <div className="grid grid-cols-4 sm:grid-cols-7 gap-2">
+              {SHOP_CATEGORIES.map((category) => {
+                const isSelected = selectedShopCategory === category.id;
+                const IconComponent = {
+                  ShoppingBag, Shirt, Apple, Gift, Sofa, Wrench, Laptop
+                }[category.icon] || ShoppingBag;
+                
+                return (
+                  <button
                     key={category.id}
                     onClick={() => setSelectedShopCategory(category.id)}
-                    className="cursor-pointer"
-                    style={{
-                      backgroundColor: selectedShopCategory === category.id ? '#FFE9D4' : 'transparent',
-                      color: selectedShopCategory === category.id ? '#000' : 'inherit'
-                    }}
+                    className={cn(
+                      "flex flex-col items-center justify-center p-3 rounded-lg border-2 transition-all duration-200",
+                      "hover:scale-105 hover:shadow-md cursor-pointer min-h-[80px]",
+                      isSelected 
+                        ? "bg-[#FFA600] border-[#FFA600] text-white shadow-lg" 
+                        : "bg-card border-border text-foreground hover:border-[#FFA600]/50"
+                    )}
+                    data-testid={`button-category-${category.id.toLowerCase()}`}
                   >
-                    {category.label}
-                  </DropdownMenuItem>
-                ))}
-              </DropdownMenuContent>
-            </DropdownMenu>
+                    <IconComponent className={cn(
+                      "h-6 w-6 mb-1",
+                      isSelected ? "text-white" : "text-[#FFA600]"
+                    )} />
+                    <span className={cn(
+                      "text-xs font-medium text-center leading-tight",
+                      isSelected ? "text-white" : "text-foreground"
+                    )}>
+                      {category.label}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           <div className="mb-12">

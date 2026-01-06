@@ -11,13 +11,13 @@ export const RESTAURANT_CATEGORIES = [
 ];
 
 export const SHOP_CATEGORIES = [
-  { id: "ALL", label: "All" },
-  { id: "CLOTHING", label: "Clothing" },
-  { id: "FOOD_SUPPLIES", label: "Food & Supplies" },
-  { id: "GIFTS_JEWELRY", label: "Gifts & Jewelry" },
-  { id: "FURNITURE_HOME", label: "Furniture & Home Appliances" },
-  { id: "HARDWARE", label: "Hardware" },
-  { id: "TECH", label: "Tech" },
+  { id: "ALL", label: "All", icon: "ShoppingBag" },
+  { id: "CLOTHING", label: "Clothing", icon: "Shirt" },
+  { id: "FOOD_SUPPLIES", label: "Food & Supplies", icon: "Apple" },
+  { id: "GIFTS_JEWELRY", label: "Gifts & Jewelry", icon: "Gift" },
+  { id: "FURNITURE_HOME", label: "Furniture & Home", icon: "Sofa" },
+  { id: "HARDWARE", label: "Hardware", icon: "Wrench" },
+  { id: "TECH", label: "Tech", icon: "Laptop" },
 ];
 
 export const RENTAL_CATEGORIES = [

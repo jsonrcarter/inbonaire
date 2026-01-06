@@ -825,6 +825,9 @@ export default function BusinessDashboardPage() {
                           <Button variant="outline" className="mt-4">Purchase Credits</Button>
                         </div>
                       )}
+                      
+                      {/* Credit Transaction History */}
+                      {business?.id && <CreditTransactionHistory businessId={business.id} />}
                     </CardContent>
                   </Card>
                 </TabsContent>
@@ -1483,6 +1486,91 @@ export default function BusinessDashboardPage() {
           </Tabs>
         </div>
       )}
+    </div>
+  );
+}
+
+// Credit Transaction History Component
+function CreditTransactionHistory({ businessId }: { businessId: number }) {
+  const { data: transactions = [], isLoading } = useQuery<Array<{
+    id: number;
+    amount: string;
+    transactionType: 'CREDIT' | 'DEBIT';
+    origin: string;
+    description: string;
+    createdAt: string;
+  }>>({
+    queryKey: ['/api/business/credits', businessId, 'transactions'],
+    queryFn: async () => {
+      const res = await fetch(`/api/business/credits/${businessId}/transactions?limit=20`);
+      if (!res.ok) return [];
+      return res.json();
+    },
+    enabled: !!businessId
+  });
+
+  if (isLoading) {
+    return (
+      <div className="mt-6">
+        <h3 className="font-semibold mb-4">Transaction History</h3>
+        <div className="animate-pulse space-y-2">
+          {[1, 2, 3].map(i => (
+            <div key={i} className="h-12 bg-muted rounded" />
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  if (transactions.length === 0) {
+    return (
+      <div className="mt-6">
+        <h3 className="font-semibold mb-4">Transaction History</h3>
+        <div className="text-center py-6 text-muted-foreground border rounded-lg">
+          <Receipt className="h-8 w-8 mx-auto mb-2 opacity-50" />
+          <p className="text-sm">No transactions yet</p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="mt-6">
+      <h3 className="font-semibold mb-4">Transaction History</h3>
+      <div className="space-y-2">
+        {transactions.map((transaction) => (
+          <div 
+            key={transaction.id} 
+            className="flex items-center justify-between p-3 border rounded-lg hover:bg-muted/50 transition-colors"
+            data-testid={`credit-transaction-${transaction.id}`}
+          >
+            <div className="flex items-center gap-3">
+              <div className={`w-8 h-8 rounded-full flex items-center justify-center ${
+                transaction.transactionType === 'CREDIT' 
+                  ? 'bg-emerald-100 dark:bg-emerald-900/50' 
+                  : 'bg-red-100 dark:bg-red-900/50'
+              }`}>
+                {transaction.transactionType === 'CREDIT' ? (
+                  <TrendingUp className="h-4 w-4 text-emerald-600" />
+                ) : (
+                  <Receipt className="h-4 w-4 text-red-600" />
+                )}
+              </div>
+              <div>
+                <p className="text-sm font-medium">{transaction.description}</p>
+                <p className="text-xs text-muted-foreground">
+                  {new Date(transaction.createdAt).toLocaleDateString()} at {new Date(transaction.createdAt).toLocaleTimeString()}
+                </p>
+              </div>
+            </div>
+            <div className={`font-semibold ${
+              transaction.transactionType === 'CREDIT' ? 'text-emerald-600' : 'text-red-600'
+            }`}>
+              {transaction.transactionType === 'CREDIT' ? '+' : '-'}${parseFloat(transaction.amount).toFixed(2)}
+            </div>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
