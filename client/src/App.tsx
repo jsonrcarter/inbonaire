@@ -113,6 +113,7 @@ export default function App() {
                               <Route path="/events" component={EventsPage} />
                               <Route path="/auth" component={AuthPage} />
                               <Route path="/profile/:userId" component={PublicProfilePage} />
+                              <Route path="/user/:userId" component={PublicProfilePage} />
                               <ProtectedRoute path="/profile" component={ProfilePage} />
                               <ProtectedRoute path="/dashboard" component={DashboardRedirect} />
                               <Route path="/business-setup" component={BusinessSetupPage} />

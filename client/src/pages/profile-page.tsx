@@ -25,6 +25,7 @@ import { FriendList } from "@/components/friend-list";
 import { FriendRequests } from "@/components/friend-requests";
 import { AddFriendDialog } from "@/components/add-friend-dialog";
 import InWallet from "@/components/inwallet";
+import { ProfileView } from "@/components/profile-view";
 import { format } from "date-fns";
 import {
   LayoutDashboard,
@@ -59,7 +60,8 @@ import {
   Store,
   MessageSquare,
   Loader2,
-  ExternalLink
+  ExternalLink,
+  Lock
 } from "lucide-react";
 
 export default function ProfilePage() {
@@ -113,6 +115,9 @@ export default function ProfilePage() {
   const [showFavorites, setShowFavorites] = React.useState(user?.shareFavorites ?? true);
   const [showWishlist, setShowWishlist] = React.useState(user?.shareWishlist ?? true);
   const [allowGifts, setAllowGifts] = React.useState(user?.allowGiftsFromFriends ?? true);
+  const [showChallenges, setShowChallenges] = React.useState((user as any)?.shareChallenges ?? true);
+  const [showConfirmedEvents, setShowConfirmedEvents] = React.useState((user as any)?.shareConfirmedEvents ?? true);
+  const [profileVisibility, setProfileVisibility] = React.useState<'PUBLIC' | 'FRIENDS_ONLY' | 'PRIVATE'>((user as any)?.profileVisibility ?? 'PUBLIC');
 
   // Fetch user's favorites
   const { data: favorites = [], isLoading: loadingFavorites } = useQuery<any[]>({
@@ -275,19 +280,28 @@ export default function ProfilePage() {
     }
   });
 
-  // Handle privacy toggle changes (only database-backed settings)
-  const handlePrivacyChange = (setting: 'favorites' | 'wishlist' | 'gifts', value: boolean) => {
-    const settings: { shareFavorites?: boolean; shareWishlist?: boolean; allowGiftsFromFriends?: boolean } = {};
+  // Handle privacy toggle changes (all database-backed settings)
+  const handlePrivacyChange = (setting: 'favorites' | 'wishlist' | 'gifts' | 'challenges' | 'events' | 'visibility', value: boolean | string) => {
+    const settings: any = {};
     
     if (setting === 'favorites') {
-      setShowFavorites(value);
+      setShowFavorites(value as boolean);
       settings.shareFavorites = value;
     } else if (setting === 'wishlist') {
-      setShowWishlist(value);
+      setShowWishlist(value as boolean);
       settings.shareWishlist = value;
     } else if (setting === 'gifts') {
-      setAllowGifts(value);
+      setAllowGifts(value as boolean);
       settings.allowGiftsFromFriends = value;
+    } else if (setting === 'challenges') {
+      setShowChallenges(value as boolean);
+      settings.shareChallenges = value;
+    } else if (setting === 'events') {
+      setShowConfirmedEvents(value as boolean);
+      settings.shareConfirmedEvents = value;
+    } else if (setting === 'visibility') {
+      setProfileVisibility(value as 'PUBLIC' | 'FRIENDS_ONLY' | 'PRIVATE');
+      settings.profileVisibility = value;
     }
     
     savePrivacyMutation.mutate(settings);
@@ -767,154 +781,20 @@ export default function ProfilePage() {
 
           {/* TAB 2: MY PROFILE (Personal Info + Favorites + Wishlist + Challenges + Events) */}
           <TabsContent value="myprofile" className="space-y-6">
-            {/* Profile Photo & Info Card */}
-            <Card>
-              <CardHeader>
-                <div className="flex items-center justify-between">
-                  <CardTitle>Personal Information</CardTitle>
-                  <Button variant="outline" size="sm" onClick={() => setShowProfileEditor(true)} data-testid="button-edit-profile">
-                    <Pencil className="h-4 w-4 mr-1" />
-                    Edit
-                  </Button>
-                </div>
-              </CardHeader>
-              <CardContent>
-                <div className="flex flex-col sm:flex-row items-start gap-6">
-                  {/* Avatar with Camera Overlay */}
-                  <div className="relative">
-                    <Avatar className="h-24 w-24 ring-2 ring-primary">
-                      {user?.profilePicture ? (
-                        <AvatarImage src={user.profilePicture} alt={user.fullName || user.username} />
-                      ) : (
-                        <AvatarFallback className="bg-primary text-primary-foreground text-2xl">
-                          {getInitials()}
-                        </AvatarFallback>
-                      )}
-                    </Avatar>
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      className="absolute bottom-0 right-0 rounded-full h-8 w-8 p-0"
-                      onClick={() => document.getElementById('avatar-upload')?.click()}
-                      data-testid="button-upload-photo"
-                    >
-                      <Camera className="h-4 w-4" />
-                    </Button>
-                    <input
-                      id="avatar-upload"
-                      type="file"
-                      className="hidden"
-                      accept="image/*"
-                      onChange={async (e) => {
-                        const file = e.target.files?.[0];
-                        if (!file) return;
-                        const formData = new FormData();
-                        formData.append('profilePicture', file);
-                        try {
-                          const response = await fetch('/api/user/profile-picture', {
-                            method: 'POST',
-                            credentials: 'include',
-                            body: formData
-                          });
-                          if (response.ok) {
-                            queryClient.invalidateQueries({ queryKey: ['/api/user'] });
-                            toast({ title: "Photo updated" });
-                          }
-                        } catch (error) {
-                          toast({ title: "Error", description: "Failed to upload photo", variant: "destructive" });
-                        }
-                      }}
-                    />
-                  </div>
-
-                  {/* User Info */}
-                  <div className="flex-1 space-y-3">
-                    <div>
-                      <Label className="text-xs text-muted-foreground">Full Name</Label>
-                      <p className="font-medium">{user?.fullName || 'Not set'}</p>
-                    </div>
-                    <div>
-                      <Label className="text-xs text-muted-foreground">Username</Label>
-                      <p className="font-medium">@{user?.username}</p>
-                    </div>
-                    <div>
-                      <Label className="text-xs text-muted-foreground">Email</Label>
-                      <p className="font-medium">{user?.email || 'Not set'}</p>
-                    </div>
-                    {user?.phone && (
-                      <div>
-                        <Label className="text-xs text-muted-foreground">Phone</Label>
-                        <p className="font-medium">{user.phone}</p>
-                      </div>
-                    )}
-                    {user?.location && (
-                      <div>
-                        <Label className="text-xs text-muted-foreground">Location</Label>
-                        <p className="font-medium">{user.location}</p>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              </CardContent>
+            {/* Profile View with Banner (X.com style) */}
+            <Card className="overflow-hidden">
+              <ProfileView
+                userId={user?.id || 0}
+                accountId={(user as any)?.accountId || null}
+                displayName={(user as any)?.displayName || user?.fullName || null}
+                username={user?.username || ''}
+                profilePicture={user?.profilePicture || null}
+                bannerImage={(user as any)?.bannerImage || null}
+                bio={(user as any)?.bio || null}
+                isOwner={true}
+                onProfileUpdate={() => queryClient.invalidateQueries({ queryKey: ['/api/user'] })}
+              />
             </Card>
-
-            {/* About Me Bio */}
-            <Card>
-              <CardHeader>
-                <div className="flex items-center justify-between">
-                  <CardTitle>About Me</CardTitle>
-                  <Button variant="outline" size="sm" onClick={() => setShowBioEditor(true)} data-testid="button-edit-bio">
-                    <Pencil className="h-4 w-4 mr-1" />
-                    Edit
-                  </Button>
-                </div>
-              </CardHeader>
-              <CardContent>
-                <p className="text-sm text-muted-foreground">
-                  {user?.bio || 'No bio yet. Add a short description about yourself!'}
-                </p>
-                <p className="text-xs text-muted-foreground mt-2">
-                  {(user?.bio?.length || 0)}/{BIO_MAX_LENGTH} characters
-                </p>
-              </CardContent>
-            </Card>
-
-            {/* Bio Editor Dialog */}
-            <Dialog open={showBioEditor} onOpenChange={setShowBioEditor}>
-              <DialogContent>
-                <DialogHeader>
-                  <DialogTitle>Edit About Me</DialogTitle>
-                  <DialogDescription>Write a short bio (max {BIO_MAX_LENGTH} characters)</DialogDescription>
-                </DialogHeader>
-                <div className="space-y-4 py-4">
-                  <Textarea
-                    value={bio}
-                    onChange={(e) => {
-                      if (e.target.value.length <= BIO_MAX_LENGTH) {
-                        setBio(e.target.value);
-                      }
-                    }}
-                    placeholder="Tell others about yourself..."
-                    className="min-h-[100px]"
-                    data-testid="textarea-bio"
-                  />
-                  <p className="text-xs text-muted-foreground text-right">
-                    {bio.length}/{BIO_MAX_LENGTH}
-                  </p>
-                </div>
-                <DialogFooter>
-                  <Button variant="outline" onClick={() => setShowBioEditor(false)}>Cancel</Button>
-                  <Button 
-                    onClick={() => saveBioMutation.mutate(bio)} 
-                    disabled={saveBioMutation.isPending}
-                    data-testid="button-save-bio"
-                  >
-                    {saveBioMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                    Save
-                  </Button>
-                </DialogFooter>
-              </DialogContent>
-            </Dialog>
 
             {/* Favorites */}
             <Card>
@@ -1080,6 +960,50 @@ export default function ProfilePage() {
 
           {/* TAB 4: SETTINGS */}
           <TabsContent value="settings" className="space-y-6">
+            {/* Profile Visibility */}
+            <Card>
+              <CardHeader>
+                <CardTitle>Profile Visibility</CardTitle>
+                <CardDescription>Control who can find and view your profile</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="grid grid-cols-3 gap-2">
+                  <Button
+                    variant={profileVisibility === 'PUBLIC' ? 'default' : 'outline'}
+                    onClick={() => handlePrivacyChange('visibility', 'PUBLIC')}
+                    className="flex flex-col items-center gap-1 h-auto py-3"
+                    data-testid="button-visibility-public"
+                  >
+                    <Globe className="h-5 w-5" />
+                    <span className="text-xs">Public</span>
+                  </Button>
+                  <Button
+                    variant={profileVisibility === 'FRIENDS_ONLY' ? 'default' : 'outline'}
+                    onClick={() => handlePrivacyChange('visibility', 'FRIENDS_ONLY')}
+                    className="flex flex-col items-center gap-1 h-auto py-3"
+                    data-testid="button-visibility-friends"
+                  >
+                    <Users className="h-5 w-5" />
+                    <span className="text-xs">Friends Only</span>
+                  </Button>
+                  <Button
+                    variant={profileVisibility === 'PRIVATE' ? 'default' : 'outline'}
+                    onClick={() => handlePrivacyChange('visibility', 'PRIVATE')}
+                    className="flex flex-col items-center gap-1 h-auto py-3"
+                    data-testid="button-visibility-private"
+                  >
+                    <Lock className="h-5 w-5" />
+                    <span className="text-xs">Private</span>
+                  </Button>
+                </div>
+                <p className="text-xs text-muted-foreground text-center">
+                  {profileVisibility === 'PUBLIC' && "Anyone can find and view your profile"}
+                  {profileVisibility === 'FRIENDS_ONLY' && "Only friends can view your profile"}
+                  {profileVisibility === 'PRIVATE' && "No one can view your profile except you"}
+                </p>
+              </CardContent>
+            </Card>
+
             {/* Privacy Settings */}
             <Card>
               <CardHeader>
@@ -1108,6 +1032,30 @@ export default function ProfilePage() {
                     checked={showWishlist}
                     onCheckedChange={(checked) => handlePrivacyChange('wishlist', checked)}
                     data-testid="switch-show-wishlist"
+                  />
+                </div>
+                <Separator />
+                <div className="flex items-center justify-between">
+                  <div>
+                    <Label>Show Challenges</Label>
+                    <p className="text-sm text-muted-foreground">Display your challenge progress on your profile</p>
+                  </div>
+                  <Switch
+                    checked={showChallenges}
+                    onCheckedChange={(checked) => handlePrivacyChange('challenges', checked)}
+                    data-testid="switch-show-challenges"
+                  />
+                </div>
+                <Separator />
+                <div className="flex items-center justify-between">
+                  <div>
+                    <Label>Show Confirmed Events</Label>
+                    <p className="text-sm text-muted-foreground">Display events you're attending on your profile</p>
+                  </div>
+                  <Switch
+                    checked={showConfirmedEvents}
+                    onCheckedChange={(checked) => handlePrivacyChange('events', checked)}
+                    data-testid="switch-show-events"
                   />
                 </div>
                 <Separator />
