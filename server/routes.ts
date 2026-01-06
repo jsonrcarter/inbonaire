@@ -7574,5 +7574,233 @@ app.post("/api/business/setup", async (req, res) => {
     }
   });
 
+  // ===== SUPERADMIN BUSINESS CREDIT MANAGEMENT =====
+  
+  // Search businesses for credit management
+  app.get('/api/admin/businesses/search', authMiddleware, rbacMiddleware(['SUPERADMIN']), async (req, res) => {
+    try {
+      const query = req.query.q as string || '';
+      
+      if (query.length < 1) {
+        // Return all businesses if no query
+        const allBusinesses = await storage.getBusinesses();
+        const results = await Promise.all(allBusinesses.map(async (b) => {
+          const owner = await storage.getUser(b.ownerId);
+          const credit = await storage.getBusinessCredit(b.id);
+          return {
+            businessId: b.id,
+            businessName: b.name,
+            ownerName: owner?.fullName || owner?.username || 'Unknown',
+            creditBalance: credit?.balance || '0.00'
+          };
+        }));
+        return res.json(results);
+      }
+      
+      const results = await storage.searchBusinesses(query);
+      res.json(results);
+    } catch (error: any) {
+      logger.error('Error searching businesses:', error);
+      res.status(500).json({ error: 'Failed to search businesses', message: error.message });
+    }
+  });
+
+  // Get all businesses with credit info for admin dashboard
+  app.get('/api/admin/businesses/credits', authMiddleware, rbacMiddleware(['SUPERADMIN']), async (req, res) => {
+    try {
+      const allBusinesses = await storage.getBusinesses();
+      const results = await Promise.all(allBusinesses.map(async (b) => {
+        const owner = await storage.getUser(b.ownerId);
+        const credit = await storage.getBusinessCredit(b.id);
+        const account = await storage.getBusinessAccountByBusinessId(b.id);
+        return {
+          businessId: b.id,
+          businessName: b.name,
+          ownerId: b.ownerId,
+          ownerName: owner?.fullName || owner?.username || 'Unknown',
+          ownerEmail: owner?.email,
+          creditBalance: credit?.balance || '0.00',
+          subscriptionTier: account?.subscriptionTier || 'basic'
+        };
+      }));
+      res.json(results);
+    } catch (error: any) {
+      logger.error('Error getting businesses with credits:', error);
+      res.status(500).json({ error: 'Failed to get businesses', message: error.message });
+    }
+  });
+
+  // Send advertisement credits to a specific business
+  app.post('/api/admin/credits/send', authMiddleware, rbacMiddleware(['SUPERADMIN']), async (req, res) => {
+    try {
+      const { businessId, amount, message } = req.body;
+      
+      if (!businessId || !amount) {
+        return res.status(400).json({ error: 'Business ID and amount are required' });
+      }
+      
+      const creditAmount = parseFloat(amount);
+      if (isNaN(creditAmount) || creditAmount <= 0) {
+        return res.status(400).json({ error: 'Amount must be a positive number' });
+      }
+      
+      // Verify business exists
+      const business = await storage.getBusiness(parseInt(businessId));
+      if (!business) {
+        return res.status(404).json({ error: 'Business not found' });
+      }
+      
+      // Add credits
+      const description = message || `Admin credit grant from ${req.user?.username}`;
+      const transaction = await storage.addBusinessCredit(parseInt(businessId), creditAmount, description, 'MANUAL');
+      
+      // Get updated balance
+      const updatedCredit = await storage.getBusinessCredit(parseInt(businessId));
+      
+      // Send notification message to business owner
+      if (message) {
+        const owner = await storage.getUser(business.ownerId);
+        if (owner) {
+          await storage.createMessage({
+            senderId: req.user!.id,
+            recipientId: owner.id,
+            content: `You have received ${creditAmount.toFixed(2)} advertisement credits! ${message}`,
+            messageType: 'TEXT',
+            isRead: false
+          });
+        }
+      }
+      
+      logger.info(`SUPERADMIN (${req.user?.username}) sent ${creditAmount} ad credits to business ${business.name} (ID: ${businessId})`);
+      
+      res.json({
+        success: true,
+        message: `Successfully sent ${creditAmount.toFixed(2)} credits to ${business.name}`,
+        transaction,
+        newBalance: updatedCredit?.balance || '0.00'
+      });
+    } catch (error: any) {
+      logger.error('Error sending credits:', error);
+      res.status(500).json({ error: 'Failed to send credits', message: error.message });
+    }
+  });
+
+  // Broadcast credits to all businesses
+  app.post('/api/admin/credits/broadcast', authMiddleware, rbacMiddleware(['SUPERADMIN']), async (req, res) => {
+    try {
+      const { amount, message } = req.body;
+      
+      if (!amount) {
+        return res.status(400).json({ error: 'Amount is required' });
+      }
+      
+      const creditAmount = parseFloat(amount);
+      if (isNaN(creditAmount) || creditAmount <= 0) {
+        return res.status(400).json({ error: 'Amount must be a positive number' });
+      }
+      
+      // Get all businesses
+      const allBusinesses = await storage.getBusinesses();
+      
+      const results = {
+        successful: 0,
+        failed: 0,
+        errors: [] as string[]
+      };
+      
+      for (const business of allBusinesses) {
+        try {
+          const description = message || `Broadcast credit from ${req.user?.username}`;
+          await storage.addBusinessCredit(business.id, creditAmount, description, 'PROMOTION');
+          
+          // Send notification to business owner
+          const owner = await storage.getUser(business.ownerId);
+          if (owner) {
+            await storage.createMessage({
+              senderId: req.user!.id,
+              recipientId: owner.id,
+              content: `You have received ${creditAmount.toFixed(2)} advertisement credits! ${message || 'Thank you for being part of inBonaire!'}`,
+              messageType: 'TEXT',
+              isRead: false
+            });
+          }
+          
+          results.successful++;
+        } catch (err: any) {
+          results.failed++;
+          results.errors.push(`${business.name}: ${err.message}`);
+        }
+      }
+      
+      logger.info(`SUPERADMIN (${req.user?.username}) broadcast ${creditAmount} ad credits to ${results.successful} businesses`);
+      
+      res.json({
+        success: true,
+        message: `Broadcast complete: ${results.successful} businesses received ${creditAmount.toFixed(2)} credits`,
+        results
+      });
+    } catch (error: any) {
+      logger.error('Error broadcasting credits:', error);
+      res.status(500).json({ error: 'Failed to broadcast credits', message: error.message });
+    }
+  });
+
+  // Send message broadcast to businesses
+  app.post('/api/admin/messages/broadcast', authMiddleware, rbacMiddleware(['SUPERADMIN']), async (req, res) => {
+    try {
+      const { message, businessIds } = req.body;
+      
+      if (!message) {
+        return res.status(400).json({ error: 'Message is required' });
+      }
+      
+      let targetBusinesses;
+      if (businessIds && Array.isArray(businessIds) && businessIds.length > 0) {
+        // Send to specific businesses
+        targetBusinesses = await Promise.all(
+          businessIds.map((id: number) => storage.getBusiness(id))
+        );
+        targetBusinesses = targetBusinesses.filter(b => b !== undefined);
+      } else {
+        // Send to all businesses
+        targetBusinesses = await storage.getBusinesses();
+      }
+      
+      const results = {
+        successful: 0,
+        failed: 0
+      };
+      
+      for (const business of targetBusinesses) {
+        try {
+          const owner = await storage.getUser(business!.ownerId);
+          if (owner) {
+            await storage.createMessage({
+              senderId: req.user!.id,
+              recipientId: owner.id,
+              content: message,
+              messageType: 'TEXT',
+              isRead: false
+            });
+            results.successful++;
+          }
+        } catch (err) {
+          results.failed++;
+        }
+      }
+      
+      logger.info(`SUPERADMIN (${req.user?.username}) sent broadcast message to ${results.successful} businesses`);
+      
+      res.json({
+        success: true,
+        message: `Message sent to ${results.successful} businesses`,
+        results
+      });
+    } catch (error: any) {
+      logger.error('Error sending broadcast message:', error);
+      res.status(500).json({ error: 'Failed to send broadcast message', message: error.message });
+    }
+  });
+
   return httpServer;
 }
