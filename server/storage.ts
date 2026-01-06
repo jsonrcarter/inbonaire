@@ -356,10 +356,13 @@ export interface IStorage {
   
   // Business Credits (Ad-only credits for signup bonus)
   getBusinessCredit(businessId: number): Promise<BusinessCredit | undefined>;
+  getAllBusinessCredits(): Promise<BusinessCredit[]>;
   createBusinessCredit(credit: InsertBusinessCredit): Promise<BusinessCredit>;
   updateBusinessCreditBalance(businessId: number, newBalance: string): Promise<BusinessCredit>;
+  addBusinessCredit(businessId: number, amount: number, description: string, origin?: 'SIGNUP_BONUS' | 'PROMOTION' | 'REFUND' | 'MANUAL'): Promise<BusinessCreditTransaction>;
   deductBusinessCredit(businessId: number, amount: number, description: string, referenceId?: number, referenceType?: string): Promise<BusinessCreditTransaction>;
   getBusinessCreditTransactions(businessId: number, limit?: number): Promise<BusinessCreditTransaction[]>;
+  searchBusinesses(query: string): Promise<Array<{ businessId: number; businessName: string; ownerName: string; creditBalance: string }>>;
   
   getTransactionReport(startDate: Date, endDate: Date): Promise<any>;
   getDisputeReport(startDate: Date, endDate: Date): Promise<any>;
@@ -4335,6 +4338,63 @@ export class MemStorage implements IStorage {
     
     return limit ? transactions.slice(0, limit) : transactions;
   }
+
+  async getAllBusinessCredits(): Promise<BusinessCredit[]> {
+    return Array.from(this.businessCreditsMap.values());
+  }
+
+  async addBusinessCredit(businessId: number, amount: number, description: string, origin: 'SIGNUP_BONUS' | 'PROMOTION' | 'REFUND' | 'MANUAL' = 'MANUAL'): Promise<BusinessCreditTransaction> {
+    let credit = await this.getBusinessCredit(businessId);
+    
+    // Create credit record if it doesn't exist
+    if (!credit) {
+      credit = await this.createBusinessCredit({
+        businessId,
+        balance: '0',
+        creditType: 'AD_ONLY'
+      });
+    }
+    
+    const currentBalance = parseFloat(credit.balance || '0');
+    const newBalance = (currentBalance + amount).toFixed(2);
+    await this.updateBusinessCreditBalance(businessId, newBalance);
+    
+    const transactionId = this.businessCreditTransactionCurrentId++;
+    const transaction: BusinessCreditTransaction = {
+      id: transactionId,
+      businessCreditId: credit.id,
+      businessId,
+      amount: amount.toString(),
+      transactionType: 'CREDIT',
+      origin,
+      description,
+      referenceId: null,
+      referenceType: null,
+      createdAt: new Date()
+    };
+    this.businessCreditTransactionsMap.set(transactionId, transaction);
+    return transaction;
+  }
+
+  async searchBusinesses(query: string): Promise<Array<{ businessId: number; businessName: string; ownerName: string; creditBalance: string }>> {
+    const results: Array<{ businessId: number; businessName: string; ownerName: string; creditBalance: string }> = [];
+    const lowerQuery = query.toLowerCase();
+    
+    for (const business of this.businesses.values()) {
+      if (business.name.toLowerCase().includes(lowerQuery)) {
+        const owner = this.users.get(business.ownerId);
+        const credit = await this.getBusinessCredit(business.id);
+        results.push({
+          businessId: business.id,
+          businessName: business.name,
+          ownerName: owner?.fullName || owner?.username || 'Unknown',
+          creditBalance: credit?.balance || '0.00'
+        });
+      }
+    }
+    
+    return results;
+  }
 }
 
 import { db } from "./db";
@@ -5607,6 +5667,68 @@ export class DatabaseStorage implements IStorage {
     }
     
     return await query;
+  }
+
+  async getAllBusinessCredits(): Promise<BusinessCredit[]> {
+    return await db.select().from(businessCredits);
+  }
+
+  async addBusinessCredit(businessId: number, amount: number, description: string, origin: 'SIGNUP_BONUS' | 'PROMOTION' | 'REFUND' | 'MANUAL' = 'MANUAL'): Promise<BusinessCreditTransaction> {
+    let credit = await this.getBusinessCredit(businessId);
+    
+    // Create credit record if it doesn't exist
+    if (!credit) {
+      credit = await this.createBusinessCredit({
+        businessId,
+        balance: '0',
+        creditType: 'AD_ONLY'
+      });
+    }
+    
+    const currentBalance = parseFloat(credit.balance || '0');
+    const newBalance = (currentBalance + amount).toFixed(2);
+    await this.updateBusinessCreditBalance(businessId, newBalance);
+    
+    const [transaction] = await db.insert(businessCreditTransactions).values({
+      businessCreditId: credit.id,
+      businessId,
+      amount: amount.toString(),
+      transactionType: 'CREDIT',
+      origin,
+      description,
+      referenceId: null,
+      referenceType: null,
+      createdAt: new Date()
+    }).returning();
+    
+    return transaction;
+  }
+
+  async searchBusinesses(query: string): Promise<Array<{ businessId: number; businessName: string; ownerName: string; creditBalance: string }>> {
+    const searchPattern = `%${query.toLowerCase()}%`;
+    
+    const results = await db.select({
+      businessId: businesses.id,
+      businessName: businesses.name,
+      ownerName: users.fullName,
+      ownerUsername: users.username
+    })
+    .from(businesses)
+    .leftJoin(users, eq(businesses.ownerId, users.id))
+    .where(sql`LOWER(${businesses.name}) LIKE ${searchPattern}`);
+    
+    // Get credit balances for each business
+    const enrichedResults = await Promise.all(results.map(async (r) => {
+      const credit = await this.getBusinessCredit(r.businessId);
+      return {
+        businessId: r.businessId,
+        businessName: r.businessName,
+        ownerName: r.ownerName || r.ownerUsername || 'Unknown',
+        creditBalance: credit?.balance || '0.00'
+      };
+    }));
+    
+    return enrichedResults;
   }
 
   // ============================================================================
