@@ -44,14 +44,16 @@ The platform utilizes a modern web stack. The Frontend is built with React 18, T
 
 ## Recent Updates
 
-**January 6, 2026 - Account Number System:**
+**January 6, 2026 - Account Number System & User Validation:**
 - ✅ **Account Number Registration**: Users can manually enter or auto-generate unique account numbers during signup
 - ✅ **Blocked Numbers**: Numbers 10-100 and specific numbers (666, 3091993, 1132024) are reserved
 - ✅ **Master Admin Override**: SUPERADMIN can assign blocked numbers via `/api/admin/assign-blocked-account`
-- ✅ **Account ID #1**: Master admin (MasterJ-son) now uses account number #1 instead of #0001
-- ✅ **Validation**: Account numbers must be positive integers, no duplicates allowed
-- ✅ **Auto-Generation**: Starts from 101 (after blocked range) to find next available number
-- 📝 **Key Files Modified**: `server/auth.ts`, `server/storage.ts`, `server/routes.ts`
+- ✅ **Account ID #1**: Master admin (MasterJ-son) now uses account number #1
+- ✅ **Login with Account ID**: Login form now accepts username, email, OR account ID
+- ✅ **Uniqueness Enforcement**: Username, email, and account ID must all be unique (no duplicates)
+- ✅ **Bio Limit Extended**: Profile bio/about me extended from 70 to 200 characters
+- ✅ **Auto-Generation**: Starts from 101 (after blocked range) using optimized MAX query
+- 📝 **Key Files Modified**: `server/auth.ts`, `server/storage.ts`, `server/routes.ts`, `auth-page.tsx`, `profile-view.tsx`
 
 **January 5, 2026 - P4 Support App Foundation:**
 - ✅ **Support Tickets System**: Full CRUD operations with status workflow (OPEN → IN_PROGRESS → RESOLVED → CLOSED)
