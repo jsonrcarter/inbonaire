@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { useState, useEffect } from 'react';
-import { Router, Route, Switch } from 'wouter';
+import { Router, Route, Switch, useLocation, Redirect } from 'wouter';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { queryClient } from '@/lib/queryClient';
 import { Toaster } from '@/components/ui/toaster';
@@ -54,6 +54,28 @@ import SupportDashboardPage from "@/pages/support-dashboard-page";
 // Import route protection components
 import { ProtectedRoute } from "@/lib/protected-route";
 
+// Dashboard redirect component - maps old dashboard tabs to new profile tabs
+function DashboardRedirect() {
+  const [, navigate] = useLocation();
+  
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const tab = params.get('tab');
+    const tabMap: Record<string, string> = {
+      'dashboard': 'dashboard',
+      'messages': 'dashboard',
+      'profile': 'myprofile',
+      'inwallet': 'inwallet',
+      'personalize': 'settings',
+      'settings': 'settings'
+    };
+    const newTab = tab ? (tabMap[tab] || 'dashboard') : 'dashboard';
+    navigate(`/profile?tab=${newTab}`, { replace: true });
+  }, [navigate]);
+  
+  return null;
+}
+
 export default function App() {
   const [isInitialLoading, setIsInitialLoading] = useState(true);
 
@@ -92,7 +114,7 @@ export default function App() {
                               <Route path="/auth" component={AuthPage} />
                               <Route path="/profile/:userId" component={PublicProfilePage} />
                               <ProtectedRoute path="/profile" component={ProfilePage} />
-                              <ProtectedRoute path="/dashboard" component={DashboardPage} />
+                              <ProtectedRoute path="/dashboard" component={DashboardRedirect} />
                               <Route path="/business-setup" component={BusinessSetupPage} />
                               <Route path="/business-dashboard" component={BusinessDashboardPage} />
                               <ProtectedRoute path="/business-analytics" component={BusinessAnalyticsPage} />

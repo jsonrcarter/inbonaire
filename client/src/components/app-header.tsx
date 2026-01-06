@@ -219,7 +219,7 @@ export function AppHeader({
               variant="ghost"
               size="sm"
               className="p-0 h-8 w-8 rounded-full"
-              onClick={() => navigate('/dashboard')}
+              onClick={() => navigate('/profile')}
               data-testid="button-profile-avatar"
             >
               <Avatar className="h-8 w-8">
