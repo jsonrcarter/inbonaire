@@ -39,7 +39,7 @@ interface ProfileViewProps {
   onProfileUpdate?: () => void;
 }
 
-const BIO_MAX_LENGTH = 70;
+const BIO_MAX_LENGTH = 200;
 
 export function ProfileView({
   userId,

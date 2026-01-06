@@ -30,7 +30,7 @@ export const users = pgTable("users", {
   preferredLanguage: text("preferred_language").default('en'),
   // Profile display settings
   displayName: text("display_name"), // Public name shown to other users
-  bio: text("bio"), // Max 70 characters
+  bio: text("bio"), // Max 200 characters
   bannerImage: text("banner_image"), // Header banner photo URL
   profileVisibility: profileVisibilityEnum("profile_visibility").default('PUBLIC'),
   // Privacy settings for friend interactions

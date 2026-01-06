@@ -37,7 +37,7 @@ import inBonaireLogo from "@assets/White inbonaire Flmaingo _1762874808012.png";
 import EnhancedRegistration from "@/components/enhanced-registration";
 
 const loginSchema = z.object({
-  username: z.string().min(1, "Username is required"),
+  username: z.string().min(1, "Username, email, or account ID is required"),
   password: z.string().min(1, "Password is required"),
   keepLoggedIn: z.boolean().default(false),
 });
@@ -236,11 +236,12 @@ export default function AuthPage() {
                   name="username"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel className="text-gray-800 dark:text-gray-100 font-medium">Username or Email</FormLabel>
+                      <FormLabel className="text-gray-800 dark:text-gray-100 font-medium">Username, Email, or Account ID</FormLabel>
                       <FormControl>
                         <Input 
-                          placeholder="Enter your username or email" 
+                          placeholder="Enter username, email, or account ID" 
                           {...field} 
+                          data-testid="input-login-identifier"
                           className="text-gray-900 dark:text-gray-100 placeholder:text-gray-600 dark:placeholder:text-gray-400 bg-white dark:bg-gray-800 border-gray-300 dark:border-gray-600"
                         />
                       </FormControl>

@@ -1649,7 +1649,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const updates: any = {};
       if (typeof displayName === 'string') updates.displayName = displayName.slice(0, 50);
-      if (typeof bio === 'string') updates.bio = bio.slice(0, 70);
+      if (typeof bio === 'string') updates.bio = bio.slice(0, 200);
       if (typeof bannerImage === 'string') updates.bannerImage = bannerImage;
       if (typeof profilePicture === 'string') updates.profilePicture = profilePicture;
 

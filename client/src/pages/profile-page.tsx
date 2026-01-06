@@ -131,7 +131,7 @@ export default function ProfilePage() {
 
   // Bio editor state
   const [bio, setBio] = React.useState(user?.bio || '');
-  const BIO_MAX_LENGTH = 70;
+  const BIO_MAX_LENGTH = 200;
 
   // User search state
   const [userSearchQuery, setUserSearchQuery] = React.useState('');
