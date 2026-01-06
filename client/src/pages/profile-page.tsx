@@ -63,7 +63,8 @@ import {
   ExternalLink,
   Lock,
   Search,
-  XCircle
+  XCircle,
+  CreditCard
 } from "lucide-react";
 
 export default function ProfilePage() {
@@ -488,16 +489,28 @@ export default function ProfilePage() {
             </div>
           </div>
           {user?.role === 'SUPERADMIN' && (
-            <Button
-              onClick={() => navigate('/admin/migration')}
-              variant="outline"
-              size="sm"
-              className="flex items-center gap-2 border-amber-500 text-amber-600 hover:bg-amber-50"
-              data-testid="button-admin-migration"
-            >
-              <Shield className="h-4 w-4" />
-              <Database className="h-4 w-4" />
-            </Button>
+            <div className="flex gap-2">
+              <Button
+                onClick={() => navigate('/admin/credits')}
+                variant="outline"
+                size="sm"
+                className="flex items-center gap-2 border-emerald-500 text-emerald-600 hover:bg-emerald-50"
+                data-testid="button-admin-credits"
+              >
+                <CreditCard className="h-4 w-4" />
+                Credits
+              </Button>
+              <Button
+                onClick={() => navigate('/admin/migration')}
+                variant="outline"
+                size="sm"
+                className="flex items-center gap-2 border-amber-500 text-amber-600 hover:bg-amber-50"
+                data-testid="button-admin-migration"
+              >
+                <Shield className="h-4 w-4" />
+                <Database className="h-4 w-4" />
+              </Button>
+            </div>
           )}
         </div>
 

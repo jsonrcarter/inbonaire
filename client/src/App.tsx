@@ -49,6 +49,7 @@ import BusinessAnalyticsPage from "@/pages/business-analytics-page";
 import ChatPage from "@/pages/chat-page";
 import FeatureGapsReportPage from "@/pages/feature-gaps-report";
 import AdminMigrationPage from "@/pages/admin-migration-page";
+import AdminCreditsPage from "@/pages/admin-credits-page";
 import SupportDashboardPage from "@/pages/support-dashboard-page";
 
 // Import route protection components
@@ -132,6 +133,7 @@ export default function App() {
                               <Route path="/loading-test" component={LoadingScreenTest} />
                               <Route path="/feature-gaps-report" component={FeatureGapsReportPage} />
                               <Route path="/admin/migration" component={AdminMigrationPage} />
+                              <ProtectedRoute path="/admin/credits" component={AdminCreditsPage} />
                               <ProtectedRoute path="/support-dashboard" component={SupportDashboardPage} />
                               <Route component={NotFound} />
                             </Switch>

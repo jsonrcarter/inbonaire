@@ -44,6 +44,23 @@ The platform utilizes a modern web stack. The Frontend is built with React 18, T
 
 ## Recent Updates
 
+**January 6, 2026 - SUPERADMIN Business Credit Management:**
+- ✅ **Admin Credits Dashboard**: New `/admin/credits` page for SUPERADMIN-only access
+- ✅ **Business Search**: Search and view all businesses with credit balances
+- ✅ **Send Credits to Individual Business**: Grant advertisement credits to specific businesses with optional message
+- ✅ **Broadcast Credits**: Send credits to ALL businesses simultaneously with message notification
+- ✅ **Broadcast Messages**: Send messages to all business owners via inbox system
+- ✅ **Credit Transaction Logging**: All credit grants logged with origin type (MANUAL/PROMOTION)
+- ✅ **Inbox Integration**: Credit grants automatically send notification messages to business owners
+- ✅ **Storage Methods**: addBusinessCredit, getAllBusinessCredits, searchBusinesses in both MemStorage and DatabaseStorage
+- ✅ **API Endpoints**:
+  - `GET /api/admin/businesses/search` - Search businesses by name
+  - `GET /api/admin/businesses/credits` - Get all businesses with credit info
+  - `POST /api/admin/credits/send` - Send credits to specific business
+  - `POST /api/admin/credits/broadcast` - Broadcast credits to all businesses
+  - `POST /api/admin/messages/broadcast` - Broadcast messages to business owners
+- 📝 **Key Files**: `server/storage.ts`, `server/routes.ts`, `admin-credits-page.tsx`, `profile-page.tsx`, `App.tsx`
+
 **January 6, 2026 - Account Number System & User Validation:**
 - ✅ **Account Number Registration**: Users can manually enter or auto-generate unique account numbers during signup
 - ✅ **Blocked Numbers**: Numbers 10-100 and specific numbers (666, 3091993, 1132024) are reserved
