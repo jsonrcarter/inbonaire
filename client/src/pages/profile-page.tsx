@@ -61,14 +61,26 @@ import {
   MessageSquare,
   Loader2,
   ExternalLink,
-  Lock
+  Lock,
+  Search,
+  XCircle
 } from "lucide-react";
 
 export default function ProfilePage() {
   const { user, logoutMutation, isLoading } = useAuth();
   const [location, navigate] = useLocation();
   const { toast } = useToast();
-  const { friends, isLoadingFriends } = useFriends();
+  const { 
+    friends, 
+    isLoadingFriends, 
+    searchUsers, 
+    isSearching, 
+    searchResults, 
+    isPendingRequest, 
+    isFriend,
+    sendFriendRequest,
+    isSendingRequest 
+  } = useFriends();
 
   // Get tab from URL query params
   const getTabFromUrl = React.useCallback(() => {
@@ -110,6 +122,37 @@ export default function ProfilePage() {
   // Bio editor state
   const [bio, setBio] = React.useState(user?.bio || '');
   const BIO_MAX_LENGTH = 70;
+
+  // User search state
+  const [userSearchQuery, setUserSearchQuery] = React.useState('');
+  const [hasSearched, setHasSearched] = React.useState(false);
+
+  // Handle user search
+  const handleUserSearch = () => {
+    if (!userSearchQuery.trim()) return;
+    setHasSearched(true);
+    searchUsers(userSearchQuery.trim());
+  };
+
+  const clearUserSearch = () => {
+    setUserSearchQuery('');
+    setHasSearched(false);
+  };
+
+  const getSearchUserInitials = (name: string) => {
+    if (!name) return 'U';
+    return name.split(' ').map(n => n[0]).join('').toUpperCase();
+  };
+
+  const getUserStatus = (userId: number) => {
+    if (isFriend(userId)) return 'friend';
+    if (isPendingRequest(userId)) return 'pending';
+    return 'none';
+  };
+
+  const handleSendFriendRequest = (userId: number) => {
+    sendFriendRequest({ userId });
+  };
 
   // Privacy settings state (synced with database)
   const [showFavorites, setShowFavorites] = React.useState(user?.shareFavorites ?? true);
@@ -742,6 +785,119 @@ export default function ProfilePage() {
                     <UserPlus className="h-4 w-4 mr-1" />
                     Add
                   </Button>
+                </div>
+                
+                {/* User Search Bar */}
+                <div className="mt-4 space-y-3">
+                  <div className="flex gap-2">
+                    <div className="relative flex-1">
+                      <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                      <Input
+                        type="text"
+                        placeholder="Find people by name or ID#..."
+                        className="pl-8 pr-8"
+                        value={userSearchQuery}
+                        onChange={(e) => setUserSearchQuery(e.target.value)}
+                        onKeyPress={(e) => e.key === 'Enter' && handleUserSearch()}
+                        data-testid="input-user-search"
+                      />
+                      {userSearchQuery && (
+                        <button
+                          className="absolute right-2.5 top-2.5 text-muted-foreground hover:text-foreground"
+                          onClick={clearUserSearch}
+                          data-testid="button-clear-search"
+                        >
+                          <XCircle className="h-4 w-4" />
+                        </button>
+                      )}
+                    </div>
+                    <Button 
+                      onClick={handleUserSearch} 
+                      disabled={!userSearchQuery.trim() || isSearching}
+                      size="default"
+                      data-testid="button-search-users"
+                    >
+                      {isSearching ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <Search className="h-4 w-4" />
+                      )}
+                    </Button>
+                  </div>
+
+                  {/* Search Results */}
+                  {hasSearched && (
+                    <div className="border rounded-lg p-2 max-h-48 overflow-y-auto bg-muted/20" data-testid="search-results">
+                      {isSearching ? (
+                        <div className="flex items-center justify-center p-4">
+                          <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                          <span className="text-sm">Searching...</span>
+                        </div>
+                      ) : (searchResults as any[]).length === 0 ? (
+                        <div className="text-center p-4">
+                          <XCircle className="h-8 w-8 mx-auto text-muted-foreground mb-2" />
+                          <p className="text-sm text-muted-foreground">
+                            No users found matching "{userSearchQuery}"
+                          </p>
+                        </div>
+                      ) : (
+                        <div className="space-y-2">
+                          {(searchResults as any[]).map((searchUser: any) => {
+                            const status = getUserStatus(searchUser.id);
+                            return (
+                              <div
+                                key={searchUser.id}
+                                className="flex items-center gap-3 p-2 rounded-md bg-background border"
+                                data-testid={`search-result-${searchUser.id}`}
+                              >
+                                <Avatar 
+                                  className="h-10 w-10 cursor-pointer"
+                                  onClick={() => navigate(`/user/${searchUser.id}`)}
+                                >
+                                  <AvatarImage src={searchUser.profilePicture} alt={searchUser.fullName} />
+                                  <AvatarFallback className="text-xs">
+                                    {getSearchUserInitials(searchUser.fullName || searchUser.username)}
+                                  </AvatarFallback>
+                                </Avatar>
+                                <div className="flex-1 min-w-0">
+                                  <p className="text-sm font-medium truncate">{searchUser.displayName || searchUser.fullName || searchUser.username}</p>
+                                  <p className="text-xs text-muted-foreground truncate">
+                                    ID# {searchUser.accountId || searchUser.id}
+                                  </p>
+                                </div>
+                                <div className="flex items-center gap-2">
+                                  {status === 'friend' ? (
+                                    <Badge variant="secondary" className="text-green-600 text-xs">Friends</Badge>
+                                  ) : status === 'pending' ? (
+                                    <Badge variant="outline" className="text-orange-600 text-xs">Pending</Badge>
+                                  ) : (
+                                    <Button 
+                                      size="sm" 
+                                      variant="outline"
+                                      onClick={() => handleSendFriendRequest(searchUser.id)}
+                                      disabled={isSendingRequest}
+                                      data-testid={`button-add-friend-${searchUser.id}`}
+                                    >
+                                      <UserPlus className="h-3 w-3 mr-1" />
+                                      Add
+                                    </Button>
+                                  )}
+                                  <Button 
+                                    size="sm" 
+                                    variant="ghost"
+                                    onClick={() => navigate(`/user/${searchUser.id}`)}
+                                    data-testid={`button-view-profile-${searchUser.id}`}
+                                  >
+                                    <Eye className="h-3 w-3" />
+                                  </Button>
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
               </CardHeader>
               <CardContent>
