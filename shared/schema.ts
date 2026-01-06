@@ -6,6 +6,7 @@ import { z } from "zod";
 export const authProviderEnum = pgEnum('auth_provider', ['LOCAL', 'GOOGLE', 'FACEBOOK']);
 export const userRoleEnum = pgEnum('user_role', ['CUSTOMER', 'BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN']);
 export const friendshipStatusEnum = pgEnum('friendship_status', ['PENDING', 'ACCEPTED', 'BLOCKED']);
+export const profileVisibilityEnum = pgEnum('profile_visibility', ['PUBLIC', 'FRIENDS_ONLY', 'PRIVATE']);
 
 export const users = pgTable("users", {
   id: serial("id").primaryKey(),
@@ -27,9 +28,16 @@ export const users = pgTable("users", {
   failedLoginAttempts: integer("failed_login_attempts").default(0),
   lockedUntil: timestamp("locked_until"),
   preferredLanguage: text("preferred_language").default('en'),
+  // Profile display settings
+  displayName: text("display_name"), // Public name shown to other users
+  bio: text("bio"), // Max 70 characters
+  bannerImage: text("banner_image"), // Header banner photo URL
+  profileVisibility: profileVisibilityEnum("profile_visibility").default('PUBLIC'),
   // Privacy settings for friend interactions
   shareFavorites: boolean("share_favorites").default(true),
   shareWishlist: boolean("share_wishlist").default(true),
+  shareChallenges: boolean("share_challenges").default(true),
+  shareConfirmedEvents: boolean("share_confirmed_events").default(true),
   allowGiftsFromFriends: boolean("allow_gifts_from_friends").default(true),
   // inWallet balance
   walletBalance: decimal("wallet_balance", { precision: 10, scale: 2 }).default('0.00').notNull(),
@@ -57,7 +65,16 @@ export const insertUserSchema = createInsertSchema(users).pick({
   emailVerified: true,
   preferredLanguage: true,
   walletBalance: true,
+  displayName: true,
+  bio: true,
+  bannerImage: true,
+  profileVisibility: true,
+  shareChallenges: true,
+  shareConfirmedEvents: true,
 });
+
+// Type for user profile visibility
+export type ProfileVisibility = 'PUBLIC' | 'FRIENDS_ONLY' | 'PRIVATE';
 
 // Business Categories
 export const businessCategoryEnum = pgEnum('business_category', [

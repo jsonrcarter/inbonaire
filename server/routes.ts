@@ -1611,13 +1611,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
     try {
       const userId = req.user.id;
-      const { shareFavorites, shareWishlist, allowGiftsFromFriends } = req.body;
+      const { 
+        shareFavorites, shareWishlist, allowGiftsFromFriends,
+        shareChallenges, shareConfirmedEvents, profileVisibility 
+      } = req.body;
 
       // Build update object with only provided fields
       const updates: any = {};
       if (typeof shareFavorites === 'boolean') updates.shareFavorites = shareFavorites;
       if (typeof shareWishlist === 'boolean') updates.shareWishlist = shareWishlist;
       if (typeof allowGiftsFromFriends === 'boolean') updates.allowGiftsFromFriends = allowGiftsFromFriends;
+      if (typeof shareChallenges === 'boolean') updates.shareChallenges = shareChallenges;
+      if (typeof shareConfirmedEvents === 'boolean') updates.shareConfirmedEvents = shareConfirmedEvents;
+      if (profileVisibility && ['PUBLIC', 'FRIENDS_ONLY', 'PRIVATE'].includes(profileVisibility)) {
+        updates.profileVisibility = profileVisibility;
+      }
 
       if (Object.keys(updates).length === 0) {
         return res.status(400).json({ message: "No valid privacy settings provided" });
@@ -1628,6 +1636,66 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error updating privacy settings:", error);
       res.status(500).json({ message: "Error updating privacy settings" });
+    }
+  });
+
+  // User profile update endpoint (displayName, bio, banner image)
+  app.patch("/api/user/profile", async (req, res) => {
+    if (!req.isAuthenticated()) return res.sendStatus(401);
+
+    try {
+      const userId = req.user.id;
+      const { displayName, bio, bannerImage, profilePicture } = req.body;
+
+      const updates: any = {};
+      if (typeof displayName === 'string') updates.displayName = displayName.slice(0, 50);
+      if (typeof bio === 'string') updates.bio = bio.slice(0, 70);
+      if (typeof bannerImage === 'string') updates.bannerImage = bannerImage;
+      if (typeof profilePicture === 'string') updates.profilePicture = profilePicture;
+
+      if (Object.keys(updates).length === 0) {
+        return res.status(400).json({ message: "No valid profile fields provided" });
+      }
+
+      const updatedUser = await storage.updateUser(userId, updates);
+      res.json({ success: true, user: updatedUser });
+    } catch (error) {
+      console.error("Error updating user profile:", error);
+      res.status(500).json({ message: "Error updating profile" });
+    }
+  });
+
+  // User search endpoint (by displayName, username, or accountId/user ID#)
+  app.get("/api/users/search", async (req, res) => {
+    try {
+      const query = req.query.q as string;
+      if (!query || query.length < 2) {
+        return res.json([]);
+      }
+
+      const currentUserId = req.isAuthenticated() ? req.user.id : undefined;
+      const results = await storage.searchUsers(query, currentUserId);
+      
+      // Filter out PRIVATE profiles for non-friends
+      const filteredResults = await Promise.all(results.map(async (user) => {
+        if (user.profileVisibility === 'PRIVATE') return null;
+        if (user.profileVisibility === 'FRIENDS_ONLY' && currentUserId) {
+          const areFriends = await storage.checkFriendship(currentUserId, user.id);
+          if (!areFriends) return null;
+        }
+        return {
+          id: user.id,
+          accountId: user.accountId,
+          displayName: user.displayName || user.username,
+          username: user.username,
+          profilePicture: user.profilePicture
+        };
+      }));
+
+      res.json(filteredResults.filter(Boolean));
+    } catch (error) {
+      console.error("Error searching users:", error);
+      res.status(500).json({ message: "Error searching users" });
     }
   });
 
@@ -1654,46 +1722,62 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: "Invalid user ID" });
       }
 
-      const user = await storage.getUser(userId);
+      const profile = await storage.getPublicProfile(userId);
 
-      if (!user) {
+      if (!profile) {
         return res.status(404).json({ message: "User not found" });
       }
 
-      // Return only public information (no sensitive data like email, password, etc.)
-      // Get user privacy settings
-      const showFavorites = user.shareFavorites !== false;
-      const showWishlist = (user as any).shareWishlist !== false;
+      // Check visibility settings
+      const currentUserId = req.isAuthenticated() ? req.user.id : undefined;
+      const isOwner = currentUserId === userId;
       
+      // If profile is private and viewer is not the owner, deny access
+      if (profile.profileVisibility === 'PRIVATE' && !isOwner) {
+        return res.status(403).json({ message: "This profile is private" });
+      }
+
+      // If profile is friends-only, check friendship
+      if (profile.profileVisibility === 'FRIENDS_ONLY' && !isOwner) {
+        if (!currentUserId) {
+          return res.status(403).json({ message: "This profile is only visible to friends" });
+        }
+        const areFriends = await storage.checkFriendship(currentUserId, userId);
+        if (!areFriends) {
+          return res.status(403).json({ message: "This profile is only visible to friends" });
+        }
+      }
+
+      // Fetch additional data based on privacy settings
+      const showFavorites = profile.shareFavorites !== false;
+      const showWishlist = profile.shareWishlist !== false;
+      const showChallenges = profile.shareChallenges !== false;
+      const showEvents = profile.shareConfirmedEvents !== false;
+
+      // Fetch real data from database
+      const favorites = showFavorites || isOwner 
+        ? await storage.getFavoritesByUser(userId) 
+        : [];
+      const wishlist = showWishlist || isOwner 
+        ? await storage.getWishlistByUser(userId) 
+        : [];
+
       const publicProfile = {
-        id: user.id,
-        username: user.username,
-        fullName: user.fullName || user.username,
-        profilePicture: user.profilePicture,
-        // Mock data for now - in production, fetch from database based on user's privacy settings
-        favorites: showFavorites ? [
-          { name: "Ocean View Restaurant", category: "Restaurant", rating: 4.8 },
-          { name: "Island Wellness Spa", category: "Spa", rating: 4.9 }
-        ] : [],
-        wishlist: showWishlist ? [
-          { name: "Sunset Cruise", category: "Activity", price: "$75" },
-          { name: "Diving Equipment", category: "Shopping", price: "$250" }
-        ] : [],
-        reviews: [
-          { business: "Ocean View Restaurant", rating: 5, comment: "Amazing seafood!", date: "2 days ago" }
-        ],
-        challenges: [
-          { name: "Island Explorer", status: "Completed", progress: 100 }
-        ],
-        events: [
-          { name: "Beach Cleanup Festival", date: "Tomorrow 9AM", location: "Sorobon Beach" }
-        ],
-        showBirthday: true,
+        id: profile.id,
+        accountId: profile.accountId,
+        displayName: profile.displayName || profile.username,
+        username: profile.username,
+        profilePicture: profile.profilePicture,
+        bannerImage: profile.bannerImage,
+        bio: profile.bio,
+        profileVisibility: profile.profileVisibility,
+        isOwner,
+        favorites: favorites,
+        wishlist: wishlist,
         showFavorites: showFavorites,
         showWishlist: showWishlist,
-        showReviews: true,
-        showChallenges: true,
-        showEvents: true
+        showChallenges: showChallenges,
+        showEvents: showEvents
       };
 
       res.json(publicProfile);

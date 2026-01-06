@@ -505,6 +505,31 @@ export interface IStorage {
   // Friendship methods for gift recipient selection
   getUserFriends(userId: number): Promise<any[]>;
   searchUsersByPhone(phone: string): Promise<any[]>;
+  
+  // Public profile methods
+  getPublicProfile(userId: number): Promise<{
+    id: number;
+    accountId: string | null;
+    displayName: string | null;
+    username: string;
+    profilePicture: string | null;
+    bannerImage: string | null;
+    bio: string | null;
+    profileVisibility: 'PUBLIC' | 'FRIENDS_ONLY' | 'PRIVATE' | null;
+    shareFavorites: boolean | null;
+    shareWishlist: boolean | null;
+    shareChallenges: boolean | null;
+    shareConfirmedEvents: boolean | null;
+  } | undefined>;
+  searchUsers(query: string, currentUserId?: number): Promise<Array<{
+    id: number;
+    accountId: string | null;
+    displayName: string | null;
+    username: string;
+    profilePicture: string | null;
+    profileVisibility: 'PUBLIC' | 'FRIENDS_ONLY' | 'PRIVATE' | null;
+  }>>;
+  checkFriendship(userId1: number, userId2: number): Promise<boolean>;
 }
 
 export class MemStorage implements IStorage {
@@ -6101,6 +6126,89 @@ export class DatabaseStorage implements IStorage {
 
   async getAllBusinessServices(): Promise<BusinessService[]> {
     return await db.select().from(businessServices);
+  }
+
+  // Public profile methods
+  async getPublicProfile(userId: number): Promise<{
+    id: number;
+    accountId: string | null;
+    displayName: string | null;
+    username: string;
+    profilePicture: string | null;
+    bannerImage: string | null;
+    bio: string | null;
+    profileVisibility: 'PUBLIC' | 'FRIENDS_ONLY' | 'PRIVATE' | null;
+    shareFavorites: boolean | null;
+    shareWishlist: boolean | null;
+    shareChallenges: boolean | null;
+    shareConfirmedEvents: boolean | null;
+  } | undefined> {
+    const [user] = await db.select({
+      id: users.id,
+      accountId: users.accountId,
+      displayName: users.displayName,
+      username: users.username,
+      profilePicture: users.profilePicture,
+      bannerImage: users.bannerImage,
+      bio: users.bio,
+      profileVisibility: users.profileVisibility,
+      shareFavorites: users.shareFavorites,
+      shareWishlist: users.shareWishlist,
+      shareChallenges: users.shareChallenges,
+      shareConfirmedEvents: users.shareConfirmedEvents
+    }).from(users).where(eq(users.id, userId));
+    return user || undefined;
+  }
+
+  async searchUsers(query: string, currentUserId?: number): Promise<Array<{
+    id: number;
+    accountId: string | null;
+    displayName: string | null;
+    username: string;
+    profilePicture: string | null;
+    profileVisibility: 'PUBLIC' | 'FRIENDS_ONLY' | 'PRIVATE' | null;
+  }>> {
+    const searchTerm = `%${query.toLowerCase()}%`;
+    
+    // Search by username, displayName, or accountId (user ID#)
+    const results = await db.select({
+      id: users.id,
+      accountId: users.accountId,
+      displayName: users.displayName,
+      username: users.username,
+      profilePicture: users.profilePicture,
+      profileVisibility: users.profileVisibility
+    }).from(users)
+      .where(and(
+        or(
+          sql`LOWER(${users.username}) LIKE ${searchTerm}`,
+          sql`LOWER(${users.displayName}) LIKE ${searchTerm}`,
+          sql`${users.accountId} LIKE ${searchTerm}`
+        ),
+        // Exclude current user from search results
+        currentUserId ? sql`${users.id} != ${currentUserId}` : undefined,
+        // Only show non-private profiles in search
+        or(
+          eq(users.profileVisibility, 'PUBLIC'),
+          eq(users.profileVisibility, 'FRIENDS_ONLY'),
+          sql`${users.profileVisibility} IS NULL` // Default to visible
+        )
+      ))
+      .limit(20);
+    
+    return results;
+  }
+
+  async checkFriendship(userId1: number, userId2: number): Promise<boolean> {
+    const friendship = await db.select().from(friendships)
+      .where(and(
+        or(
+          and(eq(friendships.userId, userId1), eq(friendships.friendId, userId2)),
+          and(eq(friendships.userId, userId2), eq(friendships.friendId, userId1))
+        ),
+        eq(friendships.status, 'ACCEPTED')
+      ));
+    return friendship.length > 0;
   }
 }
 
