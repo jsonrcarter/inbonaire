@@ -63,6 +63,11 @@ export function setupAuth(app: Express) {
           user = await storage.getUserByEmail(username);
         }
 
+        // If not found, try account ID
+        if (!user) {
+          user = await storage.getUserByAccountId(username);
+        }
+
         if (!user || !user.password || !(await comparePasswords(password, user.password))) {
           return done(null, false, { message: 'Invalid credentials' });
         }
