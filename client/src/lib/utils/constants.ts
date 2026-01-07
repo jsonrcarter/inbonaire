@@ -3,7 +3,7 @@ export const RESTAURANT_CATEGORIES = [
   { id: "FINE_DINING", label: "Fine dining" },
   { id: "INTERNATIONAL", label: "International" },
   { id: "FAST_FOOD", label: "Fast food" },
-  { id: "FOOD_TRUCK", label: "Food truck" },
+  { id: "FOOD_TRUCK", label: "Food Trucks & Home Kitchens" },
   { id: "SEAFOOD", label: "Seafood" },
   { id: "ITALIAN", label: "Italian" },
   { id: "ASIAN", label: "Asian" },
