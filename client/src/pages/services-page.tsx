@@ -17,6 +17,7 @@ import { InbonaireRating } from "@/components/inbonaire-rating";
 import { useLocation } from "wouter";
 import { PriceRangeBadge } from "@/components/price-range-badge";
 import { 
+  SERVICE_CATEGORIES,
   WELLNESS_SUB_TABS,
   BEAUTY_CATEGORIES,
   FITNESS_CATEGORIES,
@@ -25,7 +26,6 @@ import {
   VEHICLE_RENTAL_CATEGORIES,
   HOUSING_RENTAL_CATEGORIES,
   EQUIPMENT_RENTAL_CATEGORIES,
-  TECHNICIAN_SUB_TABS,
   TECHNICIAN_CATEGORIES,
   BUILDER_CATEGORIES,
   SPECIALIST_SUB_TABS,
@@ -155,7 +155,7 @@ export default function ServicesPage() {
       'VEHICLES': Car,
       'HOUSING': Home,
       'EQUIPMENT': Package,
-      // Technicians
+      // Technicians (now moved to Specialists but keep for backward compatibility)
       'TECHNICIANS': Wrench,
       'BUILDERS': HardHat,
       // Specialists
@@ -164,6 +164,17 @@ export default function ServicesPage() {
       'MEDIA': Camera,
     };
     return iconMap[subTabId] || null;
+  };
+
+  // Get icon component from string name
+  const getIconFromString = (iconName: string) => {
+    const iconMap: Record<string, any> = {
+      'Heart': Heart,
+      'Car': Car,
+      'Wrench': Wrench,
+      'GraduationCap': GraduationCap,
+    };
+    return iconMap[iconName] || Heart;
   };
 
   // Get categories for active sub-tab
@@ -184,15 +195,10 @@ export default function ServicesPage() {
         default: return [];
       }
     }
-    if (activeTab === 'TECHNICIANS') {
+    if (activeTab === 'SPECIALISTS') {
       switch(activeSubTab) {
         case 'TECHNICIANS': return TECHNICIAN_CATEGORIES;
         case 'BUILDERS': return BUILDER_CATEGORIES;
-        default: return [];
-      }
-    }
-    if (activeTab === 'SPECIALISTS') {
-      switch(activeSubTab) {
         case 'EDUCATION': return EDUCATION_CATEGORIES;
         case 'LAW_FINANCE': return LAW_FINANCE_CATEGORIES;
         case 'MEDIA': return MEDIA_CATEGORIES;
@@ -278,10 +284,8 @@ export default function ServicesPage() {
       setActiveSubTab('BEAUTY');
     } else if (value === 'RENTAL') {
       setActiveSubTab('VEHICLES');
-    } else if (value === 'TECHNICIANS') {
-      setActiveSubTab('TECHNICIANS');
     } else if (value === 'SPECIALISTS') {
-      setActiveSubTab('EDUCATION');
+      setActiveSubTab('TECHNICIANS'); // Default to Technicians sub-tab
     }
 
     setSelectedCategory("");
@@ -395,26 +399,44 @@ export default function ServicesPage() {
           <div 
             style={getAnimationStyle()}
           >
-            {/* Main Category Tabs */}
+            {/* Main Category Buttons - 1x1 Grid Style */}
+            <div className="mb-6">
+              <div className="grid grid-cols-3 gap-2">
+                {SERVICE_CATEGORIES.map((category) => {
+                  const isSelected = activeTab === category.id;
+                  const IconComponent = getIconFromString(category.icon);
+                  
+                  return (
+                    <button
+                      key={category.id}
+                      onClick={() => handleTabChange(category.id)}
+                      className={cn(
+                        "flex flex-col items-center justify-center p-3 rounded-lg border transition-all duration-200",
+                        "hover:scale-105 hover:shadow-md",
+                        isSelected 
+                          ? "bg-[#FFA600] text-white border-[#FFA600] shadow-lg" 
+                          : "bg-card text-card-foreground border-border hover:border-[#FFA600]/50"
+                      )}
+                      data-testid={`tab-${category.id.toLowerCase()}`}
+                    >
+                      <IconComponent className={cn(
+                        "h-5 w-5 mb-1",
+                        isSelected ? "text-white" : "text-muted-foreground"
+                      )} />
+                      <span className={cn(
+                        "text-xs font-medium text-center",
+                        isSelected ? "text-white" : "text-foreground"
+                      )}>
+                        {category.label}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Tab Contents */}
             <Tabs value={activeTab} onValueChange={handleTabChange} className="w-full mb-4">
-              <TabsList className="grid grid-cols-4 mb-4" style={{ backgroundColor: 'rgba(255, 166, 0, 1)' }}>
-                <TabsTrigger value="WELLNESS" className="flex items-center gap-1 data-[state=active]:text-black" style={{ backgroundColor: activeTab === 'WELLNESS' ? '#FFE9D4' : 'transparent' }} data-testid="tab-wellness">
-                  <Heart className="h-4 w-4" />
-                  Wellness
-                </TabsTrigger>
-                <TabsTrigger value="RENTAL" className="flex items-center gap-1 data-[state=active]:text-black" style={{ backgroundColor: activeTab === 'RENTAL' ? '#FFE9D4' : 'transparent' }} data-testid="tab-rentals">
-                  <Car className="h-4 w-4" />
-                  Rentals
-                </TabsTrigger>
-                <TabsTrigger value="TECHNICIANS" className="flex items-center gap-1 data-[state=active]:text-black" style={{ backgroundColor: activeTab === 'TECHNICIANS' ? '#FFE9D4' : 'transparent' }} data-testid="tab-technicians">
-                  <Wrench className="h-4 w-4" />
-                  Technicians
-                </TabsTrigger>
-                <TabsTrigger value="SPECIALISTS" className="flex items-center gap-1 data-[state=active]:text-black" style={{ backgroundColor: activeTab === 'SPECIALISTS' ? '#FFE9D4' : 'transparent' }} data-testid="tab-specialists">
-                  <GraduationCap className="h-4 w-4" />
-                  Specialists
-                </TabsTrigger>
-              </TabsList>
 
               {/* WELLNESS TAB CONTENT */}
               <TabsContent value="WELLNESS" className="mt-0">
@@ -804,209 +826,18 @@ export default function ServicesPage() {
                 </div>
               </TabsContent>
 
-              {/* TECHNICIANS TAB CONTENT */}
-              <TabsContent value="TECHNICIANS" className="mt-0">
-                <div className="mb-4">
-                  <Tabs value={activeSubTab} onValueChange={handleSubTabChange} className="w-full">
-                    <TabsList className="grid grid-cols-2 mb-4">
-                      {TECHNICIAN_SUB_TABS.map((subTab) => {
-                        const IconComponent = getSubTabIcon('TECHNICIANS', subTab.id);
-                        return (
-                          <TabsTrigger 
-                            key={subTab.id} 
-                            value={subTab.id} 
-                            className="flex items-center gap-2"
-                            data-testid={`subtab-${subTab.id.toLowerCase()}`}
-                          >
-                            {IconComponent && <IconComponent className="h-4 w-4" />}
-                            {subTab.label}
-                          </TabsTrigger>
-                        );
-                      })}
-                    </TabsList>
-                  </Tabs>
-                </div>
-
-                <ScrollArea className="w-full whitespace-nowrap pb-4">
-                  <div className="flex space-x-2 pb-2">
-                    {getActiveCategories().map((category) => (
-                      <Button
-                        key={category.id}
-                        variant={selectedCategory === category.id ? "default" : "outline"}
-                        size="sm"
-                        onClick={() => setSelectedCategory(category.id)}
-                        className="rounded-full flex items-center whitespace-nowrap"
-                        data-testid={`filter-${category.id.toLowerCase()}`}
-                      >
-                        {getCategoryIcon(category.id)}
-                        {category.label}
-                      </Button>
-                    ))}
-                  </div>
-                </ScrollArea>
-
-                <div className="mb-12">
-                  {isLoading ? (
-                    <AnimatedLoadingScreen />
-                  ) : filteredServices.length > 0 ? (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-                      {filteredServices.map((service: any) => (
-                        <Card 
-                          key={service.id} 
-                          className="overflow-hidden cursor-pointer flex flex-col h-full hover:shadow-lg transition-shadow"
-                          onClick={() => navigate(`/business/${service.id}`)}
-                          data-testid={`card-service-${service.id}`}
-                        >
-                          <div className="h-40 relative">
-                            <img 
-                              src={service.imageUrl} 
-                              alt={service.name}
-                              className="w-full h-full object-cover"
-                            />
-                            {service.isPremium && (
-                              <div className="absolute top-2 right-2">
-                                <PremiumBadge size="sm" />
-                              </div>
-                            )}
-                            <div className="absolute bottom-2 right-2 flex space-x-1">
-                              {isVerified(service) && (
-                                <TooltipProvider>
-                                  <Tooltip>
-                                    <TooltipTrigger asChild>
-                                      <Badge variant="secondary" className="bg-emerald-100 text-emerald-800 border-emerald-200">
-                                        <Award className="h-3 w-3 mr-1" />
-                                        {t('services.verified', 'Verified')}
-                                      </Badge>
-                                    </TooltipTrigger>
-                                    <TooltipContent>
-                                      <p>{t('services.verifiedProvider', 'Verified service provider')}</p>
-                                    </TooltipContent>
-                                  </Tooltip>
-                                </TooltipProvider>
-                              )}
-                              {hasSafetyCert(service) && (
-                                <TooltipProvider>
-                                  <Tooltip>
-                                    <TooltipTrigger asChild>
-                                      <Badge variant="secondary" className="bg-blue-100 text-blue-800 border-blue-200">
-                                        <Shield className="h-3 w-3 mr-1" />
-                                        {t('services.safety', 'Safety')}
-                                      </Badge>
-                                    </TooltipTrigger>
-                                    <TooltipContent>
-                                      <p>{t('services.safetyCertified', 'Safety certified provider')}</p>
-                                    </TooltipContent>
-                                  </Tooltip>
-                                </TooltipProvider>
-                              )}
-                            </div>
-                          </div>
-                          <CardContent className="p-3 flex-grow flex flex-col">
-                            <h3 className="font-medium text-sm line-clamp-1">{service.name}</h3>
-                            <p className="text-xs text-muted-foreground mb-2 line-clamp-1">
-                              {service.categories?.map((category: string) => formatCategory(category)).join(', ')}
-                            </p>
-                            <div className="mb-2">
-                              <InbonaireRating 
-                                rating={Math.round(service.avgRating || 0)} 
-                                showCount={true} 
-                                count={service.reviewCount || 0}
-                                size="sm"
-                              />
-                            </div>
-                            
-                            {/* Price Range Display */}
-                            {((service.priceRangeMin !== null && service.priceRangeMax !== null) || service.priceRange) && (
-                              <div className="mb-2">
-                                <div
-                                  className="inline-block font-bold text-sm"
-                                  style={{
-                                    color: '#00A822'
-                                  }}
-                                >
-                                  {service.priceRangeMin !== null && service.priceRangeMax !== null
-                                    ? (service.priceRangeMin === service.priceRangeMax 
-                                        ? `$${service.priceRangeMin}` 
-                                        : `$${service.priceRangeMin} - $${service.priceRangeMax}`)
-                                    : service.priceRange === 'LOW' ? '$5 - $15'
-                                    : service.priceRange === 'MEDIUM' ? '$15 - $35'
-                                    : service.priceRange === 'HIGH' ? '$35 - $75'
-                                    : null
-                                  }
-                                </div>
-                              </div>
-                            )}
-                            
-                            {/* Open/Closed Status Badge */}
-                            {service.isOpen !== undefined && (
-                              <div className="mb-1 flex items-center gap-2">
-                                <Badge 
-                                  className={cn(
-                                    "text-xs font-semibold",
-                                    service.isOpen 
-                                      ? "bg-green-500 text-white" 
-                                      : "bg-orange-500 text-white"
-                                  )}
-                                >
-                                  {service.isOpen ? "Open" : "Closed"}
-                                </Badge>
-                              </div>
-                            )}
-                            
-                            {/* Order Type Indicators */}
-                            {(() => {
-                              const indicators: { icon: any; label: string }[] = [];
-                              if (service.hasBookingCalendar) indicators.push({ icon: Calendar, label: 'Booking' });
-                              if (service.mobileServiceAvailable) indicators.push({ icon: Wrench, label: 'Mobile' });
-                              if (service.deliveryAvailable) indicators.push({ icon: Truck, label: 'Delivery' });
-                              if (service.giftsEnabled) indicators.push({ icon: Gift, label: 'Gift' });
-                              
-                              if (indicators.length === 0) return null;
-                              
-                              return (
-                                <div className="mb-2 flex flex-wrap items-center gap-1">
-                                  {indicators.map(({ icon: Icon, label }) => (
-                                    <div 
-                                      key={label}
-                                      className="flex items-center gap-0.5 px-1 py-0.5 rounded bg-muted/60 border border-border/50"
-                                      title={label}
-                                    >
-                                      <Icon className="h-2.5 w-2.5 text-muted-foreground" />
-                                      <span className="text-[9px] font-medium text-muted-foreground">{label}</span>
-                                    </div>
-                                  ))}
-                                </div>
-                              );
-                            })()}
-                            
-                            <div className="flex items-center text-xs text-muted-foreground mt-auto">
-                              <MapPin className="mr-1 h-3 w-3 flex-shrink-0" />
-                              <p className="line-clamp-1">{service.address}</p>
-                            </div>
-                          </CardContent>
-                        </Card>
-                      ))}
-                    </div>
-                  ) : (
-                    <div className="py-8 text-center text-muted-foreground">
-                      {t('services.noServicesFound', 'No services found in this category')}
-                    </div>
-                  )}
-                </div>
-              </TabsContent>
-
               {/* SPECIALISTS TAB CONTENT */}
               <TabsContent value="SPECIALISTS" className="mt-0">
                 <div className="mb-4">
                   <Tabs value={activeSubTab} onValueChange={handleSubTabChange} className="w-full">
-                    <TabsList className="grid grid-cols-3 mb-4">
+                    <TabsList className="grid grid-cols-5 mb-4">
                       {SPECIALIST_SUB_TABS.map((subTab) => {
                         const IconComponent = getSubTabIcon('SPECIALISTS', subTab.id);
                         return (
                           <TabsTrigger 
                             key={subTab.id} 
                             value={subTab.id} 
-                            className="flex items-center gap-2"
+                            className="flex items-center gap-2 text-xs"
                             data-testid={`subtab-${subTab.id.toLowerCase()}`}
                           >
                             {IconComponent && <IconComponent className="h-4 w-4" />}

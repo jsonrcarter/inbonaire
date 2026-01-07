@@ -35,10 +35,9 @@ export const RENTAL_CATEGORIES = [
 ];
 
 export const SERVICE_CATEGORIES = [
-  { id: "WELLNESS", label: "Wellness" },
-  { id: "RENTAL", label: "Rentals" },
-  { id: "TECHNICIANS", label: "Technicians" },
-  { id: "SPECIALISTS", label: "Specialists" }
+  { id: "WELLNESS", label: "Wellness", icon: "Heart" },
+  { id: "RENTAL", label: "Rentals", icon: "Car" },
+  { id: "SPECIALISTS", label: "Specialists", icon: "GraduationCap" }
 ];
 
 // Wellness Sub-tabs
@@ -126,8 +125,10 @@ export const BUILDER_CATEGORIES = [
   { id: "POOL_CLEANER", label: "Pool Cleaner" }
 ];
 
-// Specialists Sub-tabs
+// Specialists Sub-tabs (now includes Technicians and Builders)
 export const SPECIALIST_SUB_TABS = [
+  { id: "TECHNICIANS", label: "Technicians" },
+  { id: "BUILDERS", label: "Builders" },
   { id: "EDUCATION", label: "Education" },
   { id: "LAW_FINANCE", label: "Law & Finance" },
   { id: "MEDIA", label: "Media" }
