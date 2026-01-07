@@ -115,18 +115,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logoutMutation = useMutation({
     mutationFn: async () => {
-      // Temporarily disabled for demo testing
-      console.log("Logout is temporarily disabled for demo testing");
+      await apiRequest("POST", "/api/logout");
     },
     onSuccess: () => {
+      queryClient.setQueryData(["/api/user"], null);
+      queryClient.invalidateQueries({ queryKey: ["/api/user"] });
       toast({
-        title: "Logout Disabled",
-        description: "Logout is temporarily disabled for demo testing.",
-        variant: "default",
+        title: "Signed out",
+        description: "You have been successfully signed out.",
       });
     },
     onError: (error: Error) => {
-      console.log("Logout prevented for demo");
+      toast({
+        title: "Sign out failed",
+        description: error.message,
+        variant: "destructive",
+      });
     },
   });
 
