@@ -17,7 +17,7 @@ export const SHOP_CATEGORIES = [
   { id: "GIFTS_JEWELRY", label: "Gifts & Jewelry", icon: "Gift" },
   { id: "FURNITURE_HOME", label: "Furniture & Home", icon: "Sofa" },
   { id: "HARDWARE", label: "Hardware", icon: "Wrench" },
-  { id: "TECH", label: "Tech", icon: "Laptop" },
+  { id: "TECH", label: "Electronics", icon: "Laptop" },
 ];
 
 export const RENTAL_CATEGORIES = [
