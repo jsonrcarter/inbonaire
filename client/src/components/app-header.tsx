@@ -36,7 +36,7 @@ export function AppHeader({
   const [, navigate] = useLocation();
   const [searchQuery, setSearchQuery] = useState("");
   const [isSearchOpen, setIsSearchOpen] = useState(false);
-  const { user } = useAuth();
+  const { user, logoutMutation } = useAuth();
   const { theme } = useTheme();
   const { t } = useLanguage();
   const [hasNewMessages, setHasNewMessages] = useState(true); // Demo: set to true to show notification
@@ -204,9 +204,17 @@ export function AppHeader({
               {user && (
                 <>
                   <DropdownMenuSeparator />
-                  <DropdownMenuItem className="text-red-600">
+                  <DropdownMenuItem 
+                    className="text-red-600 cursor-pointer"
+                    onClick={() => {
+                      logoutMutation.mutate(undefined, {
+                        onSuccess: () => navigate('/auth')
+                      });
+                    }}
+                    disabled={logoutMutation.isPending}
+                  >
                     <LogOut className="h-4 w-4 mr-2" />
-                    {t('auth.logout', 'Sign Out')}
+                    {logoutMutation.isPending ? 'Signing out...' : t('auth.logout', 'Sign Out')}
                   </DropdownMenuItem>
                 </>
               )}
