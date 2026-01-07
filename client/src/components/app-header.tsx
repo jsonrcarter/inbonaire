@@ -223,8 +223,8 @@ export function AppHeader({
               data-testid="button-profile-avatar"
             >
               <Avatar className="h-8 w-8">
-                <AvatarImage src={user.profilePicture || undefined} alt={user.username} />
-                <AvatarFallback>{user.username?.[0]?.toUpperCase() || 'U'}</AvatarFallback>
+                <AvatarImage src={user.profilePicture || undefined} alt={(user as any).displayName || user.username} />
+                <AvatarFallback>{((user as any).displayName || user.username)?.[0]?.toUpperCase() || 'U'}</AvatarFallback>
               </Avatar>
             </Button>
           ) : (

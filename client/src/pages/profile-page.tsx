@@ -472,7 +472,7 @@ export default function ProfilePage() {
             <div className="relative">
               <Avatar className="h-16 w-16 ring-2 ring-primary">
                 {user?.profilePicture ? (
-                  <AvatarImage src={user.profilePicture} alt={user.fullName || user.username} />
+                  <AvatarImage src={user.profilePicture} alt={(user as any).displayName || user.fullName || user.username} />
                 ) : (
                   <AvatarFallback className="bg-primary text-primary-foreground text-xl">
                     {getInitials()}
@@ -481,7 +481,7 @@ export default function ProfilePage() {
               </Avatar>
             </div>
             <div>
-              <h1 className="text-xl font-bold">{user?.fullName || user?.username}</h1>
+              <h1 className="text-xl font-bold">{(user as any)?.displayName || user?.fullName || user?.username}</h1>
               <p className="text-sm text-muted-foreground">@{user?.username}</p>
               {user?.accountId && (
                 <p className="text-xs text-muted-foreground">ID: #{user.accountId}</p>

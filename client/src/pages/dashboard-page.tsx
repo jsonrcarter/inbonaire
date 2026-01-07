@@ -182,7 +182,7 @@ export default function DashboardPage() {
           <div className="flex items-center justify-between">
             <div>
               <h1 className="text-2xl font-bold mb-2">
-                {user ? `Welcome, ${user.fullName || user.username}!` : 'Account'}
+                {user ? `Welcome, ${(user as any).displayName || user.fullName || user.username}!` : 'Account'}
               </h1>
               <p className="text-muted-foreground">
                 Manage your profile, preferences, and account settings

@@ -33,9 +33,10 @@ interface AddFriendDialogProps {
 interface SearchUser {
   id: number;
   username: string;
-  fullName: string;
+  fullName?: string;
+  displayName?: string;
   profilePicture?: string;
-  isOnline: boolean;
+  isOnline?: boolean;
 }
 
 export function AddFriendDialog({ open, onOpenChange }: AddFriendDialogProps) {
@@ -193,13 +194,13 @@ export function AddFriendDialog({ open, onOpenChange }: AddFriendDialogProps) {
                             }}
                             data-testid={`avatar-search-result-${user.id}`}
                           >
-                            <AvatarImage src={user.profilePicture} alt={user.fullName} />
+                            <AvatarImage src={user.profilePicture} alt={user.displayName || user.fullName || user.username} />
                             <AvatarFallback className="text-xs">
-                              {getInitials(user.fullName)}
+                              {getInitials(user.displayName || user.fullName || user.username)}
                             </AvatarFallback>
                           </Avatar>
                           <div className="flex-1 min-w-0">
-                            <p className="text-sm font-medium truncate">{user.fullName}</p>
+                            <p className="text-sm font-medium truncate">{user.displayName || user.fullName || user.username}</p>
                             <p className="text-xs text-muted-foreground truncate">
                               @{user.username} • ID: {user.id}
                             </p>
@@ -228,13 +229,13 @@ export function AddFriendDialog({ open, onOpenChange }: AddFriendDialogProps) {
                   onClick={() => navigate(`/profile/${selectedUser.id}`)}
                   data-testid={`avatar-selected-user-${selectedUser.id}`}
                 >
-                  <AvatarImage src={selectedUser.profilePicture} alt={selectedUser.fullName} />
+                  <AvatarImage src={selectedUser.profilePicture} alt={selectedUser.displayName || selectedUser.fullName || selectedUser.username} />
                   <AvatarFallback>
-                    {getInitials(selectedUser.fullName)}
+                    {getInitials(selectedUser.displayName || selectedUser.fullName || selectedUser.username)}
                   </AvatarFallback>
                 </Avatar>
                 <div>
-                  <p className="font-medium">{selectedUser.fullName}</p>
+                  <p className="font-medium">{selectedUser.displayName || selectedUser.fullName || selectedUser.username}</p>
                   <p className="text-sm text-muted-foreground">
                     @{selectedUser.username} • ID: {selectedUser.id}
                   </p>
