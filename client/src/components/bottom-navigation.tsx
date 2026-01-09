@@ -33,8 +33,8 @@ export function BottomNavigation() {
   );
 
   const dotClass = (path: string) => cn(
-    "absolute -bottom-0.5 w-1.5 h-1.5 rounded-full bg-orange-500 transition-all duration-300",
-    isActive(path) ? "opacity-100 scale-100" : "opacity-0 scale-0"
+    "absolute -bottom-0.5 h-0.5 bg-orange-500 rounded-full transition-all duration-300",
+    isActive(path) ? "opacity-100 w-8" : "opacity-0 w-0"
   );
 
   // LOGGED IN USER - BUSINESS ACCOUNT (ALL TYPES)
