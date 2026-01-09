@@ -1,4 +1,4 @@
-import { Home, UtensilsCrossed, Calendar, LayoutDashboard, User, ShoppingCart, ShoppingBag, Wrench, BarChart3 } from "lucide-react";
+import { Home, UtensilsCrossed, Calendar, LayoutDashboard, User, ShoppingCart, ShoppingBag, Handshake, BarChart3 } from "lucide-react";
 import { useLocation, Link } from "wouter";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/use-auth";
@@ -150,7 +150,7 @@ export function BottomNavigation() {
           className={linkClass('/services')}
           data-testid="nav-services"
         >
-          <Wrench className={iconClass('/services')} />
+          <Handshake className={iconClass('/services')} />
           <span className="font-medium">{t('navigation.services', 'Services')}</span>
           <span className={dotClass('/services')} />
         </Link>
