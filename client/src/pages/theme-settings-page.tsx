@@ -6,28 +6,34 @@ import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { AppHeader } from "@/components/app-header";
 import { CustomBreadcrumbs } from "@/components/custom-breadcrumbs";
-import { SunMoon, Moon, ArrowLeft } from "lucide-react";
+import { SunMoon, Moon, ArrowLeft, Sunset, Loader2 } from "lucide-react";
 import { useLocation } from "wouter";
 import { useAuth } from "@/hooks/use-auth";
 import { cn } from "@/lib/utils";
 
 export default function ThemeSettingsPage() {
-  const { theme, toggleTheme } = useTheme();
+  const { theme, actualTheme, setTheme, sunTimes, locationError, isLoadingSunTimes } = useTheme();
   const [, navigate] = useLocation();
   const { user } = useAuth();
-  const isDarkMode = theme === 'dark';
+  const isDarkMode = actualTheme === 'dark';
+  const isSunsetMode = theme === 'sunset';
 
   // Local state to track the animation
   const [isAnimating, setIsAnimating] = useState(false);
 
-  const handleToggle = () => {
+  const handleThemeSelect = (newTheme: 'light' | 'dark' | 'sunset') => {
     setIsAnimating(true);
-    toggleTheme();
+    setTheme(newTheme);
     
     // Reset animation state after transition completes
     setTimeout(() => {
       setIsAnimating(false);
-    }, 300); // Match the transition duration
+    }, 300);
+  };
+
+  // Format sun times for display
+  const formatTime = (date: Date) => {
+    return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   };
 
   return (
@@ -74,65 +80,123 @@ export default function ThemeSettingsPage() {
               </p>
               
               {/* Theme Showcase */}
-              <div className="grid grid-cols-2 gap-4 mb-6">
+              <div className="grid grid-cols-3 gap-3 mb-6">
+                {/* Light Mode */}
                 <div 
                   className={cn(
-                    "relative rounded-lg border p-4 flex flex-col items-center cursor-pointer transition-all",
-                    !isDarkMode 
+                    "relative rounded-lg border p-3 flex flex-col items-center cursor-pointer transition-all",
+                    theme === 'light' 
                       ? "border-orange-500 bg-orange-50 dark:bg-orange-900/20" 
                       : "border-gray-200 dark:border-gray-700",
-                    isAnimating && !isDarkMode && "scale-105"
+                    isAnimating && theme === 'light' && "scale-105"
                   )}
-                  onClick={() => {
-                    if (isDarkMode) handleToggle();
-                  }}
+                  onClick={() => handleThemeSelect('light')}
                 >
-                  <div className="h-24 w-full bg-white rounded mb-2 shadow-sm flex items-center justify-center">
-                    <SunMoon className="h-8 w-8 text-amber-500" />
+                  <div className="h-16 w-full bg-white rounded mb-2 shadow-sm flex items-center justify-center">
+                    <SunMoon className="h-6 w-6 text-amber-500" />
                   </div>
                   <span className={cn(
-                    "font-medium", 
-                    !isDarkMode ? "text-orange-600 dark:text-orange-400" : ""
+                    "font-medium text-sm", 
+                    theme === 'light' ? "text-orange-600 dark:text-orange-400" : ""
                   )}>
-                    Light Mode
+                    Light
                   </span>
-                  {!isDarkMode && (
-                    <div className="absolute -top-2 -right-2 bg-orange-500 text-white text-xs rounded-full px-2 py-1">
+                  {theme === 'light' && (
+                    <div className="absolute -top-2 -right-2 bg-orange-500 text-white text-[10px] rounded-full px-1.5 py-0.5">
                       Active
                     </div>
                   )}
                 </div>
                 
+                {/* Dark Mode */}
                 <div 
                   className={cn(
-                    "relative rounded-lg border p-4 flex flex-col items-center cursor-pointer transition-all",
-                    isDarkMode 
+                    "relative rounded-lg border p-3 flex flex-col items-center cursor-pointer transition-all",
+                    theme === 'dark' 
                       ? "border-orange-500 bg-black" 
                       : "border-gray-200 bg-gray-50 dark:border-gray-700 dark:bg-gray-800",
-                    isAnimating && isDarkMode && "scale-105"
+                    isAnimating && theme === 'dark' && "scale-105"
                   )}
-                  onClick={() => {
-                    if (!isDarkMode) handleToggle();
-                  }}
+                  onClick={() => handleThemeSelect('dark')}
                 >
-                  <div className="h-24 w-full bg-gray-900 rounded mb-2 shadow-sm flex items-center justify-center">
-                    <Moon className="h-8 w-8 text-amber-500" />
+                  <div className="h-16 w-full bg-gray-900 rounded mb-2 shadow-sm flex items-center justify-center">
+                    <Moon className="h-6 w-6 text-amber-500" />
                   </div>
                   <span className={cn(
-                    "font-medium", 
-                    isDarkMode ? "text-orange-500" : "dark:text-gray-300"
+                    "font-medium text-sm", 
+                    theme === 'dark' ? "text-orange-500" : "dark:text-gray-300"
                   )}>
-                    Dark Mode
+                    Dark
                   </span>
-                  {isDarkMode && (
-                    <div className="absolute -top-2 -right-2 bg-orange-500 text-white text-xs rounded-full px-2 py-1">
+                  {theme === 'dark' && (
+                    <div className="absolute -top-2 -right-2 bg-orange-500 text-white text-[10px] rounded-full px-1.5 py-0.5">
+                      Active
+                    </div>
+                  )}
+                </div>
+                
+                {/* Sunset/Auto Mode */}
+                <div 
+                  className={cn(
+                    "relative rounded-lg border p-3 flex flex-col items-center cursor-pointer transition-all",
+                    theme === 'sunset' 
+                      ? "border-orange-500 bg-gradient-to-b from-orange-100 to-purple-100 dark:from-orange-900/20 dark:to-purple-900/20" 
+                      : "border-gray-200 bg-gray-50 dark:border-gray-700 dark:bg-gray-800",
+                    isAnimating && theme === 'sunset' && "scale-105"
+                  )}
+                  onClick={() => handleThemeSelect('sunset')}
+                >
+                  <div className="h-16 w-full bg-gradient-to-b from-orange-400 to-purple-600 rounded mb-2 shadow-sm flex items-center justify-center">
+                    {isLoadingSunTimes ? (
+                      <Loader2 className="h-6 w-6 text-white animate-spin" />
+                    ) : (
+                      <Sunset className="h-6 w-6 text-white" />
+                    )}
+                  </div>
+                  <span className={cn(
+                    "font-medium text-sm", 
+                    theme === 'sunset' ? "text-orange-500" : "dark:text-gray-300"
+                  )}>
+                    Auto
+                  </span>
+                  {theme === 'sunset' && (
+                    <div className="absolute -top-2 -right-2 bg-orange-500 text-white text-[10px] rounded-full px-1.5 py-0.5">
                       Active
                     </div>
                   )}
                 </div>
               </div>
               
-              {/* "Lights-Off" Toggle */}
+              {/* Sunset Mode Info */}
+              {theme === 'sunset' && (
+                <div className={cn(
+                  "mb-4 p-3 rounded-lg",
+                  isDarkMode ? "bg-gray-800" : "bg-gray-100"
+                )}>
+                  <div className="flex items-center gap-2 mb-2">
+                    <Sunset className="h-4 w-4 text-orange-500" />
+                    <span className="font-medium text-sm">Auto Lighting Mode</span>
+                  </div>
+                  {isLoadingSunTimes ? (
+                    <p className="text-sm text-muted-foreground">
+                      Getting your location for sunset times...
+                    </p>
+                  ) : locationError ? (
+                    <p className="text-sm text-red-500">{locationError}</p>
+                  ) : sunTimes ? (
+                    <div className="text-sm text-muted-foreground">
+                      <p>Sunrise: {formatTime(sunTimes.sunrise)} • Sunset: {formatTime(sunTimes.sunset)}</p>
+                      <p className="mt-1">Currently: {isDarkMode ? 'Dark mode (after sunset)' : 'Light mode (before sunset)'}</p>
+                    </div>
+                  ) : (
+                    <p className="text-sm text-muted-foreground">
+                      Switches to dark mode at sunset and light mode at sunrise based on your location.
+                    </p>
+                  )}
+                </div>
+              )}
+              
+              {/* Quick Toggle */}
               <div className="flex items-center justify-between">
                 <div className="space-y-0.5">
                   <Label 
@@ -142,20 +206,23 @@ export default function ThemeSettingsPage() {
                       isDarkMode ? "text-white" : "text-gray-900"
                     )}
                   >
-                    Lights-Off
+                    Dark Mode
                   </Label>
                   <p className={cn(
                     "text-sm", 
                     isDarkMode ? "text-gray-400" : "text-gray-500"
                   )}>
-                    Switch to dark mode for a comfortable night-time browsing
+                    {theme === 'sunset' 
+                      ? "Managed automatically by sunset time" 
+                      : "Switch to dark mode for comfortable night-time browsing"}
                   </p>
                 </div>
                 <Switch
                   id="lights-off-toggle"
                   checked={isDarkMode}
-                  onCheckedChange={handleToggle}
-                  className="data-[state=checked]:bg-orange-500"
+                  onCheckedChange={(checked) => handleThemeSelect(checked ? 'dark' : 'light')}
+                  disabled={theme === 'sunset'}
+                  className="data-[state=checked]:bg-orange-500 disabled:opacity-50"
                 />
               </div>
             </div>

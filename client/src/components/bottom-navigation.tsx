@@ -133,18 +133,7 @@ export function BottomNavigation() {
           <span className={dotClass('/shopping')} />
         </Link>
 
-        {/* 3. Events */}
-        <Link
-          href="/events"
-          className={linkClass('/events')}
-          data-testid="nav-events"
-        >
-          <Calendar className={iconClass('/events')} />
-          <span className="font-medium">{t('navigation.events', 'Events')}</span>
-          <span className={dotClass('/events')} />
-        </Link>
-
-        {/* 4. Services */}
+        {/* 3. Services */}
         <Link
           href="/services"
           className={linkClass('/services')}
@@ -153,6 +142,17 @@ export function BottomNavigation() {
           <Handshake className={iconClass('/services')} />
           <span className="font-medium">{t('navigation.services', 'Services')}</span>
           <span className={dotClass('/services')} />
+        </Link>
+
+        {/* 4. Events */}
+        <Link
+          href="/events"
+          className={linkClass('/events')}
+          data-testid="nav-events"
+        >
+          <Calendar className={iconClass('/events')} />
+          <span className="font-medium">{t('navigation.events', 'Events')}</span>
+          <span className={dotClass('/events')} />
         </Link>
       </div>
     </nav>

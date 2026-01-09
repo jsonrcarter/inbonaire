@@ -18,8 +18,8 @@ declare global {
 const scryptAsync = promisify(scrypt);
 
 // Account number validation and generation utilities
-// Blocked number ranges and specific values
-const BLOCKED_NUMBER_RANGE_START = 10;
+// Blocked number ranges and specific values (0-100 reserved for admin assignment only)
+const BLOCKED_NUMBER_RANGE_START = 0;
 const BLOCKED_NUMBER_RANGE_END = 100;
 const BLOCKED_SPECIFIC_NUMBERS = ['666', '3091993', '1132024'];
 

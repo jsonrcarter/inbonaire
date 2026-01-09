@@ -1,15 +1,59 @@
 
 import * as React from 'react';
 
-type Theme = 'light' | 'dark' | 'system';
+type Theme = 'light' | 'dark' | 'system' | 'sunset';
+
+interface SunTimes {
+  sunrise: Date;
+  sunset: Date;
+  fetchedAt: number;
+}
 
 interface ThemeContextType {
   theme: Theme;
   setTheme: (theme: Theme) => void;
   actualTheme: 'light' | 'dark';
+  sunTimes: SunTimes | null;
+  locationError: string | null;
+  isLoadingSunTimes: boolean;
 }
 
 const ThemeContext = React.createContext<ThemeContextType | undefined>(undefined);
+
+// Fetch sunrise/sunset times from the sunrise-sunset.org API
+async function fetchSunTimes(lat: number, lng: number): Promise<{ sunrise: Date; sunset: Date }> {
+  // Round coordinates to 1 decimal place for privacy (approx 11km accuracy)
+  const roundedLat = Math.round(lat * 10) / 10;
+  const roundedLng = Math.round(lng * 10) / 10;
+  
+  const response = await fetch(
+    `https://api.sunrise-sunset.org/json?lat=${roundedLat}&lng=${roundedLng}&formatted=0`
+  );
+  const data = await response.json();
+  
+  if (data.status !== 'OK') {
+    throw new Error('Failed to fetch sun times');
+  }
+  
+  return {
+    sunrise: new Date(data.results.sunrise),
+    sunset: new Date(data.results.sunset)
+  };
+}
+
+// Check if current time is between sunset and sunrise (dark hours)
+function isDarkTime(sunTimes: SunTimes): boolean {
+  const now = new Date();
+  const todaySunrise = new Date(sunTimes.sunrise);
+  const todaySunset = new Date(sunTimes.sunset);
+  
+  // Set to today's date
+  todaySunrise.setFullYear(now.getFullYear(), now.getMonth(), now.getDate());
+  todaySunset.setFullYear(now.getFullYear(), now.getMonth(), now.getDate());
+  
+  // Dark time is after sunset OR before sunrise
+  return now >= todaySunset || now < todaySunrise;
+}
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const [theme, setTheme] = React.useState<Theme>(() => {
@@ -21,15 +65,99 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   });
 
   const [actualTheme, setActualTheme] = React.useState<'light' | 'dark'>('light');
+  const [sunTimes, setSunTimes] = React.useState<SunTimes | null>(null);
+  const [locationError, setLocationError] = React.useState<string | null>(null);
+  const [isLoadingSunTimes, setIsLoadingSunTimes] = React.useState(false);
+  const fetchAttemptedRef = React.useRef(false);
 
+  // Initialize sun times from localStorage on mount
+  React.useEffect(() => {
+    try {
+      const stored = localStorage.getItem('sunTimes');
+      if (stored) {
+        const parsed = JSON.parse(stored);
+        // Check if cached data is less than 6 hours old
+        if (Date.now() - parsed.fetchedAt < 6 * 60 * 60 * 1000) {
+          setSunTimes({
+            sunrise: new Date(parsed.sunrise),
+            sunset: new Date(parsed.sunset),
+            fetchedAt: parsed.fetchedAt
+          });
+        } else {
+          localStorage.removeItem('sunTimes');
+        }
+      }
+    } catch {}
+  }, []);
+
+  // Fetch sun times when sunset mode is enabled (with debouncing)
+  React.useEffect(() => {
+    if (theme !== 'sunset') {
+      fetchAttemptedRef.current = false;
+      return;
+    }
+
+    if (fetchAttemptedRef.current) return;
+    if (sunTimes && Date.now() - sunTimes.fetchedAt < 6 * 60 * 60 * 1000) return;
+
+    const fetchLocation = async () => {
+      fetchAttemptedRef.current = true;
+      setIsLoadingSunTimes(true);
+      setLocationError(null);
+
+      try {
+        const position = await new Promise<GeolocationPosition>((resolve, reject) => {
+          navigator.geolocation.getCurrentPosition(resolve, reject, {
+            timeout: 10000,
+            maximumAge: 300000
+          });
+        });
+
+        const { latitude, longitude } = position.coords;
+        const times = await fetchSunTimes(latitude, longitude);
+        
+        const newSunTimes: SunTimes = {
+          ...times,
+          fetchedAt: Date.now()
+        };
+        
+        setSunTimes(newSunTimes);
+        localStorage.setItem('sunTimes', JSON.stringify({
+          sunrise: newSunTimes.sunrise.toISOString(),
+          sunset: newSunTimes.sunset.toISOString(),
+          fetchedAt: newSunTimes.fetchedAt
+        }));
+      } catch (error: any) {
+        console.warn('Failed to get location or sun times:', error);
+        if (error.code === 1) {
+          setLocationError('Location permission denied. Using system theme instead.');
+        } else {
+          setLocationError('Could not determine sunset time. Using system theme instead.');
+        }
+      } finally {
+        setIsLoadingSunTimes(false);
+      }
+    };
+
+    const timeoutId = setTimeout(fetchLocation, 500);
+    return () => clearTimeout(timeoutId);
+  }, [theme, sunTimes]);
+
+  // Update theme based on current setting
   React.useEffect(() => {
     const updateTheme = () => {
       let resolvedTheme: 'light' | 'dark';
       
-      if (theme === 'system') {
+      if (theme === 'sunset' && sunTimes) {
+        // Use sunset-based logic
+        resolvedTheme = isDarkTime(sunTimes) ? 'dark' : 'light';
+      } else if (theme === 'sunset' && !sunTimes) {
+        // Fall back to system if no sun times available
+        resolvedTheme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      } else if (theme === 'system') {
         resolvedTheme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
       } else {
-        resolvedTheme = theme;
+        resolvedTheme = theme as 'light' | 'dark';
       }
 
       setActualTheme(resolvedTheme);
@@ -46,18 +174,35 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 
     updateTheme();
 
-    if (theme === 'system') {
+    // Set up interval to check sunset/sunrise times every minute when in sunset mode
+    let interval: NodeJS.Timeout | undefined;
+    if (theme === 'sunset' && sunTimes) {
+      interval = setInterval(updateTheme, 60000); // Check every minute
+    }
+
+    // Listen for system theme changes
+    if (theme === 'system' || (theme === 'sunset' && !sunTimes)) {
       const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
       mediaQuery.addEventListener('change', updateTheme);
-      return () => mediaQuery.removeEventListener('change', updateTheme);
+      return () => {
+        mediaQuery.removeEventListener('change', updateTheme);
+        if (interval) clearInterval(interval);
+      };
     }
-  }, [theme]);
+
+    return () => {
+      if (interval) clearInterval(interval);
+    };
+  }, [theme, sunTimes]);
 
   const value = React.useMemo(() => ({
     theme,
     setTheme,
-    actualTheme
-  }), [theme, actualTheme]);
+    actualTheme,
+    sunTimes,
+    locationError,
+    isLoadingSunTimes
+  }), [theme, actualTheme, sunTimes, locationError, isLoadingSunTimes]);
 
   return (
     <ThemeContext.Provider value={value}>
@@ -73,7 +218,10 @@ export function useTheme() {
     return {
       theme: 'light' as Theme,
       setTheme: () => {},
-      actualTheme: 'light' as const
+      actualTheme: 'light' as const,
+      sunTimes: null,
+      locationError: null,
+      isLoadingSunTimes: false
     };
   }
   return context;
