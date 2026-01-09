@@ -312,58 +312,60 @@ export default function FoodPage() {
             onToggleHealthyChoice={toggleHealthyChoiceFilter}
           />
 
-          {/* Category Filters - Square orange buttons matching Services page */}
-          <div className="mb-4">
-            <div className="grid grid-cols-3 gap-2 mb-2">
+          {/* Category Filters - 1x1 Grid Style matching Shopping page */}
+          <div className="mb-6">
+            <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
+              {/* All Category Button */}
               <button
                 onClick={() => setSelectedCategory("ALL")}
                 className={cn(
-                  "flex items-center justify-center gap-1 px-3 py-2 rounded-md font-medium transition-all duration-300 text-sm",
+                  "flex flex-col items-center justify-center p-3 rounded-lg border-2 transition-all duration-200",
+                  "hover:scale-105 hover:shadow-md cursor-pointer min-h-[80px]",
                   selectedCategory === "ALL"
-                    ? "bg-orange-500 text-white shadow-md"
-                    : "bg-orange-100 text-orange-800 hover:bg-orange-200"
+                    ? "bg-[#FFA600] border-[#FFA600] text-white shadow-lg"
+                    : "bg-card border-border text-foreground hover:border-[#FFA600]/50"
                 )}
+                data-testid="button-category-all"
               >
-                <LayoutGrid className="h-4 w-4" />
-                All
+                <LayoutGrid className={cn(
+                  "h-6 w-6 mb-1",
+                  selectedCategory === "ALL" ? "text-white" : "text-[#FFA600]"
+                )} />
+                <span className={cn(
+                  "text-xs font-medium text-center leading-tight",
+                  selectedCategory === "ALL" ? "text-white" : "text-foreground"
+                )}>
+                  All
+                </span>
               </button>
-              {RESTAURANT_CATEGORIES.slice(0, 2).map((category) => {
+              
+              {/* Restaurant Category Buttons */}
+              {RESTAURANT_CATEGORIES.map((category) => {
                 const IconComponent = category.icon;
+                const isSelected = selectedCategory === category.id;
                 return (
                   <button
                     key={category.id}
                     onClick={() => setSelectedCategory(category.id)}
                     className={cn(
-                      "flex items-center justify-center gap-1 px-3 py-2 rounded-md font-medium transition-all duration-300 text-sm",
-                      selectedCategory === category.id
-                        ? "bg-orange-500 text-white shadow-md"
-                        : "bg-orange-100 text-orange-800 hover:bg-orange-200"
+                      "flex flex-col items-center justify-center p-3 rounded-lg border-2 transition-all duration-200",
+                      "hover:scale-105 hover:shadow-md cursor-pointer min-h-[80px]",
+                      isSelected
+                        ? "bg-[#FFA600] border-[#FFA600] text-white shadow-lg"
+                        : "bg-card border-border text-foreground hover:border-[#FFA600]/50"
                     )}
+                    data-testid={`button-category-${category.id.toLowerCase()}`}
                   >
-                    <IconComponent className="h-4 w-4" />
-                    {category.label}
-                  </button>
-                );
-              })}
-            </div>
-            
-            {/* Second row */}
-            <div className="grid grid-cols-3 gap-2">
-              {RESTAURANT_CATEGORIES.slice(2).map((category) => {
-                const IconComponent = category.icon;
-                return (
-                  <button
-                    key={category.id}
-                    onClick={() => setSelectedCategory(category.id)}
-                    className={cn(
-                      "flex items-center justify-center gap-1 px-3 py-2 rounded-md font-medium transition-all duration-300 text-sm",
-                      selectedCategory === category.id
-                        ? "bg-orange-500 text-white shadow-md"
-                        : "bg-orange-100 text-orange-800 hover:bg-orange-200"
-                    )}
-                  >
-                    <IconComponent className="h-4 w-4" />
-                    {category.label}
+                    <IconComponent className={cn(
+                      "h-6 w-6 mb-1",
+                      isSelected ? "text-white" : "text-[#FFA600]"
+                    )} />
+                    <span className={cn(
+                      "text-xs font-medium text-center leading-tight",
+                      isSelected ? "text-white" : "text-foreground"
+                    )}>
+                      {category.label}
+                    </span>
                   </button>
                 );
               })}
