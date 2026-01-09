@@ -1045,18 +1045,63 @@ export default function EventsPage() {
           style={getAnimationStyle()}
         >
           <Tabs value={activeEventTab} onValueChange={setActiveEventTab}>
-            <TabsList className="grid grid-cols-3 mb-4" style={{ backgroundColor: 'rgba(255, 166, 0, 1)' }}>
-              <TabsTrigger value="events" className="flex items-center gap-1 data-[state=active]:text-black" style={{ backgroundColor: activeEventTab === 'events' ? '#FFE9D4' : 'transparent' }}>
-                <Calendar className="h-4 w-4" />
-                {t('navigation.events')}
+            {/* Main Category Tabs - 1x1 Grid Style matching Shopping/Food pages */}
+            <TabsList className="grid grid-cols-3 gap-2 h-auto bg-transparent p-0 mb-6">
+              <TabsTrigger 
+                value="events"
+                className={cn(
+                  "flex flex-col items-center justify-center p-3 rounded-lg border-2 transition-all duration-200",
+                  "hover:scale-105 hover:shadow-md cursor-pointer min-h-[80px]",
+                  "data-[state=active]:bg-[#FFA600] data-[state=active]:border-[#FFA600] data-[state=active]:text-white data-[state=active]:shadow-lg",
+                  "data-[state=inactive]:bg-card data-[state=inactive]:border-border data-[state=inactive]:text-foreground data-[state=inactive]:hover:border-[#FFA600]/50"
+                )}
+                data-testid="button-category-events"
+              >
+                <Calendar className={cn(
+                  "h-6 w-6 mb-1",
+                  activeEventTab === "events" ? "text-white" : "text-[#FFA600]"
+                )} />
+                <span className="text-xs font-medium text-center leading-tight">
+                  {t('navigation.events')}
+                </span>
               </TabsTrigger>
-              <TabsTrigger value="happyhour" className="flex items-center gap-1 data-[state=active]:text-black" style={{ backgroundColor: activeEventTab === 'happyhour' ? '#FFE9D4' : 'transparent' }}>
-                <Beer className="h-4 w-4" />
-                {t('events.happyHour', 'Happy Hour')}
+              
+              <TabsTrigger 
+                value="happyhour"
+                className={cn(
+                  "flex flex-col items-center justify-center p-3 rounded-lg border-2 transition-all duration-200",
+                  "hover:scale-105 hover:shadow-md cursor-pointer min-h-[80px]",
+                  "data-[state=active]:bg-[#FFA600] data-[state=active]:border-[#FFA600] data-[state=active]:text-white data-[state=active]:shadow-lg",
+                  "data-[state=inactive]:bg-card data-[state=inactive]:border-border data-[state=inactive]:text-foreground data-[state=inactive]:hover:border-[#FFA600]/50"
+                )}
+                data-testid="button-category-happyhour"
+              >
+                <Beer className={cn(
+                  "h-6 w-6 mb-1",
+                  activeEventTab === "happyhour" ? "text-white" : "text-[#FFA600]"
+                )} />
+                <span className="text-xs font-medium text-center leading-tight">
+                  {t('events.happyHour', 'Happy Hour')}
+                </span>
               </TabsTrigger>
-              <TabsTrigger value="challenges" className="flex items-center gap-1 data-[state=active]:text-black" style={{ backgroundColor: activeEventTab === 'challenges' ? '#FFE9D4' : 'transparent' }}>
-                <Target className="h-4 w-4" />
-                {t('events.challenges', 'Challenges')}
+              
+              <TabsTrigger 
+                value="challenges"
+                className={cn(
+                  "flex flex-col items-center justify-center p-3 rounded-lg border-2 transition-all duration-200",
+                  "hover:scale-105 hover:shadow-md cursor-pointer min-h-[80px]",
+                  "data-[state=active]:bg-[#FFA600] data-[state=active]:border-[#FFA600] data-[state=active]:text-white data-[state=active]:shadow-lg",
+                  "data-[state=inactive]:bg-card data-[state=inactive]:border-border data-[state=inactive]:text-foreground data-[state=inactive]:hover:border-[#FFA600]/50"
+                )}
+                data-testid="button-category-challenges"
+              >
+                <Target className={cn(
+                  "h-6 w-6 mb-1",
+                  activeEventTab === "challenges" ? "text-white" : "text-[#FFA600]"
+                )} />
+                <span className="text-xs font-medium text-center leading-tight">
+                  {t('events.challenges', 'Challenges')}
+                </span>
               </TabsTrigger>
             </TabsList>
 
