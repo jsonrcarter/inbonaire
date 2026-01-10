@@ -33,3 +33,27 @@ The platform utilizes a modern web stack. The Frontend is built with React 18, T
 -   **Radix UI / shadcn/ui**: UI component library.
 -   **sunrise-sunset.org API**: For automatic theme switching based on local sunset/sunrise times.
 -   **Google Cloud Storage**: For media file storage.
+
+## Pending Tasks
+
+### Big Fix 1 - Comprehensive Endpoint Implementation
+**Trigger Command**: "Big Fix 1"
+**Status**: Waiting for user command to execute
+
+**Scope**: ~30 missing/mock endpoints across the application:
+
+1. **POS System** - Transaction processing, receipt printing, cash/card handling
+2. **Qredit Management** - Package purchases (`POST /api/qredits/purchase`), campaign CRUD (`/api/campaigns`), analytics
+3. **Booking Calendar** - Full API integration (`/api/business/:id/availability`, `/api/bookings` enhancements)
+4. **Gift Confirmation** - Accept/reject flows (`/api/gifts/:id/confirm`, `/api/gifts/:id/reject`)
+5. **Wishlist** - Full CRUD (`/api/wishlist`)
+6. **Wallet Enhancements** - Request money, disputes, CSV export
+7. **Business Settings** - Hours, vacation mode, QR code persistence
+8. **Support Dashboard** - Agent assignment, priorities, canned responses
+9. **Inventory** - Barcode lookup, supplier management
+10. **Reviews** - Business owner response endpoint
+
+**Demo Accounts** (password: "Demo123!"):
+- RestaurantDemo (Account #2)
+- ShopDemo (Account #3)  
+- ServiceDemo (Account #4)
