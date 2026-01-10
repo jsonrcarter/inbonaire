@@ -95,27 +95,27 @@ export function RetailDashboard({ businessAccount, business }: RetailDashboardPr
   const [staffForm, setStaffForm] = useState({ name: "", email: "", phone: "" });
 
   const { data: products = [] } = useQuery<Product[]>({
-    queryKey: ['/api/products', business?.id],
+    queryKey: [`/api/business/${business?.id}/products`],
     enabled: !!business?.id
   });
 
   const { data: orders = [] } = useQuery<any[]>({
-    queryKey: ['/api/orders/business', business?.id],
+    queryKey: [`/api/business/orders/${business?.id}`],
     enabled: !!business?.id
   });
 
   const { data: staff = [], isLoading: staffLoading } = useQuery<StaffMember[]>({
-    queryKey: ['/api/business', business?.id, 'staff'],
+    queryKey: [`/api/business/${business?.id}/staff`],
     enabled: !!business?.id
   });
 
   const { data: inventoryItems = [] } = useQuery<any[]>({
-    queryKey: ['/api/business', business?.id, 'inventory'],
+    queryKey: [`/api/business/${business?.id}/inventory`],
     enabled: !!business?.id
   });
 
   const { data: creditInfo } = useQuery<BusinessCreditInfo>({
-    queryKey: ['/api/business/credits', business?.id],
+    queryKey: [`/api/business/credits/${business?.id}`],
     enabled: !!business?.id
   });
 
@@ -140,7 +140,7 @@ export function RetailDashboard({ businessAccount, business }: RetailDashboardPr
       return apiRequest("POST", `/api/business/${business?.id}/staff`, data);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['/api/business', business?.id, 'staff'] });
+      queryClient.invalidateQueries({ queryKey: [`/api/business/${business?.id}/staff`] });
       toast({ title: "Staff member added successfully" });
       setIsStaffDialogOpen(false);
       setStaffForm({ name: "", email: "", phone: "" });
@@ -155,7 +155,7 @@ export function RetailDashboard({ businessAccount, business }: RetailDashboardPr
       return apiRequest("PATCH", `/api/staff/${id}`, data);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['/api/business', business?.id, 'staff'] });
+      queryClient.invalidateQueries({ queryKey: [`/api/business/${business?.id}/staff`] });
       toast({ title: "Staff member updated successfully" });
       setIsStaffDialogOpen(false);
       setEditingStaff(null);
@@ -171,7 +171,7 @@ export function RetailDashboard({ businessAccount, business }: RetailDashboardPr
       return apiRequest("DELETE", `/api/staff/${id}`);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['/api/business', business?.id, 'staff'] });
+      queryClient.invalidateQueries({ queryKey: [`/api/business/${business?.id}/staff`] });
       toast({ title: "Staff member removed successfully" });
     },
     onError: () => {

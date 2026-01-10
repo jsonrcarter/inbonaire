@@ -88,27 +88,27 @@ export function RestaurantDashboard({ businessAccount, business }: RestaurantDas
   const [staffForm, setStaffForm] = useState({ name: "", email: "", phone: "" });
 
   const { data: menuItems = [] } = useQuery<any[]>({
-    queryKey: ['/api/menu-items', business?.id],
+    queryKey: [`/api/menu-items/${business?.id}`],
     enabled: !!business?.id
   });
 
   const { data: orders = [] } = useQuery<any[]>({
-    queryKey: ['/api/orders/business', business?.id],
+    queryKey: [`/api/business/orders/${business?.id}`],
     enabled: !!business?.id
   });
 
   const { data: staff = [], isLoading: staffLoading } = useQuery<StaffMember[]>({
-    queryKey: ['/api/business', business?.id, 'staff'],
+    queryKey: [`/api/business/${business?.id}/staff`],
     enabled: !!business?.id
   });
 
   const { data: inventoryItems = [] } = useQuery<any[]>({
-    queryKey: ['/api/business', business?.id, 'inventory'],
+    queryKey: [`/api/business/${business?.id}/inventory`],
     enabled: !!business?.id
   });
 
   const { data: creditInfo } = useQuery<BusinessCreditInfo>({
-    queryKey: ['/api/business/credits', business?.id],
+    queryKey: [`/api/business/credits/${business?.id}`],
     enabled: !!business?.id
   });
 
@@ -133,7 +133,7 @@ export function RestaurantDashboard({ businessAccount, business }: RestaurantDas
       return apiRequest("POST", `/api/business/${business?.id}/staff`, data);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['/api/business', business?.id, 'staff'] });
+      queryClient.invalidateQueries({ queryKey: [`/api/business/${business?.id}/staff`] });
       toast({ title: "Staff member added successfully" });
       setIsStaffDialogOpen(false);
       setStaffForm({ name: "", email: "", phone: "" });
@@ -148,7 +148,7 @@ export function RestaurantDashboard({ businessAccount, business }: RestaurantDas
       return apiRequest("PATCH", `/api/staff/${id}`, data);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['/api/business', business?.id, 'staff'] });
+      queryClient.invalidateQueries({ queryKey: [`/api/business/${business?.id}/staff`] });
       toast({ title: "Staff member updated successfully" });
       setIsStaffDialogOpen(false);
       setEditingStaff(null);
@@ -164,7 +164,7 @@ export function RestaurantDashboard({ businessAccount, business }: RestaurantDas
       return apiRequest("DELETE", `/api/staff/${id}`);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['/api/business', business?.id, 'staff'] });
+      queryClient.invalidateQueries({ queryKey: [`/api/business/${business?.id}/staff`] });
       toast({ title: "Staff member removed successfully" });
     },
     onError: () => {

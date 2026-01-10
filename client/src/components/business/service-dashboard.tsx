@@ -113,27 +113,27 @@ export function ServiceDashboard({ businessAccount, business }: ServiceDashboard
   const [staffForm, setStaffForm] = useState({ name: "", email: "", phone: "" });
 
   const { data: services = [] } = useQuery<BusinessService[]>({
-    queryKey: ['/api/business', business?.id, 'services'],
+    queryKey: [`/api/business/${business?.id}/services`],
     enabled: !!business?.id
   });
 
   const { data: bookings = [] } = useQuery<Booking[]>({
-    queryKey: ['/api/business', business?.id, 'bookings'],
+    queryKey: [`/api/business/${business?.id}/bookings`],
     enabled: !!business?.id
   });
 
   const { data: staff = [], isLoading: staffLoading } = useQuery<StaffMember[]>({
-    queryKey: ['/api/business', business?.id, 'staff'],
+    queryKey: [`/api/business/${business?.id}/staff`],
     enabled: !!business?.id
   });
 
   const { data: inventoryItems = [] } = useQuery<any[]>({
-    queryKey: ['/api/business', business?.id, 'inventory'],
+    queryKey: [`/api/business/${business?.id}/inventory`],
     enabled: !!business?.id
   });
 
   const { data: creditInfo } = useQuery<BusinessCreditInfo>({
-    queryKey: ['/api/business/credits', business?.id],
+    queryKey: [`/api/business/credits/${business?.id}`],
     enabled: !!business?.id
   });
 
@@ -159,7 +159,7 @@ export function ServiceDashboard({ businessAccount, business }: ServiceDashboard
       return apiRequest("POST", `/api/business/${business?.id}/staff`, data);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['/api/business', business?.id, 'staff'] });
+      queryClient.invalidateQueries({ queryKey: [`/api/business/${business?.id}/staff`] });
       toast({ title: "Staff member added successfully" });
       setIsStaffDialogOpen(false);
       setStaffForm({ name: "", email: "", phone: "" });
@@ -174,7 +174,7 @@ export function ServiceDashboard({ businessAccount, business }: ServiceDashboard
       return apiRequest("PATCH", `/api/staff/${id}`, data);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['/api/business', business?.id, 'staff'] });
+      queryClient.invalidateQueries({ queryKey: [`/api/business/${business?.id}/staff`] });
       toast({ title: "Staff member updated successfully" });
       setIsStaffDialogOpen(false);
       setEditingStaff(null);
@@ -190,7 +190,7 @@ export function ServiceDashboard({ businessAccount, business }: ServiceDashboard
       return apiRequest("DELETE", `/api/staff/${id}`);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['/api/business', business?.id, 'staff'] });
+      queryClient.invalidateQueries({ queryKey: [`/api/business/${business?.id}/staff`] });
       toast({ title: "Staff member removed successfully" });
     },
     onError: () => {
