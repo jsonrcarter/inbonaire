@@ -1,12 +1,15 @@
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { AppHeader } from "@/components/app-header";
 import { BusinessCard } from "@/components/business-card";
 import { Loader2, Heart } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useLocation } from "wouter";
+import { useLanguage } from "@/hooks/use-language";
 
 export default function FavoritesPage() {
   const [, navigate] = useLocation();
+  const { t } = useLanguage();
   const [showReelsModal, setShowReelsModal] = useState(false);
   
   // Fetch favorite business reels
@@ -31,18 +34,18 @@ export default function FavoritesPage() {
   
   return (
     <div className="min-h-screen bg-gray-50 pb-20">
-      <AppHeader title="My Favorites" showSearch={false} showBackButton={true} />
+      <AppHeader title={t('favorites.myFavorites')} showSearch={false} showBackButton={true} />
       
       <div className="container mx-auto px-4 pb-20">
         <div className="mt-4">
-          <h2 className="text-xl font-bold mb-4">Saved Places</h2>
+          <h2 className="text-xl font-bold mb-4">{t('favorites.savedPlaces')}</h2>
           
           {favoriteReels.length > 0 && (
             <div className="mb-8">
               <div className="flex justify-between items-center mb-4">
-                <h2 className="text-xl font-bold">Reels</h2>
+                <h2 className="text-xl font-bold">{t('favorites.reels')}</h2>
                 <Button variant="outline" onClick={() => setShowReelsModal(true)}>
-                  Watch All
+                  {t('favorites.watchAll')}
                 </Button>
               </div>
               <div className="grid grid-cols-3 gap-4 mb-6">
@@ -70,10 +73,10 @@ export default function FavoritesPage() {
               <div className="flex justify-center mb-4">
                 <Heart className="h-16 w-16 text-muted-foreground" />
               </div>
-              <h3 className="text-lg font-medium mb-2">No favorites yet</h3>
-              <p className="text-muted-foreground mb-6">Save your favorite places for quick access later.</p>
+              <h3 className="text-lg font-medium mb-2">{t('favorites.noFavorites')}</h3>
+              <p className="text-muted-foreground mb-6">{t('favorites.saveFavoritesDesc')}</p>
               <Button onClick={() => navigate("/")}>
-                Explore Businesses
+                {t('favorites.exploreBusinesses')}
               </Button>
             </div>
           )}

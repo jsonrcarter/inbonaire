@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
+import { useLanguage } from "@/hooks/use-language";
 import {
   Dialog,
   DialogContent,
@@ -109,6 +110,7 @@ export function CheckoutWizard({
   userWalletBalance = 0,
 }: CheckoutWizardProps) {
   const { toast } = useToast();
+  const { t } = useLanguage();
   
   const [currentTab, setCurrentTab] = useState<'summary' | 'order-type' | 'payment' | 'receipt'>('summary');
   const [orderPlaced, setOrderPlaced] = useState(false);
@@ -375,7 +377,7 @@ export function CheckoutWizard({
     setIsProcessing(false);
     setCurrentTab('receipt');
     
-    toast({ title: "Order Placed!", description: `Transaction ID: ${transactionId}` });
+    toast({ title: t('checkout.orderPlaced'), description: `${t('checkout.orderNumber')}: ${transactionId}` });
   };
   
   const handleFinish = () => {
@@ -490,7 +492,7 @@ TOTAL: ${formatCurrency(total)}
         <DialogHeader className="p-6 pb-0">
           <DialogTitle className="flex items-center gap-2" data-testid="checkout-title">
             <ShoppingBag className="h-5 w-5" />
-            Checkout
+            {t('checkout.orderSummary')}
           </DialogTitle>
           <DialogDescription>
             {businessName} • {items.reduce((sum, i) => sum + i.quantity, 0)} items
@@ -500,16 +502,16 @@ TOTAL: ${formatCurrency(total)}
         <Tabs value={currentTab} className="flex-1 flex flex-col overflow-hidden">
           <TabsList className="grid w-full grid-cols-4 mx-6 mt-4" style={{ width: 'calc(100% - 48px)' }}>
             <TabsTrigger value="summary" disabled={orderPlaced} data-testid="tab-summary">
-              Summary
+              {t('checkout.orderSummary')}
             </TabsTrigger>
             <TabsTrigger value="order-type" disabled={orderPlaced || !canProceedFromSummary} data-testid="tab-order-type">
-              Order Type
+              {t('checkout.orderType')}
             </TabsTrigger>
             <TabsTrigger value="payment" disabled={orderPlaced || !canProceedFromOrderType} data-testid="tab-payment">
-              Payment
+              {t('checkout.payment')}
             </TabsTrigger>
             <TabsTrigger value="receipt" disabled={!orderPlaced} data-testid="tab-receipt">
-              Receipt
+              {t('checkout.receipt')}
             </TabsTrigger>
           </TabsList>
           

@@ -45,7 +45,10 @@
     "haveAccount": "Bo tin un kuenta kaba?",
     "accountType": "Tipo di Kuenta",
     "regular": "Kuenta Regular",
-    "business": "Kuenta di Negoshi"
+    "business": "Kuenta di Negoshi",
+    "signInToInBonaire": "Drenta den inBonaire",
+    "signInToAccessProfile": "Krea un kuenta of drenta pa akseso bo perfil, favoritonan i konfigurashon personalisá.",
+    "signInOrCreateAccount": "Drenta of Krea Kuenta"
   },
   "home": {
     "welcome": "Bon Biní na Bonaire",
@@ -333,6 +336,9 @@
     "dashboard": "Panel",
     "inWallet": "inWallet",
     "settings": "Konfigurashon",
+    "favorites": "Favoritonan",
+    "tickets": "Tikètnan",
+    "friends": "Amigonan",
     "accountInfo": "Informashon di Kuenta",
     "memberSince": "Miembro Desde",
     "accountNumber": "Número di Kuenta",
@@ -463,6 +469,7 @@
     "continueShopping": "Sigui Kompra"
   },
   "orders": {
+    "orders": "Pedidonan",
     "myOrders": "Mi Pedidonan",
     "incomingOrders": "Pedidonan Drenta",
     "myPurchases": "Mi Kompras",
@@ -493,6 +500,10 @@
     "services": "Servisionan",
     "events": "Eventonan",
     "noResultsFound": "Sin resultado",
+    "noRestaurantsFound": "Ningun restaurant haña",
+    "noShopsFound": "Ningun tinda haña",
+    "noServicesFound": "Ningun servisio haña",
+    "adjustSearchTerms": "Purba ku otro terminonan di búskeda",
     "tryDifferentTerms": "Purba ku otro terminonan di búskeda",
     "clearSearch": "Limpia Búskeda",
     "recentSearches": "Búskedanan Resien",

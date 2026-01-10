@@ -5,6 +5,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
+import { useLanguage } from "@/hooks/use-language";
 import {
   Form,
   FormControl,
@@ -58,6 +59,7 @@ type RegisterValues = z.infer<typeof registerSchema>;
 export default function AuthPage() {
   const { user, loginMutation, registerMutation } = useAuth();
   const [, navigate] = useLocation();
+  const { t } = useLanguage();
   const [activeTab, setActiveTab] = useState<"login" | "register">("login");
   const [resetPasswordEmail, setResetPasswordEmail] = useState("");
   const [isResettingPassword, setIsResettingPassword] = useState(false);
@@ -148,8 +150,8 @@ export default function AuthPage() {
       }
       
       toast({
-        title: "Login Successful",
-        description: `Signed in with ${provider === 'google' ? 'Google' : 'Facebook'}`,
+        title: t('toasts.loginSuccessful'),
+        description: `${t('toasts.signedInWith')} ${provider === 'google' ? 'Google' : 'Facebook'}`,
         variant: "default",
       });
       
@@ -157,8 +159,8 @@ export default function AuthPage() {
       window.location.href = '/';
     } catch (error: any) {
       toast({
-        title: "Login Failed",
-        description: error.message || "Could not sign in with social account",
+        title: t('toasts.loginFailed'),
+        description: error.message || t('common.somethingWentWrong'),
         variant: "destructive",
       });
       console.error("Social login error:", error);

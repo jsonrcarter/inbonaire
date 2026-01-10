@@ -45,7 +45,10 @@
     "haveAccount": "Already have an account?",
     "accountType": "Account Type",
     "regular": "Regular Account",
-    "business": "Business Account"
+    "business": "Business Account",
+    "signInToInBonaire": "Sign in to inBonaire",
+    "signInToAccessProfile": "Create an account or sign in to access your profile, favorites, and personalized settings.",
+    "signInOrCreateAccount": "Sign In or Create Account"
   },
   "home": {
     "welcome": "Welcome to Bonaire",
@@ -333,6 +336,9 @@
     "dashboard": "Dashboard",
     "inWallet": "inWallet",
     "settings": "Settings",
+    "favorites": "Favorites",
+    "tickets": "Tickets",
+    "friends": "Friends",
     "accountInfo": "Account Information",
     "memberSince": "Member Since",
     "accountNumber": "Account Number",
@@ -463,6 +469,7 @@
     "continueShopping": "Continue Shopping"
   },
   "orders": {
+    "orders": "Orders",
     "myOrders": "My Orders",
     "incomingOrders": "Incoming Orders",
     "myPurchases": "My Purchases",
@@ -493,6 +500,10 @@
     "services": "Services",
     "events": "Events",
     "noResultsFound": "No results found",
+    "noRestaurantsFound": "No restaurants found",
+    "noShopsFound": "No shops found",
+    "noServicesFound": "No services found",
+    "adjustSearchTerms": "Try adjusting your search terms",
     "tryDifferentTerms": "Try adjusting your search terms",
     "clearSearch": "Clear Search",
     "recentSearches": "Recent Searches",

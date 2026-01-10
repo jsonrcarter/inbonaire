@@ -2,6 +2,7 @@ import * as React from 'react';
 import { useAuth } from "@/hooks/use-auth";
 import { AppHeader } from "@/components/app-header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { useLanguage } from "@/hooks/use-language";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -71,6 +72,7 @@ export default function ProfilePage() {
   const { user, logoutMutation, isLoading } = useAuth();
   const [location, navigate] = useLocation();
   const { toast } = useToast();
+  const { t } = useLanguage();
   const { 
     friends, 
     isLoadingFriends, 
@@ -448,12 +450,12 @@ export default function ProfilePage() {
             <Avatar className="h-24 w-24 mx-auto mb-6 bg-muted">
               <User className="h-12 w-12 text-muted-foreground" />
             </Avatar>
-            <h2 className="text-2xl font-bold mb-2">Sign in to inBonaire</h2>
+            <h2 className="text-2xl font-bold mb-2">{t('auth.signInToInBonaire')}</h2>
             <p className="text-muted-foreground mb-8">
-              Create an account or sign in to access your profile, favorites, and personalized settings.
+              {t('auth.signInToAccessProfile')}
             </p>
             <Button className="w-full h-12" onClick={() => navigate('/auth')}>
-              Sign In or Create Account
+              {t('auth.signInOrCreateAccount')}
             </Button>
           </div>
         </div>
@@ -519,19 +521,19 @@ export default function ProfilePage() {
           <TabsList className="grid w-full grid-cols-4">
             <TabsTrigger value="dashboard" data-testid="tab-dashboard">
               <LayoutDashboard className="h-4 w-4 mr-2" />
-              <span className="hidden sm:inline">Dashboard</span>
+              <span className="hidden sm:inline">{t('profile.dashboard')}</span>
             </TabsTrigger>
             <TabsTrigger value="myprofile" data-testid="tab-myprofile">
               <User className="h-4 w-4 mr-2" />
-              <span className="hidden sm:inline">My Profile</span>
+              <span className="hidden sm:inline">{t('profile.myProfile')}</span>
             </TabsTrigger>
             <TabsTrigger value="inwallet" data-testid="tab-inwallet">
               <Wallet className="h-4 w-4 mr-2" />
-              <span className="hidden sm:inline">inWallet</span>
+              <span className="hidden sm:inline">{t('wallet.inWallet')}</span>
             </TabsTrigger>
             <TabsTrigger value="settings" data-testid="tab-settings">
               <Settings className="h-4 w-4 mr-2" />
-              <span className="hidden sm:inline">Settings</span>
+              <span className="hidden sm:inline">{t('profile.settings')}</span>
             </TabsTrigger>
           </TabsList>
 
@@ -542,22 +544,22 @@ export default function ProfilePage() {
               <Card className="p-4 text-center" data-testid="stat-favorites">
                 <Heart className="h-6 w-6 mx-auto mb-2 text-red-500" />
                 <p className="text-2xl font-bold">{favorites.length}</p>
-                <p className="text-xs text-muted-foreground">Favorites</p>
+                <p className="text-xs text-muted-foreground">{t('profile.favorites')}</p>
               </Card>
               <Card className="p-4 text-center" data-testid="stat-orders">
                 <ShoppingBag className="h-6 w-6 mx-auto mb-2 text-blue-500" />
                 <p className="text-2xl font-bold">{orders.length}</p>
-                <p className="text-xs text-muted-foreground">Orders</p>
+                <p className="text-xs text-muted-foreground">{t('orders.orders')}</p>
               </Card>
               <Card className="p-4 text-center" data-testid="stat-tickets">
                 <Ticket className="h-6 w-6 mx-auto mb-2 text-purple-500" />
                 <p className="text-2xl font-bold">{tickets.length}</p>
-                <p className="text-xs text-muted-foreground">Tickets</p>
+                <p className="text-xs text-muted-foreground">{t('profile.tickets')}</p>
               </Card>
               <Card className="p-4 text-center" data-testid="stat-friends">
                 <Users className="h-6 w-6 mx-auto mb-2 text-green-500" />
                 <p className="text-2xl font-bold">{friends.length}</p>
-                <p className="text-xs text-muted-foreground">Friends</p>
+                <p className="text-xs text-muted-foreground">{t('profile.friends')}</p>
               </Card>
             </div>
 

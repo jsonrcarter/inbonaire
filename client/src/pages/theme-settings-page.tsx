@@ -10,11 +10,13 @@ import { SunMoon, Moon, ArrowLeft, Sunset, Loader2 } from "lucide-react";
 import { useLocation } from "wouter";
 import { useAuth } from "@/hooks/use-auth";
 import { cn } from "@/lib/utils";
+import { useLanguage } from "@/hooks/use-language";
 
 export default function ThemeSettingsPage() {
   const { theme, actualTheme, setTheme, sunTimes, locationError, isLoadingSunTimes } = useTheme();
   const [, navigate] = useLocation();
   const { user } = useAuth();
+  const { t } = useLanguage();
   const isDarkMode = actualTheme === 'dark';
   const isSunsetMode = theme === 'sunset';
 
@@ -39,14 +41,14 @@ export default function ThemeSettingsPage() {
   return (
     <div className={cn("min-h-screen transition-colors duration-300", 
       isDarkMode ? "bg-background text-white" : "bg-background text-foreground")}>
-      <AppHeader title="Theme Settings" showBackButton />
+      <AppHeader title={t('settings.themeSettings')} showBackButton />
       
       <main className="container mx-auto px-4 pb-20 pt-4">
         <div className="mb-4">
           <CustomBreadcrumbs
             items={[
-              { label: 'Profile', href: '/profile' },
-              { label: 'Theme Settings' }
+              { label: t('navigation.profile'), href: '/profile' },
+              { label: t('settings.themeSettings') }
             ]}
           />
         </div>
@@ -58,12 +60,12 @@ export default function ThemeSettingsPage() {
           onClick={() => navigate('/profile')}
         >
           <ArrowLeft className="h-4 w-4 mr-2" />
-          Back to Profile
+          {t('common.back')}
         </Button>
         
         <h1 className={cn("text-2xl font-bold mb-6", 
           isDarkMode ? "text-white" : "text-gray-900")}>
-          Appearance
+          {t('settings.appearance')}
         </h1>
         
         <Card className={cn("p-6 mb-6", 
@@ -72,11 +74,11 @@ export default function ThemeSettingsPage() {
             <div>
               <h2 className={cn("text-lg font-semibold mb-1", 
                 isDarkMode ? "text-white" : "text-gray-900")}>
-                Theme Mode
+                {t('settings.themeMode')}
               </h2>
               <p className={cn("text-sm mb-4", 
                 isDarkMode ? "text-gray-400" : "text-gray-500")}>
-                Light mode is the primary theme. Switch to dark mode for low-light conditions.
+                {t('settings.autoLightingDesc')}
               </p>
               
               {/* Theme Showcase */}
@@ -99,11 +101,11 @@ export default function ThemeSettingsPage() {
                     "font-medium text-sm", 
                     theme === 'light' ? "text-orange-600 dark:text-orange-400" : ""
                   )}>
-                    Light
+                    {t('settings.light')}
                   </span>
                   {theme === 'light' && (
                     <div className="absolute -top-2 -right-2 bg-orange-500 text-white text-[10px] rounded-full px-1.5 py-0.5">
-                      Active
+                      {t('settings.active')}
                     </div>
                   )}
                 </div>
@@ -126,11 +128,11 @@ export default function ThemeSettingsPage() {
                     "font-medium text-sm", 
                     theme === 'dark' ? "text-orange-500" : "dark:text-gray-300"
                   )}>
-                    Dark
+                    {t('settings.dark')}
                   </span>
                   {theme === 'dark' && (
                     <div className="absolute -top-2 -right-2 bg-orange-500 text-white text-[10px] rounded-full px-1.5 py-0.5">
-                      Active
+                      {t('settings.active')}
                     </div>
                   )}
                 </div>
@@ -157,11 +159,11 @@ export default function ThemeSettingsPage() {
                     "font-medium text-sm", 
                     theme === 'sunset' ? "text-orange-500" : "dark:text-gray-300"
                   )}>
-                    Auto
+                    {t('settings.auto')}
                   </span>
                   {theme === 'sunset' && (
                     <div className="absolute -top-2 -right-2 bg-orange-500 text-white text-[10px] rounded-full px-1.5 py-0.5">
-                      Active
+                      {t('settings.active')}
                     </div>
                   )}
                 </div>
@@ -175,7 +177,7 @@ export default function ThemeSettingsPage() {
                 )}>
                   <div className="flex items-center gap-2 mb-2">
                     <Sunset className="h-4 w-4 text-orange-500" />
-                    <span className="font-medium text-sm">Auto Lighting Mode</span>
+                    <span className="font-medium text-sm">{t('settings.autoLighting')}</span>
                   </div>
                   {isLoadingSunTimes ? (
                     <p className="text-sm text-muted-foreground">
@@ -206,7 +208,7 @@ export default function ThemeSettingsPage() {
                       isDarkMode ? "text-white" : "text-gray-900"
                     )}
                   >
-                    Dark Mode
+                    {t('settings.darkMode')}
                   </Label>
                   <p className={cn(
                     "text-sm", 

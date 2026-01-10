@@ -7,9 +7,11 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { BusinessCard } from "@/components/business-card";
 import { Search, MapPin, Loader2 } from "lucide-react";
 import { useLocation } from "wouter";
+import { useLanguage } from "@/hooks/use-language";
 
 export default function SearchPage() {
   const [, navigate] = useLocation();
+  const { t } = useLanguage();
   const [searchQuery, setSearchQuery] = useState("");
   const [activeTab, setActiveTab] = useState("restaurants");
   const [debouncedQuery, setDebouncedQuery] = useState("");
@@ -74,14 +76,14 @@ export default function SearchPage() {
   
   return (
     <div className="min-h-screen bg-gray-50 pb-20">
-      <AppHeader showSearch={false} showBackButton={true} title="Search" />
+      <AppHeader showSearch={false} showBackButton={true} title={t('common.search')} />
       
       <div className="container mx-auto px-4 pb-20">
         <div className="my-4 relative max-w-xs mx-auto">
           <Input
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search..."
+            placeholder={t('search.searchPlaceholder')}
             className="w-full rounded-full pl-10"
           />
           <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-5 w-5 text-muted-foreground" />
@@ -89,9 +91,9 @@ export default function SearchPage() {
         
         <Tabs defaultValue="restaurants" value={activeTab} onValueChange={setActiveTab}>
           <TabsList className="grid w-full grid-cols-3 mb-6">
-            <TabsTrigger value="restaurants">Restaurants</TabsTrigger>
-            <TabsTrigger value="shops">Shops</TabsTrigger>
-            <TabsTrigger value="services">Services</TabsTrigger>
+            <TabsTrigger value="restaurants">{t('search.restaurants')}</TabsTrigger>
+            <TabsTrigger value="shops">{t('search.shops')}</TabsTrigger>
+            <TabsTrigger value="services">{t('search.services')}</TabsTrigger>
           </TabsList>
           
           <TabsContent value="restaurants">
@@ -108,10 +110,10 @@ export default function SearchPage() {
             ) : (
               <div className="text-center py-12">
                 <Search className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
-                <h3 className="text-lg font-medium mb-2">No restaurants found</h3>
-                <p className="text-muted-foreground mb-6">Try adjusting your search terms</p>
+                <h3 className="text-lg font-medium mb-2">{t('search.noRestaurantsFound')}</h3>
+                <p className="text-muted-foreground mb-6">{t('search.adjustSearchTerms')}</p>
                 <Button variant="outline" onClick={() => setSearchQuery("")}>
-                  Clear Search
+                  {t('search.clearSearch')}
                 </Button>
               </div>
             )}
@@ -131,10 +133,10 @@ export default function SearchPage() {
             ) : (
               <div className="text-center py-12">
                 <Search className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
-                <h3 className="text-lg font-medium mb-2">No shops found</h3>
-                <p className="text-muted-foreground mb-6">Try adjusting your search terms</p>
+                <h3 className="text-lg font-medium mb-2">{t('search.noShopsFound')}</h3>
+                <p className="text-muted-foreground mb-6">{t('search.adjustSearchTerms')}</p>
                 <Button variant="outline" onClick={() => setSearchQuery("")}>
-                  Clear Search
+                  {t('search.clearSearch')}
                 </Button>
               </div>
             )}
@@ -154,10 +156,10 @@ export default function SearchPage() {
             ) : (
               <div className="text-center py-12">
                 <Search className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
-                <h3 className="text-lg font-medium mb-2">No services found</h3>
-                <p className="text-muted-foreground mb-6">Try adjusting your search terms</p>
+                <h3 className="text-lg font-medium mb-2">{t('search.noServicesFound')}</h3>
+                <p className="text-muted-foreground mb-6">{t('search.adjustSearchTerms')}</p>
                 <Button variant="outline" onClick={() => setSearchQuery("")}>
-                  Clear Search
+                  {t('search.clearSearch')}
                 </Button>
               </div>
             )}

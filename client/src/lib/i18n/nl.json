@@ -45,7 +45,10 @@
     "haveAccount": "Heb je al een account?",
     "accountType": "Account Type",
     "regular": "Normaal Account",
-    "business": "Zakelijk Account"
+    "business": "Zakelijk Account",
+    "signInToInBonaire": "Inloggen bij inBonaire",
+    "signInToAccessProfile": "Maak een account aan of log in om toegang te krijgen tot uw profiel, favorieten en gepersonaliseerde instellingen.",
+    "signInOrCreateAccount": "Inloggen of Account Maken"
   },
   "home": {
     "welcome": "Welkom op Bonaire",
@@ -333,6 +336,9 @@
     "dashboard": "Dashboard",
     "inWallet": "inWallet",
     "settings": "Instellingen",
+    "favorites": "Favorieten",
+    "tickets": "Tickets",
+    "friends": "Vrienden",
     "accountInfo": "Account Informatie",
     "memberSince": "Lid Sinds",
     "accountNumber": "Accountnummer",
@@ -463,6 +469,7 @@
     "continueShopping": "Verder Winkelen"
   },
   "orders": {
+    "orders": "Bestellingen",
     "myOrders": "Mijn Bestellingen",
     "incomingOrders": "Binnenkomende Bestellingen",
     "myPurchases": "Mijn Aankopen",
@@ -493,6 +500,10 @@
     "services": "Diensten",
     "events": "Evenementen",
     "noResultsFound": "Geen resultaten gevonden",
+    "noRestaurantsFound": "Geen restaurants gevonden",
+    "noShopsFound": "Geen winkels gevonden",
+    "noServicesFound": "Geen diensten gevonden",
+    "adjustSearchTerms": "Probeer andere zoektermen",
     "tryDifferentTerms": "Probeer andere zoektermen",
     "clearSearch": "Zoekopdracht Wissen",
     "recentSearches": "Recente Zoekopdrachten",
