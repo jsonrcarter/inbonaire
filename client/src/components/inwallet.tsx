@@ -12,6 +12,7 @@ import { Badge } from '@/components/ui/badge';
 import { toast } from '@/hooks/use-toast';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { apiRequest, queryClient } from '@/lib/queryClient';
+import { useAuth } from '@/hooks/use-auth';
 import { 
   CreditCard, 
   Wallet, 
@@ -138,7 +139,19 @@ const mockTransactions: Transaction[] = [
   }
 ];
 
+interface APITransaction {
+  id: string;
+  type: string;
+  amount: number;
+  description: string;
+  timestamp: string;
+  status: string;
+  balanceBefore?: number;
+  balanceAfter?: number;
+}
+
 export default function InWallet() {
+  const { user } = useAuth();
   const [activeTab, setActiveTab] = useState('overview');
   const [showTopUpDialog, setShowTopUpDialog] = useState(false);
   const [showJoinOrderDialog, setShowJoinOrderDialog] = useState(false);
@@ -157,6 +170,31 @@ export default function InWallet() {
     staleTime: 10000
   });
 
+  // Fetch real wallet transactions from API
+  const { data: apiTransactions = [], isLoading: isLoadingTransactions } = useQuery<APITransaction[]>({
+    queryKey: ['/api/wallet/transactions', user?.id],
+    queryFn: async () => {
+      if (!user?.id) return [];
+      const res = await fetch(`/api/wallet/transactions/${user.id}`, { credentials: 'include' });
+      if (!res.ok) throw new Error('Failed to fetch transactions');
+      return res.json();
+    },
+    enabled: !!user?.id,
+    staleTime: 10000
+  });
+
+  // Convert API transactions to component format
+  const transactions: Transaction[] = apiTransactions.map((tx) => ({
+    id: tx.id,
+    type: tx.type === 'TOPUP' ? 'topup' : 
+          tx.type === 'REFUND' ? 'refund' : 
+          tx.type === 'PAYMENT' || tx.type === 'PURCHASE' ? 'payment' : 'split_payment',
+    amount: tx.amount,
+    description: tx.description || 'Transaction',
+    date: new Date(tx.timestamp),
+    status: tx.status?.toLowerCase() as 'completed' | 'pending' | 'failed' || 'completed'
+  }));
+
   const walletBalance: WalletBalance = {
     available: walletBalanceData?.availableBalance ?? 0,
     pending: walletBalanceData?.heldAmount ?? 0,
@@ -171,6 +209,7 @@ export default function InWallet() {
     },
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ['/api/wallet/balance'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/wallet/transactions'] });
       toast({
         title: "Top-up Successful",
         description: `$${data.amount.toFixed(2)} has been added to your wallet. New balance: $${data.newBalance.toFixed(2)}`,
@@ -361,7 +400,7 @@ export default function InWallet() {
             </CardHeader>
             <CardContent>
               <div className="space-y-3">
-                {mockTransactions.slice(0, 3).map((transaction) => (
+                {(transactions.length > 0 ? transactions : mockTransactions).slice(0, 3).map((transaction) => (
                   <div key={transaction.id} className="flex items-center justify-between p-3 border rounded-lg">
                     <div className="flex items-center space-x-3">
                       <div className={`w-8 h-8 rounded-full flex items-center justify-center ${
@@ -454,7 +493,7 @@ export default function InWallet() {
           <h2 className="text-lg font-semibold">Transaction History</h2>
           
           <div className="space-y-3">
-            {mockTransactions.map((transaction) => (
+            {(transactions.length > 0 ? transactions : mockTransactions).map((transaction) => (
               <Card key={transaction.id}>
                 <CardContent className="p-4">
                   <div className="flex items-center justify-between">

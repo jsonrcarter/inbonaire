@@ -27,6 +27,20 @@ import { useFriends } from '@/hooks/use-friends';
 import { useLanguage } from '@/hooks/use-language';
 import { cn } from '@/lib/utils';
 import { formatDistanceToNow } from 'date-fns';
+import { useQuery, useMutation } from '@tanstack/react-query';
+import { apiRequest, queryClient } from '@/lib/queryClient';
+import { useToast } from '@/hooks/use-toast';
+
+interface APIMessage {
+  id: number;
+  senderId: number;
+  recipientId: number;
+  content: string;
+  isRead: boolean;
+  createdAt: string;
+  senderName?: string;
+  businessName?: string;
+}
 
 export default function ChatPage() {
   const [location, navigate] = useLocation();

@@ -1,5 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useLanguage } from "@/hooks/use-language";
+import { useQuery } from "@tanstack/react-query";
+import { useAuth } from "@/hooks/use-auth";
 import {
   Dialog,
   DialogContent,
@@ -24,6 +26,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { format } from "date-fns";
 import QRCode from "qrcode";
+import type { PaymentMethod as SavedPaymentMethod, Address as SavedAddress } from "@shared/schema";
 import {
   ShoppingBag, MapPin, Store, Gift, Truck, Calendar as CalendarIcon,
   CreditCard, Banknote, QrCode, Wallet, Users, Fingerprint,
@@ -111,6 +114,7 @@ export function CheckoutWizard({
 }: CheckoutWizardProps) {
   const { toast } = useToast();
   const { t } = useLanguage();
+  const { user } = useAuth();
   
   const [currentTab, setCurrentTab] = useState<'summary' | 'order-type' | 'payment' | 'receipt'>('summary');
   const [orderPlaced, setOrderPlaced] = useState(false);
@@ -124,7 +128,21 @@ export function CheckoutWizard({
   const [bookingTime, setBookingTime] = useState<string>('');
   const [partySize, setPartySize] = useState<string>('2');
   const [deliveryAddress, setDeliveryAddress] = useState('');
+  const [selectedAddressId, setSelectedAddressId] = useState<number | null>(null);
   const [serviceAddress, setServiceAddress] = useState('');
+  const [selectedPaymentMethodId, setSelectedPaymentMethodId] = useState<number | null>(null);
+
+  // Fetch saved payment methods
+  const { data: savedPaymentMethods = [] } = useQuery<SavedPaymentMethod[]>({
+    queryKey: ['/api/payment-methods'],
+    enabled: !!user && open
+  });
+
+  // Fetch saved addresses
+  const { data: savedAddresses = [] } = useQuery<SavedAddress[]>({
+    queryKey: ['/api/addresses'],
+    enabled: !!user && open
+  });
   const [customerName, setCustomerName] = useState('');
   const [customerPhone, setCustomerPhone] = useState('');
   const [orderNotes, setOrderNotes] = useState('');
@@ -204,7 +222,9 @@ export function CheckoutWizard({
       setBookingTime('');
       setPartySize('2');
       setDeliveryAddress('');
+      setSelectedAddressId(null);
       setServiceAddress('');
+      setSelectedPaymentMethodId(null);
       setCustomerName('');
       setCustomerPhone('');
       setOrderNotes('');
@@ -699,11 +719,53 @@ TOTAL: ${formatCurrency(total)}
                   )}
                   
                   {orderType === 'delivery' && (
-                    <div className="space-y-2 mt-4">
-                      <Label htmlFor="delivery-address">Delivery Address *</Label>
-                      <Textarea id="delivery-address" placeholder="Enter your full address"
-                        value={deliveryAddress} onChange={(e) => setDeliveryAddress(e.target.value)}
-                        rows={2} data-testid="input-delivery-address" />
+                    <div className="space-y-3 mt-4">
+                      <Label>Delivery Address *</Label>
+                      {savedAddresses.length > 0 && (
+                        <div className="space-y-2">
+                          <Label className="text-xs text-muted-foreground">Select saved address</Label>
+                          <Select 
+                            value={selectedAddressId?.toString() || ''} 
+                            onValueChange={(val) => {
+                              if (val === 'new') {
+                                setSelectedAddressId(null);
+                                setDeliveryAddress('');
+                              } else {
+                                const addr = savedAddresses.find(a => a.id === Number(val));
+                                if (addr) {
+                                  setSelectedAddressId(addr.id);
+                                  setDeliveryAddress(`${addr.addressLine1}${addr.addressLine2 ? ', ' + addr.addressLine2 : ''}, ${addr.city}, ${addr.country}`);
+                                }
+                              }
+                            }}>
+                            <SelectTrigger data-testid="select-saved-address">
+                              <SelectValue placeholder="Choose an address or enter new" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {savedAddresses.map((addr) => (
+                                <SelectItem key={addr.id} value={addr.id.toString()}>
+                                  <div className="flex items-center gap-2">
+                                    {addr.isDefault && <Badge variant="secondary" className="text-xs">Default</Badge>}
+                                    <span>{addr.nickname || addr.addressLine1}</span>
+                                  </div>
+                                </SelectItem>
+                              ))}
+                              <SelectItem value="new">+ Enter new address</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </div>
+                      )}
+                      {(!selectedAddressId || savedAddresses.length === 0) && (
+                        <Textarea id="delivery-address" placeholder="Enter your full address"
+                          value={deliveryAddress} onChange={(e) => setDeliveryAddress(e.target.value)}
+                          rows={2} data-testid="input-delivery-address" />
+                      )}
+                      {selectedAddressId && (
+                        <div className="p-3 bg-muted/50 rounded-lg text-sm">
+                          <p className="font-medium">{savedAddresses.find(a => a.id === selectedAddressId)?.nickname || 'Address'}</p>
+                          <p className="text-muted-foreground">{deliveryAddress}</p>
+                        </div>
+                      )}
                     </div>
                   )}
                   
@@ -861,11 +923,62 @@ TOTAL: ${formatCurrency(total)}
                   )}
                   
                   {paymentMethod === 'card' && (
-                    <div className="space-y-2 mt-4">
-                      <Label>Last 4 digits of card</Label>
-                      <Input placeholder="1234" value={cardLastFour} maxLength={4}
-                        onChange={(e) => setCardLastFour(e.target.value.replace(/\D/g, '').slice(0, 4))}
-                        data-testid="input-card-digits" />
+                    <div className="space-y-3 mt-4">
+                      {savedPaymentMethods.length > 0 && (
+                        <div className="space-y-2">
+                          <Label className="text-xs text-muted-foreground">Select saved card</Label>
+                          <Select 
+                            value={selectedPaymentMethodId?.toString() || ''} 
+                            onValueChange={(val) => {
+                              if (val === 'new') {
+                                setSelectedPaymentMethodId(null);
+                                setCardLastFour('');
+                              } else {
+                                const method = savedPaymentMethods.find(m => m.id === Number(val));
+                                if (method) {
+                                  setSelectedPaymentMethodId(method.id);
+                                  setCardLastFour(method.last4 || '');
+                                }
+                              }
+                            }}>
+                            <SelectTrigger data-testid="select-saved-card">
+                              <SelectValue placeholder="Choose a saved card or enter new" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {savedPaymentMethods.map((method) => (
+                                <SelectItem key={method.id} value={method.id.toString()}>
+                                  <div className="flex items-center gap-2">
+                                    <CreditCard className="h-4 w-4" />
+                                    {method.isDefault && <Badge variant="secondary" className="text-xs">Default</Badge>}
+                                    <span>{method.nickname || `${method.cardType} ****${method.last4}`}</span>
+                                  </div>
+                                </SelectItem>
+                              ))}
+                              <SelectItem value="new">+ Use different card</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </div>
+                      )}
+                      {selectedPaymentMethodId && (
+                        <div className="p-3 bg-muted/50 rounded-lg text-sm flex items-center gap-3">
+                          <CreditCard className="h-5 w-5 text-primary" />
+                          <div>
+                            <p className="font-medium">
+                              {savedPaymentMethods.find(m => m.id === selectedPaymentMethodId)?.nickname || 
+                               savedPaymentMethods.find(m => m.id === selectedPaymentMethodId)?.cardType}
+                            </p>
+                            <p className="text-muted-foreground">****{cardLastFour}</p>
+                          </div>
+                        </div>
+                      )}
+                      {(!selectedPaymentMethodId || savedPaymentMethods.length === 0) && (
+                        <div className="space-y-2">
+                          <Label>Last 4 digits of card</Label>
+                          <Input placeholder="1234" value={cardLastFour} maxLength={4}
+                            onChange={(e) => setCardLastFour(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                            data-testid="input-card-digits" />
+                        </div>
+                      )}
                     </div>
                   )}
                   

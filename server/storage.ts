@@ -6060,6 +6060,24 @@ export class DatabaseStorage implements IStorage {
     return updated;
   }
 
+  async getMessage(id: number): Promise<Message | undefined> {
+    const [message] = await db.select().from(messages).where(eq(messages.id, id));
+    return message || undefined;
+  }
+
+  async getMessagesByOrder(orderId: number): Promise<Message[]> {
+    return await db.select().from(messages)
+      .where(eq(messages.orderId, orderId))
+      .orderBy(messages.createdAt);
+  }
+
+  async getMessagesBySender(senderId: number, limit: number = 50): Promise<Message[]> {
+    return await db.select().from(messages)
+      .where(eq(messages.senderId, senderId))
+      .orderBy(desc(messages.createdAt))
+      .limit(limit);
+  }
+
   // Friendship methods for gift recipient selection
   async getUserFriends(userId: number): Promise<any[]> {
     // Get all accepted friendships where user is either sender or receiver
