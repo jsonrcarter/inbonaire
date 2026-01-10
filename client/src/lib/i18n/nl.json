@@ -491,7 +491,12 @@
     "cancelOrder": "Bestelling Annuleren",
     "orderPlacedOn": "Bestelling geplaatst op",
     "items": "artikelen",
-    "signInToView": "Log in om uw bestellingen te bekijken"
+    "signInToView": "Log in om uw bestellingen te bekijken",
+    "manageOrders": "Beheer bestellingen ontvangen door uw bedrijf",
+    "noIncomingOrders": "Nog geen binnenkomende bestellingen",
+    "ordersFromOthers": "Bestellingen die u bij andere bedrijven heeft geplaatst",
+    "noPurchasesYet": "U heeft nog geen aankopen gedaan",
+    "noOrdersExplore": "Nog geen bestellingen. Ontdek lokale bedrijven!"
   },
   "search": {
     "searchPlaceholder": "Zoeken...",

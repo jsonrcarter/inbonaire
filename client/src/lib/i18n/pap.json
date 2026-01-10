@@ -491,7 +491,12 @@
     "cancelOrder": "Kansela Pedido",
     "orderPlacedOn": "Pedido hasí riba",
     "items": "artikulonan",
-    "signInToView": "Drenta pa mira bo pedidonan"
+    "signInToView": "Drenta pa mira bo pedidonan",
+    "manageOrders": "Manehá pedidonan risibí pa bo negoshi",
+    "noIncomingOrders": "Ainda no tin pedido drenta",
+    "ordersFromOthers": "Pedidonan ku bo a hasi na otro negoshinan",
+    "noPurchasesYet": "Bo ainda no a hasi ningun kompra",
+    "noOrdersExplore": "Ainda no tin pedido. Kuminsá eksplora negoshinan lokal!"
   },
   "search": {
     "searchPlaceholder": "Buska...",

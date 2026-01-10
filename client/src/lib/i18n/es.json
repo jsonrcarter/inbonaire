@@ -491,7 +491,12 @@
     "cancelOrder": "Cancelar Pedido",
     "orderPlacedOn": "Pedido realizado el",
     "items": "artículos",
-    "signInToView": "Inicia sesión para ver tus pedidos"
+    "signInToView": "Inicia sesión para ver tus pedidos",
+    "manageOrders": "Gestiona los pedidos recibidos por tu negocio",
+    "noIncomingOrders": "Sin pedidos entrantes aún",
+    "ordersFromOthers": "Pedidos que has hecho a otros negocios",
+    "noPurchasesYet": "Aún no has realizado ninguna compra",
+    "noOrdersExplore": "Sin pedidos aún. ¡Empieza a explorar negocios locales!"
   },
   "search": {
     "searchPlaceholder": "Buscar...",

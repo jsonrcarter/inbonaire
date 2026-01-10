@@ -67,8 +67,14 @@
     "reservations": "Reservations",
     "specialDeals": "Special Deals",
     "loadingDeals": "Loading special deals...",
+    "noDealsAvailable": "No deals available at the moment",
+    "findRestaurant": "Find Restaurant",
+    "searchRestaurants": "Search for restaurants...",
+    "clearFilters": "Clear Filters",
+    "fullMenu": "Full Menu",
+    "browseMenuDescription": "Browse our complete selection of dishes",
     "categories": {
-      "localSoulFood": "Local Soul Food",
+      "localSoulFood": "Local Cuisine",
       "fineDining": "Fine Dining",
       "international": "International",
       "fastFood": "Fast Food",
@@ -491,7 +497,12 @@
     "cancelOrder": "Cancel Order",
     "orderPlacedOn": "Order placed on",
     "items": "items",
-    "signInToView": "Please sign in to view your orders"
+    "signInToView": "Please sign in to view your orders",
+    "manageOrders": "Manage orders received by your business",
+    "noIncomingOrders": "No incoming orders yet",
+    "ordersFromOthers": "Orders you've made from other businesses",
+    "noPurchasesYet": "You haven't made any purchases yet",
+    "noOrdersExplore": "No orders yet. Start exploring local businesses!"
   },
   "search": {
     "searchPlaceholder": "Search...",

@@ -59,11 +59,11 @@ export default function OrdersPage() {
 
   const getStatusText = (status: string) => {
     switch (status) {
-      case 'COMPLETED': return 'Completed';
-      case 'CANCELLED': return 'Cancelled';
-      case 'READY': return 'Ready for Pickup';
-      case 'PREPARING': return 'Preparing';
-      case 'PENDING': return 'Pending';
+      case 'COMPLETED': return t('orders.completed');
+      case 'CANCELLED': return t('orders.cancelled');
+      case 'READY': return t('orders.readyForPickup');
+      case 'PREPARING': return t('orders.preparing');
+      case 'PENDING': return t('orders.pending');
       default: return status;
     }
   };
@@ -71,13 +71,13 @@ export default function OrdersPage() {
   if (!user) {
     return (
       <div className="min-h-screen bg-background">
-        <AppHeader title="Orders" showBackButton={false} />
+        <AppHeader title={t('orders.orders')} showBackButton={false} />
         <div className="container mx-auto px-4 py-8">
           <Card>
             <CardContent className="text-center py-12">
               <Store className="h-16 w-16 mx-auto mb-4 opacity-20" />
-              <p className="text-muted-foreground mb-4">Please sign in to view your orders</p>
-              <Button onClick={() => navigate('/auth')}>Sign In</Button>
+              <p className="text-muted-foreground mb-4">{t('orders.signInToView')}</p>
+              <Button onClick={() => navigate('/auth')}>{t('auth.login')}</Button>
             </CardContent>
           </Card>
         </div>
@@ -135,7 +135,7 @@ export default function OrdersPage() {
               
               <div className="border-t pt-3 mt-3">
                 <div className="flex justify-between items-center">
-                  <span className="text-sm text-muted-foreground">Total</span>
+                  <span className="text-sm text-muted-foreground">{t('checkout.total')}</span>
                   <span className="font-semibold">{formatCurrency(order.totalAmount || 0)}</span>
                 </div>
               </div>
@@ -150,42 +150,42 @@ export default function OrdersPage() {
   if (isBusinessUser) {
     return (
       <div className="min-h-screen bg-background pb-20">
-        <AppHeader title="Orders" showBackButton={false} />
+        <AppHeader title={t('orders.orders')} showBackButton={false} />
         
         <div className="container mx-auto px-4 py-6">
           <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
             <TabsList className="grid w-full grid-cols-2 mb-6">
               <TabsTrigger value="incoming" className="flex items-center gap-2">
                 <Receipt className="h-4 w-4" />
-                Incoming Orders
+                {t('orders.incomingOrders')}
               </TabsTrigger>
               <TabsTrigger value="purchases" className="flex items-center gap-2">
                 <ShoppingCart className="h-4 w-4" />
-                My Purchases
+                {t('orders.myPurchases')}
               </TabsTrigger>
             </TabsList>
 
             <TabsContent value="incoming">
               <div className="mb-4">
-                <h2 className="text-lg font-semibold">Orders for {business?.name || 'Your Business'}</h2>
-                <p className="text-sm text-muted-foreground">Manage orders received by your business</p>
+                <h2 className="text-lg font-semibold">{t('orders.incomingOrders')} - {business?.name || t('business.dashboard.yourBusiness')}</h2>
+                <p className="text-sm text-muted-foreground">{t('orders.manageOrders')}</p>
               </div>
               <OrdersList 
                 orders={incomingOrders} 
                 loading={loadingIncoming || isBusinessLoading}
-                emptyMessage="No incoming orders yet"
+                emptyMessage={t('orders.noIncomingOrders')}
               />
             </TabsContent>
 
             <TabsContent value="purchases">
               <div className="mb-4">
-                <h2 className="text-lg font-semibold">My Purchases</h2>
-                <p className="text-sm text-muted-foreground">Orders you've made from other businesses</p>
+                <h2 className="text-lg font-semibold">{t('orders.myPurchases')}</h2>
+                <p className="text-sm text-muted-foreground">{t('orders.ordersFromOthers')}</p>
               </div>
               <OrdersList 
                 orders={myPurchases} 
                 loading={loadingPurchases}
-                emptyMessage="You haven't made any purchases yet"
+                emptyMessage={t('orders.noPurchasesYet')}
               />
             </TabsContent>
           </Tabs>
@@ -197,13 +197,13 @@ export default function OrdersPage() {
   // Consumer user view (should not reach here based on navigation, but fallback)
   return (
     <div className="min-h-screen bg-background pb-20">
-      <AppHeader title="My Orders" showBackButton={false} />
+      <AppHeader title={t('orders.myOrders')} showBackButton={false} />
       
       <div className="container mx-auto px-4 py-6">
         <OrdersList 
           orders={myPurchases} 
           loading={loadingPurchases}
-          emptyMessage="No orders yet. Start exploring local businesses!"
+          emptyMessage={t('orders.noOrdersExplore')}
         />
       </div>
     </div>

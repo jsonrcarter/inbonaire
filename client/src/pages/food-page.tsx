@@ -26,12 +26,14 @@ import { useLocation as useUserLocation } from "@/hooks/use-location";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { Search } from "lucide-react";
+import { useLanguage } from "@/hooks/use-language";
 
 export default function FoodPage() {
   const { user } = useAuth();
   const [, navigate] = useLocation();
   const { currentLocation } = useUserLocation();
   const { shouldShowTourForTab, completeTour, skipTour, currentTab } = useUserTour();
+  const { t } = useLanguage();
   const [selectedCategory, setSelectedCategory] = useState("ALL");
   const [searchQuery, setSearchQuery] = useState("");
   const [veganFilterActive, setVeganFilterActive] = useState(false);
@@ -100,11 +102,11 @@ export default function FoodPage() {
 
   // Restaurant categories with icons - Updated names
   const RESTAURANT_CATEGORIES = [
-    { id: "LOCAL_SOUL_FOOD", label: "Local Cuisine", icon: TreePalm },
-    { id: "FINE_DINING", label: "Fine Dining", icon: Wine },
-    { id: "INTERNATIONAL", label: "International", icon: Globe },
-    { id: "FAST_FOOD", label: "Fast Food", icon: Sandwich },
-    { id: "FOOD_TRUCK", label: "Food Truck", icon: Truck }
+    { id: "LOCAL_SOUL_FOOD", label: t('food.categories.localSoulFood'), icon: TreePalm },
+    { id: "FINE_DINING", label: t('food.categories.fineDining'), icon: Wine },
+    { id: "INTERNATIONAL", label: t('food.categories.international'), icon: Globe },
+    { id: "FAST_FOOD", label: t('food.categories.fastFood'), icon: Sandwich },
+    { id: "FOOD_TRUCK", label: t('food.categories.foodTruck'), icon: Truck }
   ];
 
   // Sample menu items for popup (fallback if no real menu available)
@@ -277,14 +279,14 @@ export default function FoodPage() {
           {/* Deals Section - Updated button text */}
           <section className="mb-4">
             <div className="flex justify-between items-center mb-3">
-              <h2 className="text-lg font-bold">Special Deals</h2>
+              <h2 className="text-lg font-bold">{t('food.specialDeals')}</h2>
             </div>
 
             <div className="overflow-x-auto pb-2 -mx-4 px-4">
               <div className="flex space-x-3" style={{ minWidth: "max-content" }}>
                 {dealsLoading ? (
                   <div className="w-full py-8 text-center text-muted-foreground">
-                    Loading deals...
+                    {t('food.loadingDeals')}
                   </div>
                 ) : deals.length > 0 ? (
                   deals.slice(0, 3).map((deal: any) => (
@@ -295,7 +297,7 @@ export default function FoodPage() {
                   ))
                 ) : (
                   <div className="w-full py-8 text-center text-muted-foreground">
-                    No deals available at the moment
+                    {t('food.noDealsAvailable')}
                   </div>
                 )}
               </div>
@@ -335,7 +337,7 @@ export default function FoodPage() {
                   "text-xs font-medium text-center leading-tight",
                   selectedCategory === "ALL" ? "text-white" : "text-foreground"
                 )}>
-                  All
+                  {t('common.all')}
                 </span>
               </button>
               
@@ -375,11 +377,11 @@ export default function FoodPage() {
           {/* Find Restaurant Search Bar */}
           <section className="mb-4">
             <div className="flex items-center gap-3">
-              <h3 className="text-sm font-semibold text-muted-foreground whitespace-nowrap">Find Restaurant</h3>
+              <h3 className="text-sm font-semibold text-muted-foreground whitespace-nowrap">{t('food.findRestaurant')}</h3>
               <div className="relative flex-1">
                 <Input
                   type="text"
-                  placeholder="Search for restaurants..."
+                  placeholder={t('food.searchRestaurants')}
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   className="pl-10 pr-4 rounded-full shadow-md w-full"
@@ -392,7 +394,7 @@ export default function FoodPage() {
           {/* Restaurants Section */}
           <section className="mb-6">
             <div className="flex justify-between items-center mb-3">
-              <h2 className="text-lg font-bold">Restaurants</h2>
+              <h2 className="text-lg font-bold">{t('food.restaurants')}</h2>
             </div>
 
             {restaurantsLoading ? (
@@ -415,7 +417,7 @@ export default function FoodPage() {
               </div>
             ) : (
               <div className="py-8 text-center">
-                <p className="text-muted-foreground mb-4">No restaurants found matching your criteria</p>
+                <p className="text-muted-foreground mb-4">{t('search.noRestaurantsFound')}</p>
                 <Button 
                   variant="outline" 
                   onClick={() => {
@@ -426,7 +428,7 @@ export default function FoodPage() {
                     setHealthyChoiceFilterActive(false);
                   }}
                 >
-                  Clear Filters
+                  {t('food.clearFilters')}
                 </Button>
               </div>
             )}
@@ -439,10 +441,10 @@ export default function FoodPage() {
           <DialogContent className="max-w-3xl max-h-[85vh] overflow-hidden flex flex-col">
             <DialogHeader className="pb-4 border-b">
               <DialogTitle className="text-xl font-bold">
-                {selectedRestaurant?.name} - Full Menu
+                {selectedRestaurant?.name} - {t('food.fullMenu')}
               </DialogTitle>
               <p className="text-sm text-muted-foreground">
-                Browse our complete selection of dishes
+                {t('food.browseMenuDescription')}
               </p>
             </DialogHeader>
 
