@@ -76,10 +76,9 @@ async function seedDatabase() {
       emailVerified: true
     });
 
-    // Create demo consumer user (account ID #2)
+    // Create demo consumer user
     const demoPassword = await hashPassword("Demo123!");
     await storage.createUser({
-      accountId: "2",
       username: "demo_user",
       email: "demo@inbonaire.com",
       password: demoPassword,
@@ -88,10 +87,9 @@ async function seedDatabase() {
       emailVerified: true
     });
 
-    // Create demo restaurant owner user (account ID #3)
+    // Create demo restaurant owner user
     const demoRestaurantPassword = await hashPassword("Demo123!");
     const demoRestaurantOwner = await storage.createUser({
-      accountId: "3",
       username: "demo_restaurant_owner",
       email: "demo.restaurant@inbonaire.com",
       password: demoRestaurantPassword,
