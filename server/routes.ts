@@ -49,24 +49,26 @@ if (!process.env.STRIPE_SECRET_KEY) {
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
 
-// Seed the database with only superadmin
+// Seed the database with superadmin and demo data (idempotent - preserves existing users)
 async function seedDatabase() {
   try {
-    // Check if data already exists - only seed if database is empty
-    const existingBusinesses = await storage.getBusinesses();
-    if (existingBusinesses.length > 0) {
+    // Check if superadmin already exists - skip seeding if so (preserves user data)
+    const existingSuperadmin = await storage.getUserByAccountId("1");
+    if (existingSuperadmin) {
+      // Ensure superadmin has correct username (fix for previous MasterJ-son issue)
+      if (existingSuperadmin.username !== "The.Founder") {
+        await storage.updateUser(existingSuperadmin.id, { username: "The.Founder" } as any);
+        console.log("Updated superadmin username to The.Founder");
+      }
       console.log("Database already seeded, skipping...");
       return;
     }
-    
-    // Clear existing data (only runs if no businesses exist)
-    await storage.clearAllData();
 
     // Create superadmin user with account ID #1 (Master Admin)
     const adminPassword = await hashPassword("Bonaireishome01");
     await storage.createUser({
       accountId: "1",
-      username: "MasterJ-son",
+      username: "The.Founder",
       email: "j-soncarter@hotmail.com",
       password: adminPassword,
       fullName: "Jason Carter",
