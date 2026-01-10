@@ -32,6 +32,7 @@ import {
   EDUCATION_CATEGORIES,
   LAW_FINANCE_CATEGORIES,
   MEDIA_CATEGORIES,
+  NON_PROFIT_CATEGORIES,
   RENTAL_CATEGORIES,
   formatCategory 
 } from "@/lib/utils/constants";
@@ -162,6 +163,7 @@ export default function ServicesPage() {
       'EDUCATION': GraduationCap,
       'LAW_FINANCE': Scale,
       'MEDIA': Camera,
+      'NON_PROFIT': Heart,
     };
     return iconMap[subTabId] || null;
   };
@@ -202,6 +204,7 @@ export default function ServicesPage() {
         case 'EDUCATION': return EDUCATION_CATEGORIES;
         case 'LAW_FINANCE': return LAW_FINANCE_CATEGORIES;
         case 'MEDIA': return MEDIA_CATEGORIES;
+        case 'NON_PROFIT': return NON_PROFIT_CATEGORIES;
         default: return [];
       }
     }
@@ -269,6 +272,14 @@ export default function ServicesPage() {
       'VIDEOGRAPHY': Camera,
       'TV_STATION': Tv,
       'INTERNET_PROVIDER': Tv,
+      // Non-profit
+      'CHARITY': Heart,
+      'FOUNDATION': Award,
+      'COMMUNITY_ORG': Building2,
+      'ENVIRONMENTAL': Activity,
+      'ANIMAL_WELFARE': Heart,
+      'YOUTH_ORG': GraduationCap,
+      'OTHER_NON_PROFIT': Heart,
     };
 
     const IconComponent = iconMap[categoryId];

@@ -131,7 +131,8 @@ export const SPECIALIST_SUB_TABS = [
   { id: "BUILDERS", label: "Builders" },
   { id: "EDUCATION", label: "Education" },
   { id: "LAW_FINANCE", label: "Law & Finance" },
-  { id: "MEDIA", label: "Media" }
+  { id: "MEDIA", label: "Media" },
+  { id: "NON_PROFIT", label: "Non-profit" }
 ];
 
 // Specialists - Education Categories
@@ -158,6 +159,17 @@ export const MEDIA_CATEGORIES = [
   { id: "VIDEOGRAPHY", label: "Videography" },
   { id: "TV_STATION", label: "TV Station" },
   { id: "INTERNET_PROVIDER", label: "Internet Provider" }
+];
+
+// Specialists - Non-profit Categories
+export const NON_PROFIT_CATEGORIES = [
+  { id: "CHARITY", label: "Charity Organization" },
+  { id: "FOUNDATION", label: "Foundation" },
+  { id: "COMMUNITY_ORG", label: "Community Organization" },
+  { id: "ENVIRONMENTAL", label: "Environmental Organization" },
+  { id: "ANIMAL_WELFARE", label: "Animal Welfare" },
+  { id: "YOUTH_ORG", label: "Youth Organization" },
+  { id: "OTHER_NON_PROFIT", label: "Other Non-profit" }
 ];
 
 // Legacy exports for backward compatibility
