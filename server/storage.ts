@@ -461,6 +461,13 @@ export interface IStorage {
   getBusinessServices(businessId: number): Promise<BusinessService[]>;
   getBusinessService(id: number): Promise<BusinessService | undefined>;
 
+  // Business Staff methods
+  getBusinessStaff(businessId: number): Promise<BusinessStaff[]>;
+  getBusinessStaffMember(id: number): Promise<BusinessStaff | undefined>;
+  createBusinessStaff(staff: InsertBusinessStaff): Promise<BusinessStaff>;
+  updateBusinessStaff(id: number, data: Partial<InsertBusinessStaff>): Promise<BusinessStaff>;
+  deleteBusinessStaff(id: number): Promise<void>;
+
   // Order processing methods
   createOrder(order: any): Promise<any>;
   getOrder(id: number): Promise<any>;
@@ -591,6 +598,7 @@ export class MemStorage implements IStorage {
   // Booking system maps
   private bookings: Map<number, Booking>;
   private businessServices: Map<number, BusinessService>;
+  private businessStaffMap: Map<number, BusinessStaff>;
 
   // Order system maps
   private orderItems: Map<number, any>;
@@ -660,6 +668,7 @@ export class MemStorage implements IStorage {
   // Booking system IDs
   private bookingCurrentId: number;
   private businessServiceCurrentId: number;
+  private businessStaffCurrentId: number;
 
   // Vibes Feature IDs
   private eventAlbumCurrentId: number;
@@ -739,6 +748,7 @@ export class MemStorage implements IStorage {
     // Booking system maps
     this.bookings = new Map();
     this.businessServices = new Map();
+    this.businessStaffMap = new Map();
 
     // Order system maps
     this.orderItems = new Map();
@@ -811,6 +821,7 @@ export class MemStorage implements IStorage {
     // Booking system IDs
     this.bookingCurrentId = 1;
     this.businessServiceCurrentId = 1;
+    this.businessStaffCurrentId = 1;
 
     // Vibes Feature IDs
     this.eventAlbumCurrentId = 1;
@@ -5106,6 +5117,47 @@ export class DatabaseStorage implements IStorage {
     return newService;
   }
 
+  // Business Staff methods
+  async getBusinessStaff(businessId: number): Promise<BusinessStaff[]> {
+    return Array.from(this.businessStaffMap.values()).filter(s => s.businessId === businessId);
+  }
+
+  async getBusinessStaffMember(id: number): Promise<BusinessStaff | undefined> {
+    return this.businessStaffMap.get(id);
+  }
+
+  async createBusinessStaff(staff: InsertBusinessStaff): Promise<BusinessStaff> {
+    const id = this.businessStaffCurrentId++;
+    const now = new Date();
+
+    const newStaff: BusinessStaff = {
+      id,
+      businessId: staff.businessId,
+      name: staff.name,
+      email: staff.email || null,
+      phone: staff.phone || null,
+      isActive: staff.isActive ?? true,
+      createdAt: now,
+      updatedAt: now
+    };
+
+    this.businessStaffMap.set(id, newStaff);
+    return newStaff;
+  }
+
+  async updateBusinessStaff(id: number, data: Partial<InsertBusinessStaff>): Promise<BusinessStaff> {
+    const staff = this.businessStaffMap.get(id);
+    if (!staff) throw new Error("Staff member not found");
+
+    const updatedStaff = { ...staff, ...data, updatedAt: new Date() };
+    this.businessStaffMap.set(id, updatedStaff);
+    return updatedStaff;
+  }
+
+  async deleteBusinessStaff(id: number): Promise<void> {
+    this.businessStaffMap.delete(id);
+  }
+
 
   // Order processing methods
   async createOrder(orderData: any): Promise<any> {
@@ -6200,6 +6252,38 @@ export class DatabaseStorage implements IStorage {
 
   async deleteBusinessService(id: number): Promise<void> {
     await db.delete(businessServices).where(eq(businessServices.id, id));
+  }
+
+  // Business Staff methods - Real database implementation
+  async getBusinessStaff(businessId: number): Promise<BusinessStaff[]> {
+    return await db.select().from(businessStaff)
+      .where(eq(businessStaff.businessId, businessId));
+  }
+
+  async getBusinessStaffMember(id: number): Promise<BusinessStaff | undefined> {
+    const [staff] = await db.select().from(businessStaff).where(eq(businessStaff.id, id));
+    return staff || undefined;
+  }
+
+  async createBusinessStaff(staff: InsertBusinessStaff): Promise<BusinessStaff> {
+    const [newStaff] = await db.insert(businessStaff).values({
+      ...staff,
+      createdAt: new Date(),
+      updatedAt: new Date()
+    }).returning();
+    return newStaff;
+  }
+
+  async updateBusinessStaff(id: number, data: Partial<InsertBusinessStaff>): Promise<BusinessStaff> {
+    const [updated] = await db.update(businessStaff)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(businessStaff.id, id))
+      .returning();
+    return updated;
+  }
+
+  async deleteBusinessStaff(id: number): Promise<void> {
+    await db.delete(businessStaff).where(eq(businessStaff.id, id));
   }
 
   // Business Booking Settings methods

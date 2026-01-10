@@ -114,6 +114,20 @@ export default function ProfilePage() {
   const [showProfileEditor, setShowProfileEditor] = React.useState(false);
   const [showBioEditor, setShowBioEditor] = React.useState(false);
   const [isDeletingAccount, setIsDeletingAccount] = React.useState(false);
+  
+  // State for security dialogs
+  const [showChangePasswordDialog, setShowChangePasswordDialog] = React.useState(false);
+  const [showDeleteAccountDialog, setShowDeleteAccountDialog] = React.useState(false);
+  const [securityStep, setSecurityStep] = React.useState<'password' | 'email_code' | 'new_password'>('password');
+  const [deleteStep, setDeleteStep] = React.useState<'password' | 'email_code'>('password');
+  const [currentPassword, setCurrentPassword] = React.useState('');
+  const [emailCode, setEmailCode] = React.useState('');
+  const [newPassword, setNewPassword] = React.useState('');
+  const [confirmNewPassword, setConfirmNewPassword] = React.useState('');
+  const [isVerifyingPassword, setIsVerifyingPassword] = React.useState(false);
+  const [isSendingCode, setIsSendingCode] = React.useState(false);
+  const [isVerifyingCode, setIsVerifyingCode] = React.useState(false);
+  const [isChangingPassword, setIsChangingPassword] = React.useState(false);
 
   // State for detail dialogs
   const [selectedFavorite, setSelectedFavorite] = React.useState<any>(null);
@@ -303,6 +317,182 @@ export default function ProfilePage() {
       });
       setIsDeletingAccount(false);
     }
+  };
+
+  // Security: Verify current password
+  const handleVerifyPassword = async (forAction: 'change_password' | 'delete_account') => {
+    if (!currentPassword.trim()) {
+      toast({ title: "Error", description: "Please enter your current password.", variant: "destructive" });
+      return;
+    }
+    
+    setIsVerifyingPassword(true);
+    try {
+      const response = await fetch('/api/user/verify-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ password: currentPassword }),
+      });
+      
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.message || 'Password verification failed');
+      }
+      
+      // Password verified - now send email verification code
+      setIsSendingCode(true);
+      const codeResponse = await fetch('/api/user/send-verification-code', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ action: forAction }),
+      });
+      
+      if (!codeResponse.ok) {
+        const error = await codeResponse.json();
+        throw new Error(error.message || 'Failed to send verification code');
+      }
+      
+      toast({ title: "Code Sent", description: "A verification code has been sent to your email." });
+      
+      if (forAction === 'change_password') {
+        setSecurityStep('email_code');
+      } else {
+        setDeleteStep('email_code');
+      }
+    } catch (error: any) {
+      toast({
+        title: "Error",
+        description: error.message || "Verification failed. Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsVerifyingPassword(false);
+      setIsSendingCode(false);
+    }
+  };
+
+  // Security: Verify email code and proceed
+  const handleVerifyEmailCode = async (forAction: 'change_password' | 'delete_account') => {
+    if (!emailCode.trim() || emailCode.length !== 6) {
+      toast({ title: "Error", description: "Please enter the 6-digit verification code.", variant: "destructive" });
+      return;
+    }
+    
+    setIsVerifyingCode(true);
+    try {
+      const response = await fetch('/api/user/verify-code', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ code: emailCode, action: forAction }),
+      });
+      
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.message || 'Invalid verification code');
+      }
+      
+      if (forAction === 'change_password') {
+        setSecurityStep('new_password');
+      } else {
+        // Proceed with account deletion
+        await handleDeleteAccountConfirmed();
+      }
+    } catch (error: any) {
+      toast({
+        title: "Error",
+        description: error.message || "Code verification failed. Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsVerifyingCode(false);
+    }
+  };
+
+  // Security: Complete password change
+  const handleChangePassword = async () => {
+    if (!newPassword.trim() || newPassword.length < 8) {
+      toast({ title: "Error", description: "New password must be at least 8 characters.", variant: "destructive" });
+      return;
+    }
+    if (newPassword !== confirmNewPassword) {
+      toast({ title: "Error", description: "Passwords do not match.", variant: "destructive" });
+      return;
+    }
+    
+    setIsChangingPassword(true);
+    try {
+      const response = await fetch('/api/user/change-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ newPassword }),
+      });
+      
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.message || 'Failed to change password');
+      }
+      
+      toast({ title: "Success", description: "Your password has been changed successfully." });
+      resetSecurityDialogs();
+    } catch (error: any) {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to change password. Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsChangingPassword(false);
+    }
+  };
+
+  // Security: Delete account after verification
+  const handleDeleteAccountConfirmed = async () => {
+    setIsDeletingAccount(true);
+    try {
+      const response = await fetch('/api/user/delete-confirmed', {
+        method: 'DELETE',
+        credentials: 'include',
+      });
+      
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.message || 'Failed to delete account');
+      }
+      
+      toast({
+        title: "Account Deleted",
+        description: "Your account has been permanently deleted.",
+        variant: "default",
+      });
+      
+      queryClient.clear();
+      setTimeout(() => {
+        window.location.href = '/auth';
+      }, 500);
+    } catch (error: any) {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to delete account. Please try again.",
+        variant: "destructive",
+      });
+      setIsDeletingAccount(false);
+    }
+  };
+
+  // Reset security dialog states
+  const resetSecurityDialogs = () => {
+    setShowChangePasswordDialog(false);
+    setShowDeleteAccountDialog(false);
+    setSecurityStep('password');
+    setDeleteStep('password');
+    setCurrentPassword('');
+    setEmailCode('');
+    setNewPassword('');
+    setConfirmNewPassword('');
   };
 
   // Save bio mutation
@@ -1410,12 +1600,13 @@ export default function ProfilePage() {
               </CardContent>
             </Card>
 
-            {/* Account Actions */}
+            {/* Session Card - Logout */}
             <Card>
               <CardHeader>
-                <CardTitle>Account</CardTitle>
+                <CardTitle>Session</CardTitle>
+                <CardDescription>Manage your current session</CardDescription>
               </CardHeader>
-              <CardContent className="space-y-3">
+              <CardContent>
                 <Button
                   variant="outline"
                   className="w-full justify-start text-left"
@@ -1430,39 +1621,46 @@ export default function ProfilePage() {
                   )}
                   Log Out
                 </Button>
+              </CardContent>
+            </Card>
 
-                <AlertDialog>
-                  <AlertDialogTrigger asChild>
-                    <Button
-                      variant="destructive"
-                      className="w-full justify-start text-left"
-                      data-testid="button-delete-account"
-                    >
-                      <Trash2 className="mr-2 h-4 w-4" />
-                      Delete Account
-                    </Button>
-                  </AlertDialogTrigger>
-                  <AlertDialogContent>
-                    <AlertDialogHeader>
-                      <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
-                      <AlertDialogDescription>
-                        This action cannot be undone. This will permanently delete your
-                        account and remove all your data from our servers.
-                      </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                      <AlertDialogCancel>Cancel</AlertDialogCancel>
-                      <AlertDialogAction
-                        onClick={handleDeleteAccount}
-                        disabled={isDeletingAccount}
-                        className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-                      >
-                        {isDeletingAccount && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                        Delete Account
-                      </AlertDialogAction>
-                    </AlertDialogFooter>
-                  </AlertDialogContent>
-                </AlertDialog>
+            {/* Security & Account Card - Change Password and Delete Account */}
+            <Card className="border-destructive/20">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Shield className="h-5 w-5" />
+                  Security & Account
+                </CardTitle>
+                <CardDescription>Change password or delete your account</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                <Button
+                  variant="outline"
+                  className="w-full justify-start text-left"
+                  onClick={() => {
+                    resetSecurityDialogs();
+                    setShowChangePasswordDialog(true);
+                  }}
+                  data-testid="button-change-password"
+                >
+                  <Lock className="mr-2 h-4 w-4" />
+                  Change Password
+                </Button>
+
+                <Separator />
+
+                <Button
+                  variant="destructive"
+                  className="w-full justify-start text-left"
+                  onClick={() => {
+                    resetSecurityDialogs();
+                    setShowDeleteAccountDialog(true);
+                  }}
+                  data-testid="button-delete-account"
+                >
+                  <Trash2 className="mr-2 h-4 w-4" />
+                  Delete Account
+                </Button>
               </CardContent>
             </Card>
           </TabsContent>
@@ -1688,6 +1886,209 @@ export default function ProfilePage() {
               </div>
             </div>
           )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Change Password Dialog - Multi-step verification */}
+      <Dialog open={showChangePasswordDialog} onOpenChange={(open) => { if (!open) resetSecurityDialogs(); else setShowChangePasswordDialog(true); }}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Lock className="h-5 w-5" />
+              Change Password
+            </DialogTitle>
+            <DialogDescription>
+              {securityStep === 'password' && 'Enter your current password to continue'}
+              {securityStep === 'email_code' && 'Enter the verification code sent to your email'}
+              {securityStep === 'new_password' && 'Create your new password'}
+            </DialogDescription>
+          </DialogHeader>
+          
+          <div className="space-y-4 py-4">
+            {securityStep === 'password' && (
+              <div className="space-y-2">
+                <Label htmlFor="current-password">Current Password</Label>
+                <Input
+                  id="current-password"
+                  type="password"
+                  value={currentPassword}
+                  onChange={(e) => setCurrentPassword(e.target.value)}
+                  placeholder="Enter your current password"
+                />
+              </div>
+            )}
+            
+            {securityStep === 'email_code' && (
+              <div className="space-y-2">
+                <Label htmlFor="email-code">Verification Code</Label>
+                <Input
+                  id="email-code"
+                  type="text"
+                  maxLength={6}
+                  value={emailCode}
+                  onChange={(e) => setEmailCode(e.target.value.replace(/\D/g, ''))}
+                  placeholder="Enter 6-digit code"
+                  className="text-center text-lg tracking-widest"
+                />
+                <p className="text-sm text-muted-foreground">
+                  Check your email ({user?.email}) for the verification code.
+                </p>
+              </div>
+            )}
+            
+            {securityStep === 'new_password' && (
+              <div className="space-y-4">
+                <div className="space-y-2">
+                  <Label htmlFor="new-password">New Password</Label>
+                  <Input
+                    id="new-password"
+                    type="password"
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    placeholder="Enter new password (min. 8 characters)"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="confirm-password">Confirm New Password</Label>
+                  <Input
+                    id="confirm-password"
+                    type="password"
+                    value={confirmNewPassword}
+                    onChange={(e) => setConfirmNewPassword(e.target.value)}
+                    placeholder="Confirm new password"
+                  />
+                </div>
+              </div>
+            )}
+          </div>
+          
+          <DialogFooter>
+            <Button variant="outline" onClick={resetSecurityDialogs}>
+              Cancel
+            </Button>
+            {securityStep === 'password' && (
+              <Button 
+                onClick={() => handleVerifyPassword('change_password')} 
+                disabled={isVerifyingPassword || isSendingCode}
+              >
+                {(isVerifyingPassword || isSendingCode) && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                Continue
+              </Button>
+            )}
+            {securityStep === 'email_code' && (
+              <Button 
+                onClick={() => handleVerifyEmailCode('change_password')} 
+                disabled={isVerifyingCode}
+              >
+                {isVerifyingCode && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                Verify Code
+              </Button>
+            )}
+            {securityStep === 'new_password' && (
+              <Button 
+                onClick={handleChangePassword} 
+                disabled={isChangingPassword}
+              >
+                {isChangingPassword && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                Change Password
+              </Button>
+            )}
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete Account Dialog - Multi-step verification */}
+      <Dialog open={showDeleteAccountDialog} onOpenChange={(open) => { if (!open) resetSecurityDialogs(); else setShowDeleteAccountDialog(true); }}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-destructive">
+              <Trash2 className="h-5 w-5" />
+              Delete Account
+            </DialogTitle>
+            <DialogDescription>
+              {deleteStep === 'password' && 'Enter your current password to continue'}
+              {deleteStep === 'email_code' && 'Enter the verification code sent to your email to confirm deletion'}
+            </DialogDescription>
+          </DialogHeader>
+          
+          <div className="space-y-4 py-4">
+            {deleteStep === 'password' && (
+              <>
+                <div className="p-3 bg-destructive/10 border border-destructive/20 rounded-lg">
+                  <p className="text-sm text-destructive font-medium">
+                    Warning: This action cannot be undone!
+                  </p>
+                  <p className="text-sm text-muted-foreground mt-1">
+                    All your data, including orders, favorites, and wallet balance will be permanently deleted.
+                  </p>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="delete-password">Current Password</Label>
+                  <Input
+                    id="delete-password"
+                    type="password"
+                    value={currentPassword}
+                    onChange={(e) => setCurrentPassword(e.target.value)}
+                    placeholder="Enter your current password"
+                  />
+                </div>
+              </>
+            )}
+            
+            {deleteStep === 'email_code' && (
+              <div className="space-y-4">
+                <div className="p-3 bg-destructive/10 border border-destructive/20 rounded-lg">
+                  <p className="text-sm text-destructive font-medium">
+                    Final confirmation required
+                  </p>
+                  <p className="text-sm text-muted-foreground mt-1">
+                    Enter the code we sent to confirm permanent account deletion.
+                  </p>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="delete-email-code">Verification Code</Label>
+                  <Input
+                    id="delete-email-code"
+                    type="text"
+                    maxLength={6}
+                    value={emailCode}
+                    onChange={(e) => setEmailCode(e.target.value.replace(/\D/g, ''))}
+                    placeholder="Enter 6-digit code"
+                    className="text-center text-lg tracking-widest"
+                  />
+                  <p className="text-sm text-muted-foreground">
+                    Check your email ({user?.email}) for the verification code.
+                  </p>
+                </div>
+              </div>
+            )}
+          </div>
+          
+          <DialogFooter>
+            <Button variant="outline" onClick={resetSecurityDialogs}>
+              Cancel
+            </Button>
+            {deleteStep === 'password' && (
+              <Button 
+                variant="destructive"
+                onClick={() => handleVerifyPassword('delete_account')} 
+                disabled={isVerifyingPassword || isSendingCode}
+              >
+                {(isVerifyingPassword || isSendingCode) && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                Continue
+              </Button>
+            )}
+            {deleteStep === 'email_code' && (
+              <Button 
+                variant="destructive"
+                onClick={() => handleVerifyEmailCode('delete_account')} 
+                disabled={isVerifyingCode || isDeletingAccount}
+              >
+                {(isVerifyingCode || isDeletingAccount) && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                Delete My Account
+              </Button>
+            )}
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>

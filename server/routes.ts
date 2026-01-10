@@ -1667,6 +1667,176 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Store verification codes in memory (in production, use Redis or database)
+  const verificationCodes = new Map<number, { code: string; action: string; expires: Date }>();
+
+  // Security: Verify current password
+  app.post("/api/user/verify-password", async (req, res) => {
+    if (!req.isAuthenticated()) return res.sendStatus(401);
+
+    try {
+      const userId = req.user.id;
+      const { password } = req.body;
+
+      if (!password) {
+        return res.status(400).json({ message: "Password is required" });
+      }
+
+      const user = await storage.getUser(userId);
+      if (!user || !user.password) {
+        return res.status(400).json({ message: "User not found or no password set" });
+      }
+
+      const isValid = await comparePasswords(password, user.password);
+      if (!isValid) {
+        return res.status(401).json({ message: "Incorrect password" });
+      }
+
+      res.json({ success: true, message: "Password verified" });
+    } catch (error) {
+      console.error("Error verifying password:", error);
+      res.status(500).json({ message: "Error verifying password" });
+    }
+  });
+
+  // Security: Send email verification code
+  app.post("/api/user/send-verification-code", async (req, res) => {
+    if (!req.isAuthenticated()) return res.sendStatus(401);
+
+    try {
+      const userId = req.user.id;
+      const { action } = req.body;
+
+      if (!action || !['change_password', 'delete_account'].includes(action)) {
+        return res.status(400).json({ message: "Invalid action" });
+      }
+
+      const user = await storage.getUser(userId);
+      if (!user || !user.email) {
+        return res.status(400).json({ message: "User not found or no email" });
+      }
+
+      // Generate 6-digit code
+      const code = Math.floor(100000 + Math.random() * 900000).toString();
+      const expires = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes
+
+      // Store the code
+      verificationCodes.set(userId, { code, action, expires });
+
+      // In production, send email here. For now, log it for testing
+      console.log(`[SECURITY] Verification code for user ${userId} (${user.email}): ${code}`);
+      
+      // TODO: Integrate with email service to send the code
+      // For development, the code is logged to console
+
+      res.json({ success: true, message: "Verification code sent to your email" });
+    } catch (error) {
+      console.error("Error sending verification code:", error);
+      res.status(500).json({ message: "Error sending verification code" });
+    }
+  });
+
+  // Security: Verify email code
+  app.post("/api/user/verify-code", async (req, res) => {
+    if (!req.isAuthenticated()) return res.sendStatus(401);
+
+    try {
+      const userId = req.user.id;
+      const { code, action } = req.body;
+
+      if (!code || !action) {
+        return res.status(400).json({ message: "Code and action are required" });
+      }
+
+      const storedData = verificationCodes.get(userId);
+      if (!storedData) {
+        return res.status(400).json({ message: "No verification code found. Please request a new one." });
+      }
+
+      if (new Date() > storedData.expires) {
+        verificationCodes.delete(userId);
+        return res.status(400).json({ message: "Verification code has expired. Please request a new one." });
+      }
+
+      if (storedData.code !== code) {
+        return res.status(400).json({ message: "Incorrect verification code" });
+      }
+
+      if (storedData.action !== action) {
+        return res.status(400).json({ message: "Code was generated for a different action" });
+      }
+
+      // Code verified - don't delete it yet, keep it for the actual action
+      res.json({ success: true, message: "Code verified" });
+    } catch (error) {
+      console.error("Error verifying code:", error);
+      res.status(500).json({ message: "Error verifying code" });
+    }
+  });
+
+  // Security: Change password (after verification)
+  app.post("/api/user/change-password", async (req, res) => {
+    if (!req.isAuthenticated()) return res.sendStatus(401);
+
+    try {
+      const userId = req.user.id;
+      const { newPassword } = req.body;
+
+      if (!newPassword || newPassword.length < 8) {
+        return res.status(400).json({ message: "New password must be at least 8 characters" });
+      }
+
+      // Verify that user has a valid verification code for password change
+      const storedData = verificationCodes.get(userId);
+      if (!storedData || storedData.action !== 'change_password' || new Date() > storedData.expires) {
+        return res.status(400).json({ message: "Please complete the verification process first" });
+      }
+
+      // Hash and update password
+      const hashedPassword = await hashPassword(newPassword);
+      await storage.updateUser(userId, { password: hashedPassword } as any);
+
+      // Clear the verification code
+      verificationCodes.delete(userId);
+
+      res.json({ success: true, message: "Password changed successfully" });
+    } catch (error) {
+      console.error("Error changing password:", error);
+      res.status(500).json({ message: "Error changing password" });
+    }
+  });
+
+  // Security: Delete account (after verification)
+  app.delete("/api/user/delete-confirmed", async (req, res) => {
+    if (!req.isAuthenticated()) return res.sendStatus(401);
+
+    try {
+      const userId = req.user.id;
+
+      // Verify that user has a valid verification code for account deletion
+      const storedData = verificationCodes.get(userId);
+      if (!storedData || storedData.action !== 'delete_account' || new Date() > storedData.expires) {
+        return res.status(400).json({ message: "Please complete the verification process first" });
+      }
+
+      // Delete the user account
+      await storage.deleteUser(userId);
+
+      // Clear the verification code
+      verificationCodes.delete(userId);
+
+      // Logout the user
+      req.logout((err) => {
+        if (err) console.error("Error logging out after deletion:", err);
+      });
+
+      res.json({ success: true, message: "Account deleted successfully" });
+    } catch (error) {
+      console.error("Error deleting account:", error);
+      res.status(500).json({ message: "Error deleting account" });
+    }
+  });
+
   // User search endpoint (by displayName, username, or accountId/user ID#)
   app.get("/api/users/search", async (req, res) => {
     try {
@@ -3789,6 +3959,90 @@ app.post("/api/business/setup", async (req, res) => {
     } catch (error) {
       logger.error("Error deleting service:", error);
       res.status(500).json({ message: "Failed to delete service" });
+    }
+  });
+
+  // =====================================================
+  // BUSINESS STAFF API ROUTES
+  // =====================================================
+
+  // Get all staff for a business
+  app.get("/api/business/:businessId/staff", async (req, res) => {
+    try {
+      const businessId = parseInt(req.params.businessId);
+      const staff = await storage.getBusinessStaff(businessId);
+      res.json(staff);
+    } catch (error) {
+      logger.error("Error fetching business staff:", error);
+      res.status(500).json({ message: "Failed to fetch staff" });
+    }
+  });
+
+  // Get single staff member
+  app.get("/api/staff/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const staff = await storage.getBusinessStaffMember(id);
+      if (!staff) {
+        return res.status(404).json({ message: "Staff member not found" });
+      }
+      res.json(staff);
+    } catch (error) {
+      logger.error("Error fetching staff member:", error);
+      res.status(500).json({ message: "Failed to fetch staff member" });
+    }
+  });
+
+  // Create a staff member
+  app.post("/api/business/:businessId/staff", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "Authentication required" });
+    }
+
+    try {
+      const businessId = parseInt(req.params.businessId);
+      const staffData = {
+        ...req.body,
+        businessId
+      };
+      
+      const staff = await storage.createBusinessStaff(staffData);
+      res.status(201).json(staff);
+    } catch (error) {
+      logger.error("Error creating staff member:", error);
+      res.status(500).json({ message: "Failed to create staff member" });
+    }
+  });
+
+  // Update a staff member
+  app.patch("/api/staff/:id", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "Authentication required" });
+    }
+
+    try {
+      const id = parseInt(req.params.id);
+      const updated = await storage.updateBusinessStaff(id, req.body);
+      res.json(updated);
+    } catch (error) {
+      logger.error("Error updating staff member:", error);
+      res.status(500).json({ message: "Failed to update staff member" });
+    }
+  });
+
+  // Delete a staff member
+  app.delete("/api/staff/:id", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "Authentication required" });
+    }
+
+    try {
+      const id = parseInt(req.params.id);
+      await storage.deleteBusinessStaff(id);
+      res.status(204).send();
+    } catch (error) {
+      logger.error("Error deleting staff member:", error);
+      res.status(500).json({ message: "Failed to delete staff member" });
     }
   });
 

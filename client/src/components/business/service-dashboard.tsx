@@ -1,5 +1,6 @@
 import * as React from "react";
 import { useState } from "react";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import {
   Card,
   CardContent,
@@ -10,14 +11,24 @@ import {
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
 import {
   Home,
   Package,
   Calendar,
   Clock,
   Users,
-  Image,
-  Star,
   Settings,
   Plus,
   Edit,
@@ -25,523 +36,637 @@ import {
   CheckCircle,
   XCircle,
   DollarSign,
-  BarChart3
+  Coins,
+  AlertCircle,
+  Mail,
+  Phone,
+  Briefcase
 } from "lucide-react";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
-import { ServiceUploadForm } from "@/components/business/service-upload-form";
+import { InventoryTabContent } from "@/components/business/inventory-tab-content";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
 
 interface ServiceDashboardProps {
   businessAccount: any;
   business: any;
 }
 
+interface BusinessService {
+  id: number;
+  businessId: number;
+  name: string;
+  description: string | null;
+  duration: number;
+  price: string | null;
+  isActive: boolean;
+  requiresPayment: boolean;
+  maxCapacity: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+interface StaffMember {
+  id: number;
+  businessId: number;
+  name: string;
+  email: string | null;
+  phone: string | null;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+interface Booking {
+  id: number;
+  businessId: number;
+  customerId: number;
+  serviceId: number;
+  bookingDate: string;
+  startTime: string;
+  endTime: string;
+  status: string;
+  notes: string | null;
+  totalPrice: string | null;
+  createdAt: string;
+}
+
+interface BusinessCreditInfo {
+  balance: string;
+  creditType: string | null;
+  expiresAt: string | null;
+  hasCredit: boolean;
+  isExpired?: boolean;
+}
+
 export function ServiceDashboard({ businessAccount, business }: ServiceDashboardProps) {
   const [activeTab, setActiveTab] = useState("overview");
-  const [activeSubTab, setActiveSubTab] = useState<string>("");
+  const { toast } = useToast();
+  const [isStaffDialogOpen, setIsStaffDialogOpen] = useState(false);
+  const [editingStaff, setEditingStaff] = useState<StaffMember | null>(null);
+  const [staffForm, setStaffForm] = useState({ name: "", email: "", phone: "" });
+
+  const { data: services = [] } = useQuery<BusinessService[]>({
+    queryKey: ['/api/business', business?.id, 'services'],
+    enabled: !!business?.id
+  });
+
+  const { data: bookings = [] } = useQuery<Booking[]>({
+    queryKey: ['/api/business', business?.id, 'bookings'],
+    enabled: !!business?.id
+  });
+
+  const { data: staff = [], isLoading: staffLoading } = useQuery<StaffMember[]>({
+    queryKey: ['/api/business', business?.id, 'staff'],
+    enabled: !!business?.id
+  });
+
+  const { data: inventoryItems = [] } = useQuery<any[]>({
+    queryKey: ['/api/business', business?.id, 'inventory'],
+    enabled: !!business?.id
+  });
+
+  const { data: creditInfo } = useQuery<BusinessCreditInfo>({
+    queryKey: ['/api/business/credits', business?.id],
+    enabled: !!business?.id
+  });
+
+  const pendingBookings = bookings.filter((b) => b.status === 'PENDING');
+  const confirmedBookings = bookings.filter((b) => b.status === 'CONFIRMED');
+  
+  const lowStockItems = inventoryItems.filter((i: any) => 
+    i.currentStock <= i.minStockThreshold
+  );
+
+  const activeServices = services.filter((s) => s.isActive);
 
   const stats = {
-    monthlyRevenue: 3250.00,
-    upcomingAppointments: 18,
-    totalClients: 156,
-    servicesOffered: 8
+    servicesOffered: activeServices.length,
+    upcomingBookings: confirmedBookings.length,
+    staffMembers: staff.length,
+    lowStockAlerts: lowStockItems.length,
+    adCredits: creditInfo?.balance || "0.00"
   };
 
-  const recentBookings = [
-    {
-      id: 1,
-      clientName: "Maria Santos",
-      service: "Deep Sea Diving Experience",
-      date: "2025-07-05",
-      time: "09:00",
-      status: "confirmed",
-      price: 120
+  const createStaffMutation = useMutation({
+    mutationFn: async (data: { name: string; email: string; phone: string }) => {
+      return apiRequest("POST", `/api/business/${business?.id}/staff`, data);
     },
-    {
-      id: 2,
-      clientName: "John Williams",
-      service: "Snorkeling Tour",
-      date: "2025-07-05",
-      time: "14:00",
-      status: "pending",
-      price: 65
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/business', business?.id, 'staff'] });
+      toast({ title: "Staff member added successfully" });
+      setIsStaffDialogOpen(false);
+      setStaffForm({ name: "", email: "", phone: "" });
     },
-    {
-      id: 3,
-      clientName: "Lisa Chen",
-      service: "PADI Certification Course",
-      date: "2025-07-06",
-      time: "10:00",
-      status: "confirmed",
-      price: 450
+    onError: () => {
+      toast({ title: "Failed to add staff member", variant: "destructive" });
     }
-  ];
+  });
 
-  const services = [
-    {
-      id: 1,
-      name: "Deep Sea Diving Experience",
-      category: "Diving",
-      price: 120,
-      duration: "3 hours",
-      description: "Explore the beautiful coral reefs of Bonaire",
-      isActive: true
+  const updateStaffMutation = useMutation({
+    mutationFn: async ({ id, data }: { id: number; data: Partial<StaffMember> }) => {
+      return apiRequest("PATCH", `/api/staff/${id}`, data);
     },
-    {
-      id: 2,
-      name: "Snorkeling Tour",
-      category: "Water Sports",
-      price: 65,
-      duration: "2 hours",
-      description: "Perfect for beginners and families",
-      isActive: true
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/business', business?.id, 'staff'] });
+      toast({ title: "Staff member updated successfully" });
+      setIsStaffDialogOpen(false);
+      setEditingStaff(null);
+      setStaffForm({ name: "", email: "", phone: "" });
     },
-    {
-      id: 3,
-      name: "PADI Certification Course",
-      category: "Training",
-      price: 450,
-      duration: "3 days",
-      description: "Complete diving certification program",
-      isActive: true
+    onError: () => {
+      toast({ title: "Failed to update staff member", variant: "destructive" });
     }
-  ];
+  });
+
+  const deleteStaffMutation = useMutation({
+    mutationFn: async (id: number) => {
+      return apiRequest("DELETE", `/api/staff/${id}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/business', business?.id, 'staff'] });
+      toast({ title: "Staff member removed successfully" });
+    },
+    onError: () => {
+      toast({ title: "Failed to remove staff member", variant: "destructive" });
+    }
+  });
+
+  const handleStaffSubmit = () => {
+    if (editingStaff) {
+      updateStaffMutation.mutate({ id: editingStaff.id, data: staffForm });
+    } else {
+      createStaffMutation.mutate(staffForm);
+    }
+  };
+
+  const openEditStaff = (member: StaffMember) => {
+    setEditingStaff(member);
+    setStaffForm({
+      name: member.name,
+      email: member.email || "",
+      phone: member.phone || ""
+    });
+    setIsStaffDialogOpen(true);
+  };
+
+  const openNewStaff = () => {
+    setEditingStaff(null);
+    setStaffForm({ name: "", email: "", phone: "" });
+    setIsStaffDialogOpen(true);
+  };
 
   const getStatusColor = (status: string) => {
-    switch (status) {
-      case "confirmed":
+    switch (status.toUpperCase()) {
+      case "CONFIRMED":
         return "bg-green-100 text-green-800";
-      case "pending":
+      case "PENDING":
         return "bg-yellow-100 text-yellow-800";
-      case "cancelled":
+      case "CANCELLED":
         return "bg-red-100 text-red-800";
+      case "COMPLETED":
+        return "bg-blue-100 text-blue-800";
       default:
         return "bg-gray-100 text-gray-800";
     }
   };
 
-  const renderOverview = () => (
-    <div className="space-y-6">
-      {/* Stats Cards */}
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-        <Card>
-          <CardContent className="p-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-gray-600">Monthly Revenue</p>
-                <p className="text-2xl font-bold">${stats.monthlyRevenue.toLocaleString()}</p>
-                <p className="text-xs text-green-600 mt-1">+15% from last month</p>
-              </div>
-              <DollarSign className="h-8 w-8 text-green-600" />
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardContent className="p-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-gray-600">Upcoming Appointments</p>
-                <p className="text-2xl font-bold">{stats.upcomingAppointments}</p>
-                <p className="text-xs text-blue-600 mt-1">Next 7 days</p>
-              </div>
-              <Calendar className="h-8 w-8 text-blue-600" />
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardContent className="p-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-gray-600">Total Clients</p>
-                <p className="text-2xl font-bold">{stats.totalClients}</p>
-                <p className="text-xs text-purple-600 mt-1">+12 this month</p>
-              </div>
-              <Users className="h-8 w-8 text-purple-600" />
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardContent className="p-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-gray-600">Services Offered</p>
-                <p className="text-2xl font-bold">{stats.servicesOffered}</p>
-                <p className="text-xs text-orange-600 mt-1">Active services</p>
-              </div>
-              <Package className="h-8 w-8 text-orange-600" />
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Recent Bookings */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Recent Bookings</CardTitle>
-          <CardDescription>Latest appointment requests and confirmations</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="space-y-4">
-            {recentBookings.map((booking) => (
-              <div key={booking.id} className="flex items-center justify-between p-4 border rounded-lg">
-                <div className="flex-1">
-                  <div className="flex items-center gap-3">
-                    <div>
-                      <p className="font-medium">{booking.clientName}</p>
-                      <p className="text-sm text-gray-600">{booking.service}</p>
-                    </div>
-                  </div>
-                </div>
-                <div className="text-center">
-                  <p className="text-sm font-medium">{booking.date}</p>
-                  <p className="text-sm text-gray-600">{booking.time}</p>
-                </div>
-                <div className="text-center">
-                  <p className="font-medium">${booking.price}</p>
-                  <Badge className={getStatusColor(booking.status)}>
-                    {booking.status}
-                  </Badge>
-                </div>
-                <div className="flex gap-2">
-                  <Button size="sm" variant="outline">
-                    <Edit className="h-4 w-4" />
-                  </Button>
-                  {booking.status === "pending" && (
-                    <>
-                      <Button size="sm" variant="default">
-                        <CheckCircle className="h-4 w-4" />
-                      </Button>
-                      <Button size="sm" variant="destructive">
-                        <XCircle className="h-4 w-4" />
-                      </Button>
-                    </>
-                  )}
-                </div>
-              </div>
-            ))}
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Quick Actions */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Quick Actions</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="grid gap-4 md:grid-cols-3">
-            <Button className="h-20 flex-col gap-2">
-              <Plus className="h-6 w-6" />
-              Add New Service
-            </Button>
-            <Button variant="outline" className="h-20 flex-col gap-2">
-              <Calendar className="h-6 w-6" />
-              View Calendar
-            </Button>
-            <Button variant="outline" className="h-20 flex-col gap-2">
-              <Users className="h-6 w-6" />
-              Manage Staff
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
-    </div>
-  );
-
-  const renderServices = () => (
-    <div className="space-y-6">
-      <div className="flex justify-between items-center">
-        <div>
-          <h3 className="text-lg font-semibold">Services Offered</h3>
-          <p className="text-sm text-gray-600">Manage your service catalog and pricing</p>
-        </div>
-        <Button>
-          <Plus className="h-4 w-4 mr-2" />
-          Add Service
-        </Button>
-      </div>
-
-      <div className="grid gap-4">
-        {services.map((service) => (
-          <Card key={service.id}>
-            <CardContent className="p-6">
-              <div className="flex items-center justify-between">
-                <div className="flex-1">
-                  <div className="flex items-center gap-3">
-                    <div>
-                      <h4 className="font-medium">{service.name}</h4>
-                      <p className="text-sm text-gray-600">{service.description}</p>
-                      <div className="flex gap-4 mt-2">
-                        <span className="text-sm font-medium">${service.price}</span>
-                        <span className="text-sm text-gray-600">{service.duration}</span>
-                        <Badge variant="outline">{service.category}</Badge>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-                <div className="flex items-center gap-2">
-                  <Badge variant={service.isActive ? "default" : "secondary"}>
-                    {service.isActive ? "Active" : "Inactive"}
-                  </Badge>
-                  <Button size="sm" variant="outline">
-                    <Edit className="h-4 w-4" />
-                  </Button>
-                  <Button size="sm" variant="destructive">
-                    <Trash2 className="h-4 w-4" />
-                  </Button>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-        ))}
-      </div>
-    </div>
-  );
-
-  const renderBusinessInfo = () => (
-    <div className="space-y-6">
-      <Tabs value={activeSubTab || "profile"} onValueChange={setActiveSubTab}>
-        <TabsList>
-          <TabsTrigger value="profile">Profile</TabsTrigger>
-          <TabsTrigger value="contact">Contact Details</TabsTrigger>
-          <TabsTrigger value="location">Location</TabsTrigger>
-          <TabsTrigger value="payment">Payment & Banking</TabsTrigger>
-        </TabsList>
-
-        <TabsContent value="profile" className="space-y-4">
-          <Card>
-            <CardHeader>
-              <CardTitle>Business Profile</CardTitle>
-              <CardDescription>Update your business information</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div>
-                <Label htmlFor="businessName">Business Name</Label>
-                <Input id="businessName" defaultValue={business?.name || ""} />
-              </div>
-              <div>
-                <Label htmlFor="description">Description</Label>
-                <Textarea id="description" defaultValue={business?.description || ""} />
-              </div>
-              <div>
-                <Label htmlFor="category">Business Category</Label>
-                <Input id="category" defaultValue="Service Provider" />
-              </div>
-              <Button>Save Changes</Button>
-            </CardContent>
-          </Card>
-        </TabsContent>
-
-        <TabsContent value="contact" className="space-y-4">
-          <Card>
-            <CardHeader>
-              <CardTitle>Contact Information</CardTitle>
-              <CardDescription>Update your contact details</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div>
-                <Label htmlFor="email">Email</Label>
-                <Input id="email" type="email" defaultValue={business?.email || ""} />
-              </div>
-              <div>
-                <Label htmlFor="phone">Phone</Label>
-                <Input id="phone" type="tel" defaultValue={business?.phone || ""} />
-              </div>
-              <div>
-                <Label htmlFor="website">Website</Label>
-                <Input id="website" type="url" defaultValue={business?.website || ""} />
-              </div>
-              <Button>Save Changes</Button>
-            </CardContent>
-          </Card>
-        </TabsContent>
-
-        <TabsContent value="location" className="space-y-4">
-          <Card>
-            <CardHeader>
-              <CardTitle>Business Location</CardTitle>
-              <CardDescription>Set your business address and service areas</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div>
-                <Label htmlFor="address">Address</Label>
-                <Textarea id="address" defaultValue={business?.address || ""} />
-              </div>
-              <div className="h-64 bg-gray-100 rounded-lg flex items-center justify-center">
-                <p className="text-gray-500">Map integration will be implemented here</p>
-              </div>
-              <Button>Update Location</Button>
-            </CardContent>
-          </Card>
-        </TabsContent>
-
-        <TabsContent value="payment" className="space-y-4">
-          <Card>
-            <CardHeader>
-              <CardTitle>Payment & Banking</CardTitle>
-              <CardDescription>Manage your payment methods and bank details</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div>
-                <Label htmlFor="bankName">Bank Name</Label>
-                <Input id="bankName" placeholder="Enter bank name" />
-              </div>
-              <div>
-                <Label htmlFor="accountNumber">Account Number</Label>
-                <Input id="accountNumber" placeholder="Enter account number" />
-              </div>
-              <div>
-                <Label htmlFor="routingNumber">Routing Number</Label>
-                <Input id="routingNumber" placeholder="Enter routing number" />
-              </div>
-              <Button>Save Payment Details</Button>
-            </CardContent>
-          </Card>
-        </TabsContent>
-      </Tabs>
-    </div>
-  );
+  const formatDuration = (minutes: number) => {
+    if (minutes < 60) return `${minutes} min`;
+    const hours = Math.floor(minutes / 60);
+    const mins = minutes % 60;
+    return mins > 0 ? `${hours}h ${mins}m` : `${hours}h`;
+  };
 
   return (
     <div className="container max-w-7xl mx-auto p-4">
+      <div className="flex items-center justify-between mb-6">
+        <div>
+          <h1 className="text-2xl font-bold">{business?.name}</h1>
+          <p className="text-muted-foreground">Service Provider Dashboard</p>
+        </div>
+        {creditInfo?.hasCredit && (
+          <Badge variant="outline" className="flex items-center gap-2 px-4 py-2">
+            <Coins className="h-4 w-4 text-yellow-500" />
+            <span className="font-medium">${creditInfo.balance} Ad Credits</span>
+          </Badge>
+        )}
+      </div>
+
       <Tabs value={activeTab} onValueChange={setActiveTab}>
-        <TabsList className="grid w-full grid-cols-8">
-          <TabsTrigger value="overview" className="flex items-center gap-2">
-            <Home className="h-4 w-4" />
-            Overview
-          </TabsTrigger>
-          <TabsTrigger value="services" className="flex items-center gap-2">
-            <Package className="h-4 w-4" />
-            Services
-          </TabsTrigger>
-          <TabsTrigger value="availability" className="flex items-center gap-2">
-            <Calendar className="h-4 w-4" />
-            Availability
-          </TabsTrigger>
-          <TabsTrigger value="appointments" className="flex items-center gap-2">
-            <Clock className="h-4 w-4" />
-            Appointments
-          </TabsTrigger>
-          <TabsTrigger value="staff" className="flex items-center gap-2">
-            <Users className="h-4 w-4" />
-            Staff
-          </TabsTrigger>
-          <TabsTrigger value="media" className="flex items-center gap-2">
-            <Image className="h-4 w-4" />
-            Gallery
-          </TabsTrigger>
-          <TabsTrigger value="reviews" className="flex items-center gap-2">
-            <Star className="h-4 w-4" />
-            Reviews
-          </TabsTrigger>
-          <TabsTrigger value="analytics" className="flex items-center gap-2">
-            <BarChart3 className="h-4 w-4" />
-            Analytics
-          </TabsTrigger>
-          <TabsTrigger value="businessInfo" className="flex items-center gap-2">
-            <Settings className="h-4 w-4" />
-            Business Info
-          </TabsTrigger>
-        </TabsList>
+        <ScrollArea className="w-full whitespace-nowrap mb-4">
+          <TabsList className="inline-flex w-max">
+            <TabsTrigger value="overview" className="flex items-center gap-2">
+              <Home className="h-4 w-4" />
+              Overview
+            </TabsTrigger>
+            <TabsTrigger value="services" className="flex items-center gap-2">
+              <Briefcase className="h-4 w-4" />
+              Services
+            </TabsTrigger>
+            <TabsTrigger value="bookings" className="flex items-center gap-2">
+              <Calendar className="h-4 w-4" />
+              Bookings
+            </TabsTrigger>
+            <TabsTrigger value="staff" className="flex items-center gap-2">
+              <Users className="h-4 w-4" />
+              Staff
+            </TabsTrigger>
+            <TabsTrigger value="inventory" className="flex items-center gap-2">
+              <Package className="h-4 w-4" />
+              Equipment
+            </TabsTrigger>
+            <TabsTrigger value="settings" className="flex items-center gap-2">
+              <Settings className="h-4 w-4" />
+              Settings
+            </TabsTrigger>
+          </TabsList>
+          <ScrollBar orientation="horizontal" />
+        </ScrollArea>
 
         <TabsContent value="overview">
-          {renderOverview()}
+          <div className="space-y-6">
+            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-5">
+              <Card>
+                <CardContent className="p-6">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-sm font-medium text-muted-foreground">Services Offered</p>
+                      <p className="text-2xl font-bold">{stats.servicesOffered}</p>
+                    </div>
+                    <Briefcase className="h-8 w-8 text-orange-600" />
+                  </div>
+                </CardContent>
+              </Card>
+
+              <Card>
+                <CardContent className="p-6">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-sm font-medium text-muted-foreground">Upcoming Bookings</p>
+                      <p className="text-2xl font-bold">{stats.upcomingBookings}</p>
+                    </div>
+                    <Calendar className="h-8 w-8 text-blue-600" />
+                  </div>
+                </CardContent>
+              </Card>
+
+              <Card>
+                <CardContent className="p-6">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-sm font-medium text-muted-foreground">Staff Members</p>
+                      <p className="text-2xl font-bold">{stats.staffMembers}</p>
+                    </div>
+                    <Users className="h-8 w-8 text-purple-600" />
+                  </div>
+                </CardContent>
+              </Card>
+
+              <Card>
+                <CardContent className="p-6">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-sm font-medium text-muted-foreground">Low Stock Alerts</p>
+                      <p className="text-2xl font-bold text-orange-600">{stats.lowStockAlerts}</p>
+                    </div>
+                    <AlertCircle className="h-8 w-8 text-orange-600" />
+                  </div>
+                </CardContent>
+              </Card>
+
+              <Card>
+                <CardContent className="p-6">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-sm font-medium text-muted-foreground">Ad Credits</p>
+                      <p className="text-2xl font-bold text-green-600">${stats.adCredits}</p>
+                    </div>
+                    <Coins className="h-8 w-8 text-yellow-500" />
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
+
+            <div className="grid gap-6 md:grid-cols-2">
+              <Card>
+                <CardHeader>
+                  <CardTitle>Your Services</CardTitle>
+                  <CardDescription>Services you offer</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  {services.length === 0 ? (
+                    <p className="text-center py-8 text-muted-foreground">No services added yet</p>
+                  ) : (
+                    <div className="space-y-4">
+                      {services.slice(0, 5).map((service) => (
+                        <div key={service.id} className="flex items-center justify-between p-4 border rounded-lg">
+                          <div className="flex-1">
+                            <p className="font-medium">{service.name}</p>
+                            <p className="text-sm text-muted-foreground">
+                              {formatDuration(service.duration)}
+                            </p>
+                          </div>
+                          <div className="text-right">
+                            <p className="font-medium">${service.price || "0.00"}</p>
+                            <Badge variant={service.isActive ? "default" : "secondary"}>
+                              {service.isActive ? "Active" : "Inactive"}
+                            </Badge>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+
+              <Card>
+                <CardHeader className="flex flex-row items-center justify-between">
+                  <div>
+                    <CardTitle>Staff Overview</CardTitle>
+                    <CardDescription>Your team members</CardDescription>
+                  </div>
+                  <Button size="sm" onClick={openNewStaff}>
+                    <Plus className="h-4 w-4 mr-1" />
+                    Add
+                  </Button>
+                </CardHeader>
+                <CardContent>
+                  {staff.length === 0 ? (
+                    <p className="text-center py-8 text-muted-foreground">No staff members added</p>
+                  ) : (
+                    <div className="space-y-4">
+                      {staff.slice(0, 5).map((member) => (
+                        <div key={member.id} className="flex items-center justify-between p-4 border rounded-lg">
+                          <div className="flex-1">
+                            <p className="font-medium">{member.name}</p>
+                            <p className="text-sm text-muted-foreground">{member.email || "No email"}</p>
+                          </div>
+                          <Badge variant={member.isActive ? "default" : "secondary"}>
+                            {member.isActive ? "Active" : "Inactive"}
+                          </Badge>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            </div>
+          </div>
         </TabsContent>
 
         <TabsContent value="services">
-          {renderServices()}
-        </TabsContent>
-
-        <TabsContent value="availability">
           <Card>
             <CardHeader>
-              <CardTitle>Availability Management</CardTitle>
-              <CardDescription>Manage your working hours and booking calendar</CardDescription>
+              <CardTitle>Service Catalog</CardTitle>
+              <CardDescription>Manage your service offerings</CardDescription>
             </CardHeader>
             <CardContent>
-              <p className="text-center py-8 text-gray-500">
-                Booking calendar and availability management will be implemented here
-              </p>
+              {services.length === 0 ? (
+                <div className="text-center py-12">
+                  <Briefcase className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
+                  <h3 className="font-medium mb-2">No Services</h3>
+                  <p className="text-muted-foreground mb-4">Add your first service to get started</p>
+                </div>
+              ) : (
+                <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+                  {services.map((service) => (
+                    <Card key={service.id}>
+                      <CardContent className="p-4">
+                        <div className="flex items-start justify-between mb-3">
+                          <div>
+                            <p className="font-medium">{service.name}</p>
+                            <p className="text-sm text-muted-foreground">
+                              {formatDuration(service.duration)}
+                            </p>
+                          </div>
+                          <Badge variant={service.isActive ? "default" : "secondary"}>
+                            {service.isActive ? "Active" : "Inactive"}
+                          </Badge>
+                        </div>
+                        <p className="text-lg font-bold">${service.price || "0.00"}</p>
+                        {service.description && (
+                          <p className="text-sm text-muted-foreground mt-2 line-clamp-2">{service.description}</p>
+                        )}
+                        <div className="flex gap-2 mt-4">
+                          <Badge variant="outline" className="text-xs">
+                            <Users className="h-3 w-3 mr-1" />
+                            Max {service.maxCapacity}
+                          </Badge>
+                          {service.requiresPayment && (
+                            <Badge variant="outline" className="text-xs">
+                              <DollarSign className="h-3 w-3 mr-1" />
+                              Prepay
+                            </Badge>
+                          )}
+                        </div>
+                      </CardContent>
+                    </Card>
+                  ))}
+                </div>
+              )}
             </CardContent>
           </Card>
         </TabsContent>
 
-        <TabsContent value="appointments">
+        <TabsContent value="bookings">
           <Card>
             <CardHeader>
-              <CardTitle>Appointments</CardTitle>
-              <CardDescription>Manage all your appointments and bookings</CardDescription>
+              <CardTitle>Booking Management</CardTitle>
+              <CardDescription>Manage customer appointments</CardDescription>
             </CardHeader>
             <CardContent>
-              <p className="text-center py-8 text-gray-500">
-                Appointment management system will be implemented here
-              </p>
+              {bookings.length === 0 ? (
+                <p className="text-center py-8 text-muted-foreground">No bookings yet</p>
+              ) : (
+                <div className="space-y-4">
+                  {bookings.map((booking) => (
+                    <div key={booking.id} className="flex items-center justify-between p-4 border rounded-lg">
+                      <div className="flex-1">
+                        <p className="font-medium">Booking #{booking.id}</p>
+                        <p className="text-sm text-muted-foreground">
+                          {new Date(booking.bookingDate).toLocaleDateString()} at {booking.startTime}
+                        </p>
+                      </div>
+                      <div className="text-right">
+                        <p className="font-medium text-lg">${booking.totalPrice || "0.00"}</p>
+                        <Badge className={getStatusColor(booking.status)}>
+                          {booking.status}
+                        </Badge>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
             </CardContent>
           </Card>
         </TabsContent>
 
         <TabsContent value="staff">
           <Card>
-            <CardHeader>
-              <CardTitle>Team & Staff</CardTitle>
-              <CardDescription>Manage your staff members and their roles</CardDescription>
+            <CardHeader className="flex flex-row items-center justify-between">
+              <div>
+                <CardTitle>Staff Management</CardTitle>
+                <CardDescription>Manage your service team</CardDescription>
+              </div>
+              <Dialog open={isStaffDialogOpen} onOpenChange={setIsStaffDialogOpen}>
+                <DialogTrigger asChild>
+                  <Button onClick={openNewStaff}>
+                    <Plus className="h-4 w-4 mr-2" />
+                    Add Staff Member
+                  </Button>
+                </DialogTrigger>
+                <DialogContent>
+                  <DialogHeader>
+                    <DialogTitle>{editingStaff ? "Edit Staff Member" : "Add Staff Member"}</DialogTitle>
+                    <DialogDescription>
+                      {editingStaff ? "Update staff member details" : "Add a new team member"}
+                    </DialogDescription>
+                  </DialogHeader>
+                  <div className="space-y-4 py-4">
+                    <div className="space-y-2">
+                      <Label htmlFor="name">Full Name</Label>
+                      <Input
+                        id="name"
+                        value={staffForm.name}
+                        onChange={(e) => setStaffForm({ ...staffForm, name: e.target.value })}
+                        placeholder="Enter full name"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="email">Email</Label>
+                      <Input
+                        id="email"
+                        type="email"
+                        value={staffForm.email}
+                        onChange={(e) => setStaffForm({ ...staffForm, email: e.target.value })}
+                        placeholder="Enter email address"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="phone">Phone</Label>
+                      <Input
+                        id="phone"
+                        value={staffForm.phone}
+                        onChange={(e) => setStaffForm({ ...staffForm, phone: e.target.value })}
+                        placeholder="Enter phone number"
+                      />
+                    </div>
+                  </div>
+                  <DialogFooter>
+                    <Button variant="outline" onClick={() => setIsStaffDialogOpen(false)}>
+                      Cancel
+                    </Button>
+                    <Button 
+                      onClick={handleStaffSubmit}
+                      disabled={!staffForm.name || createStaffMutation.isPending || updateStaffMutation.isPending}
+                    >
+                      {createStaffMutation.isPending || updateStaffMutation.isPending ? "Saving..." : "Save"}
+                    </Button>
+                  </DialogFooter>
+                </DialogContent>
+              </Dialog>
             </CardHeader>
             <CardContent>
-              <p className="text-center py-8 text-gray-500">
-                Staff management system will be implemented here
-              </p>
+              {staffLoading ? (
+                <div className="text-center py-8">Loading staff...</div>
+              ) : staff.length === 0 ? (
+                <div className="text-center py-12">
+                  <Users className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
+                  <h3 className="font-medium mb-2">No Staff Members</h3>
+                  <p className="text-muted-foreground mb-4">Add your first team member to get started</p>
+                  <Button onClick={openNewStaff}>
+                    <Plus className="h-4 w-4 mr-2" />
+                    Add Staff Member
+                  </Button>
+                </div>
+              ) : (
+                <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+                  {staff.map((member) => (
+                    <Card key={member.id}>
+                      <CardContent className="p-4">
+                        <div className="flex items-start justify-between mb-3">
+                          <div className="flex items-center gap-3">
+                            <div className="w-10 h-10 bg-primary/10 rounded-full flex items-center justify-center">
+                              <Users className="h-5 w-5 text-primary" />
+                            </div>
+                            <div>
+                              <p className="font-medium">{member.name}</p>
+                              <Badge variant={member.isActive ? "default" : "secondary"} className="mt-1">
+                                {member.isActive ? "Active" : "Inactive"}
+                              </Badge>
+                            </div>
+                          </div>
+                          <div className="flex gap-1">
+                            <Button 
+                              variant="ghost" 
+                              size="icon"
+                              onClick={() => openEditStaff(member)}
+                            >
+                              <Edit className="h-4 w-4" />
+                            </Button>
+                            <Button 
+                              variant="ghost" 
+                              size="icon"
+                              onClick={() => deleteStaffMutation.mutate(member.id)}
+                            >
+                              <Trash2 className="h-4 w-4 text-destructive" />
+                            </Button>
+                          </div>
+                        </div>
+                        <div className="space-y-2 text-sm">
+                          {member.email && (
+                            <div className="flex items-center gap-2 text-muted-foreground">
+                              <Mail className="h-4 w-4" />
+                              {member.email}
+                            </div>
+                          )}
+                          {member.phone && (
+                            <div className="flex items-center gap-2 text-muted-foreground">
+                              <Phone className="h-4 w-4" />
+                              {member.phone}
+                            </div>
+                          )}
+                        </div>
+                      </CardContent>
+                    </Card>
+                  ))}
+                </div>
+              )}
             </CardContent>
           </Card>
         </TabsContent>
 
-        <TabsContent value="media">
+        <TabsContent value="inventory">
+          <InventoryTabContent businessAccount={businessAccount} />
+        </TabsContent>
+
+        <TabsContent value="settings">
           <Card>
             <CardHeader>
-              <CardTitle>Gallery</CardTitle>
-              <CardDescription>Manage your business photos and videos</CardDescription>
+              <CardTitle>Business Settings</CardTitle>
+              <CardDescription>Configure your service business</CardDescription>
             </CardHeader>
             <CardContent>
-              <p className="text-center py-8 text-gray-500">
-                Media gallery will be implemented here
-              </p>
+              <div className="space-y-4">
+                <div>
+                  <Label>Business Name</Label>
+                  <Input value={business?.name || ""} disabled className="mt-1" />
+                </div>
+                <div>
+                  <Label>Address</Label>
+                  <Input value={business?.address || ""} disabled className="mt-1" />
+                </div>
+                <div>
+                  <Label>Phone</Label>
+                  <Input value={business?.phone || ""} disabled className="mt-1" />
+                </div>
+                <div>
+                  <Label>Email</Label>
+                  <Input value={business?.email || ""} disabled className="mt-1" />
+                </div>
+              </div>
             </CardContent>
           </Card>
-        </TabsContent>
-
-        <TabsContent value="reviews">
-          <Card>
-            <CardHeader>
-              <CardTitle>Customer Reviews</CardTitle>
-              <CardDescription>View and respond to customer feedback</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <p className="text-center py-8 text-gray-500">
-                Reviews management will be implemented here
-              </p>
-            </CardContent>
-          </Card>
-        </TabsContent>
-
-        <TabsContent value="analytics">
-          <Card>
-            <CardHeader>
-              <CardTitle>Business Analytics</CardTitle>
-              <CardDescription>View performance metrics and insights</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <p className="text-center py-8 text-gray-500">
-                Analytics dashboard will be implemented here
-              </p>
-            </CardContent>
-          </Card>
-        </TabsContent>
-
-        <TabsContent value="businessInfo">
-          {renderBusinessInfo()}
         </TabsContent>
       </Tabs>
     </div>

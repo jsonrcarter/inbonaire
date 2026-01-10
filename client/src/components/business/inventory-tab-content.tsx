@@ -187,15 +187,29 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
     },
   });
 
-  // Mock query for inventory items
-  const { data: inventoryItems, isLoading } = useQuery({
-    queryKey: ['/api/inventory'],
-    queryFn: async () => {
-      // For demo purposes, we'll return mock data
-      return mockInventoryItems;
-    },
-    enabled: true,
+  // Real API query for inventory items
+  const businessId = businessAccount?.businessId;
+  const { data: rawInventoryItems = [], isLoading } = useQuery<any[]>({
+    queryKey: ['/api/business', businessId, 'inventory'],
+    enabled: !!businessId,
   });
+
+  // Transform API response to expected format
+  const inventoryItems = rawInventoryItems.map((item: any) => ({
+    id: item.id,
+    name: item.name,
+    quantity: item.currentStock || 0,
+    unit: 'units',
+    category: item.category || 'OTHER',
+    supplier: item.supplier || '',
+    barcode: item.barcode || '',
+    reorderPoint: item.minStockThreshold || 5,
+    imageUrl: item.imageUrl,
+    lastRestocked: item.lastRestockDate ? new Date(item.lastRestockDate) : null,
+    consumptionRate: 0,
+    trend: 'stable' as const,
+    price: parseFloat(item.price) || 0
+  }));
 
   const handleScan = (data: BarcodeData) => {
     // Add to scanned items history
