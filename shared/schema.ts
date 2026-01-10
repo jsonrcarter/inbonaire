@@ -2243,3 +2243,240 @@ export type InsertWalletTransaction = z.infer<typeof insertWalletTransactionSche
 
 export type GiftNotification = typeof giftNotifications.$inferSelect;
 export type InsertGiftNotification = z.infer<typeof insertGiftNotificationSchema>;
+
+// ============= BIG FIX 1 - ADDITIONAL SCHEMAS =============
+
+// POS Transaction status enum
+export const posTransactionStatusEnum = pgEnum('pos_transaction_status', [
+  'PENDING',
+  'COMPLETED',
+  'CANCELLED',
+  'REFUNDED'
+]);
+
+// POS payment method enum  
+export const posPaymentMethodEnum = pgEnum('pos_payment_method', [
+  'CASH',
+  'CARD',
+  'WALLET',
+  'SPLIT'
+]);
+
+// POS Transactions table - for point of sale transactions
+export const posTransactions = pgTable("pos_transactions", {
+  id: serial("id").primaryKey(),
+  businessId: integer("business_id").notNull(),
+  staffId: integer("staff_id"),
+  transactionNumber: text("transaction_number").notNull().unique(),
+  items: json("items").notNull(),
+  subtotal: decimal("subtotal", { precision: 10, scale: 2 }).notNull(),
+  taxAmount: decimal("tax_amount", { precision: 10, scale: 2 }).notNull(),
+  total: decimal("total", { precision: 10, scale: 2 }).notNull(),
+  paymentMethod: posPaymentMethodEnum("payment_method").notNull(),
+  amountReceived: decimal("amount_received", { precision: 10, scale: 2 }),
+  changeGiven: decimal("change_given", { precision: 10, scale: 2 }),
+  status: posTransactionStatusEnum("status").default('COMPLETED').notNull(),
+  notes: text("notes"),
+  receiptPrinted: boolean("receipt_printed").default(false),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertPosTransactionSchema = createInsertSchema(posTransactions).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type PosTransaction = typeof posTransactions.$inferSelect;
+export type InsertPosTransaction = z.infer<typeof insertPosTransactionSchema>;
+
+// Wishlists table
+export const wishlists = pgTable("wishlists", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull(),
+  businessId: integer("business_id"),
+  itemType: text("item_type").notNull(), // 'menu_item', 'product', 'service', 'deal'
+  itemId: integer("item_id").notNull(),
+  itemName: text("item_name").notNull(),
+  itemPrice: decimal("item_price", { precision: 10, scale: 2 }),
+  itemImageUrl: text("item_image_url"),
+  notes: text("notes"),
+  isPublic: boolean("is_public").default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertWishlistSchema = createInsertSchema(wishlists).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type Wishlist = typeof wishlists.$inferSelect;
+export type InsertWishlist = z.infer<typeof insertWishlistSchema>;
+
+// Wallet request status enum
+export const walletRequestStatusEnum = pgEnum('wallet_request_status', [
+  'PENDING',
+  'PAID',
+  'DECLINED',
+  'CANCELLED',
+  'EXPIRED'
+]);
+
+// Wallet requests table - for requesting money from other users
+export const walletRequests = pgTable("wallet_requests", {
+  id: serial("id").primaryKey(),
+  requesterId: integer("requester_id").notNull(),
+  payerId: integer("payer_id").notNull(),
+  amount: decimal("amount", { precision: 10, scale: 2 }).notNull(),
+  description: text("description"),
+  status: walletRequestStatusEnum("status").default('PENDING').notNull(),
+  paidAt: timestamp("paid_at"),
+  expiresAt: timestamp("expires_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertWalletRequestSchema = createInsertSchema(walletRequests).omit({
+  id: true,
+  status: true,
+  paidAt: true,
+  createdAt: true,
+});
+
+export type WalletRequest = typeof walletRequests.$inferSelect;
+export type InsertWalletRequest = z.infer<typeof insertWalletRequestSchema>;
+
+// Wallet dispute status enum
+export const walletDisputeStatusEnum = pgEnum('wallet_dispute_status', [
+  'OPEN',
+  'UNDER_REVIEW',
+  'RESOLVED',
+  'REJECTED'
+]);
+
+// Wallet disputes table
+export const walletDisputes = pgTable("wallet_disputes", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull(),
+  transactionId: integer("transaction_id").notNull(),
+  reason: text("reason").notNull(),
+  description: text("description"),
+  status: walletDisputeStatusEnum("status").default('OPEN').notNull(),
+  resolution: text("resolution"),
+  resolvedBy: integer("resolved_by"),
+  resolvedAt: timestamp("resolved_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertWalletDisputeSchema = createInsertSchema(walletDisputes).omit({
+  id: true,
+  status: true,
+  resolution: true,
+  resolvedBy: true,
+  resolvedAt: true,
+  createdAt: true,
+});
+
+export type WalletDispute = typeof walletDisputes.$inferSelect;
+export type InsertWalletDispute = z.infer<typeof insertWalletDisputeSchema>;
+
+// Review responses table - for business owners to respond to reviews
+export const reviewResponses = pgTable("review_responses", {
+  id: serial("id").primaryKey(),
+  reviewId: integer("review_id").notNull(),
+  businessId: integer("business_id").notNull(),
+  responderId: integer("responder_id").notNull(),
+  responseText: text("response_text").notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertReviewResponseSchema = createInsertSchema(reviewResponses).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type ReviewResponse = typeof reviewResponses.$inferSelect;
+export type InsertReviewResponse = z.infer<typeof insertReviewResponseSchema>;
+
+// Business vacation mode table
+export const businessVacationMode = pgTable("business_vacation_mode", {
+  id: serial("id").primaryKey(),
+  businessId: integer("business_id").notNull().unique(),
+  isActive: boolean("is_active").default(false).notNull(),
+  startDate: timestamp("start_date"),
+  endDate: timestamp("end_date"),
+  message: text("message"),
+  autoReply: boolean("auto_reply").default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertBusinessVacationModeSchema = createInsertSchema(businessVacationMode).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type BusinessVacationMode = typeof businessVacationMode.$inferSelect;
+export type InsertBusinessVacationMode = z.infer<typeof insertBusinessVacationModeSchema>;
+
+// Support canned responses table
+export const supportCannedResponses = pgTable("support_canned_responses", {
+  id: serial("id").primaryKey(),
+  title: text("title").notNull(),
+  content: text("content").notNull(),
+  category: text("category"),
+  isActive: boolean("is_active").default(true),
+  usageCount: integer("usage_count").default(0),
+  createdBy: integer("created_by"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertSupportCannedResponseSchema = createInsertSchema(supportCannedResponses).omit({
+  id: true,
+  usageCount: true,
+  createdAt: true,
+});
+
+export type SupportCannedResponse = typeof supportCannedResponses.$inferSelect;
+export type InsertSupportCannedResponse = z.infer<typeof insertSupportCannedResponseSchema>;
+
+// Inventory suppliers table
+export const inventorySuppliers = pgTable("inventory_suppliers", {
+  id: serial("id").primaryKey(),
+  businessId: integer("business_id").notNull(),
+  name: text("name").notNull(),
+  contactName: text("contact_name"),
+  email: text("email"),
+  phone: text("phone"),
+  address: text("address"),
+  notes: text("notes"),
+  isActive: boolean("is_active").default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertInventorySupplierSchema = createInsertSchema(inventorySuppliers).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InventorySupplier = typeof inventorySuppliers.$inferSelect;
+export type InsertInventorySupplier = z.infer<typeof insertInventorySupplierSchema>;
+
+// Inventory barcodes table
+export const inventoryBarcodes = pgTable("inventory_barcodes", {
+  id: serial("id").primaryKey(),
+  businessId: integer("business_id").notNull(),
+  inventoryItemId: integer("inventory_item_id").notNull(),
+  barcode: text("barcode").notNull(),
+  barcodeType: text("barcode_type").default('EAN13'),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertInventoryBarcodeSchema = createInsertSchema(inventoryBarcodes).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InventoryBarcode = typeof inventoryBarcodes.$inferSelect;
+export type InsertInventoryBarcode = z.infer<typeof insertInventoryBarcodeSchema>;
