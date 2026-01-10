@@ -47,8 +47,13 @@ import {
 } from "lucide-react";
 import { MenuItemsTabContent } from "@/components/business/menu-items-tab-content";
 import { InventoryTabContent } from "@/components/business/inventory-tab-content";
+import { POSSystem } from "@/components/business/pos-system";
+import { OrderManagement } from "@/components/business/order-management";
+import { QreditManagement } from "@/components/business/qredit-management";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { useLanguage } from "@/hooks/use-language";
+import { ShoppingCart } from "lucide-react";
 
 interface RestaurantDashboardProps {
   businessAccount: any;
@@ -77,6 +82,7 @@ interface BusinessCreditInfo {
 export function RestaurantDashboard({ businessAccount, business }: RestaurantDashboardProps) {
   const [activeTab, setActiveTab] = useState("overview");
   const { toast } = useToast();
+  const { t } = useLanguage();
   const [isStaffDialogOpen, setIsStaffDialogOpen] = useState(false);
   const [editingStaff, setEditingStaff] = useState<StaffMember | null>(null);
   const [staffForm, setStaffForm] = useState({ name: "", email: "", phone: "" });
@@ -195,12 +201,12 @@ export function RestaurantDashboard({ businessAccount, business }: RestaurantDas
       <div className="flex items-center justify-between mb-6">
         <div>
           <h1 className="text-2xl font-bold">{business?.name}</h1>
-          <p className="text-muted-foreground">Restaurant Dashboard</p>
+          <p className="text-muted-foreground">{t("business.dashboard.title")}</p>
         </div>
         {creditInfo?.hasCredit && (
           <Badge variant="outline" className="flex items-center gap-2 px-4 py-2">
             <Coins className="h-4 w-4 text-yellow-500" />
-            <span className="font-medium">${creditInfo.balance} Ad Credits</span>
+            <span className="font-medium">${creditInfo.balance} {t("business.dashboard.overview.adCredits")}</span>
           </Badge>
         )}
       </div>
@@ -210,31 +216,39 @@ export function RestaurantDashboard({ businessAccount, business }: RestaurantDas
           <TabsList className="inline-flex w-max">
             <TabsTrigger value="overview" className="flex items-center gap-2">
               <Home className="h-4 w-4" />
-              Overview
+              {t("business.dashboard.tabs.overview")}
+            </TabsTrigger>
+            <TabsTrigger value="pos" className="flex items-center gap-2">
+              <ShoppingCart className="h-4 w-4" />
+              POS
             </TabsTrigger>
             <TabsTrigger value="menu" className="flex items-center gap-2">
               <Utensils className="h-4 w-4" />
-              Menu
+              {t("business.dashboard.tabs.menu")}
             </TabsTrigger>
             <TabsTrigger value="orders" className="flex items-center gap-2">
               <Receipt className="h-4 w-4" />
-              Orders
+              {t("business.dashboard.tabs.orders")}
             </TabsTrigger>
             <TabsTrigger value="staff" className="flex items-center gap-2">
               <Users className="h-4 w-4" />
-              Staff
+              {t("business.dashboard.tabs.staff")}
             </TabsTrigger>
             <TabsTrigger value="inventory" className="flex items-center gap-2">
               <Package className="h-4 w-4" />
-              Inventory
+              {t("business.dashboard.tabs.inventory")}
             </TabsTrigger>
             <TabsTrigger value="reservations" className="flex items-center gap-2">
               <Calendar className="h-4 w-4" />
-              Reservations
+              {t("business.dashboard.tabs.bookings")}
+            </TabsTrigger>
+            <TabsTrigger value="qredits" className="flex items-center gap-2">
+              <Coins className="h-4 w-4" />
+              {t("business.dashboard.tabs.qredits")}
             </TabsTrigger>
             <TabsTrigger value="settings" className="flex items-center gap-2">
               <Settings className="h-4 w-4" />
-              Settings
+              {t("business.dashboard.tabs.settings")}
             </TabsTrigger>
           </TabsList>
           <ScrollBar orientation="horizontal" />
@@ -247,7 +261,7 @@ export function RestaurantDashboard({ businessAccount, business }: RestaurantDas
                 <CardContent className="p-6">
                   <div className="flex items-center justify-between">
                     <div>
-                      <p className="text-sm font-medium text-muted-foreground">Menu Items</p>
+                      <p className="text-sm font-medium text-muted-foreground">{t("business.dashboard.overview.menuItems")}</p>
                       <p className="text-2xl font-bold">{stats.menuItems}</p>
                     </div>
                     <Utensils className="h-8 w-8 text-orange-600" />
@@ -259,7 +273,7 @@ export function RestaurantDashboard({ businessAccount, business }: RestaurantDas
                 <CardContent className="p-6">
                   <div className="flex items-center justify-between">
                     <div>
-                      <p className="text-sm font-medium text-muted-foreground">Pending Orders</p>
+                      <p className="text-sm font-medium text-muted-foreground">{t("business.dashboard.overview.pendingOrders")}</p>
                       <p className="text-2xl font-bold">{stats.pendingOrders}</p>
                     </div>
                     <Receipt className="h-8 w-8 text-blue-600" />
@@ -271,7 +285,7 @@ export function RestaurantDashboard({ businessAccount, business }: RestaurantDas
                 <CardContent className="p-6">
                   <div className="flex items-center justify-between">
                     <div>
-                      <p className="text-sm font-medium text-muted-foreground">Staff Members</p>
+                      <p className="text-sm font-medium text-muted-foreground">{t("business.dashboard.overview.staffMembers")}</p>
                       <p className="text-2xl font-bold">{stats.staffMembers}</p>
                     </div>
                     <Users className="h-8 w-8 text-purple-600" />
@@ -283,7 +297,7 @@ export function RestaurantDashboard({ businessAccount, business }: RestaurantDas
                 <CardContent className="p-6">
                   <div className="flex items-center justify-between">
                     <div>
-                      <p className="text-sm font-medium text-muted-foreground">Low Stock Alerts</p>
+                      <p className="text-sm font-medium text-muted-foreground">{t("business.dashboard.overview.lowStockAlerts")}</p>
                       <p className="text-2xl font-bold text-orange-600">{stats.lowStockAlerts}</p>
                     </div>
                     <AlertCircle className="h-8 w-8 text-orange-600" />
@@ -295,7 +309,7 @@ export function RestaurantDashboard({ businessAccount, business }: RestaurantDas
                 <CardContent className="p-6">
                   <div className="flex items-center justify-between">
                     <div>
-                      <p className="text-sm font-medium text-muted-foreground">Ad Credits</p>
+                      <p className="text-sm font-medium text-muted-foreground">{t("business.dashboard.overview.adCredits")}</p>
                       <p className="text-2xl font-bold text-green-600">${stats.adCredits}</p>
                     </div>
                     <Coins className="h-8 w-8 text-yellow-500" />
@@ -307,18 +321,18 @@ export function RestaurantDashboard({ businessAccount, business }: RestaurantDas
             <div className="grid gap-6 md:grid-cols-2">
               <Card>
                 <CardHeader>
-                  <CardTitle>Recent Orders</CardTitle>
-                  <CardDescription>Latest customer orders</CardDescription>
+                  <CardTitle>{t("business.dashboard.recentOrders")}</CardTitle>
+                  <CardDescription>{t("business.dashboard.recentOrdersDescription")}</CardDescription>
                 </CardHeader>
                 <CardContent>
                   {orders.length === 0 ? (
-                    <p className="text-center py-8 text-muted-foreground">No orders yet</p>
+                    <p className="text-center py-8 text-muted-foreground">{t("business.dashboard.noOrders")}</p>
                   ) : (
                     <div className="space-y-4">
                       {orders.slice(0, 5).map((order: any) => (
                         <div key={order.id} className="flex items-center justify-between p-4 border rounded-lg">
                           <div className="flex-1">
-                            <p className="font-medium">Order #{order.id}</p>
+                            <p className="font-medium">{t("business.dashboard.orderNumber")}{order.id}</p>
                             <p className="text-sm text-muted-foreground">
                               {new Date(order.createdAt).toLocaleDateString()}
                             </p>
@@ -339,27 +353,27 @@ export function RestaurantDashboard({ businessAccount, business }: RestaurantDas
               <Card>
                 <CardHeader className="flex flex-row items-center justify-between">
                   <div>
-                    <CardTitle>Staff Overview</CardTitle>
-                    <CardDescription>Your team members</CardDescription>
+                    <CardTitle>{t("business.dashboard.staff.title")}</CardTitle>
+                    <CardDescription>{t("business.dashboard.staff.description")}</CardDescription>
                   </div>
                   <Button size="sm" onClick={openNewStaff}>
                     <Plus className="h-4 w-4 mr-1" />
-                    Add
+                    {t("common.save")}
                   </Button>
                 </CardHeader>
                 <CardContent>
                   {staff.length === 0 ? (
-                    <p className="text-center py-8 text-muted-foreground">No staff members added</p>
+                    <p className="text-center py-8 text-muted-foreground">{t("business.dashboard.staff.noStaff")}</p>
                   ) : (
                     <div className="space-y-4">
                       {staff.slice(0, 5).map((member) => (
                         <div key={member.id} className="flex items-center justify-between p-4 border rounded-lg">
                           <div className="flex-1">
                             <p className="font-medium">{member.name}</p>
-                            <p className="text-sm text-muted-foreground">{member.email || "No email"}</p>
+                            <p className="text-sm text-muted-foreground">{member.email || t("business.dashboard.staff.email")}</p>
                           </div>
                           <Badge variant={member.isActive ? "default" : "secondary"}>
-                            {member.isActive ? "Active" : "Inactive"}
+                            {member.isActive ? t("business.dashboard.staff.active") : t("business.dashboard.staff.inactive")}
                           </Badge>
                         </div>
                       ))}
@@ -371,108 +385,78 @@ export function RestaurantDashboard({ businessAccount, business }: RestaurantDas
           </div>
         </TabsContent>
 
+        <TabsContent value="pos">
+          <POSSystem businessAccount={businessAccount} business={business} businessType="restaurant" />
+        </TabsContent>
+
         <TabsContent value="menu">
           <MenuItemsTabContent businessAccount={businessAccount} />
         </TabsContent>
 
         <TabsContent value="orders">
-          <Card>
-            <CardHeader>
-              <CardTitle>Order Management</CardTitle>
-              <CardDescription>Manage incoming orders and their status</CardDescription>
-            </CardHeader>
-            <CardContent>
-              {orders.length === 0 ? (
-                <p className="text-center py-8 text-muted-foreground">No orders yet</p>
-              ) : (
-                <div className="space-y-4">
-                  {orders.map((order: any) => (
-                    <div key={order.id} className="flex items-center justify-between p-4 border rounded-lg">
-                      <div className="flex-1">
-                        <p className="font-medium">Order #{order.id}</p>
-                        <p className="text-sm text-muted-foreground">
-                          {new Date(order.createdAt).toLocaleString()}
-                        </p>
-                        <p className="text-sm">{order.orderType || "DINE_IN"}</p>
-                      </div>
-                      <div className="text-right">
-                        <p className="font-medium text-lg">${order.totalAmount || "0.00"}</p>
-                        <Badge variant={
-                          order.status === "COMPLETED" ? "default" : 
-                          order.status === "PREPARING" ? "secondary" : 
-                          "outline"
-                        }>
-                          {order.status}
-                        </Badge>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </CardContent>
-          </Card>
+          <OrderManagement businessId={business.id} businessType="restaurant" />
         </TabsContent>
 
         <TabsContent value="staff">
           <Card>
             <CardHeader className="flex flex-row items-center justify-between">
               <div>
-                <CardTitle>Staff Management</CardTitle>
-                <CardDescription>Manage your restaurant team</CardDescription>
+                <CardTitle>{t("business.dashboard.staff.title")}</CardTitle>
+                <CardDescription>{t("business.dashboard.staff.description")}</CardDescription>
               </div>
               <Dialog open={isStaffDialogOpen} onOpenChange={setIsStaffDialogOpen}>
                 <DialogTrigger asChild>
                   <Button onClick={openNewStaff}>
                     <Plus className="h-4 w-4 mr-2" />
-                    Add Staff Member
+                    {t("business.dashboard.staff.addStaff")}
                   </Button>
                 </DialogTrigger>
                 <DialogContent>
                   <DialogHeader>
-                    <DialogTitle>{editingStaff ? "Edit Staff Member" : "Add Staff Member"}</DialogTitle>
+                    <DialogTitle>{editingStaff ? t("business.dashboard.staff.editStaff") : t("business.dashboard.staff.addStaff")}</DialogTitle>
                     <DialogDescription>
-                      {editingStaff ? "Update staff member details" : "Add a new team member to your restaurant"}
+                      {editingStaff ? t("business.dashboard.staff.description") : t("business.dashboard.staff.addFirstStaff")}
                     </DialogDescription>
                   </DialogHeader>
                   <div className="space-y-4 py-4">
                     <div className="space-y-2">
-                      <Label htmlFor="name">Full Name</Label>
+                      <Label htmlFor="name">{t("business.dashboard.staff.name")}</Label>
                       <Input
                         id="name"
                         value={staffForm.name}
                         onChange={(e) => setStaffForm({ ...staffForm, name: e.target.value })}
-                        placeholder="Enter full name"
+                        placeholder={t("business.dashboard.staff.name")}
                       />
                     </div>
                     <div className="space-y-2">
-                      <Label htmlFor="email">Email</Label>
+                      <Label htmlFor="email">{t("business.dashboard.staff.email")}</Label>
                       <Input
                         id="email"
                         type="email"
                         value={staffForm.email}
                         onChange={(e) => setStaffForm({ ...staffForm, email: e.target.value })}
-                        placeholder="Enter email address"
+                        placeholder={t("business.dashboard.staff.email")}
                       />
                     </div>
                     <div className="space-y-2">
-                      <Label htmlFor="phone">Phone</Label>
+                      <Label htmlFor="phone">{t("business.dashboard.staff.phone")}</Label>
                       <Input
                         id="phone"
                         value={staffForm.phone}
                         onChange={(e) => setStaffForm({ ...staffForm, phone: e.target.value })}
-                        placeholder="Enter phone number"
+                        placeholder={t("business.dashboard.staff.phone")}
                       />
                     </div>
                   </div>
                   <DialogFooter>
                     <Button variant="outline" onClick={() => setIsStaffDialogOpen(false)}>
-                      Cancel
+                      {t("common.cancel")}
                     </Button>
                     <Button 
                       onClick={handleStaffSubmit}
                       disabled={!staffForm.name || createStaffMutation.isPending || updateStaffMutation.isPending}
                     >
-                      {createStaffMutation.isPending || updateStaffMutation.isPending ? "Saving..." : "Save"}
+                      {createStaffMutation.isPending || updateStaffMutation.isPending ? t("common.loading") : t("common.save")}
                     </Button>
                   </DialogFooter>
                 </DialogContent>
@@ -480,15 +464,15 @@ export function RestaurantDashboard({ businessAccount, business }: RestaurantDas
             </CardHeader>
             <CardContent>
               {staffLoading ? (
-                <div className="text-center py-8">Loading staff...</div>
+                <div className="text-center py-8">{t("common.loading")}</div>
               ) : staff.length === 0 ? (
                 <div className="text-center py-12">
                   <Users className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
-                  <h3 className="font-medium mb-2">No Staff Members</h3>
-                  <p className="text-muted-foreground mb-4">Add your first team member to get started</p>
+                  <h3 className="font-medium mb-2">{t("business.dashboard.staff.noStaff")}</h3>
+                  <p className="text-muted-foreground mb-4">{t("business.dashboard.staff.addFirstStaff")}</p>
                   <Button onClick={openNewStaff}>
                     <Plus className="h-4 w-4 mr-2" />
-                    Add Staff Member
+                    {t("business.dashboard.staff.addStaff")}
                   </Button>
                 </div>
               ) : (
@@ -564,6 +548,10 @@ export function RestaurantDashboard({ businessAccount, business }: RestaurantDas
               </p>
             </CardContent>
           </Card>
+        </TabsContent>
+
+        <TabsContent value="qredits">
+          <QreditManagement businessId={business.id} businessAccount={businessAccount} />
         </TabsContent>
 
         <TabsContent value="settings">

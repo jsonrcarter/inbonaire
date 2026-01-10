@@ -6804,30 +6804,38 @@ app.post("/api/business/setup", async (req, res) => {
   // Order Status Updates API
   app.patch('/api/orders/:orderId/status', authMiddleware, async (req, res) => {
     try {
-      const { orderId } = req.params;
+      const orderId = parseInt(req.params.orderId);
       const { status, estimatedReadyTime } = req.body;
 
-      // Mock order status update
-      const updatedOrder = {
-        orderId,
-        status,
-        estimatedReadyTime: estimatedReadyTime || new Date(Date.now() + 20 * 60 * 1000),
-        updatedAt: new Date()
-      };
+      if (isNaN(orderId)) {
+        return res.status(400).json({ error: 'Invalid order ID' });
+      }
+
+      const validStatuses = ['PENDING', 'CONFIRMED', 'PREPARING', 'READY', 'COMPLETED', 'CANCELLED'];
+      if (!validStatuses.includes(status)) {
+        return res.status(400).json({ error: 'Invalid status value' });
+      }
+
+      // Update order status in storage
+      const updatedOrder = await storage.updateOrderStatus(orderId, status);
 
       // Broadcast status update via WebSocket to connected clients
       wss.clients.forEach(client => {
         if (client.readyState === WebSocket.OPEN) {
           client.send(JSON.stringify({
             type: 'ORDER_STATUS_UPDATE',
-            data: updatedOrder
+            data: {
+              ...updatedOrder,
+              estimatedReadyTime: estimatedReadyTime || null
+            }
           }));
         }
       });
 
       res.json(updatedOrder);
-    } catch (error) {
-      res.status(500).json({ error: 'Failed to update order status' });
+    } catch (error: any) {
+      console.error('Failed to update order status:', error);
+      res.status(500).json({ error: error.message || 'Failed to update order status' });
     }
   });
 

@@ -40,11 +40,17 @@ import {
   AlertCircle,
   Mail,
   Phone,
-  Briefcase
+  Briefcase,
+  ClipboardList
 } from "lucide-react";
 import { InventoryTabContent } from "@/components/business/inventory-tab-content";
+import { POSSystem } from "@/components/business/pos-system";
+import { OrderManagement } from "@/components/business/order-management";
+import { QreditManagement } from "@/components/business/qredit-management";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { ShoppingCart } from "lucide-react";
+import { useLanguage } from "@/hooks/use-language";
 
 interface ServiceDashboardProps {
   businessAccount: any;
@@ -101,6 +107,7 @@ interface BusinessCreditInfo {
 export function ServiceDashboard({ businessAccount, business }: ServiceDashboardProps) {
   const [activeTab, setActiveTab] = useState("overview");
   const { toast } = useToast();
+  const { t } = useLanguage();
   const [isStaffDialogOpen, setIsStaffDialogOpen] = useState(false);
   const [editingStaff, setEditingStaff] = useState<StaffMember | null>(null);
   const [staffForm, setStaffForm] = useState({ name: "", email: "", phone: "" });
@@ -242,12 +249,12 @@ export function ServiceDashboard({ businessAccount, business }: ServiceDashboard
       <div className="flex items-center justify-between mb-6">
         <div>
           <h1 className="text-2xl font-bold">{business?.name}</h1>
-          <p className="text-muted-foreground">Service Provider Dashboard</p>
+          <p className="text-muted-foreground">{t("business.dashboard.title")}</p>
         </div>
         {creditInfo?.hasCredit && (
           <Badge variant="outline" className="flex items-center gap-2 px-4 py-2">
             <Coins className="h-4 w-4 text-yellow-500" />
-            <span className="font-medium">${creditInfo.balance} Ad Credits</span>
+            <span className="font-medium">${creditInfo.balance} {t("business.dashboard.overview.adCredits")}</span>
           </Badge>
         )}
       </div>
@@ -257,27 +264,39 @@ export function ServiceDashboard({ businessAccount, business }: ServiceDashboard
           <TabsList className="inline-flex w-max">
             <TabsTrigger value="overview" className="flex items-center gap-2">
               <Home className="h-4 w-4" />
-              Overview
+              {t("business.dashboard.tabs.overview")}
+            </TabsTrigger>
+            <TabsTrigger value="pos" className="flex items-center gap-2">
+              <ShoppingCart className="h-4 w-4" />
+              POS
+            </TabsTrigger>
+            <TabsTrigger value="orders" className="flex items-center gap-2">
+              <ClipboardList className="h-4 w-4" />
+              {t("business.dashboard.tabs.orders")}
             </TabsTrigger>
             <TabsTrigger value="services" className="flex items-center gap-2">
               <Briefcase className="h-4 w-4" />
-              Services
+              {t("business.dashboard.tabs.services")}
             </TabsTrigger>
             <TabsTrigger value="bookings" className="flex items-center gap-2">
               <Calendar className="h-4 w-4" />
-              Bookings
+              {t("business.dashboard.tabs.bookings")}
             </TabsTrigger>
             <TabsTrigger value="staff" className="flex items-center gap-2">
               <Users className="h-4 w-4" />
-              Staff
+              {t("business.dashboard.tabs.staff")}
             </TabsTrigger>
             <TabsTrigger value="inventory" className="flex items-center gap-2">
               <Package className="h-4 w-4" />
-              Equipment
+              {t("business.dashboard.tabs.inventory")}
+            </TabsTrigger>
+            <TabsTrigger value="qredits" className="flex items-center gap-2">
+              <Coins className="h-4 w-4" />
+              {t("business.dashboard.tabs.qredits")}
             </TabsTrigger>
             <TabsTrigger value="settings" className="flex items-center gap-2">
               <Settings className="h-4 w-4" />
-              Settings
+              {t("business.dashboard.tabs.settings")}
             </TabsTrigger>
           </TabsList>
           <ScrollBar orientation="horizontal" />
@@ -290,7 +309,7 @@ export function ServiceDashboard({ businessAccount, business }: ServiceDashboard
                 <CardContent className="p-6">
                   <div className="flex items-center justify-between">
                     <div>
-                      <p className="text-sm font-medium text-muted-foreground">Services Offered</p>
+                      <p className="text-sm font-medium text-muted-foreground">{t("business.dashboard.overview.services")}</p>
                       <p className="text-2xl font-bold">{stats.servicesOffered}</p>
                     </div>
                     <Briefcase className="h-8 w-8 text-orange-600" />
@@ -302,7 +321,7 @@ export function ServiceDashboard({ businessAccount, business }: ServiceDashboard
                 <CardContent className="p-6">
                   <div className="flex items-center justify-between">
                     <div>
-                      <p className="text-sm font-medium text-muted-foreground">Upcoming Bookings</p>
+                      <p className="text-sm font-medium text-muted-foreground">{t("business.dashboard.overview.upcomingBookings")}</p>
                       <p className="text-2xl font-bold">{stats.upcomingBookings}</p>
                     </div>
                     <Calendar className="h-8 w-8 text-blue-600" />
@@ -314,7 +333,7 @@ export function ServiceDashboard({ businessAccount, business }: ServiceDashboard
                 <CardContent className="p-6">
                   <div className="flex items-center justify-between">
                     <div>
-                      <p className="text-sm font-medium text-muted-foreground">Staff Members</p>
+                      <p className="text-sm font-medium text-muted-foreground">{t("business.dashboard.overview.staffMembers")}</p>
                       <p className="text-2xl font-bold">{stats.staffMembers}</p>
                     </div>
                     <Users className="h-8 w-8 text-purple-600" />
@@ -326,7 +345,7 @@ export function ServiceDashboard({ businessAccount, business }: ServiceDashboard
                 <CardContent className="p-6">
                   <div className="flex items-center justify-between">
                     <div>
-                      <p className="text-sm font-medium text-muted-foreground">Low Stock Alerts</p>
+                      <p className="text-sm font-medium text-muted-foreground">{t("business.dashboard.overview.lowStockAlerts")}</p>
                       <p className="text-2xl font-bold text-orange-600">{stats.lowStockAlerts}</p>
                     </div>
                     <AlertCircle className="h-8 w-8 text-orange-600" />
@@ -338,7 +357,7 @@ export function ServiceDashboard({ businessAccount, business }: ServiceDashboard
                 <CardContent className="p-6">
                   <div className="flex items-center justify-between">
                     <div>
-                      <p className="text-sm font-medium text-muted-foreground">Ad Credits</p>
+                      <p className="text-sm font-medium text-muted-foreground">{t("business.dashboard.overview.adCredits")}</p>
                       <p className="text-2xl font-bold text-green-600">${stats.adCredits}</p>
                     </div>
                     <Coins className="h-8 w-8 text-yellow-500" />
@@ -369,7 +388,7 @@ export function ServiceDashboard({ businessAccount, business }: ServiceDashboard
                           <div className="text-right">
                             <p className="font-medium">${service.price || "0.00"}</p>
                             <Badge variant={service.isActive ? "default" : "secondary"}>
-                              {service.isActive ? "Active" : "Inactive"}
+                              {service.isActive ? t("business.dashboard.staff.active") : t("business.dashboard.staff.inactive")}
                             </Badge>
                           </div>
                         </div>
@@ -382,17 +401,17 @@ export function ServiceDashboard({ businessAccount, business }: ServiceDashboard
               <Card>
                 <CardHeader className="flex flex-row items-center justify-between">
                   <div>
-                    <CardTitle>Staff Overview</CardTitle>
+                    <CardTitle>{t("business.dashboard.staff.title")}</CardTitle>
                     <CardDescription>Your team members</CardDescription>
                   </div>
                   <Button size="sm" onClick={openNewStaff}>
                     <Plus className="h-4 w-4 mr-1" />
-                    Add
+                    {t("business.dashboard.staff.addStaff")}
                   </Button>
                 </CardHeader>
                 <CardContent>
                   {staff.length === 0 ? (
-                    <p className="text-center py-8 text-muted-foreground">No staff members added</p>
+                    <p className="text-center py-8 text-muted-foreground">{t("business.dashboard.staff.noStaff")}</p>
                   ) : (
                     <div className="space-y-4">
                       {staff.slice(0, 5).map((member) => (
@@ -402,7 +421,7 @@ export function ServiceDashboard({ businessAccount, business }: ServiceDashboard
                             <p className="text-sm text-muted-foreground">{member.email || "No email"}</p>
                           </div>
                           <Badge variant={member.isActive ? "default" : "secondary"}>
-                            {member.isActive ? "Active" : "Inactive"}
+                            {member.isActive ? t("business.dashboard.staff.active") : t("business.dashboard.staff.inactive")}
                           </Badge>
                         </div>
                       ))}
@@ -412,6 +431,14 @@ export function ServiceDashboard({ businessAccount, business }: ServiceDashboard
               </Card>
             </div>
           </div>
+        </TabsContent>
+
+        <TabsContent value="pos">
+          <POSSystem businessAccount={businessAccount} business={business} businessType="service" />
+        </TabsContent>
+
+        <TabsContent value="orders">
+          <OrderManagement businessId={business.id} businessType="service" />
         </TabsContent>
 
         <TabsContent value="services">
@@ -440,7 +467,7 @@ export function ServiceDashboard({ businessAccount, business }: ServiceDashboard
                             </p>
                           </div>
                           <Badge variant={service.isActive ? "default" : "secondary"}>
-                            {service.isActive ? "Active" : "Inactive"}
+                            {service.isActive ? t("business.dashboard.staff.active") : t("business.dashboard.staff.inactive")}
                           </Badge>
                         </div>
                         <p className="text-lg font-bold">${service.price || "0.00"}</p>
@@ -505,14 +532,14 @@ export function ServiceDashboard({ businessAccount, business }: ServiceDashboard
           <Card>
             <CardHeader className="flex flex-row items-center justify-between">
               <div>
-                <CardTitle>Staff Management</CardTitle>
+                <CardTitle>{t("business.dashboard.staff.title")}</CardTitle>
                 <CardDescription>Manage your service team</CardDescription>
               </div>
               <Dialog open={isStaffDialogOpen} onOpenChange={setIsStaffDialogOpen}>
                 <DialogTrigger asChild>
                   <Button onClick={openNewStaff}>
                     <Plus className="h-4 w-4 mr-2" />
-                    Add Staff Member
+                    {t("business.dashboard.staff.addStaff")}
                   </Button>
                 </DialogTrigger>
                 <DialogContent>
@@ -554,13 +581,13 @@ export function ServiceDashboard({ businessAccount, business }: ServiceDashboard
                   </div>
                   <DialogFooter>
                     <Button variant="outline" onClick={() => setIsStaffDialogOpen(false)}>
-                      Cancel
+                      {t("common.cancel")}
                     </Button>
                     <Button 
                       onClick={handleStaffSubmit}
                       disabled={!staffForm.name || createStaffMutation.isPending || updateStaffMutation.isPending}
                     >
-                      {createStaffMutation.isPending || updateStaffMutation.isPending ? "Saving..." : "Save"}
+                      {createStaffMutation.isPending || updateStaffMutation.isPending ? "Saving..." : t("common.save")}
                     </Button>
                   </DialogFooter>
                 </DialogContent>
@@ -572,11 +599,11 @@ export function ServiceDashboard({ businessAccount, business }: ServiceDashboard
               ) : staff.length === 0 ? (
                 <div className="text-center py-12">
                   <Users className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
-                  <h3 className="font-medium mb-2">No Staff Members</h3>
+                  <h3 className="font-medium mb-2">{t("business.dashboard.staff.noStaff")}</h3>
                   <p className="text-muted-foreground mb-4">Add your first team member to get started</p>
                   <Button onClick={openNewStaff}>
                     <Plus className="h-4 w-4 mr-2" />
-                    Add Staff Member
+                    {t("business.dashboard.staff.addStaff")}
                   </Button>
                 </div>
               ) : (
@@ -592,7 +619,7 @@ export function ServiceDashboard({ businessAccount, business }: ServiceDashboard
                             <div>
                               <p className="font-medium">{member.name}</p>
                               <Badge variant={member.isActive ? "default" : "secondary"} className="mt-1">
-                                {member.isActive ? "Active" : "Inactive"}
+                                {member.isActive ? t("business.dashboard.staff.active") : t("business.dashboard.staff.inactive")}
                               </Badge>
                             </div>
                           </div>
@@ -601,6 +628,7 @@ export function ServiceDashboard({ businessAccount, business }: ServiceDashboard
                               variant="ghost" 
                               size="icon"
                               onClick={() => openEditStaff(member)}
+                              title={t("common.edit")}
                             >
                               <Edit className="h-4 w-4" />
                             </Button>
@@ -608,6 +636,7 @@ export function ServiceDashboard({ businessAccount, business }: ServiceDashboard
                               variant="ghost" 
                               size="icon"
                               onClick={() => deleteStaffMutation.mutate(member.id)}
+                              title={t("common.delete")}
                             >
                               <Trash2 className="h-4 w-4 text-destructive" />
                             </Button>
@@ -638,6 +667,10 @@ export function ServiceDashboard({ businessAccount, business }: ServiceDashboard
 
         <TabsContent value="inventory">
           <InventoryTabContent businessAccount={businessAccount} />
+        </TabsContent>
+
+        <TabsContent value="qredits">
+          <QreditManagement businessId={business.id} businessAccount={businessAccount} />
         </TabsContent>
 
         <TabsContent value="settings">
