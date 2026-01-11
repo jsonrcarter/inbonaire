@@ -2816,17 +2816,22 @@ app.post("/api/business/setup", async (req, res) => {
   app.get("/api/deals", async (req, res) => {
     try {
       const businessType = req.query.businessType as string | undefined;
-      const deals = await storage.getDeals();
+      let deals = await storage.getDeals();
+
+      // Pre-filter deals by business type if specified (more efficient)
+      if (businessType) {
+        const filteredDealsPromises = deals.map(async (deal) => {
+          const business = await storage.getBusiness(deal.businessId);
+          return business && business.businessType === businessType ? deal : null;
+        });
+        const filteredResults = await Promise.all(filteredDealsPromises);
+        deals = filteredResults.filter((deal): deal is typeof deals[0] => deal !== null);
+      }
 
       // Enhance deals with business info and premium status
       const enhancedDeals = await Promise.all(deals.map(async (deal) => {
         const business = await storage.getBusiness(deal.businessId);
         const premiumStatus = getPremiumStatus(deal.businessId);
-        
-        // Filter by business type if specified
-        if (businessType && business && business.businessType !== businessType) {
-          return null;
-        }
         
         // Mock dietary tags for demo (in production, get from business categories)
         const dietaryTags = ["🌱 Vegan", "🌾 Gluten-Free", "🥜 Nut-Free"];
@@ -2847,9 +2852,7 @@ app.post("/api/business/setup", async (req, res) => {
         };
       }));
 
-      // Filter out null values (from business type filtering)
-      const filteredDeals = enhancedDeals.filter(deal => deal !== null);
-      res.json(filteredDeals);
+      res.json(enhancedDeals);
     } catch (error) {
       console.error("Error fetching deals:", error);
       res.status(500).json({ message: "Failed to fetch deals" });
