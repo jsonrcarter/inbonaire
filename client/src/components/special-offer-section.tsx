@@ -99,10 +99,10 @@ export function SpecialOfferSection({
   };
 
   const handleCreateNew = () => {
-    if (hasActiveDeal) {
+    if (activeDeals.length >= 2) {
       toast({
         title: "Limit Reached",
-        description: "You can only have 1 active special offer at a time. Edit or delete the current offer first.",
+        description: "You can only have 2 active special offers at a time. Edit or delete an existing offer first.",
         variant: "destructive"
       });
       return;
@@ -127,9 +127,6 @@ export function SpecialOfferSection({
     );
   }
 
-  if (activeDeals.length === 0 && !isOwner) {
-    return null;
-  }
 
   return (
     <div className="py-4">
@@ -141,9 +138,9 @@ export function SpecialOfferSection({
         {isOwner && (
           <Button
             size="sm"
-            variant={hasActiveDeal ? "outline" : "default"}
+            variant={activeDeals.length >= 2 ? "outline" : "default"}
             onClick={handleCreateNew}
-            disabled={hasActiveDeal}
+            disabled={activeDeals.length >= 2}
           >
             <Plus className="w-4 h-4 mr-1" />
             Add Offer
@@ -190,7 +187,14 @@ export function SpecialOfferSection({
             $3.50 per day • Paid via inWallet or Ad Credit
           </p>
         </div>
-      ) : null}
+      ) : (
+        <div className="border border-muted rounded-xl p-6 text-center bg-muted/30">
+          <Sparkles className="w-6 h-6 text-muted-foreground/50 mx-auto mb-2" />
+          <p className="text-muted-foreground text-sm">
+            No special offers available at the moment
+          </p>
+        </div>
+      )}
 
       <SpecialOfferDetailModal
         isOpen={isDetailOpen}
