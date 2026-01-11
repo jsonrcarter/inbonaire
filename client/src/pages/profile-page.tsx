@@ -675,9 +675,7 @@ export default function ProfilePage() {
             <div>
               <h1 className="text-xl font-bold">{(user as any)?.displayName || user?.fullName || user?.username}</h1>
               <p className="text-sm text-muted-foreground">@{user?.username}</p>
-              {user?.accountId && (
-                <p className="text-xs text-muted-foreground">ID: #{user.accountId}</p>
-              )}
+              <p className="text-xs text-muted-foreground">ID: #{user?.id}</p>
             </div>
           </div>
           {user?.role === 'SUPERADMIN' && (
@@ -1129,7 +1127,7 @@ export default function ProfilePage() {
                                 <div className="flex-1 min-w-0">
                                   <p className="text-sm font-medium truncate">{searchUser.displayName || searchUser.fullName || searchUser.username}</p>
                                   <p className="text-xs text-muted-foreground truncate">
-                                    ID# {searchUser.accountId || searchUser.id}
+                                    ID# {searchUser.id}
                                   </p>
                                 </div>
                                 <div className="flex items-center gap-2">
@@ -1208,7 +1206,6 @@ export default function ProfilePage() {
             <Card className="overflow-hidden">
               <ProfileView
                 userId={user?.id || 0}
-                accountId={(user as any)?.accountId || null}
                 displayName={(user as any)?.displayName || user?.fullName || null}
                 username={user?.username || ''}
                 profilePicture={user?.profilePicture || null}

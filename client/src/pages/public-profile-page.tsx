@@ -23,7 +23,6 @@ import {
 
 interface PublicProfileData {
   id: number;
-  accountId: string | null;
   displayName: string;
   username: string;
   profilePicture: string | null;
@@ -178,7 +177,6 @@ export default function PublicProfilePage() {
         <Card className="overflow-hidden">
           <ProfileView
             userId={profile.id}
-            accountId={profile.accountId}
             displayName={profile.displayName}
             username={profile.username}
             profilePicture={profile.profilePicture}

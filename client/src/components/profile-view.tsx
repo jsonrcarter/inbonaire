@@ -29,7 +29,6 @@ import {
 
 interface ProfileViewProps {
   userId: number;
-  accountId: string | null;
   displayName: string | null;
   username: string;
   profilePicture: string | null;
@@ -43,7 +42,6 @@ const BIO_MAX_LENGTH = 200;
 
 export function ProfileView({
   userId,
-  accountId,
   displayName,
   username,
   profilePicture,
@@ -273,7 +271,7 @@ export function ProfileView({
           {/* User ID# (visible to everyone) */}
           <div className="flex items-center gap-1 text-muted-foreground text-sm">
             <Hash className="h-3.5 w-3.5" />
-            <span data-testid="text-user-id">{accountId || userId}</span>
+            <span data-testid="text-user-id">{userId}</span>
           </div>
 
           {/* Bio */}

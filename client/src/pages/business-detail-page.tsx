@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useReducer } from 'react';
 import { useParams, useLocation } from 'wouter';
 import { useQuery } from "@tanstack/react-query";
 import { AppHeader } from "@/components/app-header";
@@ -30,6 +30,52 @@ import { InbonaireRating } from "@/components/inbonaire-rating";
 import { PremiumTag } from "@/components/premium-tag";
 import { AddListingModal } from "@/components/add-listing-modal";
 import { BusinessOrderSettingsPanel } from "@/components/business-order-settings-panel";
+import { FloatingCartSummary } from "@/components/floating-cart-summary";
+
+interface CartItem {
+  id: number;
+  name: string;
+  price: number;
+  quantity: number;
+  imageUrl?: string;
+}
+
+type CartAction = 
+  | { type: 'ADD_ITEM'; payload: CartItem }
+  | { type: 'UPDATE_QUANTITY'; payload: { id: number; delta: number } }
+  | { type: 'REMOVE_ITEM'; payload: number }
+  | { type: 'CLEAR_CART' };
+
+function cartReducer(state: CartItem[], action: CartAction): CartItem[] {
+  switch (action.type) {
+    case 'ADD_ITEM': {
+      const existing = state.find(item => item.id === action.payload.id);
+      if (existing) {
+        return state.map(item => 
+          item.id === action.payload.id 
+            ? { ...item, quantity: item.quantity + action.payload.quantity }
+            : item
+        );
+      }
+      return [...state, action.payload];
+    }
+    case 'UPDATE_QUANTITY': {
+      return state.map(item => {
+        if (item.id === action.payload.id) {
+          const newQty = item.quantity + action.payload.delta;
+          return newQty > 0 ? { ...item, quantity: newQty } : item;
+        }
+        return item;
+      }).filter(item => item.quantity > 0);
+    }
+    case 'REMOVE_ITEM':
+      return state.filter(item => item.id !== action.payload);
+    case 'CLEAR_CART':
+      return [];
+    default:
+      return state;
+  }
+}
 
 interface MenuItem {
   id: number;
@@ -57,6 +103,42 @@ export default function BusinessDetailPage() {
   const [isHoursEditorOpen, setIsHoursEditorOpen] = useState(false);
   const [isGalleryEditorOpen, setIsGalleryEditorOpen] = useState(false);
   const [isAddListingOpen, setIsAddListingOpen] = useState(false);
+  
+  // Cart state for shop and service businesses
+  const [cartItems, dispatchCart] = useReducer(cartReducer, []);
+  
+  // Cart handlers
+  const handleAddToCart = (product: { id: number; name: string; price?: number; basePrice?: number; image?: string; images?: string[] }) => {
+    const price = product.price || product.basePrice || 0;
+    const imageUrl = product.image || (product.images && product.images[0]) || undefined;
+    dispatchCart({
+      type: 'ADD_ITEM',
+      payload: { id: product.id, name: product.name, price, quantity: 1, imageUrl }
+    });
+    toast({
+      title: "Added to Cart",
+      description: `${product.name} has been added to your cart`,
+    });
+  };
+  
+  const handleUpdateCartQuantity = (itemId: number, delta: number) => {
+    dispatchCart({ type: 'UPDATE_QUANTITY', payload: { id: itemId, delta } });
+  };
+  
+  const handleRemoveFromCart = (itemId: number) => {
+    dispatchCart({ type: 'REMOVE_ITEM', payload: itemId });
+  };
+  
+  const handleClearCart = () => {
+    dispatchCart({ type: 'CLEAR_CART' });
+  };
+  
+  const handleCheckout = () => {
+    toast({
+      title: "Proceeding to Checkout",
+      description: `${cartItems.length} items ready for checkout`,
+    });
+  };
 
   // Fetch business details
   const { data: business, isLoading } = useQuery({
@@ -205,12 +287,7 @@ export default function BusinessDetailPage() {
               rating: item.rating,
               tags: item.tags || []
             }))}
-            onAddToCart={(product) => {
-              toast({
-                title: "Added to Cart",
-                description: `${product.name} has been added to your cart`,
-              });
-            }}
+            onAddToCart={handleAddToCart}
             onAddToWishlist={(product) => {
               toast({
                 title: "Added to Wishlist",
@@ -326,6 +403,18 @@ export default function BusinessDetailPage() {
             businessType={business.businessType}
           />
         </>
+      )}
+
+      {/* Floating Cart for Shop and Service businesses */}
+      {business && (business.businessType === 'SHOP' || business.businessType === 'SERVICE') && (
+        <FloatingCartSummary
+          items={cartItems}
+          onUpdateQuantity={handleUpdateCartQuantity}
+          onRemoveItem={handleRemoveFromCart}
+          onCheckout={handleCheckout}
+          onClearCart={handleClearCart}
+          businessName={business.name}
+        />
       )}
     </div>
   );
