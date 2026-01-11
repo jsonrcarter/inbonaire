@@ -413,20 +413,23 @@ export default function ServicesPage() {
             {/* Main Category Buttons - 1x1 Grid Style */}
             <div className="mb-6">
               <div className="grid grid-cols-3 gap-2">
-                {SERVICE_CATEGORIES.map((category) => {
+                {SERVICE_CATEGORIES.map((category, idx) => {
                   const isSelected = activeTab === category.id;
                   const IconComponent = getIconFromString(category.icon);
+                  
+                  const borderColors = ['border-blue-500/30', 'border-green-500/30', 'border-purple-500/30'];
+                  const borderColor = borderColors[idx % borderColors.length];
                   
                   return (
                     <button
                       key={category.id}
                       onClick={() => handleTabChange(category.id)}
                       className={cn(
-                        "flex flex-col items-center justify-center p-3 rounded-lg border transition-all duration-200",
+                        "flex flex-col items-center justify-center p-3 rounded-lg border-2 transition-all duration-200",
                         "hover:scale-105 hover:shadow-md",
                         isSelected 
                           ? "bg-[#FFA600] text-white border-[#FFA600] shadow-lg" 
-                          : "bg-card text-card-foreground border-border hover:border-[#FFA600]/50"
+                          : cn("bg-card text-card-foreground hover:border-[#FFA600]/50", borderColor)
                       )}
                       data-testid={`tab-${category.id.toLowerCase()}`}
                     >
@@ -476,19 +479,29 @@ export default function ServicesPage() {
                 {/* Category filters */}
                 <ScrollArea className="w-full whitespace-nowrap pb-4">
                   <div className="flex space-x-2 pb-2">
-                    {getActiveCategories().map((category) => (
-                      <Button
-                        key={category.id}
-                        variant={selectedCategory === category.id ? "default" : "outline"}
-                        size="sm"
-                        onClick={() => setSelectedCategory(category.id)}
-                        className="rounded-full flex items-center whitespace-nowrap"
-                        data-testid={`filter-${category.id.toLowerCase()}`}
-                      >
-                        {getCategoryIcon(category.id)}
-                        {category.label}
-                      </Button>
-                    ))}
+                    {getActiveCategories().map((category, idx) => {
+                      const borderColors = ['border-blue-500/30', 'border-green-500/30', 'border-purple-500/30', 'border-pink-500/30', 'border-orange-500/30'];
+                      const borderColor = borderColors[idx % borderColors.length];
+                      
+                      return (
+                        <Button
+                          key={category.id}
+                          variant={selectedCategory === category.id ? "default" : "outline"}
+                          size="sm"
+                          onClick={() => setSelectedCategory(category.id)}
+                          className={cn(
+                            "rounded-full flex items-center whitespace-nowrap border-2",
+                            selectedCategory === category.id 
+                              ? "bg-[#FFA600] border-[#FFA600] text-white" 
+                              : borderColor
+                          )}
+                          data-testid={`filter-${category.id.toLowerCase()}`}
+                        >
+                          {getCategoryIcon(category.id)}
+                          {category.label}
+                        </Button>
+                      );
+                    })}
                   </div>
                 </ScrollArea>
 

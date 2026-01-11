@@ -325,7 +325,7 @@ export default function FoodPage() {
                   "hover:scale-105 hover:shadow-md cursor-pointer min-h-[80px]",
                   selectedCategory === "ALL"
                     ? "bg-[#FFA600] border-[#FFA600] text-white shadow-lg"
-                    : "bg-card border-border text-foreground hover:border-[#FFA600]/50"
+                    : "bg-card border-[#FFA600]/30 text-foreground hover:border-[#FFA600]/50"
                 )}
                 data-testid="button-category-all"
               >
@@ -342,9 +342,12 @@ export default function FoodPage() {
               </button>
               
               {/* Restaurant Category Buttons */}
-              {RESTAURANT_CATEGORIES.map((category) => {
+              {RESTAURANT_CATEGORIES.map((category, idx) => {
                 const IconComponent = category.icon;
                 const isSelected = selectedCategory === category.id;
+                const borderColors = ['border-blue-500/30', 'border-green-500/30', 'border-purple-500/30', 'border-pink-500/30', 'border-orange-500/30'];
+                const borderColor = borderColors[idx % borderColors.length];
+                
                 return (
                   <button
                     key={category.id}
@@ -354,7 +357,7 @@ export default function FoodPage() {
                       "hover:scale-105 hover:shadow-md cursor-pointer min-h-[80px]",
                       isSelected
                         ? "bg-[#FFA600] border-[#FFA600] text-white shadow-lg"
-                        : "bg-card border-border text-foreground hover:border-[#FFA600]/50"
+                        : cn("bg-card text-foreground hover:border-[#FFA600]/50", borderColor)
                     )}
                     data-testid={`button-category-${category.id.toLowerCase()}`}
                   >

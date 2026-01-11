@@ -88,11 +88,14 @@ export default function ShoppingPage() {
           {/* Category Filter Buttons - 1x1 Grid Style */}
           <div className="mb-6">
             <div className="grid grid-cols-4 sm:grid-cols-7 gap-2">
-              {SHOP_CATEGORIES.map((category) => {
+              {SHOP_CATEGORIES.map((category, idx) => {
                 const isSelected = selectedShopCategory === category.id;
                 const IconComponent = {
                   ShoppingBag, Shirt, Apple, Gift, Sofa, Wrench, Laptop
                 }[category.icon] || ShoppingBag;
+                
+                const borderColors = ['border-blue-500/30', 'border-green-500/30', 'border-purple-500/30', 'border-pink-500/30', 'border-orange-500/30', 'border-teal-500/30', 'border-red-500/30'];
+                const borderColor = borderColors[idx % borderColors.length];
                 
                 return (
                   <button
@@ -103,7 +106,7 @@ export default function ShoppingPage() {
                       "hover:scale-105 hover:shadow-md cursor-pointer min-h-[80px]",
                       isSelected 
                         ? "bg-[#FFA600] border-[#FFA600] text-white shadow-lg" 
-                        : "bg-card border-border text-foreground hover:border-[#FFA600]/50"
+                        : cn("bg-card text-foreground hover:border-[#FFA600]/50", borderColor)
                     )}
                     data-testid={`button-category-${category.id.toLowerCase()}`}
                   >
