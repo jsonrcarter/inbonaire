@@ -45,7 +45,7 @@ export function DealCard({ deal }: DealCardProps) {
       className={cn(
         "deal-card rounded-xl p-3 bg-card border border-border",
         "flex gap-3 items-start transition-all duration-200",
-        "hover:shadow-md hover:scale-[1.02] flex-shrink-0 w-[320px]",
+        "hover:shadow-md hover:scale-[1.02] flex-shrink-0 w-[280px] sm:w-[320px]",
         "cursor-pointer"
       )}
       onClick={handleVisitPage}

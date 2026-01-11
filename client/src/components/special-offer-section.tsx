@@ -121,7 +121,7 @@ export function SpecialOfferSection({
         </div>
         <div className="flex gap-3 overflow-x-auto pb-2">
           {[1, 2].map(i => (
-            <div key={i} className="w-[320px] h-[120px] bg-muted animate-pulse rounded-xl flex-shrink-0" />
+            <div key={i} className="w-[280px] sm:w-[320px] h-[120px] bg-muted animate-pulse rounded-xl flex-shrink-0" />
           ))}
         </div>
       </div>

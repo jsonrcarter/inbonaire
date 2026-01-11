@@ -340,7 +340,7 @@ export default function BusinessDetailPage() {
   };
 
   return (
-    <div className="min-h-screen bg-background pb-20">
+    <div className="min-h-screen bg-background pb-nav-safe overflow-x-hidden">
       <AppHeader showBackButton={true} />
 
       {/* Render business type-specific layout */}

@@ -258,11 +258,11 @@ export default function FoodPage() {
   ];
 
   return (
-    <div>
-      <div className="pb-20 bg-background text-foreground">
+    <div className="overflow-x-hidden">
+      <div className="pb-nav-safe bg-background text-foreground">
         <AppHeader onSearch={setSearchQuery} />
 
-        <main className="w-[93%] max-w-full mx-auto px-4 pb-24">
+        <main className="w-full max-w-[100vw] mx-auto px-4">
           {/* Advertisement Banner */}
           <section className="mt-4">
             <AdBanner />

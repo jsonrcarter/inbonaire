@@ -394,10 +394,10 @@ export default function ServicesPage() {
   };
 
   return (
-    <div className="min-h-screen bg-background text-foreground relative">
+    <div className="min-h-screen bg-background text-foreground relative pb-nav-safe overflow-x-hidden">
       <AppHeader />
 
-      <div className="w-[93%] max-w-full mx-auto px-4 pb-24">
+      <div className="w-full max-w-[100vw] mx-auto px-4">
         {/* Advertisement Banner */}
         <section className="mt-4 mb-6">
           <AdBanner />
@@ -1087,7 +1087,7 @@ export default function ServicesPage() {
       {/* Back to top button */}
       {showBackToTop && (
         <Button
-          className="fixed bottom-24 right-4 rounded-full shadow-lg z-10 h-10 w-10 p-0"
+          className="fixed bottom-[calc(var(--bottom-nav-height)+1rem)] right-4 rounded-full shadow-lg z-10 h-10 w-10 p-0"
           onClick={scrollToTop}
           data-testid="button-back-to-top"
         >

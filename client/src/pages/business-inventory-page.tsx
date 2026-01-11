@@ -393,7 +393,7 @@ const BusinessInventoryPage = () => {
   }
   
   return (
-    <div className="min-h-screen bg-background pb-24">
+    <div className="min-h-screen bg-background pb-nav-safe overflow-x-hidden">
       <AppHeader title="Inventory Management" showBackButton />
       
       <main className="container mx-auto py-6 px-4 space-y-6">
@@ -680,7 +680,7 @@ const BusinessInventoryPage = () => {
       </main>
       
       {/* Floating Action Button for Mobile */}
-      <div className="md:hidden fixed bottom-24 right-4">
+      <div className="md:hidden fixed bottom-[calc(var(--bottom-nav-height)+1rem)] right-4">
         <Sheet>
           <SheetTrigger asChild>
             <Button size="icon" className="h-14 w-14 rounded-full shadow-lg">

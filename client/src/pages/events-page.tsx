@@ -1032,10 +1032,10 @@ export default function EventsPage() {
   );
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
+    <div className="min-h-screen bg-background text-foreground pb-nav-safe overflow-x-hidden">
       <AppHeader />
 
-      <div className="w-[93%] max-w-full mx-auto px-4 pb-24">
+      <div className="w-full max-w-[100vw] mx-auto px-4">
         {/* Advertisement Banner */}
         <section className="mt-4">
           <AdBanner />
@@ -1425,7 +1425,7 @@ export default function EventsPage() {
       {showBackToTop && (
         <Button
           onClick={scrollToTop}
-          className="fixed bottom-24 right-4 z-50 rounded-full h-12 w-12 p-0 shadow-lg"
+          className="fixed bottom-[calc(var(--bottom-nav-height)+1rem)] right-4 z-50 rounded-full h-12 w-12 p-0 shadow-lg"
           size="sm"
         >
           <ChevronUp className="h-5 w-5" />

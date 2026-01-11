@@ -325,7 +325,7 @@ export default function BusinessDashboardPage() {
   const businessType = business?.businessType;
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen bg-background pb-nav-safe overflow-x-hidden">
       <AppHeader />
 
       {businessType === 'SERVICE' ? (

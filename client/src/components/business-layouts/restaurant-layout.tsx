@@ -321,7 +321,7 @@ export function RestaurantLayout({
       {/* Floating Place Order Button */}
       {getTotalItems() > 0 && (
         <Button 
-          className="fixed bottom-20 left-4 z-50 w-16 h-16 rounded-full shadow-lg bg-primary hover:bg-primary/90 text-white"
+          className="fixed bottom-[calc(var(--bottom-nav-height)+1rem)] left-4 z-50 w-16 h-16 rounded-full shadow-lg bg-primary hover:bg-primary/90 text-white"
           size="lg"
           onClick={() => setIsOrderPopupOpen(true)}
         >

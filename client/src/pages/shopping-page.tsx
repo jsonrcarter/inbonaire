@@ -82,10 +82,10 @@ export default function ShoppingPage() {
   };
 
   return (
-    <div className="min-h-screen bg-background text-foreground pb-20">
+    <div className="min-h-screen bg-background text-foreground pb-nav-safe overflow-x-hidden">
       <AppHeader />
 
-      <div className="w-[93%] max-w-full mx-auto px-4 pb-24">
+      <div className="w-full max-w-[100vw] mx-auto px-4">
         {/* Advertisement Banner */}
         <section className="mt-4 mb-6">
           <AdBanner />
@@ -273,7 +273,7 @@ export default function ShoppingPage() {
       {/* Back to Top button */}
       {showBackToTop && (
         <Button
-          className="fixed bottom-20 right-4 h-10 w-10 rounded-full p-0 shadow-lg"
+          className="fixed bottom-[calc(var(--bottom-nav-height)+1rem)] right-4 h-10 w-10 rounded-full p-0 shadow-lg"
           onClick={scrollToTop}
         >
           <ChevronUp className="h-5 w-5" />

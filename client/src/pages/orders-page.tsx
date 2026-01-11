@@ -70,7 +70,7 @@ export default function OrdersPage() {
 
   if (!user) {
     return (
-      <div className="min-h-screen bg-background">
+      <div className="min-h-screen bg-background pb-nav-safe overflow-x-hidden">
         <AppHeader title={t('orders.orders')} showBackButton={false} />
         <div className="container mx-auto px-4 py-8">
           <Card>
@@ -149,7 +149,7 @@ export default function OrdersPage() {
   // Business user view with tabs for incoming orders and personal purchases
   if (isBusinessUser) {
     return (
-      <div className="min-h-screen bg-background pb-20">
+      <div className="min-h-screen bg-background pb-nav-safe overflow-x-hidden">
         <AppHeader title={t('orders.orders')} showBackButton={false} />
         
         <div className="container mx-auto px-4 py-6">
@@ -196,7 +196,7 @@ export default function OrdersPage() {
 
   // Consumer user view (should not reach here based on navigation, but fallback)
   return (
-    <div className="min-h-screen bg-background pb-20">
+    <div className="min-h-screen bg-background pb-nav-safe overflow-x-hidden">
       <AppHeader title={t('orders.myOrders')} showBackButton={false} />
       
       <div className="container mx-auto px-4 py-6">

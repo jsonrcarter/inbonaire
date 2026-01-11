@@ -45,7 +45,7 @@ export function FloatingCartSummary({
   const total = subtotal + tax;
 
   return (
-    <div className="fixed bottom-20 left-0 right-0 z-50 px-4 md:px-8">
+    <div className="fixed bottom-[calc(var(--bottom-nav-height)+0.5rem)] left-0 right-0 z-50 px-4 md:px-8">
       <Card className={cn(
         "mx-auto max-w-lg shadow-xl border-2 border-primary/20 transition-all duration-300",
         isExpanded ? "rounded-2xl" : "rounded-full"

@@ -611,9 +611,9 @@ export default function ProfilePage() {
   // Loading state
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-background">
+      <div className="min-h-screen bg-background pb-nav-safe overflow-x-hidden">
         <AppHeader />
-        <div className="container mx-auto px-4 py-6 pb-24">
+        <div className="container mx-auto px-4 py-6">
           <div className="animate-pulse space-y-4">
             <div className="flex items-center gap-4">
               <Skeleton className="h-16 w-16 rounded-full" />
@@ -633,9 +633,9 @@ export default function ProfilePage() {
   // Not logged in
   if (!user) {
     return (
-      <div className="min-h-screen bg-background">
+      <div className="min-h-screen bg-background pb-nav-safe overflow-x-hidden">
         <AppHeader />
-        <div className="container mx-auto px-4 py-6 pb-24 flex flex-col items-center justify-center">
+        <div className="container mx-auto px-4 py-6 flex flex-col items-center justify-center">
           <div className="mt-10 text-center max-w-md mx-auto">
             <Avatar className="h-24 w-24 mx-auto mb-6 bg-muted">
               <User className="h-12 w-12 text-muted-foreground" />
@@ -654,10 +654,10 @@ export default function ProfilePage() {
   }
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen bg-background pb-nav-safe overflow-x-hidden">
       <AppHeader />
 
-      <div className="container mx-auto px-4 py-6 pb-24 max-w-7xl">
+      <div className="container mx-auto px-4 py-6 max-w-7xl">
         {/* Profile Header */}
         <div className="flex items-center justify-between mb-6">
           <div className="flex items-center gap-4">

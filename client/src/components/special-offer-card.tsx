@@ -75,7 +75,7 @@ export function SpecialOfferCard({ deal, businessType, onClick, compact = false,
       onClick={onClick}
       className={`cursor-pointer ${isExpired ? 'opacity-60' : ''}`}
     >
-      <Card className={`bg-gradient-to-r ${isExpired ? 'from-gray-100 to-gray-50 dark:from-gray-900 dark:to-gray-800 border-gray-300 dark:border-gray-700' : `${theme.gradient} ${theme.border}`} overflow-hidden ${compact ? 'w-[280px]' : 'w-[320px]'} flex-shrink-0 relative`}>
+      <Card className={`bg-gradient-to-r ${isExpired ? 'from-gray-100 to-gray-50 dark:from-gray-900 dark:to-gray-800 border-gray-300 dark:border-gray-700' : `${theme.gradient} ${theme.border}`} overflow-hidden ${compact ? 'w-[260px] sm:w-[280px]' : 'w-[280px] sm:w-[320px]'} flex-shrink-0 relative`}>
         {isExpired && (
           <div className="absolute top-2 right-2 z-10">
             <Badge variant="secondary" className="text-xs bg-gray-500 text-white">Ended</Badge>
