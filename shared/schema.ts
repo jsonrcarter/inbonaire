@@ -230,7 +230,7 @@ export const insertBusinessHoursSchema = createInsertSchema(businessHours).omit(
   id: true,
 });
 
-// Deals/Promotions
+// Deals/Promotions (Special Offers)
 export const deals = pgTable("deals", {
   id: serial("id").primaryKey(),
   businessId: integer("business_id").notNull(),
@@ -240,6 +240,15 @@ export const deals = pgTable("deals", {
   discount: text("discount"), // e.g., "20% OFF", "BOGO"
   validUntil: timestamp("valid_until"),
   createdAt: timestamp("created_at").defaultNow(),
+  // Special offer enhancements
+  isGiftable: boolean("is_giftable").default(false),
+  dietaryTags: text("dietary_tags").array(), // For food businesses: vegan, gluten-free, etc.
+  durationDays: integer("duration_days").default(1),
+  originalPrice: decimal("original_price", { precision: 10, scale: 2 }),
+  dealPrice: decimal("deal_price", { precision: 10, scale: 2 }),
+  isActive: boolean("is_active").default(true),
+  paidWithAdCredit: boolean("paid_with_ad_credit").default(false),
+  colorTheme: text("color_theme").default("pink"), // pink, blue, green, orange, purple
 });
 
 export const insertDealSchema = createInsertSchema(deals).omit({

@@ -1,0 +1,219 @@
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { SpecialOfferCard } from "./special-offer-card";
+import { SpecialOfferDetailModal } from "./special-offer-detail-modal";
+import { SpecialOfferEditorModal } from "./special-offer-editor-modal";
+import { Button } from "@/components/ui/button";
+import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/hooks/use-auth";
+import { Plus, Sparkles, Pencil } from "lucide-react";
+
+interface SpecialOfferSectionProps {
+  businessId: number;
+  businessType: string;
+  isOwner?: boolean;
+}
+
+interface Deal {
+  id: number;
+  title: string;
+  description?: string;
+  imageUrl?: string;
+  discount?: string;
+  validUntil?: string;
+  isGiftable?: boolean;
+  dietaryTags?: string[];
+  originalPrice?: number | string;
+  dealPrice?: number | string;
+  colorTheme?: string;
+  durationDays?: number;
+  isActive?: boolean;
+  business?: {
+    id: number;
+    name: string;
+    businessType?: string;
+  };
+}
+
+export function SpecialOfferSection({
+  businessId,
+  businessType,
+  isOwner = false
+}: SpecialOfferSectionProps) {
+  const { toast } = useToast();
+  const { user } = useAuth();
+  const [selectedDeal, setSelectedDeal] = useState<Deal | null>(null);
+  const [isDetailOpen, setIsDetailOpen] = useState(false);
+  const [isEditorOpen, setIsEditorOpen] = useState(false);
+  const [editingDeal, setEditingDeal] = useState<Deal | null>(null);
+
+  const { data: deals = [], isLoading, refetch } = useQuery<Deal[]>({
+    queryKey: [`/api/businesses/${businessId}/deals`],
+    queryFn: async () => {
+      const res = await fetch(`/api/businesses/${businessId}/deals`);
+      if (!res.ok) return [];
+      return res.json();
+    }
+  });
+
+  const { data: walletData } = useQuery<{ totalBalance: number; availableBalance: number }>({
+    queryKey: ['/api/wallet/balance'],
+    queryFn: async () => {
+      const res = await fetch('/api/wallet/balance', { credentials: 'include' });
+      if (!res.ok) return { totalBalance: 0, availableBalance: 0 };
+      return res.json();
+    },
+    enabled: isOwner && !!user
+  });
+
+  const userWalletBalance = walletData?.availableBalance || 0;
+  const userAdCredit = 0; // Ad credit system not yet implemented - reserved for future
+
+  const activeDeals = deals.filter(d => d.isActive !== false);
+  const hasActiveDeal = activeDeals.length > 0;
+
+  const handleCardClick = (deal: Deal) => {
+    if (isOwner) {
+      setEditingDeal(deal);
+      setIsEditorOpen(true);
+    } else {
+      setSelectedDeal(deal);
+      setIsDetailOpen(true);
+    }
+  };
+
+  const handleAddToCart = () => {
+    toast({
+      title: "Added to Cart",
+      description: `${selectedDeal?.title} has been added to your cart`,
+    });
+    setIsDetailOpen(false);
+  };
+
+  const handleSendGift = () => {
+    toast({
+      title: "Send as Gift",
+      description: "Opening gift options...",
+    });
+    setIsDetailOpen(false);
+  };
+
+  const handleCreateNew = () => {
+    if (hasActiveDeal) {
+      toast({
+        title: "Limit Reached",
+        description: "You can only have 1 active special offer at a time. Edit or delete the current offer first.",
+        variant: "destructive"
+      });
+      return;
+    }
+    setEditingDeal(null);
+    setIsEditorOpen(true);
+  };
+
+  if (isLoading) {
+    return (
+      <div className="py-4">
+        <div className="flex items-center gap-2 mb-3">
+          <Sparkles className="w-5 h-5 text-primary" />
+          <h3 className="font-bold text-lg">Special Offers</h3>
+        </div>
+        <div className="flex gap-3 overflow-x-auto pb-2">
+          {[1, 2].map(i => (
+            <div key={i} className="w-[320px] h-[120px] bg-muted animate-pulse rounded-xl flex-shrink-0" />
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  if (activeDeals.length === 0 && !isOwner) {
+    return null;
+  }
+
+  return (
+    <div className="py-4">
+      <div className="flex items-center justify-between mb-3">
+        <div className="flex items-center gap-2">
+          <Sparkles className="w-5 h-5 text-primary" />
+          <h3 className="font-bold text-lg">Special Offers</h3>
+        </div>
+        {isOwner && (
+          <Button
+            size="sm"
+            variant={hasActiveDeal ? "outline" : "default"}
+            onClick={handleCreateNew}
+            disabled={hasActiveDeal}
+          >
+            <Plus className="w-4 h-4 mr-1" />
+            Add Offer
+          </Button>
+        )}
+      </div>
+
+      {activeDeals.length > 0 ? (
+        <div className="flex gap-3 overflow-x-auto pb-2 -mx-4 px-4">
+          {activeDeals.map(deal => (
+            <div key={deal.id} className="relative">
+              <SpecialOfferCard
+                deal={deal}
+                businessType={businessType}
+                onClick={() => handleCardClick(deal)}
+              />
+              {isOwner && (
+                <Button
+                  size="icon"
+                  variant="secondary"
+                  className="absolute top-2 right-2 w-8 h-8 rounded-full opacity-90"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setEditingDeal(deal);
+                    setIsEditorOpen(true);
+                  }}
+                >
+                  <Pencil className="w-3 h-3" />
+                </Button>
+              )}
+            </div>
+          ))}
+        </div>
+      ) : isOwner ? (
+        <div 
+          className="border-2 border-dashed border-muted-foreground/30 rounded-xl p-8 text-center cursor-pointer hover:border-primary/50 transition-colors"
+          onClick={handleCreateNew}
+        >
+          <Sparkles className="w-8 h-8 text-muted-foreground mx-auto mb-2" />
+          <p className="text-muted-foreground">
+            Create your first special offer to attract more customers
+          </p>
+          <p className="text-sm text-muted-foreground/70 mt-1">
+            $3.50 per day • Paid via inWallet or Ad Credit
+          </p>
+        </div>
+      ) : null}
+
+      <SpecialOfferDetailModal
+        isOpen={isDetailOpen}
+        onClose={() => setIsDetailOpen(false)}
+        deal={selectedDeal}
+        businessType={businessType}
+        onAddToCart={handleAddToCart}
+        onSendGift={handleSendGift}
+      />
+
+      <SpecialOfferEditorModal
+        isOpen={isEditorOpen}
+        onClose={() => {
+          setIsEditorOpen(false);
+          setEditingDeal(null);
+        }}
+        businessId={businessId}
+        businessType={businessType}
+        existingDeal={editingDeal}
+        userWalletBalance={userWalletBalance}
+        userAdCredit={userAdCredit}
+        onSuccess={() => refetch()}
+      />
+    </div>
+  );
+}

@@ -2905,7 +2905,7 @@ app.post("/api/business/setup", async (req, res) => {
     }
   });
 
-  // Update a deal
+  // Update a deal (PUT and PATCH)
   app.put("/api/deals/:id", async (req, res) => {
     try {
       if (!req.isAuthenticated()) {
@@ -2931,6 +2931,45 @@ app.post("/api/business/setup", async (req, res) => {
       }
 
       // Validate partial update data
+      const validationResult = insertDealSchema.partial().safeParse(req.body);
+      if (!validationResult.success) {
+        return res.status(400).json({ 
+          message: "Invalid deal data", 
+          errors: validationResult.error.errors 
+        });
+      }
+
+      const deal = await storage.updateDeal(id, validationResult.data);
+      res.json(deal);
+    } catch (error) {
+      console.error("Error updating deal:", error);
+      res.status(500).json({ message: "Failed to update deal" });
+    }
+  });
+
+  // Update a deal (PATCH - alias for PUT)
+  app.patch("/api/deals/:id", async (req, res) => {
+    try {
+      if (!req.isAuthenticated()) {
+        return res.status(401).json({ message: "Unauthorized" });
+      }
+
+      const id = parseInt(req.params.id);
+
+      const existingDeal = await storage.getDeal(id);
+      if (!existingDeal) {
+        return res.status(404).json({ message: "Deal not found" });
+      }
+
+      const business = await storage.getBusiness(existingDeal.businessId);
+      if (!business) {
+        return res.status(404).json({ message: "Business not found" });
+      }
+
+      if (business.ownerId !== req.user.id && req.user.role !== "SUPERADMIN") {
+        return res.status(403).json({ message: "You do not have permission to update this deal" });
+      }
+
       const validationResult = insertDealSchema.partial().safeParse(req.body);
       if (!validationResult.success) {
         return res.status(400).json({ 

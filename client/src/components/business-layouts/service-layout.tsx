@@ -6,6 +6,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { PremiumTag } from "@/components/premium-tag";
 import { useToast } from "@/hooks/use-toast";
+import { SpecialOfferSection } from "@/components/special-offer-section";
 import { 
   Calendar, 
   Clock, 
@@ -276,6 +277,13 @@ export function ServiceLayout({
           </CardContent>
         </Card>
       </div>
+
+      {/* Special Offers Section */}
+      <SpecialOfferSection
+        businessId={business.id}
+        businessType="SERVICE"
+        isOwner={isOwner}
+      />
 
       {/* New Products/Services Card */}
       {displayProducts.length > 0 && (

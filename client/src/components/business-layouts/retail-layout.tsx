@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import { ProductDetailsPopup } from "@/components/product-details-popup";
 import { PremiumTag } from "@/components/premium-tag";
+import { SpecialOfferSection } from "@/components/special-offer-section";
 
 interface Product {
   id: number;
@@ -354,6 +355,13 @@ export function RetailLayout({
           </Button>
         </CardContent>
       </Card>
+
+      {/* Special Offers Section */}
+      <SpecialOfferSection
+        businessId={business.id}
+        businessType="SHOP"
+        isOwner={isOwner}
+      />
 
       {/* New Products Card */}
       {displayNewProducts.length > 0 && (

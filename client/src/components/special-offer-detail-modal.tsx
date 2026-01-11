@@ -1,0 +1,182 @@
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { format } from "date-fns";
+import { ShoppingCart, Gift, Tag, Clock, Store } from "lucide-react";
+
+interface SpecialOfferDetailModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  deal: {
+    id: number;
+    title: string;
+    description?: string;
+    imageUrl?: string;
+    discount?: string;
+    validUntil?: string;
+    isGiftable?: boolean;
+    dietaryTags?: string[];
+    originalPrice?: number | string;
+    dealPrice?: number | string;
+    colorTheme?: string;
+    business?: {
+      id: number;
+      name: string;
+      businessType?: string;
+    };
+  } | null;
+  businessType?: string;
+  onAddToCart?: () => void;
+  onSendGift?: () => void;
+}
+
+const colorThemes: Record<string, { gradient: string; border: string; badge: string; text: string; button: string }> = {
+  pink: {
+    gradient: "from-pink-50 to-rose-50 dark:from-pink-950 dark:to-rose-950",
+    border: "border-pink-200 dark:border-pink-800",
+    badge: "bg-pink-100 text-pink-700 dark:bg-pink-900 dark:text-pink-300",
+    text: "text-pink-700 dark:text-pink-300",
+    button: "bg-pink-600 hover:bg-pink-700"
+  },
+  blue: {
+    gradient: "from-blue-50 to-cyan-50 dark:from-blue-950 dark:to-cyan-950",
+    border: "border-blue-200 dark:border-blue-800",
+    badge: "bg-blue-100 text-blue-700 dark:bg-blue-900 dark:text-blue-300",
+    text: "text-blue-700 dark:text-blue-300",
+    button: "bg-blue-600 hover:bg-blue-700"
+  },
+  green: {
+    gradient: "from-green-50 to-emerald-50 dark:from-green-950 dark:to-emerald-950",
+    border: "border-green-200 dark:border-green-800",
+    badge: "bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-300",
+    text: "text-green-700 dark:text-green-300",
+    button: "bg-green-600 hover:bg-green-700"
+  },
+  orange: {
+    gradient: "from-orange-50 to-amber-50 dark:from-orange-950 dark:to-amber-950",
+    border: "border-orange-200 dark:border-orange-800",
+    badge: "bg-orange-100 text-orange-700 dark:bg-orange-900 dark:text-orange-300",
+    text: "text-orange-700 dark:text-orange-300",
+    button: "bg-orange-600 hover:bg-orange-700"
+  },
+  purple: {
+    gradient: "from-purple-50 to-violet-50 dark:from-purple-950 dark:to-violet-950",
+    border: "border-purple-200 dark:border-purple-800",
+    badge: "bg-purple-100 text-purple-700 dark:bg-purple-900 dark:text-purple-300",
+    text: "text-purple-700 dark:text-purple-300",
+    button: "bg-purple-600 hover:bg-purple-700"
+  }
+};
+
+export function SpecialOfferDetailModal({
+  isOpen,
+  onClose,
+  deal,
+  businessType,
+  onAddToCart,
+  onSendGift
+}: SpecialOfferDetailModalProps) {
+  if (!deal) return null;
+
+  const theme = colorThemes[deal.colorTheme || "pink"] || colorThemes.pink;
+  const showDietaryTags = businessType === "RESTAURANT" && deal.dietaryTags && deal.dietaryTags.length > 0;
+
+  return (
+    <Dialog open={isOpen} onOpenChange={onClose}>
+      <DialogContent className={`max-w-md bg-gradient-to-b ${theme.gradient} ${theme.border}`}>
+        <DialogHeader>
+          <DialogTitle className={`${theme.text} flex items-center gap-2`}>
+            <Tag className="w-5 h-5" />
+            Special Offer
+          </DialogTitle>
+        </DialogHeader>
+
+        <div className="space-y-4">
+          {deal.imageUrl && (
+            <div className="relative rounded-lg overflow-hidden">
+              <img
+                src={deal.imageUrl}
+                alt={deal.title}
+                className="w-full h-48 object-cover"
+              />
+              {deal.discount && (
+                <Badge className={`absolute top-3 right-3 ${theme.badge} text-sm font-bold px-3 py-1`}>
+                  {deal.discount}
+                </Badge>
+              )}
+            </div>
+          )}
+
+          <div>
+            <h2 className={`text-xl font-bold ${theme.text}`}>{deal.title}</h2>
+            {deal.business && (
+              <div className="flex items-center gap-1 text-sm text-muted-foreground mt-1">
+                <Store className="w-4 h-4" />
+                <span>{deal.business.name}</span>
+              </div>
+            )}
+          </div>
+
+          {deal.description && (
+            <p className="text-foreground">{deal.description}</p>
+          )}
+
+          {showDietaryTags && (
+            <div className="flex flex-wrap gap-2">
+              {deal.dietaryTags!.map((tag, index) => (
+                <Badge key={index} variant="outline" className={theme.border}>
+                  {tag}
+                </Badge>
+              ))}
+            </div>
+          )}
+
+          <div className="flex items-center justify-between py-3 border-t border-b border-border/50">
+            <div>
+              {(deal.dealPrice || deal.originalPrice) && (
+                <div className="flex items-center gap-3">
+                  {deal.originalPrice && (
+                    <span className="text-lg text-muted-foreground line-through">
+                      ${Number(deal.originalPrice).toFixed(2)}
+                    </span>
+                  )}
+                  {deal.dealPrice && (
+                    <span className={`text-2xl font-bold ${theme.text}`}>
+                      ${Number(deal.dealPrice).toFixed(2)}
+                    </span>
+                  )}
+                </div>
+              )}
+            </div>
+            {deal.validUntil && (
+              <div className={`flex items-center gap-1 text-sm ${theme.text}`}>
+                <Clock className="w-4 h-4" />
+                <span>Valid until {format(new Date(deal.validUntil), 'MMM d, yyyy')}</span>
+              </div>
+            )}
+          </div>
+
+          <div className="flex gap-3">
+            <Button
+              onClick={onAddToCart}
+              className={`flex-1 ${theme.button} text-white`}
+            >
+              <ShoppingCart className="w-4 h-4 mr-2" />
+              Add to Cart
+            </Button>
+            {deal.isGiftable && (
+              <Button
+                onClick={onSendGift}
+                variant="outline"
+                className={`flex-1 ${theme.border} ${theme.text}`}
+              >
+                <Gift className="w-4 h-4 mr-2" />
+                Send Gift
+              </Button>
+            )}
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}

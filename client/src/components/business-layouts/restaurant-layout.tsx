@@ -33,6 +33,7 @@ import {
   Gift,
   Pencil
 } from "lucide-react";
+import { SpecialOfferSection } from "@/components/special-offer-section";
 
 interface MenuItem {
   id: number;
@@ -682,6 +683,13 @@ export function RestaurantLayout({
           </Card>
         );
       })()}
+
+      {/* Special Offers Section */}
+      <SpecialOfferSection
+        businessId={business.id}
+        businessType="RESTAURANT"
+        isOwner={isOwner}
+      />
 
       {/* Menu Section */}
       {(menuItems.length > 0 || isOwner) && (
