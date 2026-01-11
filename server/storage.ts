@@ -4709,6 +4709,42 @@ export class DatabaseStorage implements IStorage {
       .where(and(eq(favorites.userId, userId), eq(favorites.businessId, businessId)));
   }
 
+  async getMenuItem(id: number): Promise<MenuItem | undefined> {
+    const [item] = await db.select().from(menuItems).where(eq(menuItems.id, id)).limit(1);
+    return item;
+  }
+
+  async getMenuItemsByCategory(categoryId: number): Promise<MenuItem[]> {
+    return await db.select().from(menuItems)
+      .where(eq(menuItems.categoryId, categoryId))
+      .orderBy(menuItems.displayOrder);
+  }
+
+  async getMenuItemsByBusiness(businessId: number): Promise<MenuItem[]> {
+    const items = await db
+      .select({
+        item: menuItems,
+        categoryOrder: menuCategories.displayOrder
+      })
+      .from(menuItems)
+      .leftJoin(menuCategories, eq(menuItems.categoryId, menuCategories.id))
+      .where(eq(menuItems.businessId, businessId));
+    
+    return items
+      .sort((a, b) => {
+        const catOrderA = a.categoryOrder || 999;
+        const catOrderB = b.categoryOrder || 999;
+        if (catOrderA !== catOrderB) return catOrderA - catOrderB;
+        return (a.item.displayOrder || 999) - (b.item.displayOrder || 999);
+      })
+      .map(r => r.item);
+  }
+
+  async getAvailableMenuItemsByBusiness(businessId: number): Promise<MenuItem[]> {
+    const allItems = await this.getMenuItemsByBusiness(businessId);
+    return allItems.filter(item => item.isAvailable);
+  }
+
   async getBusinessPriceRange(businessId: number): Promise<{ min: number, max: number } | null> {
     const items = await db.select().from(menuItems).where(eq(menuItems.businessId, businessId));
 
