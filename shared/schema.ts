@@ -176,9 +176,12 @@ export const businesses = pgTable("businesses", {
 
   // Order capability flags
   acceptsOrders: boolean("accepts_orders").default(true),
+  onlineOrdersEnabled: boolean("online_orders_enabled").default(true),
+  pickupEnabled: boolean("pickup_enabled").default(true),
   deliveryAvailable: boolean("delivery_available").default(false),
   mobileServiceAvailable: boolean("mobile_service_available").default(false),
   giftsEnabled: boolean("gifts_enabled").default(true),
+  bookingsEnabled: boolean("bookings_enabled").default(false),
 
   // Layout preferences
   layoutStyle: text("layout_style"), // "restaurant", "retail", "service"

@@ -28,6 +28,8 @@ import { ReviewCard } from "@/components/review-card";
 import { PostReviewModal } from "@/components/post-review-modal";
 import { InbonaireRating } from "@/components/inbonaire-rating";
 import { PremiumTag } from "@/components/premium-tag";
+import { AddListingModal } from "@/components/add-listing-modal";
+import { BusinessOrderSettingsPanel } from "@/components/business-order-settings-panel";
 
 interface MenuItem {
   id: number;
@@ -54,6 +56,7 @@ export default function BusinessDetailPage() {
   const [isContactEditorOpen, setIsContactEditorOpen] = useState(false);
   const [isHoursEditorOpen, setIsHoursEditorOpen] = useState(false);
   const [isGalleryEditorOpen, setIsGalleryEditorOpen] = useState(false);
+  const [isAddListingOpen, setIsAddListingOpen] = useState(false);
 
   // Fetch business details
   const { data: business, isLoading } = useQuery({
@@ -183,6 +186,7 @@ export default function BusinessDetailPage() {
             onEditContact={() => setIsContactEditorOpen(true)}
             onEditHours={() => setIsHoursEditorOpen(true)}
             onEditGallery={() => setIsGalleryEditorOpen(true)}
+            onAddListing={() => setIsAddListingOpen(true)}
           />
         );
 
@@ -218,6 +222,7 @@ export default function BusinessDetailPage() {
             onEditContact={() => setIsContactEditorOpen(true)}
             onEditHours={() => setIsHoursEditorOpen(true)}
             onEditGallery={() => setIsGalleryEditorOpen(true)}
+            onAddListing={() => setIsAddListingOpen(true)}
           />
         );
 
@@ -242,6 +247,7 @@ export default function BusinessDetailPage() {
             onEditContact={() => setIsContactEditorOpen(true)}
             onEditHours={() => setIsHoursEditorOpen(true)}
             onEditGallery={() => setIsGalleryEditorOpen(true)}
+            onAddListing={() => setIsAddListingOpen(true)}
           />
         );
 
@@ -311,6 +317,13 @@ export default function BusinessDetailPage() {
             onClose={() => setIsGalleryEditorOpen(false)}
             businessId={business.id}
             currentPhotos={business.galleryPhotos || []}
+          />
+
+          <AddListingModal
+            isOpen={isAddListingOpen}
+            onClose={() => setIsAddListingOpen(false)}
+            businessId={business.id}
+            businessType={business.businessType}
           />
         </>
       )}

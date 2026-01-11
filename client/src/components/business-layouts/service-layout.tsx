@@ -22,7 +22,8 @@ import {
   Truck,
   Gift,
   Wrench,
-  Pencil
+  Pencil,
+  Plus
 } from "lucide-react";
 
 interface ServiceItem {
@@ -74,6 +75,7 @@ interface ServiceLayoutProps {
   onEditContact?: () => void;
   onEditHours?: () => void;
   onEditGallery?: () => void;
+  onAddListing?: () => void;
 }
 
 export function ServiceLayout({ 
@@ -87,7 +89,8 @@ export function ServiceLayout({
   onEditAbout,
   onEditContact,
   onEditHours,
-  onEditGallery
+  onEditGallery,
+  onAddListing
 }: ServiceLayoutProps) {
   const { toast } = useToast();
   const [selectedService, setSelectedService] = useState<ServiceItem | null>(null);
@@ -366,12 +369,20 @@ export function ServiceLayout({
       })()}
 
       {/* Services Section */}
-      {services.length > 0 && (
+      {(services.length > 0 || isOwner) && (
         <Card>
           <CardHeader>
-            <div className="flex items-center gap-2">
-              <CheckCircle className="h-5 w-5" />
-              <CardTitle>Our Services</CardTitle>
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <CheckCircle className="h-5 w-5" />
+                <CardTitle>Our Services</CardTitle>
+              </div>
+              {isOwner && onAddListing && (
+                <Button size="sm" onClick={onAddListing} data-testid="add-service-btn">
+                  <Plus className="h-4 w-4 mr-1" />
+                  Add Service
+                </Button>
+              )}
             </div>
             <CardDescription>
               Professional services tailored to your needs

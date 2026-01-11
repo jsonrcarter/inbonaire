@@ -81,6 +81,7 @@ interface RetailLayoutProps {
   onEditContact?: () => void;
   onEditHours?: () => void;
   onEditGallery?: () => void;
+  onAddListing?: () => void;
 }
 
 export function RetailLayout({ 
@@ -93,7 +94,8 @@ export function RetailLayout({
   onEditAbout,
   onEditContact,
   onEditHours,
-  onEditGallery
+  onEditGallery,
+  onAddListing
 }: RetailLayoutProps) {
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
   const [searchTerm, setSearchTerm] = useState("");
@@ -455,6 +457,12 @@ export function RetailLayout({
             <Package className="h-6 w-6" />
             Products ({filteredProducts.length})
           </h2>
+          {isOwner && onAddListing && (
+            <Button size="sm" onClick={onAddListing} data-testid="add-product-btn">
+              <Plus className="h-4 w-4 mr-1" />
+              Add Product
+            </Button>
+          )}
         </div>
 
         {viewMode === "grid" ? (

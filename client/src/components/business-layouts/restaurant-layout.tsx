@@ -103,6 +103,7 @@ interface RestaurantLayoutProps {
   onEditHours?: () => void;
   onEditGallery?: () => void;
   onEditChef?: () => void;
+  onAddListing?: () => void;
 }
 
 // Gallery Content Component with auto-scroll to selected photo
@@ -166,7 +167,8 @@ export function RestaurantLayout({
   onEditContact,
   onEditHours,
   onEditGallery,
-  onEditChef
+  onEditChef,
+  onAddListing
 }: RestaurantLayoutProps) {
   const { user } = useAuth();
   const { toast } = useToast();
@@ -682,12 +684,20 @@ export function RestaurantLayout({
       })()}
 
       {/* Menu Section */}
-      {menuItems.length > 0 && (
+      {(menuItems.length > 0 || isOwner) && (
         <Card>
           <CardHeader>
-            <div className="flex items-center gap-2">
-              <ChefHat className="h-5 w-5" />
-              <CardTitle>Our Menu</CardTitle>
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <ChefHat className="h-5 w-5" />
+                <CardTitle>Our Menu</CardTitle>
+              </div>
+              {isOwner && onAddListing && (
+                <Button size="sm" onClick={onAddListing} data-testid="add-menu-item-btn">
+                  <Plus className="h-4 w-4 mr-1" />
+                  Add Item
+                </Button>
+              )}
             </div>
             <CardDescription>
               Fresh, local ingredients prepared with passion
