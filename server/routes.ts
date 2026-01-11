@@ -930,6 +930,80 @@ async function seedDatabase() {
       validUntil: addDays(new Date(), 40) // 40 days from now
     });
 
+    // Shop deals
+    await storage.createDeal({
+      businessId: islandBoutique.id,
+      title: "Summer Collection Sale",
+      description: "Get 30% off all summer beachwear and accessories. Limited time only!",
+      imageUrl: "https://images.unsplash.com/photo-1441984904996-e0b6ba687e04",
+      discount: "30% OFF",
+      validUntil: addDays(new Date(), 21)
+    });
+
+    await storage.createDeal({
+      businessId: bonaireTreasures.id,
+      title: "Local Crafts Special",
+      description: "Buy 2 handmade items and get 1 free. Support local artisans!",
+      imageUrl: "https://images.unsplash.com/photo-1528698827591-e19ccd7bc23d",
+      discount: "Buy 2 Get 1",
+      validUntil: addDays(new Date(), 35)
+    });
+
+    await storage.createDeal({
+      businessId: vanDenTweel.id,
+      title: "Weekly Grocery Deals",
+      description: "Fresh produce and imported goods at special prices every week.",
+      imageUrl: "https://images.unsplash.com/photo-1542838132-92c53300491e",
+      discount: "15% OFF",
+      validUntil: addDays(new Date(), 7)
+    });
+
+    await storage.createDeal({
+      businessId: elementsArtGallery.id,
+      title: "Art Exhibition Opening",
+      description: "20% off all artwork during our new Caribbean artists exhibition opening week.",
+      imageUrl: "https://images.unsplash.com/photo-1513364776144-60967b0f800f",
+      discount: "20% OFF",
+      validUntil: addDays(new Date(), 14)
+    });
+
+    // Service deals
+    await storage.createDeal({
+      businessId: wellnessSpa.id,
+      title: "Couples Massage Package",
+      description: "Relaxing 90-minute couples massage with aromatherapy and ocean view.",
+      imageUrl: "https://images.unsplash.com/photo-1544161515-4ab6ce6db874",
+      discount: "25% OFF",
+      validUntil: addDays(new Date(), 30)
+    });
+
+    await storage.createDeal({
+      businessId: bonaireDiveCenter.id,
+      title: "Dive Certification Special",
+      description: "Complete PADI Open Water certification at a special rate. Includes all equipment!",
+      imageUrl: "https://images.unsplash.com/photo-1544551763-46a013bb70d5",
+      discount: "$100 OFF",
+      validUntil: addDays(new Date(), 60)
+    });
+
+    await storage.createDeal({
+      businessId: abCarRental.id,
+      title: "Weekly Car Rental Deal",
+      description: "Rent for 7 days and get 2 days free. Free airport pickup included.",
+      imageUrl: "https://images.unsplash.com/photo-1549317661-bd32c8ce0db2",
+      discount: "2 Days Free",
+      validUntil: addDays(new Date(), 45)
+    });
+
+    await storage.createDeal({
+      businessId: islandSalon.id,
+      title: "Hair Styling Package",
+      description: "Cut, color, and style combo at a special price. Book now!",
+      imageUrl: "https://images.unsplash.com/photo-1560066984-138dadb4c035",
+      discount: "20% OFF",
+      validUntil: addDays(new Date(), 25)
+    });
+
     // Seed events
     // Annual Bonaire events
     const bonaireCarnival = await storage.createEvent({
@@ -2741,12 +2815,18 @@ app.post("/api/business/setup", async (req, res) => {
   // Deals routes
   app.get("/api/deals", async (req, res) => {
     try {
+      const businessType = req.query.businessType as string | undefined;
       const deals = await storage.getDeals();
 
       // Enhance deals with business info and premium status
       const enhancedDeals = await Promise.all(deals.map(async (deal) => {
         const business = await storage.getBusiness(deal.businessId);
         const premiumStatus = getPremiumStatus(deal.businessId);
+        
+        // Filter by business type if specified
+        if (businessType && business && business.businessType !== businessType) {
+          return null;
+        }
         
         // Mock dietary tags for demo (in production, get from business categories)
         const dietaryTags = ["🌱 Vegan", "🌾 Gluten-Free", "🥜 Nut-Free"];
@@ -2767,7 +2847,9 @@ app.post("/api/business/setup", async (req, res) => {
         };
       }));
 
-      res.json(enhancedDeals);
+      // Filter out null values (from business type filtering)
+      const filteredDeals = enhancedDeals.filter(deal => deal !== null);
+      res.json(filteredDeals);
     } catch (error) {
       console.error("Error fetching deals:", error);
       res.status(500).json({ message: "Failed to fetch deals" });

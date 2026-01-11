@@ -55,11 +55,11 @@ export default function FoodPage() {
     }
   });
 
-  // Fetch deals
+  // Fetch deals (filtered by RESTAURANT type)
   const { data: deals = [], isLoading: dealsLoading } = useQuery({
-    queryKey: ["/api/deals"],
+    queryKey: ["/api/deals", { businessType: "RESTAURANT" }],
     queryFn: async () => {
-      const res = await fetch("/api/deals");
+      const res = await fetch("/api/deals?businessType=RESTAURANT");
       if (!res.ok) throw new Error("Failed to fetch deals");
       return res.json();
     }
@@ -279,7 +279,7 @@ export default function FoodPage() {
           {/* Deals Section - Updated button text */}
           <section className="mb-4">
             <div className="flex justify-between items-center mb-3">
-              <h2 className="text-lg font-bold">{t('food.specialDeals')}</h2>
+              <h2 className="text-lg font-bold">{t('food.specialOffers')}</h2>
             </div>
 
             <div className="overflow-x-auto pb-2 -mx-4 px-4">

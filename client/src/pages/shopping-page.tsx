@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { AppHeader } from "@/components/app-header";
 import { AdBanner } from "@/components/ad-banner";
+import { DealCard } from "@/components/deal-card";
 import { useState } from "react";
 import { 
   MapPin, ChevronUp, ShoppingBag, ChevronDown, Truck,
@@ -46,6 +47,16 @@ export default function ShoppingPage() {
     }
   });
 
+  // Fetch shop deals
+  const { data: shopDeals = [], isLoading: dealsLoading } = useQuery({
+    queryKey: ["/api/deals", { businessType: "SHOP" }],
+    queryFn: async () => {
+      const res = await fetch("/api/deals?businessType=SHOP");
+      if (!res.ok) throw new Error("Failed to fetch deals");
+      return res.json();
+    }
+  });
+
   // Check scroll position for "Back to Top" button
   useState(() => {
     const handleScroll = () => {
@@ -84,6 +95,34 @@ export default function ShoppingPage() {
           <div className="mb-3">
             <h2 className="text-xl font-bold">{t('navigation.shopping')}</h2>
           </div>
+
+          {/* Special Offers Section */}
+          <section className="mb-6">
+            <div className="flex justify-between items-center mb-3">
+              <h2 className="text-lg font-bold">{t('shopping.specialOffers')}</h2>
+            </div>
+
+            <div className="overflow-x-auto pb-2 -mx-4 px-4">
+              <div className="flex space-x-3" style={{ minWidth: "max-content" }}>
+                {dealsLoading ? (
+                  <div className="w-full py-8 text-center text-muted-foreground">
+                    {t('shopping.loadingOffers')}
+                  </div>
+                ) : shopDeals.length > 0 ? (
+                  shopDeals.slice(0, 4).map((deal: any) => (
+                    <DealCard
+                      key={deal.id}
+                      deal={deal}
+                    />
+                  ))
+                ) : (
+                  <div className="w-full py-8 text-center text-muted-foreground">
+                    {t('shopping.noOffersAvailable')}
+                  </div>
+                )}
+              </div>
+            </div>
+          </section>
 
           {/* Category Filter Buttons - 1x1 Grid Style */}
           <div className="mb-6">

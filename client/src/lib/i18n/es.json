@@ -65,7 +65,7 @@
     "cuisine": "Cocina",
     "vegan": "Vegano",
     "reservations": "Reservas",
-    "specialDeals": "Ofertas Especiales",
+    "specialOffers": "Ofertas Especiales",
     "loadingDeals": "Cargando ofertas especiales...",
     "categories": {
       "localSoulFood": "Comida Criolla Local",
@@ -74,6 +74,16 @@
       "fastFood": "Comida Rápida",
       "foodTruck": "Food Truck"
     }
+  },
+  "shopping": {
+    "specialOffers": "Ofertas Especiales",
+    "loadingOffers": "Cargando ofertas...",
+    "noOffersAvailable": "No hay ofertas disponibles en este momento"
+  },
+  "services": {
+    "specialOffers": "Ofertas Especiales",
+    "loadingOffers": "Cargando ofertas...",
+    "noOffersAvailable": "No hay ofertas disponibles en este momento"
   },
   "events": {
     "upcoming": "Próximos Eventos",

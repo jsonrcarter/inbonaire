@@ -65,7 +65,7 @@
     "cuisine": "Tipo di Kuminda",
     "vegan": "Vegano",
     "reservations": "Reservashonnan",
-    "specialDeals": "Ofertonan Spesial",
+    "specialOffers": "Ofertonan Spesial",
     "loadingDeals": "Kargando ofertonan spesial...",
     "categories": {
       "localSoulFood": "Kuminda Lokal Soul Food",
@@ -74,6 +74,16 @@
       "fastFood": "Fast Food",
       "foodTruck": "Food Truck"
     }
+  },
+  "shopping": {
+    "specialOffers": "Ofertonan Spesial",
+    "loadingOffers": "Kargando ofertonan...",
+    "noOffersAvailable": "No tin ofertonan disponibel awor"
+  },
+  "services": {
+    "specialOffers": "Ofertonan Spesial",
+    "loadingOffers": "Kargando ofertonan...",
+    "noOffersAvailable": "No tin ofertonan disponibel awor"
   },
   "events": {
     "upcoming": "Próksimo Eventonan",

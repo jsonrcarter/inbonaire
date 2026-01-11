@@ -65,7 +65,7 @@
     "cuisine": "Keuken",
     "vegan": "Veganistisch",
     "reservations": "Reserveringen",
-    "specialDeals": "Speciale Aanbiedingen",
+    "specialOffers": "Speciale Aanbiedingen",
     "loadingDeals": "Speciale aanbiedingen laden...",
     "categories": {
       "localSoulFood": "Lokaal Soul Food",
@@ -74,6 +74,16 @@
       "fastFood": "Fast Food",
       "foodTruck": "Food Truck"
     }
+  },
+  "shopping": {
+    "specialOffers": "Speciale Aanbiedingen",
+    "loadingOffers": "Aanbiedingen laden...",
+    "noOffersAvailable": "Momenteel geen aanbiedingen beschikbaar"
+  },
+  "services": {
+    "specialOffers": "Speciale Aanbiedingen",
+    "loadingOffers": "Aanbiedingen laden...",
+    "noOffersAvailable": "Momenteel geen aanbiedingen beschikbaar"
   },
   "events": {
     "upcoming": "Aankomende Evenementen",

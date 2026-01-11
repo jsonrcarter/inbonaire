@@ -67,7 +67,7 @@
     "cuisine": "Cuisine",
     "vegan": "Vegan",
     "reservations": "Reservations",
-    "specialDeals": "Special Deals",
+    "specialOffers": "Special Offers",
     "loadingDeals": "Loading special deals...",
     "noDealsAvailable": "No deals available at the moment",
     "findRestaurant": "Find Restaurant",
@@ -82,6 +82,16 @@
       "fastFood": "Fast Food",
       "foodTruck": "Food Truck"
     }
+  },
+  "shopping": {
+    "specialOffers": "Special Offers",
+    "loadingOffers": "Loading special offers...",
+    "noOffersAvailable": "No offers available at the moment"
+  },
+  "services": {
+    "specialOffers": "Special Offers",
+    "loadingOffers": "Loading special offers...",
+    "noOffersAvailable": "No offers available at the moment"
   },
   "events": {
     "upcoming": "Upcoming Events",

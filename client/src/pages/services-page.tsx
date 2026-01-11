@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { AppHeader } from "@/components/app-header";
 import { AdBanner } from "@/components/ad-banner";
+import { DealCard } from "@/components/deal-card";
 import { AnimatedLoadingScreen } from "@/components/loading-fallback";
 import { useState, useMemo, useEffect } from "react";
 import { 
@@ -132,6 +133,16 @@ export default function ServicesPage() {
     queryFn: async () => {
       const res = await fetch("/api/businesses?type=SERVICE");
       if (!res.ok) throw new Error("Failed to fetch services");
+      return res.json();
+    }
+  });
+
+  // Fetch service deals
+  const { data: serviceDeals = [], isLoading: dealsLoading } = useQuery({
+    queryKey: ["/api/deals", { businessType: "SERVICE" }],
+    queryFn: async () => {
+      const res = await fetch("/api/deals?businessType=SERVICE");
+      if (!res.ok) throw new Error("Failed to fetch deals");
       return res.json();
     }
   });
@@ -406,6 +417,34 @@ export default function ServicesPage() {
               </Button>
             )}
           </div>
+
+          {/* Special Offers Section */}
+          <section className="mb-6">
+            <div className="flex justify-between items-center mb-3">
+              <h2 className="text-lg font-bold">{t('services.specialOffers')}</h2>
+            </div>
+
+            <div className="overflow-x-auto pb-2 -mx-4 px-4">
+              <div className="flex space-x-3" style={{ minWidth: "max-content" }}>
+                {dealsLoading ? (
+                  <div className="w-full py-8 text-center text-muted-foreground">
+                    {t('services.loadingOffers')}
+                  </div>
+                ) : serviceDeals.length > 0 ? (
+                  serviceDeals.slice(0, 4).map((deal: any) => (
+                    <DealCard
+                      key={deal.id}
+                      deal={deal}
+                    />
+                  ))
+                ) : (
+                  <div className="w-full py-8 text-center text-muted-foreground">
+                    {t('services.noOffersAvailable')}
+                  </div>
+                )}
+              </div>
+            </div>
+          </section>
 
           <div 
             style={getAnimationStyle()}
