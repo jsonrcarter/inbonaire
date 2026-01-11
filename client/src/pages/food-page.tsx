@@ -321,7 +321,7 @@ export default function FoodPage() {
               <button
                 onClick={() => setSelectedCategory("ALL")}
                 className={cn(
-                  "flex flex-col items-center justify-center p-3 rounded-lg border-2 transition-all duration-200",
+                  "flex flex-col items-center justify-center p-3 rounded-lg border-[1.4px] transition-all duration-200",
                   "hover:scale-105 hover:shadow-md cursor-pointer min-h-[80px]",
                   selectedCategory === "ALL"
                     ? "bg-[#FFA600] border-[#FFA600] text-white shadow-lg"
@@ -353,7 +353,7 @@ export default function FoodPage() {
                     key={category.id}
                     onClick={() => setSelectedCategory(category.id)}
                     className={cn(
-                      "flex flex-col items-center justify-center p-3 rounded-lg border-2 transition-all duration-200",
+                      "flex flex-col items-center justify-center p-3 rounded-lg border-[1.4px] transition-all duration-200",
                       "hover:scale-105 hover:shadow-md cursor-pointer min-h-[80px]",
                       isSelected
                         ? "bg-[#FFA600] border-[#FFA600] text-white shadow-lg"

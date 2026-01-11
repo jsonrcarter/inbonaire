@@ -425,7 +425,7 @@ export default function ServicesPage() {
                       key={category.id}
                       onClick={() => handleTabChange(category.id)}
                       className={cn(
-                        "flex flex-col items-center justify-center p-3 rounded-lg border-2 transition-all duration-200",
+                        "flex flex-col items-center justify-center p-3 rounded-lg border-[1.4px] transition-all duration-200",
                         "hover:scale-105 hover:shadow-md",
                         isSelected 
                           ? "bg-[#FFA600] text-white border-[#FFA600] shadow-lg" 
@@ -490,7 +490,7 @@ export default function ServicesPage() {
                           size="sm"
                           onClick={() => setSelectedCategory(category.id)}
                           className={cn(
-                            "rounded-full flex items-center whitespace-nowrap border-2",
+                            "rounded-full flex items-center whitespace-nowrap border-[1.4px]",
                             selectedCategory === category.id 
                               ? "bg-[#FFA600] border-[#FFA600] text-white" 
                               : borderColor
