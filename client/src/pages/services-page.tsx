@@ -417,7 +417,7 @@ export default function ServicesPage() {
                   const isSelected = activeTab === category.id;
                   const IconComponent = getIconFromString(category.icon);
                   
-                  const borderColors = ['border-blue-500/30', 'border-green-500/30', 'border-purple-500/30'];
+                  const borderColors = ['border-blue-500/60', 'border-green-500/60', 'border-purple-500/60'];
                   const borderColor = borderColors[idx % borderColors.length];
                   
                   return (
@@ -480,7 +480,7 @@ export default function ServicesPage() {
                 <ScrollArea className="w-full whitespace-nowrap pb-4">
                   <div className="flex space-x-2 pb-2">
                     {getActiveCategories().map((category, idx) => {
-                      const borderColors = ['border-blue-500/30', 'border-green-500/30', 'border-purple-500/30', 'border-pink-500/30', 'border-orange-500/30'];
+                      const borderColors = ['border-blue-500/60', 'border-green-500/60', 'border-purple-500/60', 'border-pink-500/60', 'border-orange-500/60'];
                       const borderColor = borderColors[idx % borderColors.length];
                       
                       return (

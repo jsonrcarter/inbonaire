@@ -94,7 +94,7 @@ export default function ShoppingPage() {
                   ShoppingBag, Shirt, Apple, Gift, Sofa, Wrench, Laptop
                 }[category.icon] || ShoppingBag;
                 
-                const borderColors = ['border-blue-500/30', 'border-green-500/30', 'border-purple-500/30', 'border-pink-500/30', 'border-orange-500/30', 'border-teal-500/30', 'border-red-500/30'];
+                const borderColors = ['border-blue-500/60', 'border-green-500/60', 'border-purple-500/60', 'border-pink-500/60', 'border-orange-500/60', 'border-teal-500/60', 'border-red-500/60'];
                 const borderColor = borderColors[idx % borderColors.length];
                 
                 return (
