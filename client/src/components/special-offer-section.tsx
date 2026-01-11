@@ -69,8 +69,9 @@ export function SpecialOfferSection({
   const userWalletBalance = walletData?.availableBalance || 0;
   const userAdCredit = 0; // Ad credit system not yet implemented - reserved for future
 
+  // Show all deals sorted by newest first (latest on left)
+  const sortedDeals = [...deals].sort((a, b) => b.id - a.id);
   const activeDeals = deals.filter(d => d.isActive !== false);
-  const hasActiveDeal = activeDeals.length > 0;
 
   const handleCardClick = (deal: Deal) => {
     if (isOwner) {
@@ -148,14 +149,15 @@ export function SpecialOfferSection({
         )}
       </div>
 
-      {activeDeals.length > 0 ? (
-        <div className="flex gap-3 overflow-x-auto pb-2 -mx-4 px-4">
-          {activeDeals.map(deal => (
-            <div key={deal.id} className="relative">
+      {sortedDeals.length > 0 ? (
+        <div className="flex gap-3 overflow-x-auto pb-2 -mx-4 px-4 scrollbar-thin scrollbar-thumb-muted-foreground/20 scrollbar-track-transparent">
+          {sortedDeals.map(deal => (
+            <div key={deal.id} className="relative flex-shrink-0">
               <SpecialOfferCard
                 deal={deal}
                 businessType={businessType}
                 onClick={() => handleCardClick(deal)}
+                isExpired={deal.isActive === false}
               />
               {isOwner && (
                 <Button

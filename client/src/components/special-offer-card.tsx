@@ -26,6 +26,7 @@ interface SpecialOfferCardProps {
   businessType?: string;
   onClick?: () => void;
   compact?: boolean;
+  isExpired?: boolean;
 }
 
 const colorThemes: Record<string, { gradient: string; border: string; badge: string; text: string }> = {
@@ -61,7 +62,7 @@ const colorThemes: Record<string, { gradient: string; border: string; badge: str
   }
 };
 
-export function SpecialOfferCard({ deal, businessType, onClick, compact = false }: SpecialOfferCardProps) {
+export function SpecialOfferCard({ deal, businessType, onClick, compact = false, isExpired = false }: SpecialOfferCardProps) {
   const theme = colorThemes[deal.colorTheme || "pink"] || colorThemes.pink;
   const showDietaryTags = businessType === "RESTAURANT" && deal.dietaryTags && deal.dietaryTags.length > 0;
 
@@ -72,9 +73,14 @@ export function SpecialOfferCard({ deal, businessType, onClick, compact = false 
       whileHover={{ scale: 1.02 }}
       transition={{ duration: 0.2 }}
       onClick={onClick}
-      className="cursor-pointer"
+      className={`cursor-pointer ${isExpired ? 'opacity-60' : ''}`}
     >
-      <Card className={`bg-gradient-to-r ${theme.gradient} ${theme.border} overflow-hidden ${compact ? 'w-[280px]' : 'w-[320px]'} flex-shrink-0`}>
+      <Card className={`bg-gradient-to-r ${isExpired ? 'from-gray-100 to-gray-50 dark:from-gray-900 dark:to-gray-800 border-gray-300 dark:border-gray-700' : `${theme.gradient} ${theme.border}`} overflow-hidden ${compact ? 'w-[280px]' : 'w-[320px]'} flex-shrink-0 relative`}>
+        {isExpired && (
+          <div className="absolute top-2 right-2 z-10">
+            <Badge variant="secondary" className="text-xs bg-gray-500 text-white">Ended</Badge>
+          </div>
+        )}
         <CardContent className={compact ? "p-3" : "p-4"}>
           <div className="flex gap-3">
             {deal.imageUrl && (
