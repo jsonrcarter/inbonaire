@@ -2760,6 +2760,12 @@ app.post("/api/business/setup", async (req, res) => {
   app.get("/api/businesses/:id", async (req, res) => {
     try {
       const id = parseInt(req.params.id);
+      
+      // Validate that id is a valid number
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid business ID" });
+      }
+      
       const business = await storage.getBusiness(id);
 
       if (!business) {
