@@ -1,0 +1,126 @@
+{
+  "scope": "User Dashboard",
+  "applicableAccounts": ["Consumer", "SuperAdmin"],
+  "excludedAccounts": ["Business"],
+  "description": "Active pool shares and ticket management for logged-in users",
+  "activePoolShares": {
+    "location": "Dashboard > Orders > Active Pool Shares",
+    "poolCardInteraction": {
+      "onTap": "openPopup"
+    },
+    "popup": {
+      "sections": {
+        "orderDetails": {
+          "display": [
+            "orderItems",
+            "pricePerItem",
+            "totalPrice",
+            "itemAddedByDisplayName"
+          ]
+        },
+        "poolParticipants": {
+          "display": [
+            "participantDisplayName",
+            "amountContributed"
+          ]
+        },
+        "payment": {
+          "paymentButton": {
+            "visibleTo": "currentLoggedInUserOnly",
+            "paymentMethod": "inWalletOnly"
+          }
+        },
+        "businessInfo": {
+          "display": ["businessName"],
+          "conditionalButtons": {
+            "restaurant": "View Menu",
+            "service": "View Services"
+          },
+          "visitBusinessProfileButton": true
+        },
+        "poolIdentification": {
+          "display": [
+            "poolIdNumber",
+            "uniquePoolQRCode"
+          ]
+        },
+        "inviteToPool": {
+          "enabled": true,
+          "onTap": {
+            "action": "openFriendsListPopup",
+            "result": "sendPoolInvite"
+          }
+        }
+      }
+    }
+  },
+  "tickets": {
+    "location": "Dashboard > Tickets",
+    "displayStyle": "verticalScrollCards",
+    "ticketCard": {
+      "display": [
+        "eventPosterThumbnail",
+        "eventName",
+        "eventDateTime"
+      ],
+      "giftIndicator": {
+        "enabled": true,
+        "displayCondition": "ticketReceivedAsGift"
+      }
+    },
+    "ticketCardInteraction": {
+      "onTap": "openPopup"
+    },
+    "ticketPopup": {
+      "layout": "posterLeftContentRight",
+      "content": {
+        "eventInfo": [
+          "largeEventPoster",
+          "eventTitleBold",
+          "eventDateTime",
+          "eventLocation",
+          "eventDescription"
+        ],
+        "giftInfo": {
+          "displaySenderName": true,
+          "displayCondition": "ticketReceivedAsGift"
+        },
+        "ticketQRCode": {
+          "uniquePerTicket": true,
+          "tapToExpand": {
+            "enabled": true,
+            "display": "largeCentered",
+            "optimizedForScanning": true
+          }
+        }
+      }
+    }
+  },
+  "systemWideBusinessQRScanner": {
+    "requiredFor": "businessAccountsThatListEvents",
+    "scannerCapabilities": [
+      "scanEventTickets",
+      "scanPoolQRCodes",
+      "scanChallengeQRCodes",
+      "scanProductQRCodes"
+    ],
+    "validation": [
+      "authenticity",
+      "usageStatus",
+      "ownership"
+    ],
+    "scanLocation": "BusinessDashboard",
+    "scanEnvironment": "inAppOnly"
+  },
+  "generalRules": {
+    "loginRequired": true,
+    "useReusableModals": true,
+    "realTimeUpdates": true,
+    "dataSecurity": true,
+    "qrCodes": {
+      "unique": true,
+      "tamperResistant": true,
+      "backendVerified": true
+    }
+  }
+}
