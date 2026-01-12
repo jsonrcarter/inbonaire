@@ -54,6 +54,7 @@ import { useSwipeRegistration } from "@/hooks/use-swipe-registration";
 import { NavigationStep } from "@/lib/navigation-sequence";
 import { useSwipeNavigation } from "@/contexts/swipe-navigation-context";
 import { useLanguage } from '@/hooks/use-language';
+import { ViewServicesPopup } from "@/components/view-services-popup";
 
 export default function ServicesPage() {
   const { t } = useLanguage();
@@ -68,6 +69,8 @@ export default function ServicesPage() {
   const { hasBusinessAccount } = useBusinessAccount();
   const { toast } = useToast();
   const [showBackToTop, setShowBackToTop] = useState(false);
+  const [showServicesPopup, setShowServicesPopup] = useState(false);
+  const [selectedServiceBusiness, setSelectedServiceBusiness] = useState<any>(null);
 
   useSwipeRegistration({
     type: 'services-subtab',
@@ -683,7 +686,11 @@ export default function ServicesPage() {
                             <Button
                               size="sm"
                               className="w-full mt-auto bg-[#FFA600] hover:bg-[#E69500] text-white"
-                              onClick={() => navigate(`/business/${service.id}`)}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setSelectedServiceBusiness(service);
+                                setShowServicesPopup(true);
+                              }}
                             >
                               View Services
                             </Button>
@@ -1062,6 +1069,22 @@ export default function ServicesPage() {
           )}
         </DialogContent>
       </Dialog>
+
+      {/* View Services Popup */}
+      <ViewServicesPopup
+        isOpen={showServicesPopup}
+        onClose={() => {
+          setShowServicesPopup(false);
+          setSelectedServiceBusiness(null);
+        }}
+        business={selectedServiceBusiness}
+        onVisitProfile={() => {
+          setShowServicesPopup(false);
+          if (selectedServiceBusiness) {
+            navigate(`/business/${selectedServiceBusiness.id}`);
+          }
+        }}
+      />
     </div>
   );
 }

@@ -59,3 +59,25 @@ Implemented ~30 missing/mock endpoints with proper security patterns:
 - RestaurantDemo (Account #2)
 - ShopDemo (Account #3)  
 - ServiceDemo (Account #4)
+
+### Big Job 2 - UI/UX Improvements (In Progress - January 2026)
+Implementing 15 UI/UX improvements across all tabs:
+
+**Completed (12/15):**
+1. **SpecialOfferPopup** - Integrated into DealCard with photo, business name, dietary filters, pricing, and action buttons
+2. **Food Tab Budget Filter** - Hides business cards, shows only menu items/offers under $14
+3. **Meal/Drink/Dessert Classification** - Added itemType enum and budgetEligible field, budget API excludes drinks/desserts
+4. **Fast Food Icon** - Changed from UtensilsCrossed to Sandwich icon
+5. **Restaurant Card Rules** - Max 2 tags, removed Takeout indicator, max 3 indicators total
+6. **Food Tab Favorites** - Section at bottom for logged-in users
+7. **ViewServicesPopup** - New component for Services Tab with services list and Visit Profile
+8. **Services Tab Favorites** - Section at bottom for logged-in users  
+9. **Shopping Tab** - Correct icons for Health/Home Shop, hideDietaryFilters on DealCard
+10. **Header Modals** - Location and Language modals for logged-out users
+11. **Theme Schedule** - User-configurable hours for auto light/dark mode with validation (chronological order enforced)
+12. **Budget Eligibility Toggle** - Added itemType selector and budgetEligible toggle to menu item form (auto-disabled for drinks/desserts)
+
+**Remaining (3/15):**
+- Community Challenges section in Business Dashboard ($12.62 cost, max 1 active)
+- Events Tab payment blocking until gift tickets assigned
+- Category selection limit for restaurants (min 1, max 2)

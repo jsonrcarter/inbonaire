@@ -2,6 +2,8 @@ import { PremiumTag } from "./premium-tag";
 import { format } from "date-fns";
 import { useLocation } from "wouter";
 import { cn } from "@/lib/utils";
+import { useState } from "react";
+import { SpecialOfferDetailModal } from "./special-offer-detail-modal";
 
 interface DealCardProps {
   deal: {
@@ -20,28 +22,63 @@ interface DealCardProps {
       dealPrice?: number;
       originalPrice?: number;
       showDealPrice?: boolean;
+      businessType?: string;
     };
   };
   hideDietaryFilters?: boolean;
+  usePopup?: boolean;
+  businessType?: string;
 }
 
-export function DealCard({ deal, hideDietaryFilters = false }: DealCardProps) {
+export function DealCard({ deal, hideDietaryFilters = false, usePopup = true, businessType }: DealCardProps) {
   const [, navigate] = useLocation();
+  const [showOfferModal, setShowOfferModal] = useState(false);
 
-  // Fake logo system for development
   const fakeLogos = ["🍕", "🍣", "🍔", "🥗", "🌮", "🍝", "🥘", "🍜", "🍽️"];
   const randomLogo = fakeLogos[Math.floor(Math.random() * fakeLogos.length)];
 
-  // Safety check - if business data is missing, don't render
   if (!deal || !deal.business) {
     return null;
   }
 
-  const handleVisitPage = () => {
-    navigate(`/business/${deal.business.id}`);
+  const handleClick = () => {
+    if (usePopup) {
+      setShowOfferModal(true);
+    } else {
+      navigate(`/business/${deal.business.id}`);
+    }
+  };
+
+  const handleAddToCart = () => {
+    setShowOfferModal(false);
+    navigate(`/business/${deal.business.id}?addToCart=${deal.id}`);
+  };
+
+  const handleSendGift = () => {
+    setShowOfferModal(false);
+    navigate(`/business/${deal.business.id}?sendGift=${deal.id}`);
+  };
+
+  const modalDeal = {
+    id: deal.id,
+    title: deal.title,
+    description: deal.description,
+    imageUrl: deal.imageUrl,
+    discount: deal.discount,
+    validUntil: deal.validUntil,
+    isGiftable: true,
+    dietaryTags: deal.business.dietary,
+    originalPrice: deal.business.originalPrice,
+    dealPrice: deal.business.dealPrice,
+    business: {
+      id: deal.business.id,
+      name: deal.business.name,
+      businessType: businessType || deal.business.businessType
+    }
   };
 
   return (
+    <>
     <div 
       className={cn(
         "deal-card rounded-xl p-3 bg-card border border-border",
@@ -49,7 +86,7 @@ export function DealCard({ deal, hideDietaryFilters = false }: DealCardProps) {
         "hover:shadow-md hover:scale-[1.02] flex-shrink-0 w-[280px] sm:w-[320px]",
         "cursor-pointer"
       )}
-      onClick={handleVisitPage}
+      onClick={handleClick}
     >
       {/* Left Column - Round Logo (30% width) */}
       <div className="flex-shrink-0">
@@ -131,5 +168,15 @@ export function DealCard({ deal, hideDietaryFilters = false }: DealCardProps) {
         </p>
       </div>
     </div>
+
+    <SpecialOfferDetailModal
+      isOpen={showOfferModal}
+      onClose={() => setShowOfferModal(false)}
+      deal={modalDeal}
+      businessType={businessType || deal.business.businessType}
+      onAddToCart={handleAddToCart}
+      onSendGift={handleSendGift}
+    />
+    </>
   );
 }

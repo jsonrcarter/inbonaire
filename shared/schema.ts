@@ -1038,6 +1038,15 @@ export const quantityModeEnum = pgEnum('quantity_mode', [
   'NEUTRAL'
 ]);
 
+// Menu item type enum (for budget filter - only meals are budget eligible)
+export const menuItemTypeEnum = pgEnum('menu_item_type', [
+  'MEAL',
+  'DRINK',
+  'DESSERT',
+  'APPETIZER',
+  'SIDE'
+]);
+
 // Permission types enum
 export const permissionTypeEnum = pgEnum('permission_type', [
   'READ',
@@ -1355,6 +1364,8 @@ export const menuItems = pgTable("menu_items", {
   quantityMode: quantityModeEnum("quantity_mode").default('NEUTRAL'),
   teamsSyncOverride: boolean("teams_sync_override").default(false),
   displayOrder: integer("display_order").default(999),
+  itemType: menuItemTypeEnum("item_type").default('MEAL'),
+  budgetEligible: boolean("budget_eligible").default(true),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });

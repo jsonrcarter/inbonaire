@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Search, ArrowLeft, Menu, Bell, User, Home, MapPin, Heart, Settings, HelpCircle, LogOut, LayoutDashboard, MessageCircle } from "lucide-react";
+import { Search, ArrowLeft, Menu, Bell, User, Home, MapPin, Heart, Settings, HelpCircle, LogOut, LayoutDashboard, MessageCircle, Globe, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -11,6 +11,12 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { useLocation } from "wouter";
 import { useAuth } from "@/hooks/use-auth";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -38,9 +44,12 @@ export function AppHeader({
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const { user, logoutMutation } = useAuth();
   const { theme } = useTheme();
-  const { t } = useLanguage();
-  const [hasNewMessages, setHasNewMessages] = useState(true); // Demo: set to true to show notification
+  const { t, language, setLanguage, availableLanguages } = useLanguage();
+  const [hasNewMessages, setHasNewMessages] = useState(true);
   const [isVibrating, setIsVibrating] = useState(false);
+  const [showLocationModal, setShowLocationModal] = useState(false);
+  const [showLanguageModal, setShowLanguageModal] = useState(false);
+  const [selectedLocation] = useState("Bonaire");
 
   const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const query = e.target.value;
@@ -176,16 +185,12 @@ export function AppHeader({
               <DropdownMenuSeparator />
               
               {/* Location and Language for all users */}
-              <DropdownMenuItem onClick={() => navigate('/location-settings')}>
+              <DropdownMenuItem onClick={() => user ? navigate('/location-settings') : setShowLocationModal(true)}>
                 <MapPin className="h-4 w-4 mr-2" />
                 {t('navigation.locationSettings', 'Location')}
               </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => navigate('/settings/language')}>
-                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4 mr-2">
-                  <circle cx="12" cy="12" r="10"/>
-                  <line x1="2" y1="12" x2="22" y2="12"/>
-                  <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>
-                </svg>
+              <DropdownMenuItem onClick={() => user ? navigate('/settings/language') : setShowLanguageModal(true)}>
+                <Globe className="h-4 w-4 mr-2" />
                 {t('navigation.language', 'Language')}
               </DropdownMenuItem>
 
@@ -271,9 +276,83 @@ export function AppHeader({
         </div>
       </div>
 
+      {/* Location Modal for logged-out users */}
+      <Dialog open={showLocationModal} onOpenChange={setShowLocationModal}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <MapPin className="h-5 w-5" />
+              {t('navigation.locationSettings', 'Location')}
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <p className="text-sm text-muted-foreground">
+              {t('location.currentlyServing', 'inBonaire currently serves the beautiful island of Bonaire.')}
+            </p>
+            <div className="flex items-center justify-between p-3 border rounded-lg bg-muted/30">
+              <div className="flex items-center gap-3">
+                <span className="text-2xl">🇧🇶</span>
+                <div>
+                  <p className="font-medium">Bonaire</p>
+                  <p className="text-xs text-muted-foreground">Caribbean Netherlands</p>
+                </div>
+              </div>
+              <Check className="h-5 w-5 text-green-500" />
+            </div>
+            <p className="text-xs text-muted-foreground text-center">
+              {t('location.moreLocations', 'More locations coming soon!')}
+            </p>
+          </div>
+          <Button className="w-full" onClick={() => setShowLocationModal(false)}>
+            {t('common.close', 'Close')}
+          </Button>
+        </DialogContent>
+      </Dialog>
 
-
-
+      {/* Language Modal for logged-out users */}
+      <Dialog open={showLanguageModal} onOpenChange={setShowLanguageModal}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Globe className="h-5 w-5" />
+              {t('navigation.language', 'Language')}
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-2 py-4">
+            {[
+              { code: 'en', name: 'English', flag: '🇺🇸' },
+              { code: 'nl', name: 'Nederlands', flag: '🇳🇱' },
+              { code: 'es', name: 'Español', flag: '🇪🇸' },
+              { code: 'pap', name: 'Papiamento', flag: '🇧🇶' }
+            ].map((lang) => (
+              <button
+                key={lang.code}
+                onClick={() => {
+                  setLanguage(lang.code);
+                  setShowLanguageModal(false);
+                }}
+                className={cn(
+                  "flex items-center justify-between w-full p-3 border rounded-lg transition-colors",
+                  language === lang.code 
+                    ? "bg-primary/10 border-primary" 
+                    : "bg-muted/30 hover:bg-muted/50"
+                )}
+              >
+                <div className="flex items-center gap-3">
+                  <span className="text-xl">{lang.flag}</span>
+                  <span className="font-medium">{lang.name}</span>
+                </div>
+                {language === lang.code && (
+                  <Check className="h-5 w-5 text-primary" />
+                )}
+              </button>
+            ))}
+          </div>
+          <Button variant="outline" className="w-full" onClick={() => setShowLanguageModal(false)}>
+            {t('common.close', 'Close')}
+          </Button>
+        </DialogContent>
+      </Dialog>
     </header>
   );
 }

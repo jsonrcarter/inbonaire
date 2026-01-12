@@ -9,7 +9,7 @@ import { DietaryFilters } from "@/components/dietary-filters";
 import { LoadingSkeleton, ErrorFallback } from "@/components/loading-skeleton";
 import React, { useState, useCallback, useEffect } from "react";
 import useEmblaCarousel from 'embla-carousel-react';
-import { ArrowLeft, ArrowRight, LayoutGrid, TreePalm, Wine, Globe, UtensilsCrossed, Truck, Home } from 'lucide-react';
+import { ArrowLeft, ArrowRight, LayoutGrid, TreePalm, Wine, Globe, Sandwich, Truck, Home } from 'lucide-react';
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
@@ -133,7 +133,7 @@ export default function FoodPage() {
     { id: "LOCAL_SOUL_FOOD", label: t('food.categories.localSoulFood'), icon: TreePalm },
     { id: "FINE_DINING", label: t('food.categories.fineDining'), icon: Wine },
     { id: "INTERNATIONAL", label: t('food.categories.international'), icon: Globe },
-    { id: "FAST_FOOD", label: t('food.categories.fastFood'), icon: UtensilsCrossed },
+    { id: "FAST_FOOD", label: t('food.categories.fastFood'), icon: Sandwich },
     { id: "FOOD_TRUCK", label: t('food.categories.foodTruck'), icon: Truck },
     { id: "HOME_KITCHEN", label: t('food.categories.homeKitchen', 'Home Kitchen'), icon: Home }
   ];

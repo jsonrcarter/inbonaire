@@ -35,6 +35,8 @@ const menuItemSchema = z.object({
   category: z.string().min(1, "Category is required"),
   imageUrl: z.string().url("Must be a valid URL").optional().or(z.literal("")),
   isAvailable: z.boolean().default(true),
+  budgetEligible: z.boolean().default(true),
+  itemType: z.enum(["MEAL", "APPETIZER", "DRINK", "DESSERT"]).default("MEAL"),
   dietaryTags: z.array(z.string()).default([]),
   preparationTime: z.coerce.number().int().min(0, "Preparation time must be positive").optional(),
   calories: z.coerce.number().int().min(0, "Calories must be positive").optional(),
@@ -78,6 +80,8 @@ export function MenuItemUploadForm({ businessId }: MenuItemUploadFormProps) {
       category: "",
       imageUrl: "",
       isAvailable: true,
+      budgetEligible: true,
+      itemType: "MEAL",
       dietaryTags: [],
       preparationTime: undefined,
       calories: undefined,
@@ -465,6 +469,39 @@ export function MenuItemUploadForm({ businessId }: MenuItemUploadFormProps) {
           )}
         </div>
 
+        {/* Item Type Selection */}
+        <FormField
+          control={form.control}
+          name="itemType"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Item Type*</FormLabel>
+              <Select 
+                onValueChange={(value) => {
+                  field.onChange(value);
+                  if (value === "DRINK" || value === "DESSERT") {
+                    form.setValue("budgetEligible", false);
+                  }
+                }} 
+                defaultValue={field.value}
+              >
+                <FormControl>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select item type" />
+                  </SelectTrigger>
+                </FormControl>
+                <SelectContent>
+                  <SelectItem value="MEAL">Meal (Main Course)</SelectItem>
+                  <SelectItem value="APPETIZER">Appetizer / Starter</SelectItem>
+                  <SelectItem value="DRINK">Drink / Beverage</SelectItem>
+                  <SelectItem value="DESSERT">Dessert</SelectItem>
+                </SelectContent>
+              </Select>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
         {/* Availability Toggle */}
         <FormField
           control={form.control}
@@ -487,6 +524,35 @@ export function MenuItemUploadForm({ businessId }: MenuItemUploadFormProps) {
           )}
         />
 
+        {/* Budget Eligibility Toggle */}
+        <FormField
+          control={form.control}
+          name="budgetEligible"
+          render={({ field }) => {
+            const itemType = form.watch("itemType");
+            const isNotEligible = itemType === "DRINK" || itemType === "DESSERT";
+            return (
+              <FormItem className="flex flex-row items-center justify-between rounded-lg border p-4">
+                <div className="space-y-0.5">
+                  <FormLabel className="text-base">Budget Eligible</FormLabel>
+                  <div className="text-sm text-muted-foreground">
+                    {isNotEligible 
+                      ? "Drinks and desserts are not eligible for budget filter"
+                      : "Include this item in \"Budget-Friendly\" filter results (only meals and appetizers under $14 qualify)"}
+                  </div>
+                </div>
+                <FormControl>
+                  <Switch
+                    checked={isNotEligible ? false : field.value}
+                    onCheckedChange={field.onChange}
+                    disabled={isNotEligible}
+                  />
+                </FormControl>
+              </FormItem>
+            );
+          }}
+        />
+
         {/* Submit Button */}
         <div className="flex gap-4">
           <Button
@@ -501,7 +567,21 @@ export function MenuItemUploadForm({ businessId }: MenuItemUploadFormProps) {
             type="button"
             variant="outline"
             onClick={() => {
-              form.reset();
+              form.reset({
+                name: "",
+                description: "",
+                price: 0,
+                category: "",
+                imageUrl: "",
+                isAvailable: true,
+                budgetEligible: true,
+                itemType: "MEAL",
+                dietaryTags: [],
+                preparationTime: undefined,
+                calories: undefined,
+                spiceLevel: undefined,
+                allergens: [],
+              });
               setImageFile(null);
               setImagePreview(null);
               setUploadedImageUrl(null);

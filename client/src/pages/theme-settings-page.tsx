@@ -13,7 +13,7 @@ import { cn } from "@/lib/utils";
 import { useLanguage } from "@/hooks/use-language";
 
 export default function ThemeSettingsPage() {
-  const { theme, actualTheme, setTheme } = useTheme();
+  const { theme, actualTheme, setTheme, schedule, setSchedule } = useTheme();
   const [, navigate] = useLocation();
   const { user } = useAuth();
   const { t } = useLanguage();
@@ -22,6 +22,34 @@ export default function ThemeSettingsPage() {
 
   // Local state to track the animation
   const [isAnimating, setIsAnimating] = useState(false);
+  const [editingSchedule, setEditingSchedule] = useState(false);
+  const [localSchedule, setLocalSchedule] = useState(schedule);
+
+  const formatHour = (hour: number) => {
+    return `${hour.toString().padStart(2, '0')}:00`;
+  };
+
+  // Validate schedule: lightStart < sunsetStart < darkStart
+  const isScheduleValid = () => {
+    return localSchedule.lightStart < localSchedule.sunsetStart && 
+           localSchedule.sunsetStart < localSchedule.darkStart;
+  };
+
+  const getScheduleError = () => {
+    if (localSchedule.lightStart >= localSchedule.sunsetStart) {
+      return "Light mode must start before Sunset mode";
+    }
+    if (localSchedule.sunsetStart >= localSchedule.darkStart) {
+      return "Sunset mode must start before Dark mode";
+    }
+    return null;
+  };
+
+  const handleSaveSchedule = () => {
+    if (!isScheduleValid()) return;
+    setSchedule(localSchedule);
+    setEditingSchedule(false);
+  };
 
   const handleThemeSelect = (newTheme: 'light' | 'dark' | 'sunset' | 'automatic') => {
     setIsAnimating(true);
@@ -187,22 +215,99 @@ export default function ThemeSettingsPage() {
                 </div>
               </div>
               
-              {/* Automatic Mode Info */}
+              {/* Automatic Mode Info with Customizable Schedule */}
               {theme === 'automatic' && (
                 <div className={cn(
                   "mb-4 p-3 rounded-lg",
                   isDarkMode ? "bg-gray-800" : "bg-gray-100"
                 )}>
-                  <div className="flex items-center gap-2 mb-2">
-                    <Clock className="h-4 w-4 text-blue-500" />
-                    <span className="font-medium text-sm">{t('settings.autoLighting')}</span>
+                  <div className="flex items-center justify-between mb-2">
+                    <div className="flex items-center gap-2">
+                      <Clock className="h-4 w-4 text-blue-500" />
+                      <span className="font-medium text-sm">{t('settings.autoLighting')}</span>
+                    </div>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => {
+                        setLocalSchedule(schedule);
+                        setEditingSchedule(!editingSchedule);
+                      }}
+                      className="text-xs h-7"
+                    >
+                      {editingSchedule ? 'Cancel' : 'Customize'}
+                    </Button>
                   </div>
-                  <div className="text-sm text-muted-foreground space-y-1">
-                    <p><span className="font-medium">8:00 - 17:00:</span> Light mode</p>
-                    <p><span className="font-medium">17:00 - 21:00:</span> Sunset mode</p>
-                    <p><span className="font-medium">21:00 - 8:00:</span> Dark mode</p>
-                    <p className="mt-2 text-xs">Currently showing: <span className="font-medium capitalize">{actualTheme}</span> mode</p>
-                  </div>
+                  
+                  {editingSchedule ? (
+                    <div className="space-y-3">
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between">
+                          <label className="text-sm font-medium">Light mode starts at:</label>
+                          <select
+                            value={localSchedule.lightStart}
+                            onChange={(e) => setLocalSchedule({...localSchedule, lightStart: parseInt(e.target.value)})}
+                            className={cn(
+                              "px-2 py-1 rounded border text-sm",
+                              isDarkMode ? "bg-gray-700 border-gray-600" : "bg-white border-gray-300"
+                            )}
+                          >
+                            {Array.from({length: 24}, (_, i) => (
+                              <option key={i} value={i}>{formatHour(i)}</option>
+                            ))}
+                          </select>
+                        </div>
+                        <div className="flex items-center justify-between">
+                          <label className="text-sm font-medium">Sunset mode starts at:</label>
+                          <select
+                            value={localSchedule.sunsetStart}
+                            onChange={(e) => setLocalSchedule({...localSchedule, sunsetStart: parseInt(e.target.value)})}
+                            className={cn(
+                              "px-2 py-1 rounded border text-sm",
+                              isDarkMode ? "bg-gray-700 border-gray-600" : "bg-white border-gray-300"
+                            )}
+                          >
+                            {Array.from({length: 24}, (_, i) => (
+                              <option key={i} value={i}>{formatHour(i)}</option>
+                            ))}
+                          </select>
+                        </div>
+                        <div className="flex items-center justify-between">
+                          <label className="text-sm font-medium">Dark mode starts at:</label>
+                          <select
+                            value={localSchedule.darkStart}
+                            onChange={(e) => setLocalSchedule({...localSchedule, darkStart: parseInt(e.target.value)})}
+                            className={cn(
+                              "px-2 py-1 rounded border text-sm",
+                              isDarkMode ? "bg-gray-700 border-gray-600" : "bg-white border-gray-300"
+                            )}
+                          >
+                            {Array.from({length: 24}, (_, i) => (
+                              <option key={i} value={i}>{formatHour(i)}</option>
+                            ))}
+                          </select>
+                        </div>
+                      </div>
+                      {getScheduleError() && (
+                        <p className="text-xs text-red-500">{getScheduleError()}</p>
+                      )}
+                      <Button
+                        size="sm"
+                        onClick={handleSaveSchedule}
+                        disabled={!isScheduleValid()}
+                        className="w-full bg-[#FFA600] hover:bg-[#E69500] text-white disabled:opacity-50"
+                      >
+                        Save Schedule
+                      </Button>
+                    </div>
+                  ) : (
+                    <div className="text-sm text-muted-foreground space-y-1">
+                      <p><span className="font-medium">{formatHour(schedule.lightStart)} - {formatHour(schedule.sunsetStart)}:</span> Light mode</p>
+                      <p><span className="font-medium">{formatHour(schedule.sunsetStart)} - {formatHour(schedule.darkStart)}:</span> Sunset mode</p>
+                      <p><span className="font-medium">{formatHour(schedule.darkStart)} - {formatHour(schedule.lightStart)}:</span> Dark mode</p>
+                      <p className="mt-2 text-xs">Currently showing: <span className="font-medium capitalize">{actualTheme}</span> mode</p>
+                    </div>
+                  )}
                 </div>
               )}
               

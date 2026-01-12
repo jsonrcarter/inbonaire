@@ -6483,17 +6483,18 @@ app.post("/api/business/setup", async (req, res) => {
   app.get('/api/budget-menu-items', async (req, res) => {
     try {
       const priceLimit = parseFloat(req.query.maxPrice as string) || 14.00;
-      const category = req.query.category as string || 'meal';
       
       // Get all menu items
       const allMenuItems = await storage.getAllMenuItems();
       
-      // Filter by price and category (only "meal" category allowed for budget)
+      // Filter by price, itemType, and budgetEligible
       const budgetItems = await Promise.all(
         allMenuItems
           .filter(item => {
             const price = typeof item.price === 'string' ? parseFloat(item.price) : Number(item.price);
-            return price <= priceLimit && !isNaN(price);
+            // Check budgetEligible field (defaults to true if not set)
+            const isBudgetEligible = (item as any).budgetEligible !== false;
+            return price <= priceLimit && !isNaN(price) && isBudgetEligible;
           })
           .map(async (item) => {
             const business = await storage.getBusinessById(item.businessId);
@@ -6501,8 +6502,16 @@ app.post("/api/business/setup", async (req, res) => {
             const menuCategory = await storage.getMenuCategory(item.categoryId);
             const categoryName = menuCategory?.name?.toLowerCase() || '';
             
-            // Filter by meal category (exclude drinks, desserts)
-            const isMeal = !['drink', 'drinks', 'beverage', 'beverages', 'dessert', 'desserts'].includes(categoryName);
+            // Use itemType field if available, otherwise fallback to category name check
+            // Only MEAL and APPETIZER types are budget eligible (exclude DRINK, DESSERT, SIDE)
+            let isMeal = true;
+            const itemType = (item as any).itemType;
+            if (itemType) {
+              isMeal = itemType === 'MEAL' || itemType === 'APPETIZER';
+            } else {
+              // Fallback: filter by category name (exclude drinks, desserts)
+              isMeal = !['drink', 'drinks', 'beverage', 'beverages', 'dessert', 'desserts'].includes(categoryName);
+            }
             
             return {
               ...item,
@@ -6514,7 +6523,7 @@ app.post("/api/business/setup", async (req, res) => {
           })
       );
       
-      // Only return meal items
+      // Only return meal items from restaurants
       const mealItems = budgetItems.filter(item => item.isMeal && item.business?.businessType === 'RESTAURANT');
       
       res.json(mealItems);
