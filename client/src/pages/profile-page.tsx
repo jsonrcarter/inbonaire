@@ -152,6 +152,14 @@ export default function ProfilePage() {
   const [showWishlistPopup, setShowWishlistPopup] = React.useState(false);
   const [showChallengesPopup, setShowChallengesPopup] = React.useState(false);
   const [showConfirmedEventsPopup, setShowConfirmedEventsPopup] = React.useState(false);
+  const [showPoolSharePopup, setShowPoolSharePopup] = React.useState(false);
+  const [showPoolDetailPopup, setShowPoolDetailPopup] = React.useState(false);
+  const [selectedPool, setSelectedPool] = React.useState<any>(null);
+  const [poolContributionAmount, setPoolContributionAmount] = React.useState('');
+  const [showTicketsPopup, setShowTicketsPopup] = React.useState(false);
+  const [showTicketDetailPopup, setShowTicketDetailPopup] = React.useState(false);
+  const [selectedTicket, setSelectedTicket] = React.useState<any>(null);
+  const [ticketQrExpanded, setTicketQrExpanded] = React.useState(false);
   const [isEditingDisplayName, setIsEditingDisplayName] = React.useState(false);
   const [editedDisplayName, setEditedDisplayName] = React.useState((user as any)?.displayName || user?.fullName || '');
   const [isUploadingBanner, setIsUploadingBanner] = React.useState(false);
@@ -261,10 +269,17 @@ export default function ProfilePage() {
     ]
   };
 
-  const mockPools = [
-    { id: 1, name: "Birthday Party", total: 250, paid: 180, participants: 5, status: "ACTIVE" },
-    { id: 2, name: "Team Dinner", total: 150, paid: 150, participants: 6, status: "COMPLETED" }
-  ];
+  // Fetch active pool shares
+  const { data: poolShares = [], isLoading: loadingPools } = useQuery<any[]>({
+    queryKey: ["/api/pool-shares"],
+    enabled: !!user
+  });
+
+  // Fetch pending pool invites
+  const { data: poolInvites = [] } = useQuery<any[]>({
+    queryKey: ["/api/pool-invites"],
+    enabled: !!user
+  });
 
   const mockFriendRequests = [
     { id: 1, username: "john_doe", fullName: "John Doe", time: "2 hours ago" },
@@ -672,6 +687,53 @@ export default function ProfilePage() {
     }
   });
 
+  // Pool invite response mutation
+  const poolInviteResponseMutation = useMutation({
+    mutationFn: async ({ inviteId, accept }: { inviteId: number; accept: boolean }) => {
+      const res = await apiRequest('POST', `/api/pool-invites/${inviteId}/respond`, { accept });
+      return res.json();
+    },
+    onSuccess: (_, { accept }) => {
+      queryClient.invalidateQueries({ queryKey: ['/api/pool-invites'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/pool-shares'] });
+      toast({ title: accept ? "Joined pool" : "Declined invite" });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to respond to invite.", variant: "destructive" });
+    }
+  });
+
+  const handlePoolInviteResponse = (inviteId: number, accept: boolean) => {
+    poolInviteResponseMutation.mutate({ inviteId, accept });
+  };
+
+  // Pool contribution mutation
+  const poolContributeMutation = useMutation({
+    mutationFn: async ({ poolId, amount }: { poolId: number; amount: string }) => {
+      const res = await apiRequest('POST', `/api/pool-shares/${poolId}/contribute`, { amount });
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/pool-shares'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/user'] });
+      toast({ title: "Contribution successful!" });
+      setPoolContributionAmount('');
+    },
+    onError: (error: any) => {
+      toast({ title: "Error", description: error?.message || "Failed to contribute.", variant: "destructive" });
+    }
+  });
+
+  const handlePoolContribute = () => {
+    if (!selectedPool || !poolContributionAmount) return;
+    const amount = parseFloat(poolContributionAmount);
+    if (isNaN(amount) || amount <= 0) {
+      toast({ title: "Invalid amount", variant: "destructive" });
+      return;
+    }
+    poolContributeMutation.mutate({ poolId: selectedPool.id, amount: poolContributionAmount });
+  };
+
   // Handler functions for detail dialogs
   const openFavoriteDetails = (fav: any) => {
     setSelectedFavorite(fav);
@@ -691,7 +753,7 @@ export default function ProfilePage() {
   };
 
   const pendingGiftsCount = mockGiftRequests.received.length + mockGiftRequests.sent.length;
-  const activePools = mockPools.filter(p => p.status === 'ACTIVE');
+  const activePools = poolShares.filter((p: any) => p.status === 'OPEN' || p.status === 'COLLECTING');
 
   // Loading state
   if (isLoading) {
@@ -1024,35 +1086,81 @@ export default function ProfilePage() {
             {/* Active Pool Shares */}
             <Card data-testid="pool-shares-card">
               <CardHeader className="pb-3">
-                <div className="flex items-center gap-3">
-                  <Wallet className="h-6 w-6 text-primary" />
-                  <div>
-                    <CardTitle className="text-lg">Active Pool Shares</CardTitle>
-                    <CardDescription>{activePools.length} active pools</CardDescription>
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-3">
+                    <div className="relative">
+                      <Users className="h-6 w-6 text-primary" />
+                      {poolInvites.length > 0 && (
+                        <Badge className="absolute -top-2 -right-2 h-5 w-5 flex items-center justify-center p-0 text-xs">
+                          {poolInvites.length}
+                        </Badge>
+                      )}
+                    </div>
+                    <div>
+                      <CardTitle className="text-lg">Active Pool Shares</CardTitle>
+                      <CardDescription>{activePools.length} active pools{poolInvites.length > 0 ? `, ${poolInvites.length} pending invite${poolInvites.length > 1 ? 's' : ''}` : ''}</CardDescription>
+                    </div>
                   </div>
+                  <Button variant="outline" size="sm" onClick={() => setShowPoolSharePopup(true)}>
+                    View All
+                  </Button>
                 </div>
               </CardHeader>
               <CardContent>
-                {activePools.length === 0 ? (
+                {loadingPools ? (
+                  <div className="space-y-2">
+                    {[1, 2].map((i) => (
+                      <Skeleton key={i} className="h-16 w-full" />
+                    ))}
+                  </div>
+                ) : activePools.length === 0 && poolInvites.length === 0 ? (
                   <div className="text-center py-4 text-muted-foreground">
                     <p className="text-sm">No active pools</p>
                     <p className="text-xs mt-1">Create a pool to split payments with friends!</p>
                   </div>
                 ) : (
                   <div className="space-y-3">
-                    {activePools.map((pool) => (
-                      <div key={pool.id} className="p-3 bg-muted/50 rounded-lg space-y-2" data-testid={`pool-item-${pool.id}`}>
+                    {/* Pool Invites */}
+                    {poolInvites.slice(0, 2).map((invite: any) => (
+                      <div key={invite.id} className="p-3 bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800 rounded-lg space-y-2" data-testid={`pool-invite-${invite.id}`}>
                         <div className="flex items-center justify-between">
-                          <p className="font-medium text-sm">{pool.name}</p>
-                          <Badge>Active</Badge>
+                          <p className="font-medium text-sm">{invite.business?.name || 'Pool Invitation'}</p>
+                          <Badge variant="outline" className="text-yellow-600 border-yellow-400">Invited</Badge>
                         </div>
-                        <div className="flex items-center justify-between text-xs text-muted-foreground">
-                          <span>{pool.participants} participants</span>
-                          <span>${pool.paid} / ${pool.total}</span>
+                        <p className="text-xs text-muted-foreground">From: {invite.inviterName}</p>
+                        <div className="flex gap-2">
+                          <Button size="sm" className="h-7 text-xs" onClick={() => handlePoolInviteResponse(invite.id, true)}>Accept</Button>
+                          <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => handlePoolInviteResponse(invite.id, false)}>Decline</Button>
                         </div>
-                        <Progress value={(pool.paid / pool.total) * 100} className="h-2" />
                       </div>
                     ))}
+                    {/* Active Pools */}
+                    {activePools.slice(0, 2).map((pool: any) => {
+                      const totalAmount = parseFloat(pool.totalAmount || '0');
+                      const collectedAmount = parseFloat(pool.collectedAmount || '0');
+                      const progress = totalAmount > 0 ? (collectedAmount / totalAmount) * 100 : 0;
+                      return (
+                        <div 
+                          key={pool.id} 
+                          className="p-3 bg-muted/50 rounded-lg space-y-2 cursor-pointer hover:bg-muted/70 transition-colors" 
+                          data-testid={`pool-item-${pool.id}`}
+                          onClick={() => {
+                            setSelectedPool(pool);
+                            setShowPoolDetailPopup(true);
+                          }}
+                        >
+                          <div className="flex items-center justify-between">
+                            <p className="font-medium text-sm">{pool.business?.name || 'Pool Share'}</p>
+                            <Badge>{pool.status === 'COLLECTING' ? 'Collecting' : 'Open'}</Badge>
+                          </div>
+                          <div className="flex items-center justify-between text-xs text-muted-foreground">
+                            <span>{pool.participants?.length || 0} participant{(pool.participants?.length || 0) !== 1 ? 's' : ''}</span>
+                            <span>${collectedAmount.toFixed(2)} / ${totalAmount.toFixed(2)}</span>
+                          </div>
+                          {totalAmount > 0 && <Progress value={progress} className="h-2" />}
+                        </div>
+                      );
+                    })}
                   </div>
                 )}
               </CardContent>
@@ -1108,14 +1216,19 @@ export default function ProfilePage() {
               <CardHeader className="pb-3">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-3">
-                    <Ticket className="h-6 w-6 text-purple-500" />
+                    <div className="relative">
+                      <Ticket className="h-6 w-6 text-purple-500" />
+                      {tickets.filter((t: any) => t.isGift || t.giftMessage).length > 0 && (
+                        <Gift className="h-3 w-3 text-pink-500 absolute -top-1 -right-1" />
+                      )}
+                    </div>
                     <div>
                       <CardTitle className="text-lg">My Tickets</CardTitle>
                       <CardDescription>{tickets.length} tickets</CardDescription>
                     </div>
                   </div>
-                  <Button variant="outline" size="sm" onClick={() => navigate('/events')}>
-                    Browse Events
+                  <Button variant="outline" size="sm" onClick={() => setShowTicketsPopup(true)}>
+                    View All
                   </Button>
                 </div>
               </CardHeader>
@@ -1129,18 +1242,37 @@ export default function ProfilePage() {
                 ) : tickets.length === 0 ? (
                   <div className="text-center py-4 text-muted-foreground">
                     <p className="text-sm">No tickets purchased yet</p>
+                    <Button className="mt-2" variant="outline" size="sm" onClick={() => navigate('/events')}>
+                      Browse Events
+                    </Button>
                   </div>
                 ) : (
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                     {tickets.slice(0, 4).map((ticket: any, idx: number) => (
-                      <div key={idx} className="p-3 bg-muted/50 rounded-lg" data-testid={`ticket-item-${idx}`}>
-                        <p className="font-medium text-sm">{ticket.event?.title || 'Event Ticket'}</p>
+                      <div 
+                        key={idx} 
+                        className="p-3 bg-muted/50 rounded-lg cursor-pointer hover:bg-muted/70 transition-colors" 
+                        data-testid={`ticket-item-${idx}`}
+                        onClick={() => {
+                          setSelectedTicket(ticket);
+                          setShowTicketDetailPopup(true);
+                        }}
+                      >
+                        <div className="flex items-start justify-between">
+                          <p className="font-medium text-sm">{ticket.event?.title || 'Event Ticket'}</p>
+                          {(ticket.isGift || ticket.giftMessage) && (
+                            <Gift className="h-4 w-4 text-pink-500 flex-shrink-0" />
+                          )}
+                        </div>
                         <div className="flex items-center justify-between mt-2">
                           <span className="text-xs text-muted-foreground">#{ticket.ticketNumber}</span>
-                          <Badge variant={ticket.status === 'ACTIVE' ? 'default' : 'secondary'}>
+                          <Badge variant={ticket.status === 'ACTIVE' ? 'default' : ticket.status === 'USED' ? 'secondary' : 'outline'}>
                             {ticket.status}
                           </Badge>
                         </div>
+                        {ticket.giftMessage && (
+                          <p className="text-xs text-pink-600 italic mt-1 line-clamp-1">{ticket.giftMessage}</p>
+                        )}
                       </div>
                     ))}
                   </div>
@@ -2558,6 +2690,496 @@ export default function ProfilePage() {
               ))
             )}
           </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Pool Shares List Popup */}
+      <Dialog open={showPoolSharePopup} onOpenChange={setShowPoolSharePopup}>
+        <DialogContent className="max-w-lg max-h-[80vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Users className="h-5 w-5 text-primary" />
+              Pool Shares
+            </DialogTitle>
+            <DialogDescription>
+              Split payments with friends
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3 py-4">
+            {/* Pending Invites */}
+            {poolInvites.length > 0 && (
+              <div className="mb-4">
+                <h4 className="font-medium text-sm mb-2 flex items-center gap-2">
+                  <Badge variant="outline">{poolInvites.length}</Badge>
+                  Pending Invites
+                </h4>
+                {poolInvites.map((invite: any) => (
+                  <div key={invite.id} className="p-3 bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800 rounded-lg space-y-2 mb-2">
+                    <div className="flex items-center justify-between">
+                      <p className="font-medium text-sm">{invite.business?.name || 'Pool Invitation'}</p>
+                      <Badge variant="outline" className="text-yellow-600 border-yellow-400">Invited</Badge>
+                    </div>
+                    <p className="text-xs text-muted-foreground">From: {invite.inviterName}</p>
+                    <div className="flex gap-2">
+                      <Button 
+                        size="sm" 
+                        className="h-7 text-xs" 
+                        onClick={() => handlePoolInviteResponse(invite.id, true)}
+                        disabled={poolInviteResponseMutation.isPending}
+                      >
+                        Accept
+                      </Button>
+                      <Button 
+                        variant="outline" 
+                        size="sm" 
+                        className="h-7 text-xs" 
+                        onClick={() => handlePoolInviteResponse(invite.id, false)}
+                        disabled={poolInviteResponseMutation.isPending}
+                      >
+                        Decline
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* Active Pools */}
+            {loadingPools ? (
+              <div className="space-y-2">
+                {[1, 2, 3].map((i) => <Skeleton key={i} className="h-20 w-full" />)}
+              </div>
+            ) : poolShares.length === 0 ? (
+              <div className="text-center py-8 text-muted-foreground">
+                <Users className="h-12 w-12 mx-auto mb-4 opacity-50" />
+                <p>No pool shares</p>
+                <p className="text-sm mt-1">Start a pool when ordering to split payments with friends!</p>
+              </div>
+            ) : (
+              poolShares.map((pool: any) => {
+                const totalAmount = parseFloat(pool.totalAmount || '0');
+                const collectedAmount = parseFloat(pool.collectedAmount || '0');
+                const progress = totalAmount > 0 ? (collectedAmount / totalAmount) * 100 : 0;
+                return (
+                  <div 
+                    key={pool.id} 
+                    className="p-4 bg-muted/50 rounded-lg space-y-3 cursor-pointer hover:bg-muted/70 transition-colors"
+                    onClick={() => {
+                      setSelectedPool(pool);
+                      setShowPoolSharePopup(false);
+                      setShowPoolDetailPopup(true);
+                    }}
+                  >
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-3">
+                        {pool.business?.logoUrl ? (
+                          <Avatar className="h-10 w-10">
+                            <AvatarImage src={pool.business.logoUrl} />
+                            <AvatarFallback>{pool.business?.name?.charAt(0) || 'P'}</AvatarFallback>
+                          </Avatar>
+                        ) : (
+                          <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center">
+                            <Users className="h-5 w-5 text-primary" />
+                          </div>
+                        )}
+                        <div>
+                          <p className="font-medium text-sm">{pool.business?.name || 'Pool Share'}</p>
+                          <p className="text-xs text-muted-foreground">
+                            Code: {pool.poolCode}
+                          </p>
+                        </div>
+                      </div>
+                      <Badge variant={pool.status === 'COMPLETED' ? 'secondary' : 'default'}>
+                        {pool.status === 'COLLECTING' ? 'Collecting' : pool.status === 'COMPLETED' ? 'Completed' : 'Open'}
+                      </Badge>
+                    </div>
+                    <div className="flex items-center justify-between text-xs text-muted-foreground">
+                      <span>{pool.participants?.length || 0} participant{(pool.participants?.length || 0) !== 1 ? 's' : ''}</span>
+                      <span>${collectedAmount.toFixed(2)} / ${totalAmount.toFixed(2)}</span>
+                    </div>
+                    {totalAmount > 0 && <Progress value={progress} className="h-2" />}
+                  </div>
+                );
+              })
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Pool Detail Popup */}
+      <Dialog open={showPoolDetailPopup} onOpenChange={(open) => {
+        setShowPoolDetailPopup(open);
+        if (!open) {
+          setSelectedPool(null);
+          setPoolContributionAmount('');
+        }
+      }}>
+        <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
+          {selectedPool && (
+            <>
+              <DialogHeader>
+                <DialogTitle className="flex items-center gap-2">
+                  <Users className="h-5 w-5 text-primary" />
+                  {selectedPool.business?.name || 'Pool Share'}
+                </DialogTitle>
+                <DialogDescription>
+                  Pool Code: {selectedPool.poolCode}
+                </DialogDescription>
+              </DialogHeader>
+              
+              <div className="space-y-4 py-4">
+                {/* Pool Status & Progress */}
+                <div className="p-4 bg-muted/50 rounded-lg space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm font-medium">Status</span>
+                    <Badge>{selectedPool.status}</Badge>
+                  </div>
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between text-sm">
+                      <span>Collected</span>
+                      <span className="font-medium">
+                        ${parseFloat(selectedPool.collectedAmount || '0').toFixed(2)} / ${parseFloat(selectedPool.totalAmount || '0').toFixed(2)}
+                      </span>
+                    </div>
+                    <Progress 
+                      value={parseFloat(selectedPool.totalAmount || '0') > 0 
+                        ? (parseFloat(selectedPool.collectedAmount || '0') / parseFloat(selectedPool.totalAmount || '0')) * 100 
+                        : 0
+                      } 
+                      className="h-2" 
+                    />
+                  </div>
+                </div>
+
+                {/* Participants */}
+                <div>
+                  <h4 className="font-medium text-sm mb-2">Participants ({selectedPool.participants?.length || 0})</h4>
+                  <div className="space-y-2">
+                    {selectedPool.participants?.map((participant: any) => (
+                      <div key={participant.id} className="flex items-center justify-between p-2 bg-muted/30 rounded-lg">
+                        <div className="flex items-center gap-2">
+                          <Avatar className="h-8 w-8">
+                            {participant.profilePicture ? (
+                              <AvatarImage src={participant.profilePicture} />
+                            ) : (
+                              <AvatarFallback className="text-xs">
+                                {participant.displayName?.charAt(0)?.toUpperCase() || 'U'}
+                              </AvatarFallback>
+                            )}
+                          </Avatar>
+                          <span className="text-sm">{participant.displayName}</span>
+                          {participant.userId === selectedPool.creatorId && (
+                            <Badge variant="outline" className="text-xs">Creator</Badge>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <span className="text-sm font-medium">${parseFloat(participant.amountContributed || '0').toFixed(2)}</span>
+                          {participant.isPaid && (
+                            <Badge variant="secondary" className="text-xs">Paid</Badge>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Items */}
+                {selectedPool.items?.length > 0 && (
+                  <div>
+                    <h4 className="font-medium text-sm mb-2">Items ({selectedPool.items.length})</h4>
+                    <div className="space-y-2">
+                      {selectedPool.items.map((item: any) => (
+                        <div key={item.id} className="flex items-center justify-between p-2 bg-muted/30 rounded-lg">
+                          <div>
+                            <p className="text-sm font-medium">{item.itemName}</p>
+                            <p className="text-xs text-muted-foreground">Added by {item.addedByDisplayName}</p>
+                            {item.specialInstructions && (
+                              <p className="text-xs italic text-muted-foreground">{item.specialInstructions}</p>
+                            )}
+                          </div>
+                          <div className="text-right">
+                            <p className="text-sm font-medium">${parseFloat(item.itemPrice || '0').toFixed(2)}</p>
+                            {item.quantity > 1 && <p className="text-xs text-muted-foreground">x{item.quantity}</p>}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Contribute Section */}
+                {(selectedPool.status === 'OPEN' || selectedPool.status === 'COLLECTING') && (
+                  <div className="p-4 border rounded-lg space-y-3">
+                    <h4 className="font-medium text-sm">Contribute to Pool</h4>
+                    <div className="flex gap-2">
+                      <div className="relative flex-1">
+                        <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">$</span>
+                        <Input
+                          type="number"
+                          placeholder="0.00"
+                          value={poolContributionAmount}
+                          onChange={(e) => setPoolContributionAmount(e.target.value)}
+                          className="pl-7"
+                          min="0"
+                          step="0.01"
+                        />
+                      </div>
+                      <Button 
+                        onClick={handlePoolContribute}
+                        disabled={poolContributeMutation.isPending || !poolContributionAmount}
+                      >
+                        {poolContributeMutation.isPending ? (
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                        ) : (
+                          'Pay'
+                        )}
+                      </Button>
+                    </div>
+                    <p className="text-xs text-muted-foreground">
+                      Your wallet balance: ${parseFloat(user?.walletBalance?.toString() || '0').toFixed(2)}
+                    </p>
+                  </div>
+                )}
+
+                {/* QR Code Section */}
+                <div className="text-center p-4 border rounded-lg">
+                  <p className="text-sm font-medium mb-2">Share Pool QR Code</p>
+                  <div className="inline-block p-4 bg-white rounded-lg">
+                    <div className="h-32 w-32 bg-muted flex items-center justify-center rounded">
+                      <span className="text-xs text-muted-foreground text-center px-2">
+                        {selectedPool.qrCode}
+                      </span>
+                    </div>
+                  </div>
+                  <p className="text-xs text-muted-foreground mt-2">Scan to join this pool</p>
+                </div>
+              </div>
+
+              <DialogFooter>
+                <Button variant="outline" onClick={() => setShowPoolDetailPopup(false)}>
+                  Close
+                </Button>
+              </DialogFooter>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Tickets List Popup */}
+      <Dialog open={showTicketsPopup} onOpenChange={setShowTicketsPopup}>
+        <DialogContent className="max-w-lg max-h-[80vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Ticket className="h-5 w-5 text-purple-500" />
+              My Tickets
+            </DialogTitle>
+            <DialogDescription>
+              Your event tickets
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3 py-4">
+            {loadingTickets ? (
+              <div className="space-y-2">
+                {[1, 2, 3].map((i) => <Skeleton key={i} className="h-20 w-full" />)}
+              </div>
+            ) : tickets.length === 0 ? (
+              <div className="text-center py-8 text-muted-foreground">
+                <Ticket className="h-12 w-12 mx-auto mb-4 opacity-50" />
+                <p>No tickets yet</p>
+                <p className="text-sm mt-1">Purchase tickets to events to see them here!</p>
+                <Button className="mt-4" onClick={() => { setShowTicketsPopup(false); navigate('/events'); }}>
+                  Browse Events
+                </Button>
+              </div>
+            ) : (
+              tickets.map((ticket: any, idx: number) => (
+                <div 
+                  key={idx} 
+                  className="p-4 bg-muted/50 rounded-lg space-y-2 cursor-pointer hover:bg-muted/70 transition-colors"
+                  onClick={() => {
+                    setSelectedTicket(ticket);
+                    setShowTicketsPopup(false);
+                    setShowTicketDetailPopup(true);
+                  }}
+                >
+                  <div className="flex items-start justify-between">
+                    <div className="flex items-center gap-3">
+                      {ticket.event?.imageUrl ? (
+                        <img src={ticket.event.imageUrl} alt={ticket.event.title} className="h-12 w-12 rounded object-cover" />
+                      ) : (
+                        <div className="h-12 w-12 rounded bg-purple-100 dark:bg-purple-900/30 flex items-center justify-center">
+                          <Ticket className="h-6 w-6 text-purple-500" />
+                        </div>
+                      )}
+                      <div>
+                        <p className="font-medium text-sm">{ticket.event?.title || 'Event Ticket'}</p>
+                        <p className="text-xs text-muted-foreground">#{ticket.ticketNumber}</p>
+                        {ticket.event?.startDate && (
+                          <p className="text-xs text-muted-foreground">{format(new Date(ticket.event.startDate), 'PPP')}</p>
+                        )}
+                      </div>
+                    </div>
+                    <div className="flex flex-col items-end gap-1">
+                      <Badge variant={ticket.status === 'ACTIVE' ? 'default' : ticket.status === 'USED' ? 'secondary' : 'outline'}>
+                        {ticket.status}
+                      </Badge>
+                      {(ticket.isGift || ticket.giftMessage) && (
+                        <div className="flex items-center gap-1 text-pink-500">
+                          <Gift className="h-3 w-3" />
+                          <span className="text-xs">Gift</span>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                  {ticket.giftMessage && (
+                    <div className="flex items-start gap-2 mt-2 p-2 bg-pink-50 dark:bg-pink-900/20 rounded">
+                      <Gift className="h-4 w-4 text-pink-500 flex-shrink-0 mt-0.5" />
+                      <p className="text-xs text-pink-600 dark:text-pink-400 italic">"{ticket.giftMessage}"</p>
+                    </div>
+                  )}
+                </div>
+              ))
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Ticket Detail Popup with Expandable QR */}
+      <Dialog open={showTicketDetailPopup} onOpenChange={(open) => {
+        setShowTicketDetailPopup(open);
+        if (!open) {
+          setSelectedTicket(null);
+          setTicketQrExpanded(false);
+        }
+      }}>
+        <DialogContent className={ticketQrExpanded ? "max-w-md" : "max-w-lg max-h-[90vh] overflow-y-auto"}>
+          {selectedTicket && (
+            <>
+              {ticketQrExpanded ? (
+                <div className="flex flex-col items-center py-8">
+                  <div className="p-6 bg-white rounded-xl shadow-lg">
+                    <div className="h-64 w-64 bg-muted flex items-center justify-center rounded">
+                      <div className="text-center">
+                        <Ticket className="h-16 w-16 mx-auto mb-2 text-purple-500" />
+                        <p className="text-xs text-muted-foreground break-all px-2">{selectedTicket.qrCode}</p>
+                      </div>
+                    </div>
+                  </div>
+                  <p className="text-sm font-medium mt-4">{selectedTicket.event?.title}</p>
+                  <p className="text-xs text-muted-foreground">Ticket #{selectedTicket.ticketNumber}</p>
+                  <Button 
+                    variant="outline" 
+                    className="mt-6"
+                    onClick={() => setTicketQrExpanded(false)}
+                  >
+                    Show Details
+                  </Button>
+                </div>
+              ) : (
+                <>
+                  <DialogHeader>
+                    <DialogTitle className="flex items-center gap-2">
+                      <Ticket className="h-5 w-5 text-purple-500" />
+                      {selectedTicket.event?.title || 'Event Ticket'}
+                    </DialogTitle>
+                    <DialogDescription>
+                      Ticket #{selectedTicket.ticketNumber}
+                    </DialogDescription>
+                  </DialogHeader>
+                  
+                  <div className="space-y-4 py-4">
+                    {/* Event Image */}
+                    {selectedTicket.event?.imageUrl && (
+                      <img 
+                        src={selectedTicket.event.imageUrl} 
+                        alt={selectedTicket.event.title} 
+                        className="w-full h-40 object-cover rounded-lg" 
+                      />
+                    )}
+
+                    {/* Ticket Status */}
+                    <div className="flex items-center justify-between p-3 bg-muted/50 rounded-lg">
+                      <span className="text-sm font-medium">Status</span>
+                      <Badge variant={selectedTicket.status === 'ACTIVE' ? 'default' : selectedTicket.status === 'USED' ? 'secondary' : 'outline'}>
+                        {selectedTicket.status}
+                      </Badge>
+                    </div>
+
+                    {/* Gift Message */}
+                    {(selectedTicket.isGift || selectedTicket.giftMessage) && (
+                      <div className="p-3 bg-pink-50 dark:bg-pink-900/20 border border-pink-200 dark:border-pink-800 rounded-lg">
+                        <div className="flex items-center gap-2 mb-2">
+                          <Gift className="h-4 w-4 text-pink-500" />
+                          <span className="text-sm font-medium text-pink-600 dark:text-pink-400">This is a gift ticket!</span>
+                        </div>
+                        {selectedTicket.giftMessage && (
+                          <p className="text-sm italic text-pink-600 dark:text-pink-400">"{selectedTicket.giftMessage}"</p>
+                        )}
+                        {selectedTicket.giftSenderId && (
+                          <p className="text-xs text-muted-foreground mt-1">From a friend</p>
+                        )}
+                      </div>
+                    )}
+
+                    {/* Event Details */}
+                    <div className="space-y-2">
+                      {selectedTicket.event?.startDate && (
+                        <div className="flex items-center gap-2 text-sm">
+                          <Clock className="h-4 w-4 text-muted-foreground" />
+                          <span>{format(new Date(selectedTicket.event.startDate), 'PPP p')}</span>
+                        </div>
+                      )}
+                      {selectedTicket.event?.location && (
+                        <div className="flex items-center gap-2 text-sm">
+                          <MapPin className="h-4 w-4 text-muted-foreground" />
+                          <span>{selectedTicket.event.location}</span>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* QR Code - Expandable */}
+                    <div 
+                      className="text-center p-4 border rounded-lg cursor-pointer hover:bg-muted/50 transition-colors"
+                      onClick={() => setTicketQrExpanded(true)}
+                    >
+                      <p className="text-sm font-medium mb-2">Tap to expand QR code</p>
+                      <div className="inline-block p-3 bg-white rounded-lg shadow">
+                        <div className="h-24 w-24 bg-muted flex items-center justify-center rounded">
+                          <Ticket className="h-8 w-8 text-purple-500" />
+                        </div>
+                      </div>
+                      <p className="text-xs text-muted-foreground mt-2">Show this at the entrance</p>
+                    </div>
+
+                    {/* Ticket Info */}
+                    <div className="text-sm text-muted-foreground space-y-1">
+                      <p>Ticket Type: {selectedTicket.ticketType?.name || 'Standard'}</p>
+                      {selectedTicket.purchasedAt && (
+                        <p>Purchased: {format(new Date(selectedTicket.purchasedAt), 'PPP')}</p>
+                      )}
+                    </div>
+                  </div>
+
+                  <DialogFooter className="flex-col sm:flex-row gap-2">
+                    {selectedTicket.event?.id && (
+                      <Button 
+                        variant="outline" 
+                        onClick={() => { 
+                          setShowTicketDetailPopup(false); 
+                          navigate(`/events/${selectedTicket.event.id}`); 
+                        }}
+                      >
+                        View Event
+                      </Button>
+                    )}
+                    <Button onClick={() => setShowTicketDetailPopup(false)}>
+                      Close
+                    </Button>
+                  </DialogFooter>
+                </>
+              )}
+            </>
+          )}
         </DialogContent>
       </Dialog>
     </div>

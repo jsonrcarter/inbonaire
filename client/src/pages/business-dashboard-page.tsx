@@ -4,6 +4,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { useBusinessAccount } from "@/hooks/use-business-account";
 import { useToast } from "@/hooks/use-toast";
 import { useQuery } from "@tanstack/react-query";
+import jsQR from "jsqr";
 import { 
   Card, 
   CardContent, 
@@ -415,6 +416,10 @@ export default function BusinessDashboardPage() {
                     <TabsTrigger value="media" className="flex items-center gap-2 px-4" data-testid="tab-media">
                       <Camera className="h-4 w-4" />
                       <span>Media</span>
+                    </TabsTrigger>
+                    <TabsTrigger value="scanner" className="flex items-center gap-2 px-4" data-testid="tab-scanner">
+                      <Eye className="h-4 w-4" />
+                      <span>Scanner</span>
                     </TabsTrigger>
                   </TabsList>
                   <ScrollBar orientation="horizontal" />
@@ -1503,10 +1508,404 @@ export default function BusinessDashboardPage() {
                 </TabsContent>
               </Tabs>
             </TabsContent>
+
+            {/* SCANNER TAB */}
+            <TabsContent value="scanner" className="space-y-6 mt-6">
+              <QRScannerSection businessId={business?.id} />
+            </TabsContent>
             </div>
           </Tabs>
         </div>
       )}
+    </div>
+  );
+}
+
+// QR Scanner Section Component
+function QRScannerSection({ businessId }: { businessId?: number }) {
+  const [scanResult, setScanResult] = React.useState<any>(null);
+  const [isValidating, setIsValidating] = React.useState(false);
+  const [manualCode, setManualCode] = React.useState('');
+  const [scanType, setScanType] = React.useState<'ticket' | 'pool' | 'challenge' | 'product'>('ticket');
+  const [isCameraActive, setIsCameraActive] = React.useState(false);
+  const [cameraError, setCameraError] = React.useState<string | null>(null);
+  const [scanHistory, setScanHistory] = React.useState<Array<{ type: string; code: string; valid: boolean; timestamp: Date }>>([]);
+  const videoRef = React.useRef<HTMLVideoElement>(null);
+  const canvasRef = React.useRef<HTMLCanvasElement>(null);
+  const streamRef = React.useRef<MediaStream | null>(null);
+  const scanIntervalRef = React.useRef<number | null>(null);
+  const { toast } = useToast();
+
+  const validateQRCode = async (qrData: string, type: string) => {
+    setIsValidating(true);
+    try {
+      const res = await apiRequest('POST', '/api/qr/validate', { qrData, type, businessId });
+      const result = await res.json();
+      setScanResult(result);
+      
+      setScanHistory(prev => [{ 
+        type, 
+        code: qrData.slice(0, 30) + (qrData.length > 30 ? '...' : ''), 
+        valid: result.valid, 
+        timestamp: new Date() 
+      }, ...prev.slice(0, 9)]);
+      
+      if (result.valid) {
+        toast({ title: "Valid QR Code", description: `${type} validated successfully` });
+      } else {
+        toast({ title: "Invalid QR Code", description: result.message || "Code not recognized", variant: "destructive" });
+      }
+    } catch (error) {
+      toast({ title: "Error", description: "Failed to validate QR code", variant: "destructive" });
+      setScanResult({ valid: false, message: "Validation failed" });
+    } finally {
+      setIsValidating(false);
+    }
+  };
+
+  const startCamera = async () => {
+    try {
+      setCameraError(null);
+      const stream = await navigator.mediaDevices.getUserMedia({ 
+        video: { facingMode: 'environment', width: { ideal: 640 }, height: { ideal: 480 } } 
+      });
+      streamRef.current = stream;
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream;
+        await videoRef.current.play();
+      }
+      setIsCameraActive(true);
+      
+      scanIntervalRef.current = window.setInterval(() => {
+        scanFrame();
+      }, 500);
+    } catch (error: any) {
+      setCameraError(error.message || 'Could not access camera');
+      toast({ title: "Camera Error", description: "Could not access camera. Please check permissions.", variant: "destructive" });
+    }
+  };
+
+  const stopCamera = () => {
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach(track => track.stop());
+      streamRef.current = null;
+    }
+    if (scanIntervalRef.current) {
+      clearInterval(scanIntervalRef.current);
+      scanIntervalRef.current = null;
+    }
+    setIsCameraActive(false);
+  };
+
+  const scanFrame = () => {
+    if (!videoRef.current || !canvasRef.current || isValidating) return;
+    const video = videoRef.current;
+    const canvas = canvasRef.current;
+    const ctx = canvas.getContext('2d');
+    if (!ctx || video.videoWidth === 0) return;
+    
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    ctx.drawImage(video, 0, 0);
+    
+    const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    const code = jsQR(imageData.data, imageData.width, imageData.height, {
+      inversionAttempts: 'dontInvert'
+    });
+    
+    if (code && code.data) {
+      stopCamera();
+      validateQRCode(code.data, scanType);
+    }
+  };
+
+  React.useEffect(() => {
+    return () => {
+      stopCamera();
+    };
+  }, []);
+
+  const markTicketUsed = async (ticketId: number) => {
+    try {
+      const res = await apiRequest('POST', `/api/tickets/${ticketId}/use`);
+      await res.json();
+      toast({ title: "Ticket Marked as Used", description: "Entry has been recorded" });
+      setScanResult({ ...scanResult, data: { ...scanResult.data, isUsed: true, status: 'USED' } });
+    } catch (error: any) {
+      toast({ title: "Error", description: error?.message || "Failed to mark ticket as used", variant: "destructive" });
+    }
+  };
+
+  const handleManualSubmit = () => {
+    if (!manualCode.trim()) return;
+    validateQRCode(manualCode.trim(), scanType);
+  };
+
+  return (
+    <div className="space-y-6">
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Eye className="h-5 w-5" />
+            QR Code Scanner
+          </CardTitle>
+          <CardDescription>
+            Scan customer QR codes for tickets, pool shares, challenges, and products
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-6">
+          {/* Scan Type Selection */}
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+            <Button
+              variant={scanType === 'ticket' ? 'default' : 'outline'}
+              onClick={() => setScanType('ticket')}
+              className="flex items-center gap-2"
+            >
+              <Receipt className="h-4 w-4" />
+              Tickets
+            </Button>
+            <Button
+              variant={scanType === 'pool' ? 'default' : 'outline'}
+              onClick={() => setScanType('pool')}
+              className="flex items-center gap-2"
+            >
+              <Users className="h-4 w-4" />
+              Pool Shares
+            </Button>
+            <Button
+              variant={scanType === 'challenge' ? 'default' : 'outline'}
+              onClick={() => setScanType('challenge')}
+              className="flex items-center gap-2"
+            >
+              <Trophy className="h-4 w-4" />
+              Challenges
+            </Button>
+            <Button
+              variant={scanType === 'product' ? 'default' : 'outline'}
+              onClick={() => setScanType('product')}
+              className="flex items-center gap-2"
+            >
+              <Package className="h-4 w-4" />
+              Products
+            </Button>
+          </div>
+
+          {/* Camera Scanner */}
+          <div className="border-2 rounded-lg overflow-hidden bg-black relative">
+            {isCameraActive ? (
+              <>
+                <video 
+                  ref={videoRef} 
+                  className="w-full aspect-video object-cover"
+                  playsInline
+                  muted
+                />
+                <canvas ref={canvasRef} className="hidden" />
+                <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+                  <div className="w-48 h-48 border-2 border-white/50 rounded-lg" />
+                </div>
+                <Button 
+                  variant="destructive" 
+                  size="sm" 
+                  className="absolute bottom-4 right-4"
+                  onClick={stopCamera}
+                >
+                  Stop Camera
+                </Button>
+              </>
+            ) : (
+              <div className="p-8 text-center bg-muted/30">
+                <Camera className="h-16 w-16 mx-auto mb-4 text-muted-foreground" />
+                <h3 className="font-semibold mb-2">Camera Scanner</h3>
+                {cameraError ? (
+                  <p className="text-sm text-red-500 mb-4">{cameraError}</p>
+                ) : (
+                  <p className="text-sm text-muted-foreground mb-4">
+                    Click to activate camera and scan QR codes
+                  </p>
+                )}
+                <Button onClick={startCamera}>
+                  <Camera className="h-4 w-4 mr-2" />
+                  Start Camera
+                </Button>
+              </div>
+            )}
+          </div>
+
+          {/* Manual Entry */}
+          <div className="space-y-3">
+            <Label>Or enter code manually</Label>
+            <div className="flex gap-2">
+              <Input
+                placeholder={`Enter ${scanType} code...`}
+                value={manualCode}
+                onChange={(e) => setManualCode(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && handleManualSubmit()}
+              />
+              <Button 
+                onClick={handleManualSubmit}
+                disabled={isValidating || !manualCode.trim()}
+              >
+                {isValidating ? (
+                  <div className="h-4 w-4 border-2 border-white border-t-transparent animate-spin rounded-full" />
+                ) : (
+                  'Validate'
+                )}
+              </Button>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Scan Result */}
+      {scanResult && (
+        <Card className={scanResult.valid ? 'border-green-500' : 'border-red-500'}>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              {scanResult.valid ? (
+                <>
+                  <div className="h-8 w-8 rounded-full bg-green-100 dark:bg-green-900/50 flex items-center justify-center">
+                    <Eye className="h-4 w-4 text-green-600" />
+                  </div>
+                  Valid {scanResult.type}
+                </>
+              ) : (
+                <>
+                  <div className="h-8 w-8 rounded-full bg-red-100 dark:bg-red-900/50 flex items-center justify-center">
+                    <AlertTriangle className="h-4 w-4 text-red-600" />
+                  </div>
+                  Invalid Code
+                </>
+              )}
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            {scanResult.valid && scanResult.type === 'ticket' && (
+              <div className="space-y-4">
+                <div className="grid grid-cols-2 gap-4 text-sm">
+                  <div>
+                    <p className="text-muted-foreground">Event</p>
+                    <p className="font-medium">{scanResult.data?.eventTitle || 'N/A'}</p>
+                  </div>
+                  <div>
+                    <p className="text-muted-foreground">Ticket #</p>
+                    <p className="font-medium">{scanResult.data?.ticketNumber || 'N/A'}</p>
+                  </div>
+                  <div>
+                    <p className="text-muted-foreground">Date</p>
+                    <p className="font-medium">{scanResult.data?.eventDate ? new Date(scanResult.data.eventDate).toLocaleDateString() : 'N/A'}</p>
+                  </div>
+                  <div>
+                    <p className="text-muted-foreground">Status</p>
+                    <Badge variant={scanResult.data?.isUsed ? 'secondary' : 'default'}>
+                      {scanResult.data?.isUsed ? 'USED' : scanResult.data?.status}
+                    </Badge>
+                  </div>
+                </div>
+                {!scanResult.data?.isUsed && (
+                  <Button 
+                    className="w-full" 
+                    onClick={() => markTicketUsed(scanResult.data?.id)}
+                  >
+                    Mark as Used - Allow Entry
+                  </Button>
+                )}
+                {scanResult.data?.isUsed && (
+                  <Alert>
+                    <AlertTriangle className="h-4 w-4" />
+                    <AlertTitle>Ticket Already Used</AlertTitle>
+                    <AlertDescription>This ticket has already been scanned for entry.</AlertDescription>
+                  </Alert>
+                )}
+              </div>
+            )}
+
+            {scanResult.valid && scanResult.type === 'pool' && (
+              <div className="space-y-4">
+                <div className="grid grid-cols-2 gap-4 text-sm">
+                  <div>
+                    <p className="text-muted-foreground">Pool Code</p>
+                    <p className="font-medium">{scanResult.data?.poolCode || 'N/A'}</p>
+                  </div>
+                  <div>
+                    <p className="text-muted-foreground">Status</p>
+                    <Badge>{scanResult.data?.status}</Badge>
+                  </div>
+                  <div>
+                    <p className="text-muted-foreground">Total Amount</p>
+                    <p className="font-medium">${parseFloat(scanResult.data?.totalAmount || '0').toFixed(2)}</p>
+                  </div>
+                  <div>
+                    <p className="text-muted-foreground">Collected</p>
+                    <p className="font-medium">${parseFloat(scanResult.data?.collectedAmount || '0').toFixed(2)}</p>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {scanResult.valid && (scanResult.type === 'challenge' || scanResult.type === 'product') && (
+              <div className="text-sm">
+                <p className="text-muted-foreground">Code Data</p>
+                <p className="font-medium font-mono">{scanResult.data?.qrData}</p>
+              </div>
+            )}
+
+            {!scanResult.valid && (
+              <p className="text-sm text-muted-foreground">{scanResult.message || "The scanned code is not valid or not recognized."}</p>
+            )}
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Recent Scans */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Recent Scans</CardTitle>
+          <CardDescription>Last 10 scans from this session</CardDescription>
+        </CardHeader>
+        <CardContent>
+          {scanHistory.length === 0 ? (
+            <div className="text-center py-8 text-muted-foreground">
+              <Eye className="h-12 w-12 mx-auto mb-4 opacity-50" />
+              <p className="text-sm">No scans yet</p>
+              <p className="text-xs mt-1">Scan history will appear here</p>
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {scanHistory.map((scan, index) => (
+                <div 
+                  key={index}
+                  className="flex items-center justify-between p-3 border rounded-lg"
+                >
+                  <div className="flex items-center gap-3">
+                    <div className={`w-8 h-8 rounded-full flex items-center justify-center ${
+                      scan.valid ? 'bg-green-100 dark:bg-green-900/50' : 'bg-red-100 dark:bg-red-900/50'
+                    }`}>
+                      {scan.valid ? (
+                        <Eye className="h-4 w-4 text-green-600" />
+                      ) : (
+                        <AlertTriangle className="h-4 w-4 text-red-600" />
+                      )}
+                    </div>
+                    <div>
+                      <p className="font-medium text-sm capitalize">{scan.type}</p>
+                      <p className="text-xs text-muted-foreground font-mono">{scan.code}</p>
+                    </div>
+                  </div>
+                  <div className="text-right">
+                    <Badge variant={scan.valid ? 'default' : 'destructive'} className="text-xs">
+                      {scan.valid ? 'Valid' : 'Invalid'}
+                    </Badge>
+                    <p className="text-xs text-muted-foreground mt-1">
+                      {scan.timestamp.toLocaleTimeString()}
+                    </p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
     </div>
   );
 }
