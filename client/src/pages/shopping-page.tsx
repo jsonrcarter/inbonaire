@@ -153,7 +153,7 @@ export default function ShoppingPage() {
 
           {/* Category Filter Buttons - 1x1 Grid Style */}
           <div className="mb-4">
-            <div className="grid grid-cols-4 sm:grid-cols-7 gap-2">
+            <div className="grid grid-cols-3 md:grid-cols-9 gap-2">
               {SHOP_CATEGORIES.map((category, idx) => {
                 const isSelected = selectedShopCategory === category.id;
                 const IconComponent = {

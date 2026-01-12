@@ -348,7 +348,7 @@ export default function FoodPage() {
 
           {/* Category Filters - 1x1 Grid Style matching Shopping page */}
           <div className="mb-6">
-            <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
+            <div className="grid grid-cols-3 md:grid-cols-7 gap-2">
               {/* All Category Button */}
               <button
                 onClick={() => setSelectedCategory("ALL")}
