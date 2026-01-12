@@ -119,3 +119,15 @@ Verified and documented all P1/P2 user profile features have full database persi
 11. **Account Deletion Requests** - Request and status tracking
 
 All features use DatabaseStorage class with proper authentication middleware and ownership verification on API endpoints.
+
+### InWallet Module Redesign (Completed - January 2026)
+
+Redesigned the InWallet module to focus on personal banking features:
+
+1. **Tab Structure** - Simplified to 3 tabs: Overview, Transactions, My Bank
+2. **Removed Payment Pool Features** - Removed "Create Payment Pool" and "Join Payment Pool" sections from overview, removed "Shared Orders" tab
+3. **My Bank Tab** - New tab displaying saved payment methods with card brand, last 4 digits, and verification status
+4. **Add Payment Method** - Modal with card form fields (card number, expiry, CVV, cardholder name) with client-side validation
+5. **Auto Top-Up Feature** - Configurable automatic wallet top-up with amount selection and monthly schedule (days 1-28)
+6. **Database Schema** - Added auto_topup_enabled (BOOLEAN), auto_topup_amount (DECIMAL), auto_topup_day (INTEGER) columns to users table
+7. **API Endpoints** - GET/POST /api/wallet/auto-topup with authentication middleware and input validation
