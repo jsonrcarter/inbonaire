@@ -38,70 +38,49 @@ export const RENTAL_CATEGORIES = [
 
 export const SERVICE_CATEGORIES = [
   { id: "WELLNESS", label: "Wellness", icon: "Heart" },
-  { id: "RENTAL", label: "Rentals", icon: "Car" },
-  { id: "SPECIALISTS", label: "Specialists", icon: "GraduationCap" }
+  { id: "SPECIALISTS", label: "Specialist", icon: "Wrench" },
+  { id: "RENTAL", label: "Rentals", icon: "Car" }
 ];
 
-// Wellness Sub-tabs
+// Wellness Sub-tabs (Beauty, Care, Fitness)
 export const WELLNESS_SUB_TABS = [
   { id: "BEAUTY", label: "Beauty" },
-  { id: "FITNESS", label: "Fitness" },
-  { id: "CARE", label: "Care" }
+  { id: "CARE", label: "Care" },
+  { id: "FITNESS", label: "Fitness" }
 ];
 
-// Wellness - Beauty Categories
+// Wellness - Beauty Categories (Spa, Salon, Barber, Cosmetics, Tailor)
 export const BEAUTY_CATEGORIES = [
   { id: "SPA", label: "Spa" },
   { id: "SALON", label: "Salon" },
-  { id: "BARBERSHOP", label: "Barbershop" },
-  { id: "MAKEUP", label: "Makeup" },
-  { id: "TAILORS", label: "Tailors" }
+  { id: "BARBER", label: "Barber" },
+  { id: "COSMETICS", label: "Cosmetics" },
+  { id: "TAILOR", label: "Tailor" }
 ];
 
-// Wellness - Fitness Categories
+// Wellness - Care Categories (Clinic, Gym, Special Care)
+export const CARE_CATEGORIES = [
+  { id: "CLINIC", label: "Clinic" },
+  { id: "GYM", label: "Gym" },
+  { id: "SPECIAL_CARE", label: "Special Care" }
+];
+
+// Wellness - Fitness Categories (Gym, Sports)
 export const FITNESS_CATEGORIES = [
   { id: "GYM", label: "Gym" },
-  { id: "PHYSIOTHERAPIST", label: "Physiotherapist" },
-  { id: "PRIVATE_TRAINER", label: "Private Trainer" },
-  { id: "SELF_DEFENCE", label: "Self Defence" },
-  { id: "GROUP_CLASSES", label: "Group Classes" }
+  { id: "SPORTS", label: "Sports" }
 ];
 
-// Wellness - Care Categories
-export const CARE_CATEGORIES = [
-  { id: "ELDERLY_CARE", label: "Elderly Care" },
-  { id: "DENTAL", label: "Dental Services" },
-  { id: "PSYCHOLOGIST", label: "Psychologist" },
-  { id: "BABYSITTING", label: "Babysitting" }
-];
-
-// Rentals Sub-tabs
+// Rentals Sub-tabs (Vehicles and Housing only per spec)
 export const RENTAL_SUB_TABS = [
   { id: "VEHICLES", label: "Vehicles" },
-  { id: "HOUSING", label: "Housing" },
-  { id: "EQUIPMENT", label: "Equipment" }
+  { id: "HOUSING", label: "Housing" }
 ];
 
-// Rentals - Vehicles Categories
-export const VEHICLE_RENTAL_CATEGORIES = [
-  { id: "CAR_RENTAL", label: "Car Rental" },
-  { id: "MOTORBIKE_RENTAL", label: "Motorbike Rental" },
-  { id: "OTHER_VEHICLE", label: "Other Vehicles" }
-];
-
-// Rentals - Housing Categories
-export const HOUSING_RENTAL_CATEGORIES = [
-  { id: "LONG_TERM", label: "Long-term Rent" },
-  { id: "SHORT_TERM", label: "Short-term Rent" },
-  { id: "COMMERCIAL", label: "Commercial Rent" }
-];
-
-// Rentals - Equipment Categories
-export const EQUIPMENT_RENTAL_CATEGORIES = [
-  { id: "HEAVY_EQUIPMENT", label: "Heavy Equipment" },
-  { id: "PARTY_RENTAL", label: "Party Rental" },
-  { id: "OTHER_EQUIPMENT", label: "Other Equipment" }
-];
+// Legacy exports for backward compatibility (no filters on rentals per spec)
+export const VEHICLE_RENTAL_CATEGORIES: { id: string; label: string }[] = [];
+export const HOUSING_RENTAL_CATEGORIES: { id: string; label: string }[] = [];
+export const EQUIPMENT_RENTAL_CATEGORIES: { id: string; label: string }[] = [];
 
 // Technicians Sub-tabs
 export const TECHNICIAN_SUB_TABS = [
@@ -127,14 +106,22 @@ export const BUILDER_CATEGORIES = [
   { id: "POOL_CLEANER", label: "Pool Cleaner" }
 ];
 
-// Specialists Sub-tabs (now includes Technicians and Builders)
-export const SPECIALIST_SUB_TABS = [
-  { id: "TECHNICIANS", label: "Technicians" },
-  { id: "BUILDERS", label: "Builders" },
+// Specialist Categories (no subcategories, direct categories only)
+export const SPECIALIST_CATEGORIES = [
+  { id: "TECHNICIAN", label: "Technician" },
   { id: "EDUCATION", label: "Education" },
   { id: "LAW_FINANCE", label: "Law & Finance" },
   { id: "MEDIA", label: "Media" },
-  { id: "NON_PROFIT", label: "Non-profit" }
+  { id: "OTHER", label: "Other" }
+];
+
+// Legacy: Specialists Sub-tabs (kept for backward compatibility)
+export const SPECIALIST_SUB_TABS = [
+  { id: "TECHNICIAN", label: "Technician" },
+  { id: "EDUCATION", label: "Education" },
+  { id: "LAW_FINANCE", label: "Law & Finance" },
+  { id: "MEDIA", label: "Media" },
+  { id: "OTHER", label: "Other" }
 ];
 
 // Specialists - Education Categories
