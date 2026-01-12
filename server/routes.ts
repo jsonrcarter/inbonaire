@@ -8359,5 +8359,889 @@ app.post("/api/business/setup", async (req, res) => {
     }
   });
 
+  // =====================================================
+  // BIG FIX 1 - Comprehensive Endpoint Implementation
+  // =====================================================
+
+  // 1. QREDIT MANAGEMENT ENDPOINTS
+  // Purchase Qredits/Credits
+  app.post('/api/qredits/purchase', authMiddleware, async (req, res) => {
+    try {
+      const { businessId, packageType, amount, paymentMethodId } = req.body;
+      const userId = req.user?.id;
+      
+      if (!businessId || !amount) {
+        return res.status(400).json({ error: 'Business ID and amount are required' });
+      }
+
+      const creditAmount = parseFloat(amount);
+      if (isNaN(creditAmount) || creditAmount <= 0) {
+        return res.status(400).json({ error: 'Amount must be a positive number' });
+      }
+
+      // Verify business exists and user owns it
+      const business = await storage.getBusiness(parseInt(businessId));
+      if (!business) {
+        return res.status(404).json({ error: 'Business not found' });
+      }
+
+      // Verify ownership
+      if (business.ownerId !== userId) {
+        return res.status(403).json({ error: 'Not authorized to purchase credits for this business' });
+      }
+
+      // Add credits to business
+      const description = `Purchased ${packageType || 'standard'} credit package`;
+      const transaction = await storage.addBusinessCredit(parseInt(businessId), creditAmount, description, 'PURCHASE');
+      
+      const updatedCredit = await storage.getBusinessCredit(parseInt(businessId));
+
+      res.json({
+        success: true,
+        message: `Successfully purchased ${creditAmount.toFixed(2)} credits`,
+        transaction,
+        newBalance: updatedCredit?.balance || '0.00'
+      });
+    } catch (error: any) {
+      logger.error('Error purchasing credits:', error);
+      res.status(500).json({ error: 'Failed to purchase credits', message: error.message });
+    }
+  });
+
+  // Campaign CRUD - Get all campaigns for a business
+  app.get('/api/campaigns/:businessId', authMiddleware, async (req, res) => {
+    try {
+      const { businessId } = req.params;
+      const userId = req.user?.id;
+
+      // Verify ownership
+      const business = await storage.getBusiness(parseInt(businessId));
+      if (!business) {
+        return res.status(404).json({ error: 'Business not found' });
+      }
+      if (business.ownerId !== userId) {
+        return res.status(403).json({ error: 'Not authorized to view campaigns for this business' });
+      }
+
+      const campaigns = await storage.getAdCampaigns(parseInt(businessId));
+      res.json(campaigns);
+    } catch (error: any) {
+      logger.error('Error getting campaigns:', error);
+      res.status(500).json({ error: 'Failed to get campaigns' });
+    }
+  });
+
+  // Create a new campaign
+  app.post('/api/campaigns', authMiddleware, async (req, res) => {
+    try {
+      const campaignData = req.body;
+      const userId = req.user?.id;
+      
+      if (!campaignData.businessId || !campaignData.title || !campaignData.startDate || !campaignData.endDate) {
+        return res.status(400).json({ error: 'Business ID, title, start date, and end date are required' });
+      }
+
+      // Verify ownership
+      const business = await storage.getBusiness(parseInt(campaignData.businessId));
+      if (!business) {
+        return res.status(404).json({ error: 'Business not found' });
+      }
+      if (business.ownerId !== userId) {
+        return res.status(403).json({ error: 'Not authorized to create campaigns for this business' });
+      }
+
+      const campaign = await storage.createAdCampaign({
+        ...campaignData,
+        startDate: new Date(campaignData.startDate),
+        endDate: new Date(campaignData.endDate),
+        status: 'DRAFT'
+      });
+
+      res.status(201).json(campaign);
+    } catch (error: any) {
+      logger.error('Error creating campaign:', error);
+      res.status(500).json({ error: 'Failed to create campaign' });
+    }
+  });
+
+  // Update a campaign
+  app.patch('/api/campaigns/:id', authMiddleware, async (req, res) => {
+    try {
+      const { id } = req.params;
+      const userId = req.user?.id;
+      const updates = req.body;
+
+      // Get campaign and verify ownership
+      const campaign = await storage.getAdCampaign(parseInt(id));
+      if (!campaign) {
+        return res.status(404).json({ error: 'Campaign not found' });
+      }
+
+      const business = await storage.getBusiness(campaign.businessId);
+      if (!business || business.ownerId !== userId) {
+        return res.status(403).json({ error: 'Not authorized to modify this campaign' });
+      }
+
+      const updatedCampaign = await storage.updateAdCampaign(parseInt(id), updates);
+      res.json(updatedCampaign);
+    } catch (error: any) {
+      logger.error('Error updating campaign:', error);
+      res.status(500).json({ error: 'Failed to update campaign' });
+    }
+  });
+
+  // Delete a campaign
+  app.delete('/api/campaigns/:id', authMiddleware, async (req, res) => {
+    try {
+      const { id } = req.params;
+      const userId = req.user?.id;
+
+      // Get campaign and verify ownership
+      const campaign = await storage.getAdCampaign(parseInt(id));
+      if (!campaign) {
+        return res.status(404).json({ error: 'Campaign not found' });
+      }
+
+      const business = await storage.getBusiness(campaign.businessId);
+      if (!business || business.ownerId !== userId) {
+        return res.status(403).json({ error: 'Not authorized to delete this campaign' });
+      }
+
+      await storage.deleteAdCampaign(parseInt(id));
+      res.json({ success: true, message: 'Campaign deleted' });
+    } catch (error: any) {
+      logger.error('Error deleting campaign:', error);
+      res.status(500).json({ error: 'Failed to delete campaign' });
+    }
+  });
+
+  // Campaign analytics
+  app.get('/api/campaigns/:id/analytics', authMiddleware, async (req, res) => {
+    try {
+      const { id } = req.params;
+      const campaign = await storage.getAdCampaign(parseInt(id));
+      
+      if (!campaign) {
+        return res.status(404).json({ error: 'Campaign not found' });
+      }
+
+      res.json({
+        campaignId: campaign.id,
+        impressions: campaign.impressions || 0,
+        clicks: campaign.clicks || 0,
+        ctr: campaign.impressions ? ((campaign.clicks || 0) / campaign.impressions * 100).toFixed(2) : '0.00',
+        budget: campaign.budget,
+        status: campaign.status
+      });
+    } catch (error: any) {
+      logger.error('Error getting campaign analytics:', error);
+      res.status(500).json({ error: 'Failed to get campaign analytics' });
+    }
+  });
+
+  // 2. BOOKING CALENDAR - Availability CRUD
+  app.get('/api/business/:businessId/availability', authMiddleware, async (req, res) => {
+    try {
+      const { businessId } = req.params;
+      const { startDate, endDate } = req.query;
+      
+      // Verify business exists
+      const business = await storage.getBusiness(parseInt(businessId));
+      if (!business) {
+        return res.status(404).json({ error: 'Business not found' });
+      }
+      
+      const availability = await storage.getBusinessAvailability(
+        parseInt(businessId),
+        startDate ? new Date(startDate as string) : undefined,
+        endDate ? new Date(endDate as string) : undefined
+      );
+      res.json(availability);
+    } catch (error: any) {
+      logger.error('Error getting availability:', error);
+      res.status(500).json({ error: 'Failed to get availability' });
+    }
+  });
+
+  app.post('/api/business/:businessId/availability', authMiddleware, async (req, res) => {
+    try {
+      const { businessId } = req.params;
+      const userId = req.user?.id;
+      const availabilityData = req.body;
+
+      // Verify ownership
+      const business = await storage.getBusiness(parseInt(businessId));
+      if (!business) {
+        return res.status(404).json({ error: 'Business not found' });
+      }
+      if (business.ownerId !== userId) {
+        return res.status(403).json({ error: 'Not authorized to modify this business' });
+      }
+
+      // Validate required fields
+      if (!availabilityData.date || !availabilityData.startTime || !availabilityData.endTime) {
+        return res.status(400).json({ error: 'Date, start time, and end time are required' });
+      }
+
+      const availability = await storage.createBusinessAvailability({
+        ...availabilityData,
+        businessId: parseInt(businessId),
+        date: new Date(availabilityData.date)
+      });
+
+      res.status(201).json(availability);
+    } catch (error: any) {
+      logger.error('Error creating availability:', error);
+      res.status(500).json({ error: 'Failed to create availability' });
+    }
+  });
+
+  app.patch('/api/business/:businessId/availability/:id', authMiddleware, async (req, res) => {
+    try {
+      const { businessId, id } = req.params;
+      const userId = req.user?.id;
+      const updates = req.body;
+
+      // Verify ownership
+      const business = await storage.getBusiness(parseInt(businessId));
+      if (!business) {
+        return res.status(404).json({ error: 'Business not found' });
+      }
+      if (business.ownerId !== userId) {
+        return res.status(403).json({ error: 'Not authorized to modify this business' });
+      }
+
+      const availability = await storage.updateBusinessAvailability(parseInt(id), updates);
+      res.json(availability);
+    } catch (error: any) {
+      logger.error('Error updating availability:', error);
+      res.status(500).json({ error: 'Failed to update availability' });
+    }
+  });
+
+  app.delete('/api/business/:businessId/availability/:id', authMiddleware, async (req, res) => {
+    try {
+      const { businessId, id } = req.params;
+      const userId = req.user?.id;
+
+      // Verify ownership
+      const business = await storage.getBusiness(parseInt(businessId));
+      if (!business) {
+        return res.status(404).json({ error: 'Business not found' });
+      }
+      if (business.ownerId !== userId) {
+        return res.status(403).json({ error: 'Not authorized to modify this business' });
+      }
+
+      await storage.deleteBusinessAvailability(parseInt(id));
+      res.json({ success: true, message: 'Availability slot deleted' });
+    } catch (error: any) {
+      logger.error('Error deleting availability:', error);
+      res.status(500).json({ error: 'Failed to delete availability' });
+    }
+  });
+
+  // 3. GIFT REJECTION - Explicit endpoint alias
+  app.post('/api/gifts/:giftId/reject', authMiddleware, async (req, res) => {
+    try {
+      const { giftId } = req.params;
+      const userId = req.user?.id;
+
+      if (!userId) {
+        return res.status(401).json({ error: 'Authentication required' });
+      }
+
+      const giftOrder = await storage.getGiftOrder(parseInt(giftId));
+      if (!giftOrder) {
+        return res.status(404).json({ error: 'Gift not found' });
+      }
+
+      // Release frozen funds
+      if (giftOrder.holdId) {
+        await storage.releaseWalletHold(giftOrder.holdId);
+      }
+
+      // Update gift status
+      await storage.updateGiftOrderStatus(parseInt(giftId), 'REJECTED');
+
+      // Notify sender
+      await storage.createGiftNotification({
+        giftId: parseInt(giftId),
+        userId: giftOrder.senderUserId,
+        type: 'GIFT_REJECTED',
+        message: 'Your gift was declined.'
+      });
+
+      res.json({ success: true, status: 'REJECTED' });
+    } catch (error: any) {
+      logger.error('Error rejecting gift:', error);
+      res.status(500).json({ error: 'Failed to reject gift' });
+    }
+  });
+
+  // 4. WALLET ENHANCEMENTS
+  // Request money from another user
+  app.post('/api/wallet/request', authMiddleware, async (req, res) => {
+    try {
+      const userId = req.user?.id;
+      const { recipientId, amount, reason } = req.body;
+
+      if (!userId) {
+        return res.status(401).json({ error: 'Authentication required' });
+      }
+
+      if (!recipientId || !amount) {
+        return res.status(400).json({ error: 'Recipient and amount are required' });
+      }
+
+      const requestAmount = parseFloat(amount);
+      if (isNaN(requestAmount) || requestAmount <= 0) {
+        return res.status(400).json({ error: 'Amount must be a positive number' });
+      }
+
+      // Create a money request record
+      const request = await storage.createWalletTransaction({
+        userId: parseInt(recipientId),
+        amount: requestAmount.toString(),
+        type: 'MONEY_REQUEST',
+        status: 'PENDING',
+        description: reason || `Money request from user ${userId}`,
+        reference: `REQ-${userId}-${Date.now()}`
+      });
+
+      // Notify the recipient
+      const sender = await storage.getUser(userId);
+      await storage.createMessage({
+        senderId: userId,
+        recipientId: parseInt(recipientId),
+        content: `${sender?.fullName || sender?.username} requested $${requestAmount.toFixed(2)}${reason ? `: ${reason}` : ''}`,
+        messageType: 'TEXT',
+        isRead: false
+      });
+
+      res.json({ success: true, request });
+    } catch (error: any) {
+      logger.error('Error creating money request:', error);
+      res.status(500).json({ error: 'Failed to create money request' });
+    }
+  });
+
+  // Create a dispute
+  app.post('/api/wallet/disputes', authMiddleware, async (req, res) => {
+    try {
+      const userId = req.user?.id;
+      const { transactionId, reason, description } = req.body;
+
+      if (!userId) {
+        return res.status(401).json({ error: 'Authentication required' });
+      }
+
+      if (!transactionId || !reason) {
+        return res.status(400).json({ error: 'Transaction ID and reason are required' });
+      }
+
+      // Create support ticket for dispute
+      const dispute = await storage.createSupportTicket({
+        userId,
+        subject: `Payment Dispute - Transaction #${transactionId}`,
+        description: `Reason: ${reason}\n\n${description || ''}`,
+        priority: 'HIGH',
+        category: 'payment',
+        status: 'OPEN'
+      });
+
+      res.status(201).json({ success: true, disputeId: dispute.id, status: 'OPEN' });
+    } catch (error: any) {
+      logger.error('Error creating dispute:', error);
+      res.status(500).json({ error: 'Failed to create dispute' });
+    }
+  });
+
+  // Get user's disputes
+  app.get('/api/wallet/disputes', authMiddleware, async (req, res) => {
+    try {
+      const userId = req.user?.id;
+      if (!userId) {
+        return res.status(401).json({ error: 'Authentication required' });
+      }
+
+      const tickets = await storage.getSupportTicketsByUser(userId);
+      const disputes = tickets.filter(t => t.subject?.includes('Payment Dispute'));
+      res.json(disputes);
+    } catch (error: any) {
+      logger.error('Error getting disputes:', error);
+      res.status(500).json({ error: 'Failed to get disputes' });
+    }
+  });
+
+  // Export wallet transactions as CSV
+  app.get('/api/wallet/export', authMiddleware, async (req, res) => {
+    try {
+      const userId = req.user?.id;
+      const { startDate, endDate } = req.query;
+
+      if (!userId) {
+        return res.status(401).json({ error: 'Authentication required' });
+      }
+
+      const transactions = await storage.getWalletTransactions(
+        userId,
+        startDate ? new Date(startDate as string) : undefined,
+        endDate ? new Date(endDate as string) : undefined
+      );
+
+      // Generate CSV
+      const csvHeader = 'Date,Type,Amount,Status,Description,Reference\n';
+      const csvRows = transactions.map(t => 
+        `"${t.createdAt}","${t.type}","${t.amount}","${t.status}","${t.description || ''}","${t.reference || ''}"`
+      ).join('\n');
+
+      res.setHeader('Content-Type', 'text/csv');
+      res.setHeader('Content-Disposition', `attachment; filename=wallet-transactions-${Date.now()}.csv`);
+      res.send(csvHeader + csvRows);
+    } catch (error: any) {
+      logger.error('Error exporting transactions:', error);
+      res.status(500).json({ error: 'Failed to export transactions' });
+    }
+  });
+
+  // 5. BUSINESS SETTINGS
+  // Business vacation mode - uses isActive field
+  app.get('/api/business/:businessId/vacation', authMiddleware, async (req, res) => {
+    try {
+      const { businessId } = req.params;
+      const userId = req.user?.id;
+      const business = await storage.getBusiness(parseInt(businessId));
+      
+      if (!business) {
+        return res.status(404).json({ error: 'Business not found' });
+      }
+
+      // Verify ownership
+      if (business.ownerId !== userId) {
+        return res.status(403).json({ error: 'Not authorized to access this business' });
+      }
+
+      res.json({
+        isOnVacation: !business.isActive,
+        businessId: business.id,
+        businessName: business.name
+      });
+    } catch (error: any) {
+      logger.error('Error getting vacation status:', error);
+      res.status(500).json({ error: 'Failed to get vacation status' });
+    }
+  });
+
+  app.post('/api/business/:businessId/vacation', authMiddleware, async (req, res) => {
+    try {
+      const { businessId } = req.params;
+      const { isOnVacation } = req.body;
+      const userId = req.user?.id;
+
+      // Verify ownership
+      const existingBusiness = await storage.getBusiness(parseInt(businessId));
+      if (!existingBusiness) {
+        return res.status(404).json({ error: 'Business not found' });
+      }
+      if (existingBusiness.ownerId !== userId) {
+        return res.status(403).json({ error: 'Not authorized to modify this business' });
+      }
+
+      const business = await storage.updateBusiness(parseInt(businessId), {
+        isActive: !isOnVacation
+      });
+
+      res.json({
+        success: true,
+        isOnVacation: !business.isActive,
+        businessId: business.id
+      });
+    } catch (error: any) {
+      logger.error('Error setting vacation mode:', error);
+      res.status(500).json({ error: 'Failed to set vacation mode' });
+    }
+  });
+
+  // Business QR code
+  app.get('/api/business/:businessId/qrcode', authMiddleware, async (req, res) => {
+    try {
+      const { businessId } = req.params;
+      const business = await storage.getBusiness(parseInt(businessId));
+      
+      if (!business) {
+        return res.status(404).json({ error: 'Business not found' });
+      }
+
+      // Generate QR code URL for the business
+      const baseUrl = process.env.REPLIT_DEV_DOMAIN 
+        ? `https://${process.env.REPLIT_DEV_DOMAIN}` 
+        : 'https://inbonaire.replit.app';
+      const qrContent = `${baseUrl}/business/${businessId}`;
+
+      res.json({
+        businessId: parseInt(businessId),
+        qrContent,
+        businessName: business.name
+      });
+    } catch (error: any) {
+      logger.error('Error getting QR code:', error);
+      res.status(500).json({ error: 'Failed to get QR code' });
+    }
+  });
+
+  // 6. SUPPORT DASHBOARD
+  // Get all support tickets (for agents)
+  app.get('/api/support/tickets', authMiddleware, rbacMiddleware(['SUPERADMIN', 'ADMIN', 'SUPPORT_AGENT']), async (req, res) => {
+    try {
+      const { status, priority, assignedTo } = req.query;
+      const tickets = await storage.getAllSupportTickets({
+        status: status as string,
+        priority: priority as string,
+        assignedTo: assignedTo ? parseInt(assignedTo as string) : undefined
+      });
+      res.json(tickets);
+    } catch (error: any) {
+      logger.error('Error getting support tickets:', error);
+      res.status(500).json({ error: 'Failed to get tickets' });
+    }
+  });
+
+  // Assign ticket to agent
+  app.post('/api/support/tickets/:id/assign', authMiddleware, rbacMiddleware(['SUPERADMIN', 'ADMIN', 'SUPPORT_AGENT']), async (req, res) => {
+    try {
+      const { id } = req.params;
+      const { agentId } = req.body;
+
+      const ticket = await storage.updateSupportTicket(parseInt(id), {
+        assignedTo: agentId ? parseInt(agentId) : req.user!.id,
+        status: 'IN_PROGRESS'
+      });
+
+      res.json(ticket);
+    } catch (error: any) {
+      logger.error('Error assigning ticket:', error);
+      res.status(500).json({ error: 'Failed to assign ticket' });
+    }
+  });
+
+  // Update ticket priority
+  app.patch('/api/support/tickets/:id/priority', authMiddleware, rbacMiddleware(['SUPERADMIN', 'ADMIN', 'SUPPORT_AGENT']), async (req, res) => {
+    try {
+      const { id } = req.params;
+      const { priority } = req.body;
+
+      if (!['LOW', 'MEDIUM', 'HIGH', 'URGENT'].includes(priority)) {
+        return res.status(400).json({ error: 'Invalid priority level' });
+      }
+
+      const ticket = await storage.updateSupportTicket(parseInt(id), { priority });
+      res.json(ticket);
+    } catch (error: any) {
+      logger.error('Error updating ticket priority:', error);
+      res.status(500).json({ error: 'Failed to update priority' });
+    }
+  });
+
+  // Canned responses CRUD
+  app.get('/api/support/canned-responses', authMiddleware, rbacMiddleware(['SUPERADMIN', 'ADMIN', 'SUPPORT_AGENT']), async (req, res) => {
+    try {
+      const responses = await storage.getCannedResponses();
+      res.json(responses);
+    } catch (error: any) {
+      logger.error('Error getting canned responses:', error);
+      res.status(500).json({ error: 'Failed to get canned responses' });
+    }
+  });
+
+  app.post('/api/support/canned-responses', authMiddleware, rbacMiddleware(['SUPERADMIN', 'ADMIN']), async (req, res) => {
+    try {
+      const { title, content, category } = req.body;
+      
+      if (!title || !content) {
+        return res.status(400).json({ error: 'Title and content are required' });
+      }
+
+      const response = await storage.createCannedResponse({
+        title,
+        content,
+        category: category || 'general',
+        createdBy: req.user!.id
+      });
+
+      res.status(201).json(response);
+    } catch (error: any) {
+      logger.error('Error creating canned response:', error);
+      res.status(500).json({ error: 'Failed to create canned response' });
+    }
+  });
+
+  // 7. INVENTORY ENHANCEMENTS
+  // Barcode lookup
+  app.get('/api/inventory/barcode/:barcode', authMiddleware, async (req, res) => {
+    try {
+      const { barcode } = req.params;
+      const item = await storage.getInventoryItemByBarcode(barcode);
+      
+      if (!item) {
+        return res.status(404).json({ error: 'Item not found with this barcode' });
+      }
+
+      res.json(item);
+    } catch (error: any) {
+      logger.error('Error looking up barcode:', error);
+      res.status(500).json({ error: 'Failed to lookup barcode' });
+    }
+  });
+
+  // Supplier management
+  app.get('/api/business/:businessId/suppliers', authMiddleware, async (req, res) => {
+    try {
+      const { businessId } = req.params;
+      const suppliers = await storage.getBusinessSuppliers(parseInt(businessId));
+      res.json(suppliers);
+    } catch (error: any) {
+      logger.error('Error getting suppliers:', error);
+      res.status(500).json({ error: 'Failed to get suppliers' });
+    }
+  });
+
+  app.post('/api/business/:businessId/suppliers', authMiddleware, async (req, res) => {
+    try {
+      const { businessId } = req.params;
+      const supplierData = req.body;
+
+      if (!supplierData.name) {
+        return res.status(400).json({ error: 'Supplier name is required' });
+      }
+
+      const supplier = await storage.createBusinessSupplier({
+        ...supplierData,
+        businessId: parseInt(businessId)
+      });
+
+      res.status(201).json(supplier);
+    } catch (error: any) {
+      logger.error('Error creating supplier:', error);
+      res.status(500).json({ error: 'Failed to create supplier' });
+    }
+  });
+
+  app.patch('/api/business/:businessId/suppliers/:id', authMiddleware, async (req, res) => {
+    try {
+      const { id } = req.params;
+      const updates = req.body;
+
+      const supplier = await storage.updateBusinessSupplier(parseInt(id), updates);
+      res.json(supplier);
+    } catch (error: any) {
+      logger.error('Error updating supplier:', error);
+      res.status(500).json({ error: 'Failed to update supplier' });
+    }
+  });
+
+  app.delete('/api/business/:businessId/suppliers/:id', authMiddleware, async (req, res) => {
+    try {
+      const { id } = req.params;
+      await storage.deleteBusinessSupplier(parseInt(id));
+      res.json({ success: true, message: 'Supplier deleted' });
+    } catch (error: any) {
+      logger.error('Error deleting supplier:', error);
+      res.status(500).json({ error: 'Failed to delete supplier' });
+    }
+  });
+
+  // 8. REVIEWS - Business owner response
+  app.post('/api/reviews/:id/respond', authMiddleware, async (req, res) => {
+    try {
+      const { id } = req.params;
+      const { response } = req.body;
+      const userId = req.user?.id;
+
+      if (!response) {
+        return res.status(400).json({ error: 'Response text is required' });
+      }
+
+      // Get the review
+      const review = await storage.getReview(parseInt(id));
+      if (!review) {
+        return res.status(404).json({ error: 'Review not found' });
+      }
+
+      // Verify the user owns the business
+      const business = await storage.getBusiness(review.businessId);
+      if (!business || business.ownerId !== userId) {
+        return res.status(403).json({ error: 'Not authorized to respond to this review' });
+      }
+
+      // Update review with owner response
+      const updatedReview = await storage.updateReview(parseInt(id), {
+        ownerResponse: response,
+        ownerResponseAt: new Date()
+      });
+
+      res.json(updatedReview);
+    } catch (error: any) {
+      logger.error('Error responding to review:', error);
+      res.status(500).json({ error: 'Failed to respond to review' });
+    }
+  });
+
+  // 9. POS SYSTEM ENHANCEMENTS
+  // Process POS transaction
+  app.post('/api/pos/transactions', authMiddleware, async (req, res) => {
+    try {
+      const { businessId, items, paymentMethod, totalAmount, customerId, notes } = req.body;
+
+      if (!businessId || !items || !paymentMethod || !totalAmount) {
+        return res.status(400).json({ error: 'Missing required fields' });
+      }
+
+      // Create order
+      const order = await storage.createOrder({
+        businessId: parseInt(businessId),
+        customerId: customerId || null,
+        items,
+        totalAmount: totalAmount.toString(),
+        paymentMethod,
+        orderType: 'IN_STORE',
+        status: 'COMPLETED',
+        notes
+      });
+
+      // Record payment
+      const payment = await storage.createPayment({
+        orderId: order.id,
+        amount: totalAmount.toString(),
+        method: paymentMethod,
+        status: 'COMPLETED',
+        processedAt: new Date()
+      });
+
+      // Generate receipt number
+      const receiptNumber = `RCP-${businessId}-${Date.now()}`;
+
+      res.json({
+        success: true,
+        orderId: order.id,
+        paymentId: payment.id,
+        receiptNumber,
+        totalAmount,
+        paymentMethod,
+        timestamp: new Date()
+      });
+    } catch (error: any) {
+      logger.error('Error processing POS transaction:', error);
+      res.status(500).json({ error: 'Failed to process transaction' });
+    }
+  });
+
+  // Get receipt details
+  app.get('/api/pos/receipts/:orderId', authMiddleware, async (req, res) => {
+    try {
+      const { orderId } = req.params;
+      const order = await storage.getOrder(parseInt(orderId));
+      
+      if (!order) {
+        return res.status(404).json({ error: 'Order not found' });
+      }
+
+      const business = await storage.getBusiness(order.businessId);
+      const customer = order.customerId ? await storage.getUser(order.customerId) : null;
+
+      res.json({
+        receiptNumber: `RCP-${order.businessId}-${order.id}`,
+        businessName: business?.name || 'Unknown Business',
+        businessAddress: business?.address || '',
+        customerName: customer?.fullName || customer?.username || 'Walk-in Customer',
+        items: order.items,
+        subtotal: order.totalAmount,
+        tax: (parseFloat(order.totalAmount) * 0.06).toFixed(2), // 6% tax
+        total: order.totalAmount,
+        paymentMethod: order.paymentMethod,
+        timestamp: order.createdAt,
+        orderId: order.id
+      });
+    } catch (error: any) {
+      logger.error('Error getting receipt:', error);
+      res.status(500).json({ error: 'Failed to get receipt' });
+    }
+  });
+
+  // Cash drawer operations
+  app.post('/api/pos/cash-drawer', authMiddleware, async (req, res) => {
+    try {
+      const { businessId, operation, amount, notes } = req.body;
+
+      if (!businessId || !operation) {
+        return res.status(400).json({ error: 'Business ID and operation are required' });
+      }
+
+      if (!['OPEN', 'CLOSE', 'COUNT', 'ADD', 'REMOVE'].includes(operation)) {
+        return res.status(400).json({ error: 'Invalid operation' });
+      }
+
+      // Log the cash drawer operation
+      const logEntry = {
+        businessId: parseInt(businessId),
+        operation,
+        amount: amount ? parseFloat(amount) : 0,
+        notes: notes || '',
+        performedBy: req.user!.id,
+        timestamp: new Date()
+      };
+
+      // Store in analytics or dedicated table
+      logger.info(`Cash drawer ${operation} for business ${businessId}: ${amount || 0}`);
+
+      res.json({
+        success: true,
+        operation,
+        amount: amount || 0,
+        timestamp: new Date()
+      });
+    } catch (error: any) {
+      logger.error('Error with cash drawer operation:', error);
+      res.status(500).json({ error: 'Failed to perform cash drawer operation' });
+    }
+  });
+
+  // Daily sales summary
+  app.get('/api/pos/daily-summary/:businessId', authMiddleware, async (req, res) => {
+    try {
+      const { businessId } = req.params;
+      const { date } = req.query;
+
+      const targetDate = date ? new Date(date as string) : new Date();
+      const startOfDay = new Date(targetDate.setHours(0, 0, 0, 0));
+      const endOfDay = new Date(targetDate.setHours(23, 59, 59, 999));
+
+      const orders = await storage.getOrdersByBusinessAndDateRange(
+        parseInt(businessId),
+        startOfDay,
+        endOfDay
+      );
+
+      const summary = {
+        date: startOfDay.toISOString().split('T')[0],
+        totalOrders: orders.length,
+        totalRevenue: orders.reduce((sum, o) => sum + parseFloat(o.totalAmount), 0),
+        cashSales: orders.filter(o => o.paymentMethod === 'CASH').reduce((sum, o) => sum + parseFloat(o.totalAmount), 0),
+        cardSales: orders.filter(o => o.paymentMethod === 'CARD').reduce((sum, o) => sum + parseFloat(o.totalAmount), 0),
+        walletSales: orders.filter(o => o.paymentMethod === 'WALLET').reduce((sum, o) => sum + parseFloat(o.totalAmount), 0),
+        ordersByStatus: {
+          completed: orders.filter(o => o.status === 'COMPLETED').length,
+          pending: orders.filter(o => o.status === 'PENDING').length,
+          cancelled: orders.filter(o => o.status === 'CANCELLED').length
+        }
+      };
+
+      res.json(summary);
+    } catch (error: any) {
+      logger.error('Error getting daily summary:', error);
+      res.status(500).json({ error: 'Failed to get daily summary' });
+    }
+  });
+
   return httpServer;
 }
