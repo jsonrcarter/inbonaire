@@ -237,29 +237,23 @@ export function BusinessCard({ business, compact = false, onViewMenu, showOrderB
           </div>
         )}
 
-        {/* Order Type Indicators - Right under Open/Closed */}
+        {/* Order Type Indicators - Gift, Delivery, Booking only (max 3) */}
         {(() => {
           const indicators: { icon: any; label: string; available: boolean }[] = [];
           
-          if (business.businessType === 'RESTAURANT') {
-            if (business.hasTableReservation) indicators.push({ icon: Store, label: 'Dine-In', available: true });
-            if (business.acceptsOrders) indicators.push({ icon: ShoppingBag, label: 'Takeout', available: true });
-            if (business.deliveryAvailable) indicators.push({ icon: Truck, label: 'Delivery', available: true });
-          } else if (business.businessType === 'SERVICE') {
-            if (business.hasBookingCalendar) indicators.push({ icon: Calendar, label: 'Booking', available: true });
-            if (business.mobileServiceAvailable) indicators.push({ icon: Wrench, label: 'Mobile', available: true });
-          } else if (business.businessType === 'SHOP') {
-            if (business.acceptsOrders) indicators.push({ icon: ShoppingBag, label: 'Pickup', available: true });
-            if (business.deliveryAvailable) indicators.push({ icon: Truck, label: 'Delivery', available: true });
-          }
-          
+          // Only allow Gift, Delivery, and Booking indicators (removed Takeout, Dine-In, etc.)
           if (business.giftsEnabled) indicators.push({ icon: Gift, label: 'Gift', available: true });
+          if (business.deliveryAvailable) indicators.push({ icon: Truck, label: 'Delivery', available: true });
+          if (business.hasBookingCalendar || business.hasTableReservation) indicators.push({ icon: Calendar, label: 'Booking', available: true });
           
           if (indicators.length === 0) return null;
           
+          // Limit to max 3 indicators
+          const displayIndicators = indicators.slice(0, 3);
+          
           return (
             <div className="mt-1.5 flex flex-wrap items-center gap-1.5" data-testid={`order-types-${business.id}`}>
-              {indicators.map(({ icon: Icon, label }) => (
+              {displayIndicators.map(({ icon: Icon, label }) => (
                 <div 
                   key={label}
                   className="flex items-center gap-1 px-1.5 py-0.5 rounded bg-muted/60 border border-border/50"
@@ -277,7 +271,7 @@ export function BusinessCard({ business, compact = false, onViewMenu, showOrderB
       <CardContent className="pt-0">
         {business.categories && (
           <div className="flex flex-wrap gap-1 mb-3">
-            {business.categories.slice(0, 3).map((category) => (
+            {business.categories.slice(0, 2).map((category) => (
               <Badge 
                 key={category} 
                 variant="secondary" 

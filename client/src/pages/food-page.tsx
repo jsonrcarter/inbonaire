@@ -9,7 +9,7 @@ import { DietaryFilters } from "@/components/dietary-filters";
 import { LoadingSkeleton, ErrorFallback } from "@/components/loading-skeleton";
 import React, { useState, useCallback, useEffect } from "react";
 import useEmblaCarousel from 'embla-carousel-react';
-import { ArrowLeft, ArrowRight, LayoutGrid, TreePalm, Wine, Globe, Sandwich, Truck } from 'lucide-react';
+import { ArrowLeft, ArrowRight, LayoutGrid, TreePalm, Wine, Globe, UtensilsCrossed, Truck, Home } from 'lucide-react';
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
@@ -39,11 +39,15 @@ export default function FoodPage() {
   const [veganFilterActive, setVeganFilterActive] = useState(false);
   const [glutenFreeFilterActive, setGlutenFreeFilterActive] = useState(false);
   const [healthyChoiceFilterActive, setHealthyChoiceFilterActive] = useState(false);
+  const [budgetFilterActive, setBudgetFilterActive] = useState(false);
+  const BUDGET_LIMIT = 14.00;
   const [emblaRef, emblaApi] = useEmblaCarousel({ loop: true });
   const [showSponsoredPopup, setShowSponsoredPopup] = useState(false);
   const [showMenuPopup, setShowMenuPopup] = useState(false);
   const [selectedRestaurant, setSelectedRestaurant] = useState<any>(null);
   const [showWalletDialog, setShowWalletDialog] = useState(false);
+  const [selectedMenuItem, setSelectedMenuItem] = useState<any>(null);
+  const [showMenuItemPopup, setShowMenuItemPopup] = useState(false);
 
   // Fetch restaurants
   const { data: restaurants = [], isLoading: restaurantsLoading } = useQuery({
@@ -65,6 +69,29 @@ export default function FoodPage() {
     }
   });
 
+  // Fetch budget menu items (only when budget filter is active)
+  const { data: budgetMenuItems = [], isLoading: budgetItemsLoading } = useQuery({
+    queryKey: ["/api/budget-menu-items", { maxPrice: BUDGET_LIMIT }],
+    queryFn: async () => {
+      const res = await fetch(`/api/budget-menu-items?maxPrice=${BUDGET_LIMIT}`);
+      if (!res.ok) throw new Error("Failed to fetch budget menu items");
+      return res.json();
+    },
+    enabled: budgetFilterActive
+  });
+
+  // Filter budget deals (special offers under budget limit)
+  const budgetDeals = deals.filter((deal: any) => {
+    const price = parseFloat(deal.dealPrice || deal.originalPrice || 0);
+    return price <= BUDGET_LIMIT;
+  });
+
+  // Handle menu item click in budget mode
+  const handleMenuItemClick = (item: any) => {
+    setSelectedMenuItem(item);
+    setShowMenuItemPopup(true);
+  };
+
   // Handle view menu functionality - shows menu in popup
   const handleViewMenu = (restaurant: any) => {
     setSelectedRestaurant(restaurant);
@@ -80,6 +107,7 @@ export default function FoodPage() {
   const toggleVeganFilter = () => setVeganFilterActive(!veganFilterActive);
   const toggleGlutenFreeFilter = () => setGlutenFreeFilterActive(!glutenFreeFilterActive);
   const toggleHealthyChoiceFilter = () => setHealthyChoiceFilterActive(!healthyChoiceFilterActive);
+  const toggleBudgetFilter = () => setBudgetFilterActive(!budgetFilterActive);
 
   // Auto-scroll for sponsored slideshow
   useEffect(() => {
@@ -100,13 +128,14 @@ export default function FoodPage() {
     if (emblaApi) emblaApi.scrollNext();
   }, [emblaApi]);
 
-  // Restaurant categories with icons - Updated names
+  // Restaurant categories with icons - Updated with Home Kitchen
   const RESTAURANT_CATEGORIES = [
     { id: "LOCAL_SOUL_FOOD", label: t('food.categories.localSoulFood'), icon: TreePalm },
     { id: "FINE_DINING", label: t('food.categories.fineDining'), icon: Wine },
     { id: "INTERNATIONAL", label: t('food.categories.international'), icon: Globe },
-    { id: "FAST_FOOD", label: t('food.categories.fastFood'), icon: Sandwich },
-    { id: "FOOD_TRUCK", label: t('food.categories.foodTruck'), icon: Truck }
+    { id: "FAST_FOOD", label: t('food.categories.fastFood'), icon: UtensilsCrossed },
+    { id: "FOOD_TRUCK", label: t('food.categories.foodTruck'), icon: Truck },
+    { id: "HOME_KITCHEN", label: t('food.categories.homeKitchen', 'Home Kitchen'), icon: Home }
   ];
 
   // Sample menu items for popup (fallback if no real menu available)
@@ -309,9 +338,12 @@ export default function FoodPage() {
             veganActive={veganFilterActive}
             glutenFreeActive={glutenFreeFilterActive}
             healthyChoiceActive={healthyChoiceFilterActive}
+            budgetActive={budgetFilterActive}
+            budgetLimit={BUDGET_LIMIT}
             onToggleVegan={toggleVeganFilter}
             onToggleGlutenFree={toggleGlutenFreeFilter}
             onToggleHealthyChoice={toggleHealthyChoiceFilter}
+            onToggleBudget={toggleBudgetFilter}
           />
 
           {/* Category Filters - 1x1 Grid Style matching Shopping page */}
@@ -394,48 +426,107 @@ export default function FoodPage() {
             </div>
           </section>
 
-          {/* Restaurants Section */}
-          <section className="mb-6">
-            <div className="flex justify-between items-center mb-3">
-              <h2 className="text-lg font-bold">{t('food.restaurants')}</h2>
-            </div>
+          {/* Budget Mode: Show menu items and special offers */}
+          {budgetFilterActive ? (
+            <>
+              {/* Budget Special Offers */}
+              {budgetDeals.length > 0 && (
+                <section className="mb-6">
+                  <h2 className="text-lg font-bold mb-3">Special Offers Under ${BUDGET_LIMIT}</h2>
+                  <div className="overflow-x-auto pb-2 -mx-4 px-4">
+                    <div className="flex space-x-3" style={{ minWidth: "max-content" }}>
+                      {budgetDeals.map((deal: any) => (
+                        <DealCard key={deal.id} deal={deal} />
+                      ))}
+                    </div>
+                  </div>
+                </section>
+              )}
 
-            {restaurantsLoading ? (
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-                <LoadingSkeleton type="card" rows={8} />
+              {/* Budget Menu Items */}
+              <section className="mb-6">
+                <h2 className="text-lg font-bold mb-3">Meals Under ${BUDGET_LIMIT}</h2>
+                {budgetItemsLoading ? (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+                    <LoadingSkeleton type="card" rows={6} />
+                  </div>
+                ) : budgetMenuItems.length > 0 ? (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+                    {budgetMenuItems.map((item: any) => (
+                      <div
+                        key={item.id}
+                        className="border rounded-lg p-4 hover:shadow-md transition-shadow bg-card cursor-pointer"
+                        onClick={() => handleMenuItemClick(item)}
+                      >
+                        <div className="flex gap-3">
+                          {item.imageUrl && (
+                            <img
+                              src={item.imageUrl}
+                              alt={item.name}
+                              className="w-20 h-20 object-cover rounded-lg flex-shrink-0"
+                            />
+                          )}
+                          <div className="flex-1 min-w-0">
+                            <h3 className="font-semibold text-sm truncate">{item.name}</h3>
+                            <p className="text-xs text-muted-foreground truncate">{item.business?.name}</p>
+                            <p className="font-bold text-green-600 mt-1">${parseFloat(item.price).toFixed(2)}</p>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="py-8 text-center">
+                    <p className="text-muted-foreground">No meals found under ${BUDGET_LIMIT}</p>
+                  </div>
+                )}
+              </section>
+            </>
+          ) : (
+            /* Regular Mode: Show Restaurants */
+            <section className="mb-6">
+              <div className="flex justify-between items-center mb-3">
+                <h2 className="text-lg font-bold">{t('food.restaurants')}</h2>
               </div>
-            ) : filteredRestaurants.length > 0 ? (
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-                {filteredRestaurants.map((restaurant: any) => (
-                  <BusinessCard 
-                    key={restaurant.id} 
-                    business={{
-                      ...restaurant,
-                      businessType: 'RESTAURANT'
+
+              {restaurantsLoading ? (
+                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+                  <LoadingSkeleton type="card" rows={8} />
+                </div>
+              ) : filteredRestaurants.length > 0 ? (
+                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+                  {filteredRestaurants.map((restaurant: any) => (
+                    <BusinessCard 
+                      key={restaurant.id} 
+                      business={{
+                        ...restaurant,
+                        businessType: 'RESTAURANT'
+                      }}
+                      onViewMenu={handleViewMenu}
+                      showOrderButton={true}
+                    />
+                  ))}
+                </div>
+              ) : (
+                <div className="py-8 text-center">
+                  <p className="text-muted-foreground mb-4">{t('search.noRestaurantsFound')}</p>
+                  <Button 
+                    variant="outline" 
+                    onClick={() => {
+                      setSelectedCategory("ALL");
+                      setSearchQuery("");
+                      setVeganFilterActive(false);
+                      setGlutenFreeFilterActive(false);
+                      setHealthyChoiceFilterActive(false);
+                      setBudgetFilterActive(false);
                     }}
-                    onViewMenu={handleViewMenu}
-                    showOrderButton={true}
-                  />
-                ))}
-              </div>
-            ) : (
-              <div className="py-8 text-center">
-                <p className="text-muted-foreground mb-4">{t('search.noRestaurantsFound')}</p>
-                <Button 
-                  variant="outline" 
-                  onClick={() => {
-                    setSelectedCategory("ALL");
-                    setSearchQuery("");
-                    setVeganFilterActive(false);
-                    setGlutenFreeFilterActive(false);
-                    setHealthyChoiceFilterActive(false);
-                  }}
-                >
-                  {t('food.clearFilters')}
-                </Button>
-              </div>
-            )}
-          </section>
+                  >
+                    {t('food.clearFilters')}
+                  </Button>
+                </div>
+              )}
+            </section>
+          )}
 
         </main>
 
@@ -548,6 +639,71 @@ export default function FoodPage() {
             console.log('Wallet balance updated:', newBalance);
           }}
         />
+
+        {/* Menu Item Popup (Budget Mode) */}
+        <Dialog open={showMenuItemPopup} onOpenChange={setShowMenuItemPopup}>
+          <DialogContent className="max-w-md">
+            <DialogHeader>
+              <DialogTitle className="text-xl font-bold">{selectedMenuItem?.name}</DialogTitle>
+              <p className="text-sm text-muted-foreground">{selectedMenuItem?.business?.name}</p>
+            </DialogHeader>
+
+            <div className="space-y-4">
+              {selectedMenuItem?.imageUrl && (
+                <img
+                  src={selectedMenuItem.imageUrl}
+                  alt={selectedMenuItem.name}
+                  className="w-full h-48 object-cover rounded-lg"
+                />
+              )}
+
+              <p className="text-muted-foreground">{selectedMenuItem?.description}</p>
+
+              <div className="flex items-center justify-between py-3 border-t border-b">
+                <span className="text-2xl font-bold text-green-600">
+                  ${selectedMenuItem?.price ? parseFloat(selectedMenuItem.price).toFixed(2) : '0.00'}
+                </span>
+                {selectedMenuItem?.category && (
+                  <Badge variant="secondary">{selectedMenuItem.category}</Badge>
+                )}
+              </div>
+
+              {selectedMenuItem?.dietaryTags?.length > 0 && (
+                <div className="flex flex-wrap gap-2">
+                  {selectedMenuItem.dietaryTags.map((tag: string, idx: number) => (
+                    <Badge key={idx} variant="outline">{tag}</Badge>
+                  ))}
+                </div>
+              )}
+
+              <div className="flex gap-3 pt-2">
+                <Button 
+                  variant="outline" 
+                  className="flex-1"
+                  onClick={() => {
+                    setShowMenuItemPopup(false);
+                    if (selectedMenuItem?.business?.id) {
+                      navigate(`/business/${selectedMenuItem.business.id}`);
+                    }
+                  }}
+                >
+                  Visit Restaurant
+                </Button>
+                <Button 
+                  className="flex-1"
+                  onClick={() => {
+                    setShowMenuItemPopup(false);
+                    if (selectedMenuItem?.business?.id) {
+                      navigate(`/business/${selectedMenuItem.business.id}`);
+                    }
+                  }}
+                >
+                  Order Now
+                </Button>
+              </div>
+            </div>
+          </DialogContent>
+        </Dialog>
       </div>
 
       {/* User Tour */}

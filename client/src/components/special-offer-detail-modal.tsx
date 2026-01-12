@@ -2,7 +2,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { format } from "date-fns";
-import { ShoppingCart, Gift, Tag, Clock, Store } from "lucide-react";
+import { ShoppingCart, Gift, Tag, Clock, Store, ExternalLink } from "lucide-react";
+import { useLocation } from "wouter";
 
 interface SpecialOfferDetailModalProps {
   isOpen: boolean;
@@ -28,6 +29,7 @@ interface SpecialOfferDetailModalProps {
   businessType?: string;
   onAddToCart?: () => void;
   onSendGift?: () => void;
+  onVisitPage?: () => void;
 }
 
 const colorThemes: Record<string, { gradient: string; border: string; badge: string; text: string; button: string }> = {
@@ -74,12 +76,24 @@ export function SpecialOfferDetailModal({
   deal,
   businessType,
   onAddToCart,
-  onSendGift
+  onSendGift,
+  onVisitPage
 }: SpecialOfferDetailModalProps) {
+  const [, setLocation] = useLocation();
+  
   if (!deal) return null;
 
   const theme = colorThemes[deal.colorTheme || "pink"] || colorThemes.pink;
   const showDietaryTags = businessType === "RESTAURANT" && deal.dietaryTags && deal.dietaryTags.length > 0;
+  
+  const handleVisitPage = () => {
+    if (onVisitPage) {
+      onVisitPage();
+    } else if (deal.business?.id) {
+      onClose();
+      setLocation(`/business/${deal.business.id}`);
+    }
+  };
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
@@ -141,7 +155,7 @@ export function SpecialOfferDetailModal({
                     </span>
                   )}
                   {deal.dealPrice && (
-                    <span className={`text-2xl font-bold ${theme.text}`}>
+                    <span className="text-2xl font-bold text-green-600 dark:text-green-400">
                       ${Number(deal.dealPrice).toFixed(2)}
                     </span>
                   )}
@@ -156,24 +170,34 @@ export function SpecialOfferDetailModal({
             )}
           </div>
 
-          <div className="flex gap-3">
+          <div className="flex flex-col gap-2">
             <Button
-              onClick={onAddToCart}
-              className={`flex-1 ${theme.button} text-white`}
+              onClick={handleVisitPage}
+              variant="outline"
+              className={`w-full ${theme.border} ${theme.text}`}
             >
-              <ShoppingCart className="w-4 h-4 mr-2" />
-              Add to Cart
+              <ExternalLink className="w-4 h-4 mr-2" />
+              Visit Page
             </Button>
-            {deal.isGiftable && (
+            <div className="flex gap-2">
               <Button
-                onClick={onSendGift}
-                variant="outline"
-                className={`flex-1 ${theme.border} ${theme.text}`}
+                onClick={onAddToCart}
+                className={`flex-1 ${theme.button} text-white`}
               >
-                <Gift className="w-4 h-4 mr-2" />
-                Send Gift
+                <ShoppingCart className="w-4 h-4 mr-2" />
+                Add to Cart
               </Button>
-            )}
+              {deal.isGiftable && (
+                <Button
+                  onClick={onSendGift}
+                  variant="outline"
+                  className={`flex-1 ${theme.border} ${theme.text}`}
+                >
+                  <Gift className="w-4 h-4 mr-2" />
+                  Send Gift
+                </Button>
+              )}
+            </div>
           </div>
         </div>
       </DialogContent>

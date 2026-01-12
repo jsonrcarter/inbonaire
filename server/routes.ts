@@ -6316,6 +6316,51 @@ app.post("/api/business/setup", async (req, res) => {
   // COMPREHENSIVE PAYMENT & ORDERING SYSTEM ENDPOINTS
   // ===============================
 
+  // Budget Menu Items API - Get all menu items under a price limit for budget filter
+  app.get('/api/budget-menu-items', async (req, res) => {
+    try {
+      const priceLimit = parseFloat(req.query.maxPrice as string) || 14.00;
+      const category = req.query.category as string || 'meal';
+      
+      // Get all menu items
+      const allMenuItems = await storage.getAllMenuItems();
+      
+      // Filter by price and category (only "meal" category allowed for budget)
+      const budgetItems = await Promise.all(
+        allMenuItems
+          .filter(item => {
+            const price = typeof item.price === 'string' ? parseFloat(item.price) : Number(item.price);
+            return price <= priceLimit && !isNaN(price);
+          })
+          .map(async (item) => {
+            const business = await storage.getBusinessById(item.businessId);
+            const dietaryTags = await storage.getMenuItemDietaryTags(item.id);
+            const menuCategory = await storage.getMenuCategory(item.categoryId);
+            const categoryName = menuCategory?.name?.toLowerCase() || '';
+            
+            // Filter by meal category (exclude drinks, desserts)
+            const isMeal = !['drink', 'drinks', 'beverage', 'beverages', 'dessert', 'desserts'].includes(categoryName);
+            
+            return {
+              ...item,
+              business: business ? { id: business.id, name: business.name, businessType: business.businessType } : null,
+              category: menuCategory?.name || 'Uncategorized',
+              dietaryTags: dietaryTags.map(t => t.tag),
+              isMeal
+            };
+          })
+      );
+      
+      // Only return meal items
+      const mealItems = budgetItems.filter(item => item.isMeal && item.business?.businessType === 'RESTAURANT');
+      
+      res.json(mealItems);
+    } catch (error) {
+      console.error('Error fetching budget menu items:', error);
+      res.status(500).json({ error: 'Failed to fetch budget menu items' });
+    }
+  });
+
   // Menu Items API - Get all menu items for a business with dietary tags
   app.get('/api/menu-items/:businessId', async (req, res) => {
     try {

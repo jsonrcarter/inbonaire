@@ -10,7 +10,7 @@ import {
   Briefcase, Baby, Camera, Plus, Calendar, 
   MessageCircle, BadgeCheck, Key, Package,
   Sparkles, Activity, Stethoscope, Bike, Building2,
-  HardHat, Hammer, GraduationCap, Scale, Tv, Megaphone, Radio, Shirt, Truck, Gift
+  HardHat, Hammer, GraduationCap, Scale, Tv, Megaphone, Radio, Shirt, Truck, Gift, DollarSign
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PremiumBadge } from "@/components/ui/premium-badge";
@@ -64,6 +64,8 @@ export default function ServicesPage() {
   const [activeSubTab, setActiveSubTab] = useState("BEAUTY");
   const [selectedCategory, setSelectedCategory] = useState("");
   const [selectedLocation, setSelectedLocation] = useState("all");
+  const [budgetFilterActive, setBudgetFilterActive] = useState(false);
+  const BUDGET_LIMIT = 25.00;
   const [, navigate] = useLocation();
   const { user } = useAuth();
   const { hasBusinessAccount } = useBusinessAccount();
@@ -319,16 +321,23 @@ export default function ServicesPage() {
     setSelectedCategory("");
   };
 
-  // Filter services based on selected category and tab
+  // Filter services based on selected category, tab, and budget
   const filteredServices = useMemo(() => {
     return services.filter((service: any) => {
+      // Category filter
       if (selectedCategory) {
-        return service.categories?.includes(selectedCategory);
+        if (!service.categories?.includes(selectedCategory)) return false;
       }
-      // For now, show all services (mainCategory/subCategory will be added later)
+      
+      // Budget filter - only show services under $25
+      if (budgetFilterActive) {
+        const price = parseFloat(service.price || service.startingPrice || 0);
+        if (price > BUDGET_LIMIT || price === 0) return false;
+      }
+      
       return true;
     });
-  }, [services, activeTab, activeSubTab, selectedCategory]);
+  }, [services, activeTab, activeSubTab, selectedCategory, budgetFilterActive, BUDGET_LIMIT]);
 
   // Filter rentals based on selected category and location
   const filteredRentals = useMemo(() => {
@@ -515,9 +524,25 @@ export default function ServicesPage() {
                   </Tabs>
                 </div>
 
-                {/* Category filters */}
+                {/* Budget Filter + Category filters */}
                 <ScrollArea className="w-full whitespace-nowrap pb-4">
                   <div className="flex space-x-2 pb-2">
+                    {/* Budget Filter Button */}
+                    <Button
+                      variant={budgetFilterActive ? "default" : "outline"}
+                      size="sm"
+                      onClick={() => setBudgetFilterActive(!budgetFilterActive)}
+                      className={cn(
+                        "rounded-full flex items-center whitespace-nowrap transition-all duration-200",
+                        budgetFilterActive
+                          ? "bg-orange-500 hover:bg-orange-600 text-white border-orange-500"
+                          : "text-orange-600 border-orange-500 hover:bg-orange-50"
+                      )}
+                    >
+                      <DollarSign className="h-4 w-4 mr-1" />
+                      Budget ≤${BUDGET_LIMIT}
+                    </Button>
+                    
                     {getActiveCategories().map((category, idx) => {
                       const borderColors = ['border-blue-500/60', 'border-green-500/60', 'border-purple-500/60', 'border-pink-500/60', 'border-orange-500/60'];
                       const borderColor = borderColors[idx % borderColors.length];

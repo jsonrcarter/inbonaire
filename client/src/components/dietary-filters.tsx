@@ -1,6 +1,6 @@
 import React from 'react';
 import { Button } from '@/components/ui/button';
-import { Leaf, Wheat, Heart, Phone, MapPin, Fish } from 'lucide-react';
+import { Leaf, Wheat, Heart, Phone, MapPin, Fish, DollarSign } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 interface DietaryFiltersProps {
@@ -8,10 +8,13 @@ interface DietaryFiltersProps {
   glutenFreeActive: boolean;
   healthyChoiceActive: boolean;
   pescatarianActive?: boolean;
+  budgetActive?: boolean;
+  budgetLimit?: number;
   onToggleVegan: () => void;
   onToggleGlutenFree: () => void;
   onToggleHealthyChoice: () => void;
   onTogglePescatarian?: () => void;
+  onToggleBudget?: () => void;
 }
 
 interface BusinessContactProps {
@@ -71,13 +74,34 @@ export function DietaryFilters({
   glutenFreeActive,
   healthyChoiceActive,
   pescatarianActive,
+  budgetActive,
+  budgetLimit,
   onToggleVegan,
   onToggleGlutenFree,
   onToggleHealthyChoice,
-  onTogglePescatarian
+  onTogglePescatarian,
+  onToggleBudget
 }: DietaryFiltersProps) {
   return (
     <div className="flex flex-wrap gap-2 mb-4">
+      {/* Budget Filter - Orange */}
+      {onToggleBudget && (
+        <Button
+          variant={budgetActive ? "default" : "outline"}
+          size="sm"
+          onClick={onToggleBudget}
+          className={cn(
+            "flex items-center gap-2 transition-all duration-200 whitespace-nowrap",
+            budgetActive
+              ? "bg-orange-500 hover:bg-orange-600 text-white border-orange-500"
+              : "text-orange-600 border-orange-500 hover:bg-orange-50 bg-transparent"
+          )}
+        >
+          <DollarSign className="h-4 w-4" />
+          <span className="font-medium">Budget {budgetLimit ? `≤$${budgetLimit}` : ''}</span>
+        </Button>
+      )}
+
       {/* Vegan Filter - Green */}
       <Button
         variant={veganActive ? "default" : "outline"}

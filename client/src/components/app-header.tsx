@@ -151,13 +151,10 @@ export function AppHeader({
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-56">
+              {/* Navigation items for all users */}
               <DropdownMenuItem onClick={() => navigate('/')}>
                 <Home className="h-4 w-4 mr-2" />
                 {t('navigation.home')}
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => navigate('/dashboard')}>
-                <LayoutDashboard className="h-4 w-4 mr-2" />
-                {t('navigation.dashboard')}
               </DropdownMenuItem>
               <DropdownMenuItem onClick={() => navigate('/food')}>
                 <Search className="h-4 w-4 mr-2" />
@@ -175,19 +172,13 @@ export function AppHeader({
                 <Search className="h-4 w-4 mr-2" />
                 {t('navigation.events')}
               </DropdownMenuItem>
+
               <DropdownMenuSeparator />
-              <DropdownMenuItem onClick={() => navigate('/favorites')}>
-                <Heart className="h-4 w-4 mr-2" />
-                {t('navigation.favorites')}
-              </DropdownMenuItem>
+              
+              {/* Location and Language for all users */}
               <DropdownMenuItem onClick={() => navigate('/location-settings')}>
                 <MapPin className="h-4 w-4 mr-2" />
-                {t('navigation.locationSettings', 'Location Settings')}
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem onClick={() => navigate('/profile')}>
-                <Settings className="h-4 w-4 mr-2" />
-                {t('navigation.settings')}
+                {t('navigation.locationSettings', 'Location')}
               </DropdownMenuItem>
               <DropdownMenuItem onClick={() => navigate('/settings/language')}>
                 <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4 mr-2">
@@ -197,12 +188,29 @@ export function AppHeader({
                 </svg>
                 {t('navigation.language', 'Language')}
               </DropdownMenuItem>
-              <DropdownMenuItem>
+
+              {/* Help & Support - available to all users */}
+              <DropdownMenuItem onClick={() => navigate('/help')}>
                 <HelpCircle className="h-4 w-4 mr-2" />
                 {t('navigation.helpSupport', 'Help & Support')}
               </DropdownMenuItem>
+
+              {/* Items only for logged-in users */}
               {user && (
                 <>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onClick={() => navigate('/dashboard')}>
+                    <LayoutDashboard className="h-4 w-4 mr-2" />
+                    {t('navigation.dashboard')}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => navigate('/favorites')}>
+                    <Heart className="h-4 w-4 mr-2" />
+                    {t('navigation.favorites')}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => navigate('/profile')}>
+                    <Settings className="h-4 w-4 mr-2" />
+                    {t('navigation.settings')}
+                  </DropdownMenuItem>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem 
                     className="text-red-600 cursor-pointer"
@@ -215,6 +223,17 @@ export function AppHeader({
                   >
                     <LogOut className="h-4 w-4 mr-2" />
                     {logoutMutation.isPending ? 'Signing out...' : t('auth.logout', 'Sign Out')}
+                  </DropdownMenuItem>
+                </>
+              )}
+
+              {/* Login option for logged-out users */}
+              {!user && (
+                <>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onClick={() => navigate('/auth')}>
+                    <User className="h-4 w-4 mr-2" />
+                    {t('auth.login', 'Sign In')}
                   </DropdownMenuItem>
                 </>
               )}
