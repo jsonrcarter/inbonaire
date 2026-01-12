@@ -17,19 +17,19 @@
 }
 
 .animate-border-glow-orange {
-  animation: borderGlow 9.6s ease-in-out infinite;
+  animation: borderGlow 14.4s ease-in-out infinite;
   will-change: border-color;
 }
 
 .animate-border-glow-green {
-  animation: borderGlow 9.6s ease-in-out infinite;
-  animation-delay: -3.2s;
+  animation: borderGlow 14.4s ease-in-out infinite;
+  animation-delay: -4.8s;
   will-change: border-color;
 }
 
 .animate-border-glow-blue {
-  animation: borderGlow 9.6s ease-in-out infinite;
-  animation-delay: -6.4s;
+  animation: borderGlow 14.4s ease-in-out infinite;
+  animation-delay: -9.6s;
   will-change: border-color;
 }
 
