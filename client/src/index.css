@@ -6,21 +6,30 @@
 /* Animated border glow for event subtabs */
 @keyframes borderGlow {
   0%, 100% {
-    border-color: rgba(255, 166, 0, 0.4);
+    border-color: rgba(255, 166, 0, 0.6);
   }
-  25% {
-    border-color: rgba(255, 100, 100, 0.5);
+  33% {
+    border-color: rgba(34, 197, 94, 0.6);
   }
-  50% {
-    border-color: rgba(100, 200, 255, 0.5);
-  }
-  75% {
-    border-color: rgba(150, 100, 255, 0.5);
+  66% {
+    border-color: rgba(59, 130, 246, 0.6);
   }
 }
 
-.animate-border-glow {
+.animate-border-glow-orange {
   animation: borderGlow 32s ease-in-out infinite;
+  will-change: border-color;
+}
+
+.animate-border-glow-green {
+  animation: borderGlow 32s ease-in-out infinite;
+  animation-delay: -10.67s;
+  will-change: border-color;
+}
+
+.animate-border-glow-blue {
+  animation: borderGlow 32s ease-in-out infinite;
+  animation-delay: -21.33s;
   will-change: border-color;
 }
 
