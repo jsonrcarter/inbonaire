@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Moon, Sun, Sunset } from "lucide-react";
+import { Moon, Sun, Sunset, Clock } from "lucide-react";
 import { useTheme } from "@/hooks/use-theme-minimal";
 import { Button } from "@/components/ui/button";
 import {
@@ -7,15 +7,22 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
+  DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
 
 export function ThemeToggle() {
-  const { theme, setTheme } = useTheme();
+  const { theme, actualTheme, setTheme } = useTheme();
 
   const getIcon = () => {
-    if (theme === "dark") return <Sun className="h-4 w-4 text-amber-500" />;
+    if (theme === "automatic") {
+      // Show icon based on actual current theme
+      if (actualTheme === "dark") return <Moon className="h-4 w-4 text-slate-400" />;
+      if (actualTheme === "sunset") return <Sunset className="h-4 w-4 text-orange-500" />;
+      return <Sun className="h-4 w-4 text-amber-500" />;
+    }
+    if (theme === "dark") return <Moon className="h-4 w-4 text-slate-400" />;
     if (theme === "sunset") return <Sunset className="h-4 w-4 text-orange-500" />;
-    return <Moon className="h-4 w-4 text-slate-600 dark:text-slate-400" />;
+    return <Sun className="h-4 w-4 text-amber-500" />;
   };
 
   return (
@@ -36,16 +43,27 @@ export function ThemeToggle() {
           Light
           {theme === "light" && <span className="ml-auto text-primary">✓</span>}
         </DropdownMenuItem>
+        <DropdownMenuItem onClick={() => setTheme("sunset")}>
+          <Sunset className="h-4 w-4 mr-2 text-orange-500" />
+          Sunset
+          {theme === "sunset" && <span className="ml-auto text-primary">✓</span>}
+        </DropdownMenuItem>
         <DropdownMenuItem onClick={() => setTheme("dark")}>
           <Moon className="h-4 w-4 mr-2 text-slate-600" />
           Dark
           {theme === "dark" && <span className="ml-auto text-primary">✓</span>}
         </DropdownMenuItem>
-        <DropdownMenuItem onClick={() => setTheme("sunset")}>
-          <Sunset className="h-4 w-4 mr-2 text-orange-500" />
+        <DropdownMenuSeparator />
+        <DropdownMenuItem onClick={() => setTheme("automatic")}>
+          <Clock className="h-4 w-4 mr-2 text-blue-500" />
           Automatic
-          {theme === "sunset" && <span className="ml-auto text-primary">✓</span>}
+          {theme === "automatic" && <span className="ml-auto text-primary">✓</span>}
         </DropdownMenuItem>
+        {theme === "automatic" && (
+          <div className="px-2 py-1 text-xs text-muted-foreground">
+            8:00-17:00 Light · 17:00-21:00 Sunset · 21:00-8:00 Dark
+          </div>
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
   );

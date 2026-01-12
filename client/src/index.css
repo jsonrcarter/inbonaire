@@ -71,6 +71,37 @@
     --ring: 0 0% 83.1%;
   }
 
+  .sunset {
+    /* Sunset mode variables - warm golden hour tones */
+    --background: 30 60% 96%;  /* Warm cream background */
+    --foreground: 20 30% 15%;  /* Warm dark brown text */
+
+    --card: 35 50% 92%;  /* Warm beige card */
+    --card-foreground: 20 30% 15%;
+
+    --popover: 30 60% 96%;
+    --popover-foreground: 20 30% 15%;
+
+    --primary: 25 95% 53%;  /* Warm orange-red */
+    --primary-foreground: 0 0% 100%;
+
+    --secondary: 15 90% 55%;  /* Coral red */
+    --secondary-foreground: 0 0% 100%;
+
+    --muted: 35 40% 88%;
+    --muted-foreground: 20 20% 40%;
+
+    --accent: 40 60% 85%;  /* Golden accent */
+    --accent-foreground: 20 30% 15%;
+
+    --destructive: 0 84.2% 60.2%;
+    --destructive-foreground: 0 0% 98%;
+
+    --border: 30 40% 75%;  /* Warm border */
+    --input: 35 45% 90%;
+    --ring: 25 80% 50%;
+  }
+
   * {
     @apply border-border;
   }
@@ -99,11 +130,23 @@
     @apply bg-card border-border text-card-foreground;
   }
 
+  .sunset .app-header {
+    @apply bg-card border-border text-card-foreground;
+  }
+
   .tab-navigation {
     @apply bg-background border-border text-foreground;
   }
   
   .dark .tab-navigation {
+    @apply bg-card border-border text-card-foreground;
+  }
+
+  .sunset .tab-navigation {
+    @apply bg-card border-border text-card-foreground;
+  }
+
+  .sunset .bottom-navigation {
     @apply bg-card border-border text-card-foreground;
   }
 

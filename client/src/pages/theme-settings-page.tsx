@@ -6,24 +6,24 @@ import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { AppHeader } from "@/components/app-header";
 import { CustomBreadcrumbs } from "@/components/custom-breadcrumbs";
-import { SunMoon, Moon, ArrowLeft, Sunset, Loader2 } from "lucide-react";
+import { SunMoon, Moon, ArrowLeft, Sunset, Clock } from "lucide-react";
 import { useLocation } from "wouter";
 import { useAuth } from "@/hooks/use-auth";
 import { cn } from "@/lib/utils";
 import { useLanguage } from "@/hooks/use-language";
 
 export default function ThemeSettingsPage() {
-  const { theme, actualTheme, setTheme, sunTimes, locationError, isLoadingSunTimes } = useTheme();
+  const { theme, actualTheme, setTheme } = useTheme();
   const [, navigate] = useLocation();
   const { user } = useAuth();
   const { t } = useLanguage();
   const isDarkMode = actualTheme === 'dark';
-  const isSunsetMode = theme === 'sunset';
+  const isSunsetMode = actualTheme === 'sunset';
 
   // Local state to track the animation
   const [isAnimating, setIsAnimating] = useState(false);
 
-  const handleThemeSelect = (newTheme: 'light' | 'dark' | 'sunset') => {
+  const handleThemeSelect = (newTheme: 'light' | 'dark' | 'sunset' | 'automatic') => {
     setIsAnimating(true);
     setTheme(newTheme);
     
@@ -31,11 +31,6 @@ export default function ThemeSettingsPage() {
     setTimeout(() => {
       setIsAnimating(false);
     }, 300);
-  };
-
-  // Format sun times for display
-  const formatTime = (date: Date) => {
-    return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   };
 
   return (
@@ -81,8 +76,8 @@ export default function ThemeSettingsPage() {
                 {t('settings.autoLightingDesc')}
               </p>
               
-              {/* Theme Showcase */}
-              <div className="grid grid-cols-3 gap-3 mb-6">
+              {/* Theme Showcase - 4 options */}
+              <div className="grid grid-cols-2 gap-3 mb-6">
                 {/* Light Mode */}
                 <div 
                   className={cn(
@@ -104,6 +99,33 @@ export default function ThemeSettingsPage() {
                     {t('settings.light')}
                   </span>
                   {theme === 'light' && (
+                    <div className="absolute -top-2 -right-2 bg-orange-500 text-white text-[10px] rounded-full px-1.5 py-0.5">
+                      {t('settings.active')}
+                    </div>
+                  )}
+                </div>
+                
+                {/* Sunset Mode */}
+                <div 
+                  className={cn(
+                    "relative rounded-lg border p-3 flex flex-col items-center cursor-pointer transition-all",
+                    theme === 'sunset' 
+                      ? "border-orange-500 bg-gradient-to-b from-orange-100 to-amber-100" 
+                      : "border-gray-200 bg-gray-50 dark:border-gray-700 dark:bg-gray-800",
+                    isAnimating && theme === 'sunset' && "scale-105"
+                  )}
+                  onClick={() => handleThemeSelect('sunset')}
+                >
+                  <div className="h-16 w-full bg-gradient-to-b from-orange-300 to-amber-400 rounded mb-2 shadow-sm flex items-center justify-center">
+                    <Sunset className="h-6 w-6 text-white" />
+                  </div>
+                  <span className={cn(
+                    "font-medium text-sm", 
+                    theme === 'sunset' ? "text-orange-500" : "dark:text-gray-300"
+                  )}>
+                    Sunset
+                  </span>
+                  {theme === 'sunset' && (
                     <div className="absolute -top-2 -right-2 bg-orange-500 text-white text-[10px] rounded-full px-1.5 py-0.5">
                       {t('settings.active')}
                     </div>
@@ -137,31 +159,27 @@ export default function ThemeSettingsPage() {
                   )}
                 </div>
                 
-                {/* Sunset/Auto Mode */}
+                {/* Automatic Mode */}
                 <div 
                   className={cn(
                     "relative rounded-lg border p-3 flex flex-col items-center cursor-pointer transition-all",
-                    theme === 'sunset' 
-                      ? "border-orange-500 bg-gradient-to-b from-orange-100 to-purple-100 dark:from-orange-900/20 dark:to-purple-900/20" 
+                    theme === 'automatic' 
+                      ? "border-orange-500 bg-gradient-to-b from-blue-100 to-purple-100 dark:from-blue-900/20 dark:to-purple-900/20" 
                       : "border-gray-200 bg-gray-50 dark:border-gray-700 dark:bg-gray-800",
-                    isAnimating && theme === 'sunset' && "scale-105"
+                    isAnimating && theme === 'automatic' && "scale-105"
                   )}
-                  onClick={() => handleThemeSelect('sunset')}
+                  onClick={() => handleThemeSelect('automatic')}
                 >
-                  <div className="h-16 w-full bg-gradient-to-b from-orange-400 to-purple-600 rounded mb-2 shadow-sm flex items-center justify-center">
-                    {isLoadingSunTimes ? (
-                      <Loader2 className="h-6 w-6 text-white animate-spin" />
-                    ) : (
-                      <Sunset className="h-6 w-6 text-white" />
-                    )}
+                  <div className="h-16 w-full bg-gradient-to-r from-amber-400 via-orange-500 to-slate-800 rounded mb-2 shadow-sm flex items-center justify-center">
+                    <Clock className="h-6 w-6 text-white" />
                   </div>
                   <span className={cn(
                     "font-medium text-sm", 
-                    theme === 'sunset' ? "text-orange-500" : "dark:text-gray-300"
+                    theme === 'automatic' ? "text-orange-500" : "dark:text-gray-300"
                   )}>
                     {t('settings.auto')}
                   </span>
-                  {theme === 'sunset' && (
+                  {theme === 'automatic' && (
                     <div className="absolute -top-2 -right-2 bg-orange-500 text-white text-[10px] rounded-full px-1.5 py-0.5">
                       {t('settings.active')}
                     </div>
@@ -169,32 +187,38 @@ export default function ThemeSettingsPage() {
                 </div>
               </div>
               
-              {/* Sunset Mode Info */}
-              {theme === 'sunset' && (
+              {/* Automatic Mode Info */}
+              {theme === 'automatic' && (
                 <div className={cn(
                   "mb-4 p-3 rounded-lg",
                   isDarkMode ? "bg-gray-800" : "bg-gray-100"
                 )}>
                   <div className="flex items-center gap-2 mb-2">
-                    <Sunset className="h-4 w-4 text-orange-500" />
+                    <Clock className="h-4 w-4 text-blue-500" />
                     <span className="font-medium text-sm">{t('settings.autoLighting')}</span>
                   </div>
-                  {isLoadingSunTimes ? (
-                    <p className="text-sm text-muted-foreground">
-                      Getting your location for sunset times...
-                    </p>
-                  ) : locationError ? (
-                    <p className="text-sm text-red-500">{locationError}</p>
-                  ) : sunTimes ? (
-                    <div className="text-sm text-muted-foreground">
-                      <p>Sunrise: {formatTime(sunTimes.sunrise)} • Sunset: {formatTime(sunTimes.sunset)}</p>
-                      <p className="mt-1">Currently: {isDarkMode ? 'Dark mode (after sunset)' : 'Light mode (before sunset)'}</p>
-                    </div>
-                  ) : (
-                    <p className="text-sm text-muted-foreground">
-                      Switches to dark mode at sunset and light mode at sunrise based on your location.
-                    </p>
-                  )}
+                  <div className="text-sm text-muted-foreground space-y-1">
+                    <p><span className="font-medium">8:00 - 17:00:</span> Light mode</p>
+                    <p><span className="font-medium">17:00 - 21:00:</span> Sunset mode</p>
+                    <p><span className="font-medium">21:00 - 8:00:</span> Dark mode</p>
+                    <p className="mt-2 text-xs">Currently showing: <span className="font-medium capitalize">{actualTheme}</span> mode</p>
+                  </div>
+                </div>
+              )}
+              
+              {/* Sunset Mode Info */}
+              {theme === 'sunset' && (
+                <div className={cn(
+                  "mb-4 p-3 rounded-lg",
+                  "bg-gradient-to-r from-orange-50 to-amber-50"
+                )}>
+                  <div className="flex items-center gap-2 mb-2">
+                    <Sunset className="h-4 w-4 text-orange-500" />
+                    <span className="font-medium text-sm">Sunset Mode</span>
+                  </div>
+                  <p className="text-sm text-muted-foreground">
+                    Warm golden hour colors that are easy on the eyes. Perfect for evening browsing.
+                  </p>
                 </div>
               )}
               
@@ -214,8 +238,8 @@ export default function ThemeSettingsPage() {
                     "text-sm", 
                     isDarkMode ? "text-gray-400" : "text-gray-500"
                   )}>
-                    {theme === 'sunset' 
-                      ? "Managed automatically by sunset time" 
+                    {theme === 'automatic' 
+                      ? "Managed automatically by time of day" 
                       : "Switch to dark mode for comfortable night-time browsing"}
                   </p>
                 </div>
@@ -223,7 +247,7 @@ export default function ThemeSettingsPage() {
                   id="lights-off-toggle"
                   checked={isDarkMode}
                   onCheckedChange={(checked) => handleThemeSelect(checked ? 'dark' : 'light')}
-                  disabled={theme === 'sunset'}
+                  disabled={theme === 'automatic'}
                   className="data-[state=checked]:bg-orange-500 disabled:opacity-50"
                 />
               </div>
@@ -244,25 +268,29 @@ export default function ThemeSettingsPage() {
           isDarkMode ? "bg-gray-900 border-gray-800" : "bg-white")}>
           <h2 className={cn("text-lg font-semibold mb-1", 
             isDarkMode ? "text-white" : "text-gray-900")}>
-            About Dark Mode
+            About Theme Modes
           </h2>
           <p className={cn("text-sm mb-4", 
             isDarkMode ? "text-gray-400" : "text-gray-500")}>
-            Dark mode uses a black background with orange primary accents and red secondary accents to reduce eye strain, especially in low-light conditions.
+            Choose from light, sunset, dark, or automatic modes to customize your viewing experience.
           </p>
           
-          <div className="grid grid-cols-3 gap-3 mb-4">
+          <div className="grid grid-cols-4 gap-2 mb-4">
             <div className="flex flex-col items-center">
-              <div className="h-12 w-12 rounded-full mb-2 border border-gray-300 dark:border-gray-700" style={{backgroundColor: '#00040A'}}></div>
-              <span className="text-xs text-center">Background<br/>#00040A</span>
+              <div className="h-10 w-10 rounded-full mb-2 bg-white border border-gray-300"></div>
+              <span className="text-xs text-center">Light</span>
             </div>
             <div className="flex flex-col items-center">
-              <div className="h-12 w-12 rounded-full bg-orange-500 mb-2"></div>
-              <span className="text-xs text-center">Primary<br/>#FFA500</span>
+              <div className="h-10 w-10 rounded-full mb-2 bg-gradient-to-b from-orange-300 to-amber-400"></div>
+              <span className="text-xs text-center">Sunset</span>
             </div>
             <div className="flex flex-col items-center">
-              <div className="h-12 w-12 rounded-full bg-red-600 mb-2"></div>
-              <span className="text-xs text-center">Secondary<br/>#FF0000</span>
+              <div className="h-10 w-10 rounded-full mb-2" style={{backgroundColor: '#070C1F'}}></div>
+              <span className="text-xs text-center">Dark</span>
+            </div>
+            <div className="flex flex-col items-center">
+              <div className="h-10 w-10 rounded-full mb-2 bg-gradient-to-r from-amber-400 via-orange-500 to-slate-800"></div>
+              <span className="text-xs text-center">Auto</span>
             </div>
           </div>
         </Card>
