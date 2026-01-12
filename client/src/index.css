@@ -20,7 +20,7 @@
 }
 
 .animate-border-glow {
-  animation: borderGlow 8s ease-in-out infinite;
+  animation: borderGlow 32s ease-in-out infinite;
   will-change: border-color;
 }
 
