@@ -71,6 +71,8 @@ import {
   eventRatings, EventRating, InsertEventRating,
   photoLikes, PhotoLike, InsertPhotoLike,
   photoFlags, PhotoFlag, InsertPhotoFlag,
+  // Wishlist
+  wishlists, Wishlist, InsertWishlist,
   // Feedback and Support
   userFeedback, UserFeedback, InsertUserFeedback,
   supportTickets, SupportTicket, InsertSupportTicket,
@@ -183,6 +185,13 @@ export interface IStorage {
   checkFavorite(userId: number, businessId: number): Promise<boolean>;
   createFavorite(favorite: InsertFavorite): Promise<Favorite>;
   deleteFavorite(userId: number, businessId: number): Promise<void>;
+
+  // Wishlist methods
+  getWishlistsByUser(userId: number): Promise<Wishlist[]>;
+  getWishlistItem(id: number): Promise<Wishlist | undefined>;
+  createWishlistItem(item: InsertWishlist): Promise<Wishlist>;
+  updateWishlistItem(id: number, data: Partial<InsertWishlist>): Promise<Wishlist | undefined>;
+  deleteWishlistItem(id: number, userId: number): Promise<void>;
 
   // Notification methods
   getNotificationSubscription(userId: number): Promise<NotificationSubscription | undefined>;
@@ -1520,6 +1529,40 @@ export class MemStorage implements IStorage {
 
     if (favoriteToDelete) {
       this.favorites.delete(favoriteToDelete[0]);
+    }
+  }
+
+  // Wishlist methods (MemStorage)
+  private wishlists = new Map<number, Wishlist>();
+  private wishlistCurrentId = 1;
+
+  async getWishlistsByUser(userId: number): Promise<Wishlist[]> {
+    return Array.from(this.wishlists.values()).filter(w => w.userId === userId);
+  }
+
+  async getWishlistItem(id: number): Promise<Wishlist | undefined> {
+    return this.wishlists.get(id);
+  }
+
+  async createWishlistItem(item: InsertWishlist): Promise<Wishlist> {
+    const id = this.wishlistCurrentId++;
+    const newItem: Wishlist = { ...item, id, createdAt: new Date() };
+    this.wishlists.set(id, newItem);
+    return newItem;
+  }
+
+  async updateWishlistItem(id: number, data: Partial<InsertWishlist>): Promise<Wishlist | undefined> {
+    const existing = this.wishlists.get(id);
+    if (!existing) return undefined;
+    const updated = { ...existing, ...data };
+    this.wishlists.set(id, updated);
+    return updated;
+  }
+
+  async deleteWishlistItem(id: number, userId: number): Promise<void> {
+    const item = this.wishlists.get(id);
+    if (item && item.userId === userId) {
+      this.wishlists.delete(id);
     }
   }
 
@@ -4797,6 +4840,33 @@ export class DatabaseStorage implements IStorage {
   async deleteFavorite(userId: number, businessId: number): Promise<void> {
     await db.delete(favorites)
       .where(and(eq(favorites.userId, userId), eq(favorites.businessId, businessId)));
+  }
+
+  // Wishlist methods (DatabaseStorage)
+  async getWishlistsByUser(userId: number): Promise<Wishlist[]> {
+    return await db.select().from(wishlists).where(eq(wishlists.userId, userId));
+  }
+
+  async getWishlistItem(id: number): Promise<Wishlist | undefined> {
+    const [item] = await db.select().from(wishlists).where(eq(wishlists.id, id)).limit(1);
+    return item;
+  }
+
+  async createWishlistItem(item: InsertWishlist): Promise<Wishlist> {
+    const [newItem] = await db.insert(wishlists).values({
+      ...item,
+      createdAt: new Date()
+    }).returning();
+    return newItem;
+  }
+
+  async updateWishlistItem(id: number, data: Partial<InsertWishlist>): Promise<Wishlist | undefined> {
+    const [updated] = await db.update(wishlists).set(data).where(eq(wishlists.id, id)).returning();
+    return updated;
+  }
+
+  async deleteWishlistItem(id: number, userId: number): Promise<void> {
+    await db.delete(wishlists).where(and(eq(wishlists.id, id), eq(wishlists.userId, userId)));
   }
 
   async getMenuItem(id: number): Promise<MenuItem | undefined> {

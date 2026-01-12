@@ -3920,6 +3920,97 @@ app.post("/api/business/setup", async (req, res) => {
     }
   });
 
+  // Wishlist routes
+  app.get("/api/wishlists", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "You must be logged in to view wishlist" });
+    }
+
+    try {
+      const items = await storage.getWishlistsByUser(req.user.id);
+      res.json(items);
+    } catch (error) {
+      console.error("Error fetching wishlist:", error);
+      res.status(500).json({ message: "Failed to fetch wishlist" });
+    }
+  });
+
+  app.post("/api/wishlists", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "You must be logged in to add to wishlist" });
+    }
+
+    try {
+      const { businessId, itemType, itemId, itemName, itemPrice, itemImageUrl, notes, isPublic } = req.body;
+
+      if (!itemType || !itemId || !itemName) {
+        return res.status(400).json({ message: "itemType, itemId, and itemName are required" });
+      }
+
+      const newItem = await storage.createWishlistItem({
+        userId: req.user.id,
+        businessId: businessId || null,
+        itemType,
+        itemId,
+        itemName,
+        itemPrice: itemPrice || null,
+        itemImageUrl: itemImageUrl || null,
+        notes: notes || null,
+        isPublic: isPublic !== false
+      });
+
+      res.status(201).json(newItem);
+    } catch (error) {
+      console.error("Error adding to wishlist:", error);
+      res.status(500).json({ message: "Failed to add to wishlist" });
+    }
+  });
+
+  app.patch("/api/wishlists/:id", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "You must be logged in to update wishlist" });
+    }
+
+    try {
+      const id = parseInt(req.params.id);
+      const item = await storage.getWishlistItem(id);
+
+      if (!item) {
+        return res.status(404).json({ message: "Wishlist item not found" });
+      }
+
+      if (item.userId !== req.user.id) {
+        return res.status(403).json({ message: "You can only update your own wishlist items" });
+      }
+
+      const { notes, isPublic } = req.body;
+      const updates: any = {};
+      if (typeof notes === 'string') updates.notes = notes;
+      if (typeof isPublic === 'boolean') updates.isPublic = isPublic;
+
+      const updated = await storage.updateWishlistItem(id, updates);
+      res.json(updated);
+    } catch (error) {
+      console.error("Error updating wishlist item:", error);
+      res.status(500).json({ message: "Failed to update wishlist item" });
+    }
+  });
+
+  app.delete("/api/wishlists/:id", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "You must be logged in to remove from wishlist" });
+    }
+
+    try {
+      const id = parseInt(req.params.id);
+      await storage.deleteWishlistItem(id, req.user.id);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error removing from wishlist:", error);
+      res.status(500).json({ message: "Failed to remove from wishlist" });
+    }
+  });
+
   // Notification routes
   app.post("/api/notifications/subscription", async (req, res) => {
     if (!req.isAuthenticated()) {
