@@ -100,4 +100,22 @@ Implemented 15 UI/UX improvements across all tabs:
 - Marked Admin Dashboard modules as completed
 - Marked Photo/Video Reviews as completed  
 - Removed from roadmap: AI Recommendations, Voice Ordering, AR Menu Previews, Cross-Business Loyalty
-- Updated statistics: 25 remaining gaps (down from 35)
+- Updated statistics: 18 remaining gaps (down from 35)
+
+### Backend Storage Implementation (Completed - January 2026)
+
+Verified and documented all P1/P2 user profile features have full database persistence:
+
+1. **Shopping Cart** - Full CRUD operations (getShoppingCartByUser, addToCart, updateCartItem, removeFromCart, clearCart) with API routes
+2. **Saved Events** - Calendar integration (getSavedEventsByUser, createSavedEvent, deleteSavedEvent) with API routes
+3. **Messages System** - Using real database storage (not mock data)
+4. **inWallet Balance** - Real user.walletBalance from database with transaction logging
+5. **Bookings/Reservations** - Full CRUD with PostgreSQL persistence
+6. **Payment Methods** - Full CRUD with default management (getPaymentMethodsByUser, createPaymentMethod, etc.)
+7. **Saved Addresses** - Full CRUD with default management (getAddressesByUser, createAddress, etc.)
+8. **User Sessions** - Session tracking and management
+9. **Security Audit Logs** - User activity logging
+10. **User Files** - File storage and retrieval
+11. **Account Deletion Requests** - Request and status tracking
+
+All features use DatabaseStorage class with proper authentication middleware and ownership verification on API endpoints.
