@@ -5422,34 +5422,151 @@ export class DatabaseStorage implements IStorage {
     }
   }
 
-  async getSavedEventsByUser(userId: number): Promise<SavedEvent[]> { return []; }
-  async createSavedEvent(savedEvent: InsertSavedEvent): Promise<SavedEvent> { throw new Error("Not implemented"); }
-  async deleteSavedEvent(userId: number, eventId: number): Promise<void> { }
+  async getSavedEventsByUser(userId: number): Promise<SavedEvent[]> {
+    return await db.select().from(savedEvents)
+      .where(eq(savedEvents.userId, userId))
+      .orderBy(desc(savedEvents.createdAt));
+  }
 
-  async getShoppingCartByUser(userId: number): Promise<ShoppingCartItem[]> { return []; }
-  async addToCart(item: InsertShoppingCartItem): Promise<ShoppingCartItem> { throw new Error("Not implemented"); }
-  async updateCartItem(id: number, data: Partial<InsertShoppingCartItem>): Promise<ShoppingCartItem> { throw new Error("Not implemented"); }
-  async removeFromCart(id: number): Promise<void> { }
-  async clearCart(userId: number): Promise<void> { }
+  async createSavedEvent(savedEvent: InsertSavedEvent): Promise<SavedEvent> {
+    const [newEvent] = await db.insert(savedEvents).values({
+      ...savedEvent,
+      createdAt: new Date(),
+      updatedAt: new Date()
+    }).returning();
+    return newEvent;
+  }
 
-  async getUserSessions(userId: number): Promise<UserSession[]> { return []; }
-  async createUserSession(session: InsertUserSession): Promise<UserSession> { throw new Error("Not implemented"); }
-  async updateUserSession(id: number, data: Partial<InsertUserSession>): Promise<UserSession> { throw new Error("Not implemented"); }
-  async deleteUserSession(id: number): Promise<void> { }
-  async deleteUserSessions(userId: number): Promise<void> { }
+  async deleteSavedEvent(userId: number, eventId: number): Promise<void> {
+    await db.delete(savedEvents)
+      .where(and(eq(savedEvents.userId, userId), eq(savedEvents.eventId, eventId)));
+  }
 
-  async getSecurityAuditLogs(userId: number, limit?: number): Promise<SecurityAuditLog[]> { return []; }
-  async createSecurityAuditLog(log: InsertSecurityAuditLog): Promise<SecurityAuditLog> { throw new Error("Not implemented"); }
+  async getShoppingCartByUser(userId: number): Promise<ShoppingCartItem[]> {
+    return await db.select().from(shoppingCartItems)
+      .where(eq(shoppingCartItems.userId, userId))
+      .orderBy(desc(shoppingCartItems.addedAt));
+  }
 
-  async getUserFiles(userId: number): Promise<UserFile[]> { return []; }
-  async getUserFile(id: number): Promise<UserFile | undefined> { return undefined; }
-  async createUserFile(file: InsertUserFile): Promise<UserFile> { throw new Error("Not implemented"); }
-  async deleteUserFile(id: number): Promise<void> { }
+  async addToCart(item: InsertShoppingCartItem): Promise<ShoppingCartItem> {
+    const [newItem] = await db.insert(shoppingCartItems).values({
+      ...item,
+      addedAt: new Date(),
+      updatedAt: new Date()
+    }).returning();
+    return newItem;
+  }
 
-  async getAccountDeletionRequest(userId: number): Promise<AccountDeletionRequest | undefined> { return undefined; }
-  async createAccountDeletionRequest(request: InsertAccountDeletionRequest): Promise<AccountDeletionRequest> { throw new Error("Not implemented"); }
-  async updateAccountDeletionRequest(id: number, data: Partial<InsertAccountDeletionRequest>): Promise<AccountDeletionRequest> { throw new Error("Not implemented"); }
-  async deleteAccountDeletionRequest(id: number): Promise<void> { }
+  async updateCartItem(id: number, data: Partial<InsertShoppingCartItem>): Promise<ShoppingCartItem> {
+    const [updated] = await db.update(shoppingCartItems)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(shoppingCartItems.id, id))
+      .returning();
+    return updated;
+  }
+
+  async removeFromCart(id: number): Promise<void> {
+    await db.delete(shoppingCartItems).where(eq(shoppingCartItems.id, id));
+  }
+
+  async clearCart(userId: number): Promise<void> {
+    await db.delete(shoppingCartItems).where(eq(shoppingCartItems.userId, userId));
+  }
+
+  async getUserSessions(userId: number): Promise<UserSession[]> {
+    return await db.select().from(userSessions)
+      .where(eq(userSessions.userId, userId))
+      .orderBy(desc(userSessions.lastActive));
+  }
+
+  async createUserSession(session: InsertUserSession): Promise<UserSession> {
+    const [newSession] = await db.insert(userSessions).values({
+      ...session,
+      createdAt: new Date(),
+      lastActive: new Date()
+    }).returning();
+    return newSession;
+  }
+
+  async updateUserSession(id: number, data: Partial<InsertUserSession>): Promise<UserSession> {
+    const [updated] = await db.update(userSessions)
+      .set({ ...data, lastActive: new Date() })
+      .where(eq(userSessions.id, id))
+      .returning();
+    return updated;
+  }
+
+  async deleteUserSession(id: number): Promise<void> {
+    await db.delete(userSessions).where(eq(userSessions.id, id));
+  }
+
+  async deleteUserSessions(userId: number): Promise<void> {
+    await db.delete(userSessions).where(eq(userSessions.userId, userId));
+  }
+
+  async getSecurityAuditLogs(userId: number, limit: number = 50): Promise<SecurityAuditLog[]> {
+    return await db.select().from(securityAuditLogs)
+      .where(eq(securityAuditLogs.userId, userId))
+      .orderBy(desc(securityAuditLogs.createdAt))
+      .limit(limit);
+  }
+
+  async createSecurityAuditLog(log: InsertSecurityAuditLog): Promise<SecurityAuditLog> {
+    const [newLog] = await db.insert(securityAuditLogs).values({
+      ...log,
+      createdAt: new Date()
+    }).returning();
+    return newLog;
+  }
+
+  async getUserFiles(userId: number): Promise<UserFile[]> {
+    return await db.select().from(userFiles)
+      .where(eq(userFiles.userId, userId))
+      .orderBy(desc(userFiles.createdAt));
+  }
+
+  async getUserFile(id: number): Promise<UserFile | undefined> {
+    const [file] = await db.select().from(userFiles).where(eq(userFiles.id, id));
+    return file;
+  }
+
+  async createUserFile(file: InsertUserFile): Promise<UserFile> {
+    const [newFile] = await db.insert(userFiles).values({
+      ...file,
+      createdAt: new Date()
+    }).returning();
+    return newFile;
+  }
+
+  async deleteUserFile(id: number): Promise<void> {
+    await db.delete(userFiles).where(eq(userFiles.id, id));
+  }
+
+  async getAccountDeletionRequest(userId: number): Promise<AccountDeletionRequest | undefined> {
+    const [request] = await db.select().from(accountDeletionRequests)
+      .where(eq(accountDeletionRequests.userId, userId));
+    return request;
+  }
+
+  async createAccountDeletionRequest(request: InsertAccountDeletionRequest): Promise<AccountDeletionRequest> {
+    const [newRequest] = await db.insert(accountDeletionRequests).values({
+      ...request,
+      createdAt: new Date()
+    }).returning();
+    return newRequest;
+  }
+
+  async updateAccountDeletionRequest(id: number, data: Partial<InsertAccountDeletionRequest>): Promise<AccountDeletionRequest> {
+    const [updated] = await db.update(accountDeletionRequests)
+      .set(data)
+      .where(eq(accountDeletionRequests.id, id))
+      .returning();
+    return updated;
+  }
+
+  async deleteAccountDeletionRequest(id: number): Promise<void> {
+    await db.delete(accountDeletionRequests).where(eq(accountDeletionRequests.id, id));
+  }
 
   // Booking methods
   async getBooking(id: number): Promise<Booking | undefined> {

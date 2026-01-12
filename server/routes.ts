@@ -7711,6 +7711,165 @@ app.post("/api/business/setup", async (req, res) => {
     }
   });
 
+  // ============== SHOPPING CART API ==============
+
+  // Get user's shopping cart
+  app.get('/api/cart', authMiddleware, async (req, res) => {
+    try {
+      const userId = req.user?.id;
+      if (!userId) {
+        return res.status(401).json({ error: 'Authentication required' });
+      }
+      const items = await storage.getShoppingCartByUser(userId);
+      res.json(items);
+    } catch (error) {
+      console.error('Get cart error:', error);
+      res.status(500).json({ error: 'Failed to fetch cart' });
+    }
+  });
+
+  // Add item to cart
+  app.post('/api/cart', authMiddleware, async (req, res) => {
+    try {
+      const userId = req.user?.id;
+      if (!userId) {
+        return res.status(401).json({ error: 'Authentication required' });
+      }
+      const item = await storage.addToCart({
+        ...req.body,
+        userId
+      });
+      res.json(item);
+    } catch (error) {
+      console.error('Add to cart error:', error);
+      res.status(500).json({ error: 'Failed to add item to cart' });
+    }
+  });
+
+  // Update cart item
+  app.patch('/api/cart/:id', authMiddleware, async (req, res) => {
+    try {
+      const userId = req.user?.id;
+      const itemId = parseInt(req.params.id);
+      if (!userId) {
+        return res.status(401).json({ error: 'Authentication required' });
+      }
+      // Verify the cart item belongs to the user
+      const cartItems = await storage.getShoppingCartByUser(userId);
+      const existingItem = cartItems.find(item => item.id === itemId);
+      if (!existingItem) {
+        return res.status(404).json({ error: 'Cart item not found' });
+      }
+      const updated = await storage.updateCartItem(itemId, req.body);
+      res.json(updated);
+    } catch (error) {
+      console.error('Update cart error:', error);
+      res.status(500).json({ error: 'Failed to update cart item' });
+    }
+  });
+
+  // Remove item from cart
+  app.delete('/api/cart/:id', authMiddleware, async (req, res) => {
+    try {
+      const userId = req.user?.id;
+      const itemId = parseInt(req.params.id);
+      if (!userId) {
+        return res.status(401).json({ error: 'Authentication required' });
+      }
+      // Verify the cart item belongs to the user
+      const cartItems = await storage.getShoppingCartByUser(userId);
+      const existingItem = cartItems.find(item => item.id === itemId);
+      if (!existingItem) {
+        return res.status(404).json({ error: 'Cart item not found' });
+      }
+      await storage.removeFromCart(itemId);
+      res.json({ success: true });
+    } catch (error) {
+      console.error('Remove from cart error:', error);
+      res.status(500).json({ error: 'Failed to remove item from cart' });
+    }
+  });
+
+  // Clear cart
+  app.delete('/api/cart', authMiddleware, async (req, res) => {
+    try {
+      const userId = req.user?.id;
+      if (!userId) {
+        return res.status(401).json({ error: 'Authentication required' });
+      }
+      await storage.clearCart(userId);
+      res.json({ success: true });
+    } catch (error) {
+      console.error('Clear cart error:', error);
+      res.status(500).json({ error: 'Failed to clear cart' });
+    }
+  });
+
+  // ============== SAVED EVENTS API ==============
+
+  // Get user's saved events
+  app.get('/api/saved-events', authMiddleware, async (req, res) => {
+    try {
+      const userId = req.user?.id;
+      if (!userId) {
+        return res.status(401).json({ error: 'Authentication required' });
+      }
+      const savedEventsList = await storage.getSavedEventsByUser(userId);
+      res.json(savedEventsList);
+    } catch (error) {
+      console.error('Get saved events error:', error);
+      res.status(500).json({ error: 'Failed to fetch saved events' });
+    }
+  });
+
+  // Save an event
+  app.post('/api/saved-events', authMiddleware, async (req, res) => {
+    try {
+      const userId = req.user?.id;
+      if (!userId) {
+        return res.status(401).json({ error: 'Authentication required' });
+      }
+      const { eventId, reminderEnabled, reminderTime, notes } = req.body;
+      if (!eventId) {
+        return res.status(400).json({ error: 'Event ID is required' });
+      }
+      // Check if already saved
+      const existingSaved = await storage.getSavedEventsByUser(userId);
+      if (existingSaved.some(se => se.eventId === eventId)) {
+        return res.status(400).json({ error: 'Event already saved' });
+      }
+      const savedEvent = await storage.createSavedEvent({
+        userId,
+        eventId,
+        reminderEnabled: reminderEnabled || false,
+        reminderTime: reminderTime || null,
+        notes: notes || null,
+        isAddedToCalendar: false,
+        calendarId: null
+      });
+      res.json(savedEvent);
+    } catch (error) {
+      console.error('Save event error:', error);
+      res.status(500).json({ error: 'Failed to save event' });
+    }
+  });
+
+  // Remove saved event
+  app.delete('/api/saved-events/:eventId', authMiddleware, async (req, res) => {
+    try {
+      const userId = req.user?.id;
+      const eventId = parseInt(req.params.eventId);
+      if (!userId) {
+        return res.status(401).json({ error: 'Authentication required' });
+      }
+      await storage.deleteSavedEvent(userId, eventId);
+      res.json({ success: true });
+    } catch (error) {
+      console.error('Delete saved event error:', error);
+      res.status(500).json({ error: 'Failed to remove saved event' });
+    }
+  });
+
   // Wallet Balance API
   app.get('/api/wallet/:userId', authMiddleware, async (req, res) => {
     try {
