@@ -1,0 +1,108 @@
+{
+  "scope": "Shopping Tab + Shared Favorites Sections",
+  "description": "Shopping tab updates, favorites sections across Food, Services, and Shopping tabs, including demo/mock favorites",
+  "tabs": {
+    "shopping": {
+      "categories": [
+        {
+          "name": "Health",
+          "icon": "heart",
+          "style": "line-art"
+        },
+        {
+          "name": "Home Shop",
+          "icon": "home",
+          "style": "line-art"
+        }
+      ],
+      "specialOffers": {
+        "displayRules": {
+          "hideDietaryFilters": true,
+          "showOnlyTags": ["Budget"]
+        }
+      },
+      "budgetFilter": {
+        "enabled": true,
+        "position": "belowCategoryButtons_aboveBusinessListings",
+        "behavior": "consistentWithGlobalBudgetLogic"
+      },
+      "search": {
+        "enabled": true,
+        "position": "aboveBusinessListings",
+        "scope": "shoppingBusinessesOnly",
+        "respectsFilters": ["categories", "budget"]
+      },
+      "businessCards": {
+        "ctaButtons": [
+          {
+            "label": "Visit Profile",
+            "action": "navigateToBusinessProfile"
+          }
+        ]
+      },
+      "favorites": {
+        "enabled": true,
+        "position": "bottomOfTab",
+        "visibleTo": "loggedInUsersOnly",
+        "businessType": "shopping",
+        "interaction": {
+          "onClick": "navigateToBusinessProfile"
+        },
+        "mockData": {
+          "enabledInDemoMode": true,
+          "examples": [
+            "Healthy Life Store",
+            "Island Home Goods"
+          ]
+        }
+      }
+    },
+    "food": {
+      "favorites": {
+        "enabled": true,
+        "position": "bottomOfTab",
+        "visibleTo": "loggedInUsersOnly",
+        "businessType": "restaurant",
+        "interaction": {
+          "onClick": "navigateToBusinessProfile"
+        },
+        "mockData": {
+          "enabledInDemoMode": true,
+          "examples": [
+            "Island Grill",
+            "Mama Rosa’s Kitchen"
+          ]
+        }
+      }
+    },
+    "services": {
+      "favorites": {
+        "enabled": true,
+        "position": "bottomOfTab",
+        "visibleTo": "loggedInUsersOnly",
+        "businessType": "service",
+        "interaction": {
+          "onClick": "navigateToBusinessProfile"
+        },
+        "mockData": {
+          "enabledInDemoMode": true,
+          "examples": [
+            "Zen Spa & Wellness",
+            "QuickFix Home Repair"
+          ]
+        }
+      }
+    }
+  },
+  "favoritesGlobalRules": {
+    "tabSpecific": true,
+    "userSpecific": true,
+    "doNotMixBusinessTypes": true,
+    "replaceMockWithRealData": true
+  },
+  "generalRules": {
+    "applyOnlyWhereSpecified": true,
+    "demoDataRemovable": true,
+    "allPublicFacingElementsEditableByBusiness": true
+  }
+}

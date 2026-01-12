@@ -5,7 +5,7 @@ import { DealCard } from "@/components/deal-card";
 import { useState } from "react";
 import { 
   MapPin, ChevronUp, ShoppingBag, ChevronDown, Truck,
-  Shirt, Apple, Gift, Sofa, Wrench, Laptop
+  Shirt, Apple, Gift, Sofa, Wrench, Laptop, Heart, Home, DollarSign
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -17,6 +17,7 @@ import { useLocation } from "wouter";
 import { SHOP_CATEGORIES } from "@/lib/utils/constants";
 import { useSwipeRegistration } from "@/hooks/use-swipe-registration";
 import { useLanguage } from '@/hooks/use-language';
+import { useAuth } from "@/hooks/use-auth";
 
 // Placeholder for PriceRangeBadge component as it's not provided in the original code
 // Assuming it exists and takes a priceRange prop.
@@ -28,9 +29,18 @@ const PriceRangeBadge = ({ priceRange }: { priceRange: string }) => (
 
 export default function ShoppingPage() {
   const { t } = useLanguage();
+  const { user } = useAuth();
   const [selectedShopCategory, setSelectedShopCategory] = useState("ALL");
   const [, navigate] = useLocation();
   const [showBackToTop, setShowBackToTop] = useState(false);
+  const [budgetFilterActive, setBudgetFilterActive] = useState(false);
+  const BUDGET_LIMIT = 25.00;
+
+  // Mock favorites for shopping (demo mode)
+  const mockFavorites = [
+    { id: 101, name: "Healthy Life Store", imageUrl: "/api/placeholder/100/100", categories: ["HEALTH"] },
+    { id: 102, name: "Island Home Goods", imageUrl: "/api/placeholder/100/100", categories: ["HOME_SHOP"] }
+  ];
 
   useSwipeRegistration({
     type: 'page',
@@ -67,11 +77,27 @@ export default function ShoppingPage() {
     return () => window.removeEventListener("scroll", handleScroll);
   });
 
-  // Filter shops based on selected category
+  // Filter shops based on selected category and budget
   const filteredShops = shops.filter((shop: any) => {
-    if (selectedShopCategory === "ALL") return true;
-    return shop.categories.includes(selectedShopCategory);
+    // Category filter
+    if (selectedShopCategory !== "ALL" && !shop.categories.includes(selectedShopCategory)) {
+      return false;
+    }
+    // Budget filter - only show shops with items under budget limit
+    if (budgetFilterActive) {
+      const maxPrice = shop.priceRangeMax || (shop.priceRange === 'LOW' ? 15 : shop.priceRange === 'MEDIUM' ? 35 : 75);
+      if (maxPrice > BUDGET_LIMIT) return false;
+    }
+    return true;
   });
+
+  // Filter deals by budget if active
+  const filteredDeals = budgetFilterActive 
+    ? shopDeals.filter((deal: any) => {
+        const price = parseFloat(deal.dealPrice || deal.originalPrice || 0);
+        return price <= BUDGET_LIMIT;
+      })
+    : shopDeals;
 
   // Handle scrolling back to top
   const scrollToTop = () => {
@@ -108,11 +134,12 @@ export default function ShoppingPage() {
                   <div className="w-full py-8 text-center text-muted-foreground">
                     {t('shopping.loadingOffers')}
                   </div>
-                ) : shopDeals.length > 0 ? (
-                  shopDeals.slice(0, 4).map((deal: any) => (
+                ) : filteredDeals.length > 0 ? (
+                  filteredDeals.slice(0, 4).map((deal: any) => (
                     <DealCard
                       key={deal.id}
                       deal={deal}
+                      hideDietaryFilters={true}
                     />
                   ))
                 ) : (
@@ -125,12 +152,12 @@ export default function ShoppingPage() {
           </section>
 
           {/* Category Filter Buttons - 1x1 Grid Style */}
-          <div className="mb-6">
+          <div className="mb-4">
             <div className="grid grid-cols-4 sm:grid-cols-7 gap-2">
               {SHOP_CATEGORIES.map((category, idx) => {
                 const isSelected = selectedShopCategory === category.id;
                 const IconComponent = {
-                  ShoppingBag, Shirt, Apple, Gift, Sofa, Wrench, Laptop
+                  ShoppingBag, Shirt, Apple, Gift, Sofa, Wrench, Laptop, Heart, Home
                 }[category.icon] || ShoppingBag;
                 
                 const borderColors = ['border-blue-500/60', 'border-green-500/60', 'border-purple-500/60', 'border-pink-500/60', 'border-orange-500/60', 'border-teal-500/60', 'border-red-500/60'];
@@ -163,6 +190,22 @@ export default function ShoppingPage() {
                 );
               })}
             </div>
+          </div>
+
+          {/* Budget Filter */}
+          <div className="mb-4">
+            <button
+              onClick={() => setBudgetFilterActive(!budgetFilterActive)}
+              className={cn(
+                "flex items-center gap-2 px-4 py-2 rounded-full border-2 transition-all duration-200",
+                budgetFilterActive
+                  ? "bg-green-600 border-green-600 text-white"
+                  : "bg-card border-green-600/50 text-foreground hover:border-green-600"
+              )}
+            >
+              <DollarSign className="h-4 w-4" />
+              <span className="text-sm font-medium">Budget ${BUDGET_LIMIT}</span>
+            </button>
           </div>
 
           <div className="mb-12">
@@ -267,6 +310,33 @@ export default function ShoppingPage() {
               </div>
             )}
           </div>
+
+          {/* Favorites Section - Visible only to logged-in users */}
+          {user && (
+            <section className="mb-8">
+              <h2 className="text-lg font-bold mb-3">{t('shopping.favorites', 'Your Favorite Shops')}</h2>
+              <div className="overflow-x-auto pb-2 -mx-4 px-4">
+                <div className="flex space-x-3" style={{ minWidth: "max-content" }}>
+                  {mockFavorites.map((fav) => (
+                    <div
+                      key={fav.id}
+                      className="w-32 flex-shrink-0 cursor-pointer hover:opacity-90 transition-opacity"
+                      onClick={() => navigate(`/business/${fav.id}`)}
+                    >
+                      <div className="aspect-square rounded-lg overflow-hidden mb-2 border border-border">
+                        <img
+                          src={fav.imageUrl}
+                          alt={fav.name}
+                          className="w-full h-full object-cover"
+                        />
+                      </div>
+                      <p className="text-sm font-medium text-center line-clamp-2">{fav.name}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </section>
+          )}
         </div>
       </div>
 

@@ -22,9 +22,10 @@ interface DealCardProps {
       showDealPrice?: boolean;
     };
   };
+  hideDietaryFilters?: boolean;
 }
 
-export function DealCard({ deal }: DealCardProps) {
+export function DealCard({ deal, hideDietaryFilters = false }: DealCardProps) {
   const [, navigate] = useLocation();
 
   // Fake logo system for development
@@ -80,8 +81,8 @@ export function DealCard({ deal }: DealCardProps) {
           )}
         </div>
         
-        {/* Dietary Categories */}
-        {deal.business.dietary && deal.business.dietary.length > 0 && (
+        {/* Dietary Categories - Hidden for shopping */}
+        {!hideDietaryFilters && deal.business.dietary && deal.business.dietary.length > 0 && (
           <div className="flex flex-wrap gap-1 mb-2">
             {deal.business.dietary.map((tag, index) => (
               <span 

@@ -1106,6 +1106,36 @@ export default function ServicesPage() {
               </TabsContent>
             </Tabs>
           </div>
+
+          {/* Favorites Section - Visible only to logged-in users */}
+          {user && (
+            <section className="mb-8">
+              <h2 className="text-lg font-bold mb-3">{t('services.favorites', 'Your Favorite Services')}</h2>
+              <div className="overflow-x-auto pb-2 -mx-4 px-4">
+                <div className="flex space-x-3" style={{ minWidth: "max-content" }}>
+                  {[
+                    { id: 301, name: "Zen Spa & Wellness", imageUrl: "/api/placeholder/100/100" },
+                    { id: 302, name: "QuickFix Home Repair", imageUrl: "/api/placeholder/100/100" }
+                  ].map((fav) => (
+                    <div
+                      key={fav.id}
+                      className="w-32 flex-shrink-0 cursor-pointer hover:opacity-90 transition-opacity"
+                      onClick={() => navigate(`/business/${fav.id}`)}
+                    >
+                      <div className="aspect-square rounded-lg overflow-hidden mb-2 border border-border">
+                        <img
+                          src={fav.imageUrl}
+                          alt={fav.name}
+                          className="w-full h-full object-cover"
+                        />
+                      </div>
+                      <p className="text-sm font-medium text-center line-clamp-2">{fav.name}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </section>
+          )}
         </div>
       </div>
 

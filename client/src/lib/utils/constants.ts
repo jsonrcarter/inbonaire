@@ -18,6 +18,8 @@ export const SHOP_CATEGORIES = [
   { id: "FURNITURE_HOME", label: "Furniture & Home", icon: "Sofa" },
   { id: "HARDWARE", label: "Hardware", icon: "Wrench" },
   { id: "TECH", label: "Electronics", icon: "Laptop" },
+  { id: "HEALTH", label: "Health", icon: "Heart" },
+  { id: "HOME_SHOP", label: "Home Shop", icon: "Home" },
 ];
 
 export const RENTAL_CATEGORIES = [
