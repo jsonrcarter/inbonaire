@@ -60,6 +60,17 @@ const TICKET_TYPE_LABELS = {
   VIP: "VIP"
 };
 
+const MAX_TICKETS_PER_USER = 4;
+const USER_KEEP_LIMIT = 1;
+const MIN_GIFTS = 1;
+const MAX_GIFTS = 3;
+
+interface TicketAssignment {
+  ticketIndex: number;
+  friendId: number | null;
+  friendName?: string;
+}
+
 export function TicketPurchaseModal({
   open,
   onOpenChange,
@@ -80,6 +91,10 @@ export function TicketPurchaseModal({
   const [showSuccess, setShowSuccess] = useState(false);
   const [purchasedTickets, setPurchasedTickets] = useState<PurchasedTicket[]>([]);
   const [qrCodeUrls, setQrCodeUrls] = useState<Record<string, string>>({});
+  
+  const [showFriendAssignment, setShowFriendAssignment] = useState(false);
+  const [ticketAssignments, setTicketAssignments] = useState<TicketAssignment[]>([]);
+  const [currentAssignmentIndex, setCurrentAssignmentIndex] = useState(0);
 
   // Fetch available ticket types
   const { data: ticketTypes, isLoading: loadingTicketTypes } = useQuery<TicketType[]>({
@@ -94,10 +109,10 @@ export function TicketPurchaseModal({
     enabled: open && !!eventId
   });
 
-  // Fetch friends list for gifting
+  // Fetch friends list for gifting - load whenever modal is open
   const { data: friends, isLoading: loadingFriends } = useQuery<Friend[]>({
     queryKey: ["/api/friends"],
-    enabled: open && isGift
+    enabled: open
   });
 
   // Purchase mutation
@@ -162,12 +177,18 @@ export function TicketPurchaseModal({
       const newQty = Math.max(0, currentQty + delta);
       
       const ticketType = ticketTypes?.find(t => t.id === ticketTypeId);
-      const maxQty = Math.min(
-        ticketType?.maxPerUser || 10,
-        (ticketType?.totalAvailable || 0) - (ticketType?.soldCount || 0)
+      const availableQty = (ticketType?.totalAvailable || 0) - (ticketType?.soldCount || 0);
+      
+      const currentTotalOtherTickets = Object.entries(prev)
+        .filter(([id]) => parseInt(id) !== ticketTypeId)
+        .reduce((sum, [, qty]) => sum + qty, 0);
+      
+      const maxAllowed = Math.min(
+        MAX_TICKETS_PER_USER - currentTotalOtherTickets,
+        availableQty
       );
       
-      const finalQty = Math.min(newQty, maxQty);
+      const finalQty = Math.min(newQty, maxAllowed);
       
       if (finalQty === 0) {
         const { [ticketTypeId]: _, ...rest } = prev;
@@ -176,6 +197,19 @@ export function TicketPurchaseModal({
       
       return { ...prev, [ticketTypeId]: finalQty };
     });
+  };
+  
+  const getGiftTicketsRequired = () => {
+    const total = getTotalTickets();
+    if (total <= USER_KEEP_LIMIT) return 0;
+    return total - USER_KEEP_LIMIT;
+  };
+  
+  const areAllGiftsAssigned = () => {
+    const required = getGiftTicketsRequired();
+    if (required === 0) return true;
+    const assigned = ticketAssignments.filter(a => a.friendId !== null).length;
+    return assigned >= required;
   };
 
   const calculateSubtotal = () => {
@@ -211,13 +245,43 @@ export function TicketPurchaseModal({
   };
 
   const handlePurchase = () => {
-    if (getTotalTickets() === 0) {
+    const totalTickets = getTotalTickets();
+    
+    if (totalTickets === 0) {
       toast({
         title: "No Tickets Selected",
         description: "Please select at least one ticket.",
         variant: "destructive"
       });
       return;
+    }
+
+    const giftsRequired = totalTickets > USER_KEEP_LIMIT ? totalTickets - USER_KEEP_LIMIT : 0;
+    
+    if (giftsRequired > 0) {
+      const currentAssignedCount = ticketAssignments.filter(a => a.friendId !== null).length;
+      
+      if (ticketAssignments.length !== giftsRequired) {
+        const assignments: TicketAssignment[] = Array.from({ length: giftsRequired }, (_, i) => ({
+          ticketIndex: i + 1,
+          friendId: ticketAssignments[i]?.friendId || null,
+          friendName: ticketAssignments[i]?.friendName
+        }));
+        setTicketAssignments(assignments);
+        setCurrentAssignmentIndex(assignments.findIndex(a => !a.friendId));
+        setShowFriendAssignment(true);
+        return;
+      }
+      
+      if (currentAssignedCount < giftsRequired) {
+        toast({
+          title: "Assign All Tickets",
+          description: `You must assign ${giftsRequired} ticket(s) to friends before purchasing.`,
+          variant: "destructive"
+        });
+        setShowFriendAssignment(true);
+        return;
+      }
     }
 
     if (isGift && !selectedFriend) {
@@ -232,10 +296,38 @@ export function TicketPurchaseModal({
       paymentMethod,
       isGift,
       receiverId: isGift ? selectedFriend : undefined,
-      giftMessage: isGift ? giftMessage : undefined
+      giftMessage: isGift ? giftMessage : undefined,
+      giftAssignments: ticketAssignments.filter(a => a.friendId !== null)
     }));
 
     purchaseMutation.mutate({ purchases });
+  };
+  
+  const handleAssignFriend = (friendId: number, friendName: string) => {
+    setTicketAssignments(prev => {
+      const updated = [...prev];
+      updated[currentAssignmentIndex] = {
+        ...updated[currentAssignmentIndex],
+        friendId,
+        friendName
+      };
+      return updated;
+    });
+    
+    const nextUnassigned = ticketAssignments.findIndex((a, i) => i > currentAssignmentIndex && a.friendId === null);
+    if (nextUnassigned !== -1) {
+      setCurrentAssignmentIndex(nextUnassigned);
+    } else if (currentAssignmentIndex < ticketAssignments.length - 1) {
+      setCurrentAssignmentIndex(currentAssignmentIndex + 1);
+    }
+  };
+  
+  const handleRemoveAssignment = (index: number) => {
+    setTicketAssignments(prev => {
+      const updated = [...prev];
+      updated[index] = { ...updated[index], friendId: null, friendName: undefined };
+      return updated;
+    });
   };
 
   const handleClose = () => {
@@ -248,6 +340,9 @@ export function TicketPurchaseModal({
     setShowSuccess(false);
     setPurchasedTickets([]);
     setQrCodeUrls({});
+    setShowFriendAssignment(false);
+    setTicketAssignments([]);
+    setCurrentAssignmentIndex(0);
     onOpenChange(false);
   };
 
@@ -306,6 +401,146 @@ export function TicketPurchaseModal({
             <p className="text-center text-sm text-muted-foreground">
               {isGift ? "Gift sent to friend!" : "Check your dashboard for ticket details"}
             </p>
+          </div>
+        </DialogContent>
+      </Dialog>
+    );
+  }
+
+  if (showFriendAssignment) {
+    const giftsRequired = getGiftTicketsRequired();
+    const assignedCount = ticketAssignments.filter(a => a.friendId !== null).length;
+    const alreadyAssignedFriendIds = ticketAssignments.map(a => a.friendId).filter(Boolean);
+    const availableFriends = filteredFriends.filter(f => !alreadyAssignedFriendIds.includes(f.id));
+    
+    return (
+      <Dialog open={open} onOpenChange={() => setShowFriendAssignment(false)}>
+        <DialogContent className="max-w-lg" data-testid="friend-assignment-modal">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Gift className="h-5 w-5 text-orange-500" />
+              Assign Tickets to Friends
+            </DialogTitle>
+            <DialogDescription>
+              You're buying {getTotalTickets()} tickets. You keep 1, and must assign {giftsRequired} to friends.
+            </DialogDescription>
+          </DialogHeader>
+          
+          <div className="space-y-4">
+            <div className="p-3 bg-muted rounded-lg">
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-sm font-medium">Your Ticket</span>
+                <Badge variant="secondary">Keeping</Badge>
+              </div>
+              <p className="text-xs text-muted-foreground">1 ticket for yourself</p>
+            </div>
+            
+            <Separator />
+            
+            <div className="space-y-2">
+              <Label>Tickets to Gift ({assignedCount}/{giftsRequired} assigned)</Label>
+              {ticketAssignments.map((assignment, index) => (
+                <div 
+                  key={index}
+                  className={cn(
+                    "p-3 rounded-lg border transition-colors",
+                    currentAssignmentIndex === index ? "border-primary bg-primary/5" : "border-border"
+                  )}
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm font-medium">Ticket {index + 2}</span>
+                    {assignment.friendId ? (
+                      <div className="flex items-center gap-2">
+                        <span className="text-sm text-green-600">{assignment.friendName}</span>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="h-6 w-6 p-0"
+                          onClick={() => handleRemoveAssignment(index)}
+                        >
+                          <X className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    ) : (
+                      <Badge variant="outline" className="text-orange-600 border-orange-300">
+                        Not assigned
+                      </Badge>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+            
+            {ticketAssignments.some(a => !a.friendId) && (
+              <>
+                <Separator />
+                <div>
+                  <Label htmlFor="friend-search-assign">Select a friend for Ticket {currentAssignmentIndex + 2}</Label>
+                  <Input
+                    id="friend-search-assign"
+                    placeholder="Search friends..."
+                    value={friendSearchQuery}
+                    onChange={(e) => setFriendSearchQuery(e.target.value)}
+                    className="mt-2"
+                  />
+                </div>
+                
+                <ScrollArea className="h-[200px]">
+                  <div className="space-y-2">
+                    {loadingFriends ? (
+                      <div className="flex justify-center p-4">
+                        <Loader2 className="h-6 w-6 animate-spin" />
+                      </div>
+                    ) : availableFriends.length === 0 ? (
+                      <p className="text-center text-sm text-muted-foreground p-4">
+                        {friends?.length === 0 ? "No friends found. Add friends first." : "All friends already assigned"}
+                      </p>
+                    ) : (
+                      availableFriends.map((friend) => (
+                        <button
+                          key={friend.id}
+                          onClick={() => handleAssignFriend(friend.id, friend.fullName)}
+                          className="w-full flex items-center gap-3 p-3 rounded-lg border border-border hover:bg-muted transition-colors"
+                        >
+                          <Avatar className="h-10 w-10">
+                            <AvatarImage src={friend.profilePicture} />
+                            <AvatarFallback>{friend.fullName[0]}</AvatarFallback>
+                          </Avatar>
+                          <div className="flex-1 text-left">
+                            <p className="font-medium">{friend.fullName}</p>
+                            <p className="text-sm text-muted-foreground">@{friend.username}</p>
+                          </div>
+                          <Plus className="h-5 w-5 text-muted-foreground" />
+                        </button>
+                      ))
+                    )}
+                  </div>
+                </ScrollArea>
+              </>
+            )}
+            
+            <div className="flex gap-2">
+              <Button
+                variant="outline"
+                className="flex-1"
+                onClick={() => {
+                  setShowFriendAssignment(false);
+                  setTicketAssignments([]);
+                }}
+              >
+                Cancel
+              </Button>
+              <Button
+                className="flex-1"
+                disabled={!areAllGiftsAssigned()}
+                onClick={() => {
+                  setShowFriendAssignment(false);
+                  handlePurchase();
+                }}
+              >
+                Continue to Payment
+              </Button>
+            </div>
           </div>
         </DialogContent>
       </Dialog>

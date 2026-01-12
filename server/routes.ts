@@ -5736,6 +5736,163 @@ app.post("/api/business/setup", async (req, res) => {
     }
   });
 
+  // Join a challenge
+  app.post("/api/challenges/:id/join", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "You must be logged in to join a challenge" });
+    }
+
+    try {
+      const challengeId = parseInt(req.params.id);
+      const userId = req.user.id;
+
+      // Create participation record (mock implementation)
+      const participation = {
+        id: Math.floor(Math.random() * 10000),
+        challengeId,
+        userId,
+        status: 'ACTIVE',
+        completedSteps: [],
+        joinedAt: new Date(),
+      };
+
+      res.json({ 
+        success: true, 
+        message: "Successfully joined the challenge",
+        participation 
+      });
+    } catch (error) {
+      console.error("Error joining challenge:", error);
+      res.status(500).json({ message: "Failed to join challenge" });
+    }
+  });
+
+  // Complete a challenge step by scanning QR code
+  app.post("/api/challenges/:id/steps/:stepId/complete", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "You must be logged in to complete challenge steps" });
+    }
+
+    try {
+      const challengeId = parseInt(req.params.id);
+      const stepId = parseInt(req.params.stepId);
+      const { scannedQrData } = req.body;
+      const userId = req.user.id;
+
+      if (!scannedQrData) {
+        return res.status(400).json({ message: "QR code data is required" });
+      }
+
+      // Generate the expected QR code for this step
+      const stepNumber = stepId % 100; // Extract step number from stepId
+      const expectedQrCode = Buffer.from(`INBONAIRE-CHALLENGE-${challengeId}-STEP-${stepNumber}`).toString('base64');
+
+      // Verify the scanned QR code matches the expected code
+      const isValid = scannedQrData === expectedQrCode;
+
+      if (!isValid) {
+        return res.status(400).json({ message: "Invalid QR code. Make sure you're scanning the correct step's QR code." });
+      }
+
+      // Record the step completion
+      const progress = {
+        id: Math.floor(Math.random() * 10000),
+        challengeId,
+        userId,
+        stepId,
+        scannedQrData,
+        completedAt: new Date(),
+      };
+
+      res.json({ 
+        success: true, 
+        message: "Step completed successfully! Great progress!",
+        progress 
+      });
+    } catch (error) {
+      console.error("Error completing challenge step:", error);
+      res.status(500).json({ message: "Failed to complete step" });
+    }
+  });
+
+  // Get challenge steps with QR codes (for business owners)
+  app.get("/api/challenges/:id/steps", async (req, res) => {
+    try {
+      const challengeId = parseInt(req.params.id);
+
+      // Generate consistent QR codes using challengeId and stepNumber (not Date.now)
+      const generateQrCode = (challengeId: number, stepNumber: number) => {
+        const baseString = `INBONAIRE-CHALLENGE-${challengeId}-STEP-${stepNumber}`;
+        return Buffer.from(baseString).toString('base64');
+      };
+
+      // Mock challenge steps data with consistent QR codes
+      const steps = [
+        {
+          id: challengeId * 100 + 1,
+          challengeId,
+          stepNumber: 1,
+          title: "Visit the Restaurant",
+          description: "Check in at the entrance and scan the QR code",
+          qrCode: generateQrCode(challengeId, 1),
+          qrCodeData: generateQrCode(challengeId, 1),
+          location: "Main Entrance",
+        },
+        {
+          id: challengeId * 100 + 2,
+          challengeId,
+          stepNumber: 2,
+          title: "Try a Local Dish",
+          description: "Order and enjoy a traditional Bonairean dish",
+          qrCode: generateQrCode(challengeId, 2),
+          qrCodeData: generateQrCode(challengeId, 2),
+          location: "Dining Area",
+        },
+        {
+          id: challengeId * 100 + 3,
+          challengeId,
+          stepNumber: 3,
+          title: "Take a Photo",
+          description: "Capture a memorable moment and share it",
+          qrCode: generateQrCode(challengeId, 3),
+          qrCodeData: generateQrCode(challengeId, 3),
+          location: "Photo Spot",
+        },
+      ];
+
+      res.json(steps);
+    } catch (error) {
+      console.error("Error fetching challenge steps:", error);
+      res.status(500).json({ message: "Failed to fetch challenge steps" });
+    }
+  });
+
+  // Get user's progress for a challenge
+  app.get("/api/challenges/:id/progress", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "You must be logged in to view progress" });
+    }
+
+    try {
+      const challengeId = parseInt(req.params.id);
+      const userId = req.user.id;
+
+      // Mock progress data
+      const progress = {
+        challengeId,
+        userId,
+        completedSteps: [1], // User has completed step 1
+        joinedAt: new Date(Date.now() - 86400000), // Joined yesterday
+        completedAt: null,
+      };
+
+      res.json(progress);
+    } catch (error) {
+      console.error("Error fetching challenge progress:", error);
+      res.status(500).json({ message: "Failed to fetch progress" });
+    }
+  });
+
   // Profile picture upload endpoint
   app.post("/api/user/profile-picture", async (req, res) => {
     if (!req.isAuthenticated()) {

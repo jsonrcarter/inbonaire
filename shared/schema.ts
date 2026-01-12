@@ -1932,6 +1932,53 @@ export const insertChallengeLeaderboardSchema = createInsertSchema(challengeLead
   lastUpdated: true,
 });
 
+// Challenge Steps schema - each challenge has 3-7 steps with unique QR codes
+export const challengeSteps = pgTable("challenge_steps", {
+  id: serial("id").primaryKey(),
+  challengeId: integer("challenge_id").notNull(),
+  stepNumber: integer("step_number").notNull(), // 1-7
+  title: text("title").notNull(),
+  description: text("description"),
+  qrCode: text("qr_code").notNull().unique(), // Unique QR code for this step
+  qrCodeData: text("qr_code_data").notNull(), // Data encoded in QR (for verification)
+  location: text("location"), // Optional location hint
+  createdAt: timestamp("created_at").defaultNow(),
+}, (table) => {
+  return {
+    uniqueStep: uniqueIndex("unique_challenge_step").on(table.challengeId, table.stepNumber)
+  };
+});
+
+export const insertChallengeStepSchema = createInsertSchema(challengeSteps).omit({
+  id: true,
+  createdAt: true,
+});
+
+// User Challenge Step Progress - tracks which steps a user has completed
+export const userChallengeProgress = pgTable("user_challenge_progress", {
+  id: serial("id").primaryKey(),
+  challengeId: integer("challenge_id").notNull(),
+  userId: integer("user_id").notNull(),
+  stepId: integer("step_id").notNull(),
+  completedAt: timestamp("completed_at").defaultNow(),
+  scannedQrData: text("scanned_qr_data"), // Store scanned data for verification
+}, (table) => {
+  return {
+    uniqueProgress: uniqueIndex("unique_user_step_progress").on(table.challengeId, table.userId, table.stepId)
+  };
+});
+
+export const insertUserChallengeProgressSchema = createInsertSchema(userChallengeProgress).omit({
+  id: true,
+  completedAt: true,
+});
+
+export type ChallengeStep = typeof challengeSteps.$inferSelect;
+export type InsertChallengeStep = z.infer<typeof insertChallengeStepSchema>;
+
+export type UserChallengeProgress = typeof userChallengeProgress.$inferSelect;
+export type InsertUserChallengeProgress = z.infer<typeof insertUserChallengeProgressSchema>;
+
 export type InventoryItem = typeof inventoryItems.$inferSelect;
 export type InsertInventoryItem = z.infer<typeof insertInventoryItemSchema>;
 
