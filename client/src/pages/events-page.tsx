@@ -1053,7 +1053,8 @@ export default function EventsPage() {
                   "flex flex-col items-center justify-center p-3 rounded-lg border-2 transition-all duration-200",
                   "hover:scale-105 hover:shadow-md cursor-pointer min-h-[80px]",
                   "data-[state=active]:bg-[#FFA600] data-[state=active]:border-[#FFA600] data-[state=active]:text-white data-[state=active]:shadow-lg",
-                  "data-[state=inactive]:bg-card data-[state=inactive]:border-border data-[state=inactive]:text-foreground data-[state=inactive]:hover:border-[#FFA600]/50"
+                  "data-[state=inactive]:bg-card data-[state=inactive]:text-foreground data-[state=inactive]:hover:border-[#FFA600]/50",
+                  activeEventTab !== "events" && "animate-border-glow"
                 )}
                 data-testid="button-category-events"
               >
@@ -1072,7 +1073,8 @@ export default function EventsPage() {
                   "flex flex-col items-center justify-center p-3 rounded-lg border-2 transition-all duration-200",
                   "hover:scale-105 hover:shadow-md cursor-pointer min-h-[80px]",
                   "data-[state=active]:bg-[#FFA600] data-[state=active]:border-[#FFA600] data-[state=active]:text-white data-[state=active]:shadow-lg",
-                  "data-[state=inactive]:bg-card data-[state=inactive]:border-border data-[state=inactive]:text-foreground data-[state=inactive]:hover:border-[#FFA600]/50"
+                  "data-[state=inactive]:bg-card data-[state=inactive]:text-foreground data-[state=inactive]:hover:border-[#FFA600]/50",
+                  activeEventTab !== "happyhour" && "animate-border-glow"
                 )}
                 data-testid="button-category-happyhour"
               >
@@ -1091,7 +1093,8 @@ export default function EventsPage() {
                   "flex flex-col items-center justify-center p-3 rounded-lg border-2 transition-all duration-200",
                   "hover:scale-105 hover:shadow-md cursor-pointer min-h-[80px]",
                   "data-[state=active]:bg-[#FFA600] data-[state=active]:border-[#FFA600] data-[state=active]:text-white data-[state=active]:shadow-lg",
-                  "data-[state=inactive]:bg-card data-[state=inactive]:border-border data-[state=inactive]:text-foreground data-[state=inactive]:hover:border-[#FFA600]/50"
+                  "data-[state=inactive]:bg-card data-[state=inactive]:text-foreground data-[state=inactive]:hover:border-[#FFA600]/50",
+                  activeEventTab !== "challenges" && "animate-border-glow"
                 )}
                 data-testid="button-category-challenges"
               >

@@ -3,6 +3,27 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Animated border glow for event subtabs */
+@keyframes borderGlow {
+  0%, 100% {
+    border-color: rgba(255, 166, 0, 0.4);
+  }
+  25% {
+    border-color: rgba(255, 100, 100, 0.5);
+  }
+  50% {
+    border-color: rgba(100, 200, 255, 0.5);
+  }
+  75% {
+    border-color: rgba(150, 100, 255, 0.5);
+  }
+}
+
+.animate-border-glow {
+  animation: borderGlow 8s ease-in-out infinite;
+  will-change: border-color;
+}
+
 @layer base {
   :root {
     /* Bottom navigation height for safe area calculations */
