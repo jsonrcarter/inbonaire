@@ -9858,6 +9858,71 @@ app.post("/api/business/setup", async (req, res) => {
     }
   });
 
+  // Auto Top-Up Settings - GET
+  app.get('/api/wallet/auto-topup', authMiddleware, async (req, res) => {
+    try {
+      const userId = req.user?.id;
+      if (!userId) {
+        return res.status(401).json({ error: 'Authentication required' });
+      }
+
+      const user = await storage.getUser(userId);
+      if (!user) {
+        return res.status(404).json({ error: 'User not found' });
+      }
+
+      res.json({
+        enabled: user.autoTopUpEnabled ?? false,
+        amount: parseFloat(user.autoTopUpAmount?.toString() ?? '50'),
+        dayOfMonth: user.autoTopUpDay ?? 1
+      });
+    } catch (error: any) {
+      logger.error('Error getting auto top-up settings:', error);
+      res.status(500).json({ error: 'Failed to get auto top-up settings' });
+    }
+  });
+
+  // Auto Top-Up Settings - POST
+  app.post('/api/wallet/auto-topup', authMiddleware, async (req, res) => {
+    try {
+      const userId = req.user?.id;
+      const { enabled, amount, dayOfMonth } = req.body;
+
+      if (!userId) {
+        return res.status(401).json({ error: 'Authentication required' });
+      }
+
+      // Validate inputs
+      if (enabled && (typeof amount !== 'number' || amount < 1)) {
+        return res.status(400).json({ error: 'Amount must be at least $1' });
+      }
+
+      if (typeof dayOfMonth !== 'number' || dayOfMonth < 1 || dayOfMonth > 28) {
+        return res.status(400).json({ error: 'Day must be between 1 and 28' });
+      }
+
+      // Update user's auto top-up settings
+      await storage.updateUser(userId, {
+        autoTopUpEnabled: !!enabled,
+        autoTopUpAmount: amount?.toString() ?? '50',
+        autoTopUpDay: dayOfMonth ?? 1
+      });
+
+      res.json({
+        success: true,
+        enabled: !!enabled,
+        amount: amount ?? 50,
+        dayOfMonth: dayOfMonth ?? 1,
+        message: enabled 
+          ? `Auto top-up enabled: $${amount} on day ${dayOfMonth} of each month`
+          : 'Auto top-up disabled'
+      });
+    } catch (error: any) {
+      logger.error('Error saving auto top-up settings:', error);
+      res.status(500).json({ error: 'Failed to save auto top-up settings' });
+    }
+  });
+
   // 5. BUSINESS SETTINGS
   // Business vacation mode - uses isActive field
   app.get('/api/business/:businessId/vacation', authMiddleware, async (req, res) => {

@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -9,6 +9,8 @@ import { Separator } from '@/components/ui/separator';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Badge } from '@/components/ui/badge';
+import { Switch } from '@/components/ui/switch';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { toast } from '@/hooks/use-toast';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { apiRequest, queryClient } from '@/lib/queryClient';
@@ -17,14 +19,14 @@ import {
   CreditCard, 
   Wallet, 
   Receipt, 
-  QrCode, 
-  Share2, 
-  Users, 
   Clock, 
   DollarSign,
   Plus,
   Minus,
-  X
+  CheckCircle,
+  AlertCircle,
+  Landmark,
+  Calendar
 } from 'lucide-react';
 
 // Interface for cart items
@@ -45,16 +47,22 @@ interface PaymentData {
   splitWith?: string[];
 }
 
-// Interface for order sharing
-interface SharedOrder {
-  orderId: string;
-  tableNumber?: string;
-  participants: string[];
-  totalAmount: number;
-  yourShare: number;
-  status: 'pending' | 'confirmed' | 'paid';
-  createdAt: Date;
-  restaurant: string;
+// Interface for payment method
+interface PaymentMethod {
+  id: number;
+  cardBrand: string;
+  last4: string;
+  isVerified: boolean;
+  isDefault: boolean;
+  expiryMonth?: number;
+  expiryYear?: number;
+}
+
+// Interface for auto top-up settings
+interface AutoTopUpSettings {
+  enabled: boolean;
+  amount: number;
+  dayOfMonth: number;
 }
 
 // Interface for wallet balance
@@ -76,68 +84,16 @@ interface Transaction {
   restaurant?: string;
 }
 
-// Generate a unique 6-digit invite code
-const generateInviteCode = (): string => {
-  const numbers = Math.floor(1000 + Math.random() * 9000).toString();
-  const letters = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
-  const letter1 = letters.charAt(Math.floor(Math.random() * letters.length));
-  const letter2 = letters.charAt(Math.floor(Math.random() * letters.length));
-  return `${numbers}${letter1}${letter2}`;
+// Card brand display helper
+const getCardBrandDisplay = (brand: string): { name: string; color: string } => {
+  const brands: Record<string, { name: string; color: string }> = {
+    visa: { name: 'Visa', color: 'bg-blue-100 text-blue-700' },
+    mastercard: { name: 'Mastercard', color: 'bg-orange-100 text-orange-700' },
+    amex: { name: 'American Express', color: 'bg-green-100 text-green-700' },
+    discover: { name: 'Discover', color: 'bg-purple-100 text-purple-700' },
+  };
+  return brands[brand.toLowerCase()] || { name: brand, color: 'bg-gray-100 text-gray-700' };
 };
-
-// Mock data for development
-const mockSharedOrders: SharedOrder[] = [
-  {
-    orderId: 'ORD-1234',
-    tableNumber: '5',
-    participants: ['You', 'Maria S.', 'John D.'],
-    totalAmount: 87.50,
-    yourShare: 29.17,
-    status: 'pending',
-    createdAt: new Date(),
-    restaurant: 'Ocean View Restaurant'
-  },
-  {
-    orderId: 'ORD-1235',
-    participants: ['You', 'Sarah K.'],
-    totalAmount: 42.80,
-    yourShare: 21.40,
-    status: 'confirmed',
-    createdAt: new Date(Date.now() - 86400000),
-    restaurant: 'Island Grill'
-  }
-];
-
-const mockTransactions: Transaction[] = [
-  {
-    id: 'TXN-001',
-    type: 'payment',
-    amount: -29.17,
-    description: 'Payment for Table 5 - Ocean View Restaurant',
-    date: new Date(),
-    status: 'completed',
-    orderId: 'ORD-1234',
-    restaurant: 'Ocean View Restaurant'
-  },
-  {
-    id: 'TXN-002',
-    type: 'topup',
-    amount: 100.00,
-    description: 'Wallet top-up via Credit Card',
-    date: new Date(Date.now() - 86400000),
-    status: 'completed'
-  },
-  {
-    id: 'TXN-003',
-    type: 'split_payment',
-    amount: -21.40,
-    description: 'Split bill - Island Grill',
-    date: new Date(Date.now() - 172800000),
-    status: 'completed',
-    orderId: 'ORD-1235',
-    restaurant: 'Island Grill'
-  }
-];
 
 interface APITransaction {
   id: string;
@@ -154,11 +110,20 @@ export default function InWallet() {
   const { user } = useAuth();
   const [activeTab, setActiveTab] = useState('overview');
   const [showTopUpDialog, setShowTopUpDialog] = useState(false);
-  const [showJoinOrderDialog, setShowJoinOrderDialog] = useState(false);
-  const [showCreateInviteDialog, setShowCreateInviteDialog] = useState(false);
+  const [showAddPaymentMethodDialog, setShowAddPaymentMethodDialog] = useState(false);
   const [topUpAmount, setTopUpAmount] = useState('');
-  const [joinCode, setJoinCode] = useState('');
-  const [inviteCode, setInviteCode] = useState('');
+  
+  // Payment method form state
+  const [cardNumber, setCardNumber] = useState('');
+  const [expiryDate, setExpiryDate] = useState('');
+  const [cvv, setCvv] = useState('');
+  const [cardholderName, setCardholderName] = useState('');
+  const [isAddingCard, setIsAddingCard] = useState(false);
+  
+  // Auto top-up state
+  const [autoTopUpEnabled, setAutoTopUpEnabled] = useState(false);
+  const [autoTopUpAmount, setAutoTopUpAmount] = useState('50');
+  const [autoTopUpDay, setAutoTopUpDay] = useState('1');
 
   // Fetch real wallet balance from API
   const { data: walletBalanceData, isLoading: isLoadingBalance } = useQuery<{
@@ -242,61 +207,164 @@ export default function InWallet() {
     topUpMutation.mutate(amount);
   };
 
-  // Handle joining an order
-  const handleJoinOrder = () => {
-    if (!joinCode.trim()) {
+  // Fetch payment methods
+  const { data: paymentMethods = [], isLoading: isLoadingPaymentMethods } = useQuery<PaymentMethod[]>({
+    queryKey: ['/api/payment-methods'],
+    queryFn: async () => {
+      const res = await fetch('/api/payment-methods', { credentials: 'include' });
+      if (!res.ok) return [];
+      const data = await res.json();
+      return data.map((pm: any) => ({
+        id: pm.id,
+        cardBrand: pm.cardBrand || pm.type || 'card',
+        last4: pm.last4 || '****',
+        isVerified: pm.isVerified ?? true,
+        isDefault: pm.isDefault ?? false,
+        expiryMonth: pm.expiryMonth,
+        expiryYear: pm.expiryYear
+      }));
+    },
+    enabled: !!user?.id
+  });
+
+  // Fetch auto top-up settings
+  const { data: autoTopUpSettings } = useQuery<AutoTopUpSettings>({
+    queryKey: ['/api/wallet/auto-topup'],
+    queryFn: async () => {
+      const res = await fetch('/api/wallet/auto-topup', { credentials: 'include' });
+      if (!res.ok) return { enabled: false, amount: 50, dayOfMonth: 1 };
+      return res.json();
+    },
+    enabled: !!user?.id
+  });
+
+  // Sync auto top-up settings with state
+  useEffect(() => {
+    if (autoTopUpSettings) {
+      setAutoTopUpEnabled(autoTopUpSettings.enabled);
+      setAutoTopUpAmount(autoTopUpSettings.amount.toString());
+      setAutoTopUpDay(autoTopUpSettings.dayOfMonth.toString());
+    }
+  }, [autoTopUpSettings]);
+
+  // Mutation for adding payment method
+  const addPaymentMethodMutation = useMutation({
+    mutationFn: async (data: { cardNumber: string; expiryDate: string; cvv: string; cardholderName: string }) => {
+      const res = await apiRequest('POST', '/api/payment-methods', {
+        type: 'debit_card',
+        cardNumber: data.cardNumber.replace(/\s/g, ''),
+        expiryMonth: parseInt(data.expiryDate.split('/')[0]),
+        expiryYear: parseInt('20' + data.expiryDate.split('/')[1]),
+        cvv: data.cvv,
+        cardholderName: data.cardholderName
+      });
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/payment-methods'] });
       toast({
-        title: "Invalid Code",
-        description: "Please enter a valid invite code",
+        title: "Payment Method Added",
+        description: "Your card has been verified and saved successfully.",
+        variant: "default"
+      });
+      setShowAddPaymentMethodDialog(false);
+      resetCardForm();
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Failed to Add Card",
+        description: error.message || "Card verification failed. Please check your details.",
         variant: "destructive"
       });
+    }
+  });
+
+  // Mutation for saving auto top-up settings
+  const saveAutoTopUpMutation = useMutation({
+    mutationFn: async (settings: AutoTopUpSettings) => {
+      const res = await apiRequest('POST', '/api/wallet/auto-topup', settings);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/wallet/auto-topup'] });
+      toast({
+        title: "Auto Top-Up Saved",
+        description: autoTopUpEnabled 
+          ? `Your wallet will be topped up with $${autoTopUpAmount} on day ${autoTopUpDay} of each month.`
+          : "Auto top-up has been disabled.",
+        variant: "default"
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Failed to Save Settings",
+        description: error.message || "Could not save auto top-up settings",
+        variant: "destructive"
+      });
+    }
+  });
+
+  // Reset card form
+  const resetCardForm = () => {
+    setCardNumber('');
+    setExpiryDate('');
+    setCvv('');
+    setCardholderName('');
+    setIsAddingCard(false);
+  };
+
+  // Format card number with spaces
+  const formatCardNumber = (value: string) => {
+    const digits = value.replace(/\D/g, '').slice(0, 16);
+    return digits.replace(/(.{4})/g, '$1 ').trim();
+  };
+
+  // Format expiry date
+  const formatExpiryDate = (value: string) => {
+    const digits = value.replace(/\D/g, '').slice(0, 4);
+    if (digits.length >= 2) {
+      return digits.slice(0, 2) + '/' + digits.slice(2);
+    }
+    return digits;
+  };
+
+  // Handle add payment method
+  const handleAddPaymentMethod = () => {
+    if (!cardNumber || cardNumber.replace(/\s/g, '').length !== 16) {
+      toast({ title: "Invalid Card Number", description: "Please enter a valid 16-digit card number", variant: "destructive" });
+      return;
+    }
+    if (!expiryDate || expiryDate.length !== 5) {
+      toast({ title: "Invalid Expiry Date", description: "Please enter a valid expiry date (MM/YY)", variant: "destructive" });
+      return;
+    }
+    if (!cvv || cvv.length < 3) {
+      toast({ title: "Invalid CVV", description: "Please enter a valid CVV", variant: "destructive" });
+      return;
+    }
+    if (!cardholderName.trim()) {
+      toast({ title: "Name Required", description: "Please enter the cardholder name", variant: "destructive" });
       return;
     }
 
-    // In a real app, this would validate and join the order
-    console.log("Joining order with code:", joinCode);
+    setIsAddingCard(true);
+    addPaymentMethodMutation.mutate({ cardNumber, expiryDate, cvv, cardholderName });
+  };
+
+  // Handle auto top-up save
+  const handleSaveAutoTopUp = () => {
+    const amount = parseFloat(autoTopUpAmount);
+    const day = parseInt(autoTopUpDay);
     
-    toast({
-      title: "Joined Order",
-      description: `Successfully joined order using code ${joinCode}`,
-      variant: "default"
-    });
-
-    setShowJoinOrderDialog(false);
-    setJoinCode('');
-  };
-
-  // Handle creating invite code
-  const handleCreateInvite = () => {
-    const newInviteCode = generateInviteCode();
-    setInviteCode(newInviteCode);
-    setShowCreateInviteDialog(true);
-  };
-
-  // Handle order confirmation
-  const handleConfirmOrder = (orderId: string) => {
-    toast({
-      title: "Order Confirmed",
-      description: `Your participation in order ${orderId} has been confirmed`,
-      variant: "default"
-    });
-  };
-
-  // Handle order payment
-  const handlePayOrder = (orderId: string, amount: number) => {
-    if (walletBalance.available < amount) {
-      toast({
-        title: "Insufficient Funds",
-        description: "Please top up your wallet to complete this payment",
-        variant: "destructive"
-      });
+    if (autoTopUpEnabled && (isNaN(amount) || amount < 1)) {
+      toast({ title: "Invalid Amount", description: "Please enter an amount of at least $1", variant: "destructive" });
       return;
     }
-
-    toast({
-      title: "Payment Successful",
-      description: `Payment of $${amount.toFixed(2)} completed for order ${orderId}`,
-      variant: "default"
+    
+    saveAutoTopUpMutation.mutate({
+      enabled: autoTopUpEnabled,
+      amount: amount || 50,
+      dayOfMonth: day || 1
     });
   };
 
@@ -306,27 +374,20 @@ export default function InWallet() {
         <div>
           <h1 className="text-2xl font-semibold">inWallet</h1>
           <p className="text-sm text-gray-500 dark:text-gray-400">
-            Manage your payments and split bills with friends
+            Manage your wallet and payment methods
           </p>
         </div>
-        <div className="flex gap-2">
-          <Button onClick={() => setShowTopUpDialog(true)}>
-            <Plus className="w-4 h-4 mr-2" />
-            Top Up
-          </Button>
-          <Button variant="outline" onClick={() => setShowJoinOrderDialog(true)}>
-            <Users className="w-4 h-4 mr-2" />
-            Join Order
-          </Button>
-        </div>
+        <Button onClick={() => setShowTopUpDialog(true)}>
+          <Plus className="w-4 h-4 mr-2" />
+          Top Up
+        </Button>
       </div>
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
-        <TabsList className="grid w-full grid-cols-4">
+        <TabsList className="grid w-full grid-cols-3">
           <TabsTrigger value="overview">Overview</TabsTrigger>
-          <TabsTrigger value="shared">Shared Orders</TabsTrigger>
           <TabsTrigger value="transactions">Transactions</TabsTrigger>
-          <TabsTrigger value="settings">Settings</TabsTrigger>
+          <TabsTrigger value="my_bank">My Bank</TabsTrigger>
         </TabsList>
 
         <TabsContent value="overview" className="space-y-4">
@@ -371,24 +432,29 @@ export default function InWallet() {
             </CardFooter>
           </Card>
 
-          {/* Quick Actions */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <Card className="cursor-pointer hover:shadow-md transition-shadow" onClick={handleCreateInvite}>
-              <CardContent className="p-6 text-center">
-                <QrCode className="w-8 h-8 mx-auto mb-2 text-primary" />
-                <h3 className="font-semibold">Create Payment Pool</h3>
-                <p className="text-sm text-gray-500">Start a shared payment for your table</p>
+          {/* Auto Top-Up Quick Status */}
+          {autoTopUpEnabled && (
+            <Card className="bg-gradient-to-r from-green-50 to-emerald-50 dark:from-green-950 dark:to-emerald-950 border-green-200 dark:border-green-800">
+              <CardContent className="p-4">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-full bg-green-100 dark:bg-green-900 flex items-center justify-center">
+                      <Calendar className="w-5 h-5 text-green-600" />
+                    </div>
+                    <div>
+                      <h3 className="font-medium">Auto Top-Up Active</h3>
+                      <p className="text-sm text-gray-600 dark:text-gray-400">
+                        ${autoTopUpAmount} on day {autoTopUpDay} of each month
+                      </p>
+                    </div>
+                  </div>
+                  <Button variant="ghost" size="sm" onClick={() => setActiveTab('my_bank')}>
+                    Edit
+                  </Button>
+                </div>
               </CardContent>
             </Card>
-
-            <Card className="cursor-pointer hover:shadow-md transition-shadow" onClick={() => setShowJoinOrderDialog(true)}>
-              <CardContent className="p-6 text-center">
-                <Users className="w-8 h-8 mx-auto mb-2 text-primary" />
-                <h3 className="font-semibold">Join Payment Pool</h3>
-                <p className="text-sm text-gray-500">Join a friend's payment pool</p>
-              </CardContent>
-            </Card>
-          </div>
+          )}
 
           {/* Recent Transactions */}
           <Card>
@@ -400,7 +466,7 @@ export default function InWallet() {
             </CardHeader>
             <CardContent>
               <div className="space-y-3">
-                {(transactions.length > 0 ? transactions : mockTransactions).slice(0, 3).map((transaction) => (
+                {transactions.slice(0, 3).map((transaction) => (
                   <div key={transaction.id} className="flex items-center justify-between p-3 border rounded-lg">
                     <div className="flex items-center space-x-3">
                       <div className={`w-8 h-8 rounded-full flex items-center justify-center ${
@@ -431,69 +497,11 @@ export default function InWallet() {
           </Card>
         </TabsContent>
 
-        <TabsContent value="shared" className="space-y-4">
-          <div className="flex items-center justify-between">
-            <h2 className="text-lg font-semibold">Shared Orders</h2>
-            <Button onClick={handleCreateInvite}>
-              <Share2 className="w-4 h-4 mr-2" />
-              Create New
-            </Button>
-          </div>
-
-          <div className="space-y-4">
-            {mockSharedOrders.map((order) => (
-              <Card key={order.orderId}>
-                <CardContent className="p-4">
-                  <div className="flex justify-between items-start">
-                    <div className="space-y-2">
-                      <div className="flex items-center space-x-2">
-                        <h3 className="font-semibold">{order.restaurant}</h3>
-                        {order.tableNumber && (
-                          <Badge variant="outline">Table {order.tableNumber}</Badge>
-                        )}
-                        <Badge variant={
-                          order.status === 'pending' ? 'secondary' :
-                          order.status === 'confirmed' ? 'default' : 'outline'
-                        }>
-                          {order.status}
-                        </Badge>
-                      </div>
-                      <div className="text-sm text-gray-500">
-                        Order #{order.orderId} • {order.participants.length} participants
-                      </div>
-                      <div className="flex items-center space-x-4 text-sm">
-                        <span>Total: ${order.totalAmount.toFixed(2)}</span>
-                        <span>Your share: ${order.yourShare.toFixed(2)}</span>
-                      </div>
-                      <div className="flex items-center space-x-2 text-xs text-gray-500">
-                        <Clock className="w-3 h-3" />
-                        <span>{order.createdAt.toLocaleString()}</span>
-                      </div>
-                    </div>
-                    <div className="flex space-x-2">
-                      {order.status === 'pending' && (
-                        <Button size="sm" onClick={() => handleConfirmOrder(order.orderId)}>
-                          Confirm
-                        </Button>
-                      )}
-                      {order.status === 'confirmed' && (
-                        <Button size="sm" onClick={() => handlePayOrder(order.orderId, order.yourShare)}>
-                          Pay ${order.yourShare.toFixed(2)}
-                        </Button>
-                      )}
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-            ))}
-          </div>
-        </TabsContent>
-
         <TabsContent value="transactions" className="space-y-4">
           <h2 className="text-lg font-semibold">Transaction History</h2>
           
           <div className="space-y-3">
-            {(transactions.length > 0 ? transactions : mockTransactions).map((transaction) => (
+            {transactions.map((transaction) => (
               <Card key={transaction.id}>
                 <CardContent className="p-4">
                   <div className="flex items-center justify-between">
@@ -537,27 +545,74 @@ export default function InWallet() {
           </div>
         </TabsContent>
 
-        <TabsContent value="settings" className="space-y-4">
-          <h2 className="text-lg font-semibold">Wallet Settings</h2>
+        <TabsContent value="my_bank" className="space-y-4">
+          <div className="flex items-center gap-2 mb-2">
+            <Landmark className="w-5 h-5" />
+            <h2 className="text-lg font-semibold">My Bank</h2>
+          </div>
           
+          {/* Payment Methods Card */}
           <Card>
             <CardHeader>
-              <CardTitle>Payment Methods</CardTitle>
-              <CardDescription>Manage your payment methods for wallet top-ups</CardDescription>
+              <CardTitle className="flex items-center gap-2">
+                <CreditCard className="w-5 h-5" />
+                Payment Methods
+              </CardTitle>
+              <CardDescription>Your saved debit cards for wallet top-ups and payments</CardDescription>
             </CardHeader>
             <CardContent>
-              <div className="space-y-4">
-                <div className="flex items-center justify-between p-3 border rounded-lg">
-                  <div className="flex items-center space-x-3">
-                    <CreditCard className="w-5 h-5" />
-                    <div>
-                      <div className="font-medium">•••• •••• •••• 4242</div>
-                      <div className="text-sm text-gray-500">Visa ending in 4242</div>
-                    </div>
+              <div className="space-y-3">
+                {isLoadingPaymentMethods ? (
+                  <div className="text-center py-4 text-gray-500">Loading payment methods...</div>
+                ) : paymentMethods.length === 0 ? (
+                  <div className="text-center py-6 text-gray-500">
+                    <CreditCard className="w-12 h-12 mx-auto mb-2 opacity-50" />
+                    <p>No payment methods saved yet</p>
+                    <p className="text-sm">Add a debit card to enable quick payments</p>
                   </div>
-                  <Badge>Default</Badge>
-                </div>
-                <Button variant="outline" className="w-full">
+                ) : (
+                  paymentMethods.map((pm) => {
+                    const brandInfo = getCardBrandDisplay(pm.cardBrand);
+                    return (
+                      <div key={pm.id} className="flex items-center justify-between p-4 border rounded-lg hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors">
+                        <div className="flex items-center space-x-4">
+                          <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-gray-700 to-gray-900 flex items-center justify-center">
+                            <CreditCard className="w-5 h-5 text-white" />
+                          </div>
+                          <div>
+                            <div className="flex items-center gap-2">
+                              <span className={`text-xs font-medium px-2 py-0.5 rounded ${brandInfo.color}`}>
+                                {brandInfo.name}
+                              </span>
+                              <span className="font-medium">•••• {pm.last4}</span>
+                            </div>
+                            <div className="flex items-center gap-2 mt-1">
+                              {pm.isVerified ? (
+                                <span className="flex items-center text-xs text-green-600">
+                                  <CheckCircle className="w-3 h-3 mr-1" />
+                                  Verified
+                                </span>
+                              ) : (
+                                <span className="flex items-center text-xs text-orange-600">
+                                  <AlertCircle className="w-3 h-3 mr-1" />
+                                  Pending verification
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          {pm.isDefault && <Badge variant="secondary">Default</Badge>}
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
+                <Button 
+                  variant="outline" 
+                  className="w-full mt-4"
+                  onClick={() => setShowAddPaymentMethodDialog(true)}
+                >
                   <Plus className="w-4 h-4 mr-2" />
                   Add Payment Method
                 </Button>
@@ -565,29 +620,73 @@ export default function InWallet() {
             </CardContent>
           </Card>
 
+          {/* Auto Top-Up Card */}
           <Card>
             <CardHeader>
-              <CardTitle>Auto Top-up</CardTitle>
-              <CardDescription>Automatically add funds when your balance is low</CardDescription>
+              <CardTitle className="flex items-center gap-2">
+                <Calendar className="w-5 h-5" />
+                Auto Top-Up
+              </CardTitle>
+              <CardDescription>Schedule automatic monthly top-ups for your wallet</CardDescription>
             </CardHeader>
             <CardContent>
-              <div className="space-y-4">
+              <div className="space-y-6">
                 <div className="flex items-center justify-between">
-                  <Label htmlFor="auto-topup">Enable Auto Top-up</Label>
-                  <Button variant="outline" size="sm">
-                    Enable
-                  </Button>
-                </div>
-                <div className="grid grid-cols-2 gap-4">
                   <div>
-                    <Label htmlFor="min-balance">Minimum Balance</Label>
-                    <Input id="min-balance" placeholder="$20.00" />
+                    <Label htmlFor="auto-topup-switch" className="text-base font-medium">Enable Auto Top-Up</Label>
+                    <p className="text-sm text-gray-500">Automatically add funds on a schedule</p>
                   </div>
-                  <div>
-                    <Label htmlFor="topup-amount">Top-up Amount</Label>
-                    <Input id="topup-amount" placeholder="$50.00" />
-                  </div>
+                  <Switch
+                    id="auto-topup-switch"
+                    checked={autoTopUpEnabled}
+                    onCheckedChange={setAutoTopUpEnabled}
+                  />
                 </div>
+                
+                {autoTopUpEnabled && (
+                  <div className="space-y-4 pt-4 border-t">
+                    <div>
+                      <Label htmlFor="auto-topup-amount">Top-Up Amount (USD)</Label>
+                      <div className="flex items-center mt-2">
+                        <span className="text-lg font-medium mr-2">$</span>
+                        <Input 
+                          id="auto-topup-amount"
+                          type="number"
+                          min="1"
+                          value={autoTopUpAmount}
+                          onChange={(e) => setAutoTopUpAmount(e.target.value)}
+                          placeholder="50"
+                          className="max-w-[120px]"
+                        />
+                      </div>
+                    </div>
+                    
+                    <div>
+                      <Label htmlFor="auto-topup-day">Day of Month</Label>
+                      <Select value={autoTopUpDay} onValueChange={setAutoTopUpDay}>
+                        <SelectTrigger className="w-full mt-2">
+                          <SelectValue placeholder="Select day" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {Array.from({ length: 28 }, (_, i) => i + 1).map((day) => (
+                            <SelectItem key={day} value={day.toString()}>
+                              {day === 1 ? '1st' : day === 2 ? '2nd' : day === 3 ? '3rd' : `${day}th`} of each month
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <p className="text-xs text-gray-500 mt-1">Days 29-31 are not available to ensure compatibility with all months</p>
+                    </div>
+                  </div>
+                )}
+                
+                <Button 
+                  onClick={handleSaveAutoTopUp} 
+                  className="w-full"
+                  disabled={saveAutoTopUpMutation.isPending}
+                >
+                  {saveAutoTopUpMutation.isPending ? 'Saving...' : 'Save Auto Top-Up Settings'}
+                </Button>
               </div>
             </CardContent>
           </Card>
@@ -640,70 +739,75 @@ export default function InWallet() {
         </DialogContent>
       </Dialog>
 
-      {/* Join Order Dialog */}
-      <Dialog open={showJoinOrderDialog} onOpenChange={setShowJoinOrderDialog}>
+      {/* Add Payment Method Dialog */}
+      <Dialog open={showAddPaymentMethodDialog} onOpenChange={(open) => {
+        setShowAddPaymentMethodDialog(open);
+        if (!open) resetCardForm();
+      }}>
         <DialogContent className="sm:max-w-[425px]">
           <DialogHeader>
-            <DialogTitle>Join Payment Pool</DialogTitle>
+            <DialogTitle>Add Payment Method</DialogTitle>
             <DialogDescription>
-              Enter the invite code to join a shared payment
+              Enter your debit card details. Your card will be verified securely.
             </DialogDescription>
           </DialogHeader>
           <div className="py-4 space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="join-code">Invite Code</Label>
+              <Label htmlFor="card-number">Card Number</Label>
               <Input
-                id="join-code"
-                placeholder="Enter 6-digit code"
-                value={joinCode}
-                onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
-                maxLength={6}
+                id="card-number"
+                placeholder="1234 5678 9012 3456"
+                value={cardNumber}
+                onChange={(e) => setCardNumber(formatCardNumber(e.target.value))}
+                maxLength={19}
               />
             </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="expiry">Expiration Date</Label>
+                <Input
+                  id="expiry"
+                  placeholder="MM/YY"
+                  value={expiryDate}
+                  onChange={(e) => setExpiryDate(formatExpiryDate(e.target.value))}
+                  maxLength={5}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="cvv">CVV</Label>
+                <Input
+                  id="cvv"
+                  placeholder="123"
+                  value={cvv}
+                  onChange={(e) => setCvv(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                  maxLength={4}
+                  type="password"
+                />
+              </div>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="cardholder">Cardholder Name</Label>
+              <Input
+                id="cardholder"
+                placeholder="John Doe"
+                value={cardholderName}
+                onChange={(e) => setCardholderName(e.target.value)}
+              />
+            </div>
+            <p className="text-xs text-gray-500 flex items-center gap-1">
+              <CheckCircle className="w-3 h-3 text-green-500" />
+              Your card details are encrypted and securely processed
+            </p>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setShowJoinOrderDialog(false)}>
+            <Button variant="outline" onClick={() => setShowAddPaymentMethodDialog(false)}>
               Cancel
             </Button>
-            <Button onClick={handleJoinOrder}>
-              Join Order
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* Create Invite Dialog */}
-      <Dialog open={showCreateInviteDialog} onOpenChange={setShowCreateInviteDialog}>
-        <DialogContent className="sm:max-w-[425px]">
-          <DialogHeader>
-            <DialogTitle>Payment Pool Created</DialogTitle>
-            <DialogDescription>
-              Share this code with others to join your payment pool
-            </DialogDescription>
-          </DialogHeader>
-          <div className="py-4 space-y-6">
-            <div className="text-center">
-              <div className="text-3xl font-bold tracking-widest bg-gray-100 dark:bg-gray-800 p-4 rounded-lg">
-                {inviteCode}
-              </div>
-              <p className="text-sm text-gray-500 mt-2">
-                This code expires in 24 hours
-              </p>
-            </div>
-            <div className="flex gap-2">
-              <Button variant="outline" className="flex-1">
-                <QrCode className="w-4 h-4 mr-2" />
-                Show QR Code
-              </Button>
-              <Button variant="outline" className="flex-1">
-                <Share2 className="w-4 h-4 mr-2" />
-                Share Code
-              </Button>
-            </div>
-          </div>
-          <DialogFooter>
-            <Button onClick={() => setShowCreateInviteDialog(false)}>
-              Done
+            <Button 
+              onClick={handleAddPaymentMethod}
+              disabled={isAddingCard || addPaymentMethodMutation.isPending}
+            >
+              {isAddingCard || addPaymentMethodMutation.isPending ? 'Verifying...' : 'Add Card'}
             </Button>
           </DialogFooter>
         </DialogContent>

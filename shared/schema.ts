@@ -40,6 +40,10 @@ export const users = pgTable("users", {
   allowGiftsFromFriends: boolean("allow_gifts_from_friends").default(true),
   // inWallet balance
   walletBalance: decimal("wallet_balance", { precision: 10, scale: 2 }).default('0.00').notNull(),
+  // Auto top-up settings
+  autoTopUpEnabled: boolean("auto_topup_enabled").default(false),
+  autoTopUpAmount: decimal("auto_topup_amount", { precision: 10, scale: 2 }).default('50.00'),
+  autoTopUpDay: integer("auto_topup_day").default(1),
   // Stripe integration fields
   stripeCustomerId: text("stripe_customer_id"),
   stripeSubscriptionId: text("stripe_subscription_id"),
