@@ -95,6 +95,7 @@
   },
   "events": {
     "upcoming": "Upcoming Events",
+    "upcomingEvents": "Upcoming Events",
     "today": "Today",
     "thisWeek": "This Week",
     "thisMonth": "This Month",
@@ -102,7 +103,16 @@
     "paid": "Paid",
     "date": "Date",
     "time": "Time",
-    "location": "Location"
+    "location": "Location",
+    "happyHour": "Happy Hour",
+    "challenges": "Challenges",
+    "birthdayReminders": "Birthday Reminders",
+    "filters": "Filters",
+    "searchPlaceholder": "Search events...",
+    "join": "Join",
+    "joined": "Joined",
+    "buy": "Buy Tickets",
+    "joinEvent": "Join Event"
   },
   "business": {
     "hours": "Business Hours",

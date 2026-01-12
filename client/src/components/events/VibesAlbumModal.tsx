@@ -232,7 +232,7 @@ export function VibesAlbumModal({ open, onOpenChange, albumId, eventTitle }: Vib
                         data-testid={`photo-thumbnail-${photo.id}`}
                       >
                         <img
-                          src={photo.thumbnailKey ? `/uploads/${photo.thumbnailKey}` : `/api/placeholder/300/300`}
+                          src={photo.thumbnailKey ? (photo.thumbnailKey.startsWith('http') ? photo.thumbnailKey : `/uploads/${photo.thumbnailKey}`) : `/api/placeholder/300/300`}
                           alt={photo.caption || 'Event photo'}
                           className="w-full h-full object-cover transition-transform group-hover:scale-110"
                         />
@@ -283,7 +283,7 @@ export function VibesAlbumModal({ open, onOpenChange, albumId, eventTitle }: Vib
               {/* Photo */}
               <div className="flex-1 flex items-center justify-center p-4">
                 <img
-                  src={selectedPhoto.storageKey ? `/uploads/${selectedPhoto.storageKey}` : `/api/placeholder/800/800`}
+                  src={selectedPhoto.storageKey ? (selectedPhoto.storageKey.startsWith('http') ? selectedPhoto.storageKey : `/uploads/${selectedPhoto.storageKey}`) : `/api/placeholder/800/800`}
                   alt={selectedPhoto.caption || 'Event photo'}
                   className="max-w-full max-h-full object-contain"
                 />

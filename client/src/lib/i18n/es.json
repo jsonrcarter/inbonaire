@@ -87,6 +87,7 @@
   },
   "events": {
     "upcoming": "Próximos Eventos",
+    "upcomingEvents": "Próximos Eventos",
     "today": "Hoy",
     "thisWeek": "Esta Semana",
     "thisMonth": "Este Mes",
@@ -94,7 +95,16 @@
     "paid": "De Pago",
     "date": "Fecha",
     "time": "Hora",
-    "location": "Ubicación"
+    "location": "Ubicación",
+    "happyHour": "Happy Hour",
+    "challenges": "Desafíos",
+    "birthdayReminders": "Recordatorios de Cumpleaños",
+    "filters": "Filtros",
+    "searchPlaceholder": "Buscar eventos...",
+    "join": "Unirse",
+    "joined": "Unido",
+    "buy": "Comprar Tickets",
+    "joinEvent": "Unirse al Evento"
   },
   "business": {
     "hours": "Horario Comercial",

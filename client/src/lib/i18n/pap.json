@@ -87,6 +87,7 @@
   },
   "events": {
     "upcoming": "Próksimo Eventonan",
+    "upcomingEvents": "Próksimo Eventonan",
     "today": "Awe",
     "thisWeek": "E Siman Aki",
     "thisMonth": "E Luna Aki",
@@ -94,7 +95,16 @@
     "paid": "Di Pago",
     "date": "Fecha",
     "time": "Ora",
-    "location": "Lugá"
+    "location": "Lugá",
+    "happyHour": "Happy Hour",
+    "challenges": "Reto",
+    "birthdayReminders": "Rekòrdatorio di Kumpleaño",
+    "filters": "Filtronan",
+    "searchPlaceholder": "Buska evento...",
+    "join": "Huní",
+    "joined": "Huní",
+    "buy": "Cumpra Tiket",
+    "joinEvent": "Huní na Evento"
   },
   "business": {
     "hours": "Oranan di Trabou",

@@ -271,7 +271,7 @@ export default function EventsPage() {
           });
         },
         (error) => {
-          console.log('Geolocation error:', error);
+          // Geolocation not available - silently use fallback
           // Fallback to Bonaire coordinates
           setUserLocation({
             lat: 12.1696,

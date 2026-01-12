@@ -87,6 +87,7 @@
   },
   "events": {
     "upcoming": "Aankomende Evenementen",
+    "upcomingEvents": "Aankomende Evenementen",
     "today": "Vandaag",
     "thisWeek": "Deze Week",
     "thisMonth": "Deze Maand",
@@ -94,7 +95,16 @@
     "paid": "Betaald",
     "date": "Datum",
     "time": "Tijd",
-    "location": "Locatie"
+    "location": "Locatie",
+    "happyHour": "Happy Hour",
+    "challenges": "Uitdagingen",
+    "birthdayReminders": "Verjaardag Herinneringen",
+    "filters": "Filters",
+    "searchPlaceholder": "Zoek evenementen...",
+    "join": "Deelnemen",
+    "joined": "Deelgenomen",
+    "buy": "Tickets Kopen",
+    "joinEvent": "Deelnemen aan Evenement"
   },
   "business": {
     "hours": "Openingstijden",
