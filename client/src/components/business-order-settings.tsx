@@ -16,7 +16,9 @@ import {
   MapPin, 
   DollarSign,
   Save,
-  AlertCircle
+  AlertCircle,
+  Gift,
+  Calendar
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -28,6 +30,8 @@ interface OrderSettings {
   pickupEnabled: boolean;
   deliveryEnabled: boolean;
   dineInEnabled: boolean;
+  giftOrderingEnabled: boolean;
+  bookingsEnabled: boolean;
   deliveryRadius?: number;
   estimatedPickupTime?: number;
   estimatedDeliveryTime?: number;
@@ -41,6 +45,8 @@ export function BusinessOrderSettings({ businessId }: BusinessOrderSettingsProps
     pickupEnabled: true,
     deliveryEnabled: false,
     dineInEnabled: true,
+    giftOrderingEnabled: false,
+    bookingsEnabled: false,
     deliveryRadius: 5,
     estimatedPickupTime: 15,
     estimatedDeliveryTime: 30,
@@ -61,10 +67,13 @@ export function BusinessOrderSettings({ businessId }: BusinessOrderSettingsProps
     }
   });
 
-  // Update settings when data is fetched
+  // Update settings when data is fetched, merging with defaults
   React.useEffect(() => {
     if (currentSettings) {
-      setSettings(currentSettings);
+      setSettings(prev => ({
+        ...prev,
+        ...currentSettings
+      }));
     }
   }, [currentSettings]);
 
@@ -246,6 +255,40 @@ export function BusinessOrderSettings({ businessId }: BusinessOrderSettingsProps
             <Switch
               checked={settings.dineInEnabled}
               onCheckedChange={(checked) => handleToggle('dineInEnabled', checked)}
+            />
+          </div>
+
+          {/* Gift Ordering */}
+          <div className="flex items-center justify-between p-4 border rounded-lg">
+            <div className="flex items-center gap-3">
+              <Gift className="h-5 w-5 text-pink-600" />
+              <div>
+                <h3 className="font-medium">Gift Ordering</h3>
+                <p className="text-sm text-muted-foreground">
+                  Allow customers to send orders as gifts to others
+                </p>
+              </div>
+            </div>
+            <Switch
+              checked={settings.giftOrderingEnabled}
+              onCheckedChange={(checked) => handleToggle('giftOrderingEnabled', checked)}
+            />
+          </div>
+
+          {/* Bookings / Reservations */}
+          <div className="flex items-center justify-between p-4 border rounded-lg">
+            <div className="flex items-center gap-3">
+              <Calendar className="h-5 w-5 text-orange-600" />
+              <div>
+                <h3 className="font-medium">Bookings & Reservations</h3>
+                <p className="text-sm text-muted-foreground">
+                  Accept table reservations or service appointments
+                </p>
+              </div>
+            </div>
+            <Switch
+              checked={settings.bookingsEnabled}
+              onCheckedChange={(checked) => handleToggle('bookingsEnabled', checked)}
             />
           </div>
         </CardContent>
