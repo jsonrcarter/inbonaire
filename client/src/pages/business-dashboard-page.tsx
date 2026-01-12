@@ -199,12 +199,33 @@ export default function BusinessDashboardPage() {
     "Asian", "American", "Vegetarian", "Vegan", "BBQ", "Fast Food", "Café", "Bakery"
   ];
 
+  const MIN_CUISINE_CATEGORIES = 1;
+  const MAX_CUISINE_CATEGORIES = 2;
+  
   const toggleCuisineCategory = (category: string) => {
-    setCuisineCategories(prev => 
-      prev.includes(category) 
-        ? prev.filter(c => c !== category)
-        : [...prev, category]
-    );
+    setCuisineCategories(prev => {
+      if (prev.includes(category)) {
+        if (prev.length <= MIN_CUISINE_CATEGORIES) {
+          toast({ 
+            title: "Minimum categories required", 
+            description: `You must have at least ${MIN_CUISINE_CATEGORIES} category selected.`,
+            variant: "destructive" 
+          });
+          return prev;
+        }
+        return prev.filter(c => c !== category);
+      } else {
+        if (prev.length >= MAX_CUISINE_CATEGORIES) {
+          toast({ 
+            title: "Maximum categories reached", 
+            description: `You can only select up to ${MAX_CUISINE_CATEGORIES} categories.`,
+            variant: "destructive" 
+          });
+          return prev;
+        }
+        return [...prev, category];
+      }
+    });
   };
 
   const { data: creditInfo } = useQuery<BusinessCreditInfo>({

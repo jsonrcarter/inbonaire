@@ -89,6 +89,9 @@ interface BusinessChallengeManagerProps {
   onChallengeDelete: (id: number) => void;
 }
 
+const CHALLENGE_COST = 12.62;
+const MAX_ACTIVE_CHALLENGES = 1;
+
 export default function BusinessChallengeManager({
   businessId,
   challenges,
@@ -99,6 +102,9 @@ export default function BusinessChallengeManager({
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [editingChallenge, setEditingChallenge] = useState<Challenge | null>(null);
   const { toast } = useToast();
+  
+  const activeChallengesCount = challenges.filter(c => c.status === 'ACTIVE').length;
+  const canCreateChallenge = activeChallengesCount < MAX_ACTIVE_CHALLENGES;
 
   const form = useForm<ChallengeFormData>({
     resolver: zodResolver(challengeSchema),
@@ -221,14 +227,23 @@ export default function BusinessChallengeManager({
       <div className="flex items-center justify-between">
         <div>
           <h2 className="text-2xl font-bold">Challenge Management</h2>
-          <p className="text-muted-foreground">Create and manage challenges for your customers</p>
+          <p className="text-muted-foreground">
+            Create and manage challenges for your customers
+            <span className="block text-xs mt-1">
+              Cost: ${CHALLENGE_COST.toFixed(2)} per challenge | Max {MAX_ACTIVE_CHALLENGES} active at a time
+            </span>
+          </p>
         </div>
         
         <Dialog open={isCreateOpen} onOpenChange={setIsCreateOpen}>
           <DialogTrigger asChild>
-            <Button className="flex items-center gap-2">
+            <Button 
+              className="flex items-center gap-2" 
+              disabled={!canCreateChallenge}
+              title={!canCreateChallenge ? `Maximum ${MAX_ACTIVE_CHALLENGES} active challenge allowed` : undefined}
+            >
               <Plus className="h-4 w-4" />
-              Create Challenge
+              Create Challenge (${CHALLENGE_COST.toFixed(2)})
             </Button>
           </DialogTrigger>
           <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
