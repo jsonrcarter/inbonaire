@@ -147,6 +147,16 @@ export default function ProfilePage() {
   const [challengesExpanded, setChallengesExpanded] = React.useState(false);
   const [eventsExpanded, setEventsExpanded] = React.useState(false);
 
+  // State for profile enhancements
+  const [showFavoritesPopup, setShowFavoritesPopup] = React.useState(false);
+  const [showWishlistPopup, setShowWishlistPopup] = React.useState(false);
+  const [showChallengesPopup, setShowChallengesPopup] = React.useState(false);
+  const [showConfirmedEventsPopup, setShowConfirmedEventsPopup] = React.useState(false);
+  const [isEditingDisplayName, setIsEditingDisplayName] = React.useState(false);
+  const [editedDisplayName, setEditedDisplayName] = React.useState((user as any)?.displayName || user?.fullName || '');
+  const [isUploadingBanner, setIsUploadingBanner] = React.useState(false);
+  const bannerInputRef = React.useRef<HTMLInputElement>(null);
+
   // Bio editor state
   const [bio, setBio] = React.useState(user?.bio || '');
   const BIO_MAX_LENGTH = 200;
@@ -228,12 +238,18 @@ export default function ProfilePage() {
     .map((t: any) => t.event)
     .filter(Boolean);
 
-  // Mock data for features not yet connected to database
-  const mockWishlist = [
-    { id: 1, name: "Sunset Cruise", category: "Activity", price: "$75" },
-    { id: 2, name: "Diving Equipment", category: "Shopping", price: "$250" },
-    { id: 3, name: "Yoga Classes", category: "Wellness", price: "$45" }
-  ];
+  // Fetch user's wishlist
+  const { data: wishlistItems = [], isLoading: loadingWishlist } = useQuery<any[]>({
+    queryKey: ["/api/wishlists"],
+    enabled: !!user
+  });
+
+  // Fetch challenge steps for popup
+  const [selectedPopupChallenge, setSelectedPopupChallenge] = React.useState<any>(null);
+  const { data: challengeSteps = [] } = useQuery<any[]>({
+    queryKey: ["/api/challenges", selectedPopupChallenge?.id, "steps"],
+    enabled: !!selectedPopupChallenge?.id
+  });
 
   const mockGiftRequests = {
     received: [
@@ -512,6 +528,74 @@ export default function ProfilePage() {
     }
   });
 
+  // Save display name mutation
+  const saveDisplayNameMutation = useMutation({
+    mutationFn: async (displayName: string) => {
+      const res = await apiRequest('PATCH', '/api/user/profile', { displayName });
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/user'] });
+      toast({ title: "Display name updated" });
+      setIsEditingDisplayName(false);
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to update display name.", variant: "destructive" });
+    }
+  });
+
+  // Handle banner image upload
+  const handleBannerUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    
+    if (!file.type.startsWith('image/')) {
+      toast({ title: "Error", description: "Please select an image file.", variant: "destructive" });
+      return;
+    }
+
+    setIsUploadingBanner(true);
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+      formData.append('businessId', `banner-${user?.id}`);
+
+      const uploadRes = await fetch('/api/upload', {
+        method: 'POST',
+        body: formData,
+        credentials: 'include'
+      });
+
+      if (!uploadRes.ok) throw new Error('Upload failed');
+      const { url } = await uploadRes.json();
+
+      const res = await apiRequest('PATCH', '/api/user/profile', { bannerImage: url });
+      if (!res.ok) throw new Error('Failed to save banner');
+
+      queryClient.invalidateQueries({ queryKey: ['/api/user'] });
+      toast({ title: "Banner updated" });
+    } catch (error) {
+      toast({ title: "Error", description: "Failed to upload banner image.", variant: "destructive" });
+    } finally {
+      setIsUploadingBanner(false);
+    }
+  };
+
+  // Remove wishlist item mutation
+  const removeWishlistMutation = useMutation({
+    mutationFn: async (itemId: number) => {
+      const res = await apiRequest('DELETE', `/api/wishlists/${itemId}`);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/wishlists'] });
+      toast({ title: "Removed from wishlist" });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to remove from wishlist.", variant: "destructive" });
+    }
+  });
+
   // Save privacy settings mutation
   const savePrivacyMutation = useMutation({
     mutationFn: async (settings: any) => {
@@ -659,6 +743,40 @@ export default function ProfilePage() {
       <AppHeader />
 
       <div className="container mx-auto px-4 py-6 max-w-7xl">
+        {/* Banner Image */}
+        <div className="relative mb-6 rounded-xl overflow-hidden">
+          <div 
+            className="h-32 md:h-48 bg-gradient-to-r from-primary/20 to-primary/40"
+            style={(user as any)?.bannerImage ? { 
+              backgroundImage: `url(${(user as any).bannerImage})`,
+              backgroundSize: 'cover',
+              backgroundPosition: 'center'
+            } : undefined}
+          >
+            <input
+              ref={bannerInputRef}
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={handleBannerUpload}
+            />
+            <Button
+              variant="secondary"
+              size="sm"
+              className="absolute bottom-2 right-2 gap-2"
+              onClick={() => bannerInputRef.current?.click()}
+              disabled={isUploadingBanner}
+            >
+              {isUploadingBanner ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Camera className="h-4 w-4" />
+              )}
+              {(user as any)?.bannerImage ? 'Change Banner' : 'Add Banner'}
+            </Button>
+          </div>
+        </div>
+
         {/* Profile Header */}
         <div className="flex items-center justify-between mb-6">
           <div className="flex items-center gap-4">
@@ -674,9 +792,60 @@ export default function ProfilePage() {
               </Avatar>
             </div>
             <div>
-              <h1 className="text-xl font-bold">{(user as any)?.displayName || user?.fullName || user?.username}</h1>
+              {isEditingDisplayName ? (
+                <div className="flex items-center gap-2">
+                  <Input
+                    value={editedDisplayName}
+                    onChange={(e) => setEditedDisplayName(e.target.value)}
+                    className="h-8 w-40 text-lg font-bold"
+                    maxLength={50}
+                    autoFocus
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        saveDisplayNameMutation.mutate(editedDisplayName);
+                      } else if (e.key === 'Escape') {
+                        setIsEditingDisplayName(false);
+                        setEditedDisplayName((user as any)?.displayName || user?.fullName || '');
+                      }
+                    }}
+                  />
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => saveDisplayNameMutation.mutate(editedDisplayName)}
+                    disabled={saveDisplayNameMutation.isPending}
+                  >
+                    {saveDisplayNameMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Save'}
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => {
+                      setIsEditingDisplayName(false);
+                      setEditedDisplayName((user as any)?.displayName || user?.fullName || '');
+                    }}
+                  >
+                    Cancel
+                  </Button>
+                </div>
+              ) : (
+                <div className="flex items-center gap-2">
+                  <h1 className="text-xl font-bold">{(user as any)?.displayName || user?.fullName || user?.username}</h1>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-6 w-6 p-0"
+                    onClick={() => {
+                      setEditedDisplayName((user as any)?.displayName || user?.fullName || '');
+                      setIsEditingDisplayName(true);
+                    }}
+                  >
+                    <Pencil className="h-3 w-3" />
+                  </Button>
+                </div>
+              )}
               <p className="text-sm text-muted-foreground">@{user?.username}</p>
-              <p className="text-xs text-muted-foreground">ID: #{user?.id}</p>
+              <p className="text-xs text-muted-foreground">Account ID: #{user?.id}</p>
             </div>
           </div>
           {user?.role === 'SUPERADMIN' && (
@@ -730,25 +899,53 @@ export default function ProfilePage() {
           <TabsContent value="dashboard" className="space-y-6">
             {/* Quick Stats Row */}
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-              <Card className="p-4 text-center" data-testid="stat-favorites">
+              <Card 
+                className="p-4 text-center cursor-pointer hover:bg-muted/50 transition-colors" 
+                data-testid="stat-favorites"
+                onClick={() => setShowFavoritesPopup(true)}
+              >
                 <Heart className="h-6 w-6 mx-auto mb-2 text-red-500" />
                 <p className="text-2xl font-bold">{favorites.length}</p>
                 <p className="text-xs text-muted-foreground">{t('profile.favorites')}</p>
+                <Button variant="link" size="sm" className="mt-2 p-0 h-auto text-xs">
+                  Open Favorites
+                </Button>
               </Card>
-              <Card className="p-4 text-center" data-testid="stat-orders">
-                <ShoppingBag className="h-6 w-6 mx-auto mb-2 text-blue-500" />
-                <p className="text-2xl font-bold">{orders.length}</p>
-                <p className="text-xs text-muted-foreground">{t('orders.orders')}</p>
+              <Card 
+                className="p-4 text-center cursor-pointer hover:bg-muted/50 transition-colors" 
+                data-testid="stat-wishlist"
+                onClick={() => setShowWishlistPopup(true)}
+              >
+                <Star className="h-6 w-6 mx-auto mb-2 text-amber-500" />
+                <p className="text-2xl font-bold">{wishlistItems.length}</p>
+                <p className="text-xs text-muted-foreground">Wishlist</p>
+                <Button variant="link" size="sm" className="mt-2 p-0 h-auto text-xs">
+                  Open Wishlist
+                </Button>
               </Card>
-              <Card className="p-4 text-center" data-testid="stat-tickets">
-                <Ticket className="h-6 w-6 mx-auto mb-2 text-purple-500" />
-                <p className="text-2xl font-bold">{tickets.length}</p>
-                <p className="text-xs text-muted-foreground">{t('profile.tickets')}</p>
+              <Card 
+                className="p-4 text-center cursor-pointer hover:bg-muted/50 transition-colors" 
+                data-testid="stat-challenges"
+                onClick={() => setShowChallengesPopup(true)}
+              >
+                <Trophy className="h-6 w-6 mx-auto mb-2 text-yellow-500" />
+                <p className="text-2xl font-bold">{challenges.length}</p>
+                <p className="text-xs text-muted-foreground">Challenges</p>
+                <Button variant="link" size="sm" className="mt-2 p-0 h-auto text-xs">
+                  Browse Challenges
+                </Button>
               </Card>
-              <Card className="p-4 text-center" data-testid="stat-friends">
-                <Users className="h-6 w-6 mx-auto mb-2 text-green-500" />
-                <p className="text-2xl font-bold">{friends.length}</p>
-                <p className="text-xs text-muted-foreground">{t('profile.friends')}</p>
+              <Card 
+                className="p-4 text-center cursor-pointer hover:bg-muted/50 transition-colors" 
+                data-testid="stat-events"
+                onClick={() => setShowConfirmedEventsPopup(true)}
+              >
+                <Calendar className="h-6 w-6 mx-auto mb-2 text-green-500" />
+                <p className="text-2xl font-bold">{confirmedEvents.length}</p>
+                <p className="text-xs text-muted-foreground">Confirmed Events</p>
+                <Button variant="link" size="sm" className="mt-2 p-0 h-auto text-xs">
+                  View Events
+                </Button>
               </Card>
             </div>
 
@@ -2095,6 +2292,272 @@ export default function ProfilePage() {
               </Button>
             )}
           </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Favorites Popup */}
+      <Dialog open={showFavoritesPopup} onOpenChange={setShowFavoritesPopup}>
+        <DialogContent className="max-w-lg max-h-[80vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Heart className="h-5 w-5 text-red-500" />
+              My Favorites
+            </DialogTitle>
+            <DialogDescription>
+              Your favorite businesses and listings
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3 py-4">
+            {loadingFavorites ? (
+              <div className="space-y-2">
+                {[1, 2, 3].map((i) => <Skeleton key={i} className="h-16 w-full" />)}
+              </div>
+            ) : favorites.length === 0 ? (
+              <div className="text-center py-8 text-muted-foreground">
+                <Heart className="h-12 w-12 mx-auto mb-4 opacity-50" />
+                <p>No favorites yet</p>
+                <p className="text-sm mt-1">Start exploring and save your favorite places!</p>
+              </div>
+            ) : (
+              favorites.map((fav: any) => (
+                <div key={fav.id} className="flex items-center justify-between p-3 bg-muted/50 rounded-lg">
+                  <div className="flex items-center gap-3">
+                    <Avatar className="h-10 w-10">
+                      {fav.business?.logoUrl ? (
+                        <AvatarImage src={fav.business.logoUrl} />
+                      ) : (
+                        <AvatarFallback>{fav.business?.name?.charAt(0) || 'B'}</AvatarFallback>
+                      )}
+                    </Avatar>
+                    <div>
+                      <p className="font-medium text-sm">{fav.business?.name || 'Business'}</p>
+                      <p className="text-xs text-muted-foreground">{fav.business?.type || 'Business'}</p>
+                    </div>
+                  </div>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="text-destructive hover:text-destructive"
+                    onClick={() => removeFavoriteMutation.mutate(fav.businessId)}
+                    disabled={removeFavoriteMutation.isPending}
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
+                </div>
+              ))
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Wishlist Popup */}
+      <Dialog open={showWishlistPopup} onOpenChange={setShowWishlistPopup}>
+        <DialogContent className="max-w-lg max-h-[80vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Star className="h-5 w-5 text-amber-500" />
+              My Wishlist
+            </DialogTitle>
+            <DialogDescription>
+              Items you want to get or try
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3 py-4">
+            {loadingWishlist ? (
+              <div className="space-y-2">
+                {[1, 2, 3].map((i) => <Skeleton key={i} className="h-16 w-full" />)}
+              </div>
+            ) : wishlistItems.length === 0 ? (
+              <div className="text-center py-8 text-muted-foreground">
+                <Star className="h-12 w-12 mx-auto mb-4 opacity-50" />
+                <p>Your wishlist is empty</p>
+                <p className="text-sm mt-1">Add items from menus or products to your wishlist!</p>
+              </div>
+            ) : (
+              wishlistItems.map((item: any) => (
+                <div key={item.id} className="flex items-center justify-between p-3 bg-muted/50 rounded-lg">
+                  <div className="flex items-center gap-3">
+                    {item.itemImageUrl ? (
+                      <img src={item.itemImageUrl} alt={item.itemName} className="h-10 w-10 rounded object-cover" />
+                    ) : (
+                      <div className="h-10 w-10 rounded bg-muted flex items-center justify-center">
+                        <Star className="h-5 w-5 text-amber-500" />
+                      </div>
+                    )}
+                    <div>
+                      <p className="font-medium text-sm">{item.itemName}</p>
+                      <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                        <span>{item.itemType}</span>
+                        {item.itemPrice && <span>${parseFloat(item.itemPrice).toFixed(2)}</span>}
+                      </div>
+                      {item.notes && <p className="text-xs text-muted-foreground italic">{item.notes}</p>}
+                    </div>
+                  </div>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="text-destructive hover:text-destructive"
+                    onClick={() => removeWishlistMutation.mutate(item.id)}
+                    disabled={removeWishlistMutation.isPending}
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
+                </div>
+              ))
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Challenges Popup */}
+      <Dialog open={showChallengesPopup} onOpenChange={(open) => {
+        setShowChallengesPopup(open);
+        if (!open) setSelectedPopupChallenge(null);
+      }}>
+        <DialogContent className="max-w-lg max-h-[80vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Trophy className="h-5 w-5 text-yellow-500" />
+              {selectedPopupChallenge ? selectedPopupChallenge.title : 'My Challenges'}
+            </DialogTitle>
+            <DialogDescription>
+              {selectedPopupChallenge ? 'Challenge details and progress' : 'Active challenges you are participating in'}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3 py-4">
+            {selectedPopupChallenge ? (
+              <>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setSelectedPopupChallenge(null)}
+                  className="mb-2"
+                >
+                  ← Back to challenges
+                </Button>
+                <div className="p-4 bg-muted/50 rounded-lg space-y-4">
+                  <p className="text-sm">{selectedPopupChallenge.description}</p>
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between text-sm">
+                      <span>Progress</span>
+                      <span>{selectedPopupChallenge.progress || 0}%</span>
+                    </div>
+                    <Progress value={selectedPopupChallenge.progress || 0} className="h-2" />
+                  </div>
+                  <div className="space-y-2">
+                    <p className="font-medium text-sm">Challenge Steps:</p>
+                    {challengeSteps.length > 0 ? (
+                      challengeSteps.map((step: any, idx: number) => (
+                        <div key={step.id || idx} className="flex items-center gap-2 p-2 rounded bg-background">
+                          <div className={`h-5 w-5 rounded-full flex items-center justify-center text-xs ${step.completed ? 'bg-green-500 text-white' : 'bg-muted'}`}>
+                            {step.completed ? '✓' : idx + 1}
+                          </div>
+                          <span className={`text-sm ${step.completed ? 'line-through text-muted-foreground' : ''}`}>
+                            {step.title || step.description || `Step ${idx + 1}`}
+                          </span>
+                        </div>
+                      ))
+                    ) : (
+                      <p className="text-sm text-muted-foreground">No steps defined for this challenge.</p>
+                    )}
+                  </div>
+                </div>
+              </>
+            ) : loadingChallenges ? (
+              <div className="space-y-2">
+                {[1, 2, 3].map((i) => <Skeleton key={i} className="h-16 w-full" />)}
+              </div>
+            ) : challenges.length === 0 ? (
+              <div className="text-center py-8 text-muted-foreground">
+                <Trophy className="h-12 w-12 mx-auto mb-4 opacity-50" />
+                <p>No active challenges</p>
+                <p className="text-sm mt-1">Join a challenge to start earning rewards!</p>
+                <Button className="mt-4" onClick={() => navigate('/challenges')}>
+                  Browse Challenges
+                </Button>
+              </div>
+            ) : (
+              challenges.map((challenge: any) => (
+                <div 
+                  key={challenge.id} 
+                  className="p-3 bg-muted/50 rounded-lg cursor-pointer hover:bg-muted transition-colors"
+                  onClick={() => setSelectedPopupChallenge(challenge)}
+                >
+                  <div className="flex items-center justify-between mb-2">
+                    <p className="font-medium text-sm">{challenge.title}</p>
+                    <Badge variant="secondary">{challenge.progress || 0}%</Badge>
+                  </div>
+                  <Progress value={challenge.progress || 0} className="h-2" />
+                  <p className="text-xs text-muted-foreground mt-2">Tap to view steps and details</p>
+                </div>
+              ))
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Confirmed Events Popup */}
+      <Dialog open={showConfirmedEventsPopup} onOpenChange={setShowConfirmedEventsPopup}>
+        <DialogContent className="max-w-lg max-h-[80vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Calendar className="h-5 w-5 text-green-500" />
+              Confirmed Events
+            </DialogTitle>
+            <DialogDescription>
+              Events you have tickets for
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3 py-4">
+            {loadingTickets ? (
+              <div className="space-y-2">
+                {[1, 2, 3].map((i) => <Skeleton key={i} className="h-20 w-full" />)}
+              </div>
+            ) : confirmedEvents.length === 0 ? (
+              <div className="text-center py-8 text-muted-foreground">
+                <Calendar className="h-12 w-12 mx-auto mb-4 opacity-50" />
+                <p>No confirmed events</p>
+                <p className="text-sm mt-1">Purchase tickets to see your events here!</p>
+                <Button className="mt-4" onClick={() => navigate('/events')}>
+                  Browse Events
+                </Button>
+              </div>
+            ) : (
+              confirmedEvents.map((event: any, idx: number) => (
+                <div key={event?.id || idx} className="p-4 bg-muted/50 rounded-lg space-y-2">
+                  <div className="flex items-start justify-between">
+                    <div>
+                      <p className="font-medium">{event?.title || 'Event'}</p>
+                      <p className="text-sm text-muted-foreground">{event?.description?.slice(0, 100) || ''}</p>
+                    </div>
+                    {event?.imageUrl && (
+                      <img src={event.imageUrl} alt={event.title} className="h-12 w-12 rounded object-cover" />
+                    )}
+                  </div>
+                  {event?.startDate && (
+                    <div className="flex items-center gap-2 text-sm">
+                      <Clock className="h-4 w-4 text-muted-foreground" />
+                      <span>{format(new Date(event.startDate), 'PPP')}</span>
+                    </div>
+                  )}
+                  {event?.location && (
+                    <div className="flex items-center gap-2 text-sm">
+                      <MapPin className="h-4 w-4 text-muted-foreground" />
+                      <span>{event.location}</span>
+                    </div>
+                  )}
+                  <Button 
+                    variant="outline" 
+                    size="sm" 
+                    className="w-full mt-2"
+                    onClick={() => navigate(`/events/${event?.id}`)}
+                  >
+                    View Event Details
+                  </Button>
+                </div>
+              ))
+            )}
+          </div>
         </DialogContent>
       </Dialog>
     </div>
