@@ -83,7 +83,14 @@ import {
   giftOrders, GiftOrder, InsertGiftOrder,
   walletHolds, WalletHold, InsertWalletHold,
   walletTransactions, WalletTransaction, InsertWalletTransaction,
-  giftNotifications, GiftNotification, InsertGiftNotification
+  giftNotifications, GiftNotification, InsertGiftNotification,
+  // Review Media
+  reviewMedia, ReviewMedia, InsertReviewMedia,
+  // Admin Dashboard Tables
+  disputes, Dispute, InsertDispute,
+  disputeMessages, DisputeMessage, InsertDisputeMessage,
+  systemHealthMetrics, SystemHealthMetric, InsertSystemHealthMetric,
+  adminActivityLog, AdminActivityLog, InsertAdminActivityLog
 } from "@shared/schema";
 import expressSession from "express-session";
 import createMemoryStore from "memorystore";
@@ -570,9 +577,56 @@ export interface IStorage {
   // Review enhancements
   getReview(id: number): Promise<any>;
   updateReview(id: number, data: any): Promise<any>;
+  deleteReview(id: number): Promise<void>;
+  getReviewsByUser(userId: number): Promise<any[]>;
+
+  // Review Media methods
+  getReviewMedia(reviewId: number): Promise<any[]>;
+  createReviewMedia(media: any): Promise<any>;
+  deleteReviewMedia(id: number): Promise<void>;
+  deleteReviewMediaByReview(reviewId: number): Promise<void>;
 
   // Order enhancements
   getOrdersByBusinessAndDateRange(businessId: number, startDate: Date, endDate: Date): Promise<any[]>;
+
+  // ========== Admin Dashboard Methods ==========
+  
+  // User Management (Admin)
+  getAllUsers(filters?: { role?: string; search?: string; limit?: number; offset?: number }): Promise<any[]>;
+  getUsersCount(filters?: { role?: string; search?: string }): Promise<number>;
+  suspendUser(userId: number, reason: string): Promise<void>;
+  unsuspendUser(userId: number): Promise<void>;
+
+  // Business Management (Admin)
+  getAllBusinesses(filters?: { status?: string; type?: string; search?: string; limit?: number; offset?: number }): Promise<any[]>;
+  getBusinessesCount(filters?: { status?: string; type?: string; search?: string }): Promise<number>;
+  approveBusiness(businessId: number): Promise<void>;
+  rejectBusiness(businessId: number, reason: string): Promise<void>;
+
+  // Financial Oversight (Admin)
+  getFinancialSummary(): Promise<any>;
+  getAllWalletBalances(limit?: number, offset?: number): Promise<any[]>;
+  getAllTransactions(filters?: { type?: string; startDate?: Date; endDate?: Date; limit?: number; offset?: number }): Promise<any[]>;
+
+  // System Monitoring (Admin)
+  recordSystemMetric(metric: any): Promise<any>;
+  getSystemMetrics(metricType?: string, hours?: number): Promise<any[]>;
+  getSystemHealth(): Promise<any>;
+
+  // Dispute Resolution (Admin)
+  createDispute(dispute: any): Promise<any>;
+  getDispute(id: number): Promise<any>;
+  getAllDisputes(filters?: { status?: string; type?: string; priority?: string; assignedTo?: number; limit?: number; offset?: number }): Promise<any[]>;
+  getDisputesCount(filters?: { status?: string; type?: string; priority?: string }): Promise<number>;
+  updateDispute(id: number, data: any): Promise<any>;
+  assignDispute(disputeId: number, adminId: number): Promise<any>;
+  resolveDispute(disputeId: number, resolution: string, refundAmount?: number): Promise<any>;
+  getDisputeMessages(disputeId: number): Promise<any[]>;
+  createDisputeMessage(message: any): Promise<any>;
+
+  // Admin Activity Log
+  logAdminActivity(activity: any): Promise<any>;
+  getAdminActivityLog(adminId?: number, limit?: number): Promise<any[]>;
 }
 
 export class MemStorage implements IStorage {
@@ -6635,8 +6689,52 @@ export class DatabaseStorage implements IStorage {
   }
 
   async updateReview(id: number, data: any): Promise<any> {
-    const [updated] = await db.update(reviews).set(data).where(eq(reviews.id, id)).returning();
+    const [updated] = await db.update(reviews).set({
+      ...data,
+      updatedAt: new Date()
+    }).where(eq(reviews.id, id)).returning();
     return updated;
+  }
+
+  async deleteReview(id: number): Promise<void> {
+    // First delete all associated media
+    await db.delete(reviewMedia).where(eq(reviewMedia.reviewId, id));
+    // Then delete the review
+    await db.delete(reviews).where(eq(reviews.id, id));
+  }
+
+  async getReviewsByUser(userId: number): Promise<any[]> {
+    const userReviews = await db.select().from(reviews)
+      .where(eq(reviews.userId, userId))
+      .orderBy(desc(reviews.createdAt));
+    
+    // Get media for each review
+    const reviewsWithMedia = await Promise.all(userReviews.map(async (review) => {
+      const media = await db.select().from(reviewMedia).where(eq(reviewMedia.reviewId, review.id));
+      return { ...review, media };
+    }));
+    
+    return reviewsWithMedia;
+  }
+
+  // Review Media methods
+  async getReviewMedia(reviewId: number): Promise<any[]> {
+    return db.select().from(reviewMedia)
+      .where(eq(reviewMedia.reviewId, reviewId))
+      .orderBy(reviewMedia.orderIndex);
+  }
+
+  async createReviewMedia(media: any): Promise<any> {
+    const [created] = await db.insert(reviewMedia).values(media).returning();
+    return created;
+  }
+
+  async deleteReviewMedia(id: number): Promise<void> {
+    await db.delete(reviewMedia).where(eq(reviewMedia.id, id));
+  }
+
+  async deleteReviewMediaByReview(reviewId: number): Promise<void> {
+    await db.delete(reviewMedia).where(eq(reviewMedia.reviewId, reviewId));
   }
 
   // Order enhancements
@@ -6648,6 +6746,418 @@ export class DatabaseStorage implements IStorage {
         lte(orders.createdAt, endDate)
       ))
       .orderBy(desc(orders.createdAt));
+  }
+
+  // ========== Admin Dashboard Methods ==========
+
+  // User Management (Admin)
+  async getAllUsers(filters?: { role?: string; search?: string; limit?: number; offset?: number }): Promise<any[]> {
+    let conditions: any[] = [];
+    
+    if (filters?.role) {
+      conditions.push(eq(users.role, filters.role as any));
+    }
+    if (filters?.search) {
+      conditions.push(or(
+        ilike(users.username, `%${filters.search}%`),
+        ilike(users.email, `%${filters.search}%`),
+        ilike(users.fullName, `%${filters.search}%`)
+      ));
+    }
+    
+    let query = db.select().from(users);
+    
+    if (conditions.length > 0) {
+      query = query.where(and(...conditions)) as any;
+    }
+    
+    query = query.orderBy(desc(users.createdAt)) as any;
+    
+    if (filters?.limit) {
+      query = query.limit(filters.limit) as any;
+    }
+    if (filters?.offset) {
+      query = query.offset(filters.offset) as any;
+    }
+    
+    return query;
+  }
+
+  async getUsersCount(filters?: { role?: string; search?: string }): Promise<number> {
+    let conditions: any[] = [];
+    
+    if (filters?.role) {
+      conditions.push(eq(users.role, filters.role as any));
+    }
+    if (filters?.search) {
+      conditions.push(or(
+        ilike(users.username, `%${filters.search}%`),
+        ilike(users.email, `%${filters.search}%`),
+        ilike(users.fullName, `%${filters.search}%`)
+      ));
+    }
+    
+    const result = conditions.length > 0
+      ? await db.select({ count: sql<number>`count(*)` }).from(users).where(and(...conditions))
+      : await db.select({ count: sql<number>`count(*)` }).from(users);
+    
+    return Number(result[0]?.count || 0);
+  }
+
+  async suspendUser(userId: number, reason: string): Promise<void> {
+    await db.update(users).set({
+      lockedUntil: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000), // 1 year
+      updatedAt: new Date()
+    }).where(eq(users.id, userId));
+  }
+
+  async unsuspendUser(userId: number): Promise<void> {
+    await db.update(users).set({
+      lockedUntil: null,
+      failedLoginAttempts: 0,
+      updatedAt: new Date()
+    }).where(eq(users.id, userId));
+  }
+
+  // Business Management (Admin)
+  async getAllBusinesses(filters?: { status?: string; type?: string; search?: string; limit?: number; offset?: number }): Promise<any[]> {
+    let conditions: any[] = [];
+    
+    if (filters?.status) {
+      conditions.push(eq(businesses.verificationStatus, filters.status as any));
+    }
+    if (filters?.type) {
+      conditions.push(eq(businesses.businessType, filters.type as any));
+    }
+    if (filters?.search) {
+      conditions.push(or(
+        ilike(businesses.name, `%${filters.search}%`),
+        ilike(businesses.email, `%${filters.search}%`)
+      ));
+    }
+    
+    let query = db.select().from(businesses);
+    
+    if (conditions.length > 0) {
+      query = query.where(and(...conditions)) as any;
+    }
+    
+    query = query.orderBy(desc(businesses.createdAt)) as any;
+    
+    if (filters?.limit) {
+      query = query.limit(filters.limit) as any;
+    }
+    if (filters?.offset) {
+      query = query.offset(filters.offset) as any;
+    }
+    
+    return query;
+  }
+
+  async getBusinessesCount(filters?: { status?: string; type?: string; search?: string }): Promise<number> {
+    let conditions: any[] = [];
+    
+    if (filters?.status) {
+      conditions.push(eq(businesses.verificationStatus, filters.status as any));
+    }
+    if (filters?.type) {
+      conditions.push(eq(businesses.businessType, filters.type as any));
+    }
+    if (filters?.search) {
+      conditions.push(or(
+        ilike(businesses.name, `%${filters.search}%`),
+        ilike(businesses.email, `%${filters.search}%`)
+      ));
+    }
+    
+    const result = conditions.length > 0
+      ? await db.select({ count: sql<number>`count(*)` }).from(businesses).where(and(...conditions))
+      : await db.select({ count: sql<number>`count(*)` }).from(businesses);
+    
+    return Number(result[0]?.count || 0);
+  }
+
+  async approveBusiness(businessId: number): Promise<void> {
+    await db.update(businesses).set({
+      verificationStatus: 'VERIFIED',
+      verifiedAt: new Date()
+    }).where(eq(businesses.id, businessId));
+  }
+
+  async rejectBusiness(businessId: number, reason: string): Promise<void> {
+    await db.update(businesses).set({
+      verificationStatus: 'REJECTED'
+    }).where(eq(businesses.id, businessId));
+  }
+
+  // Financial Oversight (Admin)
+  async getFinancialSummary(): Promise<any> {
+    const totalUsers = await db.select({ count: sql<number>`count(*)` }).from(users);
+    const totalBusinesses = await db.select({ count: sql<number>`count(*)` }).from(businesses);
+    const totalOrders = await db.select({ count: sql<number>`count(*)` }).from(orders);
+    
+    const totalRevenue = await db.select({
+      sum: sql<number>`COALESCE(SUM(total), 0)`
+    }).from(orders).where(eq(orders.paymentStatus, 'PAID'));
+    
+    const totalWalletBalance = await db.select({
+      sum: sql<number>`COALESCE(SUM(CAST(wallet_balance AS DECIMAL)), 0)`
+    }).from(users);
+    
+    const todayStart = new Date();
+    todayStart.setHours(0, 0, 0, 0);
+    
+    const todayOrders = await db.select({ count: sql<number>`count(*)` })
+      .from(orders)
+      .where(gte(orders.createdAt, todayStart));
+    
+    return {
+      totalUsers: Number(totalUsers[0]?.count || 0),
+      totalBusinesses: Number(totalBusinesses[0]?.count || 0),
+      totalOrders: Number(totalOrders[0]?.count || 0),
+      totalRevenue: Number(totalRevenue[0]?.sum || 0),
+      totalWalletBalance: Number(totalWalletBalance[0]?.sum || 0),
+      todayOrders: Number(todayOrders[0]?.count || 0)
+    };
+  }
+
+  async getAllWalletBalances(limit?: number, offset?: number): Promise<any[]> {
+    let query = db.select({
+      userId: users.id,
+      username: users.username,
+      email: users.email,
+      walletBalance: users.walletBalance
+    }).from(users)
+      .where(sql`CAST(${users.walletBalance} AS DECIMAL) > 0`)
+      .orderBy(desc(users.walletBalance));
+    
+    if (limit) {
+      query = query.limit(limit) as any;
+    }
+    if (offset) {
+      query = query.offset(offset) as any;
+    }
+    
+    return query;
+  }
+
+  async getAllTransactions(filters?: { type?: string; startDate?: Date; endDate?: Date; limit?: number; offset?: number }): Promise<any[]> {
+    let conditions: any[] = [];
+    
+    if (filters?.type) {
+      conditions.push(eq(walletTransactions.type, filters.type as any));
+    }
+    if (filters?.startDate) {
+      conditions.push(gte(walletTransactions.createdAt, filters.startDate));
+    }
+    if (filters?.endDate) {
+      conditions.push(lte(walletTransactions.createdAt, filters.endDate));
+    }
+    
+    let query = db.select().from(walletTransactions);
+    
+    if (conditions.length > 0) {
+      query = query.where(and(...conditions)) as any;
+    }
+    
+    query = query.orderBy(desc(walletTransactions.createdAt)) as any;
+    
+    if (filters?.limit) {
+      query = query.limit(filters.limit) as any;
+    }
+    if (filters?.offset) {
+      query = query.offset(filters.offset) as any;
+    }
+    
+    return query;
+  }
+
+  // System Monitoring (Admin)
+  async recordSystemMetric(metric: any): Promise<any> {
+    const [created] = await db.insert(systemHealthMetrics).values(metric).returning();
+    return created;
+  }
+
+  async getSystemMetrics(metricType?: string, hours?: number): Promise<any[]> {
+    let conditions: any[] = [];
+    
+    if (metricType) {
+      conditions.push(eq(systemHealthMetrics.metricType, metricType));
+    }
+    if (hours) {
+      const since = new Date(Date.now() - hours * 60 * 60 * 1000);
+      conditions.push(gte(systemHealthMetrics.recordedAt, since));
+    }
+    
+    if (conditions.length > 0) {
+      return db.select().from(systemHealthMetrics)
+        .where(and(...conditions))
+        .orderBy(desc(systemHealthMetrics.recordedAt))
+        .limit(1000);
+    }
+    
+    return db.select().from(systemHealthMetrics)
+      .orderBy(desc(systemHealthMetrics.recordedAt))
+      .limit(1000);
+  }
+
+  async getSystemHealth(): Promise<any> {
+    const now = Date.now();
+    
+    // Get counts for various entities as health indicators
+    const userCount = await db.select({ count: sql<number>`count(*)` }).from(users);
+    const businessCount = await db.select({ count: sql<number>`count(*)` }).from(businesses);
+    const orderCount = await db.select({ count: sql<number>`count(*)` }).from(orders);
+    
+    // Get recent activity (last hour)
+    const hourAgo = new Date(now - 60 * 60 * 1000);
+    const recentOrders = await db.select({ count: sql<number>`count(*)` })
+      .from(orders)
+      .where(gte(orders.createdAt, hourAgo));
+    
+    return {
+      status: 'healthy',
+      uptime: process.uptime(),
+      timestamp: new Date().toISOString(),
+      database: {
+        connected: true,
+        users: Number(userCount[0]?.count || 0),
+        businesses: Number(businessCount[0]?.count || 0),
+        orders: Number(orderCount[0]?.count || 0)
+      },
+      activity: {
+        ordersLastHour: Number(recentOrders[0]?.count || 0)
+      },
+      memory: process.memoryUsage()
+    };
+  }
+
+  // Dispute Resolution (Admin)
+  async createDispute(dispute: any): Promise<any> {
+    const ticketNumber = `DSP-${Date.now().toString(36).toUpperCase()}`;
+    const [created] = await db.insert(disputes).values({
+      ...dispute,
+      ticketNumber
+    }).returning();
+    return created;
+  }
+
+  async getDispute(id: number): Promise<any> {
+    const [dispute] = await db.select().from(disputes).where(eq(disputes.id, id));
+    return dispute;
+  }
+
+  async getAllDisputes(filters?: { status?: string; type?: string; priority?: string; assignedTo?: number; limit?: number; offset?: number }): Promise<any[]> {
+    let conditions: any[] = [];
+    
+    if (filters?.status) {
+      conditions.push(eq(disputes.status, filters.status as any));
+    }
+    if (filters?.type) {
+      conditions.push(eq(disputes.type, filters.type as any));
+    }
+    if (filters?.priority) {
+      conditions.push(eq(disputes.priority, filters.priority));
+    }
+    if (filters?.assignedTo) {
+      conditions.push(eq(disputes.assignedTo, filters.assignedTo));
+    }
+    
+    let query = db.select().from(disputes);
+    
+    if (conditions.length > 0) {
+      query = query.where(and(...conditions)) as any;
+    }
+    
+    query = query.orderBy(desc(disputes.createdAt)) as any;
+    
+    if (filters?.limit) {
+      query = query.limit(filters.limit) as any;
+    }
+    if (filters?.offset) {
+      query = query.offset(filters.offset) as any;
+    }
+    
+    return query;
+  }
+
+  async getDisputesCount(filters?: { status?: string; type?: string; priority?: string }): Promise<number> {
+    let conditions: any[] = [];
+    
+    if (filters?.status) {
+      conditions.push(eq(disputes.status, filters.status as any));
+    }
+    if (filters?.type) {
+      conditions.push(eq(disputes.type, filters.type as any));
+    }
+    if (filters?.priority) {
+      conditions.push(eq(disputes.priority, filters.priority));
+    }
+    
+    const result = conditions.length > 0
+      ? await db.select({ count: sql<number>`count(*)` }).from(disputes).where(and(...conditions))
+      : await db.select({ count: sql<number>`count(*)` }).from(disputes);
+    
+    return Number(result[0]?.count || 0);
+  }
+
+  async updateDispute(id: number, data: any): Promise<any> {
+    const [updated] = await db.update(disputes).set({
+      ...data,
+      updatedAt: new Date()
+    }).where(eq(disputes.id, id)).returning();
+    return updated;
+  }
+
+  async assignDispute(disputeId: number, adminId: number): Promise<any> {
+    const [updated] = await db.update(disputes).set({
+      assignedTo: adminId,
+      status: 'ASSIGNED',
+      updatedAt: new Date()
+    }).where(eq(disputes.id, disputeId)).returning();
+    return updated;
+  }
+
+  async resolveDispute(disputeId: number, resolution: string, refundAmount?: number): Promise<any> {
+    const [updated] = await db.update(disputes).set({
+      resolution,
+      refundAmount: refundAmount?.toString(),
+      status: 'RESOLVED',
+      resolvedAt: new Date(),
+      updatedAt: new Date()
+    }).where(eq(disputes.id, disputeId)).returning();
+    return updated;
+  }
+
+  async getDisputeMessages(disputeId: number): Promise<any[]> {
+    return db.select().from(disputeMessages)
+      .where(eq(disputeMessages.disputeId, disputeId))
+      .orderBy(disputeMessages.createdAt);
+  }
+
+  async createDisputeMessage(message: any): Promise<any> {
+    const [created] = await db.insert(disputeMessages).values(message).returning();
+    return created;
+  }
+
+  // Admin Activity Log
+  async logAdminActivity(activity: any): Promise<any> {
+    const [created] = await db.insert(adminActivityLog).values(activity).returning();
+    return created;
+  }
+
+  async getAdminActivityLog(adminId?: number, limit?: number): Promise<any[]> {
+    let query = adminId
+      ? db.select().from(adminActivityLog).where(eq(adminActivityLog.adminId, adminId))
+      : db.select().from(adminActivityLog);
+    
+    query = query.orderBy(desc(adminActivityLog.createdAt)) as any;
+    
+    if (limit) {
+      query = query.limit(limit) as any;
+    }
+    
+    return query;
   }
 }
 

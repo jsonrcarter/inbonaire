@@ -78,3 +78,26 @@ Implemented 15 UI/UX improvements across all tabs:
 13. **Community Challenges** - $12.62 cost display, max 1 active challenge limit with disabled button
 14. **Events Payment Blocking** - Requires ticket assignment to friends before purchase (already implemented in TicketPurchaseModal)
 15. **Category Selection Limit** - Min 1, max 2 cuisine categories for restaurants with toast notifications
+
+### Big Job 3 - Admin Dashboard & Photo/Video Reviews (Completed - January 2026)
+
+**Admin Dashboard** (accessible at /admin-dashboard, ADMIN/SUPERADMIN only):
+1. **User Management** - Search/filter users, view wallet balances, suspend/unsuspend accounts, change roles
+2. **Business Management Console** - Search/filter businesses, approve/reject pending businesses
+3. **Financial Oversight** - Summary cards (users, businesses, orders, revenue, wallet totals), wallet balance tables, recent transactions
+4. **System Monitoring** - Health status, uptime, memory usage, database stats, error logs with auto-refresh
+5. **Dispute Resolution** - View/filter disputes, assign to agents, resolve with notes, full messaging workflow
+
+**Photo/Video Reviews** (for RESTAURANT and SERVICE businesses):
+- ReviewCard component with star rating, author info, media indicator badges, thumbnails
+- ReviewDetailPopup with full-screen photo/video viewer, navigation, edit/delete for owners
+- ReviewForm with star rating selection, comment field, photo/video upload (max 3 photos OR 1 video ≤80s)
+- BusinessReviewsSection integrated on business detail pages (restaurants/services only)
+- MyReviewsSection added to user profile dashboard with edit/delete functionality
+- Two-step upload flow: files uploaded via /api/upload, then URLs attached to review via /api/reviews/:id/media
+
+**Feature Gaps Report Updated**:
+- Marked Admin Dashboard modules as completed
+- Marked Photo/Video Reviews as completed  
+- Removed from roadmap: AI Recommendations, Voice Ordering, AR Menu Previews, Cross-Business Loyalty
+- Updated statistics: 25 remaining gaps (down from 35)

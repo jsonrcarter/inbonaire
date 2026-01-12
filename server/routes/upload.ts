@@ -6,16 +6,16 @@ import { logger } from '../logger';
 
 const router = Router();
 
-// Configure multer for memory storage
+// Configure multer for memory storage - accepts images and videos
 const upload = multer({
   storage: multer.memoryStorage(),
   limits: {
-    fileSize: 5 * 1024 * 1024, // 5MB limit
+    fileSize: 50 * 1024 * 1024, // 50MB limit for videos
   },
   fileFilter: (req, file, cb) => {
-    // Accept images only
-    if (!file.mimetype.startsWith('image/')) {
-      cb(new Error('Only image files are allowed'));
+    // Accept images and videos
+    if (!file.mimetype.startsWith('image/') && !file.mimetype.startsWith('video/')) {
+      cb(new Error('Only image and video files are allowed'));
       return;
     }
     cb(null, true);

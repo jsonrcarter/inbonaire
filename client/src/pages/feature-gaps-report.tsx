@@ -107,22 +107,22 @@ export default function FeatureGapsReportPage() {
           <div className="mb-6">
             <h4 className="text-lg font-semibold text-gray-800 mb-3 border-b pb-2">Support App (inBonaire Support)</h4>
             <ol className="list-decimal list-inside space-y-2 text-gray-700 pl-4" start={19}>
-              <li><strong>User Management Dashboard</strong> - Not built</li>
-              <li><strong>Business Management Console</strong> - Not built</li>
-              <li><strong>Financial Oversight Tools</strong> - Not built</li>
-              <li><strong>System Monitoring</strong> - Not built</li>
-              <li><strong>Dispute Resolution System</strong> - Stub only</li>
+              <li className="line-through text-green-600"><strong>User Management Dashboard</strong> - ✓ Completed (Jan 2026)</li>
+              <li className="line-through text-green-600"><strong>Business Management Console</strong> - ✓ Completed (Jan 2026)</li>
+              <li className="line-through text-green-600"><strong>Financial Oversight Tools</strong> - ✓ Completed (Jan 2026)</li>
+              <li className="line-through text-green-600"><strong>System Monitoring</strong> - ✓ Completed (Jan 2026)</li>
+              <li className="line-through text-green-600"><strong>Dispute Resolution System</strong> - ✓ Completed (Jan 2026)</li>
             </ol>
           </div>
 
           <div>
             <h4 className="text-lg font-semibold text-gray-800 mb-3 border-b pb-2">Advanced Features (per roadmap)</h4>
             <ol className="list-decimal list-inside space-y-2 text-gray-700 pl-4" start={24}>
-              <li><strong>AI Recommendations</strong> - Not built</li>
-              <li><strong>Voice Ordering</strong> - Not built</li>
-              <li><strong>AR Menu Previews</strong> - Not built</li>
-              <li><strong>Cross-Business Loyalty Programs</strong> - Not built</li>
-              <li><strong>Video Reviews</strong> - Not built</li>
+              <li className="text-gray-400"><strong>AI Recommendations</strong> - Removed from roadmap</li>
+              <li className="text-gray-400"><strong>Voice Ordering</strong> - Removed from roadmap</li>
+              <li className="text-gray-400"><strong>AR Menu Previews</strong> - Removed from roadmap</li>
+              <li className="text-gray-400"><strong>Cross-Business Loyalty Programs</strong> - Removed from roadmap</li>
+              <li className="line-through text-green-600"><strong>Photo/Video Reviews</strong> - ✓ Completed (Jan 2026)</li>
               <li><strong>Live Streaming</strong> - Not built</li>
               <li><strong>Own Delivery Fleet Management</strong> - Not built</li>
             </ol>
@@ -156,17 +156,17 @@ export default function FeatureGapsReportPage() {
               <div className="text-sm text-orange-700">Partially Implemented</div>
             </div>
             <div className="bg-yellow-50 p-4 rounded-lg border border-yellow-200">
-              <div className="text-3xl font-bold text-yellow-600">12</div>
+              <div className="text-3xl font-bold text-yellow-600">2</div>
               <div className="text-sm text-yellow-700">Planned / Not Built</div>
             </div>
             <div className="bg-green-50 p-4 rounded-lg border border-green-200">
-              <div className="text-3xl font-bold text-green-600">5</div>
-              <div className="text-sm text-green-700">Need Enhancement</div>
+              <div className="text-3xl font-bold text-green-600">11</div>
+              <div className="text-sm text-green-700">Completed / Enhanced</div>
             </div>
           </div>
           <div className="mt-6 bg-gray-100 p-4 rounded-lg">
-            <div className="text-4xl font-bold text-gray-800 text-center">35</div>
-            <div className="text-center text-gray-600">Total Feature Gaps Identified</div>
+            <div className="text-4xl font-bold text-gray-800 text-center">25</div>
+            <div className="text-center text-gray-600">Total Feature Gaps Identified (down from 35)</div>
           </div>
         </section>
 

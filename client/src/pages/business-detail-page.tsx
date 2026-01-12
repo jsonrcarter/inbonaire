@@ -31,6 +31,7 @@ import { PremiumTag } from "@/components/premium-tag";
 import { AddListingModal } from "@/components/add-listing-modal";
 import { BusinessOrderSettingsPanel } from "@/components/business-order-settings-panel";
 import { FloatingCartSummary } from "@/components/floating-cart-summary";
+import { BusinessReviewsSection } from "@/components/reviews/BusinessReviewsSection";
 
 interface CartItem {
   id: number;
@@ -345,6 +346,17 @@ export default function BusinessDetailPage() {
 
       {/* Render business type-specific layout */}
       {renderBusinessLayout()}
+
+      {/* Reviews Section for Restaurant and Service businesses */}
+      {business && (business.businessType === 'RESTAURANT' || business.businessType === 'SERVICE') && (
+        <div className="container mx-auto px-4 py-4">
+          <BusinessReviewsSection 
+            businessId={business.id}
+            businessType={business.businessType}
+            currentUserId={user?.id}
+          />
+        </div>
+      )}
 
       {/* Booking Dialog */}
       <Dialog open={isBookingOpen} onOpenChange={setIsBookingOpen}>

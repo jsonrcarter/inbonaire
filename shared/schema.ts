@@ -338,6 +338,9 @@ export const eventAttendees = pgTable("event_attendees", {
   registeredAt: timestamp("registered_at").notNull().defaultNow(),
 });
 
+// Review media type enum
+export const reviewMediaTypeEnum = pgEnum('review_media_type', ['PHOTO', 'VIDEO']);
+
 // Reviews
 export const reviews = pgTable("reviews", {
   id: serial("id").primaryKey(),
@@ -345,13 +348,38 @@ export const reviews = pgTable("reviews", {
   userId: integer("user_id").notNull(),
   rating: integer("rating").notNull(), // 1-5
   comment: text("comment"),
+  hasPhotos: boolean("has_photos").default(false),
+  hasVideo: boolean("has_video").default(false),
+  updatedAt: timestamp("updated_at"),
   createdAt: timestamp("created_at").defaultNow(),
 });
 
 export const insertReviewSchema = createInsertSchema(reviews).omit({
   id: true,
   createdAt: true,
+  updatedAt: true,
 });
+
+// Review Media (photos and videos)
+export const reviewMedia = pgTable("review_media", {
+  id: serial("id").primaryKey(),
+  reviewId: integer("review_id").notNull(),
+  userId: integer("user_id").notNull(),
+  mediaType: reviewMediaTypeEnum("media_type").notNull(),
+  mediaUrl: text("media_url").notNull(),
+  thumbnailUrl: text("thumbnail_url"),
+  durationSeconds: integer("duration_seconds"), // For videos only
+  orderIndex: integer("order_index").default(0),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertReviewMediaSchema = createInsertSchema(reviewMedia).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type ReviewMedia = typeof reviewMedia.$inferSelect;
+export type InsertReviewMedia = z.infer<typeof insertReviewMediaSchema>;
 
 
 
@@ -2548,3 +2576,127 @@ export const insertInventoryBarcodeSchema = createInsertSchema(inventoryBarcodes
 
 export type InventoryBarcode = typeof inventoryBarcodes.$inferSelect;
 export type InsertInventoryBarcode = z.infer<typeof insertInventoryBarcodeSchema>;
+
+// ========== Admin Dashboard Tables ==========
+
+// Dispute status enum
+export const disputeStatusEnum = pgEnum('dispute_status', [
+  'OPEN',
+  'ASSIGNED',
+  'UNDER_INVESTIGATION',
+  'PENDING_RESPONSE',
+  'RESOLVED',
+  'CLOSED',
+  'ESCALATED'
+]);
+
+// Dispute type enum
+export const disputeTypeEnum = pgEnum('dispute_type', [
+  'ORDER_ISSUE',
+  'PAYMENT_DISPUTE',
+  'REFUND_REQUEST',
+  'SERVICE_COMPLAINT',
+  'BUSINESS_MISCONDUCT',
+  'USER_COMPLAINT',
+  'OTHER'
+]);
+
+// Disputes table for dispute resolution system
+export const disputes = pgTable("disputes", {
+  id: serial("id").primaryKey(),
+  ticketNumber: text("ticket_number").notNull().unique(),
+  userId: integer("user_id").notNull(),
+  businessId: integer("business_id"),
+  orderId: integer("order_id"),
+  type: disputeTypeEnum("type").notNull(),
+  status: disputeStatusEnum("status").default('OPEN').notNull(),
+  priority: text("priority").default('MEDIUM'), // LOW, MEDIUM, HIGH, URGENT
+  subject: text("subject").notNull(),
+  description: text("description").notNull(),
+  assignedTo: integer("assigned_to"), // Admin user ID
+  resolution: text("resolution"),
+  refundAmount: decimal("refund_amount", { precision: 10, scale: 2 }),
+  refundProcessed: boolean("refund_processed").default(false),
+  internalNotes: text("internal_notes"),
+  escalatedAt: timestamp("escalated_at"),
+  resolvedAt: timestamp("resolved_at"),
+  closedAt: timestamp("closed_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertDisputeSchema = createInsertSchema(disputes).omit({
+  id: true,
+  ticketNumber: true,
+  status: true,
+  resolution: true,
+  refundProcessed: true,
+  escalatedAt: true,
+  resolvedAt: true,
+  closedAt: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type Dispute = typeof disputes.$inferSelect;
+export type InsertDispute = z.infer<typeof insertDisputeSchema>;
+
+// Dispute timeline/messages
+export const disputeMessages = pgTable("dispute_messages", {
+  id: serial("id").primaryKey(),
+  disputeId: integer("dispute_id").notNull(),
+  senderId: integer("sender_id").notNull(),
+  senderType: text("sender_type").notNull(), // 'USER', 'BUSINESS', 'ADMIN'
+  message: text("message").notNull(),
+  isInternal: boolean("is_internal").default(false), // Internal admin notes
+  attachmentUrl: text("attachment_url"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertDisputeMessageSchema = createInsertSchema(disputeMessages).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type DisputeMessage = typeof disputeMessages.$inferSelect;
+export type InsertDisputeMessage = z.infer<typeof insertDisputeMessageSchema>;
+
+// System health metrics table
+export const systemHealthMetrics = pgTable("system_health_metrics", {
+  id: serial("id").primaryKey(),
+  metricType: text("metric_type").notNull(), // 'API_LATENCY', 'ERROR_RATE', 'DB_CONNECTIONS', 'MEMORY_USAGE', etc.
+  metricName: text("metric_name").notNull(),
+  value: decimal("value", { precision: 15, scale: 4 }).notNull(),
+  unit: text("unit"), // 'ms', '%', 'count', 'bytes', etc.
+  tags: json("tags"), // { endpoint: '/api/orders', method: 'POST' }
+  recordedAt: timestamp("recorded_at").defaultNow(),
+});
+
+export const insertSystemHealthMetricSchema = createInsertSchema(systemHealthMetrics).omit({
+  id: true,
+  recordedAt: true,
+});
+
+export type SystemHealthMetric = typeof systemHealthMetrics.$inferSelect;
+export type InsertSystemHealthMetric = z.infer<typeof insertSystemHealthMetricSchema>;
+
+// Admin activity log
+export const adminActivityLog = pgTable("admin_activity_log", {
+  id: serial("id").primaryKey(),
+  adminId: integer("admin_id").notNull(),
+  action: text("action").notNull(), // 'USER_SUSPENDED', 'BUSINESS_APPROVED', 'DISPUTE_RESOLVED', etc.
+  targetType: text("target_type"), // 'USER', 'BUSINESS', 'DISPUTE', 'ORDER'
+  targetId: integer("target_id"),
+  details: json("details"),
+  ipAddress: text("ip_address"),
+  userAgent: text("user_agent"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertAdminActivityLogSchema = createInsertSchema(adminActivityLog).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type AdminActivityLog = typeof adminActivityLog.$inferSelect;
+export type InsertAdminActivityLog = z.infer<typeof insertAdminActivityLogSchema>;

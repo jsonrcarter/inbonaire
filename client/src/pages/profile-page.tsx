@@ -27,6 +27,7 @@ import { FriendRequests } from "@/components/friend-requests";
 import { AddFriendDialog } from "@/components/add-friend-dialog";
 import InWallet from "@/components/inwallet";
 import { ProfileView } from "@/components/profile-view";
+import { MyReviewsSection } from "@/components/reviews/MyReviewsSection";
 import { format } from "date-fns";
 import {
   LayoutDashboard,
@@ -1034,6 +1035,14 @@ export default function ProfilePage() {
                 )}
               </CardContent>
             </Card>
+
+            {/* My Reviews Section */}
+            {user && (
+              <MyReviewsSection 
+                userId={user.id} 
+                isOwnProfile={true}
+              />
+            )}
 
             {/* Friends List */}
             <Card data-testid="friends-card">

@@ -3562,7 +3562,9 @@ app.post("/api/business/setup", async (req, res) => {
         businessId: req.body.businessId,
         userId: req.user.id,
         rating: req.body.rating,
-        comment: req.body.comment
+        comment: req.body.comment,
+        hasPhotos: req.body.hasPhotos || false,
+        hasVideo: req.body.hasVideo || false
       };
 
       const newReview = await storage.createReview(reviewData);
@@ -3575,14 +3577,266 @@ app.post("/api/business/setup", async (req, res) => {
           id: user.id,
           username: user.username,
           fullName: user.fullName,
+          profilePicture: user.profilePicture,
           initials: user.fullName ? user.fullName.split(' ').map(n => n[0]).join('') : user.username.substring(0, 2).toUpperCase()
-        } : null
+        } : null,
+        media: []
       };
 
       res.status(201).json(enhancedReview);
     } catch (error) {
       console.error("Error creating review:", error);
       res.status(500).json({ message: "Failed to create review" });
+    }
+  });
+
+  // Get reviews by business with user info and media
+  app.get("/api/businesses/:id/reviews", async (req, res) => {
+    try {
+      const businessId = parseInt(req.params.id);
+      const business = await storage.getBusiness(businessId);
+      
+      if (!business) {
+        return res.status(404).json({ message: "Business not found" });
+      }
+
+      // Only allow reviews for RESTAURANT and SERVICE businesses
+      if (business.businessType !== 'RESTAURANT' && business.businessType !== 'SERVICE') {
+        return res.json([]);
+      }
+
+      const reviews = await storage.getReviewsByBusiness(businessId);
+      
+      // Enhance reviews with user info and media
+      const enhancedReviews = await Promise.all(reviews.map(async (review) => {
+        const user = await storage.getUser(review.userId);
+        const media = await storage.getReviewMedia(review.id);
+        
+        return {
+          ...review,
+          author: user ? {
+            id: user.id,
+            username: user.username,
+            fullName: user.fullName,
+            profilePicture: user.profilePicture,
+            initials: user.fullName ? user.fullName.split(' ').map(n => n[0]).join('') : user.username.substring(0, 2).toUpperCase()
+          } : null,
+          media
+        };
+      }));
+
+      res.json(enhancedReviews);
+    } catch (error) {
+      console.error("Error fetching reviews:", error);
+      res.status(500).json({ message: "Failed to fetch reviews" });
+    }
+  });
+
+  // Get reviews by user (for profile page)
+  app.get("/api/users/:userId/reviews", async (req, res) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      const reviews = await storage.getReviewsByUser(userId);
+      
+      // Enhance reviews with business info
+      const enhancedReviews = await Promise.all(reviews.map(async (review) => {
+        const business = await storage.getBusiness(review.businessId);
+        return {
+          ...review,
+          business: business ? {
+            id: business.id,
+            name: business.name,
+            imageUrl: business.imageUrl,
+            businessType: business.businessType
+          } : null
+        };
+      }));
+
+      res.json(enhancedReviews);
+    } catch (error) {
+      console.error("Error fetching user reviews:", error);
+      res.status(500).json({ message: "Failed to fetch user reviews" });
+    }
+  });
+
+  // Get single review
+  app.get("/api/reviews/:id", async (req, res) => {
+    try {
+      const reviewId = parseInt(req.params.id);
+      const review = await storage.getReview(reviewId);
+      
+      if (!review) {
+        return res.status(404).json({ message: "Review not found" });
+      }
+
+      const user = await storage.getUser(review.userId);
+      const business = await storage.getBusiness(review.businessId);
+      const media = await storage.getReviewMedia(review.id);
+
+      res.json({
+        ...review,
+        author: user ? {
+          id: user.id,
+          username: user.username,
+          fullName: user.fullName,
+          profilePicture: user.profilePicture,
+          initials: user.fullName ? user.fullName.split(' ').map(n => n[0]).join('') : user.username.substring(0, 2).toUpperCase()
+        } : null,
+        business: business ? {
+          id: business.id,
+          name: business.name,
+          imageUrl: business.imageUrl,
+          businessType: business.businessType
+        } : null,
+        media
+      });
+    } catch (error) {
+      console.error("Error fetching review:", error);
+      res.status(500).json({ message: "Failed to fetch review" });
+    }
+  });
+
+  // Update review (owner only)
+  app.put("/api/reviews/:id", authMiddleware, async (req, res) => {
+    try {
+      const reviewId = parseInt(req.params.id);
+      const review = await storage.getReview(reviewId);
+      
+      if (!review) {
+        return res.status(404).json({ message: "Review not found" });
+      }
+
+      if (review.userId !== req.user!.id) {
+        return res.status(403).json({ message: "You can only edit your own reviews" });
+      }
+
+      const updatedReview = await storage.updateReview(reviewId, {
+        rating: req.body.rating,
+        comment: req.body.comment,
+        hasPhotos: req.body.hasPhotos,
+        hasVideo: req.body.hasVideo
+      });
+
+      res.json(updatedReview);
+    } catch (error) {
+      console.error("Error updating review:", error);
+      res.status(500).json({ message: "Failed to update review" });
+    }
+  });
+
+  // Delete review (owner only)
+  app.delete("/api/reviews/:id", authMiddleware, async (req, res) => {
+    try {
+      const reviewId = parseInt(req.params.id);
+      const review = await storage.getReview(reviewId);
+      
+      if (!review) {
+        return res.status(404).json({ message: "Review not found" });
+      }
+
+      if (review.userId !== req.user!.id) {
+        return res.status(403).json({ message: "You can only delete your own reviews" });
+      }
+
+      await storage.deleteReview(reviewId);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting review:", error);
+      res.status(500).json({ message: "Failed to delete review" });
+    }
+  });
+
+  // Add media to review (max 3 photos OR 1 video) - accepts URL-based media
+  app.post("/api/reviews/:id/media", authMiddleware, async (req, res) => {
+    try {
+      const reviewId = parseInt(req.params.id);
+      const review = await storage.getReview(reviewId);
+      
+      if (!review) {
+        return res.status(404).json({ message: "Review not found" });
+      }
+
+      if (review.userId !== req.user!.id) {
+        return res.status(403).json({ message: "You can only add media to your own reviews" });
+      }
+
+      const { mediaType, mediaUrl, thumbnailUrl, durationSeconds } = req.body;
+
+      if (!mediaType || !mediaUrl) {
+        return res.status(400).json({ message: "mediaType and mediaUrl are required" });
+      }
+
+      const existingMedia = await storage.getReviewMedia(reviewId);
+      
+      if (mediaType === 'VIDEO') {
+        if (existingMedia.length > 0) {
+          return res.status(400).json({ message: "You can only have 1 video per review. Delete existing media first." });
+        }
+        if (durationSeconds && durationSeconds > 80) {
+          return res.status(400).json({ message: "Video reviews must be 1:20 minutes or less" });
+        }
+      } else if (mediaType === 'PHOTO') {
+        const hasVideo = existingMedia.some(m => m.mediaType === 'VIDEO');
+        if (hasVideo) {
+          return res.status(400).json({ message: "Cannot add photos when you have a video. Delete the video first." });
+        }
+        if (existingMedia.length >= 3) {
+          return res.status(400).json({ message: "Maximum 3 photos per review" });
+        }
+      }
+
+      const newMedia = await storage.createReviewMedia({
+        reviewId,
+        userId: req.user!.id,
+        mediaType,
+        mediaUrl,
+        thumbnailUrl,
+        durationSeconds,
+        orderIndex: existingMedia.length
+      });
+
+      const allMedia = [...existingMedia, newMedia];
+      await storage.updateReview(reviewId, {
+        hasPhotos: allMedia.some(m => m.mediaType === 'PHOTO'),
+        hasVideo: allMedia.some(m => m.mediaType === 'VIDEO')
+      });
+
+      res.status(201).json(newMedia);
+    } catch (error) {
+      console.error("Error adding review media:", error);
+      res.status(500).json({ message: "Failed to add media to review" });
+    }
+  });
+
+  // Delete review media
+  app.delete("/api/reviews/:reviewId/media/:mediaId", authMiddleware, async (req, res) => {
+    try {
+      const reviewId = parseInt(req.params.reviewId);
+      const mediaId = parseInt(req.params.mediaId);
+      
+      const review = await storage.getReview(reviewId);
+      
+      if (!review) {
+        return res.status(404).json({ message: "Review not found" });
+      }
+
+      if (review.userId !== req.user!.id) {
+        return res.status(403).json({ message: "You can only delete media from your own reviews" });
+      }
+
+      await storage.deleteReviewMedia(mediaId);
+
+      // Update review flags
+      const remainingMedia = await storage.getReviewMedia(reviewId);
+      await storage.updateReview(reviewId, {
+        hasPhotos: remainingMedia.some(m => m.mediaType === 'PHOTO'),
+        hasVideo: remainingMedia.some(m => m.mediaType === 'VIDEO')
+      });
+
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting review media:", error);
+      res.status(500).json({ message: "Failed to delete media" });
     }
   });
 
@@ -9249,6 +9503,477 @@ app.post("/api/business/setup", async (req, res) => {
     } catch (error: any) {
       logger.error('Error getting daily summary:', error);
       res.status(500).json({ error: 'Failed to get daily summary' });
+    }
+  });
+
+  // ========== ADMIN DASHBOARD ROUTES ==========
+  
+  // Admin middleware - restricts access to ADMIN and SUPERADMIN roles
+  const adminMiddleware = (req: Request, res: Response, next: Function) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ error: 'Authentication required' });
+    }
+    if (!['ADMIN', 'SUPERADMIN'].includes(req.user!.role || '')) {
+      return res.status(403).json({ error: 'Admin access required' });
+    }
+    next();
+  };
+
+  // 1. USER MANAGEMENT DASHBOARD
+  app.get('/api/admin/users', adminMiddleware, async (req, res) => {
+    try {
+      const { role, search, limit, offset } = req.query;
+      
+      const users = await storage.getAllUsers({
+        role: role as string,
+        search: search as string,
+        limit: limit ? parseInt(limit as string) : 50,
+        offset: offset ? parseInt(offset as string) : 0
+      });
+      
+      const count = await storage.getUsersCount({
+        role: role as string,
+        search: search as string
+      });
+
+      // Remove sensitive fields
+      const safeUsers = users.map(u => ({
+        id: u.id,
+        username: u.username,
+        email: u.email,
+        fullName: u.fullName,
+        role: u.role,
+        emailVerified: u.emailVerified,
+        profilePicture: u.profilePicture,
+        walletBalance: u.walletBalance,
+        createdAt: u.createdAt,
+        lastLogin: u.lastLogin,
+        lockedUntil: u.lockedUntil
+      }));
+
+      res.json({ users: safeUsers, total: count });
+    } catch (error: any) {
+      logger.error('Error fetching users:', error);
+      res.status(500).json({ error: 'Failed to fetch users' });
+    }
+  });
+
+  app.post('/api/admin/users/:id/suspend', adminMiddleware, async (req, res) => {
+    try {
+      const userId = parseInt(req.params.id);
+      const { reason } = req.body;
+
+      await storage.suspendUser(userId, reason || 'Admin action');
+      
+      // Log admin activity
+      await storage.logAdminActivity({
+        adminId: req.user!.id,
+        action: 'USER_SUSPENDED',
+        targetType: 'USER',
+        targetId: userId,
+        details: { reason }
+      });
+
+      res.json({ success: true });
+    } catch (error: any) {
+      logger.error('Error suspending user:', error);
+      res.status(500).json({ error: 'Failed to suspend user' });
+    }
+  });
+
+  app.post('/api/admin/users/:id/unsuspend', adminMiddleware, async (req, res) => {
+    try {
+      const userId = parseInt(req.params.id);
+
+      await storage.unsuspendUser(userId);
+      
+      await storage.logAdminActivity({
+        adminId: req.user!.id,
+        action: 'USER_UNSUSPENDED',
+        targetType: 'USER',
+        targetId: userId
+      });
+
+      res.json({ success: true });
+    } catch (error: any) {
+      logger.error('Error unsuspending user:', error);
+      res.status(500).json({ error: 'Failed to unsuspend user' });
+    }
+  });
+
+  app.patch('/api/admin/users/:id/role', adminMiddleware, async (req, res) => {
+    try {
+      const userId = parseInt(req.params.id);
+      const { role } = req.body;
+
+      if (!['CUSTOMER', 'BUSINESS', 'MANAGER', 'ADMIN'].includes(role)) {
+        return res.status(400).json({ error: 'Invalid role' });
+      }
+
+      // Only SUPERADMIN can promote to ADMIN
+      if (role === 'ADMIN' && req.user!.role !== 'SUPERADMIN') {
+        return res.status(403).json({ error: 'Only superadmins can promote to admin' });
+      }
+
+      const updated = await storage.updateUser(userId, { role });
+      
+      await storage.logAdminActivity({
+        adminId: req.user!.id,
+        action: 'USER_ROLE_CHANGED',
+        targetType: 'USER',
+        targetId: userId,
+        details: { newRole: role }
+      });
+
+      res.json(updated);
+    } catch (error: any) {
+      logger.error('Error updating user role:', error);
+      res.status(500).json({ error: 'Failed to update user role' });
+    }
+  });
+
+  // 2. BUSINESS MANAGEMENT CONSOLE
+  app.get('/api/admin/businesses', adminMiddleware, async (req, res) => {
+    try {
+      const { status, type, search, limit, offset } = req.query;
+      
+      const businesses = await storage.getAllBusinesses({
+        status: status as string,
+        type: type as string,
+        search: search as string,
+        limit: limit ? parseInt(limit as string) : 50,
+        offset: offset ? parseInt(offset as string) : 0
+      });
+      
+      const count = await storage.getBusinessesCount({
+        status: status as string,
+        type: type as string,
+        search: search as string
+      });
+
+      res.json({ businesses, total: count });
+    } catch (error: any) {
+      logger.error('Error fetching businesses:', error);
+      res.status(500).json({ error: 'Failed to fetch businesses' });
+    }
+  });
+
+  app.post('/api/admin/businesses/:id/approve', adminMiddleware, async (req, res) => {
+    try {
+      const businessId = parseInt(req.params.id);
+
+      await storage.approveBusiness(businessId);
+      
+      await storage.logAdminActivity({
+        adminId: req.user!.id,
+        action: 'BUSINESS_APPROVED',
+        targetType: 'BUSINESS',
+        targetId: businessId
+      });
+
+      res.json({ success: true });
+    } catch (error: any) {
+      logger.error('Error approving business:', error);
+      res.status(500).json({ error: 'Failed to approve business' });
+    }
+  });
+
+  app.post('/api/admin/businesses/:id/reject', adminMiddleware, async (req, res) => {
+    try {
+      const businessId = parseInt(req.params.id);
+      const { reason } = req.body;
+
+      await storage.rejectBusiness(businessId, reason || 'Did not meet requirements');
+      
+      await storage.logAdminActivity({
+        adminId: req.user!.id,
+        action: 'BUSINESS_REJECTED',
+        targetType: 'BUSINESS',
+        targetId: businessId,
+        details: { reason }
+      });
+
+      res.json({ success: true });
+    } catch (error: any) {
+      logger.error('Error rejecting business:', error);
+      res.status(500).json({ error: 'Failed to reject business' });
+    }
+  });
+
+  // 3. FINANCIAL OVERSIGHT TOOLS
+  app.get('/api/admin/financial/summary', adminMiddleware, async (req, res) => {
+    try {
+      const summary = await storage.getFinancialSummary();
+      res.json(summary);
+    } catch (error: any) {
+      logger.error('Error fetching financial summary:', error);
+      res.status(500).json({ error: 'Failed to fetch financial summary' });
+    }
+  });
+
+  app.get('/api/admin/financial/wallets', adminMiddleware, async (req, res) => {
+    try {
+      const { limit, offset } = req.query;
+      const wallets = await storage.getAllWalletBalances(
+        limit ? parseInt(limit as string) : 100,
+        offset ? parseInt(offset as string) : 0
+      );
+      res.json(wallets);
+    } catch (error: any) {
+      logger.error('Error fetching wallet balances:', error);
+      res.status(500).json({ error: 'Failed to fetch wallet balances' });
+    }
+  });
+
+  app.get('/api/admin/financial/transactions', adminMiddleware, async (req, res) => {
+    try {
+      const { type, startDate, endDate, limit, offset } = req.query;
+      
+      const transactions = await storage.getAllTransactions({
+        type: type as string,
+        startDate: startDate ? new Date(startDate as string) : undefined,
+        endDate: endDate ? new Date(endDate as string) : undefined,
+        limit: limit ? parseInt(limit as string) : 100,
+        offset: offset ? parseInt(offset as string) : 0
+      });
+
+      res.json(transactions);
+    } catch (error: any) {
+      logger.error('Error fetching transactions:', error);
+      res.status(500).json({ error: 'Failed to fetch transactions' });
+    }
+  });
+
+  // 4. SYSTEM MONITORING
+  app.get('/api/admin/system/health', adminMiddleware, async (req, res) => {
+    try {
+      const health = await storage.getSystemHealth();
+      res.json(health);
+    } catch (error: any) {
+      logger.error('Error fetching system health:', error);
+      res.status(500).json({ error: 'Failed to fetch system health' });
+    }
+  });
+
+  app.get('/api/admin/system/metrics', adminMiddleware, async (req, res) => {
+    try {
+      const { type, hours } = req.query;
+      const metrics = await storage.getSystemMetrics(
+        type as string,
+        hours ? parseInt(hours as string) : 24
+      );
+      res.json(metrics);
+    } catch (error: any) {
+      logger.error('Error fetching system metrics:', error);
+      res.status(500).json({ error: 'Failed to fetch system metrics' });
+    }
+  });
+
+  app.post('/api/admin/system/metrics', adminMiddleware, async (req, res) => {
+    try {
+      const metric = await storage.recordSystemMetric(req.body);
+      res.json(metric);
+    } catch (error: any) {
+      logger.error('Error recording system metric:', error);
+      res.status(500).json({ error: 'Failed to record metric' });
+    }
+  });
+
+  // 5. DISPUTE RESOLUTION SYSTEM
+  app.get('/api/admin/disputes', adminMiddleware, async (req, res) => {
+    try {
+      const { status, type, priority, assignedTo, limit, offset } = req.query;
+      
+      const disputes = await storage.getAllDisputes({
+        status: status as string,
+        type: type as string,
+        priority: priority as string,
+        assignedTo: assignedTo ? parseInt(assignedTo as string) : undefined,
+        limit: limit ? parseInt(limit as string) : 50,
+        offset: offset ? parseInt(offset as string) : 0
+      });
+      
+      const count = await storage.getDisputesCount({
+        status: status as string,
+        type: type as string,
+        priority: priority as string
+      });
+
+      res.json({ disputes, total: count });
+    } catch (error: any) {
+      logger.error('Error fetching disputes:', error);
+      res.status(500).json({ error: 'Failed to fetch disputes' });
+    }
+  });
+
+  app.get('/api/admin/disputes/:id', adminMiddleware, async (req, res) => {
+    try {
+      const disputeId = parseInt(req.params.id);
+      const dispute = await storage.getDispute(disputeId);
+      
+      if (!dispute) {
+        return res.status(404).json({ error: 'Dispute not found' });
+      }
+
+      const messages = await storage.getDisputeMessages(disputeId);
+      const user = await storage.getUser(dispute.userId);
+      const business = dispute.businessId ? await storage.getBusiness(dispute.businessId) : null;
+
+      res.json({
+        ...dispute,
+        messages,
+        user: user ? { id: user.id, username: user.username, email: user.email } : null,
+        business: business ? { id: business.id, name: business.name } : null
+      });
+    } catch (error: any) {
+      logger.error('Error fetching dispute:', error);
+      res.status(500).json({ error: 'Failed to fetch dispute' });
+    }
+  });
+
+  app.post('/api/disputes', authMiddleware, async (req, res) => {
+    try {
+      const dispute = await storage.createDispute({
+        userId: req.user!.id,
+        businessId: req.body.businessId || null,
+        orderId: req.body.orderId || null,
+        type: req.body.type,
+        priority: req.body.priority || 'MEDIUM',
+        subject: req.body.subject,
+        description: req.body.description
+      });
+
+      res.status(201).json(dispute);
+    } catch (error: any) {
+      logger.error('Error creating dispute:', error);
+      res.status(500).json({ error: 'Failed to create dispute' });
+    }
+  });
+
+  app.patch('/api/admin/disputes/:id', adminMiddleware, async (req, res) => {
+    try {
+      const disputeId = parseInt(req.params.id);
+      const updated = await storage.updateDispute(disputeId, req.body);
+      
+      await storage.logAdminActivity({
+        adminId: req.user!.id,
+        action: 'DISPUTE_UPDATED',
+        targetType: 'DISPUTE',
+        targetId: disputeId,
+        details: req.body
+      });
+
+      res.json(updated);
+    } catch (error: any) {
+      logger.error('Error updating dispute:', error);
+      res.status(500).json({ error: 'Failed to update dispute' });
+    }
+  });
+
+  app.post('/api/admin/disputes/:id/assign', adminMiddleware, async (req, res) => {
+    try {
+      const disputeId = parseInt(req.params.id);
+      const { adminId } = req.body;
+      
+      const updated = await storage.assignDispute(disputeId, adminId || req.user!.id);
+      
+      await storage.logAdminActivity({
+        adminId: req.user!.id,
+        action: 'DISPUTE_ASSIGNED',
+        targetType: 'DISPUTE',
+        targetId: disputeId,
+        details: { assignedTo: adminId || req.user!.id }
+      });
+
+      res.json(updated);
+    } catch (error: any) {
+      logger.error('Error assigning dispute:', error);
+      res.status(500).json({ error: 'Failed to assign dispute' });
+    }
+  });
+
+  app.post('/api/admin/disputes/:id/resolve', adminMiddleware, async (req, res) => {
+    try {
+      const disputeId = parseInt(req.params.id);
+      const { resolution, refundAmount } = req.body;
+      
+      const updated = await storage.resolveDispute(disputeId, resolution, refundAmount);
+      
+      await storage.logAdminActivity({
+        adminId: req.user!.id,
+        action: 'DISPUTE_RESOLVED',
+        targetType: 'DISPUTE',
+        targetId: disputeId,
+        details: { resolution, refundAmount }
+      });
+
+      res.json(updated);
+    } catch (error: any) {
+      logger.error('Error resolving dispute:', error);
+      res.status(500).json({ error: 'Failed to resolve dispute' });
+    }
+  });
+
+  app.post('/api/admin/disputes/:id/messages', adminMiddleware, async (req, res) => {
+    try {
+      const disputeId = parseInt(req.params.id);
+      
+      const message = await storage.createDisputeMessage({
+        disputeId,
+        senderId: req.user!.id,
+        senderType: 'ADMIN',
+        message: req.body.message,
+        isInternal: req.body.isInternal || false
+      });
+
+      res.status(201).json(message);
+    } catch (error: any) {
+      logger.error('Error creating dispute message:', error);
+      res.status(500).json({ error: 'Failed to create message' });
+    }
+  });
+
+  // User dispute messages
+  app.post('/api/disputes/:id/messages', authMiddleware, async (req, res) => {
+    try {
+      const disputeId = parseInt(req.params.id);
+      const dispute = await storage.getDispute(disputeId);
+      
+      if (!dispute) {
+        return res.status(404).json({ error: 'Dispute not found' });
+      }
+
+      if (dispute.userId !== req.user!.id) {
+        return res.status(403).json({ error: 'Not authorized' });
+      }
+      
+      const message = await storage.createDisputeMessage({
+        disputeId,
+        senderId: req.user!.id,
+        senderType: 'USER',
+        message: req.body.message,
+        isInternal: false
+      });
+
+      res.status(201).json(message);
+    } catch (error: any) {
+      logger.error('Error creating dispute message:', error);
+      res.status(500).json({ error: 'Failed to create message' });
+    }
+  });
+
+  // Admin Activity Log
+  app.get('/api/admin/activity-log', adminMiddleware, async (req, res) => {
+    try {
+      const { adminId, limit } = req.query;
+      const log = await storage.getAdminActivityLog(
+        adminId ? parseInt(adminId as string) : undefined,
+        limit ? parseInt(limit as string) : 100
+      );
+      res.json(log);
+    } catch (error: any) {
+      logger.error('Error fetching activity log:', error);
+      res.status(500).json({ error: 'Failed to fetch activity log' });
     }
   });
 

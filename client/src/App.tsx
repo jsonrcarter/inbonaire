@@ -51,6 +51,7 @@ import FeatureGapsReportPage from "@/pages/feature-gaps-report";
 import AdminMigrationPage from "@/pages/admin-migration-page";
 import AdminCreditsPage from "@/pages/admin-credits-page";
 import SupportDashboardPage from "@/pages/support-dashboard-page";
+import AdminDashboardPage from "@/pages/admin-dashboard-page";
 
 // Import route protection components
 import { ProtectedRoute } from "@/lib/protected-route";
@@ -134,6 +135,7 @@ export default function App() {
                               <Route path="/feature-gaps-report" component={FeatureGapsReportPage} />
                               <Route path="/admin/migration" component={AdminMigrationPage} />
                               <ProtectedRoute path="/admin/credits" component={AdminCreditsPage} />
+                              <ProtectedRoute path="/admin-dashboard" component={AdminDashboardPage} />
                               <ProtectedRoute path="/support-dashboard" component={SupportDashboardPage} />
                               <Route component={NotFound} />
                             </Switch>
