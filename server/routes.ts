@@ -4011,6 +4011,546 @@ app.post("/api/business/setup", async (req, res) => {
     }
   });
 
+  // Pool Shares routes
+  app.get("/api/pool-shares", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "You must be logged in to view pool shares" });
+    }
+
+    try {
+      const pools = await storage.getActivePoolSharesByUser(req.user.id);
+      
+      // Enrich pools with business, participants, and items data
+      const enrichedPools = await Promise.all(pools.map(async (pool) => {
+        const [business, participants, items] = await Promise.all([
+          storage.getBusiness(pool.businessId),
+          storage.getPoolParticipants(pool.id),
+          storage.getPoolItems(pool.id)
+        ]);
+        
+        // Get user details for each participant
+        const participantsWithUsers = await Promise.all(participants.map(async (p) => {
+          const user = await storage.getUser(p.userId);
+          return {
+            ...p,
+            displayName: (user as any)?.displayName || user?.fullName || user?.username || 'Unknown'
+          };
+        }));
+
+        // Enrich items with who added them
+        const itemsWithAddedBy = await Promise.all(items.map(async (item) => {
+          const user = await storage.getUser(item.addedByUserId);
+          return {
+            ...item,
+            addedByDisplayName: (user as any)?.displayName || user?.fullName || user?.username || 'Unknown'
+          };
+        }));
+
+        return {
+          ...pool,
+          business,
+          participants: participantsWithUsers,
+          items: itemsWithAddedBy
+        };
+      }));
+      
+      res.json(enrichedPools);
+    } catch (error) {
+      console.error("Error fetching pool shares:", error);
+      res.status(500).json({ message: "Failed to fetch pool shares" });
+    }
+  });
+
+  app.get("/api/pool-shares/:id", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "You must be logged in to view pool share" });
+    }
+
+    try {
+      const poolId = parseInt(req.params.id);
+      const pool = await storage.getPoolShare(poolId);
+      
+      if (!pool) {
+        return res.status(404).json({ message: "Pool not found" });
+      }
+
+      const [business, participants, items, invites] = await Promise.all([
+        storage.getBusiness(pool.businessId),
+        storage.getPoolParticipants(pool.id),
+        storage.getPoolItems(pool.id),
+        storage.getPoolInvites(pool.id)
+      ]);
+
+      // Get user details for participants
+      const participantsWithUsers = await Promise.all(participants.map(async (p) => {
+        const user = await storage.getUser(p.userId);
+        return {
+          ...p,
+          displayName: (user as any)?.displayName || user?.fullName || user?.username || 'Unknown',
+          profilePicture: user?.profilePicture
+        };
+      }));
+
+      // Enrich items with who added them
+      const itemsWithAddedBy = await Promise.all(items.map(async (item) => {
+        const user = await storage.getUser(item.addedByUserId);
+        return {
+          ...item,
+          addedByDisplayName: (user as any)?.displayName || user?.fullName || user?.username || 'Unknown'
+        };
+      }));
+
+      res.json({
+        ...pool,
+        business,
+        participants: participantsWithUsers,
+        items: itemsWithAddedBy,
+        invites
+      });
+    } catch (error) {
+      console.error("Error fetching pool share:", error);
+      res.status(500).json({ message: "Failed to fetch pool share" });
+    }
+  });
+
+  app.post("/api/pool-shares", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "You must be logged in to create a pool share" });
+    }
+
+    try {
+      const { orderId, businessId, maxParticipants, expiresAt } = req.body;
+
+      if (!businessId) {
+        return res.status(400).json({ message: "Business ID is required" });
+      }
+
+      // Generate unique pool code and QR code
+      const poolCode = `POOL-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).substring(2, 6).toUpperCase()}`;
+      const qrCode = `inbonaire://pool/${poolCode}`;
+
+      const pool = await storage.createPoolShare({
+        orderId: orderId || 0,
+        businessId,
+        creatorId: req.user.id,
+        poolCode,
+        qrCode,
+        status: 'OPEN',
+        totalAmount: '0',
+        maxParticipants: maxParticipants || 10,
+        expiresAt: expiresAt ? new Date(expiresAt) : null
+      });
+
+      // Add creator as first participant
+      await storage.addPoolParticipant({
+        poolId: pool.id,
+        userId: req.user.id,
+        amountContributed: '0',
+        isPaid: false
+      });
+
+      res.status(201).json(pool);
+    } catch (error) {
+      console.error("Error creating pool share:", error);
+      res.status(500).json({ message: "Failed to create pool share" });
+    }
+  });
+
+  app.post("/api/pool-shares/:id/contribute", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "You must be logged in to contribute to pool" });
+    }
+
+    try {
+      const poolId = parseInt(req.params.id);
+      const { amount } = req.body;
+
+      const pool = await storage.getPoolShare(poolId);
+      if (!pool) {
+        return res.status(404).json({ message: "Pool not found" });
+      }
+
+      // Check if user is a participant
+      let participant = await storage.getPoolParticipant(poolId, req.user.id);
+      if (!participant) {
+        return res.status(403).json({ message: "You must join the pool first" });
+      }
+
+      // Get user wallet balance
+      const user = await storage.getUser(req.user.id);
+      const walletBalance = parseFloat(user?.walletBalance?.toString() || '0');
+      const contributionAmount = parseFloat(amount);
+
+      if (walletBalance < contributionAmount) {
+        return res.status(400).json({ message: "Insufficient wallet balance" });
+      }
+
+      // Deduct from wallet
+      await storage.updateUser(req.user.id, {
+        walletBalance: (walletBalance - contributionAmount).toFixed(2)
+      });
+
+      // Update participant contribution
+      const newContribution = parseFloat(participant.amountContributed?.toString() || '0') + contributionAmount;
+      await storage.updatePoolParticipant(participant.id, {
+        amountContributed: newContribution.toFixed(2),
+        isPaid: true,
+        paidAt: new Date()
+      });
+
+      // Update pool collected amount
+      const newCollected = parseFloat(pool.collectedAmount?.toString() || '0') + contributionAmount;
+      await storage.updatePoolShare(poolId, {
+        collectedAmount: newCollected.toFixed(2)
+      });
+
+      res.json({ success: true, message: "Contribution successful" });
+    } catch (error) {
+      console.error("Error contributing to pool:", error);
+      res.status(500).json({ message: "Failed to contribute to pool" });
+    }
+  });
+
+  app.post("/api/pool-shares/:id/join", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "You must be logged in to join a pool" });
+    }
+
+    try {
+      const poolId = parseInt(req.params.id);
+      const pool = await storage.getPoolShare(poolId);
+      
+      if (!pool) {
+        return res.status(404).json({ message: "Pool not found" });
+      }
+
+      if (pool.status !== 'OPEN' && pool.status !== 'COLLECTING') {
+        return res.status(400).json({ message: "Pool is no longer accepting participants" });
+      }
+
+      // Check if already a participant
+      const existing = await storage.getPoolParticipant(poolId, req.user.id);
+      if (existing) {
+        return res.status(400).json({ message: "You have already joined this pool" });
+      }
+
+      // Check max participants
+      const participants = await storage.getPoolParticipants(poolId);
+      if (participants.length >= (pool.maxParticipants || 10)) {
+        return res.status(400).json({ message: "Pool is full" });
+      }
+
+      const participant = await storage.addPoolParticipant({
+        poolId,
+        userId: req.user.id,
+        amountContributed: '0',
+        isPaid: false
+      });
+
+      res.status(201).json(participant);
+    } catch (error) {
+      console.error("Error joining pool:", error);
+      res.status(500).json({ message: "Failed to join pool" });
+    }
+  });
+
+  app.post("/api/pool-shares/:id/invite", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "You must be logged in to invite to pool" });
+    }
+
+    try {
+      const poolId = parseInt(req.params.id);
+      const { friendId } = req.body;
+
+      const pool = await storage.getPoolShare(poolId);
+      if (!pool) {
+        return res.status(404).json({ message: "Pool not found" });
+      }
+
+      // Check if inviter is a participant
+      const isParticipant = await storage.getPoolParticipant(poolId, req.user.id);
+      if (!isParticipant && pool.creatorId !== req.user.id) {
+        return res.status(403).json({ message: "You must be in the pool to invite others" });
+      }
+
+      // Check if friend is already in the pool
+      const existingParticipant = await storage.getPoolParticipant(poolId, friendId);
+      if (existingParticipant) {
+        return res.status(400).json({ message: "User is already in this pool" });
+      }
+
+      // Check if invite already exists
+      const existingInvites = await storage.getPoolInvites(poolId);
+      const alreadyInvited = existingInvites.find(i => i.inviteeId === friendId && i.status === 'PENDING');
+      if (alreadyInvited) {
+        return res.status(400).json({ message: "User has already been invited" });
+      }
+
+      const invite = await storage.createPoolInvite({
+        poolId,
+        inviterId: req.user.id,
+        inviteeId: friendId,
+        status: 'PENDING'
+      });
+
+      res.status(201).json(invite);
+    } catch (error) {
+      console.error("Error inviting to pool:", error);
+      res.status(500).json({ message: "Failed to invite to pool" });
+    }
+  });
+
+  app.get("/api/pool-invites", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "You must be logged in to view pool invites" });
+    }
+
+    try {
+      const invites = await storage.getPendingPoolInvitesForUser(req.user.id);
+      
+      // Enrich with pool and inviter info
+      const enrichedInvites = await Promise.all(invites.map(async (invite) => {
+        const [pool, inviter] = await Promise.all([
+          storage.getPoolShare(invite.poolId),
+          storage.getUser(invite.inviterId)
+        ]);
+        const business = pool ? await storage.getBusiness(pool.businessId) : null;
+        
+        return {
+          ...invite,
+          pool,
+          business,
+          inviterName: (inviter as any)?.displayName || inviter?.fullName || inviter?.username
+        };
+      }));
+      
+      res.json(enrichedInvites);
+    } catch (error) {
+      console.error("Error fetching pool invites:", error);
+      res.status(500).json({ message: "Failed to fetch pool invites" });
+    }
+  });
+
+  app.post("/api/pool-invites/:id/respond", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "You must be logged in to respond to invite" });
+    }
+
+    try {
+      const inviteId = parseInt(req.params.id);
+      const { accept } = req.body;
+
+      const invites = await storage.getPendingPoolInvitesForUser(req.user.id);
+      const invite = invites.find(i => i.id === inviteId);
+      
+      if (!invite) {
+        return res.status(404).json({ message: "Invite not found" });
+      }
+
+      if (accept) {
+        // Join the pool
+        await storage.addPoolParticipant({
+          poolId: invite.poolId,
+          userId: req.user.id,
+          amountContributed: '0',
+          isPaid: false
+        });
+        await storage.updatePoolInviteStatus(inviteId, 'ACCEPTED');
+      } else {
+        await storage.updatePoolInviteStatus(inviteId, 'DECLINED');
+      }
+
+      res.json({ success: true, status: accept ? 'ACCEPTED' : 'DECLINED' });
+    } catch (error) {
+      console.error("Error responding to pool invite:", error);
+      res.status(500).json({ message: "Failed to respond to invite" });
+    }
+  });
+
+  app.post("/api/pool-shares/:id/items", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "You must be logged in to add items" });
+    }
+
+    try {
+      const poolId = parseInt(req.params.id);
+      const { menuItemId, productId, serviceId, itemName, itemPrice, quantity, specialInstructions } = req.body;
+
+      const pool = await storage.getPoolShare(poolId);
+      if (!pool) {
+        return res.status(404).json({ message: "Pool not found" });
+      }
+
+      // Check if user is a participant
+      const participant = await storage.getPoolParticipant(poolId, req.user.id);
+      if (!participant) {
+        return res.status(403).json({ message: "You must join the pool first" });
+      }
+
+      const item = await storage.addPoolItem({
+        poolId,
+        participantId: participant.id,
+        addedByUserId: req.user.id,
+        menuItemId: menuItemId || null,
+        productId: productId || null,
+        serviceId: serviceId || null,
+        itemName,
+        itemPrice: itemPrice.toString(),
+        quantity: quantity || 1,
+        specialInstructions: specialInstructions || null
+      });
+
+      // Update pool total
+      const itemTotal = parseFloat(itemPrice) * (quantity || 1);
+      const newTotal = parseFloat(pool.totalAmount?.toString() || '0') + itemTotal;
+      await storage.updatePoolShare(poolId, { totalAmount: newTotal.toFixed(2) });
+
+      res.status(201).json(item);
+    } catch (error) {
+      console.error("Error adding pool item:", error);
+      res.status(500).json({ message: "Failed to add item to pool" });
+    }
+  });
+
+  app.delete("/api/pool-shares/:poolId/items/:itemId", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "You must be logged in to remove items" });
+    }
+
+    try {
+      const poolId = parseInt(req.params.poolId);
+      const itemId = parseInt(req.params.itemId);
+
+      const items = await storage.getPoolItems(poolId);
+      const item = items.find(i => i.id === itemId);
+      
+      if (!item) {
+        return res.status(404).json({ message: "Item not found" });
+      }
+
+      // Only the person who added it or pool creator can remove
+      const pool = await storage.getPoolShare(poolId);
+      if (item.addedByUserId !== req.user.id && pool?.creatorId !== req.user.id) {
+        return res.status(403).json({ message: "Not authorized to remove this item" });
+      }
+
+      // Update pool total
+      const itemTotal = parseFloat(item.itemPrice?.toString() || '0') * (item.quantity || 1);
+      const newTotal = Math.max(0, parseFloat(pool?.totalAmount?.toString() || '0') - itemTotal);
+      await storage.updatePoolShare(poolId, { totalAmount: newTotal.toFixed(2) });
+
+      await storage.removePoolItem(itemId);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error removing pool item:", error);
+      res.status(500).json({ message: "Failed to remove item from pool" });
+    }
+  });
+
+  // QR Code validation endpoint for business scanners
+  app.post("/api/qr/validate", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "You must be logged in to validate QR codes" });
+    }
+
+    try {
+      const { qrData, type } = req.body;
+
+      if (!qrData || !type) {
+        return res.status(400).json({ message: "QR data and type are required" });
+      }
+
+      let result: any = { valid: false };
+
+      switch (type) {
+        case 'pool':
+          const pool = await storage.getPoolShareByQRCode(qrData);
+          if (pool) {
+            result = { 
+              valid: true, 
+              type: 'pool',
+              data: {
+                id: pool.id,
+                poolCode: pool.poolCode,
+                status: pool.status,
+                totalAmount: pool.totalAmount,
+                collectedAmount: pool.collectedAmount
+              }
+            };
+          }
+          break;
+
+        case 'ticket':
+          const ticket = await storage.getTicketByQRCode(qrData);
+          if (ticket) {
+            const event = await storage.getEvent(ticket.eventId);
+            result = { 
+              valid: true, 
+              type: 'ticket',
+              data: {
+                id: ticket.id,
+                ticketNumber: ticket.ticketNumber,
+                status: ticket.status,
+                eventTitle: event?.title,
+                eventDate: event?.startDate,
+                isUsed: ticket.status === 'USED'
+              }
+            };
+          }
+          break;
+
+        case 'challenge':
+          // Challenge QR validation
+          result = { valid: true, type: 'challenge', data: { qrData } };
+          break;
+
+        case 'product':
+          // Product barcode validation
+          result = { valid: true, type: 'product', data: { qrData } };
+          break;
+
+        default:
+          result = { valid: false, message: "Unknown QR type" };
+      }
+
+      res.json(result);
+    } catch (error) {
+      console.error("Error validating QR code:", error);
+      res.status(500).json({ message: "Failed to validate QR code" });
+    }
+  });
+
+  // Mark ticket as used (for business scanning)
+  app.post("/api/tickets/:id/use", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "You must be logged in" });
+    }
+
+    try {
+      const ticketId = parseInt(req.params.id);
+      const ticket = await storage.getTicket(ticketId);
+      
+      if (!ticket) {
+        return res.status(404).json({ message: "Ticket not found" });
+      }
+
+      if (ticket.status === 'USED') {
+        return res.status(400).json({ message: "Ticket has already been used" });
+      }
+
+      if (ticket.status === 'CANCELLED') {
+        return res.status(400).json({ message: "Ticket is cancelled" });
+      }
+
+      const updatedTicket = await storage.markTicketAsUsed(ticketId);
+      res.json(updatedTicket);
+    } catch (error) {
+      console.error("Error marking ticket as used:", error);
+      res.status(500).json({ message: "Failed to mark ticket as used" });
+    }
+  });
+
   // Notification routes
   app.post("/api/notifications/subscription", async (req, res) => {
     if (!req.isAuthenticated()) {

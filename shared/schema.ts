@@ -2700,3 +2700,97 @@ export const insertAdminActivityLogSchema = createInsertSchema(adminActivityLog)
 
 export type AdminActivityLog = typeof adminActivityLog.$inferSelect;
 export type InsertAdminActivityLog = z.infer<typeof insertAdminActivityLogSchema>;
+
+// Pool Shares - for group/shared orders
+export const poolShareStatusEnum = pgEnum('pool_share_status', ['OPEN', 'COLLECTING', 'PAID', 'COMPLETED', 'CANCELLED']);
+
+export const poolShares = pgTable("pool_shares", {
+  id: serial("id").primaryKey(),
+  orderId: integer("order_id").notNull(), // Reference to the group order
+  businessId: integer("business_id").notNull(),
+  creatorId: integer("creator_id").notNull(), // User who started the pool
+  poolCode: text("pool_code").notNull().unique(), // Unique code for sharing
+  qrCode: text("qr_code").notNull().unique(), // QR code data for scanning
+  status: poolShareStatusEnum("status").default('OPEN'),
+  totalAmount: decimal("total_amount", { precision: 10, scale: 2 }).default('0'),
+  collectedAmount: decimal("collected_amount", { precision: 10, scale: 2 }).default('0'),
+  maxParticipants: integer("max_participants").default(10),
+  expiresAt: timestamp("expires_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertPoolShareSchema = createInsertSchema(poolShares).omit({
+  id: true,
+  collectedAmount: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type PoolShare = typeof poolShares.$inferSelect;
+export type InsertPoolShare = z.infer<typeof insertPoolShareSchema>;
+
+// Pool Participants - users who joined a pool
+export const poolParticipants = pgTable("pool_participants", {
+  id: serial("id").primaryKey(),
+  poolId: integer("pool_id").notNull(),
+  userId: integer("user_id").notNull(),
+  amountContributed: decimal("amount_contributed", { precision: 10, scale: 2 }).default('0'),
+  isPaid: boolean("is_paid").default(false),
+  paidAt: timestamp("paid_at"),
+  joinedAt: timestamp("joined_at").defaultNow(),
+});
+
+export const insertPoolParticipantSchema = createInsertSchema(poolParticipants).omit({
+  id: true,
+  joinedAt: true,
+});
+
+export type PoolParticipant = typeof poolParticipants.$inferSelect;
+export type InsertPoolParticipant = z.infer<typeof insertPoolParticipantSchema>;
+
+// Pool Items - items added by participants to the pool order
+export const poolItems = pgTable("pool_items", {
+  id: serial("id").primaryKey(),
+  poolId: integer("pool_id").notNull(),
+  participantId: integer("participant_id").notNull(), // pool_participants.id
+  addedByUserId: integer("added_by_user_id").notNull(),
+  menuItemId: integer("menu_item_id"),
+  productId: integer("product_id"),
+  serviceId: integer("service_id"),
+  itemName: text("item_name").notNull(),
+  itemPrice: decimal("item_price", { precision: 10, scale: 2 }).notNull(),
+  quantity: integer("quantity").default(1),
+  specialInstructions: text("special_instructions"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertPoolItemSchema = createInsertSchema(poolItems).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type PoolItem = typeof poolItems.$inferSelect;
+export type InsertPoolItem = z.infer<typeof insertPoolItemSchema>;
+
+// Pool Invites - invitations sent to friends
+export const poolInviteStatusEnum = pgEnum('pool_invite_status', ['PENDING', 'ACCEPTED', 'DECLINED', 'EXPIRED']);
+
+export const poolInvites = pgTable("pool_invites", {
+  id: serial("id").primaryKey(),
+  poolId: integer("pool_id").notNull(),
+  inviterId: integer("inviter_id").notNull(),
+  inviteeId: integer("invitee_id").notNull(),
+  status: poolInviteStatusEnum("status").default('PENDING'),
+  respondedAt: timestamp("responded_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertPoolInviteSchema = createInsertSchema(poolInvites).omit({
+  id: true,
+  respondedAt: true,
+  createdAt: true,
+});
+
+export type PoolInvite = typeof poolInvites.$inferSelect;
+export type InsertPoolInvite = z.infer<typeof insertPoolInviteSchema>;

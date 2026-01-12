@@ -73,6 +73,11 @@ import {
   photoFlags, PhotoFlag, InsertPhotoFlag,
   // Wishlist
   wishlists, Wishlist, InsertWishlist,
+  // Pool Shares
+  poolShares, PoolShare, InsertPoolShare,
+  poolParticipants, PoolParticipant, InsertPoolParticipant,
+  poolItems, PoolItem, InsertPoolItem,
+  poolInvites, PoolInvite, InsertPoolInvite,
   // Feedback and Support
   userFeedback, UserFeedback, InsertUserFeedback,
   supportTickets, SupportTicket, InsertSupportTicket,
@@ -192,6 +197,32 @@ export interface IStorage {
   createWishlistItem(item: InsertWishlist): Promise<Wishlist>;
   updateWishlistItem(id: number, data: Partial<InsertWishlist>): Promise<Wishlist | undefined>;
   deleteWishlistItem(id: number, userId: number): Promise<void>;
+
+  // Pool Share methods
+  getPoolShare(id: number): Promise<PoolShare | undefined>;
+  getPoolShareByCode(poolCode: string): Promise<PoolShare | undefined>;
+  getPoolShareByQRCode(qrCode: string): Promise<PoolShare | undefined>;
+  getPoolSharesByUser(userId: number): Promise<PoolShare[]>;
+  getActivePoolSharesByUser(userId: number): Promise<PoolShare[]>;
+  createPoolShare(pool: InsertPoolShare): Promise<PoolShare>;
+  updatePoolShare(id: number, data: Partial<InsertPoolShare>): Promise<PoolShare>;
+  
+  // Pool Participant methods
+  getPoolParticipants(poolId: number): Promise<PoolParticipant[]>;
+  getPoolParticipant(poolId: number, userId: number): Promise<PoolParticipant | undefined>;
+  addPoolParticipant(participant: InsertPoolParticipant): Promise<PoolParticipant>;
+  updatePoolParticipant(id: number, data: Partial<InsertPoolParticipant>): Promise<PoolParticipant>;
+  
+  // Pool Item methods
+  getPoolItems(poolId: number): Promise<PoolItem[]>;
+  addPoolItem(item: InsertPoolItem): Promise<PoolItem>;
+  removePoolItem(id: number): Promise<void>;
+  
+  // Pool Invite methods
+  getPoolInvites(poolId: number): Promise<PoolInvite[]>;
+  getPendingPoolInvitesForUser(userId: number): Promise<PoolInvite[]>;
+  createPoolInvite(invite: InsertPoolInvite): Promise<PoolInvite>;
+  updatePoolInviteStatus(id: number, status: string): Promise<PoolInvite>;
 
   // Notification methods
   getNotificationSubscription(userId: number): Promise<NotificationSubscription | undefined>;
@@ -1564,6 +1595,122 @@ export class MemStorage implements IStorage {
     if (item && item.userId === userId) {
       this.wishlists.delete(id);
     }
+  }
+
+  // Pool Share methods (MemStorage)
+  private poolShares = new Map<number, PoolShare>();
+  private poolShareCurrentId = 1;
+  private poolParticipants = new Map<number, PoolParticipant>();
+  private poolParticipantCurrentId = 1;
+  private poolItems = new Map<number, PoolItem>();
+  private poolItemCurrentId = 1;
+  private poolInvites = new Map<number, PoolInvite>();
+  private poolInviteCurrentId = 1;
+
+  async getPoolShare(id: number): Promise<PoolShare | undefined> {
+    return this.poolShares.get(id);
+  }
+
+  async getPoolShareByCode(poolCode: string): Promise<PoolShare | undefined> {
+    return Array.from(this.poolShares.values()).find(p => p.poolCode === poolCode);
+  }
+
+  async getPoolShareByQRCode(qrCode: string): Promise<PoolShare | undefined> {
+    return Array.from(this.poolShares.values()).find(p => p.qrCode === qrCode);
+  }
+
+  async getPoolSharesByUser(userId: number): Promise<PoolShare[]> {
+    const creatorPools = Array.from(this.poolShares.values()).filter(p => p.creatorId === userId);
+    const participantPoolIds = Array.from(this.poolParticipants.values())
+      .filter(p => p.userId === userId)
+      .map(p => p.poolId);
+    const participantPools = Array.from(this.poolShares.values())
+      .filter(p => participantPoolIds.includes(p.id));
+    const allPools = [...creatorPools, ...participantPools];
+    return allPools.filter((pool, index, self) => index === self.findIndex(p => p.id === pool.id));
+  }
+
+  async getActivePoolSharesByUser(userId: number): Promise<PoolShare[]> {
+    const allPools = await this.getPoolSharesByUser(userId);
+    return allPools.filter(p => p.status === 'OPEN' || p.status === 'COLLECTING');
+  }
+
+  async createPoolShare(pool: InsertPoolShare): Promise<PoolShare> {
+    const id = this.poolShareCurrentId++;
+    const newPool: PoolShare = { ...pool, id, collectedAmount: '0', createdAt: new Date(), updatedAt: new Date() };
+    this.poolShares.set(id, newPool);
+    return newPool;
+  }
+
+  async updatePoolShare(id: number, data: Partial<InsertPoolShare>): Promise<PoolShare> {
+    const existing = this.poolShares.get(id);
+    if (!existing) throw new Error('Pool not found');
+    const updated = { ...existing, ...data, updatedAt: new Date() };
+    this.poolShares.set(id, updated);
+    return updated;
+  }
+
+  async getPoolParticipants(poolId: number): Promise<PoolParticipant[]> {
+    return Array.from(this.poolParticipants.values()).filter(p => p.poolId === poolId);
+  }
+
+  async getPoolParticipant(poolId: number, userId: number): Promise<PoolParticipant | undefined> {
+    return Array.from(this.poolParticipants.values())
+      .find(p => p.poolId === poolId && p.userId === userId);
+  }
+
+  async addPoolParticipant(participant: InsertPoolParticipant): Promise<PoolParticipant> {
+    const id = this.poolParticipantCurrentId++;
+    const newParticipant: PoolParticipant = { ...participant, id, joinedAt: new Date() };
+    this.poolParticipants.set(id, newParticipant);
+    return newParticipant;
+  }
+
+  async updatePoolParticipant(id: number, data: Partial<InsertPoolParticipant>): Promise<PoolParticipant> {
+    const existing = this.poolParticipants.get(id);
+    if (!existing) throw new Error('Participant not found');
+    const updated = { ...existing, ...data };
+    this.poolParticipants.set(id, updated);
+    return updated;
+  }
+
+  async getPoolItems(poolId: number): Promise<PoolItem[]> {
+    return Array.from(this.poolItems.values()).filter(i => i.poolId === poolId);
+  }
+
+  async addPoolItem(item: InsertPoolItem): Promise<PoolItem> {
+    const id = this.poolItemCurrentId++;
+    const newItem: PoolItem = { ...item, id, createdAt: new Date() };
+    this.poolItems.set(id, newItem);
+    return newItem;
+  }
+
+  async removePoolItem(id: number): Promise<void> {
+    this.poolItems.delete(id);
+  }
+
+  async getPoolInvites(poolId: number): Promise<PoolInvite[]> {
+    return Array.from(this.poolInvites.values()).filter(i => i.poolId === poolId);
+  }
+
+  async getPendingPoolInvitesForUser(userId: number): Promise<PoolInvite[]> {
+    return Array.from(this.poolInvites.values())
+      .filter(i => i.inviteeId === userId && i.status === 'PENDING');
+  }
+
+  async createPoolInvite(invite: InsertPoolInvite): Promise<PoolInvite> {
+    const id = this.poolInviteCurrentId++;
+    const newInvite: PoolInvite = { ...invite, id, createdAt: new Date() };
+    this.poolInvites.set(id, newInvite);
+    return newInvite;
+  }
+
+  async updatePoolInviteStatus(id: number, status: string): Promise<PoolInvite> {
+    const existing = this.poolInvites.get(id);
+    if (!existing) throw new Error('Invite not found');
+    const updated = { ...existing, status: status as any, respondedAt: new Date() };
+    this.poolInvites.set(id, updated);
+    return updated;
   }
 
   // Notification methods
@@ -4867,6 +5014,132 @@ export class DatabaseStorage implements IStorage {
 
   async deleteWishlistItem(id: number, userId: number): Promise<void> {
     await db.delete(wishlists).where(and(eq(wishlists.id, id), eq(wishlists.userId, userId)));
+  }
+
+  // Pool Share methods (DatabaseStorage)
+  async getPoolShare(id: number): Promise<PoolShare | undefined> {
+    const [pool] = await db.select().from(poolShares).where(eq(poolShares.id, id)).limit(1);
+    return pool;
+  }
+
+  async getPoolShareByCode(poolCode: string): Promise<PoolShare | undefined> {
+    const [pool] = await db.select().from(poolShares).where(eq(poolShares.poolCode, poolCode)).limit(1);
+    return pool;
+  }
+
+  async getPoolShareByQRCode(qrCode: string): Promise<PoolShare | undefined> {
+    const [pool] = await db.select().from(poolShares).where(eq(poolShares.qrCode, qrCode)).limit(1);
+    return pool;
+  }
+
+  async getPoolSharesByUser(userId: number): Promise<PoolShare[]> {
+    // Get pools where user is creator or participant
+    const creatorPools = await db.select().from(poolShares).where(eq(poolShares.creatorId, userId));
+    const participantPools = await db
+      .select({ pool: poolShares })
+      .from(poolParticipants)
+      .innerJoin(poolShares, eq(poolParticipants.poolId, poolShares.id))
+      .where(eq(poolParticipants.userId, userId));
+    
+    const allPools = [...creatorPools, ...participantPools.map(p => p.pool)];
+    // Remove duplicates by ID
+    const uniquePools = allPools.filter((pool, index, self) => 
+      index === self.findIndex(p => p.id === pool.id)
+    );
+    return uniquePools;
+  }
+
+  async getActivePoolSharesByUser(userId: number): Promise<PoolShare[]> {
+    const allPools = await this.getPoolSharesByUser(userId);
+    return allPools.filter(pool => pool.status === 'OPEN' || pool.status === 'COLLECTING');
+  }
+
+  async createPoolShare(pool: InsertPoolShare): Promise<PoolShare> {
+    const [newPool] = await db.insert(poolShares).values({
+      ...pool,
+      createdAt: new Date(),
+      updatedAt: new Date()
+    }).returning();
+    return newPool;
+  }
+
+  async updatePoolShare(id: number, data: Partial<InsertPoolShare>): Promise<PoolShare> {
+    const [updated] = await db.update(poolShares)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(poolShares.id, id))
+      .returning();
+    return updated;
+  }
+
+  // Pool Participant methods (DatabaseStorage)
+  async getPoolParticipants(poolId: number): Promise<PoolParticipant[]> {
+    return await db.select().from(poolParticipants).where(eq(poolParticipants.poolId, poolId));
+  }
+
+  async getPoolParticipant(poolId: number, userId: number): Promise<PoolParticipant | undefined> {
+    const [participant] = await db.select().from(poolParticipants)
+      .where(and(eq(poolParticipants.poolId, poolId), eq(poolParticipants.userId, userId)))
+      .limit(1);
+    return participant;
+  }
+
+  async addPoolParticipant(participant: InsertPoolParticipant): Promise<PoolParticipant> {
+    const [newParticipant] = await db.insert(poolParticipants).values({
+      ...participant,
+      joinedAt: new Date()
+    }).returning();
+    return newParticipant;
+  }
+
+  async updatePoolParticipant(id: number, data: Partial<InsertPoolParticipant>): Promise<PoolParticipant> {
+    const [updated] = await db.update(poolParticipants)
+      .set(data)
+      .where(eq(poolParticipants.id, id))
+      .returning();
+    return updated;
+  }
+
+  // Pool Item methods (DatabaseStorage)
+  async getPoolItems(poolId: number): Promise<PoolItem[]> {
+    return await db.select().from(poolItems).where(eq(poolItems.poolId, poolId));
+  }
+
+  async addPoolItem(item: InsertPoolItem): Promise<PoolItem> {
+    const [newItem] = await db.insert(poolItems).values({
+      ...item,
+      createdAt: new Date()
+    }).returning();
+    return newItem;
+  }
+
+  async removePoolItem(id: number): Promise<void> {
+    await db.delete(poolItems).where(eq(poolItems.id, id));
+  }
+
+  // Pool Invite methods (DatabaseStorage)
+  async getPoolInvites(poolId: number): Promise<PoolInvite[]> {
+    return await db.select().from(poolInvites).where(eq(poolInvites.poolId, poolId));
+  }
+
+  async getPendingPoolInvitesForUser(userId: number): Promise<PoolInvite[]> {
+    return await db.select().from(poolInvites)
+      .where(and(eq(poolInvites.inviteeId, userId), eq(poolInvites.status, 'PENDING')));
+  }
+
+  async createPoolInvite(invite: InsertPoolInvite): Promise<PoolInvite> {
+    const [newInvite] = await db.insert(poolInvites).values({
+      ...invite,
+      createdAt: new Date()
+    }).returning();
+    return newInvite;
+  }
+
+  async updatePoolInviteStatus(id: number, status: string): Promise<PoolInvite> {
+    const [updated] = await db.update(poolInvites)
+      .set({ status: status as any, respondedAt: new Date() })
+      .where(eq(poolInvites.id, id))
+      .returning();
+    return updated;
   }
 
   async getMenuItem(id: number): Promise<MenuItem | undefined> {
