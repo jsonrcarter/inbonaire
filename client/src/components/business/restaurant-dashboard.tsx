@@ -44,8 +44,16 @@ import {
   Coins,
   Mail,
   Phone,
-  User
+  User,
+  LogOut,
+  Globe,
+  Wallet,
+  Lock,
+  Building2
 } from "lucide-react";
+import { useAuth } from "@/hooks/use-auth";
+import { LanguageSelector } from "@/components/language-selector";
+import InWallet from "@/components/inwallet";
 import { MenuItemsTabContent } from "@/components/business/menu-items-tab-content";
 import { InventoryTabContent } from "@/components/business/inventory-tab-content";
 import { POSSystem } from "@/components/business/pos-system";
@@ -97,6 +105,7 @@ export function RestaurantDashboard({ businessAccount, business }: RestaurantDas
   const [activeTab, setActiveTab] = useState("overview");
   const { toast } = useToast();
   const { t } = useLanguage();
+  const { logoutMutation } = useAuth();
   const [isStaffDialogOpen, setIsStaffDialogOpen] = useState(false);
   const [editingStaff, setEditingStaff] = useState<StaffMember | null>(null);
   const [staffForm, setStaffForm] = useState({ name: "", email: "", phone: "" });
@@ -239,10 +248,6 @@ export function RestaurantDashboard({ businessAccount, business }: RestaurantDas
       <Tabs value={activeTab} onValueChange={setActiveTab}>
         <ScrollArea className="w-full whitespace-nowrap mb-4">
           <TabsList className="inline-flex w-max">
-            <TabsTrigger value="profile" className="flex items-center gap-2">
-              <User className="h-4 w-4" />
-              {t("business.dashboard.tabs.profile", "Profile")}
-            </TabsTrigger>
             <TabsTrigger value="overview" className="flex items-center gap-2">
               <Home className="h-4 w-4" />
               {t("business.dashboard.tabs.overview")}
@@ -258,10 +263,6 @@ export function RestaurantDashboard({ businessAccount, business }: RestaurantDas
             <TabsTrigger value="orders" className="flex items-center gap-2">
               <Receipt className="h-4 w-4" />
               {t("business.dashboard.tabs.orders")}
-            </TabsTrigger>
-            <TabsTrigger value="staff" className="flex items-center gap-2">
-              <Users className="h-4 w-4" />
-              {t("business.dashboard.tabs.staff")}
             </TabsTrigger>
             <TabsTrigger value="inventory" className="flex items-center gap-2">
               <Package className="h-4 w-4" />
@@ -282,160 +283,6 @@ export function RestaurantDashboard({ businessAccount, business }: RestaurantDas
           </TabsList>
           <ScrollBar orientation="horizontal" />
         </ScrollArea>
-
-        <TabsContent value="profile">
-          <div className="space-y-4">
-            <Card className="border-orange-200 bg-orange-50/50">
-              <CardContent className="p-4">
-                <div className="flex items-center gap-3">
-                  <User className="h-5 w-5 text-orange-600" />
-                  <div>
-                    <p className="font-medium text-orange-900">Restaurant Profile Preview</p>
-                    <p className="text-sm text-orange-700">This is how customers see your restaurant. Click edit buttons to make changes.</p>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-            <RestaurantLayout
-              business={{
-                id: business?.id || 0,
-                name: business?.name || "",
-                description: business?.description || "",
-                address: business?.address || "",
-                phone: business?.phone || "",
-                email: business?.email,
-                website: business?.website,
-                imageUrl: business?.imageUrl || "https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?w=800&h=400&fit=crop",
-                rating: business?.rating,
-                priceRange: business?.priceRange || "$$",
-                isPremium: business?.isPremium,
-                premiumStatus: business?.premiumStatus,
-                deliveryAvailable: business?.deliveryAvailable,
-                chefName: business?.chefName,
-                chefBio: business?.chefBio,
-                chefPhotoUrl: business?.chefPhotoUrl,
-                cuisineCategories: business?.cuisineCategories || [],
-                operatingHours: business?.businessHours || {},
-                galleryImages: business?.galleryImages || []
-              }}
-              menuItems={menuItems.map((item: any) => ({
-                id: item.id,
-                name: item.name,
-                description: item.description || "",
-                price: item.price?.toString() || "0",
-                image: item.imageUrl || "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=400&h=300&fit=crop",
-                category: item.category || "Main",
-                dietary: item.dietaryInfo || [],
-                popular: item.isPopular || false,
-                isPopular: item.isPopular || false
-              }))}
-              isOwner={true}
-              onEditAbout={() => setIsAboutEditorOpen(true)}
-              onEditContact={() => setIsContactEditorOpen(true)}
-              onEditHours={() => setIsHoursEditorOpen(true)}
-              onEditGallery={() => setIsGalleryEditorOpen(true)}
-              onAddListing={() => setIsAddListingOpen(true)}
-              onEditHero={() => setIsHeroEditorOpen(true)}
-              onEditName={() => setIsNameEditorOpen(true)}
-              onEditFeatures={() => setIsFeaturesEditorOpen(true)}
-              onEditOrderTypes={() => setIsOrderTypesEditorOpen(true)}
-              onEditChef={() => setIsChefEditorOpen(true)}
-            />
-          </div>
-
-          <AboutEditor
-            open={isAboutEditorOpen}
-            onOpenChange={setIsAboutEditorOpen}
-            businessId={business?.id || 0}
-            currentDescription={business?.description || ""}
-            currentCuisineCategories={business?.cuisineCategories || []}
-            onSaved={() => queryClient.invalidateQueries({ queryKey: [`/api/businesses/${business?.id}`] })}
-          />
-
-          <ContactInfoEditor
-            open={isContactEditorOpen}
-            onOpenChange={setIsContactEditorOpen}
-            businessId={business?.id || 0}
-            currentAddress={business?.address || ""}
-            currentPhone={business?.phone || ""}
-            currentEmail={business?.email || ""}
-            onSaved={() => queryClient.invalidateQueries({ queryKey: [`/api/businesses/${business?.id}`] })}
-          />
-
-          <BusinessHoursEditor
-            open={isHoursEditorOpen}
-            onOpenChange={setIsHoursEditorOpen}
-            businessId={business?.id || 0}
-            currentHours={business?.businessHours || {}}
-            onSaved={() => queryClient.invalidateQueries({ queryKey: [`/api/businesses/${business?.id}`] })}
-          />
-
-          <GalleryEditor
-            open={isGalleryEditorOpen}
-            onOpenChange={setIsGalleryEditorOpen}
-            businessId={business?.id || 0}
-            currentImages={business?.galleryImages || []}
-            onSaved={() => queryClient.invalidateQueries({ queryKey: [`/api/businesses/${business?.id}`] })}
-          />
-
-          <AddListingModal
-            isOpen={isAddListingOpen}
-            onClose={() => {
-              setIsAddListingOpen(false);
-              queryClient.invalidateQueries({ queryKey: [`/api/menu-items/${business?.id}`] });
-            }}
-            businessId={business?.id || 0}
-            businessType="RESTAURANT"
-          />
-
-          <HeroImageEditor
-            open={isHeroEditorOpen}
-            onOpenChange={setIsHeroEditorOpen}
-            businessId={business?.id || 0}
-            currentHeroImage={business?.imageUrl || ""}
-            currentProfileImage={business?.profileImageUrl || ""}
-            onSaved={() => queryClient.invalidateQueries({ queryKey: ['/api/user/business'] })}
-          />
-
-          <BusinessNameEditor
-            open={isNameEditorOpen}
-            onOpenChange={setIsNameEditorOpen}
-            businessId={business?.id || 0}
-            currentName={business?.name || ""}
-            onSaved={() => queryClient.invalidateQueries({ queryKey: ['/api/user/business'] })}
-          />
-
-          <KeyFeaturesEditor
-            open={isFeaturesEditorOpen}
-            onOpenChange={setIsFeaturesEditorOpen}
-            businessId={business?.id || 0}
-            currentFeatures={business?.keyFeatures || []}
-            onSaved={() => queryClient.invalidateQueries({ queryKey: ['/api/user/business'] })}
-          />
-
-          <DeliverySettingsEditor
-            open={isOrderTypesEditorOpen}
-            onOpenChange={setIsOrderTypesEditorOpen}
-            businessId={business?.id || 0}
-            currentSettings={{
-              deliveryAvailable: business?.deliveryAvailable,
-              hasBookingCalendar: business?.hasBookingCalendar,
-              giftsEnabled: business?.giftsEnabled
-            }}
-            businessType="RESTAURANT"
-            onSaved={() => queryClient.invalidateQueries({ queryKey: ['/api/user/business'] })}
-          />
-
-          <ChefProfileEditor
-            open={isChefEditorOpen}
-            onOpenChange={setIsChefEditorOpen}
-            businessId={business?.id || 0}
-            currentChefName={business?.chefName || ""}
-            currentChefBio={business?.chefBio || ""}
-            currentChefPhoto={business?.chefPhotoUrl || ""}
-            onSaved={() => queryClient.invalidateQueries({ queryKey: ['/api/user/business'] })}
-          />
-        </TabsContent>
 
         <TabsContent value="overview">
           <div className="space-y-6">
@@ -580,141 +427,6 @@ export function RestaurantDashboard({ businessAccount, business }: RestaurantDas
           <OrderManagement businessId={business.id} businessType="restaurant" />
         </TabsContent>
 
-        <TabsContent value="staff">
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between">
-              <div>
-                <CardTitle>{t("business.dashboard.staff.title")}</CardTitle>
-                <CardDescription>{t("business.dashboard.staff.description")}</CardDescription>
-              </div>
-              <Dialog open={isStaffDialogOpen} onOpenChange={setIsStaffDialogOpen}>
-                <DialogTrigger asChild>
-                  <Button onClick={openNewStaff}>
-                    <Plus className="h-4 w-4 mr-2" />
-                    {t("business.dashboard.staff.addStaff")}
-                  </Button>
-                </DialogTrigger>
-                <DialogContent>
-                  <DialogHeader>
-                    <DialogTitle>{editingStaff ? t("business.dashboard.staff.editStaff") : t("business.dashboard.staff.addStaff")}</DialogTitle>
-                    <DialogDescription>
-                      {editingStaff ? t("business.dashboard.staff.description") : t("business.dashboard.staff.addFirstStaff")}
-                    </DialogDescription>
-                  </DialogHeader>
-                  <div className="space-y-4 py-4">
-                    <div className="space-y-2">
-                      <Label htmlFor="name">{t("business.dashboard.staff.name")}</Label>
-                      <Input
-                        id="name"
-                        value={staffForm.name}
-                        onChange={(e) => setStaffForm({ ...staffForm, name: e.target.value })}
-                        placeholder={t("business.dashboard.staff.name")}
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="email">{t("business.dashboard.staff.email")}</Label>
-                      <Input
-                        id="email"
-                        type="email"
-                        value={staffForm.email}
-                        onChange={(e) => setStaffForm({ ...staffForm, email: e.target.value })}
-                        placeholder={t("business.dashboard.staff.email")}
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="phone">{t("business.dashboard.staff.phone")}</Label>
-                      <Input
-                        id="phone"
-                        value={staffForm.phone}
-                        onChange={(e) => setStaffForm({ ...staffForm, phone: e.target.value })}
-                        placeholder={t("business.dashboard.staff.phone")}
-                      />
-                    </div>
-                  </div>
-                  <DialogFooter>
-                    <Button variant="outline" onClick={() => setIsStaffDialogOpen(false)}>
-                      {t("common.cancel")}
-                    </Button>
-                    <Button 
-                      onClick={handleStaffSubmit}
-                      disabled={!staffForm.name || createStaffMutation.isPending || updateStaffMutation.isPending}
-                    >
-                      {createStaffMutation.isPending || updateStaffMutation.isPending ? t("common.loading") : t("common.save")}
-                    </Button>
-                  </DialogFooter>
-                </DialogContent>
-              </Dialog>
-            </CardHeader>
-            <CardContent>
-              {staffLoading ? (
-                <div className="text-center py-8">{t("common.loading")}</div>
-              ) : staff.length === 0 ? (
-                <div className="text-center py-12">
-                  <Users className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
-                  <h3 className="font-medium mb-2">{t("business.dashboard.staff.noStaff")}</h3>
-                  <p className="text-muted-foreground mb-4">{t("business.dashboard.staff.addFirstStaff")}</p>
-                  <Button onClick={openNewStaff}>
-                    <Plus className="h-4 w-4 mr-2" />
-                    {t("business.dashboard.staff.addStaff")}
-                  </Button>
-                </div>
-              ) : (
-                <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-                  {staff.map((member) => (
-                    <Card key={member.id}>
-                      <CardContent className="p-4">
-                        <div className="flex items-start justify-between mb-3">
-                          <div className="flex items-center gap-3">
-                            <div className="w-10 h-10 bg-primary/10 rounded-full flex items-center justify-center">
-                              <Users className="h-5 w-5 text-primary" />
-                            </div>
-                            <div>
-                              <p className="font-medium">{member.name}</p>
-                              <Badge variant={member.isActive ? "default" : "secondary"} className="mt-1">
-                                {member.isActive ? "Active" : "Inactive"}
-                              </Badge>
-                            </div>
-                          </div>
-                          <div className="flex gap-1">
-                            <Button 
-                              variant="ghost" 
-                              size="icon"
-                              onClick={() => openEditStaff(member)}
-                            >
-                              <Edit className="h-4 w-4" />
-                            </Button>
-                            <Button 
-                              variant="ghost" 
-                              size="icon"
-                              onClick={() => deleteStaffMutation.mutate(member.id)}
-                            >
-                              <Trash2 className="h-4 w-4 text-destructive" />
-                            </Button>
-                          </div>
-                        </div>
-                        <div className="space-y-2 text-sm">
-                          {member.email && (
-                            <div className="flex items-center gap-2 text-muted-foreground">
-                              <Mail className="h-4 w-4" />
-                              {member.email}
-                            </div>
-                          )}
-                          {member.phone && (
-                            <div className="flex items-center gap-2 text-muted-foreground">
-                              <Phone className="h-4 w-4" />
-                              {member.phone}
-                            </div>
-                          )}
-                        </div>
-                      </CardContent>
-                    </Card>
-                  ))}
-                </div>
-              )}
-            </CardContent>
-          </Card>
-        </TabsContent>
-
         <TabsContent value="inventory">
           <InventoryTabContent businessAccount={businessAccount} />
         </TabsContent>
@@ -738,32 +450,218 @@ export function RestaurantDashboard({ businessAccount, business }: RestaurantDas
         </TabsContent>
 
         <TabsContent value="settings">
-          <Card>
-            <CardHeader>
-              <CardTitle>Restaurant Settings</CardTitle>
-              <CardDescription>Configure your restaurant details</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-4">
-                <div>
-                  <Label>Business Name</Label>
-                  <Input value={business?.name || ""} disabled className="mt-1" />
+          <div className="space-y-6">
+            <Card>
+              <CardHeader>
+                <div className="flex items-center gap-2">
+                  <Wallet className="h-5 w-5 text-primary" />
+                  <CardTitle>InWallet</CardTitle>
                 </div>
+                <CardDescription>Manage your wallet and payments</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <InWallet />
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between">
                 <div>
-                  <Label>Address</Label>
-                  <Input value={business?.address || ""} disabled className="mt-1" />
+                  <div className="flex items-center gap-2">
+                    <Users className="h-5 w-5 text-primary" />
+                    <CardTitle>{t("business.dashboard.staff.title")}</CardTitle>
+                  </div>
+                  <CardDescription>Manage your restaurant team</CardDescription>
                 </div>
-                <div>
-                  <Label>Phone</Label>
-                  <Input value={business?.phone || ""} disabled className="mt-1" />
+                <Dialog open={isStaffDialogOpen} onOpenChange={setIsStaffDialogOpen}>
+                  <DialogTrigger asChild>
+                    <Button onClick={openNewStaff}>
+                      <Plus className="h-4 w-4 mr-2" />
+                      {t("business.dashboard.staff.addStaff")}
+                    </Button>
+                  </DialogTrigger>
+                  <DialogContent>
+                    <DialogHeader>
+                      <DialogTitle>{editingStaff ? "Edit Staff Member" : t("business.dashboard.staff.addStaff")}</DialogTitle>
+                      <DialogDescription>
+                        {editingStaff ? "Update staff member details" : "Add a new team member to your restaurant"}
+                      </DialogDescription>
+                    </DialogHeader>
+                    <div className="space-y-4 py-4">
+                      <div className="space-y-2">
+                        <Label htmlFor="name">Full Name</Label>
+                        <Input
+                          id="name"
+                          value={staffForm.name}
+                          onChange={(e) => setStaffForm({ ...staffForm, name: e.target.value })}
+                          placeholder="Enter full name"
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="email">Email</Label>
+                        <Input
+                          id="email"
+                          type="email"
+                          value={staffForm.email}
+                          onChange={(e) => setStaffForm({ ...staffForm, email: e.target.value })}
+                          placeholder="Enter email address"
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="phone">Phone</Label>
+                        <Input
+                          id="phone"
+                          value={staffForm.phone}
+                          onChange={(e) => setStaffForm({ ...staffForm, phone: e.target.value })}
+                          placeholder="Enter phone number"
+                        />
+                      </div>
+                    </div>
+                    <DialogFooter>
+                      <Button variant="outline" onClick={() => setIsStaffDialogOpen(false)}>
+                        {t("common.cancel")}
+                      </Button>
+                      <Button 
+                        onClick={handleStaffSubmit}
+                        disabled={!staffForm.name || createStaffMutation.isPending || updateStaffMutation.isPending}
+                      >
+                        {createStaffMutation.isPending || updateStaffMutation.isPending ? "Saving..." : t("common.save")}
+                      </Button>
+                    </DialogFooter>
+                  </DialogContent>
+                </Dialog>
+              </CardHeader>
+              <CardContent>
+                {staffLoading ? (
+                  <div className="text-center py-8">Loading staff...</div>
+                ) : staff.length === 0 ? (
+                  <div className="text-center py-8">
+                    <Users className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
+                    <h3 className="font-medium mb-2">{t("business.dashboard.staff.noStaff")}</h3>
+                    <p className="text-muted-foreground mb-4">Add your first team member to get started</p>
+                    <Button onClick={openNewStaff}>
+                      <Plus className="h-4 w-4 mr-2" />
+                      {t("business.dashboard.staff.addStaff")}
+                    </Button>
+                  </div>
+                ) : (
+                  <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+                    {staff.map((member) => (
+                      <Card key={member.id}>
+                        <CardContent className="p-4">
+                          <div className="flex items-start justify-between mb-3">
+                            <div className="flex items-center gap-3">
+                              <div className="w-10 h-10 bg-primary/10 rounded-full flex items-center justify-center">
+                                <Users className="h-5 w-5 text-primary" />
+                              </div>
+                              <div>
+                                <p className="font-medium">{member.name}</p>
+                                <Badge variant={member.isActive ? "default" : "secondary"} className="mt-1">
+                                  {member.isActive ? t("business.dashboard.staff.active") : t("business.dashboard.staff.inactive")}
+                                </Badge>
+                              </div>
+                            </div>
+                            <div className="flex gap-1">
+                              <Button 
+                                variant="ghost" 
+                                size="icon"
+                                onClick={() => openEditStaff(member)}
+                              >
+                                <Edit className="h-4 w-4" />
+                              </Button>
+                              <Button 
+                                variant="ghost" 
+                                size="icon"
+                                onClick={() => deleteStaffMutation.mutate(member.id)}
+                              >
+                                <Trash2 className="h-4 w-4 text-destructive" />
+                              </Button>
+                            </div>
+                          </div>
+                          <div className="space-y-2 text-sm">
+                            {member.email && (
+                              <div className="flex items-center gap-2 text-muted-foreground">
+                                <Mail className="h-4 w-4" />
+                                {member.email}
+                              </div>
+                            )}
+                            {member.phone && (
+                              <div className="flex items-center gap-2 text-muted-foreground">
+                                <Phone className="h-4 w-4" />
+                                {member.phone}
+                              </div>
+                            )}
+                          </div>
+                        </CardContent>
+                      </Card>
+                    ))}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <div className="flex items-center gap-2">
+                  <Globe className="h-5 w-5 text-primary" />
+                  <CardTitle>Language</CardTitle>
                 </div>
-                <div>
-                  <Label>Email</Label>
-                  <Input value={business?.email || ""} disabled className="mt-1" />
+                <CardDescription>Choose your preferred language</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <LanguageSelector variant="buttons" />
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <div className="flex items-center gap-2">
+                  <Building2 className="h-5 w-5 text-primary" />
+                  <CardTitle>Business Account</CardTitle>
                 </div>
-              </div>
-            </CardContent>
-          </Card>
+                <CardDescription>Your business information</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-4">
+                  <div>
+                    <Label>Business Name</Label>
+                    <Input value={business?.name || ""} disabled className="mt-1" />
+                  </div>
+                  <div>
+                    <Label>Account Number</Label>
+                    <Input value={businessAccount?.accountNumber || ""} disabled className="mt-1" />
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <div className="flex items-center gap-2">
+                  <Lock className="h-5 w-5 text-primary" />
+                  <CardTitle>Security & Session</CardTitle>
+                </div>
+                <CardDescription>Manage your account security</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <Button variant="outline" className="w-full justify-start">
+                  <Lock className="h-4 w-4 mr-2" />
+                  Change Password
+                </Button>
+                <Button 
+                  variant="destructive" 
+                  className="w-full justify-start"
+                  onClick={() => logoutMutation.mutate(undefined, {
+                    onSuccess: () => window.location.href = "/"
+                  })}
+                  disabled={logoutMutation.isPending}
+                >
+                  <LogOut className="h-4 w-4 mr-2" />
+                  {logoutMutation.isPending ? "Signing out..." : t("auth.logout", "Log Out")}
+                </Button>
+              </CardContent>
+            </Card>
+          </div>
         </TabsContent>
       </Tabs>
     </div>
