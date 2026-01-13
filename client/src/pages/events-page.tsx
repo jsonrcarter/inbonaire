@@ -228,22 +228,29 @@ export default function EventsPage() {
   // Transform API events to match expected format (with fallback mock data)
   const events = React.useMemo(() => {
     if (apiEvents && apiEvents.length > 0) {
-      return apiEvents.map((event: any) => ({
-        id: event.id,
-        title: event.title || event.name,
-        description: event.description || '',
-        date: new Date(event.date || event.eventDate),
-        time: event.time || format(new Date(event.date || event.eventDate), 'h:mm a'),
-        location: event.location || event.venue || 'Bonaire',
-        lat: event.lat || event.latitude || 12.1696,
-        lng: event.lng || event.longitude || -68.2900,
-        imageUrl: event.imageUrl || event.image || 'https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f?w=400&h=250&fit=crop',
-        category: event.category || 'Event',
-        price: event.price || 0,
-        ticketsAvailable: event.ticketsAvailable !== false,
-        businessName: event.businessName || event.organizerName || 'Local Business',
-        isFavorite: event.isFavorite || false,
-      }));
+      return apiEvents.map((event: any) => {
+        const dateStr = event.date || event.eventDate;
+        const eventDate = dateStr ? new Date(dateStr) : new Date();
+        const isValidDate = !isNaN(eventDate.getTime());
+        const safeDate = isValidDate ? eventDate : new Date();
+        
+        return {
+          id: event.id,
+          title: event.title || event.name,
+          description: event.description || '',
+          date: safeDate,
+          time: event.time || (isValidDate ? format(safeDate, 'h:mm a') : 'TBD'),
+          location: event.location || event.venue || 'Bonaire',
+          lat: event.lat || event.latitude || 12.1696,
+          lng: event.lng || event.longitude || -68.2900,
+          imageUrl: event.imageUrl || event.image || 'https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f?w=400&h=250&fit=crop',
+          category: event.category || 'Event',
+          price: event.price || 0,
+          ticketsAvailable: event.ticketsAvailable !== false,
+          businessName: event.businessName || event.organizerName || 'Local Business',
+          isFavorite: event.isFavorite || false,
+        };
+      });
     }
     // Fallback to demo events for empty database
     return mockEventsData;
