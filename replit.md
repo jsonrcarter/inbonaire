@@ -131,3 +131,36 @@ Redesigned the InWallet module to focus on personal banking features:
 5. **Auto Top-Up Feature** - Configurable automatic wallet top-up with amount selection and monthly schedule (days 1-28)
 6. **Database Schema** - Added auto_topup_enabled (BOOLEAN), auto_topup_amount (DECIMAL), auto_topup_day (INTEGER) columns to users table
 7. **API Endpoints** - GET/POST /api/wallet/auto-topup with authentication middleware and input validation
+
+### Secure QR Token System (Completed - January 2026)
+
+Implemented a comprehensive backend-validated QR code system for fraud prevention:
+
+**Database Schema (qr_tokens table)**:
+- Cryptographically secure token generation using crypto.randomUUID()
+- QR types: EVENT_TICKET, POOL_SHARE, CHALLENGE_STEP, ORDER, PRODUCT_SERVICE, GIFT_ORDER
+- Status tracking: ACTIVE, USED, EXPIRED, REVOKED
+- Single-use tokens with automatic status update on validation
+- Expiry support with automatic expiration checking
+- Composite indexes for efficient lookups by token, type+reference, user
+
+**Backend API Endpoints**:
+- POST /api/qr/tokens - Create new secure token
+- POST /api/qr/tokens/validate - Validate and use token (marks single-use tokens as used)
+- GET /api/qr/tokens/:token - Get token information
+- POST /api/qr/tokens/:token/revoke - Revoke token (for fraud prevention)
+
+**Frontend Components**:
+- SecureQRCode component (client/src/components/secure-qr-code.tsx) - Generates QR codes with backend tokens
+- QRScanner component (client/src/components/qr-scanner.tsx) - Camera-based scanner with backend validation
+
+**Business Dashboard Integration**:
+- QRScannerSection detects secure tokens by prefix (eve_, poo_, cha_, ord_, pro_, gif_, qr_)
+- Routes secure tokens to /api/qr/tokens/validate endpoint
+- Falls back to legacy /api/qr/validate for backward compatibility
+
+**Security Patterns**:
+- No sensitive data embedded in QR codes - only opaque reference tokens
+- All validation happens server-side
+- Tokens tied to specific users and reference entities
+- Revocation support for compromised tokens
