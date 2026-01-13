@@ -95,8 +95,7 @@ interface RetailLayoutProps {
   onEditGallery?: () => void;
   onAddListing?: () => void;
   onEditHero?: () => void;
-  onEditName?: () => void;
-  onEditFeatures?: () => void;
+    onEditFeatures?: () => void;
   onEditOrderTypes?: () => void;
   onEditPriceRange?: () => void;
   onEditLocation?: () => void;
@@ -116,7 +115,6 @@ export function RetailLayout({
   onEditGallery,
   onAddListing,
   onEditHero,
-  onEditName,
   onEditFeatures,
   onEditOrderTypes,
   onEditPriceRange,

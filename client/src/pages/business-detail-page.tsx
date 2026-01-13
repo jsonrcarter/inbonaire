@@ -17,7 +17,6 @@ import {
   BusinessHoursEditor,
   GalleryEditor,
   HeroImageEditor,
-  BusinessNameEditor,
   KeyFeaturesEditor,
   DeliverySettingsEditor,
   ChefProfileEditor,
@@ -114,8 +113,7 @@ export default function BusinessDetailPage() {
   const [isGalleryEditorOpen, setIsGalleryEditorOpen] = useState(false);
   const [isAddListingOpen, setIsAddListingOpen] = useState(false);
   const [isHeroEditorOpen, setIsHeroEditorOpen] = useState(false);
-  const [isNameEditorOpen, setIsNameEditorOpen] = useState(false);
-  const [isFeaturesEditorOpen, setIsFeaturesEditorOpen] = useState(false);
+    const [isFeaturesEditorOpen, setIsFeaturesEditorOpen] = useState(false);
   const [isOrderTypesEditorOpen, setIsOrderTypesEditorOpen] = useState(false);
   const [isChefEditorOpen, setIsChefEditorOpen] = useState(false);
   const [isPriceRangeEditorOpen, setIsPriceRangeEditorOpen] = useState(false);
@@ -289,7 +287,6 @@ export default function BusinessDetailPage() {
             onEditGallery={() => setIsGalleryEditorOpen(true)}
             onAddListing={() => setIsAddListingOpen(true)}
             onEditHero={() => setIsHeroEditorOpen(true)}
-            onEditName={() => setIsNameEditorOpen(true)}
             onEditFeatures={() => setIsFeaturesEditorOpen(true)}
             onEditOrderTypes={() => setIsOrderTypesEditorOpen(true)}
             onEditChef={() => setIsChefEditorOpen(true)}
@@ -329,7 +326,6 @@ export default function BusinessDetailPage() {
             onEditGallery={() => setIsGalleryEditorOpen(true)}
             onAddListing={() => setIsAddListingOpen(true)}
             onEditHero={() => setIsHeroEditorOpen(true)}
-            onEditName={() => setIsNameEditorOpen(true)}
             onEditFeatures={() => setIsFeaturesEditorOpen(true)}
             onEditOrderTypes={() => setIsOrderTypesEditorOpen(true)}
             onEditPriceRange={() => setIsPriceRangeEditorOpen(true)}
@@ -361,7 +357,6 @@ export default function BusinessDetailPage() {
             onEditGallery={() => setIsGalleryEditorOpen(true)}
             onAddListing={() => setIsAddListingOpen(true)}
             onEditHero={() => setIsHeroEditorOpen(true)}
-            onEditName={() => setIsNameEditorOpen(true)}
             onEditFeatures={() => setIsFeaturesEditorOpen(true)}
             onEditOrderTypes={() => setIsOrderTypesEditorOpen(true)}
             onEditPriceRange={() => setIsPriceRangeEditorOpen(true)}
@@ -463,13 +458,6 @@ export default function BusinessDetailPage() {
             businessId={business.id}
             currentHeroImage={business.imageUrl || ''}
             currentProfileImage={business.profileImageUrl || ''}
-          />
-
-          <BusinessNameEditor
-            open={isNameEditorOpen}
-            onOpenChange={setIsNameEditorOpen}
-            businessId={business.id}
-            currentName={business.name || ''}
           />
 
           <KeyFeaturesEditor

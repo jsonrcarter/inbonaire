@@ -61,7 +61,6 @@ import {
   BusinessHoursEditor,
   GalleryEditor,
   HeroImageEditor,
-  BusinessNameEditor,
   KeyFeaturesEditor,
   DeliverySettingsEditor
 } from "@/components/profile-editors";
@@ -127,7 +126,6 @@ export function RetailDashboard({ businessAccount, business, initialTab = "overv
   const [isGalleryEditorOpen, setIsGalleryEditorOpen] = useState(false);
   const [isAddListingOpen, setIsAddListingOpen] = useState(false);
   const [isHeroEditorOpen, setIsHeroEditorOpen] = useState(false);
-  const [isNameEditorOpen, setIsNameEditorOpen] = useState(false);
   const [isFeaturesEditorOpen, setIsFeaturesEditorOpen] = useState(false);
   const [isOrderTypesEditorOpen, setIsOrderTypesEditorOpen] = useState(false);
 
@@ -325,7 +323,6 @@ export function RetailDashboard({ businessAccount, business, initialTab = "overv
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="flex flex-wrap gap-2">
-                <Button variant="outline" size="sm" onClick={() => setIsNameEditorOpen(true)}>Edit Name</Button>
                 <Button variant="outline" size="sm" onClick={() => setIsAboutEditorOpen(true)}>Edit About</Button>
                 <Button variant="outline" size="sm" onClick={() => setIsContactEditorOpen(true)}>Edit Contact</Button>
                 <Button variant="outline" size="sm" onClick={() => setIsHoursEditorOpen(true)}>Edit Hours</Button>
@@ -345,7 +342,6 @@ export function RetailDashboard({ businessAccount, business, initialTab = "overv
             onEditGallery={() => setIsGalleryEditorOpen(true)}
             onAddListing={() => setIsAddListingOpen(true)}
             onEditHero={() => setIsHeroEditorOpen(true)}
-            onEditName={() => setIsNameEditorOpen(true)}
             onEditFeatures={() => setIsFeaturesEditorOpen(true)}
             onEditOrderTypes={() => setIsOrderTypesEditorOpen(true)}
           />

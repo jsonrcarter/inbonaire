@@ -115,8 +115,7 @@ interface RestaurantLayoutProps {
   onEditChef?: () => void;
   onAddListing?: () => void;
   onEditHero?: () => void;
-  onEditName?: () => void;
-  onEditFeatures?: () => void;
+    onEditFeatures?: () => void;
   onEditOrderTypes?: () => void;
   onEditPriceRange?: () => void;
   onEditLocation?: () => void;
@@ -188,7 +187,6 @@ export function RestaurantLayout({
   onEditChef,
   onAddListing,
   onEditHero,
-  onEditName,
   onEditFeatures,
   onEditOrderTypes,
   onEditPriceRange,

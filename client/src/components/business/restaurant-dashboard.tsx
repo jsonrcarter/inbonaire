@@ -66,7 +66,6 @@ import {
   BusinessHoursEditor,
   GalleryEditor,
   HeroImageEditor,
-  BusinessNameEditor,
   KeyFeaturesEditor,
   DeliverySettingsEditor,
   ChefProfileEditor
@@ -121,7 +120,6 @@ export function RestaurantDashboard({ businessAccount, business, initialTab = "o
   const [isGalleryEditorOpen, setIsGalleryEditorOpen] = useState(false);
   const [isAddListingOpen, setIsAddListingOpen] = useState(false);
   const [isHeroEditorOpen, setIsHeroEditorOpen] = useState(false);
-  const [isNameEditorOpen, setIsNameEditorOpen] = useState(false);
   const [isFeaturesEditorOpen, setIsFeaturesEditorOpen] = useState(false);
   const [isOrderTypesEditorOpen, setIsOrderTypesEditorOpen] = useState(false);
   const [isChefEditorOpen, setIsChefEditorOpen] = useState(false);
@@ -324,7 +322,6 @@ export function RestaurantDashboard({ businessAccount, business, initialTab = "o
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="flex flex-wrap gap-2">
-                <Button variant="outline" size="sm" onClick={() => setIsNameEditorOpen(true)}>Edit Name</Button>
                 <Button variant="outline" size="sm" onClick={() => setIsAboutEditorOpen(true)}>Edit About</Button>
                 <Button variant="outline" size="sm" onClick={() => setIsContactEditorOpen(true)}>Edit Contact</Button>
                 <Button variant="outline" size="sm" onClick={() => setIsHoursEditorOpen(true)}>Edit Hours</Button>
@@ -346,7 +343,6 @@ export function RestaurantDashboard({ businessAccount, business, initialTab = "o
             onEditChef={() => setIsChefEditorOpen(true)}
             onAddListing={() => setIsAddListingOpen(true)}
             onEditHero={() => setIsHeroEditorOpen(true)}
-            onEditName={() => setIsNameEditorOpen(true)}
             onEditFeatures={() => setIsFeaturesEditorOpen(true)}
             onEditOrderTypes={() => setIsOrderTypesEditorOpen(true)}
           />

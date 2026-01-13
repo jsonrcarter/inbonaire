@@ -87,8 +87,7 @@ interface ServiceLayoutProps {
   onEditGallery?: () => void;
   onAddListing?: () => void;
   onEditHero?: () => void;
-  onEditName?: () => void;
-  onEditFeatures?: () => void;
+    onEditFeatures?: () => void;
   onEditOrderTypes?: () => void;
   onEditPriceRange?: () => void;
   onEditLocation?: () => void;
@@ -109,7 +108,6 @@ export function ServiceLayout({
   onEditGallery,
   onAddListing,
   onEditHero,
-  onEditName,
   onEditFeatures,
   onEditOrderTypes,
   onEditPriceRange,
