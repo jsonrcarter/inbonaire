@@ -36,8 +36,12 @@ import {
   FileText,
   Image,
   DollarSign,
-  PlusCircle
+  PlusCircle,
+  ChevronDown,
+  Lock
 } from "lucide-react";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { PasswordVerificationModal } from "@/components/profile-editors";
 import { SpecialOfferSection } from "@/components/special-offer-section";
 
 interface MenuItem {
@@ -194,6 +198,23 @@ export function RestaurantLayout({
 }: RestaurantLayoutProps) {
   const { user } = useAuth();
   const { toast } = useToast();
+  
+  const [isQuickEditOpen, setIsQuickEditOpen] = useState(false);
+  const [showPasswordVerification, setShowPasswordVerification] = useState(false);
+  const [isPasswordVerified, setIsPasswordVerified] = useState(false);
+  
+  const handleQuickEditToggle = (open: boolean) => {
+    if (open && !isPasswordVerified) {
+      setShowPasswordVerification(true);
+    } else {
+      setIsQuickEditOpen(open);
+    }
+  };
+  
+  const handlePasswordVerified = () => {
+    setIsPasswordVerified(true);
+    setIsQuickEditOpen(true);
+  };
   
   const [cart, setCart] = useState<{[key: number]: number}>({});
   const [veganFilterActive, setVeganFilterActive] = useState(false);
@@ -394,100 +415,103 @@ export function RestaurantLayout({
         <div className="flex items-center justify-center gap-2">
           <h1 className="text-3xl font-bold">{business.name}</h1>
           <PremiumTag isPremium={business.isPremium || false} size="lg" />
-          {isOwner && onEditName && (
-            <Button variant="ghost" size="sm" onClick={onEditName} data-testid="button-edit-name">
-              <Pencil className="h-4 w-4" />
-            </Button>
-          )}
         </div>
       </div>
 
-      {/* Owner Quick Edit Panel */}
+      {/* Owner Quick Edit Panel - Collapsible Dropdown */}
       {isOwner && (
-        <Card className="mb-4 border-primary/30 bg-primary/5">
-          <CardHeader className="pb-2">
-            <div className="flex items-center gap-2">
-              <Settings className="h-5 w-5 text-primary" />
-              <CardTitle className="text-lg">Quick Edit Profile</CardTitle>
-            </div>
-          </CardHeader>
-          <CardContent>
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
-              {onEditAbout && (
-                <Button variant="outline" size="sm" onClick={onEditAbout} className="justify-start">
-                  <FileText className="h-4 w-4 mr-2" />
-                  About
-                </Button>
-              )}
-              {onEditContact && (
-                <Button variant="outline" size="sm" onClick={onEditContact} className="justify-start">
-                  <Phone className="h-4 w-4 mr-2" />
-                  Contact
-                </Button>
-              )}
-              {onEditHours && (
-                <Button variant="outline" size="sm" onClick={onEditHours} className="justify-start">
-                  <Clock className="h-4 w-4 mr-2" />
-                  Hours
-                </Button>
-              )}
-              {onEditGallery && (
-                <Button variant="outline" size="sm" onClick={onEditGallery} className="justify-start">
-                  <Image className="h-4 w-4 mr-2" />
-                  Gallery
-                </Button>
-              )}
-              {onEditChef && (
-                <Button variant="outline" size="sm" onClick={onEditChef} className="justify-start">
-                  <ChefHat className="h-4 w-4 mr-2" />
-                  Chef
-                </Button>
-              )}
-              {onEditPriceRange && (
-                <Button variant="outline" size="sm" onClick={onEditPriceRange} className="justify-start">
-                  <DollarSign className="h-4 w-4 mr-2" />
-                  Pricing
-                </Button>
-              )}
-              {onEditLocation && (
-                <Button variant="outline" size="sm" onClick={onEditLocation} className="justify-start">
-                  <MapPin className="h-4 w-4 mr-2" />
-                  Location
-                </Button>
-              )}
-              {onEditSocialMedia && (
-                <Button variant="outline" size="sm" onClick={onEditSocialMedia} className="justify-start">
-                  <Globe className="h-4 w-4 mr-2" />
-                  Social
-                </Button>
-              )}
-              {onEditOrderTypes && (
-                <Button variant="outline" size="sm" onClick={onEditOrderTypes} className="justify-start">
-                  <Truck className="h-4 w-4 mr-2" />
-                  Delivery
-                </Button>
-              )}
-              {onEditTakeout && (
-                <Button variant="outline" size="sm" onClick={onEditTakeout} className="justify-start">
-                  <ShoppingBag className="h-4 w-4 mr-2" />
-                  Takeout
-                </Button>
-              )}
-              {onEditFeatures && (
-                <Button variant="outline" size="sm" onClick={onEditFeatures} className="justify-start">
-                  <Star className="h-4 w-4 mr-2" />
-                  Features
-                </Button>
-              )}
-              {onAddListing && (
-                <Button variant="outline" size="sm" onClick={onAddListing} className="justify-start">
-                  <PlusCircle className="h-4 w-4 mr-2" />
-                  Add Item
-                </Button>
-              )}
-            </div>
-          </CardContent>
-        </Card>
+        <Collapsible open={isQuickEditOpen} onOpenChange={handleQuickEditToggle}>
+          <CollapsibleTrigger asChild>
+            <Button 
+              variant="outline" 
+              className="w-full mb-4 border-primary/30 bg-primary/5 hover:bg-primary/10"
+            >
+              <Settings className="h-4 w-4 mr-2" />
+              Quick Edit Profile
+              <ChevronDown className={`h-4 w-4 ml-auto transition-transform ${isQuickEditOpen ? 'rotate-180' : ''}`} />
+            </Button>
+          </CollapsibleTrigger>
+          <CollapsibleContent>
+            <Card className="mb-4 border-primary/30 bg-primary/5">
+              <CardContent className="pt-4">
+                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
+                  {onEditAbout && (
+                    <Button variant="outline" size="sm" onClick={onEditAbout} className="justify-start">
+                      <FileText className="h-4 w-4 mr-2" />
+                      About
+                    </Button>
+                  )}
+                  {onEditContact && (
+                    <Button variant="outline" size="sm" onClick={onEditContact} className="justify-start">
+                      <Phone className="h-4 w-4 mr-2" />
+                      Contact
+                    </Button>
+                  )}
+                  {onEditHours && (
+                    <Button variant="outline" size="sm" onClick={onEditHours} className="justify-start">
+                      <Clock className="h-4 w-4 mr-2" />
+                      Hours
+                    </Button>
+                  )}
+                  {onEditGallery && (
+                    <Button variant="outline" size="sm" onClick={onEditGallery} className="justify-start">
+                      <Image className="h-4 w-4 mr-2" />
+                      Gallery
+                    </Button>
+                  )}
+                  {onEditChef && (
+                    <Button variant="outline" size="sm" onClick={onEditChef} className="justify-start">
+                      <ChefHat className="h-4 w-4 mr-2" />
+                      Chef
+                    </Button>
+                  )}
+                  {onEditPriceRange && (
+                    <Button variant="outline" size="sm" onClick={onEditPriceRange} className="justify-start">
+                      <DollarSign className="h-4 w-4 mr-2" />
+                      Pricing
+                    </Button>
+                  )}
+                  {onEditLocation && (
+                    <Button variant="outline" size="sm" onClick={onEditLocation} className="justify-start">
+                      <MapPin className="h-4 w-4 mr-2" />
+                      Location
+                    </Button>
+                  )}
+                  {onEditSocialMedia && (
+                    <Button variant="outline" size="sm" onClick={onEditSocialMedia} className="justify-start">
+                      <Globe className="h-4 w-4 mr-2" />
+                      Social
+                    </Button>
+                  )}
+                  {onEditOrderTypes && (
+                    <Button variant="outline" size="sm" onClick={onEditOrderTypes} className="justify-start">
+                      <Truck className="h-4 w-4 mr-2" />
+                      Delivery
+                    </Button>
+                  )}
+                  {onEditTakeout && (
+                    <Button variant="outline" size="sm" onClick={onEditTakeout} className="justify-start">
+                      <ShoppingBag className="h-4 w-4 mr-2" />
+                      Takeout
+                    </Button>
+                  )}
+                  {onEditFeatures && (
+                    <Button variant="outline" size="sm" onClick={onEditFeatures} className="justify-start">
+                      <Star className="h-4 w-4 mr-2" />
+                      Features
+                    </Button>
+                  )}
+                  {onAddListing && (
+                    <Button variant="outline" size="sm" onClick={onAddListing} className="justify-start">
+                      <PlusCircle className="h-4 w-4 mr-2" />
+                      Add Item
+                    </Button>
+                  )}
+                </div>
+              </CardContent>
+            </Card>
+          </CollapsibleContent>
+        </Collapsible>
       )}
 
       {/* Action Buttons */}
@@ -1503,6 +1527,14 @@ export function RestaurantLayout({
         }}
         isBusinessPOS={false}
         userWalletBalance={user?.walletBalance ?? 0}
+      />
+
+      {/* Password Verification Modal for Quick Edit */}
+      <PasswordVerificationModal
+        open={showPasswordVerification}
+        onOpenChange={setShowPasswordVerification}
+        onVerified={handlePasswordVerified}
+        title="Verify Password to Edit Profile"
       />
     </div>
   );

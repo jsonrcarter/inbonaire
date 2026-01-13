@@ -10,7 +10,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import { Loader2, X, Plus, Upload, Image, Calendar, Truck, Gift, Wrench, Camera, DollarSign, MapPin, Globe, Facebook, Instagram, Twitter } from "lucide-react";
+import { Loader2, X, Plus, Upload, Image, Calendar, Truck, Gift, Wrench, Camera, DollarSign, MapPin, Globe, Facebook, Instagram, Twitter, Lock } from "lucide-react";
 
 interface AboutEditorProps {
   open: boolean;
@@ -1330,6 +1330,97 @@ export function SocialMediaEditor({
             Save Changes
           </Button>
         </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+interface PasswordVerificationModalProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onVerified: () => void;
+  title?: string;
+}
+
+export function PasswordVerificationModal({
+  open,
+  onOpenChange,
+  onVerified,
+  title = "Verify Your Password"
+}: PasswordVerificationModalProps) {
+  const [password, setPassword] = useState("");
+  const [isVerifying, setIsVerifying] = useState(false);
+  const [error, setError] = useState("");
+  const { toast } = useToast();
+
+  const handleVerify = async () => {
+    if (!password.trim()) {
+      setError("Please enter your password");
+      return;
+    }
+
+    setIsVerifying(true);
+    setError("");
+
+    try {
+      const response = await apiRequest("POST", "/api/user/verify-password", { password });
+      
+      if (response.ok) {
+        toast({
+          title: "Verified",
+          description: "Password verified successfully",
+        });
+        setPassword("");
+        onOpenChange(false);
+        onVerified();
+      } else {
+        setError("Incorrect password. Please try again.");
+      }
+    } catch (err) {
+      setError("Verification failed. Please try again.");
+    } finally {
+      setIsVerifying(false);
+    }
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <Lock className="h-5 w-5" />
+            {title}
+          </DialogTitle>
+        </DialogHeader>
+        <div className="space-y-4">
+          <p className="text-sm text-muted-foreground">
+            For security, please enter your account password to access profile editing options.
+          </p>
+          <div className="space-y-2">
+            <Label htmlFor="verify-password">Password</Label>
+            <Input
+              id="verify-password"
+              type="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="Enter your password"
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  handleVerify();
+                }
+              }}
+            />
+            {error && <p className="text-sm text-destructive">{error}</p>}
+          </div>
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" onClick={() => onOpenChange(false)}>
+              Cancel
+            </Button>
+            <Button onClick={handleVerify} disabled={isVerifying}>
+              {isVerifying ? "Verifying..." : "Verify"}
+            </Button>
+          </div>
+        </div>
       </DialogContent>
     </Dialog>
   );
