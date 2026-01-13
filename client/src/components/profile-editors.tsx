@@ -6,9 +6,10 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
+import { Card, CardContent } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import { Loader2, X, Plus, Upload } from "lucide-react";
+import { Loader2, X, Plus, Upload, Image, Calendar, Truck, Gift, Wrench, Camera } from "lucide-react";
 
 interface AboutEditorProps {
   open: boolean;
@@ -548,6 +549,483 @@ export function ConsumerProfileEditor({
             Cancel
           </Button>
           <Button onClick={handleSave} disabled={isSaving} data-testid="button-save-profile">
+            {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            Save Changes
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+interface HeroImageEditorProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  businessId: number;
+  currentHeroImage: string;
+  currentProfileImage: string;
+  onSaved?: () => void;
+}
+
+export function HeroImageEditor({
+  open,
+  onOpenChange,
+  businessId,
+  currentHeroImage,
+  currentProfileImage,
+  onSaved
+}: HeroImageEditorProps) {
+  const { toast } = useToast();
+  const [heroImage, setHeroImage] = useState(currentHeroImage);
+  const [profileImage, setProfileImage] = useState(currentProfileImage);
+  const [isSaving, setIsSaving] = useState(false);
+
+  useEffect(() => {
+    setHeroImage(currentHeroImage);
+    setProfileImage(currentProfileImage);
+  }, [currentHeroImage, currentProfileImage, open]);
+
+  const handleSave = async () => {
+    setIsSaving(true);
+    try {
+      await apiRequest("PATCH", `/api/businesses/${businessId}`, {
+        imageUrl: heroImage,
+        profileImageUrl: profileImage
+      });
+      queryClient.invalidateQueries({ queryKey: [`/api/businesses/${businessId}`] });
+      queryClient.invalidateQueries({ queryKey: ['/api/user/business'] });
+      toast({ title: "Images updated successfully" });
+      onOpenChange(false);
+      onSaved?.();
+    } catch (error) {
+      toast({ title: "Failed to save changes", variant: "destructive" });
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-lg">
+        <DialogHeader>
+          <DialogTitle>Edit Hero & Profile Images</DialogTitle>
+        </DialogHeader>
+        <div className="space-y-6 py-4">
+          <div>
+            <Label>Hero Banner Image</Label>
+            <p className="text-sm text-muted-foreground mb-2">This is the large banner image at the top of your profile</p>
+            <Input
+              value={heroImage}
+              onChange={(e) => setHeroImage(e.target.value)}
+              placeholder="Paste image URL..."
+              className="mb-2"
+              data-testid="input-hero-image"
+            />
+            {heroImage && (
+              <div className="relative h-32 rounded-lg overflow-hidden">
+                <img src={heroImage} alt="Hero preview" className="w-full h-full object-cover" />
+              </div>
+            )}
+          </div>
+          <div>
+            <Label>Profile Photo</Label>
+            <p className="text-sm text-muted-foreground mb-2">This circular photo appears in the center of your hero</p>
+            <Input
+              value={profileImage}
+              onChange={(e) => setProfileImage(e.target.value)}
+              placeholder="Paste image URL..."
+              className="mb-2"
+              data-testid="input-profile-image"
+            />
+            {profileImage && (
+              <div className="w-20 h-20 rounded-full overflow-hidden border-4 border-white shadow-lg mx-auto">
+                <img src={profileImage} alt="Profile preview" className="w-full h-full object-cover" />
+              </div>
+            )}
+          </div>
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => onOpenChange(false)}>
+            Cancel
+          </Button>
+          <Button onClick={handleSave} disabled={isSaving}>
+            {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            Save Changes
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+interface BusinessNameEditorProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  businessId: number;
+  currentName: string;
+  onSaved?: () => void;
+}
+
+export function BusinessNameEditor({
+  open,
+  onOpenChange,
+  businessId,
+  currentName,
+  onSaved
+}: BusinessNameEditorProps) {
+  const { toast } = useToast();
+  const [name, setName] = useState(currentName);
+  const [isSaving, setIsSaving] = useState(false);
+
+  useEffect(() => {
+    setName(currentName);
+  }, [currentName, open]);
+
+  const handleSave = async () => {
+    if (!name.trim()) {
+      toast({ title: "Business name is required", variant: "destructive" });
+      return;
+    }
+    setIsSaving(true);
+    try {
+      await apiRequest("PATCH", `/api/businesses/${businessId}`, { name });
+      queryClient.invalidateQueries({ queryKey: [`/api/businesses/${businessId}`] });
+      queryClient.invalidateQueries({ queryKey: ['/api/user/business'] });
+      toast({ title: "Business name updated" });
+      onOpenChange(false);
+      onSaved?.();
+    } catch (error) {
+      toast({ title: "Failed to save changes", variant: "destructive" });
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle>Edit Business Name</DialogTitle>
+        </DialogHeader>
+        <div className="py-4">
+          <Label htmlFor="businessName">Business Name</Label>
+          <Input
+            id="businessName"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="Your business name"
+            className="mt-1.5"
+            data-testid="input-business-name"
+          />
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => onOpenChange(false)}>
+            Cancel
+          </Button>
+          <Button onClick={handleSave} disabled={isSaving}>
+            {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            Save Changes
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+interface KeyFeaturesEditorProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  businessId: number;
+  currentFeatures: string[];
+  onSaved?: () => void;
+}
+
+export function KeyFeaturesEditor({
+  open,
+  onOpenChange,
+  businessId,
+  currentFeatures,
+  onSaved
+}: KeyFeaturesEditorProps) {
+  const { toast } = useToast();
+  const [features, setFeatures] = useState<string[]>(currentFeatures);
+  const [newFeature, setNewFeature] = useState("");
+  const [isSaving, setIsSaving] = useState(false);
+
+  useEffect(() => {
+    setFeatures(currentFeatures.length > 0 ? currentFeatures : [
+      "Quality Products",
+      "Excellent Service",
+      "Competitive Prices"
+    ]);
+  }, [currentFeatures, open]);
+
+  const addFeature = () => {
+    if (newFeature.trim() && features.length < 6) {
+      setFeatures([...features, newFeature.trim()]);
+      setNewFeature("");
+    }
+  };
+
+  const removeFeature = (index: number) => {
+    setFeatures(features.filter((_, i) => i !== index));
+  };
+
+  const handleSave = async () => {
+    setIsSaving(true);
+    try {
+      await apiRequest("PATCH", `/api/businesses/${businessId}`, { keyFeatures: features });
+      queryClient.invalidateQueries({ queryKey: [`/api/businesses/${businessId}`] });
+      toast({ title: "Key features updated" });
+      onOpenChange(false);
+      onSaved?.();
+    } catch (error) {
+      toast({ title: "Failed to save changes", variant: "destructive" });
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle>Edit Key Features</DialogTitle>
+        </DialogHeader>
+        <div className="space-y-4 py-4">
+          <p className="text-sm text-muted-foreground">
+            Highlight what makes your business special (max 6 features)
+          </p>
+          <div className="flex gap-2">
+            <Input
+              value={newFeature}
+              onChange={(e) => setNewFeature(e.target.value)}
+              placeholder="Add a feature..."
+              onKeyDown={(e) => e.key === 'Enter' && addFeature()}
+              disabled={features.length >= 6}
+            />
+            <Button onClick={addFeature} size="icon" disabled={features.length >= 6}>
+              <Plus className="h-4 w-4" />
+            </Button>
+          </div>
+          <div className="space-y-2">
+            {features.map((feature, idx) => (
+              <div key={idx} className="flex items-center gap-2 p-2 bg-muted/50 rounded-lg">
+                <span className="flex-1 text-sm">{feature}</span>
+                <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => removeFeature(idx)}>
+                  <X className="h-3 w-3" />
+                </Button>
+              </div>
+            ))}
+          </div>
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => onOpenChange(false)}>
+            Cancel
+          </Button>
+          <Button onClick={handleSave} disabled={isSaving}>
+            {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            Save Changes
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+interface DeliverySettingsEditorProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  businessId: number;
+  currentSettings: {
+    deliveryAvailable?: boolean;
+    mobileServiceAvailable?: boolean;
+    hasBookingCalendar?: boolean;
+    giftsEnabled?: boolean;
+  };
+  businessType: string;
+  onSaved?: () => void;
+}
+
+export function DeliverySettingsEditor({
+  open,
+  onOpenChange,
+  businessId,
+  currentSettings,
+  businessType,
+  onSaved
+}: DeliverySettingsEditorProps) {
+  const { toast } = useToast();
+  const [settings, setSettings] = useState(currentSettings);
+  const [isSaving, setIsSaving] = useState(false);
+
+  useEffect(() => {
+    setSettings(currentSettings);
+  }, [currentSettings, open]);
+
+  const handleSave = async () => {
+    setIsSaving(true);
+    try {
+      await apiRequest("PATCH", `/api/businesses/${businessId}`, settings);
+      queryClient.invalidateQueries({ queryKey: [`/api/businesses/${businessId}`] });
+      queryClient.invalidateQueries({ queryKey: ['/api/user/business'] });
+      toast({ title: "Order settings updated" });
+      onOpenChange(false);
+      onSaved?.();
+    } catch (error) {
+      toast({ title: "Failed to save changes", variant: "destructive" });
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const settingsConfig = [
+    { key: 'hasBookingCalendar', label: 'Booking Calendar', icon: Calendar, desc: 'Allow customers to book appointments', show: businessType === 'SERVICE' || businessType === 'RESTAURANT' },
+    { key: 'mobileServiceAvailable', label: 'Mobile Service', icon: Wrench, desc: 'Offer services at customer locations', show: businessType === 'SERVICE' },
+    { key: 'deliveryAvailable', label: 'Delivery', icon: Truck, desc: 'Offer delivery to customers', show: true },
+    { key: 'giftsEnabled', label: 'Gift Orders', icon: Gift, desc: 'Allow gift purchases and vouchers', show: true },
+  ];
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle>Order & Service Options</DialogTitle>
+        </DialogHeader>
+        <div className="space-y-4 py-4">
+          {settingsConfig.filter(s => s.show).map(({ key, label, icon: Icon, desc }) => (
+            <Card key={key}>
+              <CardContent className="p-4">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-3">
+                    <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center">
+                      <Icon className="h-5 w-5 text-primary" />
+                    </div>
+                    <div>
+                      <p className="font-medium">{label}</p>
+                      <p className="text-xs text-muted-foreground">{desc}</p>
+                    </div>
+                  </div>
+                  <Switch
+                    checked={settings[key as keyof typeof settings] || false}
+                    onCheckedChange={(checked) => setSettings(prev => ({ ...prev, [key]: checked }))}
+                  />
+                </div>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => onOpenChange(false)}>
+            Cancel
+          </Button>
+          <Button onClick={handleSave} disabled={isSaving}>
+            {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            Save Changes
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+interface ChefProfileEditorProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  businessId: number;
+  currentChefName: string;
+  currentChefBio: string;
+  currentChefPhoto: string;
+  onSaved?: () => void;
+}
+
+export function ChefProfileEditor({
+  open,
+  onOpenChange,
+  businessId,
+  currentChefName,
+  currentChefBio,
+  currentChefPhoto,
+  onSaved
+}: ChefProfileEditorProps) {
+  const { toast } = useToast();
+  const [chefName, setChefName] = useState(currentChefName);
+  const [chefBio, setChefBio] = useState(currentChefBio);
+  const [chefPhoto, setChefPhoto] = useState(currentChefPhoto);
+  const [isSaving, setIsSaving] = useState(false);
+
+  useEffect(() => {
+    setChefName(currentChefName);
+    setChefBio(currentChefBio);
+    setChefPhoto(currentChefPhoto);
+  }, [currentChefName, currentChefBio, currentChefPhoto, open]);
+
+  const handleSave = async () => {
+    setIsSaving(true);
+    try {
+      await apiRequest("PATCH", `/api/businesses/${businessId}`, {
+        chefName,
+        chefBio,
+        chefPhotoUrl: chefPhoto
+      });
+      queryClient.invalidateQueries({ queryKey: [`/api/businesses/${businessId}`] });
+      toast({ title: "Chef profile updated" });
+      onOpenChange(false);
+      onSaved?.();
+    } catch (error) {
+      toast({ title: "Failed to save changes", variant: "destructive" });
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle>Edit Chef Profile</DialogTitle>
+        </DialogHeader>
+        <div className="space-y-4 py-4">
+          <div>
+            <Label htmlFor="chefName">Chef Name</Label>
+            <Input
+              id="chefName"
+              value={chefName}
+              onChange={(e) => setChefName(e.target.value)}
+              placeholder="Chef's name"
+              className="mt-1.5"
+            />
+          </div>
+          <div>
+            <Label htmlFor="chefBio">Chef Bio</Label>
+            <Textarea
+              id="chefBio"
+              value={chefBio}
+              onChange={(e) => setChefBio(e.target.value)}
+              placeholder="Tell customers about your chef's background and expertise..."
+              className="min-h-[100px] mt-1.5"
+            />
+          </div>
+          <div>
+            <Label>Chef Photo</Label>
+            <Input
+              value={chefPhoto}
+              onChange={(e) => setChefPhoto(e.target.value)}
+              placeholder="Paste image URL..."
+              className="mt-1.5 mb-2"
+            />
+            {chefPhoto && (
+              <div className="w-24 h-36 rounded-lg overflow-hidden mx-auto">
+                <img src={chefPhoto} alt="Chef preview" className="w-full h-full object-cover" />
+              </div>
+            )}
+          </div>
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => onOpenChange(false)}>
+            Cancel
+          </Button>
+          <Button onClick={handleSave} disabled={isSaving}>
             {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
             Save Changes
           </Button>

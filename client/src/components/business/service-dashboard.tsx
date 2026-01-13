@@ -53,7 +53,11 @@ import {
   AboutEditor,
   ContactInfoEditor,
   BusinessHoursEditor,
-  GalleryEditor
+  GalleryEditor,
+  HeroImageEditor,
+  BusinessNameEditor,
+  KeyFeaturesEditor,
+  DeliverySettingsEditor
 } from "@/components/profile-editors";
 import { AddListingModal } from "@/components/add-listing-modal";
 import { apiRequest, queryClient } from "@/lib/queryClient";
@@ -126,6 +130,10 @@ export function ServiceDashboard({ businessAccount, business }: ServiceDashboard
   const [isHoursEditorOpen, setIsHoursEditorOpen] = useState(false);
   const [isGalleryEditorOpen, setIsGalleryEditorOpen] = useState(false);
   const [isAddListingOpen, setIsAddListingOpen] = useState(false);
+  const [isHeroEditorOpen, setIsHeroEditorOpen] = useState(false);
+  const [isNameEditorOpen, setIsNameEditorOpen] = useState(false);
+  const [isFeaturesEditorOpen, setIsFeaturesEditorOpen] = useState(false);
+  const [isOrderTypesEditorOpen, setIsOrderTypesEditorOpen] = useState(false);
 
   const { data: services = [] } = useQuery<BusinessService[]>({
     queryKey: [`/api/business/${business?.id}/services`],
@@ -368,6 +376,10 @@ export function ServiceDashboard({ businessAccount, business }: ServiceDashboard
               onEditHours={() => setIsHoursEditorOpen(true)}
               onEditGallery={() => setIsGalleryEditorOpen(true)}
               onAddListing={() => setIsAddListingOpen(true)}
+              onEditHero={() => setIsHeroEditorOpen(true)}
+              onEditName={() => setIsNameEditorOpen(true)}
+              onEditFeatures={() => setIsFeaturesEditorOpen(true)}
+              onEditOrderTypes={() => setIsOrderTypesEditorOpen(true)}
             />
           </div>
 
@@ -414,6 +426,45 @@ export function ServiceDashboard({ businessAccount, business }: ServiceDashboard
             }}
             businessId={business?.id || 0}
             businessType="SERVICE"
+          />
+
+          <HeroImageEditor
+            open={isHeroEditorOpen}
+            onOpenChange={setIsHeroEditorOpen}
+            businessId={business?.id || 0}
+            currentHeroImage={business?.imageUrl || ""}
+            currentProfileImage={business?.profileImageUrl || ""}
+            onSaved={() => queryClient.invalidateQueries({ queryKey: ['/api/user/business'] })}
+          />
+
+          <BusinessNameEditor
+            open={isNameEditorOpen}
+            onOpenChange={setIsNameEditorOpen}
+            businessId={business?.id || 0}
+            currentName={business?.name || ""}
+            onSaved={() => queryClient.invalidateQueries({ queryKey: ['/api/user/business'] })}
+          />
+
+          <KeyFeaturesEditor
+            open={isFeaturesEditorOpen}
+            onOpenChange={setIsFeaturesEditorOpen}
+            businessId={business?.id || 0}
+            currentFeatures={business?.keyFeatures || []}
+            onSaved={() => queryClient.invalidateQueries({ queryKey: ['/api/user/business'] })}
+          />
+
+          <DeliverySettingsEditor
+            open={isOrderTypesEditorOpen}
+            onOpenChange={setIsOrderTypesEditorOpen}
+            businessId={business?.id || 0}
+            currentSettings={{
+              deliveryAvailable: business?.deliveryAvailable,
+              mobileServiceAvailable: business?.mobileServiceAvailable,
+              hasBookingCalendar: business?.hasBookingCalendar,
+              giftsEnabled: business?.giftsEnabled
+            }}
+            businessType="SERVICE"
+            onSaved={() => queryClient.invalidateQueries({ queryKey: ['/api/user/business'] })}
           />
         </TabsContent>
 

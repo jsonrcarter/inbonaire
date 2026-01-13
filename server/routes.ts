@@ -2818,6 +2818,84 @@ app.post("/api/business/setup", async (req, res) => {
     }
   });
 
+  // PATCH endpoint for updating business details (owner only)
+  app.patch("/api/businesses/:id", async (req, res) => {
+    if (!req.isAuthenticated()) return res.sendStatus(401);
+
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid business ID" });
+      }
+
+      const business = await storage.getBusiness(id);
+      if (!business) {
+        return res.status(404).json({ message: "Business not found" });
+      }
+
+      // Verify ownership
+      if (business.ownerId !== req.user.id) {
+        return res.status(403).json({ message: "Not authorized to update this business" });
+      }
+
+      // Extract updateable fields from request body
+      const {
+        name,
+        description,
+        address,
+        phone,
+        email,
+        website,
+        imageUrl,
+        profileImageUrl,
+        galleryImages,
+        cuisineCategories,
+        priceRange,
+        operatingHours,
+        businessHours,
+        deliveryAvailable,
+        mobileServiceAvailable,
+        hasBookingCalendar,
+        giftsEnabled,
+        chefName,
+        chefBio,
+        chefPhotoUrl,
+        keyFeatures
+      } = req.body;
+
+      // Build update object with only provided fields
+      const updateData: any = {};
+      if (name !== undefined) updateData.name = name;
+      if (description !== undefined) updateData.description = description;
+      if (address !== undefined) updateData.address = address;
+      if (phone !== undefined) updateData.phone = phone;
+      if (email !== undefined) updateData.email = email;
+      if (website !== undefined) updateData.website = website;
+      if (imageUrl !== undefined) updateData.imageUrl = imageUrl;
+      if (profileImageUrl !== undefined) updateData.profileImageUrl = profileImageUrl;
+      if (galleryImages !== undefined) updateData.galleryImages = galleryImages;
+      if (cuisineCategories !== undefined) updateData.cuisineCategories = cuisineCategories;
+      if (priceRange !== undefined) updateData.priceRange = priceRange;
+      if (operatingHours !== undefined) updateData.businessHours = operatingHours;
+      if (businessHours !== undefined) updateData.businessHours = businessHours;
+      if (deliveryAvailable !== undefined) updateData.deliveryAvailable = deliveryAvailable;
+      if (mobileServiceAvailable !== undefined) updateData.mobileServiceAvailable = mobileServiceAvailable;
+      if (hasBookingCalendar !== undefined) updateData.hasBookingCalendar = hasBookingCalendar;
+      if (giftsEnabled !== undefined) updateData.giftsEnabled = giftsEnabled;
+      if (chefName !== undefined) updateData.chefName = chefName;
+      if (chefBio !== undefined) updateData.chefBio = chefBio;
+      if (chefPhotoUrl !== undefined) updateData.chefPhotoUrl = chefPhotoUrl;
+      if (keyFeatures !== undefined) updateData.keyFeatures = keyFeatures;
+
+      // Perform update
+      const updatedBusiness = await storage.updateBusiness(id, updateData);
+      res.json(updatedBusiness);
+    } catch (error) {
+      console.error("Error updating business:", error);
+      res.status(500).json({ message: "Failed to update business" });
+    }
+  });
+
   // Deals routes
   app.get("/api/deals", async (req, res) => {
     try {

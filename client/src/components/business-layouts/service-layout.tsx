@@ -77,6 +77,10 @@ interface ServiceLayoutProps {
   onEditHours?: () => void;
   onEditGallery?: () => void;
   onAddListing?: () => void;
+  onEditHero?: () => void;
+  onEditName?: () => void;
+  onEditFeatures?: () => void;
+  onEditOrderTypes?: () => void;
 }
 
 export function ServiceLayout({ 
@@ -91,7 +95,11 @@ export function ServiceLayout({
   onEditContact,
   onEditHours,
   onEditGallery,
-  onAddListing
+  onAddListing,
+  onEditHero,
+  onEditName,
+  onEditFeatures,
+  onEditOrderTypes
 }: ServiceLayoutProps) {
   const { toast } = useToast();
   const [selectedService, setSelectedService] = useState<ServiceItem | null>(null);
@@ -159,12 +167,26 @@ export function ServiceLayout({
   return (
     <div className="max-w-6xl mx-auto space-y-6">
       {/* Hero Section with Profile Photo */}
-      <div className="relative h-64 md:h-80 rounded-xl overflow-hidden">
+      <div className="relative h-64 md:h-80 rounded-xl overflow-hidden group">
         <img 
           src={business.imageUrl}
           alt={business.name}
           className="w-full h-full object-cover"
         />
+
+        {/* Edit Hero Button - Owner Only */}
+        {isOwner && onEditHero && (
+          <Button 
+            variant="secondary" 
+            size="sm" 
+            className="absolute top-3 right-3 opacity-0 group-hover:opacity-100 transition-opacity shadow-lg"
+            onClick={onEditHero}
+            data-testid="button-edit-hero"
+          >
+            <Pencil className="h-4 w-4 mr-1" />
+            Edit Images
+          </Button>
+        )}
 
         {/* Profile Photo Thumbnail - Centered */}
         <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2">
@@ -183,6 +205,11 @@ export function ServiceLayout({
         <div className="flex items-center justify-center gap-2">
           <h1 className="text-3xl font-bold">{business.name}</h1>
           <PremiumTag isPremium={business.isPremium || false} size="lg" />
+          {isOwner && onEditName && (
+            <Button variant="ghost" size="sm" onClick={onEditName} data-testid="button-edit-name">
+              <Pencil className="h-4 w-4" />
+            </Button>
+          )}
         </div>
       </div>
 
