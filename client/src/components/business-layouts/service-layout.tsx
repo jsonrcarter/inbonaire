@@ -81,6 +81,9 @@ interface ServiceLayoutProps {
   onEditName?: () => void;
   onEditFeatures?: () => void;
   onEditOrderTypes?: () => void;
+  onEditPriceRange?: () => void;
+  onEditLocation?: () => void;
+  onEditSocialMedia?: () => void;
 }
 
 export function ServiceLayout({ 
@@ -99,7 +102,10 @@ export function ServiceLayout({
   onEditHero,
   onEditName,
   onEditFeatures,
-  onEditOrderTypes
+  onEditOrderTypes,
+  onEditPriceRange,
+  onEditLocation,
+  onEditSocialMedia
 }: ServiceLayoutProps) {
   const { toast } = useToast();
   const [selectedService, setSelectedService] = useState<ServiceItem | null>(null);

@@ -87,6 +87,9 @@ interface RetailLayoutProps {
   onEditName?: () => void;
   onEditFeatures?: () => void;
   onEditOrderTypes?: () => void;
+  onEditPriceRange?: () => void;
+  onEditLocation?: () => void;
+  onEditSocialMedia?: () => void;
 }
 
 export function RetailLayout({ 
@@ -104,7 +107,10 @@ export function RetailLayout({
   onEditHero,
   onEditName,
   onEditFeatures,
-  onEditOrderTypes
+  onEditOrderTypes,
+  onEditPriceRange,
+  onEditLocation,
+  onEditSocialMedia
 }: RetailLayoutProps) {
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
   const [searchTerm, setSearchTerm] = useState("");

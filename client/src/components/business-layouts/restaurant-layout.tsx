@@ -109,6 +109,10 @@ interface RestaurantLayoutProps {
   onEditName?: () => void;
   onEditFeatures?: () => void;
   onEditOrderTypes?: () => void;
+  onEditPriceRange?: () => void;
+  onEditLocation?: () => void;
+  onEditSocialMedia?: () => void;
+  onEditTakeout?: () => void;
 }
 
 // Gallery Content Component with auto-scroll to selected photo
@@ -177,7 +181,11 @@ export function RestaurantLayout({
   onEditHero,
   onEditName,
   onEditFeatures,
-  onEditOrderTypes
+  onEditOrderTypes,
+  onEditPriceRange,
+  onEditLocation,
+  onEditSocialMedia,
+  onEditTakeout
 }: RestaurantLayoutProps) {
   const { user } = useAuth();
   const { toast } = useToast();

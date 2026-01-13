@@ -15,7 +15,16 @@ import {
   AboutEditor,
   ContactInfoEditor,
   BusinessHoursEditor,
-  GalleryEditor
+  GalleryEditor,
+  HeroImageEditor,
+  BusinessNameEditor,
+  KeyFeaturesEditor,
+  DeliverySettingsEditor,
+  ChefProfileEditor,
+  PriceRangeEditor,
+  LocationEditor,
+  SocialMediaEditor,
+  TakeoutEditor
 } from "@/components/profile-editors";
 import { 
   businessHeroImages, 
@@ -104,6 +113,15 @@ export default function BusinessDetailPage() {
   const [isHoursEditorOpen, setIsHoursEditorOpen] = useState(false);
   const [isGalleryEditorOpen, setIsGalleryEditorOpen] = useState(false);
   const [isAddListingOpen, setIsAddListingOpen] = useState(false);
+  const [isHeroEditorOpen, setIsHeroEditorOpen] = useState(false);
+  const [isNameEditorOpen, setIsNameEditorOpen] = useState(false);
+  const [isFeaturesEditorOpen, setIsFeaturesEditorOpen] = useState(false);
+  const [isOrderTypesEditorOpen, setIsOrderTypesEditorOpen] = useState(false);
+  const [isChefEditorOpen, setIsChefEditorOpen] = useState(false);
+  const [isPriceRangeEditorOpen, setIsPriceRangeEditorOpen] = useState(false);
+  const [isLocationEditorOpen, setIsLocationEditorOpen] = useState(false);
+  const [isSocialMediaEditorOpen, setIsSocialMediaEditorOpen] = useState(false);
+  const [isTakeoutEditorOpen, setIsTakeoutEditorOpen] = useState(false);
   
   // Cart state for shop and service businesses
   const [cartItems, dispatchCart] = useReducer(cartReducer, []);
@@ -270,6 +288,15 @@ export default function BusinessDetailPage() {
             onEditHours={() => setIsHoursEditorOpen(true)}
             onEditGallery={() => setIsGalleryEditorOpen(true)}
             onAddListing={() => setIsAddListingOpen(true)}
+            onEditHero={() => setIsHeroEditorOpen(true)}
+            onEditName={() => setIsNameEditorOpen(true)}
+            onEditFeatures={() => setIsFeaturesEditorOpen(true)}
+            onEditOrderTypes={() => setIsOrderTypesEditorOpen(true)}
+            onEditChef={() => setIsChefEditorOpen(true)}
+            onEditPriceRange={() => setIsPriceRangeEditorOpen(true)}
+            onEditLocation={() => setIsLocationEditorOpen(true)}
+            onEditSocialMedia={() => setIsSocialMediaEditorOpen(true)}
+            onEditTakeout={() => setIsTakeoutEditorOpen(true)}
           />
         );
 
@@ -301,6 +328,13 @@ export default function BusinessDetailPage() {
             onEditHours={() => setIsHoursEditorOpen(true)}
             onEditGallery={() => setIsGalleryEditorOpen(true)}
             onAddListing={() => setIsAddListingOpen(true)}
+            onEditHero={() => setIsHeroEditorOpen(true)}
+            onEditName={() => setIsNameEditorOpen(true)}
+            onEditFeatures={() => setIsFeaturesEditorOpen(true)}
+            onEditOrderTypes={() => setIsOrderTypesEditorOpen(true)}
+            onEditPriceRange={() => setIsPriceRangeEditorOpen(true)}
+            onEditLocation={() => setIsLocationEditorOpen(true)}
+            onEditSocialMedia={() => setIsSocialMediaEditorOpen(true)}
           />
         );
 
@@ -326,6 +360,13 @@ export default function BusinessDetailPage() {
             onEditHours={() => setIsHoursEditorOpen(true)}
             onEditGallery={() => setIsGalleryEditorOpen(true)}
             onAddListing={() => setIsAddListingOpen(true)}
+            onEditHero={() => setIsHeroEditorOpen(true)}
+            onEditName={() => setIsNameEditorOpen(true)}
+            onEditFeatures={() => setIsFeaturesEditorOpen(true)}
+            onEditOrderTypes={() => setIsOrderTypesEditorOpen(true)}
+            onEditPriceRange={() => setIsPriceRangeEditorOpen(true)}
+            onEditLocation={() => setIsLocationEditorOpen(true)}
+            onEditSocialMedia={() => setIsSocialMediaEditorOpen(true)}
           />
         );
 
@@ -377,16 +418,16 @@ export default function BusinessDetailPage() {
       {isOwner && business && (
         <>
           <AboutEditor
-            isOpen={isAboutEditorOpen}
-            onClose={() => setIsAboutEditorOpen(false)}
+            open={isAboutEditorOpen}
+            onOpenChange={setIsAboutEditorOpen}
             businessId={business.id}
             currentDescription={business.description || ''}
-            currentTagline={business.tagline || ''}
+            currentCuisineCategories={business.cuisineCategories || []}
           />
           
           <ContactInfoEditor
-            isOpen={isContactEditorOpen}
-            onClose={() => setIsContactEditorOpen(false)}
+            open={isContactEditorOpen}
+            onOpenChange={setIsContactEditorOpen}
             businessId={business.id}
             currentAddress={business.address || ''}
             currentPhone={business.phone || ''}
@@ -395,18 +436,103 @@ export default function BusinessDetailPage() {
           />
           
           <BusinessHoursEditor
-            isOpen={isHoursEditorOpen}
-            onClose={() => setIsHoursEditorOpen(false)}
+            open={isHoursEditorOpen}
+            onOpenChange={setIsHoursEditorOpen}
             businessId={business.id}
-            currentHours={business.businessHours || {}}
+            currentHours={business.operatingHours || {
+              Monday: { open: "09:00", close: "22:00", closed: false },
+              Tuesday: { open: "09:00", close: "22:00", closed: false },
+              Wednesday: { open: "09:00", close: "22:00", closed: false },
+              Thursday: { open: "09:00", close: "22:00", closed: false },
+              Friday: { open: "09:00", close: "22:00", closed: false },
+              Saturday: { open: "10:00", close: "23:00", closed: false },
+              Sunday: { open: "10:00", close: "21:00", closed: false }
+            }}
           />
           
           <GalleryEditor
-            isOpen={isGalleryEditorOpen}
-            onClose={() => setIsGalleryEditorOpen(false)}
+            open={isGalleryEditorOpen}
+            onOpenChange={setIsGalleryEditorOpen}
             businessId={business.id}
-            currentPhotos={business.galleryPhotos || []}
+            currentImages={business.galleryImages || []}
           />
+
+          <HeroImageEditor
+            open={isHeroEditorOpen}
+            onOpenChange={setIsHeroEditorOpen}
+            businessId={business.id}
+            currentHeroImage={business.imageUrl || ''}
+            currentProfileImage={business.profileImageUrl || ''}
+          />
+
+          <BusinessNameEditor
+            open={isNameEditorOpen}
+            onOpenChange={setIsNameEditorOpen}
+            businessId={business.id}
+            currentName={business.name || ''}
+          />
+
+          <KeyFeaturesEditor
+            open={isFeaturesEditorOpen}
+            onOpenChange={setIsFeaturesEditorOpen}
+            businessId={business.id}
+            currentFeatures={business.keyFeatures || []}
+          />
+
+          <DeliverySettingsEditor
+            open={isOrderTypesEditorOpen}
+            onOpenChange={setIsOrderTypesEditorOpen}
+            businessId={business.id}
+            currentSettings={{
+              deliveryAvailable: business.deliveryAvailable || false,
+              mobileServiceAvailable: business.mobileServiceAvailable || false,
+              hasBookingCalendar: business.hasBookingCalendar || false,
+              giftsEnabled: business.giftsEnabled || false
+            }}
+            businessType={business.businessType}
+          />
+
+          <PriceRangeEditor
+            open={isPriceRangeEditorOpen}
+            onOpenChange={setIsPriceRangeEditorOpen}
+            businessId={business.id}
+            currentPriceRange={business.priceRange || 'MEDIUM'}
+          />
+
+          <LocationEditor
+            open={isLocationEditorOpen}
+            onOpenChange={setIsLocationEditorOpen}
+            businessId={business.id}
+            currentLatitude={business.latitude}
+            currentLongitude={business.longitude}
+          />
+
+          <SocialMediaEditor
+            open={isSocialMediaEditorOpen}
+            onOpenChange={setIsSocialMediaEditorOpen}
+            businessId={business.id}
+            currentSocialMedia={business.socialMedia || {}}
+          />
+
+          {business.businessType === 'RESTAURANT' && (
+            <>
+              <ChefProfileEditor
+                open={isChefEditorOpen}
+                onOpenChange={setIsChefEditorOpen}
+                businessId={business.id}
+                currentChefName={business.chefName || ''}
+                currentChefBio={business.chefBio || ''}
+                currentChefPhoto={business.chefPhotoUrl || ''}
+              />
+
+              <TakeoutEditor
+                open={isTakeoutEditorOpen}
+                onOpenChange={setIsTakeoutEditorOpen}
+                businessId={business.id}
+                currentTakeoutAvailable={business.takeoutAvailable || false}
+              />
+            </>
+          )}
 
           <AddListingModal
             isOpen={isAddListingOpen}
