@@ -41,12 +41,21 @@ import {
   Mail,
   Phone,
   Briefcase,
-  ClipboardList
+  ClipboardList,
+  User
 } from "lucide-react";
 import { InventoryTabContent } from "@/components/business/inventory-tab-content";
 import { POSSystem } from "@/components/business/pos-system";
 import { OrderManagement } from "@/components/business/order-management";
 import { QreditManagement } from "@/components/business/qredit-management";
+import { ServiceLayout } from "@/components/business-layouts/service-layout";
+import { 
+  AboutEditor,
+  ContactInfoEditor,
+  BusinessHoursEditor,
+  GalleryEditor
+} from "@/components/profile-editors";
+import { AddListingModal } from "@/components/add-listing-modal";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { ShoppingCart } from "lucide-react";
@@ -111,6 +120,12 @@ export function ServiceDashboard({ businessAccount, business }: ServiceDashboard
   const [isStaffDialogOpen, setIsStaffDialogOpen] = useState(false);
   const [editingStaff, setEditingStaff] = useState<StaffMember | null>(null);
   const [staffForm, setStaffForm] = useState({ name: "", email: "", phone: "" });
+
+  const [isAboutEditorOpen, setIsAboutEditorOpen] = useState(false);
+  const [isContactEditorOpen, setIsContactEditorOpen] = useState(false);
+  const [isHoursEditorOpen, setIsHoursEditorOpen] = useState(false);
+  const [isGalleryEditorOpen, setIsGalleryEditorOpen] = useState(false);
+  const [isAddListingOpen, setIsAddListingOpen] = useState(false);
 
   const { data: services = [] } = useQuery<BusinessService[]>({
     queryKey: [`/api/business/${business?.id}/services`],
@@ -262,6 +277,10 @@ export function ServiceDashboard({ businessAccount, business }: ServiceDashboard
       <Tabs value={activeTab} onValueChange={setActiveTab}>
         <ScrollArea className="w-full whitespace-nowrap mb-4">
           <TabsList className="inline-flex w-max">
+            <TabsTrigger value="profile" className="flex items-center gap-2">
+              <User className="h-4 w-4" />
+              {t("business.dashboard.tabs.profile", "Profile")}
+            </TabsTrigger>
             <TabsTrigger value="overview" className="flex items-center gap-2">
               <Home className="h-4 w-4" />
               {t("business.dashboard.tabs.overview")}
@@ -301,6 +320,102 @@ export function ServiceDashboard({ businessAccount, business }: ServiceDashboard
           </TabsList>
           <ScrollBar orientation="horizontal" />
         </ScrollArea>
+
+        <TabsContent value="profile">
+          <div className="space-y-4">
+            <Card className="border-purple-200 bg-purple-50/50">
+              <CardContent className="p-4">
+                <div className="flex items-center gap-3">
+                  <User className="h-5 w-5 text-purple-600" />
+                  <div>
+                    <p className="font-medium text-purple-900">Service Business Profile Preview</p>
+                    <p className="text-sm text-purple-700">This is how customers see your business. Click edit buttons to make changes.</p>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+            <ServiceLayout
+              business={{
+                id: business?.id || 0,
+                name: business?.name || "",
+                description: business?.description || "",
+                address: business?.address || "",
+                phone: business?.phone || "",
+                imageUrl: business?.imageUrl || "https://images.unsplash.com/photo-1560066984-138dadb4c035?w=800&h=400&fit=crop",
+                profileImageUrl: business?.profileImageUrl,
+                rating: business?.rating,
+                priceRange: business?.priceRange || "$$",
+                isPremium: business?.isPremium,
+                premiumStatus: business?.premiumStatus,
+                deliveryAvailable: business?.deliveryAvailable
+              }}
+              services={services.map((s: BusinessService) => {
+                const priceNum = s.price ? parseFloat(s.price) : 0;
+                return {
+                  id: s.id,
+                  name: s.name,
+                  description: s.description || "",
+                  price: isNaN(priceNum) ? "0" : priceNum.toFixed(2),
+                  duration: `${s.duration} min`,
+                  category: "Services",
+                  popular: false
+                };
+              })}
+              photoGallery={business?.galleryImages || []}
+              isOwner={true}
+              onEditAbout={() => setIsAboutEditorOpen(true)}
+              onEditContact={() => setIsContactEditorOpen(true)}
+              onEditHours={() => setIsHoursEditorOpen(true)}
+              onEditGallery={() => setIsGalleryEditorOpen(true)}
+              onAddListing={() => setIsAddListingOpen(true)}
+            />
+          </div>
+
+          <AboutEditor
+            open={isAboutEditorOpen}
+            onOpenChange={setIsAboutEditorOpen}
+            businessId={business?.id || 0}
+            currentDescription={business?.description || ""}
+            currentCuisineCategories={[]}
+            onSaved={() => queryClient.invalidateQueries({ queryKey: [`/api/businesses/${business?.id}`] })}
+          />
+
+          <ContactInfoEditor
+            open={isContactEditorOpen}
+            onOpenChange={setIsContactEditorOpen}
+            businessId={business?.id || 0}
+            currentAddress={business?.address || ""}
+            currentPhone={business?.phone || ""}
+            currentEmail={business?.email || ""}
+            onSaved={() => queryClient.invalidateQueries({ queryKey: [`/api/businesses/${business?.id}`] })}
+          />
+
+          <BusinessHoursEditor
+            open={isHoursEditorOpen}
+            onOpenChange={setIsHoursEditorOpen}
+            businessId={business?.id || 0}
+            currentHours={business?.businessHours || {}}
+            onSaved={() => queryClient.invalidateQueries({ queryKey: [`/api/businesses/${business?.id}`] })}
+          />
+
+          <GalleryEditor
+            open={isGalleryEditorOpen}
+            onOpenChange={setIsGalleryEditorOpen}
+            businessId={business?.id || 0}
+            currentImages={business?.galleryImages || []}
+            onSaved={() => queryClient.invalidateQueries({ queryKey: [`/api/businesses/${business?.id}`] })}
+          />
+
+          <AddListingModal
+            isOpen={isAddListingOpen}
+            onClose={() => {
+              setIsAddListingOpen(false);
+              queryClient.invalidateQueries({ queryKey: [`/api/business/${business?.id}/services`] });
+            }}
+            businessId={business?.id || 0}
+            businessType="SERVICE"
+          />
+        </TabsContent>
 
         <TabsContent value="overview">
           <div className="space-y-6">

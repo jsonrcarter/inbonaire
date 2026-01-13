@@ -43,13 +43,22 @@ import {
   Trash2,
   Coins,
   Mail,
-  Phone
+  Phone,
+  User
 } from "lucide-react";
 import { MenuItemsTabContent } from "@/components/business/menu-items-tab-content";
 import { InventoryTabContent } from "@/components/business/inventory-tab-content";
 import { POSSystem } from "@/components/business/pos-system";
 import { OrderManagement } from "@/components/business/order-management";
 import { QreditManagement } from "@/components/business/qredit-management";
+import { RestaurantLayout } from "@/components/business-layouts/restaurant-layout";
+import { 
+  AboutEditor,
+  ContactInfoEditor,
+  BusinessHoursEditor,
+  GalleryEditor
+} from "@/components/profile-editors";
+import { AddListingModal } from "@/components/add-listing-modal";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { useLanguage } from "@/hooks/use-language";
@@ -86,6 +95,12 @@ export function RestaurantDashboard({ businessAccount, business }: RestaurantDas
   const [isStaffDialogOpen, setIsStaffDialogOpen] = useState(false);
   const [editingStaff, setEditingStaff] = useState<StaffMember | null>(null);
   const [staffForm, setStaffForm] = useState({ name: "", email: "", phone: "" });
+
+  const [isAboutEditorOpen, setIsAboutEditorOpen] = useState(false);
+  const [isContactEditorOpen, setIsContactEditorOpen] = useState(false);
+  const [isHoursEditorOpen, setIsHoursEditorOpen] = useState(false);
+  const [isGalleryEditorOpen, setIsGalleryEditorOpen] = useState(false);
+  const [isAddListingOpen, setIsAddListingOpen] = useState(false);
 
   const { data: menuItems = [] } = useQuery<any[]>({
     queryKey: [`/api/menu-items/${business?.id}`],
@@ -214,6 +229,10 @@ export function RestaurantDashboard({ businessAccount, business }: RestaurantDas
       <Tabs value={activeTab} onValueChange={setActiveTab}>
         <ScrollArea className="w-full whitespace-nowrap mb-4">
           <TabsList className="inline-flex w-max">
+            <TabsTrigger value="profile" className="flex items-center gap-2">
+              <User className="h-4 w-4" />
+              {t("business.dashboard.tabs.profile", "Profile")}
+            </TabsTrigger>
             <TabsTrigger value="overview" className="flex items-center gap-2">
               <Home className="h-4 w-4" />
               {t("business.dashboard.tabs.overview")}
@@ -253,6 +272,107 @@ export function RestaurantDashboard({ businessAccount, business }: RestaurantDas
           </TabsList>
           <ScrollBar orientation="horizontal" />
         </ScrollArea>
+
+        <TabsContent value="profile">
+          <div className="space-y-4">
+            <Card className="border-orange-200 bg-orange-50/50">
+              <CardContent className="p-4">
+                <div className="flex items-center gap-3">
+                  <User className="h-5 w-5 text-orange-600" />
+                  <div>
+                    <p className="font-medium text-orange-900">Restaurant Profile Preview</p>
+                    <p className="text-sm text-orange-700">This is how customers see your restaurant. Click edit buttons to make changes.</p>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+            <RestaurantLayout
+              business={{
+                id: business?.id || 0,
+                name: business?.name || "",
+                description: business?.description || "",
+                address: business?.address || "",
+                phone: business?.phone || "",
+                email: business?.email,
+                website: business?.website,
+                imageUrl: business?.imageUrl || "https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?w=800&h=400&fit=crop",
+                rating: business?.rating,
+                priceRange: business?.priceRange || "$$",
+                isPremium: business?.isPremium,
+                premiumStatus: business?.premiumStatus,
+                deliveryAvailable: business?.deliveryAvailable,
+                chefName: business?.chefName,
+                chefBio: business?.chefBio,
+                chefPhotoUrl: business?.chefPhotoUrl,
+                cuisineCategories: business?.cuisineCategories || [],
+                operatingHours: business?.businessHours || {},
+                galleryImages: business?.galleryImages || []
+              }}
+              menuItems={menuItems.map((item: any) => ({
+                id: item.id,
+                name: item.name,
+                description: item.description || "",
+                price: item.price?.toString() || "0",
+                image: item.imageUrl || "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=400&h=300&fit=crop",
+                category: item.category || "Main",
+                dietary: item.dietaryInfo || [],
+                popular: item.isPopular || false,
+                isPopular: item.isPopular || false
+              }))}
+              isOwner={true}
+              onEditAbout={() => setIsAboutEditorOpen(true)}
+              onEditContact={() => setIsContactEditorOpen(true)}
+              onEditHours={() => setIsHoursEditorOpen(true)}
+              onEditGallery={() => setIsGalleryEditorOpen(true)}
+              onAddListing={() => setIsAddListingOpen(true)}
+            />
+          </div>
+
+          <AboutEditor
+            open={isAboutEditorOpen}
+            onOpenChange={setIsAboutEditorOpen}
+            businessId={business?.id || 0}
+            currentDescription={business?.description || ""}
+            currentCuisineCategories={business?.cuisineCategories || []}
+            onSaved={() => queryClient.invalidateQueries({ queryKey: [`/api/businesses/${business?.id}`] })}
+          />
+
+          <ContactInfoEditor
+            open={isContactEditorOpen}
+            onOpenChange={setIsContactEditorOpen}
+            businessId={business?.id || 0}
+            currentAddress={business?.address || ""}
+            currentPhone={business?.phone || ""}
+            currentEmail={business?.email || ""}
+            onSaved={() => queryClient.invalidateQueries({ queryKey: [`/api/businesses/${business?.id}`] })}
+          />
+
+          <BusinessHoursEditor
+            open={isHoursEditorOpen}
+            onOpenChange={setIsHoursEditorOpen}
+            businessId={business?.id || 0}
+            currentHours={business?.businessHours || {}}
+            onSaved={() => queryClient.invalidateQueries({ queryKey: [`/api/businesses/${business?.id}`] })}
+          />
+
+          <GalleryEditor
+            open={isGalleryEditorOpen}
+            onOpenChange={setIsGalleryEditorOpen}
+            businessId={business?.id || 0}
+            currentImages={business?.galleryImages || []}
+            onSaved={() => queryClient.invalidateQueries({ queryKey: [`/api/businesses/${business?.id}`] })}
+          />
+
+          <AddListingModal
+            isOpen={isAddListingOpen}
+            onClose={() => {
+              setIsAddListingOpen(false);
+              queryClient.invalidateQueries({ queryKey: [`/api/menu-items/${business?.id}`] });
+            }}
+            businessId={business?.id || 0}
+            businessType="RESTAURANT"
+          />
+        </TabsContent>
 
         <TabsContent value="overview">
           <div className="space-y-6">
