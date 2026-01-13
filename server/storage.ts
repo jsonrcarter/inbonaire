@@ -5295,11 +5295,47 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getUsersSubscribedToDeals(): Promise<{ userId: number; endpoint: string; p256dh: string; auth: string; }[]> {
-    return [];
+    // Get all preferences where deals = true
+    const preferences = await db.select()
+      .from(notificationPreferences)
+      .where(eq(notificationPreferences.deals, true));
+    
+    // Get subscriptions for those users
+    const results: { userId: number; endpoint: string; p256dh: string; auth: string; }[] = [];
+    for (const pref of preferences) {
+      const subscription = await this.getNotificationSubscription(pref.userId);
+      if (subscription) {
+        results.push({
+          userId: pref.userId,
+          endpoint: subscription.endpoint,
+          p256dh: subscription.p256dh,
+          auth: subscription.auth
+        });
+      }
+    }
+    return results;
   }
 
   async getUsersSubscribedToEvents(): Promise<{ userId: number; endpoint: string; p256dh: string; auth: string; }[]> {
-    return [];
+    // Get all preferences where events = true
+    const preferences = await db.select()
+      .from(notificationPreferences)
+      .where(eq(notificationPreferences.events, true));
+    
+    // Get subscriptions for those users
+    const results: { userId: number; endpoint: string; p256dh: string; auth: string; }[] = [];
+    for (const pref of preferences) {
+      const subscription = await this.getNotificationSubscription(pref.userId);
+      if (subscription) {
+        results.push({
+          userId: pref.userId,
+          endpoint: subscription.endpoint,
+          p256dh: subscription.p256dh,
+          auth: subscription.auth
+        });
+      }
+    }
+    return results;
   }
 
   // Payment Methods - Real database implementation
