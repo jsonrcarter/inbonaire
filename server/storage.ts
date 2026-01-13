@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import {
   users, User, InsertUser,
   businesses, Business, InsertBusiness,
@@ -99,7 +100,9 @@ import {
   systemHealthMetrics, SystemHealthMetric, InsertSystemHealthMetric,
   adminActivityLog, AdminActivityLog, InsertAdminActivityLog,
   // Trading/Marketplace
-  tradingItems, TradingItem, InsertTradingItem
+  tradingItems, TradingItem, InsertTradingItem,
+  // QR Tokens
+  qrTokens, QrToken, InsertQrToken
 } from "@shared/schema";
 import expressSession from "express-session";
 import createMemoryStore from "memorystore";
@@ -312,6 +315,15 @@ export interface IStorage {
   deleteTradingItem(id: number): Promise<void>;
   incrementTradingItemViews(id: number): Promise<void>;
   incrementTradingItemInterest(id: number): Promise<void>;
+
+  // QR Token methods - secure backend-validated QR codes
+  getQrToken(token: string): Promise<QrToken | undefined>;
+  getQrTokenById(id: number): Promise<QrToken | undefined>;
+  getQrTokenByTypeAndRef(qrType: string, referenceId: number): Promise<QrToken | undefined>;
+  createQrToken(token: InsertQrToken): Promise<QrToken>;
+  validateAndUseQrToken(token: string, usedByUserId: number): Promise<{ valid: boolean; qrToken?: QrToken; error?: string }>;
+  revokeQrToken(token: string): Promise<void>;
+  generateSecureToken(prefix?: string): string;
 
   // Order methods (inBonairePro)
   getOrder(id: number): Promise<Order | undefined>;
@@ -4702,6 +4714,35 @@ export class MemStorage implements IStorage {
   async incrementTradingItemInterest(id: number): Promise<void> {
     // No-op for MemStorage
   }
+
+  // QR Token - stub implementations for MemStorage
+  async getQrToken(token: string): Promise<QrToken | undefined> {
+    return undefined;
+  }
+
+  async getQrTokenById(id: number): Promise<QrToken | undefined> {
+    return undefined;
+  }
+
+  async getQrTokenByTypeAndRef(qrType: string, referenceId: number): Promise<QrToken | undefined> {
+    return undefined;
+  }
+
+  async createQrToken(token: InsertQrToken): Promise<QrToken> {
+    throw new Error("QR tokens not implemented in MemStorage");
+  }
+
+  async validateAndUseQrToken(token: string, usedByUserId: number): Promise<{ valid: boolean; qrToken?: QrToken; error?: string }> {
+    return { valid: false, error: "QR tokens not implemented in MemStorage" };
+  }
+
+  async revokeQrToken(token: string): Promise<void> {
+    // No-op for MemStorage
+  }
+
+  generateSecureToken(prefix: string = 'qr'): string {
+    return `${prefix}_${crypto.randomUUID().replace(/-/g, '').substring(0, 16)}`;
+  }
 }
 
 import { db } from "./db";
@@ -5977,6 +6018,92 @@ export class DatabaseStorage implements IStorage {
     await db.update(tradingItems)
       .set({ interestedParties: sql`${tradingItems.interestedParties} + 1` })
       .where(eq(tradingItems.id, id));
+  }
+
+  // QR Token methods - secure backend-validated QR codes
+  async getQrToken(token: string): Promise<QrToken | undefined> {
+    const [qrToken] = await db.select().from(qrTokens).where(eq(qrTokens.token, token)).limit(1);
+    return qrToken;
+  }
+
+  async getQrTokenById(id: number): Promise<QrToken | undefined> {
+    const [qrToken] = await db.select().from(qrTokens).where(eq(qrTokens.id, id)).limit(1);
+    return qrToken;
+  }
+
+  async getQrTokenByTypeAndRef(qrType: string, referenceId: number): Promise<QrToken | undefined> {
+    const [qrToken] = await db.select().from(qrTokens)
+      .where(and(
+        eq(qrTokens.qrType, qrType as any),
+        eq(qrTokens.referenceId, referenceId)
+      ))
+      .limit(1);
+    return qrToken;
+  }
+
+  async createQrToken(tokenData: InsertQrToken): Promise<QrToken> {
+    const secureToken = tokenData.token || this.generateSecureToken();
+    const [newToken] = await db.insert(qrTokens).values({
+      ...tokenData,
+      token: secureToken,
+      status: 'ACTIVE',
+      createdAt: new Date(),
+      updatedAt: new Date()
+    }).returning();
+    return newToken;
+  }
+
+  async validateAndUseQrToken(token: string, usedByUserId: number): Promise<{ valid: boolean; qrToken?: QrToken; error?: string }> {
+    const qrToken = await this.getQrToken(token);
+    
+    if (!qrToken) {
+      return { valid: false, error: 'QR code not found' };
+    }
+    
+    if (qrToken.status === 'REVOKED') {
+      return { valid: false, error: 'QR code has been revoked' };
+    }
+    
+    if (qrToken.status === 'USED' && qrToken.singleUse) {
+      return { valid: false, error: 'QR code has already been used' };
+    }
+    
+    if (qrToken.status === 'EXPIRED') {
+      return { valid: false, error: 'QR code has expired' };
+    }
+    
+    if (qrToken.expiresAt && new Date() > qrToken.expiresAt) {
+      await db.update(qrTokens)
+        .set({ status: 'EXPIRED', updatedAt: new Date() })
+        .where(eq(qrTokens.id, qrToken.id));
+      return { valid: false, error: 'QR code has expired' };
+    }
+    
+    // Mark as used if single-use
+    if (qrToken.singleUse) {
+      const [updatedToken] = await db.update(qrTokens)
+        .set({ 
+          status: 'USED', 
+          usedAt: new Date(), 
+          usedByUserId,
+          updatedAt: new Date() 
+        })
+        .where(eq(qrTokens.id, qrToken.id))
+        .returning();
+      return { valid: true, qrToken: updatedToken };
+    }
+    
+    return { valid: true, qrToken };
+  }
+
+  async revokeQrToken(token: string): Promise<void> {
+    await db.update(qrTokens)
+      .set({ status: 'REVOKED', updatedAt: new Date() })
+      .where(eq(qrTokens.token, token));
+  }
+
+  generateSecureToken(prefix: string = 'qr'): string {
+    return `${prefix}_${crypto.randomUUID().replace(/-/g, '').substring(0, 16)}`;
   }
 
   // Vibes Feature methods (Event Photo Albums)

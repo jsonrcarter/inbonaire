@@ -4521,6 +4521,196 @@ app.post("/api/business/setup", async (req, res) => {
     }
   });
 
+  // Secure QR Token System - Backend-validated QR codes
+  // Generate a new secure QR token
+  app.post("/api/qr/tokens", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "You must be logged in to create QR tokens" });
+    }
+
+    try {
+      const { qrType, referenceId, businessId, singleUse, expiresAt, metadata } = req.body;
+
+      if (!qrType || !referenceId) {
+        return res.status(400).json({ message: "qrType and referenceId are required" });
+      }
+
+      // Validate qrType
+      const validTypes = ['EVENT_TICKET', 'POOL_SHARE', 'CHALLENGE_STEP', 'ORDER', 'PRODUCT_SERVICE', 'GIFT_ORDER'];
+      if (!validTypes.includes(qrType)) {
+        return res.status(400).json({ message: `Invalid qrType. Must be one of: ${validTypes.join(', ')}` });
+      }
+
+      // Check if token already exists for this type/reference
+      const existing = await storage.getQrTokenByTypeAndRef(qrType, referenceId);
+      if (existing) {
+        return res.json(existing);
+      }
+
+      const secureToken = storage.generateSecureToken(qrType.toLowerCase().substring(0, 3));
+      
+      const qrToken = await storage.createQrToken({
+        token: secureToken,
+        qrType,
+        referenceId,
+        userId: req.user.id,
+        businessId: businessId || null,
+        singleUse: singleUse !== false,
+        expiresAt: expiresAt ? new Date(expiresAt) : null,
+        metadata: metadata || null
+      });
+
+      res.status(201).json(qrToken);
+    } catch (error) {
+      console.error("Error creating QR token:", error);
+      res.status(500).json({ message: "Failed to create QR token" });
+    }
+  });
+
+  // Validate and use a secure QR token
+  app.post("/api/qr/tokens/validate", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "You must be logged in to validate QR codes" });
+    }
+
+    try {
+      const { token } = req.body;
+
+      if (!token) {
+        return res.status(400).json({ message: "Token is required" });
+      }
+
+      const result = await storage.validateAndUseQrToken(token, req.user.id);
+
+      if (!result.valid) {
+        return res.status(400).json({ valid: false, error: result.error });
+      }
+
+      // Get additional context based on qrType
+      let contextData: any = {};
+      const qrToken = result.qrToken!;
+
+      switch (qrToken.qrType) {
+        case 'EVENT_TICKET':
+          const ticket = await storage.getTicket(qrToken.referenceId);
+          if (ticket) {
+            const event = await storage.getEvent(ticket.eventId);
+            contextData = {
+              ticketId: ticket.id,
+              ticketNumber: ticket.ticketNumber,
+              ticketStatus: ticket.status,
+              eventTitle: event?.title,
+              eventDate: event?.startDate
+            };
+            // Mark ticket as used
+            if (ticket.status !== 'USED') {
+              await storage.markTicketAsUsed(ticket.id);
+            }
+          }
+          break;
+
+        case 'POOL_SHARE':
+          const pool = await storage.getPoolShare(qrToken.referenceId);
+          if (pool) {
+            const business = await storage.getBusiness(pool.businessId);
+            contextData = {
+              poolId: pool.id,
+              poolCode: pool.poolCode,
+              status: pool.status,
+              totalAmount: pool.totalAmount,
+              collectedAmount: pool.collectedAmount,
+              businessName: business?.name
+            };
+          }
+          break;
+
+        case 'CHALLENGE_STEP':
+          contextData = {
+            stepId: qrToken.referenceId,
+            completed: true
+          };
+          break;
+
+        case 'ORDER':
+          const order = await storage.getOrder(qrToken.referenceId);
+          if (order) {
+            const business = await storage.getBusiness(order.businessId);
+            contextData = {
+              orderId: order.id,
+              orderStatus: order.status,
+              businessName: business?.name,
+              totalAmount: order.totalAmount
+            };
+          }
+          break;
+
+        default:
+          contextData = { referenceId: qrToken.referenceId };
+      }
+
+      res.json({
+        valid: true,
+        qrType: qrToken.qrType,
+        referenceId: qrToken.referenceId,
+        singleUse: qrToken.singleUse,
+        usedAt: qrToken.usedAt,
+        ...contextData
+      });
+    } catch (error) {
+      console.error("Error validating QR token:", error);
+      res.status(500).json({ message: "Failed to validate QR token" });
+    }
+  });
+
+  // Get a QR token by its secure token string
+  app.get("/api/qr/tokens/:token", async (req, res) => {
+    try {
+      const qrToken = await storage.getQrToken(req.params.token);
+      
+      if (!qrToken) {
+        return res.status(404).json({ message: "QR token not found" });
+      }
+
+      // Don't expose sensitive data
+      res.json({
+        token: qrToken.token,
+        qrType: qrToken.qrType,
+        status: qrToken.status,
+        singleUse: qrToken.singleUse,
+        expiresAt: qrToken.expiresAt
+      });
+    } catch (error) {
+      console.error("Error fetching QR token:", error);
+      res.status(500).json({ message: "Failed to fetch QR token" });
+    }
+  });
+
+  // Revoke a QR token
+  app.post("/api/qr/tokens/:token/revoke", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "You must be logged in to revoke QR tokens" });
+    }
+
+    try {
+      const qrToken = await storage.getQrToken(req.params.token);
+      
+      if (!qrToken) {
+        return res.status(404).json({ message: "QR token not found" });
+      }
+
+      // Only owner or admin can revoke
+      if (qrToken.userId !== req.user.id && req.user.role !== 'ADMIN' && req.user.role !== 'SUPERADMIN') {
+        return res.status(403).json({ message: "Not authorized to revoke this QR token" });
+      }
+
+      await storage.revokeQrToken(req.params.token);
+      res.json({ success: true, message: "QR token revoked" });
+    } catch (error) {
+      console.error("Error revoking QR token:", error);
+      res.status(500).json({ message: "Failed to revoke QR token" });
+    }
+  });
+
   // Mark ticket as used (for business scanning)
   app.post("/api/tickets/:id/use", async (req, res) => {
     if (!req.isAuthenticated()) {

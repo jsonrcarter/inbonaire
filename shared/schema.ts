@@ -2833,3 +2833,50 @@ export const insertPoolInviteSchema = createInsertSchema(poolInvites).omit({
 
 export type PoolInvite = typeof poolInvites.$inferSelect;
 export type InsertPoolInvite = z.infer<typeof insertPoolInviteSchema>;
+
+// QR Token Types for secure, backend-validated QR codes
+export const qrTokenTypeEnum = pgEnum('qr_token_type', [
+  'EVENT_TICKET',
+  'POOL_SHARE', 
+  'CHALLENGE_STEP',
+  'ORDER',
+  'PRODUCT_SERVICE',
+  'GIFT_ORDER'
+]);
+
+export const qrTokenStatusEnum = pgEnum('qr_token_status', ['ACTIVE', 'USED', 'EXPIRED', 'REVOKED']);
+
+// Centralized QR Tokens table for secure, backend-validated QR codes
+export const qrTokens = pgTable("qr_tokens", {
+  id: serial("id").primaryKey(),
+  token: text("token").notNull().unique(), // Cryptographically secure token (e.g., qr_8f29d3a91c1f4b9e)
+  qrType: qrTokenTypeEnum("qr_type").notNull(),
+  referenceId: integer("reference_id").notNull(), // Foreign key to ticket/pool/challenge/order
+  userId: integer("user_id"), // Owner of the QR code (for permission checks)
+  businessId: integer("business_id"), // Business that can scan/validate
+  status: qrTokenStatusEnum("status").default('ACTIVE'),
+  singleUse: boolean("single_use").default(true),
+  expiresAt: timestamp("expires_at"),
+  usedAt: timestamp("used_at"),
+  usedByUserId: integer("used_by_user_id"), // Who scanned/used the QR
+  metadata: json("metadata"), // Additional context-specific data
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+}, (table) => {
+  return {
+    tokenIdx: uniqueIndex("qr_token_unique_idx").on(table.token),
+    typeRefIdx: uniqueIndex("qr_type_ref_idx").on(table.qrType, table.referenceId)
+  };
+});
+
+export const insertQrTokenSchema = createInsertSchema(qrTokens).omit({
+  id: true,
+  status: true,
+  usedAt: true,
+  usedByUserId: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type QrToken = typeof qrTokens.$inferSelect;
+export type InsertQrToken = z.infer<typeof insertQrTokenSchema>;

@@ -1539,21 +1539,38 @@ function QRScannerSection({ businessId }: { businessId?: number }) {
   const validateQRCode = async (qrData: string, type: string) => {
     setIsValidating(true);
     try {
-      const res = await apiRequest('POST', '/api/qr/validate', { qrData, type, businessId });
-      const result = await res.json();
+      // Check if this is a secure token (starts with type prefix like eve_, poo_, cha_, ord_, pro_, gif_, qr_)
+      const isSecureToken = /^(eve_|poo_|cha_|ord_|pro_|gif_|qr_)/i.test(qrData);
+      
+      let result;
+      if (isSecureToken) {
+        // Use the new secure token validation endpoint
+        const res = await apiRequest('POST', '/api/qr/tokens/validate', { token: qrData });
+        result = await res.json();
+        // Normalize response format
+        if (result.valid) {
+          result.type = result.qrType?.toLowerCase() || type;
+          result.data = result;
+        }
+      } else {
+        // Fall back to legacy validation endpoint
+        const res = await apiRequest('POST', '/api/qr/validate', { qrData, type, businessId });
+        result = await res.json();
+      }
+      
       setScanResult(result);
       
       setScanHistory(prev => [{ 
-        type, 
+        type: result.type || type, 
         code: qrData.slice(0, 30) + (qrData.length > 30 ? '...' : ''), 
         valid: result.valid, 
         timestamp: new Date() 
       }, ...prev.slice(0, 9)]);
       
       if (result.valid) {
-        toast({ title: "Valid QR Code", description: `${type} validated successfully` });
+        toast({ title: "Valid QR Code", description: `${result.type || type} validated successfully` });
       } else {
-        toast({ title: "Invalid QR Code", description: result.message || "Code not recognized", variant: "destructive" });
+        toast({ title: "Invalid QR Code", description: result.message || result.error || "Code not recognized", variant: "destructive" });
       }
     } catch (error) {
       toast({ title: "Error", description: "Failed to validate QR code", variant: "destructive" });
