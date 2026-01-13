@@ -31,7 +31,12 @@ import {
   Truck,
   Store,
   Gift,
-  Pencil
+  Pencil,
+  Settings,
+  FileText,
+  Image,
+  DollarSign,
+  PlusCircle
 } from "lucide-react";
 import { SpecialOfferSection } from "@/components/special-offer-section";
 
@@ -396,6 +401,94 @@ export function RestaurantLayout({
           )}
         </div>
       </div>
+
+      {/* Owner Quick Edit Panel */}
+      {isOwner && (
+        <Card className="mb-4 border-primary/30 bg-primary/5">
+          <CardHeader className="pb-2">
+            <div className="flex items-center gap-2">
+              <Settings className="h-5 w-5 text-primary" />
+              <CardTitle className="text-lg">Quick Edit Profile</CardTitle>
+            </div>
+          </CardHeader>
+          <CardContent>
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
+              {onEditAbout && (
+                <Button variant="outline" size="sm" onClick={onEditAbout} className="justify-start">
+                  <FileText className="h-4 w-4 mr-2" />
+                  About
+                </Button>
+              )}
+              {onEditContact && (
+                <Button variant="outline" size="sm" onClick={onEditContact} className="justify-start">
+                  <Phone className="h-4 w-4 mr-2" />
+                  Contact
+                </Button>
+              )}
+              {onEditHours && (
+                <Button variant="outline" size="sm" onClick={onEditHours} className="justify-start">
+                  <Clock className="h-4 w-4 mr-2" />
+                  Hours
+                </Button>
+              )}
+              {onEditGallery && (
+                <Button variant="outline" size="sm" onClick={onEditGallery} className="justify-start">
+                  <Image className="h-4 w-4 mr-2" />
+                  Gallery
+                </Button>
+              )}
+              {onEditChef && (
+                <Button variant="outline" size="sm" onClick={onEditChef} className="justify-start">
+                  <ChefHat className="h-4 w-4 mr-2" />
+                  Chef
+                </Button>
+              )}
+              {onEditPriceRange && (
+                <Button variant="outline" size="sm" onClick={onEditPriceRange} className="justify-start">
+                  <DollarSign className="h-4 w-4 mr-2" />
+                  Pricing
+                </Button>
+              )}
+              {onEditLocation && (
+                <Button variant="outline" size="sm" onClick={onEditLocation} className="justify-start">
+                  <MapPin className="h-4 w-4 mr-2" />
+                  Location
+                </Button>
+              )}
+              {onEditSocialMedia && (
+                <Button variant="outline" size="sm" onClick={onEditSocialMedia} className="justify-start">
+                  <Globe className="h-4 w-4 mr-2" />
+                  Social
+                </Button>
+              )}
+              {onEditOrderTypes && (
+                <Button variant="outline" size="sm" onClick={onEditOrderTypes} className="justify-start">
+                  <Truck className="h-4 w-4 mr-2" />
+                  Delivery
+                </Button>
+              )}
+              {onEditTakeout && (
+                <Button variant="outline" size="sm" onClick={onEditTakeout} className="justify-start">
+                  <ShoppingBag className="h-4 w-4 mr-2" />
+                  Takeout
+                </Button>
+              )}
+              {onEditFeatures && (
+                <Button variant="outline" size="sm" onClick={onEditFeatures} className="justify-start">
+                  <Star className="h-4 w-4 mr-2" />
+                  Features
+                </Button>
+              )}
+              {onAddListing && (
+                <Button variant="outline" size="sm" onClick={onAddListing} className="justify-start">
+                  <PlusCircle className="h-4 w-4 mr-2" />
+                  Add Item
+                </Button>
+              )}
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       {/* Action Buttons */}
       <div className="flex flex-wrap gap-3">
