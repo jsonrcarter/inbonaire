@@ -9,13 +9,14 @@ import { AnimatedLoadingScreen } from '@/components/loading-fallback';
 import { DevAccessGate } from '@/components/dev-access-gate';
 
 // Import providers
-import { AuthProvider } from '@/hooks/use-auth';
+import { AuthProvider, useAuth } from '@/hooks/use-auth';
 import { ThemeProvider } from '@/hooks/use-theme-minimal';
 import { LanguageProvider } from '@/hooks/use-language';
 import { NotificationProvider } from '@/hooks/use-notifications';
 import { LocationProvider } from '@/hooks/use-location';
 import { TourProvider } from '@/hooks/use-user-tour';
 import { SwipeNavigationProvider } from '@/contexts/swipe-navigation-context';
+import { NotificationProvider as SlideInNotificationProvider, useMockNotificationTrigger } from '@/components/slide-in-notification-popup';
 
 // Import pages
 import HomePage from '@/pages/home-page';
@@ -78,6 +79,13 @@ function DashboardRedirect() {
   return null;
 }
 
+// Mock notification trigger for founder account testing
+function MockNotificationTriggerWrapper() {
+  const { user } = useAuth();
+  useMockNotificationTrigger(user?.id, user?.role);
+  return null;
+}
+
 export default function App() {
   const [isInitialLoading, setIsInitialLoading] = useState(true);
 
@@ -102,9 +110,11 @@ export default function App() {
                   <NotificationProvider>
                     <TourProvider>
                       <SwipeNavigationProvider>
-                        <Router>
-                          <div className="min-h-screen bg-background text-foreground">
-                            <Switch>
+                        <SlideInNotificationProvider visibleDurationMs={2000}>
+                          <MockNotificationTriggerWrapper />
+                          <Router>
+                            <div className="min-h-screen bg-background text-foreground">
+                              <Switch>
                               <Route path="/" component={FoodPage} />
                               <Route path="/home" component={HomePage} />
                               <Route path="/food" component={FoodPage} />
@@ -141,8 +151,9 @@ export default function App() {
                             </Switch>
                             <BottomNavigation />
                             <Toaster />
-                          </div>
-                        </Router>
+                            </div>
+                          </Router>
+                        </SlideInNotificationProvider>
                       </SwipeNavigationProvider>
                     </TourProvider>
                   </NotificationProvider>
