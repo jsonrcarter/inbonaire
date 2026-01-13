@@ -78,18 +78,7 @@ export function BottomNavigation() {
             <span className={dotClass('/orders')} />
           </Link>
 
-          {/* 4. Profile */}
-          <Link
-            href="/profile"
-            className={linkClass('/profile')}
-            data-testid="nav-profile"
-          >
-            <User className={iconClass('/profile')} />
-            <span className="font-medium">{t('navigation.profile', 'Profile')}</span>
-            <span className={dotClass('/profile')} />
-          </Link>
-
-          {/* 5. Analytics - ONLY for SERVICE business type */}
+          {/* 4. Analytics - ONLY for SERVICE business type */}
           {isServiceBusiness && (
             <Link
               href="/business-analytics"
