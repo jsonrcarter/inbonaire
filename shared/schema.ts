@@ -2880,3 +2880,44 @@ export const insertQrTokenSchema = createInsertSchema(qrTokens).omit({
 
 export type QrToken = typeof qrTokens.$inferSelect;
 export type InsertQrToken = z.infer<typeof insertQrTokenSchema>;
+
+// Tour Listing Types
+export const tourListingTypeEnum = pgEnum('tour_listing_type', [
+  'TOURS',
+  'ISLAND_TOURS',
+  'DIVE_SITES',
+  'LOCAL_MONUMENTS',
+  'BEACHES',
+  'PARKS',
+  'TOURISTIC_ATTRACTIONS',
+  'OTHER_EXPERIENCES'
+]);
+
+// Tour Listings for Tours & Attractions tab
+export const tourListings = pgTable("tour_listings", {
+  id: serial("id").primaryKey(),
+  businessId: integer("business_id").notNull(), // Business that owns this listing
+  userId: integer("user_id").notNull(), // User who created (for Founder/SuperAdmin)
+  title: text("title").notNull(),
+  description: text("description").notNull(),
+  thumbnail: text("thumbnail"), // Photo URL
+  listingType: tourListingTypeEnum("listing_type").notNull(),
+  isActive: boolean("is_active").default(true),
+  isPaused: boolean("is_paused").default(false),
+  costPerDay: decimal("cost_per_day", { precision: 10, scale: 2 }).default('0.20'),
+  totalCost: decimal("total_cost", { precision: 10, scale: 2 }).default('0.00'), // Running total
+  lastBilledAt: timestamp("last_billed_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertTourListingSchema = createInsertSchema(tourListings).omit({
+  id: true,
+  totalCost: true,
+  lastBilledAt: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type TourListing = typeof tourListings.$inferSelect;
+export type InsertTourListing = z.infer<typeof insertTourListingSchema>;

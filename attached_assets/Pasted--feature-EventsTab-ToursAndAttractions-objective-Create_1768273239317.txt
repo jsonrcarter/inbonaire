@@ -1,0 +1,117 @@
+{
+  "feature": "EventsTab_ToursAndAttractions",
+  "objective": "Create a Tours & Attractions subtab under Events tab with paid and free listings, mock posts for testing, and proper subtab ordering and default behavior.",
+  "subtab": {
+    "name": "Tours & Attractions",
+    "order": 0,
+    "defaultOpenBehavior": "Events subtab opens first when Events tab is tapped",
+    "position": "first on the left visually"
+  },
+  "postingRules": {
+    "allowedAccounts": ["ServiceBusiness", "Founder", "SuperAdmin"],
+    "restrictedAccounts": ["Consumer", "OtherBusinessTypes"],
+    "cost": {
+      "ServiceBusiness": 0.20,
+      "Founder": 0,
+      "SuperAdmin": 0,
+      "unit": "per day per post",
+      "billing": "continuous until post is removed"
+    }
+  },
+  "listingContentTypes": [
+    "Tours",
+    "IslandTours",
+    "DiveSites",
+    "LocalMonuments",
+    "Beaches",
+    "Parks",
+    "TouristicAttractions",
+    "OtherTouristicExperiences"
+  ],
+  "listingCardDesign": {
+    "photoThumbnail": true,
+    "titleBold": true,
+    "description": true,
+    "layout": "clean and visual"
+  },
+  "addListingButton": {
+    "visibleFor": ["ServiceBusiness", "Founder", "SuperAdmin"],
+    "action": "open popup modal",
+    "popupSections": {
+      "createNewListing": {
+        "photoUpload": true,
+        "titleInput": true,
+        "descriptionInput": true
+      },
+      "viewManageListings": {
+        "displayAllListingsByAccount": true,
+        "editPauseDelete": true
+      },
+      "paymentCostDisplay": {
+        "displayCostPerDay": true,
+        "displayActiveListingCost": true,
+        "paymentRequiredFor": ["ServiceBusiness"]
+      }
+    }
+  },
+  "behaviorRules": {
+    "listingsRemainVisibleWhileActive": true,
+    "billingAutomatically": true,
+    "founderBypassBilling": true,
+    "subtabOrder": "Tours & Attractions first on left",
+    "defaultOpenTab": "Events subtab"
+  },
+  "mockListingsForTesting": {
+    "enabled": true,
+    "mockTours": [
+      {
+        "title": "Island Adventure Tour",
+        "description": "Explore the island with a 4-hour guided adventure.",
+        "thumbnail": "mock_image_1.jpg"
+      },
+      {
+        "title": "Sunset Cruise",
+        "description": "Evening boat tour with local snacks and drinks.",
+        "thumbnail": "mock_image_2.jpg"
+      },
+      {
+        "title": "Dive Safari",
+        "description": "Half-day scuba diving experience at the top dive sites.",
+        "thumbnail": "mock_image_3.jpg"
+      }
+    ],
+    "mockLocalAttractions": [
+      {
+        "title": "National Monument",
+        "description": "Visit the historic monument with guided commentary.",
+        "thumbnail": "mock_image_4.jpg"
+      },
+      {
+        "title": "Blue Lagoon Beach",
+        "description": "Relax at the famous lagoon and enjoy the crystal waters.",
+        "thumbnail": "mock_image_5.jpg"
+      },
+      {
+        "title": "Heritage Park",
+        "description": "Cultural and botanical park with local exhibits.",
+        "thumbnail": "mock_image_6.jpg"
+      }
+    ],
+    "removableLater": true
+  },
+  "systemRequirements": {
+    "integration": ["Events tab structure", "Business dashboards", "Payment system"],
+    "listingLogic": ["scalable", "editable", "role-based"],
+    "UIClarity": ["distinguish paid vs Founder/admin listings"]
+  },
+  "successCriteria": {
+    "subtabDisplaysCorrectly": true,
+    "defaultEventsOpen": true,
+    "eligibleAccountsCanPost": true,
+    "billingIsCorrect": true,
+    "listingsDisplayCleanly": true,
+    "businessesCanManagePosts": true,
+    "mockListingsVisible": true,
+    "mockListingsRemovable": true
+  }
+}
