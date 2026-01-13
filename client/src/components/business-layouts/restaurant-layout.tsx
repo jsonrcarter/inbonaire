@@ -194,6 +194,9 @@ export function RestaurantLayout({
   onEditSocialMedia,
   onEditTakeout
 }: RestaurantLayoutProps) {
+  const { user } = useAuth();
+  const { toast } = useToast();
+
   const [cart, setCart] = useState<{[key: number]: number}>({});
   const [veganFilterActive, setVeganFilterActive] = useState(false);
   const [glutenFreeFilterActive, setGlutenFreeFilterActive] = useState(false);
@@ -336,7 +339,7 @@ export function RestaurantLayout({
   const hasHealthyItems = menuItems.some(item => hasDietaryTag(item.dietary, 'healthy'));
   const hasPescatarianItems = menuItems.some(item => hasDietaryTag(item.dietary, 'pescatarian'));
 
-  const isOwner = Boolean(user && user.id === business.id);
+  const ownerVerified = isOwner || Boolean(user && user.id === business.id);
 
   return (
     <div className="max-w-6xl mx-auto space-y-6 relative">
@@ -379,7 +382,7 @@ export function RestaurantLayout({
             <CardHeader>
               <div className="flex items-center justify-between">
                 <CardTitle>About Our Restaurant</CardTitle>
-                {isOwner && onEditAbout && (
+                {ownerVerified && onEditAbout && (
                   <Button variant="ghost" size="sm" onClick={onEditAbout} data-testid="button-edit-about">
                     <Pencil className="h-4 w-4 mr-1" />
                     <span className="hidden sm:inline">Edit</span>
@@ -427,7 +430,7 @@ export function RestaurantLayout({
             <CardHeader>
               <div className="flex items-center justify-between">
                 <CardTitle>Location & Reviews</CardTitle>
-                {isOwner && onEditContact && (
+                {ownerVerified && onEditContact && (
                   <Button variant="ghost" size="sm" onClick={onEditContact} data-testid="button-edit-contact">
                     <Pencil className="h-4 w-4 mr-1" />
                     <span className="hidden sm:inline">Edit</span>
@@ -501,7 +504,7 @@ export function RestaurantLayout({
             <CardHeader>
               <div className="flex items-center justify-between">
                 <CardTitle>Meet Our Head Chef</CardTitle>
-                {isOwner && onEditChef && (
+                {ownerVerified && onEditChef && (
                   <Button variant="ghost" size="sm" onClick={onEditChef} data-testid="button-edit-chef">
                     <Pencil className="h-4 w-4 mr-1" />
                     <span className="hidden sm:inline">Edit</span>
@@ -566,7 +569,7 @@ export function RestaurantLayout({
           <CardHeader>
             <div className="flex items-center justify-between">
               <CardTitle>About Our Restaurant</CardTitle>
-              {isOwner && onEditAbout && (
+              {ownerVerified && onEditAbout && (
                 <Button variant="ghost" size="sm" onClick={onEditAbout} data-testid="button-edit-about-mobile">
                   <Pencil className="h-4 w-4 mr-1" />
                   <span className="hidden sm:inline">Edit</span>
@@ -696,7 +699,7 @@ export function RestaurantLayout({
                 <ChefHat className="h-5 w-5" />
                 <CardTitle>Our Menu</CardTitle>
               </div>
-              {isOwner && onAddListing && (
+              {ownerVerified && onAddListing && (
                 <Button size="sm" onClick={onAddListing} data-testid="add-menu-item-btn">
                   <Plus className="h-4 w-4 mr-1" />
                   Add Item
@@ -877,7 +880,7 @@ export function RestaurantLayout({
                 See what makes our restaurant special
               </CardDescription>
             </div>
-            {isOwner && onEditGallery && (
+            {ownerVerified && onEditGallery && (
               <Button variant="ghost" size="sm" onClick={onEditGallery} data-testid="button-edit-gallery">
                 <Pencil className="h-4 w-4 mr-1" />
                 <span className="hidden sm:inline">Edit</span>
@@ -911,7 +914,7 @@ export function RestaurantLayout({
           <CardHeader>
             <div className="flex items-center justify-between">
               <CardTitle>Location & Reviews</CardTitle>
-              {isOwner && onEditContact && (
+              {ownerVerified && onEditContact && (
                 <Button variant="ghost" size="sm" onClick={onEditContact} data-testid="button-edit-contact-mobile">
                   <Pencil className="h-4 w-4 mr-1" />
                   <span className="hidden sm:inline">Edit</span>
