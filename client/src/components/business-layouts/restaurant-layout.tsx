@@ -194,12 +194,7 @@ export function RestaurantLayout({
   onEditSocialMedia,
   onEditTakeout
 }: RestaurantLayoutProps) {
-  const { user } = useAuth();
-  const { toast } = useToast();
-  
-  return (
-    <div className="max-w-6xl mx-auto space-y-6 relative">
-      {/* Floating Place Order Button */}
+  const [cart, setCart] = useState<{[key: number]: number}>({});
   const [veganFilterActive, setVeganFilterActive] = useState(false);
   const [glutenFreeFilterActive, setGlutenFreeFilterActive] = useState(false);
   const [healthyChoiceFilterActive, setHealthyChoiceFilterActive] = useState(false);
@@ -340,6 +335,8 @@ export function RestaurantLayout({
   const hasGlutenFreeItems = menuItems.some(item => hasDietaryTag(item.dietary, 'gluten-free') || hasDietaryTag(item.dietary, 'gluten_free'));
   const hasHealthyItems = menuItems.some(item => hasDietaryTag(item.dietary, 'healthy'));
   const hasPescatarianItems = menuItems.some(item => hasDietaryTag(item.dietary, 'pescatarian'));
+
+  const isOwner = Boolean(user && user.id === business.id);
 
   return (
     <div className="max-w-6xl mx-auto space-y-6 relative">

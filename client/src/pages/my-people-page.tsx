@@ -56,10 +56,10 @@ export default function MyPeoplePage() {
             <CardContent>
               <ScrollArea className="h-[400px]">
                 <div className="space-y-4">
-                  {clients.length === 0 ? (
+                  {Array.isArray(clients) && clients.length === 0 ? (
                     <p className="text-center py-8 text-muted-foreground">No client data available yet</p>
                   ) : (
-                    clients.map((client) => (
+                    Array.isArray(clients) && clients.map((client) => (
                       <div key={client.id} className="p-4 border rounded-lg space-y-2">
                         <div className="flex justify-between items-start">
                           <p className="font-bold">{client.fullName}</p>
