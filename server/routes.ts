@@ -9203,6 +9203,228 @@ app.post("/api/business/setup", async (req, res) => {
     }
   });
 
+  // Get pending friend requests (requests FROM others TO current user)
+  app.get('/api/friends/requests', authMiddleware, async (req, res) => {
+    try {
+      const userId = req.user?.id;
+      if (!userId) {
+        return res.status(401).json({ error: 'Authentication required' });
+      }
+
+      const pendingRequests = await storage.getPendingFriendRequests(userId);
+      res.json(pendingRequests);
+    } catch (error) {
+      console.error('Get pending friend requests error:', error);
+      res.status(500).json({ error: 'Failed to get pending friend requests' });
+    }
+  });
+
+  // Get sent friend requests (requests FROM current user TO others)
+  app.get('/api/friends/sent', authMiddleware, async (req, res) => {
+    try {
+      const userId = req.user?.id;
+      if (!userId) {
+        return res.status(401).json({ error: 'Authentication required' });
+      }
+
+      const sentRequests = await storage.getSentFriendRequests(userId);
+      res.json(sentRequests);
+    } catch (error) {
+      console.error('Get sent friend requests error:', error);
+      res.status(500).json({ error: 'Failed to get sent friend requests' });
+    }
+  });
+
+  // Get friend gifts
+  app.get('/api/friends/gifts', authMiddleware, async (req, res) => {
+    try {
+      const userId = req.user?.id;
+      if (!userId) {
+        return res.status(401).json({ error: 'Authentication required' });
+      }
+
+      const gifts = await storage.getFriendGiftsByReceiver(userId);
+      res.json(gifts);
+    } catch (error) {
+      console.error('Get friend gifts error:', error);
+      res.status(500).json({ error: 'Failed to get friend gifts' });
+    }
+  });
+
+  // Send friend request
+  app.post('/api/friends/request', authMiddleware, async (req, res) => {
+    try {
+      const requesterId = req.user?.id;
+      if (!requesterId) {
+        return res.status(401).json({ error: 'Authentication required' });
+      }
+
+      const { userId: addresseeId, message } = req.body;
+      if (!addresseeId) {
+        return res.status(400).json({ error: 'User ID is required' });
+      }
+
+      if (requesterId === addresseeId) {
+        return res.status(400).json({ error: 'Cannot send friend request to yourself' });
+      }
+
+      const existingFriendship = await storage.checkFriendship(requesterId, addresseeId);
+      if (existingFriendship) {
+        return res.status(400).json({ error: 'Friendship or request already exists' });
+      }
+
+      const friendship = await storage.createFriendship({
+        requesterId,
+        addresseeId,
+        status: 'PENDING'
+      });
+
+      res.json({ success: true, friendship });
+    } catch (error) {
+      console.error('Send friend request error:', error);
+      res.status(500).json({ error: 'Failed to send friend request' });
+    }
+  });
+
+  // Accept friend request
+  app.post('/api/friends/accept/:requestId', authMiddleware, async (req, res) => {
+    try {
+      const userId = req.user?.id;
+      if (!userId) {
+        return res.status(401).json({ error: 'Authentication required' });
+      }
+
+      const requestId = parseInt(req.params.requestId);
+      const friendship = await storage.getFriendship(requestId);
+      
+      if (!friendship) {
+        return res.status(404).json({ error: 'Friend request not found' });
+      }
+
+      if (friendship.addresseeId !== userId) {
+        return res.status(403).json({ error: 'You can only accept requests sent to you' });
+      }
+
+      const updated = await storage.updateFriendshipStatus(requestId, 'ACCEPTED');
+      res.json({ success: true, friendship: updated });
+    } catch (error) {
+      console.error('Accept friend request error:', error);
+      res.status(500).json({ error: 'Failed to accept friend request' });
+    }
+  });
+
+  // Decline/delete friend request (RESTful DELETE)
+  app.delete('/api/friends/requests/:requestId', authMiddleware, async (req, res) => {
+    try {
+      const userId = req.user?.id;
+      if (!userId) {
+        return res.status(401).json({ error: 'Authentication required' });
+      }
+
+      const requestId = parseInt(req.params.requestId);
+      const friendship = await storage.getFriendship(requestId);
+      
+      if (!friendship) {
+        return res.status(404).json({ error: 'Friend request not found' });
+      }
+
+      if (friendship.addresseeId !== userId) {
+        return res.status(403).json({ error: 'You can only decline requests sent to you' });
+      }
+
+      const updated = await storage.updateFriendshipStatus(requestId, 'DECLINED');
+      res.json({ success: true });
+    } catch (error) {
+      console.error('Decline friend request error:', error);
+      res.status(500).json({ error: 'Failed to decline friend request' });
+    }
+  });
+
+  // Remove friend
+  app.delete('/api/friends/:friendId', authMiddleware, async (req, res) => {
+    try {
+      const userId = req.user?.id;
+      if (!userId) {
+        return res.status(401).json({ error: 'Authentication required' });
+      }
+
+      const friendId = parseInt(req.params.friendId);
+      await storage.removeFriendship(userId, friendId);
+      res.json({ success: true });
+    } catch (error) {
+      console.error('Remove friend error:', error);
+      res.status(500).json({ error: 'Failed to remove friend' });
+    }
+  });
+
+  // Block user
+  app.post('/api/friends/block/:userId', authMiddleware, async (req, res) => {
+    try {
+      const blockerId = req.user?.id;
+      if (!blockerId) {
+        return res.status(401).json({ error: 'Authentication required' });
+      }
+
+      const blockedUserId = parseInt(req.params.userId);
+      
+      const existingFriendship = await storage.getFriendshipBetweenUsers(blockerId, blockedUserId);
+      
+      if (existingFriendship) {
+        await storage.updateFriendshipStatus(existingFriendship.id, 'BLOCKED');
+      } else {
+        await storage.createFriendship({
+          requesterId: blockerId,
+          addresseeId: blockedUserId,
+          status: 'BLOCKED'
+        });
+      }
+      
+      res.json({ success: true });
+    } catch (error) {
+      console.error('Block user error:', error);
+      res.status(500).json({ error: 'Failed to block user' });
+    }
+  });
+
+  // Send gift to friend
+  app.post('/api/friends/gift', authMiddleware, async (req, res) => {
+    try {
+      const senderId = req.user?.id;
+      if (!senderId) {
+        return res.status(401).json({ error: 'Authentication required' });
+      }
+
+      const { friendId, giftType, giftValue, giftDescription, message } = req.body;
+      
+      if (!friendId || !giftType || !giftDescription) {
+        return res.status(400).json({ error: 'Friend ID, gift type, and description are required' });
+      }
+
+      const areFriends = await storage.areFriends(senderId, friendId);
+      if (!areFriends) {
+        return res.status(403).json({ error: 'You can only send gifts to friends' });
+      }
+
+      const gift = await storage.createFriendGift({
+        senderId,
+        receiverId: friendId,
+        giftType,
+        giftValue: giftValue || null,
+        giftDescription,
+        message: message || null,
+        subtotal: giftValue || '0',
+        transactionFee: '0',
+        totalAmount: giftValue || '0',
+        paymentStatus: 'PAID'
+      });
+
+      res.json({ success: true, gift });
+    } catch (error) {
+      console.error('Send gift error:', error);
+      res.status(500).json({ error: 'Failed to send gift' });
+    }
+  });
+
   // Business: Get gift orders for their business
   app.get('/api/business/:businessId/gifts', authMiddleware, async (req, res) => {
     try {

@@ -83,7 +83,8 @@ export default function ProfilePage() {
     isPendingRequest, 
     isFriend,
     sendFriendRequest,
-    isSendingRequest 
+    isSendingRequest,
+    pendingRequests
   } = useFriends();
 
   // Get tab from URL query params
@@ -259,15 +260,45 @@ export default function ProfilePage() {
     enabled: !!selectedPopupChallenge?.id
   });
 
-  const mockGiftRequests = {
-    received: [
-      { id: 1, from: "Maria", type: "Event Ticket", description: "Beach Festival VIP Ticket", status: "PENDING" },
-      { id: 2, from: "Tom", type: "Deal Voucher", description: "$20 Off at Ocean View Restaurant", status: "PENDING" }
-    ],
-    sent: [
-      { id: 3, to: "Sarah", type: "Challenge Invite", description: "Island Explorer Challenge", status: "PENDING" }
-    ]
-  };
+  // Fetch pending gifts received
+  const { data: pendingGifts = [] } = useQuery<any[]>({
+    queryKey: ["/api/gifts/pending"],
+    enabled: !!user
+  });
+
+  // Fetch sent gifts
+  const { data: sentGifts = [] } = useQuery<any[]>({
+    queryKey: ["/api/gifts/sent"],
+    enabled: !!user
+  });
+
+  // Combine into gift requests object (with fallback to demo data for empty database)
+  const giftRequests = React.useMemo(() => {
+    const hasRealData = pendingGifts.length > 0 || sentGifts.length > 0;
+    if (hasRealData) {
+      return {
+        received: pendingGifts.map((gift: any) => ({
+          id: gift.id,
+          from: gift.senderName || gift.sender?.username || 'Someone',
+          type: gift.giftType || 'Gift',
+          description: gift.giftDescription || gift.description || 'Gift item',
+          status: gift.status || 'PENDING'
+        })),
+        sent: sentGifts.filter((g: any) => g.status === 'PENDING').map((gift: any) => ({
+          id: gift.id,
+          to: gift.receiverName || gift.receiver?.username || 'Someone',
+          type: gift.giftType || 'Gift',
+          description: gift.giftDescription || gift.description || 'Gift item',
+          status: gift.status || 'PENDING'
+        }))
+      };
+    }
+    // Fallback to demo data when no real gifts exist
+    return {
+      received: [],
+      sent: []
+    };
+  }, [pendingGifts, sentGifts]);
 
   // Fetch active pool shares
   const { data: poolShares = [], isLoading: loadingPools } = useQuery<any[]>({
@@ -281,10 +312,8 @@ export default function ProfilePage() {
     enabled: !!user
   });
 
-  const mockFriendRequests = [
-    { id: 1, username: "john_doe", fullName: "John Doe", time: "2 hours ago" },
-    { id: 2, username: "lisa_marie", fullName: "Lisa Marie", time: "1 day ago" }
-  ];
+  // Friend requests from the useFriends hook (real data)
+  // The useFriends hook already provides friend request data
 
   // Redirect if not logged in
   React.useEffect(() => {
@@ -752,7 +781,7 @@ export default function ProfilePage() {
     setShowChallengeDialog(true);
   };
 
-  const pendingGiftsCount = mockGiftRequests.received.length + mockGiftRequests.sent.length;
+  const pendingGiftsCount = giftRequests.received.length + giftRequests.sent.length;
   const activePools = poolShares.filter((p: any) => p.status === 'OPEN' || p.status === 'COLLECTING');
 
   // Loading state
@@ -1035,12 +1064,21 @@ export default function ProfilePage() {
                 </CardHeader>
                 <CardContent>
                   <div className="space-y-2">
-                    {mockGiftRequests.received.slice(0, 2).map((gift) => (
-                      <div key={gift.id} className="flex items-center justify-between p-2 bg-muted/50 rounded-lg text-sm">
-                        <span>From {gift.from}: {gift.type}</span>
-                        <Badge variant="secondary">Pending</Badge>
-                      </div>
-                    ))}
+                    {giftRequests.received.length > 0 ? (
+                      giftRequests.received.slice(0, 2).map((gift: any) => (
+                        <div key={gift.id} className="flex items-center justify-between p-2 bg-muted/50 rounded-lg text-sm">
+                          <div className="flex flex-col">
+                            <span className="font-medium">Gift Order #{gift.giftCode?.slice(-6) || gift.id}</span>
+                            <span className="text-xs text-muted-foreground">
+                              ${parseFloat(gift.total || 0).toFixed(2)} • {gift.status || 'Pending'}
+                            </span>
+                          </div>
+                          <Badge variant="secondary">Pending</Badge>
+                        </div>
+                      ))
+                    ) : (
+                      <p className="text-sm text-muted-foreground text-center py-2">No pending gift requests</p>
+                    )}
                   </div>
                 </CardContent>
               </Card>
@@ -1051,33 +1089,43 @@ export default function ProfilePage() {
                   <div className="flex items-center gap-3">
                     <div className="relative">
                       <UserPlus className="h-6 w-6 text-orange-500" />
-                      {mockFriendRequests.length > 0 && (
+                      {pendingRequests.length > 0 && (
                         <Badge className="absolute -top-2 -right-2 h-5 w-5 flex items-center justify-center p-0 text-xs">
-                          {mockFriendRequests.length}
+                          {pendingRequests.length}
                         </Badge>
                       )}
                     </div>
                     <div>
                       <CardTitle className="text-lg">Friend Requests</CardTitle>
-                      <CardDescription>{mockFriendRequests.length} pending</CardDescription>
+                      <CardDescription>{pendingRequests.length} pending</CardDescription>
                     </div>
                   </div>
                 </CardHeader>
                 <CardContent>
                   <div className="space-y-2">
-                    {mockFriendRequests.slice(0, 2).map((req) => (
-                      <div key={req.id} className="flex items-center justify-between p-2 bg-muted/50 rounded-lg">
-                        <div className="flex items-center gap-2">
-                          <Avatar className="h-8 w-8">
-                            <AvatarFallback className="text-xs">
-                              {req.fullName.split(' ').map(n => n[0]).join('')}
-                            </AvatarFallback>
-                          </Avatar>
-                          <span className="text-sm font-medium">{req.fullName}</span>
+                    {pendingRequests.length > 0 ? (
+                      pendingRequests.slice(0, 2).map((req: any) => (
+                        <div key={req.id} className="flex items-center justify-between p-2 bg-muted/50 rounded-lg">
+                          <div className="flex items-center gap-2">
+                            <Avatar className="h-8 w-8">
+                              {req.requesterProfilePicture ? (
+                                <img src={req.requesterProfilePicture} alt="" className="h-full w-full object-cover" />
+                              ) : (
+                                <AvatarFallback className="text-xs">
+                                  {(req.requesterFullName || req.requesterUsername || 'U').split(' ').map((n: string) => n[0]).join('')}
+                                </AvatarFallback>
+                              )}
+                            </Avatar>
+                            <span className="text-sm font-medium">{req.requesterFullName || req.requesterUsername}</span>
+                          </div>
+                          <span className="text-xs text-muted-foreground">
+                            {req.requestedAt ? new Date(req.requestedAt).toLocaleDateString() : 'Recently'}
+                          </span>
                         </div>
-                        <span className="text-xs text-muted-foreground">{req.time}</span>
-                      </div>
-                    ))}
+                      ))
+                    ) : (
+                      <p className="text-sm text-muted-foreground text-center py-2">No pending friend requests</p>
+                    )}
                   </div>
                 </CardContent>
               </Card>

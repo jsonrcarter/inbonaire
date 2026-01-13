@@ -132,6 +132,153 @@ export default function EventsPage() {
     };
   };
 
+  // Fallback friends with birthdays (used when no real data available)
+  const mockFriendsWithBirthdaysData = [
+    {
+      id: 1,
+      name: "Sarah Chen",
+      profilePicture: "/api/placeholder/40/40",
+      birthday: new Date(),
+      wishlist: [
+        { id: 1, name: "Spa Day Package", category: "Wellness", price: 120, imageUrl: "https://images.unsplash.com/photo-1540555700478-4be289fbecef?w=200" },
+        { id: 2, name: "Seafood Dinner", category: "Restaurant", price: 85, imageUrl: "https://images.unsplash.com/photo-1559339352-11d035aa65de?w=200" },
+      ]
+    },
+    {
+      id: 2,
+      name: "Alex Martinez",
+      profilePicture: "/api/placeholder/40/40",
+      birthday: new Date(),
+      wishlist: [
+        { id: 4, name: "Diving Experience", category: "Service", price: 150, imageUrl: "https://images.unsplash.com/photo-1544551763-46a013bb70d5?w=200" },
+      ]
+    },
+  ];
+
+  // Fallback events data (used when no real data available)
+  const mockEventsData = [
+    {
+      id: 1,
+      title: "Caribbean Music Festival",
+      description: "Experience the vibrant sounds of Caribbean music with local and international artists.",
+      date: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+      time: "7:00 PM",
+      location: "Sorobon Beach",
+      lat: 12.1052,
+      lng: -68.2479,
+      imageUrl: "https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f?w=400&h=250&fit=crop",
+      category: "Music",
+      price: 35,
+      ticketsAvailable: true,
+      businessName: "Caribbean Events Co.",
+      isFavorite: false
+    },
+    {
+      id: 2,
+      title: "Sunset Yoga Session",
+      description: "Join us for a peaceful yoga session as the sun sets over Bonaire.",
+      date: new Date(Date.now() + 3 * 24 * 60 * 60 * 1000),
+      time: "6:30 PM",
+      location: "Pink Beach",
+      lat: 12.1389,
+      lng: -68.2833,
+      imageUrl: "https://images.unsplash.com/photo-1506905925346-21bda4d32df4?w=400&h=250&fit=crop",
+      category: "Wellness",
+      price: 0,
+      ticketsAvailable: true,
+      businessName: "Bonaire Wellness Center",
+      isFavorite: true
+    },
+  ];
+
+  // Fallback challenges data
+  const demoChallengesData = [
+    {
+      id: 1,
+      title: "Sunset Beach Photo Contest",
+      description: "Capture the most stunning sunset from any beach in Bonaire.",
+      businessName: "Tropical Paradise Resort",
+      type: "PHOTO_CONTEST",
+      status: "ACTIVE",
+      startDate: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000),
+      endDate: new Date(Date.now() + 5 * 24 * 60 * 60 * 1000),
+      participants: 127,
+      maxParticipants: 200,
+      prize: "$200 resort credit + dinner for two",
+      imageUrl: "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=400&h=250&fit=crop",
+    },
+  ];
+
+  // Fetch real events from API
+  const { data: apiEvents = [], isLoading: loadingEvents } = useQuery<any[]>({
+    queryKey: ["/api/events"],
+  });
+
+  // Fetch real challenges from API
+  const { data: apiChallenges = [], isLoading: loadingChallenges } = useQuery<any[]>({
+    queryKey: ["/api/challenges/active"],
+  });
+
+  // Fetch friends with upcoming birthdays
+  const { data: apiFriends = [] } = useQuery<any[]>({
+    queryKey: ["/api/friends"],
+    enabled: !!user,
+  });
+
+  // Transform API events to match expected format (with fallback mock data)
+  const events = React.useMemo(() => {
+    if (apiEvents && apiEvents.length > 0) {
+      return apiEvents.map((event: any) => ({
+        id: event.id,
+        title: event.title || event.name,
+        description: event.description || '',
+        date: new Date(event.date || event.eventDate),
+        time: event.time || format(new Date(event.date || event.eventDate), 'h:mm a'),
+        location: event.location || event.venue || 'Bonaire',
+        lat: event.lat || event.latitude || 12.1696,
+        lng: event.lng || event.longitude || -68.2900,
+        imageUrl: event.imageUrl || event.image || 'https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f?w=400&h=250&fit=crop',
+        category: event.category || 'Event',
+        price: event.price || 0,
+        ticketsAvailable: event.ticketsAvailable !== false,
+        businessName: event.businessName || event.organizerName || 'Local Business',
+        isFavorite: event.isFavorite || false,
+      }));
+    }
+    // Fallback to demo events for empty database
+    return mockEventsData;
+  }, [apiEvents]);
+
+  // Transform API challenges to match expected format (with fallback demo data)
+  const challenges = React.useMemo(() => {
+    if (apiChallenges && apiChallenges.length > 0) {
+      return apiChallenges;
+    }
+    return demoChallengesData;
+  }, [apiChallenges]);
+
+  // Filter friends with upcoming birthdays (within next 30 days)
+  const friendsWithBirthdays = React.useMemo(() => {
+    if (apiFriends && apiFriends.length > 0) {
+      const now = new Date();
+      const thirtyDaysFromNow = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
+      return apiFriends.filter((friend: any) => {
+        if (!friend.birthday) return false;
+        const birthday = new Date(friend.birthday);
+        birthday.setFullYear(now.getFullYear());
+        return birthday >= now && birthday <= thirtyDaysFromNow;
+      }).map((friend: any) => ({
+        id: friend.id,
+        name: friend.fullName || friend.username,
+        profilePicture: friend.profilePicture,
+        birthday: new Date(friend.birthday),
+        wishlist: friend.wishlist || [],
+      }));
+    }
+    // Fallback to demo friends for empty database
+    return mockFriendsWithBirthdaysData;
+  }, [apiFriends]);
+
   // Join challenge mutation
   const joinChallengeMutation = useMutation({
     mutationFn: async (challengeId: number) => {
@@ -143,6 +290,7 @@ export default function EventsPage() {
         title: "Joined Challenge!",
         description: "You've successfully joined the challenge.",
       });
+      queryClient.invalidateQueries({ queryKey: ["/api/challenges/active"] });
     },
   });
 
@@ -304,126 +452,7 @@ export default function EventsPage() {
     return R * c;
   };
 
-  // Mock friends with birthdays
-  const friendsWithBirthdays = [
-    {
-      id: 1,
-      name: "Sarah Chen",
-      profilePicture: "/api/placeholder/40/40",
-      birthday: new Date(),
-      wishlist: [
-        { id: 1, name: "Spa Day Package", category: "Wellness", price: 120, imageUrl: "https://images.unsplash.com/photo-1540555700478-4be289fbecef?w=200" },
-        { id: 2, name: "Seafood Dinner", category: "Restaurant", price: 85, imageUrl: "https://images.unsplash.com/photo-1559339352-11d035aa65de?w=200" },
-        { id: 3, name: "Beach Yoga Class", category: "Service", price: 35, imageUrl: "https://images.unsplash.com/photo-1588286840104-7b55c8c1b7f3?w=200" }
-      ]
-    },
-    {
-      id: 2,
-      name: "Alex Martinez",
-      profilePicture: "/api/placeholder/40/40",
-      birthday: new Date(),
-      wishlist: [
-        { id: 4, name: "Diving Experience", category: "Service", price: 150, imageUrl: "https://images.unsplash.com/photo-1544551763-46a013bb70d5?w=200" },
-        { id: 5, name: "Beachside Grill Meal", category: "Restaurant", price: 65, imageUrl: "https://images.unsplash.com/photo-1544025162-d7669427747?w=200" }
-      ]
-    },
-    {
-      id: 3,
-      name: "Lisa Wong",
-      profilePicture: "/api/placeholder/40/40",
-      birthday: new Date(),
-      wishlist: [
-        { id: 6, name: "Art Class Session", category: "Service", price: 45, imageUrl: "https://images.unsplash.com/photo-1513364776144-60967b0f800f?w=200" },
-        { id: 7, name: "Cafe Gift Card", category: "Restaurant", price: 50, imageUrl: "https://images.unsplash.com/photo-1501339847302-ac426a4a7cbb?w=200" }
-      ]
-    }
-  ];
-
-  // Mock events data
-  const mockEvents = [
-    {
-      id: 1,
-      title: "Caribbean Music Festival",
-      description: "Experience the vibrant sounds of Caribbean music with local and international artists performing live on the beach.",
-      date: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
-      time: "7:00 PM",
-      location: "Sorobon Beach",
-      lat: 12.1052,
-      lng: -68.2479,
-      imageUrl: "https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f?w=400&h=250&fit=crop",
-      category: "Music",
-      price: 35,
-      ticketsAvailable: true,
-      businessName: "Caribbean Events Co.",
-      isFavorite: false
-    },
-    {
-      id: 2,
-      title: "Sunset Yoga Session",
-      description: "Join us for a peaceful yoga session as the sun sets over the crystal-clear waters of Bonaire.",
-      date: new Date(Date.now() + 3 * 24 * 60 * 60 * 1000),
-      time: "6:30 PM",
-      location: "Pink Beach",
-      lat: 12.1389,
-      lng: -68.2833,
-      imageUrl: "https://images.unsplash.com/photo-1506905925346-21bda4d32df4?w=400&h=250&fit=crop",
-      category: "Wellness",
-      price: 0,
-      ticketsAvailable: true,
-      businessName: "Bonaire Wellness Center",
-      isFavorite: true
-    },
-    {
-      id: 3,
-      title: "Diving Photography Workshop",
-      description: "Learn underwater photography techniques from professional marine photographers in Bonaire's pristine waters.",
-      date: new Date(Date.now() + 10 * 24 * 60 * 60 * 1000),
-      time: "9:00 AM",
-      location: "Reef Diving Center",
-      lat: 12.1506,
-      lng: -68.2775,
-      imageUrl: "https://images.unsplash.com/photo-1544551763-46a013bb70d5?w=400&h=250&fit=crop",
-      category: "Photography",
-      price: 85,
-      ticketsAvailable: true,
-      businessName: "Ocean Photography School",
-      isFavorite: false
-    },
-    {
-      id: 4,
-      title: "Local Food Festival",
-      description: "Taste authentic Bonaire cuisine prepared by the island's best chefs and local families.",
-      date: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000),
-      time: "5:00 PM",
-      location: "Kralendijk Town Square",
-      lat: 12.1514,
-      lng: -68.2668,
-      imageUrl: "https://images.unsplash.com/photo-1414235077428-338989a2e8c0?w=400&h=250&fit=crop",
-      category: "Food",
-      price: 25,
-      ticketsAvailable: true,
-      businessName: "Bonaire Culinary Association",
-      isFavorite: true
-    },
-    {
-      id: 5,
-      title: "Community Beach Cleanup",
-      description: "Join fellow community members in keeping our beautiful beaches clean! Free event with refreshments provided. All ages welcome.",
-      date: new Date(Date.now() + 5 * 24 * 60 * 60 * 1000),
-      time: "8:00 AM",
-      location: "Bachelor's Beach",
-      lat: 12.1442,
-      lng: -68.2856,
-      imageUrl: "https://images.unsplash.com/photo-1618477461853-cf6ed80faba5?w=400&h=250&fit=crop",
-      category: "Community",
-      price: 0,
-      ticketsAvailable: true,
-      businessName: "Bonaire Environmental Foundation",
-      isFavorite: false
-    }
-  ];
-
-  // Mock happy hour events
+  // Fallback happy hour events
   const mockHappyHourEvents = [
     {
       id: 1,
@@ -450,89 +479,6 @@ export default function EventsPage() {
       businessName: "Beach Cantina",
       isFavorite: true,
       businessId: 2
-    }
-  ];
-
-  // Demo challenges data with enhanced details
-  const demoChallenges = [
-    {
-      id: 1,
-      title: "Sunset Beach Photo Contest",
-      description: "Capture the most stunning sunset from any beach in Bonaire. Show us your paradise view!",
-      fullDescription: "Join our photography challenge and showcase the breathtaking beauty of Bonaire's sunsets! Whether you're a professional photographer or just love capturing moments, this contest celebrates the natural splendor of our island. Submit your best sunset photos taken from any beach in Bonaire for a chance to win amazing prizes and have your work featured in our resort gallery.",
-      businessName: "Tropical Paradise Resort",
-      businessId: 1,
-      type: "PHOTO_CONTEST",
-      status: "ACTIVE",
-      startDate: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000),
-      endDate: new Date(Date.now() + 5 * 24 * 60 * 60 * 1000),
-      participants: 127,
-      maxParticipants: 200,
-      prize: "$200 resort credit + dinner for two",
-      imageUrl: "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=400&h=250&fit=crop",
-      timelineActivity: "15 new submissions today",
-      recentWinner: null,
-      location: "Any Bonaire Beach",
-      organizer: {
-        name: "Sarah Thompson",
-        title: "Resort Activities Manager",
-        avatar: "https://images.unsplash.com/photo-1494790108755-2616b612b786?w=100&h=100&fit=crop"
-      },
-      rules: [
-        "Photos must be taken during sunset hours (5:30-7:00 PM)",
-        "Location must be a Bonaire beach",
-        "Original, unedited photos only",
-        "Maximum 3 submissions per person",
-        "Include location details in submission"
-      ],
-      prizes: [
-        "1st Place: $200 resort credit + romantic dinner for two",
-        "2nd Place: $100 resort credit + spa treatment",
-        "3rd Place: $50 resort credit + welcome cocktails",
-        "People's Choice: Photo featured in resort marketing"
-      ],
-      requirements: "Photo must be taken during sunset hours and at a Bonaire beach location",
-      isParticipating: false,
-      isFavorite: false
-    },
-    {
-      id: 2,
-      title: "Local Coffee Shop Challenge",
-      description: "Visit 3 different coffee shops in Kralendijk and share your favorite drink from each!",
-      fullDescription: "Discover the vibrant coffee culture of Kralendijk! This challenge encourages you to explore local coffee shops, try unique blends, and connect with the community. Share your coffee journey with photos and reviews of your favorite drinks from each location. Perfect for coffee enthusiasts and anyone wanting to experience authentic local flavors.",
-      businessName: "Bean There Coffee Co.",
-      businessId: 2,
-      type: "CHECK_IN",
-      status: "ACTIVE",
-      startDate: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000),
-      endDate: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000),
-      participants: 89,
-      maxParticipants: 150,
-      prize: "Free coffee for a month",
-      imageUrl: "https://images.unsplash.com/photo-1501339847302-ac426a4a7cbb?w=400&h=250&fit=crop",
-      timelineActivity: "23 check-ins this week",
-      recentWinner: "Maria Santos completed the challenge!",
-      location: "Various Coffee Shops in Kralendijk",
-      organizer: {
-        name: "Miguel Rodriguez",
-        title: "Coffee Master & Owner",
-        avatar: "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=100&h=100&fit=crop"
-      },
-      rules: [
-        "Visit 3 different participating coffee shops",
-        "Order and finish one drink at each location",
-        "Take a photo of your drink and the shop",
-        "Share a brief review of each experience",
-        "Complete within the challenge timeframe"
-      ],
-      prizes: [
-        "Completion: Free coffee for one month at any participating shop",
-        "Best Reviews: Coffee beans gift set + brewing equipment",
-        "Most Creative Photos: Featured customer spotlight"
-      ],
-      requirements: "Must visit 3 different coffee shops and document experience",
-      isParticipating: true,
-      isFavorite: true
     }
   ];
 
@@ -665,7 +611,7 @@ export default function EventsPage() {
 
   // Filter events based on search, category, location, and date
   const filteredEvents = React.useMemo(() => {
-    let filtered = [...mockEvents];
+    let filtered = [...events];
 
     // Search filter
     if (searchQuery.trim()) {
@@ -734,10 +680,10 @@ export default function EventsPage() {
     }
 
     return filtered;
-  }, [mockEvents, searchQuery, selectedCategory, locationFilter, dateFilter, userLocation]);
+  }, [events, searchQuery, selectedCategory, locationFilter, dateFilter, userLocation]);
 
   // Get unique categories for filter options
-  const categories = ['All Events', ...Array.from(new Set(mockEvents.map(event => event.category)))];
+  const categories = ['All Events', ...Array.from(new Set(events.map(event => event.category)))];
 
   // Clear all filters
   const clearFilters = () => {

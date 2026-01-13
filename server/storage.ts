@@ -587,6 +587,20 @@ export interface IStorage {
   getUserFriends(userId: number): Promise<any[]>;
   searchUsersByPhone(phone: string): Promise<any[]>;
   
+  // Extended friendship methods
+  getPendingFriendRequests(userId: number): Promise<any[]>;
+  getSentFriendRequests(userId: number): Promise<any[]>;
+  getFriendship(id: number): Promise<any>;
+  getFriendshipBetweenUsers(userId1: number, userId2: number): Promise<any>;
+  createFriendship(friendship: any): Promise<any>;
+  updateFriendshipStatus(id: number, status: string): Promise<any>;
+  removeFriendship(userId: number, friendId: number): Promise<void>;
+  areFriends(userId1: number, userId2: number): Promise<boolean>;
+  
+  // Friend gifts methods
+  getFriendGiftsByReceiver(userId: number): Promise<any[]>;
+  createFriendGift(gift: any): Promise<any>;
+  
   // Public profile methods - using user.id as the sole identifier
   getPublicProfile(userId: number): Promise<{
     id: number;
@@ -6995,6 +7009,158 @@ export class DatabaseStorage implements IStorage {
     // Note: This assumes a phone field exists on users. Adjust as needed.
     // For now, return empty array as phone field may not exist
     return [];
+  }
+
+  // Extended friendship methods
+  async getPendingFriendRequests(userId: number): Promise<any[]> {
+    // Get pending requests where user is the addressee
+    const requests = await db.select({
+      id: friendships.id,
+      requesterId: friendships.requesterId,
+      status: friendships.status,
+      requestedAt: friendships.requestedAt,
+      requesterUsername: users.username,
+      requesterFullName: users.fullName,
+      requesterProfilePicture: users.profilePicture,
+    })
+    .from(friendships)
+    .leftJoin(users, eq(friendships.requesterId, users.id))
+    .where(and(
+      eq(friendships.addresseeId, userId),
+      eq(friendships.status, 'PENDING')
+    ))
+    .orderBy(desc(friendships.requestedAt));
+    
+    return requests;
+  }
+
+  async getSentFriendRequests(userId: number): Promise<any[]> {
+    // Get requests where user is the requester
+    const requests = await db.select({
+      id: friendships.id,
+      addresseeId: friendships.addresseeId,
+      status: friendships.status,
+      requestedAt: friendships.requestedAt,
+      addresseeUsername: users.username,
+      addresseeFullName: users.fullName,
+      addresseeProfilePicture: users.profilePicture,
+    })
+    .from(friendships)
+    .leftJoin(users, eq(friendships.addresseeId, users.id))
+    .where(and(
+      eq(friendships.requesterId, userId),
+      eq(friendships.status, 'PENDING')
+    ))
+    .orderBy(desc(friendships.requestedAt));
+    
+    return requests;
+  }
+
+  async getFriendship(id: number): Promise<any> {
+    const [friendship] = await db.select().from(friendships).where(eq(friendships.id, id));
+    return friendship || null;
+  }
+
+  async getFriendshipBetweenUsers(userId1: number, userId2: number): Promise<any> {
+    const [friendship] = await db.select().from(friendships).where(
+      or(
+        and(eq(friendships.requesterId, userId1), eq(friendships.addresseeId, userId2)),
+        and(eq(friendships.requesterId, userId2), eq(friendships.addresseeId, userId1))
+      )
+    );
+    return friendship || null;
+  }
+
+  async createFriendship(friendship: any): Promise<any> {
+    const [newFriendship] = await db.insert(friendships).values({
+      requesterId: friendship.requesterId,
+      addresseeId: friendship.addresseeId,
+      status: friendship.status || 'PENDING',
+      requestedAt: new Date(),
+      createdAt: new Date(),
+      updatedAt: new Date()
+    }).returning();
+    return newFriendship;
+  }
+
+  async updateFriendshipStatus(id: number, status: string): Promise<any> {
+    const updateData: any = { 
+      status, 
+      updatedAt: new Date() 
+    };
+    
+    if (status === 'ACCEPTED') {
+      updateData.acceptedAt = new Date();
+    } else if (status === 'BLOCKED') {
+      updateData.blockedAt = new Date();
+    }
+    
+    const [updated] = await db.update(friendships)
+      .set(updateData)
+      .where(eq(friendships.id, id))
+      .returning();
+    return updated;
+  }
+
+  async removeFriendship(userId: number, friendId: number): Promise<void> {
+    await db.delete(friendships).where(
+      or(
+        and(eq(friendships.requesterId, userId), eq(friendships.addresseeId, friendId)),
+        and(eq(friendships.requesterId, friendId), eq(friendships.addresseeId, userId))
+      )
+    );
+  }
+
+  async areFriends(userId1: number, userId2: number): Promise<boolean> {
+    const [friendship] = await db.select().from(friendships).where(
+      and(
+        or(
+          and(eq(friendships.requesterId, userId1), eq(friendships.addresseeId, userId2)),
+          and(eq(friendships.requesterId, userId2), eq(friendships.addresseeId, userId1))
+        ),
+        eq(friendships.status, 'ACCEPTED')
+      )
+    );
+    return !!friendship;
+  }
+
+  async getFriendGiftsByReceiver(userId: number): Promise<any[]> {
+    return await db.select({
+      id: friendGifts.id,
+      senderId: friendGifts.senderId,
+      senderUsername: users.username,
+      senderFullName: users.fullName,
+      giftType: friendGifts.giftType,
+      giftValue: friendGifts.giftValue,
+      giftDescription: friendGifts.giftDescription,
+      message: friendGifts.message,
+      isRedeemed: friendGifts.isRedeemed,
+      redeemedAt: friendGifts.redeemedAt,
+      expiresAt: friendGifts.expiresAt,
+      createdAt: friendGifts.createdAt,
+    })
+    .from(friendGifts)
+    .leftJoin(users, eq(friendGifts.senderId, users.id))
+    .where(eq(friendGifts.receiverId, userId))
+    .orderBy(desc(friendGifts.createdAt));
+  }
+
+  async createFriendGift(gift: any): Promise<any> {
+    const [newGift] = await db.insert(friendGifts).values({
+      senderId: gift.senderId,
+      receiverId: gift.receiverId,
+      giftType: gift.giftType,
+      giftValue: gift.giftValue,
+      giftDescription: gift.giftDescription,
+      message: gift.message,
+      subtotal: gift.subtotal,
+      transactionFee: gift.transactionFee,
+      totalAmount: gift.totalAmount,
+      paymentStatus: gift.paymentStatus || 'PENDING',
+      createdAt: new Date(),
+      updatedAt: new Date()
+    }).returning();
+    return newGift;
   }
 
   // Booking system methods - Real database implementation

@@ -133,21 +133,28 @@ export default function DashboardPage() {
   // Ensure orders is always an array
   const orders = Array.isArray(ordersData) ? ordersData : [];
 
-  // Mock data for gift requests and pools (to be replaced with real API)
-  const mockGiftRequests = {
-    received: [
-      { id: 1, from: "Maria", type: "Event Ticket", description: "Beach Festival VIP Ticket", status: "PENDING" },
-      { id: 2, from: "Tom", type: "Deal Voucher", description: "$20 Off at Ocean View Restaurant", status: "PENDING" }
-    ],
-    sent: [
-      { id: 3, to: "Sarah", type: "Challenge Invite", description: "Island Explorer Challenge", status: "PENDING" }
-    ]
+  // Fetch gift requests (received = pending for me, sent = gifts I sent)
+  const { data: pendingGifts = [] } = useQuery<any[]>({
+    queryKey: ['/api/gifts/pending'],
+    enabled: !!user
+  });
+
+  const { data: sentGifts = [] } = useQuery<any[]>({
+    queryKey: ['/api/gifts/sent'],
+    enabled: !!user
+  });
+
+  // Combine into giftRequests object for backward compatibility
+  const giftRequests = {
+    received: pendingGifts,
+    sent: sentGifts.filter((g: any) => g.status === 'PENDING_RECIPIENT')
   };
 
-  const mockPools = [
-    { id: 1, name: "Birthday Party", total: 250, paid: 180, participants: 5, status: "ACTIVE" },
-    { id: 2, name: "Team Dinner", total: 150, paid: 150, participants: 6, status: "COMPLETED" }
-  ];
+  // Fetch pool shares
+  const { data: poolShares = [] } = useQuery<any[]>({
+    queryKey: ['/api/pool-shares'],
+    enabled: !!user
+  });
 
   const handleLogout = () => {
     logoutMutation.mutate(undefined, {
@@ -171,7 +178,8 @@ export default function DashboardPage() {
     );
   }
 
-  const pendingGiftsCount = mockGiftRequests.received.length + mockGiftRequests.sent.length;
+  const pendingGiftsCount = giftRequests.received.length + giftRequests.sent.length;
+  const activePools = poolShares.filter((p: any) => p.status === 'OPEN' || p.status === 'COLLECTING');
 
   return (
     <div className="min-h-screen bg-background">
@@ -454,11 +462,11 @@ export default function DashboardPage() {
                         <div className="space-y-2">
                           <div className="flex items-center justify-between text-sm">
                             <span className="text-muted-foreground">Received Gifts</span>
-                            <Badge variant="secondary">{mockGiftRequests.received.length}</Badge>
+                            <Badge variant="secondary">{giftRequests.received.length}</Badge>
                           </div>
                           <div className="flex items-center justify-between text-sm">
                             <span className="text-muted-foreground">Sent Invites</span>
-                            <Badge variant="secondary">{mockGiftRequests.sent.length}</Badge>
+                            <Badge variant="secondary">{giftRequests.sent.length}</Badge>
                           </div>
                         </div>
                       </CardContent>
@@ -472,13 +480,13 @@ export default function DashboardPage() {
                           <div>
                             <CardTitle className="text-lg">Pool Share</CardTitle>
                             <CardDescription className="text-sm">
-                              {mockPools.filter(p => p.status === 'ACTIVE').length} active {mockPools.filter(p => p.status === 'ACTIVE').length === 1 ? 'pool' : 'pools'}
+                              {activePools.length} active {activePools.length === 1 ? 'pool' : 'pools'}
                             </CardDescription>
                           </div>
                         </div>
                       </CardHeader>
                       <CardContent>
-                        {mockPools.filter(p => p.status === 'ACTIVE').length === 0 ? (
+                        {activePools.length === 0 ? (
                           <div className="text-center py-4 text-muted-foreground">
                             <Wallet className="h-10 w-10 mx-auto mb-2 opacity-20" />
                             <p className="text-sm">No active pools</p>
@@ -486,23 +494,28 @@ export default function DashboardPage() {
                           </div>
                         ) : (
                           <div className="space-y-3">
-                            {mockPools.filter(p => p.status === 'ACTIVE').map((pool) => (
-                              <div 
-                                key={pool.id}
-                                className="p-3 bg-muted/50 rounded-lg space-y-2"
-                                data-testid={`pool-item-${pool.id}`}
-                              >
-                                <div className="flex items-center justify-between">
-                                  <p className="font-medium text-sm">{pool.name}</p>
-                                  <Badge variant="default" className="text-xs">Active</Badge>
+                            {activePools.map((pool: any) => {
+                              const total = parseFloat(pool.totalAmount || 0);
+                              const collected = parseFloat(pool.collectedAmount || 0);
+                              const progressPercent = total > 0 ? (collected / total) * 100 : 0;
+                              return (
+                                <div 
+                                  key={pool.id}
+                                  className="p-3 bg-muted/50 rounded-lg space-y-2"
+                                  data-testid={`pool-item-${pool.id}`}
+                                >
+                                  <div className="flex items-center justify-between">
+                                    <p className="font-medium text-sm">{pool.businessName || `Pool #${pool.poolCode?.slice(-6) || pool.id}`}</p>
+                                    <Badge variant="default" className="text-xs">{pool.status}</Badge>
+                                  </div>
+                                  <div className="flex items-center justify-between text-xs text-muted-foreground">
+                                    <span>{pool.participants?.length || 0} participants</span>
+                                    <span>${collected.toFixed(2)} / ${total.toFixed(2)}</span>
+                                  </div>
+                                  <Progress value={progressPercent} className="h-2" />
                                 </div>
-                                <div className="flex items-center justify-between text-xs text-muted-foreground">
-                                  <span>{pool.participants} participants</span>
-                                  <span>${pool.paid} / ${pool.total}</span>
-                                </div>
-                                <Progress value={(pool.paid / pool.total) * 100} className="h-2" />
-                              </div>
-                            ))}
+                              );
+                            })}
                           </div>
                         )}
                       </CardContent>
@@ -1134,20 +1147,22 @@ export default function DashboardPage() {
                 <Gift className="h-5 w-5 text-primary" />
                 Received Gifts
               </h3>
-              {mockGiftRequests.received.length === 0 ? (
+              {giftRequests.received.length === 0 ? (
                 <p className="text-sm text-muted-foreground text-center py-6">No received gifts</p>
               ) : (
                 <div className="space-y-3">
-                  {mockGiftRequests.received.map((gift) => (
+                  {giftRequests.received.map((gift: any) => (
                     <div 
                       key={gift.id}
                       className="p-4 border rounded-lg space-y-3"
                       data-testid={`received-gift-${gift.id}`}
                     >
                       <div>
-                        <p className="font-medium text-sm">{gift.description}</p>
-                        <p className="text-xs text-muted-foreground mt-1">From: {gift.from}</p>
-                        <Badge variant="secondary" className="mt-2 text-xs">{gift.type}</Badge>
+                        <p className="font-medium text-sm">Gift Order #{gift.giftCode?.slice(-6) || gift.id}</p>
+                        <p className="text-xs text-muted-foreground mt-1">
+                          Total: ${parseFloat(gift.total || 0).toFixed(2)}
+                        </p>
+                        <Badge variant="secondary" className="mt-2 text-xs">{gift.status || 'Pending'}</Badge>
                       </div>
                       <div className="flex gap-2">
                         <Button size="sm" className="flex-1" data-testid={`accept-gift-${gift.id}`}>
@@ -1173,20 +1188,22 @@ export default function DashboardPage() {
                 <Bell className="h-5 w-5 text-primary" />
                 Sent Invites
               </h3>
-              {mockGiftRequests.sent.length === 0 ? (
+              {giftRequests.sent.length === 0 ? (
                 <p className="text-sm text-muted-foreground text-center py-6">No sent invites</p>
               ) : (
                 <div className="space-y-3">
-                  {mockGiftRequests.sent.map((invite) => (
+                  {giftRequests.sent.map((invite: any) => (
                     <div 
                       key={invite.id}
                       className="p-4 border rounded-lg"
                       data-testid={`sent-invite-${invite.id}`}
                     >
                       <div>
-                        <p className="font-medium text-sm">{invite.description}</p>
-                        <p className="text-xs text-muted-foreground mt-1">To: {invite.to}</p>
-                        <Badge variant="outline" className="mt-2 text-xs">{invite.status}</Badge>
+                        <p className="font-medium text-sm">Gift Order #{invite.giftCode?.slice(-6) || invite.id}</p>
+                        <p className="text-xs text-muted-foreground mt-1">
+                          Total: ${parseFloat(invite.total || 0).toFixed(2)}
+                        </p>
+                        <Badge variant="outline" className="mt-2 text-xs">{invite.status || 'Pending'}</Badge>
                       </div>
                     </div>
                   ))}

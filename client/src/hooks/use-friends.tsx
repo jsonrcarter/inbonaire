@@ -135,7 +135,7 @@ export function useFriends() {
   // Decline friend request
   const declineFriendRequestMutation = useMutation({
     mutationFn: async (requestId: number) => {
-      const response = await apiRequest('DELETE', `/api/friends/decline/${requestId}`);
+      const response = await apiRequest('DELETE', `/api/friends/requests/${requestId}`);
       return await response.json();
     },
     onSuccess: () => {
