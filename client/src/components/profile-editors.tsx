@@ -7,9 +7,10 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import { Loader2, X, Plus, Upload, Image, Calendar, Truck, Gift, Wrench, Camera } from "lucide-react";
+import { Loader2, X, Plus, Upload, Image, Calendar, Truck, Gift, Wrench, Camera, DollarSign, MapPin, Globe, Facebook, Instagram, Twitter } from "lucide-react";
 
 interface AboutEditorProps {
   open: boolean;
@@ -1019,6 +1020,375 @@ export function ChefProfileEditor({
                 <img src={chefPhoto} alt="Chef preview" className="w-full h-full object-cover" />
               </div>
             )}
+          </div>
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => onOpenChange(false)}>
+            Cancel
+          </Button>
+          <Button onClick={handleSave} disabled={isSaving}>
+            {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            Save Changes
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+interface PriceRangeEditorProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  businessId: number;
+  currentPriceRange: string;
+  onSaved?: () => void;
+}
+
+export function PriceRangeEditor({
+  open,
+  onOpenChange,
+  businessId,
+  currentPriceRange,
+  onSaved
+}: PriceRangeEditorProps) {
+  const { toast } = useToast();
+  const [priceRange, setPriceRange] = useState(currentPriceRange || 'MEDIUM');
+  const [isSaving, setIsSaving] = useState(false);
+
+  useEffect(() => {
+    setPriceRange(currentPriceRange || 'MEDIUM');
+  }, [currentPriceRange, open]);
+
+  const handleSave = async () => {
+    setIsSaving(true);
+    try {
+      await apiRequest("PATCH", `/api/businesses/${businessId}`, { priceRange });
+      queryClient.invalidateQueries({ queryKey: [`/api/businesses/${businessId}`] });
+      toast({ title: "Price range updated" });
+      onOpenChange(false);
+      onSaved?.();
+    } catch (error) {
+      toast({ title: "Failed to save changes", variant: "destructive" });
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const priceOptions = [
+    { value: 'LOW', label: '$', description: 'Budget-friendly' },
+    { value: 'MEDIUM', label: '$$', description: 'Moderate pricing' },
+    { value: 'HIGH', label: '$$$', description: 'Higher-end' },
+    { value: 'PREMIUM', label: '$$$$', description: 'Luxury/Premium' }
+  ];
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle>Edit Price Range</DialogTitle>
+        </DialogHeader>
+        <div className="py-4">
+          <Label>Select your price range</Label>
+          <p className="text-sm text-muted-foreground mb-4">This helps customers know what to expect</p>
+          <div className="grid grid-cols-2 gap-3">
+            {priceOptions.map((option) => (
+              <Card 
+                key={option.value}
+                className={`cursor-pointer transition-all ${priceRange === option.value ? 'ring-2 ring-primary' : 'hover:bg-muted/50'}`}
+                onClick={() => setPriceRange(option.value)}
+              >
+                <CardContent className="p-4 text-center">
+                  <div className="text-2xl font-bold text-primary mb-1">{option.label}</div>
+                  <div className="text-xs text-muted-foreground">{option.description}</div>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => onOpenChange(false)}>
+            Cancel
+          </Button>
+          <Button onClick={handleSave} disabled={isSaving}>
+            {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            Save Changes
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+interface LocationEditorProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  businessId: number;
+  currentLatitude: number | null;
+  currentLongitude: number | null;
+  onSaved?: () => void;
+}
+
+export function LocationEditor({
+  open,
+  onOpenChange,
+  businessId,
+  currentLatitude,
+  currentLongitude,
+  onSaved
+}: LocationEditorProps) {
+  const { toast } = useToast();
+  const [latitude, setLatitude] = useState(currentLatitude?.toString() || '');
+  const [longitude, setLongitude] = useState(currentLongitude?.toString() || '');
+  const [isSaving, setIsSaving] = useState(false);
+
+  useEffect(() => {
+    setLatitude(currentLatitude?.toString() || '');
+    setLongitude(currentLongitude?.toString() || '');
+  }, [currentLatitude, currentLongitude, open]);
+
+  const handleGetCurrentLocation = () => {
+    if (navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(
+        (position) => {
+          setLatitude(position.coords.latitude.toString());
+          setLongitude(position.coords.longitude.toString());
+          toast({ title: "Location detected" });
+        },
+        (error) => {
+          toast({ title: "Could not get location", description: error.message, variant: "destructive" });
+        }
+      );
+    } else {
+      toast({ title: "Geolocation not supported", variant: "destructive" });
+    }
+  };
+
+  const handleSave = async () => {
+    const lat = parseFloat(latitude);
+    const lng = parseFloat(longitude);
+    
+    if (isNaN(lat) || isNaN(lng)) {
+      toast({ title: "Please enter valid coordinates", variant: "destructive" });
+      return;
+    }
+
+    setIsSaving(true);
+    try {
+      await apiRequest("PATCH", `/api/businesses/${businessId}`, { 
+        latitude: lat, 
+        longitude: lng 
+      });
+      queryClient.invalidateQueries({ queryKey: [`/api/businesses/${businessId}`] });
+      toast({ title: "Location updated" });
+      onOpenChange(false);
+      onSaved?.();
+    } catch (error) {
+      toast({ title: "Failed to save changes", variant: "destructive" });
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle>Edit Map Location</DialogTitle>
+        </DialogHeader>
+        <div className="space-y-4 py-4">
+          <p className="text-sm text-muted-foreground">
+            Set your business location for the map display
+          </p>
+          <Button 
+            variant="outline" 
+            className="w-full" 
+            onClick={handleGetCurrentLocation}
+          >
+            <MapPin className="mr-2 h-4 w-4" />
+            Use Current Location
+          </Button>
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <Label htmlFor="latitude">Latitude</Label>
+              <Input
+                id="latitude"
+                value={latitude}
+                onChange={(e) => setLatitude(e.target.value)}
+                placeholder="12.1784"
+                className="mt-1.5"
+              />
+            </div>
+            <div>
+              <Label htmlFor="longitude">Longitude</Label>
+              <Input
+                id="longitude"
+                value={longitude}
+                onChange={(e) => setLongitude(e.target.value)}
+                placeholder="-68.2385"
+                className="mt-1.5"
+              />
+            </div>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            Default: Kralendijk, Bonaire (12.1784, -68.2385)
+          </p>
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => onOpenChange(false)}>
+            Cancel
+          </Button>
+          <Button onClick={handleSave} disabled={isSaving}>
+            {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            Save Changes
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+interface SocialMediaEditorProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  businessId: number;
+  currentSocialMedia: {
+    facebook?: string;
+    instagram?: string;
+    twitter?: string;
+    tiktok?: string;
+    youtube?: string;
+  };
+  onSaved?: () => void;
+}
+
+export function SocialMediaEditor({
+  open,
+  onOpenChange,
+  businessId,
+  currentSocialMedia,
+  onSaved
+}: SocialMediaEditorProps) {
+  const { toast } = useToast();
+  const [socialMedia, setSocialMedia] = useState(currentSocialMedia || {});
+  const [isSaving, setIsSaving] = useState(false);
+
+  useEffect(() => {
+    setSocialMedia(currentSocialMedia || {});
+  }, [currentSocialMedia, open]);
+
+  const handleSave = async () => {
+    setIsSaving(true);
+    try {
+      await apiRequest("PATCH", `/api/businesses/${businessId}`, { socialMedia });
+      queryClient.invalidateQueries({ queryKey: [`/api/businesses/${businessId}`] });
+      toast({ title: "Social media links updated" });
+      onOpenChange(false);
+      onSaved?.();
+    } catch (error) {
+      toast({ title: "Failed to save changes", variant: "destructive" });
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const socialPlatforms = [
+    { key: 'facebook', label: 'Facebook', icon: Facebook, placeholder: 'https://facebook.com/yourbusiness' },
+    { key: 'instagram', label: 'Instagram', icon: Instagram, placeholder: 'https://instagram.com/yourbusiness' },
+    { key: 'twitter', label: 'X (Twitter)', icon: Twitter, placeholder: 'https://x.com/yourbusiness' },
+    { key: 'tiktok', label: 'TikTok', icon: Globe, placeholder: 'https://tiktok.com/@yourbusiness' },
+    { key: 'youtube', label: 'YouTube', icon: Globe, placeholder: 'https://youtube.com/@yourbusiness' }
+  ];
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle>Edit Social Media Links</DialogTitle>
+        </DialogHeader>
+        <div className="space-y-4 py-4 max-h-[60vh] overflow-y-auto">
+          {socialPlatforms.map(({ key, label, icon: Icon, placeholder }) => (
+            <div key={key}>
+              <Label className="flex items-center gap-2">
+                <Icon className="h-4 w-4" />
+                {label}
+              </Label>
+              <Input
+                value={socialMedia[key as keyof typeof socialMedia] || ''}
+                onChange={(e) => setSocialMedia(prev => ({ ...prev, [key]: e.target.value }))}
+                placeholder={placeholder}
+                className="mt-1.5"
+              />
+            </div>
+          ))}
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => onOpenChange(false)}>
+            Cancel
+          </Button>
+          <Button onClick={handleSave} disabled={isSaving}>
+            {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            Save Changes
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+interface TakeoutEditorProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  businessId: number;
+  currentTakeoutAvailable: boolean;
+  onSaved?: () => void;
+}
+
+export function TakeoutEditor({
+  open,
+  onOpenChange,
+  businessId,
+  currentTakeoutAvailable,
+  onSaved
+}: TakeoutEditorProps) {
+  const { toast } = useToast();
+  const [takeoutAvailable, setTakeoutAvailable] = useState(currentTakeoutAvailable);
+  const [isSaving, setIsSaving] = useState(false);
+
+  useEffect(() => {
+    setTakeoutAvailable(currentTakeoutAvailable);
+  }, [currentTakeoutAvailable, open]);
+
+  const handleSave = async () => {
+    setIsSaving(true);
+    try {
+      await apiRequest("PATCH", `/api/businesses/${businessId}`, { takeoutAvailable });
+      queryClient.invalidateQueries({ queryKey: [`/api/businesses/${businessId}`] });
+      toast({ title: "Takeout setting updated" });
+      onOpenChange(false);
+      onSaved?.();
+    } catch (error) {
+      toast({ title: "Failed to save changes", variant: "destructive" });
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-sm">
+        <DialogHeader>
+          <DialogTitle>Takeout Availability</DialogTitle>
+        </DialogHeader>
+        <div className="py-4">
+          <div className="flex items-center justify-between p-4 rounded-lg bg-muted/50">
+            <div>
+              <p className="font-medium">Takeout Orders</p>
+              <p className="text-sm text-muted-foreground">Allow customers to order for pickup</p>
+            </div>
+            <Switch
+              checked={takeoutAvailable}
+              onCheckedChange={setTakeoutAvailable}
+            />
           </div>
         </div>
         <DialogFooter>
