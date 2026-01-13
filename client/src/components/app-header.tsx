@@ -185,7 +185,7 @@ export function AppHeader({
               <DropdownMenuSeparator />
               
               {/* Location and Language for all users */}
-              <DropdownMenuItem onClick={() => user ? navigate('/location-settings') : setShowLocationModal(true)}>
+              <DropdownMenuItem onClick={() => user ? navigate('/settings/location') : setShowLocationModal(true)}>
                 <MapPin className="h-4 w-4 mr-2" />
                 {t('navigation.locationSettings', 'Location')}
               </DropdownMenuItem>
