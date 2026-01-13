@@ -3920,6 +3920,27 @@ app.post("/api/business/setup", async (req, res) => {
     }
   });
 
+  // Favorite reels endpoint
+  app.get("/api/favorites/reels", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "You must be logged in to view favorite reels" });
+    }
+
+    try {
+      const favoriteBusinesses = await storage.getFavoriteBusinessesByUser(req.user.id);
+      // Return business reels/vibes from favorited businesses
+      const reels: any[] = [];
+      for (const business of favoriteBusinesses) {
+        const vibes = await storage.getVibesByBusiness(business.id);
+        reels.push(...vibes.map(v => ({ ...v, business })));
+      }
+      res.json(reels);
+    } catch (error) {
+      console.error("Error fetching favorite reels:", error);
+      res.status(500).json({ message: "Failed to fetch favorite reels" });
+    }
+  });
+
   // Wishlist routes
   app.get("/api/wishlists", async (req, res) => {
     if (!req.isAuthenticated()) {
@@ -6223,6 +6244,17 @@ app.post("/api/business/setup", async (req, res) => {
 
   // Get user's orders
   app.get('/api/orders', authMiddleware, async (req, res) => {
+    try {
+      const orders = await storage.getUserOrders(req.user.id);
+      res.json(orders);
+    } catch (error) {
+      logger.error('Error fetching user orders:', error);
+      res.status(500).json({ error: 'Failed to fetch orders' });
+    }
+  });
+
+  // Alias for /api/orders - used by profile page
+  app.get('/api/orders/my', authMiddleware, async (req, res) => {
     try {
       const orders = await storage.getUserOrders(req.user.id);
       res.json(orders);
