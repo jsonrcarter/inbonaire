@@ -23,7 +23,8 @@ import {
   Plus,
   UserPlus,
   Gift,
-  ImageIcon
+  ImageIcon,
+  Compass
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -43,6 +44,7 @@ import useEmblaCarousel from 'embla-carousel-react';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { TicketPurchaseModal } from "@/components/events/TicketPurchaseModal";
 import { VibesAlbumGrid } from "@/components/events/VibesAlbumGrid";
+import { ToursAttractionsTab } from "@/components/events/ToursAttractionsTab";
 import { useSwipeRegistration } from "@/hooks/use-swipe-registration";
 import { NavigationStep } from "@/lib/navigation-sequence";
 import { useSwipeNavigation } from "@/contexts/swipe-navigation-context";
@@ -1135,22 +1137,36 @@ export default function EventsPage() {
               )}
 
               <Tabs value={activeEventsSubTab} onValueChange={setActiveEventsSubTab}>
-                <TabsList className="grid grid-cols-2 mb-4 w-full">
+                <TabsList className="grid grid-cols-3 mb-4 w-full">
+                  <TabsTrigger 
+                    value="tours" 
+                    className="flex items-center gap-1 text-xs sm:text-sm border-2 data-[state=active]:border-cyan-500 data-[state=inactive]:border-cyan-500/30"
+                  >
+                    <Compass className="h-4 w-4" />
+                    <span className="hidden sm:inline">Tours & Attractions</span>
+                    <span className="sm:hidden">Tours</span>
+                  </TabsTrigger>
                   <TabsTrigger 
                     value="upcoming" 
-                    className="flex items-center gap-1 border-2 data-[state=active]:border-green-500 data-[state=inactive]:border-green-500/30"
+                    className="flex items-center gap-1 text-xs sm:text-sm border-2 data-[state=active]:border-green-500 data-[state=inactive]:border-green-500/30"
                   >
                     <Calendar className="h-4 w-4" />
-                    {t('events.upcomingEvents', 'Upcoming Events')}
+                    <span className="hidden sm:inline">{t('events.upcomingEvents', 'Upcoming Events')}</span>
+                    <span className="sm:hidden">Events</span>
                   </TabsTrigger>
                   <TabsTrigger 
                     value="vibes" 
-                    className="flex items-center gap-1 border-2 data-[state=active]:border-orange-500 data-[state=inactive]:border-orange-500/30"
+                    className="flex items-center gap-1 text-xs sm:text-sm border-2 data-[state=active]:border-orange-500 data-[state=inactive]:border-orange-500/30"
                   >
                     <ImageIcon className="h-4 w-4" />
                     Vibes
                   </TabsTrigger>
                 </TabsList>
+
+                {/* TOURS & ATTRACTIONS SUB-TAB */}
+                <TabsContent value="tours">
+                  <ToursAttractionsTab />
+                </TabsContent>
 
                 {/* UPCOMING EVENTS SUB-TAB */}
                 <TabsContent value="upcoming">

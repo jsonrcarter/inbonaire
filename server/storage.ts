@@ -102,7 +102,9 @@ import {
   // Trading/Marketplace
   tradingItems, TradingItem, InsertTradingItem,
   // QR Tokens
-  qrTokens, QrToken, InsertQrToken
+  qrTokens, QrToken, InsertQrToken,
+  // Tour Listings
+  tourListings, TourListing, InsertTourListing
 } from "@shared/schema";
 import expressSession from "express-session";
 import createMemoryStore from "memorystore";
@@ -690,6 +692,15 @@ export interface IStorage {
   // Admin Activity Log
   logAdminActivity(activity: any): Promise<any>;
   getAdminActivityLog(adminId?: number, limit?: number): Promise<any[]>;
+
+  // Tour Listings methods
+  getTourListing(id: number): Promise<TourListing | undefined>;
+  getTourListings(activeOnly?: boolean): Promise<TourListing[]>;
+  getTourListingsByBusiness(businessId: number): Promise<TourListing[]>;
+  getTourListingsByUser(userId: number): Promise<TourListing[]>;
+  createTourListing(listing: InsertTourListing): Promise<TourListing>;
+  updateTourListing(id: number, data: Partial<InsertTourListing>): Promise<TourListing>;
+  deleteTourListing(id: number): Promise<void>;
 }
 
 export class MemStorage implements IStorage {
@@ -4743,6 +4754,35 @@ export class MemStorage implements IStorage {
   generateSecureToken(prefix: string = 'qr'): string {
     return `${prefix}_${crypto.randomUUID().replace(/-/g, '').substring(0, 16)}`;
   }
+
+  // Tour Listings - stub implementations for MemStorage
+  async getTourListing(id: number): Promise<TourListing | undefined> {
+    return undefined;
+  }
+
+  async getTourListings(activeOnly?: boolean): Promise<TourListing[]> {
+    return [];
+  }
+
+  async getTourListingsByBusiness(businessId: number): Promise<TourListing[]> {
+    return [];
+  }
+
+  async getTourListingsByUser(userId: number): Promise<TourListing[]> {
+    return [];
+  }
+
+  async createTourListing(listing: InsertTourListing): Promise<TourListing> {
+    throw new Error("Tour listings not implemented in MemStorage");
+  }
+
+  async updateTourListing(id: number, data: Partial<InsertTourListing>): Promise<TourListing> {
+    throw new Error("Tour listings not implemented in MemStorage");
+  }
+
+  async deleteTourListing(id: number): Promise<void> {
+    // No-op for MemStorage
+  }
 }
 
 import { db } from "./db";
@@ -7955,6 +7995,55 @@ export class DatabaseStorage implements IStorage {
       .returning();
     if (!updated) throw new Error(`Challenge participation not found: ${id}`);
     return updated;
+  }
+
+  // Tour Listings methods
+  async getTourListing(id: number): Promise<TourListing | undefined> {
+    const [listing] = await db.select().from(tourListings).where(eq(tourListings.id, id)).limit(1);
+    return listing;
+  }
+
+  async getTourListings(activeOnly?: boolean): Promise<TourListing[]> {
+    if (activeOnly) {
+      return await db.select().from(tourListings)
+        .where(and(eq(tourListings.isActive, true), eq(tourListings.isPaused, false)))
+        .orderBy(desc(tourListings.createdAt));
+    }
+    return await db.select().from(tourListings).orderBy(desc(tourListings.createdAt));
+  }
+
+  async getTourListingsByBusiness(businessId: number): Promise<TourListing[]> {
+    return await db.select().from(tourListings)
+      .where(eq(tourListings.businessId, businessId))
+      .orderBy(desc(tourListings.createdAt));
+  }
+
+  async getTourListingsByUser(userId: number): Promise<TourListing[]> {
+    return await db.select().from(tourListings)
+      .where(eq(tourListings.userId, userId))
+      .orderBy(desc(tourListings.createdAt));
+  }
+
+  async createTourListing(listing: InsertTourListing): Promise<TourListing> {
+    const [newListing] = await db.insert(tourListings).values({
+      ...listing,
+      createdAt: new Date(),
+      updatedAt: new Date()
+    }).returning();
+    return newListing;
+  }
+
+  async updateTourListing(id: number, data: Partial<InsertTourListing>): Promise<TourListing> {
+    const [updated] = await db.update(tourListings)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(tourListings.id, id))
+      .returning();
+    if (!updated) throw new Error(`Tour listing not found: ${id}`);
+    return updated;
+  }
+
+  async deleteTourListing(id: number): Promise<void> {
+    await db.delete(tourListings).where(eq(tourListings.id, id));
   }
 }
 

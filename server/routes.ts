@@ -4711,6 +4711,184 @@ app.post("/api/business/setup", async (req, res) => {
     }
   });
 
+  // ========== Tour Listings Routes ==========
+  
+  // Get all active tour listings (public)
+  app.get("/api/tour-listings", async (req, res) => {
+    try {
+      const listings = await storage.getTourListings(true);
+      res.json(listings);
+    } catch (error) {
+      console.error("Error fetching tour listings:", error);
+      res.status(500).json({ message: "Failed to fetch tour listings" });
+    }
+  });
+
+  // Get tour listing by ID (public)
+  app.get("/api/tour-listings/:id", async (req, res) => {
+    try {
+      const listing = await storage.getTourListing(parseInt(req.params.id));
+      if (!listing) {
+        return res.status(404).json({ message: "Tour listing not found" });
+      }
+      res.json(listing);
+    } catch (error) {
+      console.error("Error fetching tour listing:", error);
+      res.status(500).json({ message: "Failed to fetch tour listing" });
+    }
+  });
+
+  // Get tour listings by business (public)
+  app.get("/api/business/:businessId/tour-listings", async (req, res) => {
+    try {
+      const listings = await storage.getTourListingsByBusiness(parseInt(req.params.businessId));
+      res.json(listings);
+    } catch (error) {
+      console.error("Error fetching business tour listings:", error);
+      res.status(500).json({ message: "Failed to fetch business tour listings" });
+    }
+  });
+
+  // Get my tour listings (authenticated)
+  app.get("/api/my-tour-listings", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "You must be logged in" });
+    }
+
+    try {
+      const listings = await storage.getTourListingsByUser(req.user.id);
+      res.json(listings);
+    } catch (error) {
+      console.error("Error fetching user tour listings:", error);
+      res.status(500).json({ message: "Failed to fetch tour listings" });
+    }
+  });
+
+  // Create tour listing (authenticated - SERVICE business, ADMIN, SUPERADMIN only)
+  app.post("/api/tour-listings", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "You must be logged in" });
+    }
+
+    try {
+      const user = req.user;
+      const isAdmin = user.role === 'ADMIN' || user.role === 'SUPERADMIN';
+      const isFounder = user.id === 1; // Account #1 is Founder
+      
+      // Get user's businesses to check if they have a SERVICE business
+      const userBusinesses = await storage.getBusinessesByOwner(user.id);
+      const hasServiceBusiness = userBusinesses.some(b => b.businessType === 'SERVICE');
+      
+      if (!isAdmin && !isFounder && !hasServiceBusiness) {
+        return res.status(403).json({ 
+          message: "Only Service businesses, Admins, and Founders can create tour listings" 
+        });
+      }
+
+      const { title, description, thumbnail, listingType, businessId } = req.body;
+      
+      if (!title || !description || !listingType) {
+        return res.status(400).json({ message: "Title, description, and listing type are required" });
+      }
+
+      // Determine cost per day (free for Founder/Admin)
+      const costPerDay = (isAdmin || isFounder) ? '0.00' : '0.20';
+      
+      // Use provided businessId or find user's SERVICE business
+      let targetBusinessId = businessId;
+      if (!targetBusinessId && hasServiceBusiness) {
+        const serviceBusiness = userBusinesses.find(b => b.businessType === 'SERVICE');
+        targetBusinessId = serviceBusiness?.id;
+      }
+      
+      // For admins/founders without a business, use 0
+      if (!targetBusinessId) {
+        targetBusinessId = 0;
+      }
+
+      const listing = await storage.createTourListing({
+        businessId: targetBusinessId,
+        userId: user.id,
+        title,
+        description,
+        thumbnail: thumbnail || null,
+        listingType,
+        isActive: true,
+        isPaused: false,
+        costPerDay
+      });
+
+      res.status(201).json(listing);
+    } catch (error) {
+      console.error("Error creating tour listing:", error);
+      res.status(500).json({ message: "Failed to create tour listing" });
+    }
+  });
+
+  // Update tour listing (authenticated - owner only)
+  app.patch("/api/tour-listings/:id", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "You must be logged in" });
+    }
+
+    try {
+      const listingId = parseInt(req.params.id);
+      const listing = await storage.getTourListing(listingId);
+      
+      if (!listing) {
+        return res.status(404).json({ message: "Tour listing not found" });
+      }
+
+      const isAdmin = req.user.role === 'ADMIN' || req.user.role === 'SUPERADMIN';
+      if (listing.userId !== req.user.id && !isAdmin) {
+        return res.status(403).json({ message: "Not authorized to update this listing" });
+      }
+
+      const { title, description, thumbnail, listingType, isActive, isPaused } = req.body;
+      
+      const updateData: any = {};
+      if (title !== undefined) updateData.title = title;
+      if (description !== undefined) updateData.description = description;
+      if (thumbnail !== undefined) updateData.thumbnail = thumbnail;
+      if (listingType !== undefined) updateData.listingType = listingType;
+      if (isActive !== undefined) updateData.isActive = isActive;
+      if (isPaused !== undefined) updateData.isPaused = isPaused;
+
+      const updated = await storage.updateTourListing(listingId, updateData);
+      res.json(updated);
+    } catch (error) {
+      console.error("Error updating tour listing:", error);
+      res.status(500).json({ message: "Failed to update tour listing" });
+    }
+  });
+
+  // Delete tour listing (authenticated - owner only)
+  app.delete("/api/tour-listings/:id", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "You must be logged in" });
+    }
+
+    try {
+      const listingId = parseInt(req.params.id);
+      const listing = await storage.getTourListing(listingId);
+      
+      if (!listing) {
+        return res.status(404).json({ message: "Tour listing not found" });
+      }
+
+      const isAdmin = req.user.role === 'ADMIN' || req.user.role === 'SUPERADMIN';
+      if (listing.userId !== req.user.id && !isAdmin) {
+        return res.status(403).json({ message: "Not authorized to delete this listing" });
+      }
+
+      await storage.deleteTourListing(listingId);
+      res.json({ success: true, message: "Tour listing deleted" });
+    } catch (error) {
+      console.error("Error deleting tour listing:", error);
+      res.status(500).json({ message: "Failed to delete tour listing" });
+    }
+  });
+
   // Mark ticket as used (for business scanning)
   app.post("/api/tickets/:id/use", async (req, res) => {
     if (!req.isAuthenticated()) {
