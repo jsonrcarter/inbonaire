@@ -1377,7 +1377,7 @@ export default function EventsPage() {
               </div>
 
               <div className="grid grid-cols-1 gap-4">
-                {demoChallenges.map((challenge) => (
+                {challenges.map((challenge: any) => (
                   <ChallengeCard key={challenge.id} challenge={challenge} />
                 ))}
               </div>
