@@ -63,7 +63,12 @@ export function setupAuth(app: Express) {
           user = await storage.getUserByEmail(username);
         }
 
-        // If not found, try user ID (numeric)
+        // If not found, try account number (supports numeric IDs like 2, 3, 4)
+        if (!user) {
+          user = await storage.getUserByAccountNumber(username);
+        }
+
+        // If not found, try user ID (numeric) - fallback for database IDs
         if (!user && /^\d+$/.test(username)) {
           user = await storage.getUser(parseInt(username, 10));
         }

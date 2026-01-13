@@ -125,6 +125,7 @@ export interface IStorage {
   getUser(id: number): Promise<User | undefined>;
   getUserByUsername(username: string): Promise<User | undefined>;
   getUserByEmail(email: string): Promise<User | undefined>;
+  getUserByAccountNumber(accountNumber: string): Promise<User | undefined>;
   getUserByAuthProviderId(authProviderId: string): Promise<User | undefined>;
   getUsers(role?: string, limit?: number): Promise<User[]>;
   createUser(user: InsertUser): Promise<User>;
@@ -1111,6 +1112,12 @@ export class MemStorage implements IStorage {
   async getUserByEmail(email: string): Promise<User | undefined> {
     return Array.from(this.users.values()).find(
       (user) => user.email === email,
+    );
+  }
+
+  async getUserByAccountNumber(accountNumber: string): Promise<User | undefined> {
+    return Array.from(this.users.values()).find(
+      (user) => user.accountNumber === accountNumber,
     );
   }
 
@@ -4828,6 +4835,10 @@ export class DatabaseStorage implements IStorage {
     return user || undefined;
   }
 
+  async getUserByAccountNumber(accountNumber: string): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.accountNumber, accountNumber));
+    return user || undefined;
+  }
 
   async createUser(insertUser: InsertUser): Promise<User> {
     const [user] = await db.insert(users).values(insertUser).returning();

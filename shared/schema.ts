@@ -51,6 +51,7 @@ export const users = pgTable("users", {
   stripeSubscriptionStatus: text("stripe_subscription_status"),
   stripeSubscriptionPlan: text("stripe_subscription_plan"),
   stripeSubscriptionPeriodEnd: timestamp("stripe_subscription_period_end"),
+  accountNumber: text("account_number"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
