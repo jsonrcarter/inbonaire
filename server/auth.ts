@@ -211,6 +211,34 @@ export function setupAuth(app: Express) {
     });
   });
 
+  app.post("/api/verify-password", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "Not authenticated" });
+    }
+
+    const { password } = req.body;
+    if (!password) {
+      return res.status(400).json({ message: "Password is required" });
+    }
+
+    try {
+      const user = await storage.getUser(req.user.id);
+      if (!user || !user.password) {
+        return res.status(400).json({ message: "User not found or no password set" });
+      }
+
+      const isValid = await comparePasswords(password, user.password);
+      if (isValid) {
+        return res.json({ success: true });
+      } else {
+        return res.status(401).json({ message: "Incorrect password" });
+      }
+    } catch (error) {
+      logger.error("Password verification error:", error);
+      return res.status(500).json({ message: "Password verification failed" });
+    }
+  });
+
   app.get("/api/user", (req, res) => {
     if (!req.isAuthenticated()) return res.sendStatus(401);
     // Remove password from the response

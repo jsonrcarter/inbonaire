@@ -110,6 +110,10 @@ export function RestaurantDashboard({ businessAccount, business }: RestaurantDas
   const [editingStaff, setEditingStaff] = useState<StaffMember | null>(null);
   const [staffForm, setStaffForm] = useState({ name: "", email: "", phone: "" });
 
+  const [isSettingsUnlocked, setIsSettingsUnlocked] = useState(false);
+  const [isPasswordDialogOpen, setIsPasswordDialogOpen] = useState(false);
+  const [passwordInput, setPasswordInput] = useState("");
+
   const [isAboutEditorOpen, setIsAboutEditorOpen] = useState(false);
   const [isContactEditorOpen, setIsContactEditorOpen] = useState(false);
   const [isHoursEditorOpen, setIsHoursEditorOpen] = useState(false);
@@ -206,6 +210,29 @@ export function RestaurantDashboard({ businessAccount, business }: RestaurantDas
     }
   });
 
+  const verifyPasswordMutation = useMutation({
+    mutationFn: async (password: string) => {
+      return apiRequest("POST", "/api/verify-password", { password });
+    },
+    onSuccess: () => {
+      setIsSettingsUnlocked(true);
+      setIsPasswordDialogOpen(false);
+      setPasswordInput("");
+      setActiveTab("settings");
+    },
+    onError: () => {
+      toast({ title: "Incorrect password", variant: "destructive" });
+    }
+  });
+
+  const handleTabChange = (value: string) => {
+    if (value === "settings" && !isSettingsUnlocked) {
+      setIsPasswordDialogOpen(true);
+      return;
+    }
+    setActiveTab(value);
+  };
+
   const handleStaffSubmit = () => {
     if (editingStaff) {
       updateStaffMutation.mutate({ id: editingStaff.id, data: staffForm });
@@ -245,7 +272,7 @@ export function RestaurantDashboard({ businessAccount, business }: RestaurantDas
         )}
       </div>
 
-      <Tabs value={activeTab} onValueChange={setActiveTab}>
+      <Tabs value={activeTab} onValueChange={handleTabChange}>
         <ScrollArea className="w-full whitespace-nowrap mb-4">
           <TabsList className="inline-flex w-max">
             <TabsTrigger value="overview" className="flex items-center gap-2">
@@ -277,8 +304,8 @@ export function RestaurantDashboard({ businessAccount, business }: RestaurantDas
               {t("business.dashboard.tabs.qredits")}
             </TabsTrigger>
             <TabsTrigger value="settings" className="flex items-center gap-2">
-              <Settings className="h-4 w-4" />
-              {t("business.dashboard.tabs.settings")}
+              <Building2 className="h-4 w-4" />
+              {t("business.dashboard.tabs.myBusiness", "My Business")}
             </TabsTrigger>
           </TabsList>
           <ScrollBar orientation="horizontal" />
@@ -664,6 +691,51 @@ export function RestaurantDashboard({ businessAccount, business }: RestaurantDas
           </div>
         </TabsContent>
       </Tabs>
+
+      <Dialog open={isPasswordDialogOpen} onOpenChange={setIsPasswordDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Password Required</DialogTitle>
+            <DialogDescription>
+              Please enter your password to access My Business settings
+            </DialogDescription>
+          </DialogHeader>
+          <div className="py-4">
+            <div className="space-y-2">
+              <Label htmlFor="password">Password</Label>
+              <Input
+                id="password"
+                type="password"
+                value={passwordInput}
+                onChange={(e) => setPasswordInput(e.target.value)}
+                placeholder="Enter your password"
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && passwordInput) {
+                    verifyPasswordMutation.mutate(passwordInput);
+                  }
+                }}
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button 
+              variant="outline" 
+              onClick={() => {
+                setIsPasswordDialogOpen(false);
+                setPasswordInput("");
+              }}
+            >
+              Cancel
+            </Button>
+            <Button 
+              onClick={() => verifyPasswordMutation.mutate(passwordInput)}
+              disabled={!passwordInput || verifyPasswordMutation.isPending}
+            >
+              {verifyPasswordMutation.isPending ? "Verifying..." : "Verify"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
