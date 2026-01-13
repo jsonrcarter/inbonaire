@@ -27,6 +27,7 @@ export const users = pgTable("users", {
   failedLoginAttempts: integer("failed_login_attempts").default(0),
   lockedUntil: timestamp("locked_until"),
   preferredLanguage: text("preferred_language").default('en'),
+  phoneNumber: text("phone_number"), // User phone number for contact
   // Profile display settings
   displayName: text("display_name"), // Public name shown to other users
   bio: text("bio"), // Max 200 characters
@@ -66,6 +67,7 @@ export const insertUserSchema = createInsertSchema(users).pick({
   role: true,
   emailVerified: true,
   preferredLanguage: true,
+  phoneNumber: true,
   walletBalance: true,
   displayName: true,
   bio: true,
@@ -816,6 +818,39 @@ export type InsertBusinessAvailability = z.infer<typeof insertBusinessAvailabili
 
 export type BusinessBookingSettings = typeof businessBookingSettings.$inferSelect;
 export type InsertBusinessBookingSettings = z.infer<typeof insertBusinessBookingSettingsSchema>;
+
+// Trading/Marketplace Items schema
+export const tradingItemStatusEnum = pgEnum('trading_item_status', ['PENDING', 'ACCEPTED', 'SOLD', 'EXPIRED', 'CANCELLED']);
+
+export const tradingItems = pgTable("trading_items", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull(),
+  title: text("title").notNull(),
+  description: text("description"),
+  category: text("category"),
+  condition: text("condition"), // 'NEW', 'LIKE_NEW', 'GOOD', 'FAIR', 'POOR'
+  price: decimal("price", { precision: 10, scale: 2 }),
+  isFree: boolean("is_free").default(false),
+  isNegotiable: boolean("is_negotiable").default(true),
+  images: text("images").array(),
+  status: tradingItemStatusEnum("status").default('PENDING'),
+  interestedParties: integer("interested_parties").default(0),
+  viewCount: integer("view_count").default(0),
+  expiresAt: timestamp("expires_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertTradingItemSchema = createInsertSchema(tradingItems).omit({
+  id: true,
+  interestedParties: true,
+  viewCount: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type TradingItem = typeof tradingItems.$inferSelect;
+export type InsertTradingItem = z.infer<typeof insertTradingItemSchema>;
 
 // Business account schema for inBonairePro
 export const businessAccounts = pgTable("business_accounts", {

@@ -5922,35 +5922,146 @@ app.post("/api/business/setup", async (req, res) => {
     }
   });
 
-  // Trading API Routes
+  // Trading API Routes - Connected to real database
   app.get('/api/trading/items', authMiddleware, async (req, res) => {
     try {
-      // Mock trading data for now - would connect to real trading system
-      const mockTradingItems = [
-        {
-          id: 1,
-          title: "iPhone 13 Case",
-          description: "Barely used protective case",
-          userId: req.user.id,
-          status: "ACCEPTED",
-          createdAt: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000),
-          interestedParties: 3
-        },
-        {
-          id: 2,
-          title: "Diving Equipment",
-          description: "Complete snorkeling set",
-          userId: req.user.id,
-          status: "PENDING",
-          createdAt: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000),
-          interestedParties: 1
-        }
-      ];
-      
-      res.json(mockTradingItems);
+      const userId = req.query.userId ? parseInt(req.query.userId as string) : undefined;
+      const items = await storage.getTradingItems(userId);
+      res.json(items);
     } catch (error) {
       logger.error('Error fetching trading items:', error);
       res.status(500).json({ error: 'Failed to fetch trading items' });
+    }
+  });
+
+  app.get('/api/trading/items/mine', authMiddleware, async (req, res) => {
+    try {
+      const userId = req.user.id;
+      const items = await storage.getTradingItems(userId);
+      res.json(items);
+    } catch (error) {
+      logger.error('Error fetching user trading items:', error);
+      res.status(500).json({ error: 'Failed to fetch trading items' });
+    }
+  });
+
+  app.get('/api/trading/items/:id', authMiddleware, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const item = await storage.getTradingItem(id);
+      if (!item) {
+        return res.status(404).json({ error: 'Trading item not found' });
+      }
+      await storage.incrementTradingItemViews(id);
+      res.json(item);
+    } catch (error) {
+      logger.error('Error fetching trading item:', error);
+      res.status(500).json({ error: 'Failed to fetch trading item' });
+    }
+  });
+
+  app.post('/api/trading/items', authMiddleware, async (req, res) => {
+    try {
+      const userId = req.user.id;
+      const { title, description, category, condition, price, isFree, isNegotiable, images, expiresAt } = req.body;
+
+      if (!title || title.trim().length === 0) {
+        return res.status(400).json({ error: 'Title is required' });
+      }
+
+      const newItem = await storage.createTradingItem({
+        userId,
+        title: title.trim(),
+        description: description?.trim(),
+        category,
+        condition,
+        price: price?.toString(),
+        isFree: isFree ?? false,
+        isNegotiable: isNegotiable ?? true,
+        images: images || [],
+        status: 'PENDING',
+        expiresAt: expiresAt ? new Date(expiresAt) : null
+      });
+
+      res.status(201).json(newItem);
+    } catch (error) {
+      logger.error('Error creating trading item:', error);
+      res.status(500).json({ error: 'Failed to create trading item' });
+    }
+  });
+
+  app.patch('/api/trading/items/:id', authMiddleware, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const userId = req.user.id;
+      const item = await storage.getTradingItem(id);
+
+      if (!item) {
+        return res.status(404).json({ error: 'Trading item not found' });
+      }
+
+      if (item.userId !== userId) {
+        return res.status(403).json({ error: 'Not authorized to update this item' });
+      }
+
+      const { title, description, category, condition, price, isFree, isNegotiable, images, status, expiresAt } = req.body;
+
+      const updated = await storage.updateTradingItem(id, {
+        ...(title && { title: title.trim() }),
+        ...(description !== undefined && { description: description?.trim() }),
+        ...(category !== undefined && { category }),
+        ...(condition !== undefined && { condition }),
+        ...(price !== undefined && { price: price?.toString() }),
+        ...(isFree !== undefined && { isFree }),
+        ...(isNegotiable !== undefined && { isNegotiable }),
+        ...(images !== undefined && { images }),
+        ...(status !== undefined && { status }),
+        ...(expiresAt !== undefined && { expiresAt: expiresAt ? new Date(expiresAt) : null })
+      });
+
+      res.json(updated);
+    } catch (error) {
+      logger.error('Error updating trading item:', error);
+      res.status(500).json({ error: 'Failed to update trading item' });
+    }
+  });
+
+  app.delete('/api/trading/items/:id', authMiddleware, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const userId = req.user.id;
+      const item = await storage.getTradingItem(id);
+
+      if (!item) {
+        return res.status(404).json({ error: 'Trading item not found' });
+      }
+
+      if (item.userId !== userId) {
+        return res.status(403).json({ error: 'Not authorized to delete this item' });
+      }
+
+      await storage.deleteTradingItem(id);
+      res.json({ success: true });
+    } catch (error) {
+      logger.error('Error deleting trading item:', error);
+      res.status(500).json({ error: 'Failed to delete trading item' });
+    }
+  });
+
+  app.post('/api/trading/items/:id/interest', authMiddleware, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const item = await storage.getTradingItem(id);
+
+      if (!item) {
+        return res.status(404).json({ error: 'Trading item not found' });
+      }
+
+      await storage.incrementTradingItemInterest(id);
+      res.json({ success: true });
+    } catch (error) {
+      logger.error('Error expressing interest:', error);
+      res.status(500).json({ error: 'Failed to express interest' });
     }
   });
 
@@ -5988,56 +6099,109 @@ app.post("/api/business/setup", async (req, res) => {
     }
   });
 
-  // Bookings API Routes
+  // Bookings API Routes - Connected to real database
   app.get('/api/bookings', authMiddleware, async (req, res) => {
     try {
-      // Mock booking data for now - would connect to real booking system
-      const mockBookings = [
-        {
-          id: 1,
-          businessName: "Ocean View Restaurant",
-          type: "restaurant",
-          dateTime: new Date(Date.now() + 6 * 60 * 60 * 1000), // 6 hours from now
-          partySize: 4,
-          status: "CONFIRMED"
-        },
-        {
-          id: 2,
-          businessName: "Spa Wellness Center",
-          type: "service",
-          dateTime: new Date(Date.now() + 30 * 60 * 60 * 1000), // 30 hours from now
-          service: "Massage therapy session",
-          status: "CONFIRMED"
-        }
-      ];
+      const userId = req.user.id;
+      const userBookings = await storage.getBookingsByCustomer(userId);
       
-      res.json(mockBookings);
+      // Enrich bookings with business info
+      const enrichedBookings = await Promise.all(userBookings.map(async (booking) => {
+        const business = await storage.getBusiness(booking.businessId);
+        const service = booking.serviceId ? await storage.getBusinessService(booking.serviceId) : null;
+        return {
+          ...booking,
+          businessName: business?.name || 'Unknown Business',
+          businessType: business?.type || 'unknown',
+          serviceName: service?.name || null,
+          dateTime: booking.startTime
+        };
+      }));
+      
+      res.json(enrichedBookings);
     } catch (error) {
       logger.error('Error fetching bookings:', error);
       res.status(500).json({ error: 'Failed to fetch bookings' });
     }
   });
 
-  // Challenges API Routes
+  // Challenges API Routes - Connected to real database
   app.get('/api/challenges/active', async (req, res) => {
     try {
-      // Mock challenge data for now - would connect to real challenge system
-      const mockChallenges = [
-        {
-          id: 1,
-          title: "Try 5 New Restaurants",
-          description: "Discover new dining experiences",
-          progress: 3,
-          total: 5,
-          status: "ACTIVE",
-          reward: "10% off next order"
-        }
-      ];
-      
-      res.json(mockChallenges);
+      const challenges = await storage.getChallenges('ACTIVE');
+      res.json(challenges);
     } catch (error) {
       logger.error('Error fetching active challenges:', error);
       res.status(500).json({ error: 'Failed to fetch challenges' });
+    }
+  });
+
+  app.get('/api/challenges', async (req, res) => {
+    try {
+      const { status, type } = req.query;
+      const challenges = await storage.getChallenges(
+        status as string | undefined, 
+        type as string | undefined
+      );
+      res.json(challenges);
+    } catch (error) {
+      logger.error('Error fetching challenges:', error);
+      res.status(500).json({ error: 'Failed to fetch challenges' });
+    }
+  });
+
+  app.get('/api/challenges/:id', async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const challenge = await storage.getChallenge(id);
+      if (!challenge) {
+        return res.status(404).json({ error: 'Challenge not found' });
+      }
+      res.json(challenge);
+    } catch (error) {
+      logger.error('Error fetching challenge:', error);
+      res.status(500).json({ error: 'Failed to fetch challenge' });
+    }
+  });
+
+  app.post('/api/challenges', authMiddleware, async (req, res) => {
+    try {
+      const userId = req.user.id;
+      const user = await storage.getUser(userId);
+      
+      if (!user || (user.role !== 'ADMIN' && user.role !== 'SUPERADMIN' && user.role !== 'BUSINESS')) {
+        return res.status(403).json({ error: 'Not authorized to create challenges' });
+      }
+
+      const challenge = await storage.createChallenge(req.body);
+      res.status(201).json(challenge);
+    } catch (error) {
+      logger.error('Error creating challenge:', error);
+      res.status(500).json({ error: 'Failed to create challenge' });
+    }
+  });
+
+  app.post('/api/challenges/:id/join', authMiddleware, async (req, res) => {
+    try {
+      const challengeId = parseInt(req.params.id);
+      const userId = req.user.id;
+
+      const existing = await storage.getChallengeParticipation(challengeId, userId);
+      if (existing) {
+        return res.status(400).json({ error: 'Already participating in this challenge' });
+      }
+
+      const participation = await storage.participateInChallenge({
+        challengeId,
+        userId,
+        progress: 0,
+        status: 'ACTIVE'
+      });
+
+      res.status(201).json(participation);
+    } catch (error) {
+      logger.error('Error joining challenge:', error);
+      res.status(500).json({ error: 'Failed to join challenge' });
     }
   });
 

@@ -97,7 +97,9 @@ import {
   disputes, Dispute, InsertDispute,
   disputeMessages, DisputeMessage, InsertDisputeMessage,
   systemHealthMetrics, SystemHealthMetric, InsertSystemHealthMetric,
-  adminActivityLog, AdminActivityLog, InsertAdminActivityLog
+  adminActivityLog, AdminActivityLog, InsertAdminActivityLog,
+  // Trading/Marketplace
+  tradingItems, TradingItem, InsertTradingItem
 } from "@shared/schema";
 import expressSession from "express-session";
 import createMemoryStore from "memorystore";
@@ -301,6 +303,15 @@ export interface IStorage {
   getBusinessAccountByBusinessId(businessId: number): Promise<BusinessAccount | undefined>;
   createBusinessAccount(account: InsertBusinessAccount): Promise<BusinessAccount>;
   updateBusinessAccount(id: number, data: Partial<InsertBusinessAccount>): Promise<BusinessAccount>;
+
+  // Trading/Marketplace Items methods
+  getTradingItems(userId?: number): Promise<TradingItem[]>;
+  getTradingItem(id: number): Promise<TradingItem | undefined>;
+  createTradingItem(item: InsertTradingItem): Promise<TradingItem>;
+  updateTradingItem(id: number, data: Partial<InsertTradingItem>): Promise<TradingItem>;
+  deleteTradingItem(id: number): Promise<void>;
+  incrementTradingItemViews(id: number): Promise<void>;
+  incrementTradingItemInterest(id: number): Promise<void>;
 
   // Order methods (inBonairePro)
   getOrder(id: number): Promise<Order | undefined>;
@@ -4662,6 +4673,35 @@ export class MemStorage implements IStorage {
     
     return results;
   }
+
+  // Trading Items - stub implementations for MemStorage
+  async getTradingItems(userId?: number): Promise<TradingItem[]> {
+    return [];
+  }
+
+  async getTradingItem(id: number): Promise<TradingItem | undefined> {
+    return undefined;
+  }
+
+  async createTradingItem(item: InsertTradingItem): Promise<TradingItem> {
+    throw new Error("Trading items not implemented in MemStorage");
+  }
+
+  async updateTradingItem(id: number, data: Partial<InsertTradingItem>): Promise<TradingItem> {
+    throw new Error("Trading items not implemented in MemStorage");
+  }
+
+  async deleteTradingItem(id: number): Promise<void> {
+    // No-op for MemStorage
+  }
+
+  async incrementTradingItemViews(id: number): Promise<void> {
+    // No-op for MemStorage
+  }
+
+  async incrementTradingItemInterest(id: number): Promise<void> {
+    // No-op for MemStorage
+  }
 }
 
 import { db } from "./db";
@@ -5854,6 +5894,53 @@ export class DatabaseStorage implements IStorage {
       .returning();
     if (!updatedAccount) throw new Error(`Business account not found: ${id}`);
     return updatedAccount;
+  }
+
+  // Trading/Marketplace Items methods
+  async getTradingItems(userId?: number): Promise<TradingItem[]> {
+    if (userId) {
+      return await db.select().from(tradingItems).where(eq(tradingItems.userId, userId)).orderBy(desc(tradingItems.createdAt));
+    }
+    return await db.select().from(tradingItems).orderBy(desc(tradingItems.createdAt));
+  }
+
+  async getTradingItem(id: number): Promise<TradingItem | undefined> {
+    const [item] = await db.select().from(tradingItems).where(eq(tradingItems.id, id)).limit(1);
+    return item;
+  }
+
+  async createTradingItem(item: InsertTradingItem): Promise<TradingItem> {
+    const [newItem] = await db.insert(tradingItems).values({
+      ...item,
+      createdAt: new Date(),
+      updatedAt: new Date()
+    }).returning();
+    return newItem;
+  }
+
+  async updateTradingItem(id: number, data: Partial<InsertTradingItem>): Promise<TradingItem> {
+    const [updated] = await db.update(tradingItems)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(tradingItems.id, id))
+      .returning();
+    if (!updated) throw new Error(`Trading item not found: ${id}`);
+    return updated;
+  }
+
+  async deleteTradingItem(id: number): Promise<void> {
+    await db.delete(tradingItems).where(eq(tradingItems.id, id));
+  }
+
+  async incrementTradingItemViews(id: number): Promise<void> {
+    await db.update(tradingItems)
+      .set({ viewCount: sql`${tradingItems.viewCount} + 1` })
+      .where(eq(tradingItems.id, id));
+  }
+
+  async incrementTradingItemInterest(id: number): Promise<void> {
+    await db.update(tradingItems)
+      .set({ interestedParties: sql`${tradingItems.interestedParties} + 1` })
+      .where(eq(tradingItems.id, id));
   }
 
   // Vibes Feature methods (Event Photo Albums)
@@ -7618,6 +7705,93 @@ export class DatabaseStorage implements IStorage {
     }
     
     return query;
+  }
+
+  // Community Challenges - Full CRUD with database connection
+  async getChallenges(status?: string, type?: string): Promise<CommunityChallenge[]> {
+    let conditions: any[] = [];
+    
+    if (status) {
+      conditions.push(eq(communityChallenges.status, status as any));
+    }
+    if (type) {
+      conditions.push(eq(communityChallenges.challengeType, type as any));
+    }
+    
+    if (conditions.length > 0) {
+      return await db.select().from(communityChallenges)
+        .where(and(...conditions))
+        .orderBy(desc(communityChallenges.createdAt));
+    }
+    return await db.select().from(communityChallenges)
+      .orderBy(desc(communityChallenges.createdAt));
+  }
+
+  async getChallenge(id: number): Promise<CommunityChallenge | undefined> {
+    const [challenge] = await db.select().from(communityChallenges)
+      .where(eq(communityChallenges.id, id))
+      .limit(1);
+    return challenge;
+  }
+
+  async getChallengesByBusiness(businessId: number): Promise<CommunityChallenge[]> {
+    return await db.select().from(communityChallenges)
+      .where(eq(communityChallenges.businessId, businessId))
+      .orderBy(desc(communityChallenges.createdAt));
+  }
+
+  async createChallenge(challenge: InsertCommunityChallenge): Promise<CommunityChallenge> {
+    const [newChallenge] = await db.insert(communityChallenges).values({
+      ...challenge,
+      createdAt: new Date(),
+      updatedAt: new Date()
+    }).returning();
+    return newChallenge;
+  }
+
+  async updateChallenge(id: number, data: Partial<InsertCommunityChallenge>): Promise<CommunityChallenge> {
+    const [updated] = await db.update(communityChallenges)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(communityChallenges.id, id))
+      .returning();
+    if (!updated) throw new Error(`Challenge not found: ${id}`);
+    return updated;
+  }
+
+  async deleteChallenge(id: number): Promise<void> {
+    await db.delete(communityChallenges).where(eq(communityChallenges.id, id));
+  }
+
+  async participateInChallenge(participation: InsertChallengeParticipation): Promise<ChallengeParticipation> {
+    const [newParticipation] = await db.insert(challengeParticipations).values({
+      ...participation,
+      createdAt: new Date()
+    }).returning();
+    return newParticipation;
+  }
+
+  async getChallengeParticipation(challengeId: number, userId: number): Promise<ChallengeParticipation | undefined> {
+    const [participation] = await db.select().from(challengeParticipations)
+      .where(and(
+        eq(challengeParticipations.challengeId, challengeId),
+        eq(challengeParticipations.userId, userId)
+      ))
+      .limit(1);
+    return participation;
+  }
+
+  async getChallengeParticipants(challengeId: number): Promise<ChallengeParticipation[]> {
+    return await db.select().from(challengeParticipations)
+      .where(eq(challengeParticipations.challengeId, challengeId));
+  }
+
+  async updateChallengeParticipation(id: number, data: Partial<InsertChallengeParticipation>): Promise<ChallengeParticipation> {
+    const [updated] = await db.update(challengeParticipations)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(challengeParticipations.id, id))
+      .returning();
+    if (!updated) throw new Error(`Challenge participation not found: ${id}`);
+    return updated;
   }
 }
 
