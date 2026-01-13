@@ -462,42 +462,44 @@ export default function ServicesPage() {
                 {/* Wellness Sub-tabs */}
                 <div className="mb-4">
                   <Tabs value={activeSubTab} onValueChange={handleSubTabChange} className="w-full">
-                    <TabsList className="grid grid-cols-3 mb-4">
-                      {WELLNESS_SUB_TABS.map((subTab) => {
-                        const IconComponent = getSubTabIcon('WELLNESS', subTab.id);
-                        return (
-                          <TabsTrigger 
-                            key={subTab.id} 
-                            value={subTab.id} 
-                            className="flex items-center gap-2"
-                            data-testid={`subtab-${subTab.id.toLowerCase()}`}
-                          >
-                            {IconComponent && <IconComponent className="h-4 w-4" />}
-                            {subTab.label}
-                          </TabsTrigger>
-                        );
-                      })}
-                    </TabsList>
+                    <ScrollArea className="w-full">
+                      <TabsList className="inline-flex w-full min-w-max mb-4">
+                        {WELLNESS_SUB_TABS.map((subTab) => {
+                          const IconComponent = getSubTabIcon('WELLNESS', subTab.id);
+                          return (
+                            <TabsTrigger 
+                              key={subTab.id} 
+                              value={subTab.id} 
+                              className="flex items-center gap-1.5 px-3 text-xs sm:text-sm sm:px-4 sm:gap-2 flex-1"
+                              data-testid={`subtab-${subTab.id.toLowerCase()}`}
+                            >
+                              {IconComponent && <IconComponent className="h-3.5 w-3.5 sm:h-4 sm:w-4" />}
+                              {subTab.label}
+                            </TabsTrigger>
+                          );
+                        })}
+                      </TabsList>
+                    </ScrollArea>
                   </Tabs>
                 </div>
 
                 {/* Budget Filter + Category filters */}
                 <ScrollArea className="w-full whitespace-nowrap pb-4">
-                  <div className="flex space-x-2 pb-2">
+                  <div className="flex space-x-1.5 sm:space-x-2 pb-2">
                     {/* Budget Filter Button */}
                     <Button
                       variant={budgetFilterActive ? "default" : "outline"}
                       size="sm"
                       onClick={() => setBudgetFilterActive(!budgetFilterActive)}
                       className={cn(
-                        "rounded-full flex items-center whitespace-nowrap transition-all duration-200",
+                        "rounded-full flex items-center whitespace-nowrap transition-all duration-200 text-xs sm:text-sm px-2.5 sm:px-3 h-8 sm:h-9",
                         budgetFilterActive
                           ? "bg-orange-500 hover:bg-orange-600 text-white border-orange-500"
                           : "text-orange-600 border-orange-500 hover:bg-orange-50"
                       )}
                     >
-                      <DollarSign className="h-4 w-4 mr-1" />
-                      Budget ≤${BUDGET_LIMIT}
+                      <DollarSign className="h-3.5 w-3.5 sm:h-4 sm:w-4 mr-0.5 sm:mr-1" />
+                      ≤${BUDGET_LIMIT}
                     </Button>
                     
                     {getActiveCategories().map((category, idx) => {
@@ -511,7 +513,7 @@ export default function ServicesPage() {
                           size="sm"
                           onClick={() => setSelectedCategory(category.id)}
                           className={cn(
-                            "rounded-full flex items-center whitespace-nowrap border-[1.4px]",
+                            "rounded-full flex items-center whitespace-nowrap border-[1.4px] text-xs sm:text-sm px-2.5 sm:px-3 h-8 sm:h-9",
                             selectedCategory === category.id 
                               ? "bg-[#FFA600] border-[#FFA600] text-white" 
                               : borderColor
@@ -711,21 +713,21 @@ export default function ServicesPage() {
                 {/* Rental Sub-tabs - Vehicles and Housing only */}
                 <div className="mb-4">
                   <Tabs value={activeSubTab} onValueChange={handleSubTabChange} className="w-full">
-                    <TabsList className="grid grid-cols-2 mb-4">
+                    <TabsList className="inline-flex w-full mb-4">
                       <TabsTrigger 
                         value="VEHICLES" 
-                        className="flex items-center gap-2"
+                        className="flex items-center gap-1.5 px-3 text-xs sm:text-sm sm:px-4 sm:gap-2 flex-1"
                         data-testid="subtab-vehicles"
                       >
-                        <Car className="h-4 w-4" />
+                        <Car className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
                         Vehicles
                       </TabsTrigger>
                       <TabsTrigger 
                         value="HOUSING" 
-                        className="flex items-center gap-2"
+                        className="flex items-center gap-1.5 px-3 text-xs sm:text-sm sm:px-4 sm:gap-2 flex-1"
                         data-testid="subtab-housing"
                       >
-                        <Home className="h-4 w-4" />
+                        <Home className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
                         Housing
                       </TabsTrigger>
                     </TabsList>
@@ -853,7 +855,7 @@ export default function ServicesPage() {
               <TabsContent value="SPECIALISTS" className="mt-0">
                 {/* Specialist Categories - No sub-tabs, direct category buttons */}
                 <ScrollArea className="w-full whitespace-nowrap pb-4">
-                  <div className="flex space-x-2 pb-2">
+                  <div className="flex space-x-1.5 sm:space-x-2 pb-2">
                     {SPECIALIST_CATEGORIES.map((category, idx) => {
                       const borderColors = ['border-blue-500/60', 'border-green-500/60', 'border-purple-500/60', 'border-pink-500/60', 'border-orange-500/60'];
                       const borderColor = borderColors[idx % borderColors.length];
@@ -866,14 +868,14 @@ export default function ServicesPage() {
                           size="sm"
                           onClick={() => setSelectedCategory(selectedCategory === category.id ? "" : category.id)}
                           className={cn(
-                            "rounded-full flex items-center whitespace-nowrap border-[1.4px]",
+                            "rounded-full flex items-center whitespace-nowrap border-[1.4px] text-xs sm:text-sm px-2.5 sm:px-3 h-8 sm:h-9",
                             selectedCategory === category.id 
                               ? "bg-[#FFA600] border-[#FFA600] text-white" 
                               : borderColor
                           )}
                           data-testid={`filter-${category.id.toLowerCase()}`}
                         >
-                          {IconComponent && <IconComponent className="h-4 w-4 mr-1" />}
+                          {IconComponent && <IconComponent className="h-3.5 w-3.5 sm:h-4 sm:w-4 mr-0.5 sm:mr-1" />}
                           {category.label}
                         </Button>
                       );
