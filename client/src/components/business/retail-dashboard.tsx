@@ -295,10 +295,6 @@ export function RetailDashboard({ businessAccount, business, initialTab = "overv
               <Grid3X3 className="h-4 w-4" />
               {t("business.dashboard.tabs.inventory")}
             </TabsTrigger>
-            <TabsTrigger value="qredits" className="flex items-center gap-2">
-              <Coins className="h-4 w-4" />
-              {t("business.dashboard.tabs.qredits")}
-            </TabsTrigger>
             <TabsTrigger value="settings" className="flex items-center gap-2">
               <Building2 className="h-4 w-4" />
               {t("business.dashboard.tabs.myBusiness", "My Business")}
@@ -470,10 +466,6 @@ export function RetailDashboard({ businessAccount, business, initialTab = "overv
           <InventoryTabContent businessAccount={businessAccount} />
         </TabsContent>
 
-        <TabsContent value="qredits">
-          <QreditManagement businessId={business.id} businessAccount={businessAccount} />
-        </TabsContent>
-
         <TabsContent value="settings">
           {!isSettingsUnlocked ? (
             <Card>
@@ -488,6 +480,19 @@ export function RetailDashboard({ businessAccount, business, initialTab = "overv
             </Card>
           ) : (
           <div className="space-y-6">
+            <Card>
+              <CardHeader>
+                <div className="flex items-center gap-2">
+                  <Coins className="h-5 w-5 text-primary" />
+                  <CardTitle>{t("business.dashboard.tabs.qredits")}</CardTitle>
+                </div>
+                <CardDescription>Manage your business credits and ad campaigns</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <QreditManagement businessId={business.id} businessAccount={businessAccount} />
+              </CardContent>
+            </Card>
+
             {/* InWallet Section */}
             <Card>
               <CardHeader>
