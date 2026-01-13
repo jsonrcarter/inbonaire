@@ -1681,19 +1681,19 @@ export default function ProfilePage() {
                   <div className="flex items-center gap-3">
                     <Star className="h-5 w-5 text-yellow-500" />
                     <CardTitle className="text-lg">Wishlist</CardTitle>
-                    <Badge variant="secondary">{mockWishlist.length}</Badge>
+                    <Badge variant="secondary">{wishlistItems.length}</Badge>
                   </div>
                 </div>
               </CardHeader>
               <CardContent>
-                {mockWishlist.length === 0 ? (
+                {wishlistItems.length === 0 ? (
                   <div className="text-center py-4 text-muted-foreground">
                     <Star className="h-10 w-10 mx-auto mb-2 opacity-20" />
                     <p className="text-sm">No wishlist items yet</p>
                   </div>
                 ) : (
                   <div className="space-y-2">
-                    {mockWishlist.map((item) => (
+                    {wishlistItems.map((item: any) => (
                       <div 
                         key={item.id} 
                         className="flex items-center justify-between p-3 bg-muted/50 rounded-lg hover:bg-muted/70 cursor-pointer transition-colors" 
