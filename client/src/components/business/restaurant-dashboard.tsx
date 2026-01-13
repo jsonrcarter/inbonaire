@@ -274,17 +274,9 @@ export function RestaurantDashboard({ businessAccount, business, initialTab = "o
       <Tabs value={activeTab} onValueChange={handleTabChange}>
         <ScrollArea className="w-full whitespace-nowrap mb-4">
           <TabsList className="inline-flex w-max">
-            <TabsTrigger value="profile" className="flex items-center gap-2">
-              <User className="h-4 w-4" />
-              {t("business.dashboard.tabs.profile", "Profile")}
-            </TabsTrigger>
             <TabsTrigger value="overview" className="flex items-center gap-2">
               <Home className="h-4 w-4" />
               {t("business.dashboard.tabs.overview")}
-            </TabsTrigger>
-            <TabsTrigger value="pos" className="flex items-center gap-2">
-              <ShoppingCart className="h-4 w-4" />
-              POS
             </TabsTrigger>
             <TabsTrigger value="menu" className="flex items-center gap-2">
               <Utensils className="h-4 w-4" />
@@ -315,24 +307,6 @@ export function RestaurantDashboard({ businessAccount, business, initialTab = "o
         </ScrollArea>
 
         <TabsContent value="profile">
-          <Card className="mb-4">
-            <CardHeader>
-              <CardTitle>{t("business.dashboard.profile.title", "Business Profile")}</CardTitle>
-              <CardDescription>{t("business.dashboard.profile.description", "Preview how customers see your business")}</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="flex flex-wrap gap-2">
-                <Button variant="outline" size="sm" onClick={() => setIsAboutEditorOpen(true)}>Edit About</Button>
-                <Button variant="outline" size="sm" onClick={() => setIsContactEditorOpen(true)}>Edit Contact</Button>
-                <Button variant="outline" size="sm" onClick={() => setIsHoursEditorOpen(true)}>Edit Hours</Button>
-                <Button variant="outline" size="sm" onClick={() => setIsGalleryEditorOpen(true)}>Edit Gallery</Button>
-                <Button variant="outline" size="sm" onClick={() => setIsHeroEditorOpen(true)}>Edit Hero Image</Button>
-                <Button variant="outline" size="sm" onClick={() => setIsFeaturesEditorOpen(true)}>Edit Features</Button>
-                <Button variant="outline" size="sm" onClick={() => setIsOrderTypesEditorOpen(true)}>Edit Delivery</Button>
-                <Button variant="outline" size="sm" onClick={() => setIsChefEditorOpen(true)}>Edit Chef Profile</Button>
-              </div>
-            </CardContent>
-          </Card>
           <RestaurantLayout 
             business={business} 
             isOwner={true}
@@ -479,16 +453,19 @@ export function RestaurantDashboard({ businessAccount, business, initialTab = "o
           </div>
         </TabsContent>
 
-        <TabsContent value="pos">
-          <POSSystem businessAccount={businessAccount} business={business} businessType="restaurant" />
-        </TabsContent>
-
-        <TabsContent value="menu">
-          <MenuItemsTabContent businessAccount={businessAccount} />
-        </TabsContent>
-
         <TabsContent value="orders">
-          <OrderManagement businessId={business.id} businessType="restaurant" />
+          <Tabs defaultValue="active" className="w-full">
+            <TabsList className="mb-4">
+              <TabsTrigger value="active">Orders</TabsTrigger>
+              <TabsTrigger value="pos">POS</TabsTrigger>
+            </TabsList>
+            <TabsContent value="active">
+              <OrderManagement businessId={business.id} businessType="restaurant" />
+            </TabsContent>
+            <TabsContent value="pos">
+              <POSSystem businessAccount={businessAccount} business={business} businessType="restaurant" />
+            </TabsContent>
+          </Tabs>
         </TabsContent>
 
         <TabsContent value="inventory">

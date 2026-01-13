@@ -279,17 +279,9 @@ export function RetailDashboard({ businessAccount, business, initialTab = "overv
       <Tabs value={activeTab} onValueChange={handleTabChange}>
         <ScrollArea className="w-full whitespace-nowrap mb-4">
           <TabsList className="inline-flex w-max">
-            <TabsTrigger value="profile" className="flex items-center gap-2">
-              <User className="h-4 w-4" />
-              {t("business.dashboard.tabs.profile", "Profile")}
-            </TabsTrigger>
             <TabsTrigger value="overview" className="flex items-center gap-2">
               <Home className="h-4 w-4" />
               {t("business.dashboard.tabs.overview")}
-            </TabsTrigger>
-            <TabsTrigger value="pos" className="flex items-center gap-2">
-              <ShoppingCart className="h-4 w-4" />
-              POS
             </TabsTrigger>
             <TabsTrigger value="products" className="flex items-center gap-2">
               <Package className="h-4 w-4" />
@@ -316,23 +308,6 @@ export function RetailDashboard({ businessAccount, business, initialTab = "overv
         </ScrollArea>
 
         <TabsContent value="profile">
-          <Card className="mb-4">
-            <CardHeader>
-              <CardTitle>{t("business.dashboard.profile.title", "Business Profile")}</CardTitle>
-              <CardDescription>{t("business.dashboard.profile.description", "Preview how customers see your business")}</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="flex flex-wrap gap-2">
-                <Button variant="outline" size="sm" onClick={() => setIsAboutEditorOpen(true)}>Edit About</Button>
-                <Button variant="outline" size="sm" onClick={() => setIsContactEditorOpen(true)}>Edit Contact</Button>
-                <Button variant="outline" size="sm" onClick={() => setIsHoursEditorOpen(true)}>Edit Hours</Button>
-                <Button variant="outline" size="sm" onClick={() => setIsGalleryEditorOpen(true)}>Edit Gallery</Button>
-                <Button variant="outline" size="sm" onClick={() => setIsHeroEditorOpen(true)}>Edit Hero Image</Button>
-                <Button variant="outline" size="sm" onClick={() => setIsFeaturesEditorOpen(true)}>Edit Features</Button>
-                <Button variant="outline" size="sm" onClick={() => setIsOrderTypesEditorOpen(true)}>Edit Delivery</Button>
-              </div>
-            </CardContent>
-          </Card>
           <RetailLayout 
             business={business} 
             isOwner={true}
@@ -476,52 +451,19 @@ export function RetailDashboard({ businessAccount, business, initialTab = "overv
           </div>
         </TabsContent>
 
-        <TabsContent value="pos">
-          <POSSystem businessAccount={businessAccount} business={business} businessType="retail" />
-        </TabsContent>
-
-        <TabsContent value="products">
-          <Card>
-            <CardHeader>
-              <CardTitle>Product Catalog</CardTitle>
-              <CardDescription>Manage your products</CardDescription>
-            </CardHeader>
-            <CardContent>
-              {products.length === 0 ? (
-                <div className="text-center py-12">
-                  <Package className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
-                  <h3 className="font-medium mb-2">No Products</h3>
-                  <p className="text-muted-foreground mb-4">Add your first product to get started</p>
-                </div>
-              ) : (
-                <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-                  {products.map((product) => (
-                    <Card key={product.id}>
-                      <CardContent className="p-4">
-                        <div className="flex items-start justify-between mb-3">
-                          <div>
-                            <p className="font-medium">{product.name}</p>
-                            <p className="text-sm text-muted-foreground">{product.category || "Uncategorized"}</p>
-                          </div>
-                          <Badge variant={product.inStock ? "default" : "destructive"}>
-                            {product.inStock ? t("business.inventory.status.inStock") : "Out"}
-                          </Badge>
-                        </div>
-                        <p className="text-lg font-bold">${product.price}</p>
-                        {product.description && (
-                          <p className="text-sm text-muted-foreground mt-2 line-clamp-2">{product.description}</p>
-                        )}
-                      </CardContent>
-                    </Card>
-                  ))}
-                </div>
-              )}
-            </CardContent>
-          </Card>
-        </TabsContent>
-
         <TabsContent value="orders">
-          <OrderManagement businessId={business.id} businessType="retail" />
+          <Tabs defaultValue="active" className="w-full">
+            <TabsList className="mb-4">
+              <TabsTrigger value="active">Orders</TabsTrigger>
+              <TabsTrigger value="pos">POS</TabsTrigger>
+            </TabsList>
+            <TabsContent value="active">
+              <OrderManagement businessId={business.id} businessType="retail" />
+            </TabsContent>
+            <TabsContent value="pos">
+              <POSSystem businessAccount={businessAccount} business={business} businessType="retail" />
+            </TabsContent>
+          </Tabs>
         </TabsContent>
 
         <TabsContent value="inventory">

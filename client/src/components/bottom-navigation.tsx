@@ -1,4 +1,4 @@
-import { Home, UtensilsCrossed, Calendar, LayoutDashboard, User, ShoppingCart, ShoppingBag, Handshake, BarChart3 } from "lucide-react";
+import { Home, UtensilsCrossed, Calendar, LayoutDashboard, User, ShoppingCart, ShoppingBag, Handshake, BarChart3, Users } from "lucide-react";
 import { useLocation, Link } from "wouter";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/use-auth";
@@ -63,7 +63,7 @@ export function BottomNavigation() {
             data-testid="nav-home"
           >
             <Home className={iconClass('/business-dashboard', 'profile')} />
-            <span className="font-medium">{t('navigation.home', 'Home')}</span>
+            <span className="font-medium">{t('navigation.profile', 'Profile')}</span>
             <span className={dotClass('/business-dashboard', 'profile')} />
           </Link>
 
@@ -89,7 +89,18 @@ export function BottomNavigation() {
             <span className={dotClass('/orders')} />
           </Link>
 
-          {/* 4. Analytics - ONLY for SERVICE business type */}
+          {/* 4. My People */}
+          <Link
+            href="/my-people"
+            className={linkClass('/my-people')}
+            data-testid="nav-mypeople"
+          >
+            <Users className={iconClass('/my-people')} />
+            <span className="font-medium">{t('navigation.mypeople', 'My People')}</span>
+            <span className={dotClass('/my-people')} />
+          </Link>
+
+          {/* 5. Analytics - ONLY for SERVICE business type */}
           {isServiceBusiness && (
             <Link
               href="/business-analytics"
