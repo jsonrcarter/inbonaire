@@ -2,6 +2,7 @@ import * as React from "react";
 import { useLocation } from "wouter";
 import { useAuth } from "@/hooks/use-auth";
 import { useBusinessAccount } from "@/hooks/use-business-account";
+import { useUrlTab } from "@/hooks/use-url-tab";
 import { useToast } from "@/hooks/use-toast";
 import { useQuery } from "@tanstack/react-query";
 import jsQR from "jsqr";
@@ -345,17 +346,18 @@ export default function BusinessDashboardPage() {
   }
 
   const businessType = business?.businessType;
+  const urlTab = useUrlTab();
 
   return (
     <div className="min-h-screen bg-background pb-nav-safe overflow-x-hidden">
       <AppHeader />
 
       {businessType === 'SERVICE' ? (
-        <ServiceDashboard businessAccount={businessAccount} business={business} />
+        <ServiceDashboard key={urlTab} businessAccount={businessAccount} business={business} initialTab={urlTab} />
       ) : businessType === 'RESTAURANT' ? (
-        <RestaurantDashboard businessAccount={businessAccount} business={business} />
+        <RestaurantDashboard key={urlTab} businessAccount={businessAccount} business={business} initialTab={urlTab} />
       ) : businessType === 'SHOP' ? (
-        <RetailDashboard businessAccount={businessAccount} business={business} />
+        <RetailDashboard key={urlTab} businessAccount={businessAccount} business={business} initialTab={urlTab} />
       ) : (
         <div className="min-h-screen">
           {/* Header Section */}

@@ -4,37 +4,48 @@ import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/use-auth";
 import { useBusinessAccount } from "@/hooks/use-business-account";
 import { useLanguage } from '@/hooks/use-language';
+import { useUrlTab } from '@/hooks/use-url-tab';
 
 export function BottomNavigation() {
   const [location] = useLocation();
   const { user } = useAuth();
   const { business, isLoading: isBusinessLoading } = useBusinessAccount();
   const { t } = useLanguage();
+  const urlTab = useUrlTab();
 
-  const isActive = (path: string) => {
+  const isActive = (path: string, queryCheck?: string) => {
     if (path === '/') {
       return location === path || location === '/food';
     }
-    return location.startsWith(path);
+    const currentPath = location.startsWith(path);
+    if (!currentPath) return false;
+    
+    if (queryCheck === 'profile') {
+      return urlTab === 'profile';
+    }
+    if (queryCheck === undefined) {
+      return urlTab !== 'profile';
+    }
+    return currentPath;
   };
 
-  const linkClass = (path: string) => cn(
+  const linkClass = (path: string, queryCheck?: string) => cn(
     "flex flex-col items-center justify-center text-xs transition-all duration-300 min-w-0 flex-1 relative pt-1",
-    isActive(path) 
+    isActive(path, queryCheck) 
       ? "text-orange-500 font-semibold" 
       : "text-muted-foreground hover:text-foreground"
   );
 
-  const iconClass = (path: string) => cn(
+  const iconClass = (path: string, queryCheck?: string) => cn(
     "transition-all duration-300",
-    isActive(path) 
+    isActive(path, queryCheck) 
       ? "h-7 w-7 text-orange-500" 
       : "h-6 w-6"
   );
 
-  const dotClass = (path: string) => cn(
+  const dotClass = (path: string, queryCheck?: string) => cn(
     "absolute -bottom-0.5 h-0.5 bg-orange-500 rounded-full transition-all duration-300",
-    isActive(path) ? "opacity-100 w-8" : "opacity-0 w-0"
+    isActive(path, queryCheck) ? "opacity-100 w-8" : "opacity-0 w-0"
   );
 
   // LOGGED IN USER - BUSINESS ACCOUNT (ALL TYPES)
@@ -45,20 +56,20 @@ export function BottomNavigation() {
     return (
       <nav className="fixed bottom-0 left-0 right-0 backdrop-blur-md border-t border-border z-40 bg-white/25 dark:bg-black/25">
         <div className="flex items-center justify-around h-16 max-w-md mx-auto px-4">
-          {/* 1. Home - View business page as consumer sees it */}
+          {/* 1. Home - Business profile management */}
           <Link
-            href={businessId ? `/business/${businessId}` : "/"}
-            className={linkClass(businessId ? `/business/${businessId}` : "/")}
+            href="/business-dashboard?tab=profile"
+            className={linkClass('/business-dashboard', 'profile')}
             data-testid="nav-home"
           >
-            <Home className={iconClass(businessId ? `/business/${businessId}` : "/")} />
+            <Home className={iconClass('/business-dashboard', 'profile')} />
             <span className="font-medium">{t('navigation.home', 'Home')}</span>
-            <span className={dotClass(businessId ? `/business/${businessId}` : "/")} />
+            <span className={dotClass('/business-dashboard', 'profile')} />
           </Link>
 
           {/* 2. Dashboard */}
           <Link
-            href="/business-dashboard"
+            href="/business-dashboard?tab=overview"
             className={linkClass('/business-dashboard')}
             data-testid="nav-dashboard"
           >

@@ -1,6 +1,6 @@
 
 import * as React from "react";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import {
   Card,
@@ -74,6 +74,7 @@ import { ShoppingCart, Receipt } from "lucide-react";
 interface RetailDashboardProps {
   businessAccount: any;
   business: any;
+  initialTab?: string;
 }
 
 interface Product {
@@ -107,8 +108,8 @@ interface BusinessCreditInfo {
   isExpired?: boolean;
 }
 
-export function RetailDashboard({ businessAccount, business }: RetailDashboardProps) {
-  const [activeTab, setActiveTab] = useState("overview");
+export function RetailDashboard({ businessAccount, business, initialTab = "overview" }: RetailDashboardProps) {
+  const [activeTab, setActiveTab] = useState(initialTab);
   const { toast } = useToast();
   const { t } = useLanguage();
   const { logoutMutation } = useAuth();
@@ -280,6 +281,10 @@ export function RetailDashboard({ businessAccount, business }: RetailDashboardPr
       <Tabs value={activeTab} onValueChange={handleTabChange}>
         <ScrollArea className="w-full whitespace-nowrap mb-4">
           <TabsList className="inline-flex w-max">
+            <TabsTrigger value="profile" className="flex items-center gap-2">
+              <User className="h-4 w-4" />
+              {t("business.dashboard.tabs.profile", "Profile")}
+            </TabsTrigger>
             <TabsTrigger value="overview" className="flex items-center gap-2">
               <Home className="h-4 w-4" />
               {t("business.dashboard.tabs.overview")}
@@ -311,6 +316,40 @@ export function RetailDashboard({ businessAccount, business }: RetailDashboardPr
           </TabsList>
           <ScrollBar orientation="horizontal" />
         </ScrollArea>
+
+        <TabsContent value="profile">
+          <Card className="mb-4">
+            <CardHeader>
+              <CardTitle>{t("business.dashboard.profile.title", "Business Profile")}</CardTitle>
+              <CardDescription>{t("business.dashboard.profile.description", "Preview how customers see your business")}</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="flex flex-wrap gap-2">
+                <Button variant="outline" size="sm" onClick={() => setIsNameEditorOpen(true)}>Edit Name</Button>
+                <Button variant="outline" size="sm" onClick={() => setIsAboutEditorOpen(true)}>Edit About</Button>
+                <Button variant="outline" size="sm" onClick={() => setIsContactEditorOpen(true)}>Edit Contact</Button>
+                <Button variant="outline" size="sm" onClick={() => setIsHoursEditorOpen(true)}>Edit Hours</Button>
+                <Button variant="outline" size="sm" onClick={() => setIsGalleryEditorOpen(true)}>Edit Gallery</Button>
+                <Button variant="outline" size="sm" onClick={() => setIsHeroEditorOpen(true)}>Edit Hero Image</Button>
+                <Button variant="outline" size="sm" onClick={() => setIsFeaturesEditorOpen(true)}>Edit Features</Button>
+                <Button variant="outline" size="sm" onClick={() => setIsOrderTypesEditorOpen(true)}>Edit Delivery</Button>
+              </div>
+            </CardContent>
+          </Card>
+          <RetailLayout 
+            business={business} 
+            isOwner={true}
+            onEditAbout={() => setIsAboutEditorOpen(true)}
+            onEditContact={() => setIsContactEditorOpen(true)}
+            onEditHours={() => setIsHoursEditorOpen(true)}
+            onEditGallery={() => setIsGalleryEditorOpen(true)}
+            onAddListing={() => setIsAddListingOpen(true)}
+            onEditHero={() => setIsHeroEditorOpen(true)}
+            onEditName={() => setIsNameEditorOpen(true)}
+            onEditFeatures={() => setIsFeaturesEditorOpen(true)}
+            onEditOrderTypes={() => setIsOrderTypesEditorOpen(true)}
+          />
+        </TabsContent>
 
         <TabsContent value="overview">
           <div className="space-y-6">
