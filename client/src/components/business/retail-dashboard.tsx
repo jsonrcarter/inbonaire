@@ -498,6 +498,18 @@ export function RetailDashboard({ businessAccount, business }: RetailDashboardPr
         </TabsContent>
 
         <TabsContent value="settings">
+          {!isSettingsUnlocked ? (
+            <Card>
+              <CardContent className="py-12 text-center">
+                <Lock className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
+                <h3 className="text-lg font-semibold mb-2">Password Required</h3>
+                <p className="text-muted-foreground mb-4">Please verify your password to access My Business settings</p>
+                <Button onClick={() => setIsPasswordDialogOpen(true)}>
+                  Unlock Settings
+                </Button>
+              </CardContent>
+            </Card>
+          ) : (
           <div className="space-y-6">
             {/* InWallet Section */}
             <Card>
@@ -715,6 +727,7 @@ export function RetailDashboard({ businessAccount, business }: RetailDashboardPr
               </CardContent>
             </Card>
           </div>
+          )}
         </TabsContent>
       </Tabs>
 
