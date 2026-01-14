@@ -126,6 +126,7 @@ export function RetailLayout({
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [isProductPopupOpen, setIsProductPopupOpen] = useState(false);
   const [currentPage, setCurrentPage] = useState(0);
+  const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
   const productsPerPage = 12;
 
   const categories = ["all", ...Array.from(new Set(products.map(p => p.category)))];

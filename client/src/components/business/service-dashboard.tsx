@@ -53,8 +53,6 @@ import { useAuth } from "@/hooks/use-auth";
 import { LanguageSelector } from "@/components/language-selector";
 import InWallet from "@/components/inwallet";
 import { InventoryTabContent } from "@/components/business/inventory-tab-content";
-import { ServicesPOS, RentalPOS, EventsPOS } from "@/components/business/pos";
-import { OrderManagement } from "@/components/business/order-management";
 import { QreditManagement } from "@/components/business/qredit-management";
 import { ServiceLayout } from "@/components/business-layouts/service-layout";
 import { 
@@ -328,10 +326,6 @@ export function ServiceDashboard({ businessAccount, business, initialTab = "over
               <Home className="h-4 w-4" />
               {t("business.dashboard.tabs.overview")}
             </TabsTrigger>
-            <TabsTrigger value="orders" className="flex items-center gap-2">
-              <ClipboardList className="h-4 w-4" />
-              {t("business.dashboard.tabs.orders")}
-            </TabsTrigger>
             <TabsTrigger value="services" className="flex items-center gap-2">
               <Briefcase className="h-4 w-4" />
               {t("business.dashboard.tabs.services")}
@@ -499,46 +493,6 @@ export function ServiceDashboard({ businessAccount, business, initialTab = "over
                 </CardContent>
               </Card>
             </div>
-          </div>
-        </TabsContent>
-
-        <TabsContent value="orders">
-          <div className="space-y-4">
-            <div className="flex items-center justify-between">
-              <h2 className="text-xl font-semibold">Orders & Point of Sale</h2>
-            </div>
-            <Tabs defaultValue="active" className="w-full">
-              <TabsList className="grid w-full grid-cols-4 h-auto p-1">
-                <TabsTrigger value="active" className="flex items-center gap-2 py-3">
-                  <ClipboardList className="h-4 w-4" />
-                  <span>Orders</span>
-                </TabsTrigger>
-                <TabsTrigger value="services-pos" className="flex items-center gap-2 py-3 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
-                  <Briefcase className="h-4 w-4" />
-                  <span>Services POS</span>
-                </TabsTrigger>
-                <TabsTrigger value="rental-pos" className="flex items-center gap-2 py-3 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
-                  <Car className="h-4 w-4" />
-                  <span>Rental POS</span>
-                </TabsTrigger>
-                <TabsTrigger value="events" className="flex items-center gap-2 py-3 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
-                  <Ticket className="h-4 w-4" />
-                  <span>Events POS</span>
-                </TabsTrigger>
-              </TabsList>
-              <TabsContent value="active" className="mt-4">
-                <OrderManagement businessId={business.id} businessType="service" />
-              </TabsContent>
-              <TabsContent value="services-pos" className="mt-4">
-                <ServicesPOS businessAccount={businessAccount} business={business} />
-              </TabsContent>
-              <TabsContent value="rental-pos" className="mt-4">
-                <RentalPOS businessAccount={businessAccount} business={business} />
-              </TabsContent>
-              <TabsContent value="events" className="mt-4">
-                <EventsPOS businessAccount={businessAccount} business={business} />
-              </TabsContent>
-            </Tabs>
           </div>
         </TabsContent>
 

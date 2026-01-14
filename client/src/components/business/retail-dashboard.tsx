@@ -51,8 +51,6 @@ import { useAuth } from "@/hooks/use-auth";
 import { LanguageSelector } from "@/components/language-selector";
 import InWallet from "@/components/inwallet";
 import { InventoryTabContent } from "@/components/business/inventory-tab-content";
-import { RetailPOS } from "@/components/business/pos";
-import { OrderManagement } from "@/components/business/order-management";
 import { QreditManagement } from "@/components/business/qredit-management";
 import { RetailLayout } from "@/components/business-layouts/retail-layout";
 import { 
@@ -291,10 +289,6 @@ export function RetailDashboard({ businessAccount, business, initialTab = "overv
               <Package className="h-4 w-4" />
               {t("business.dashboard.tabs.products")}
             </TabsTrigger>
-            <TabsTrigger value="orders" className="flex items-center gap-2">
-              <Receipt className="h-4 w-4" />
-              {t("business.dashboard.tabs.orders")}
-            </TabsTrigger>
             <TabsTrigger value="inventory" className="flex items-center gap-2">
               <Grid3X3 className="h-4 w-4" />
               {t("business.dashboard.tabs.inventory")}
@@ -519,32 +513,6 @@ export function RetailDashboard({ businessAccount, business, initialTab = "overv
               )}
             </CardContent>
           </Card>
-        </TabsContent>
-
-        <TabsContent value="orders">
-          <div className="space-y-4">
-            <div className="flex items-center justify-between">
-              <h2 className="text-xl font-semibold">Orders & Point of Sale</h2>
-            </div>
-            <Tabs defaultValue="active" className="w-full">
-              <TabsList className="grid w-full grid-cols-2 h-auto p-1">
-                <TabsTrigger value="active" className="flex items-center gap-2 py-3">
-                  <ClipboardList className="h-4 w-4" />
-                  <span>Orders</span>
-                </TabsTrigger>
-                <TabsTrigger value="retail-pos" className="flex items-center gap-2 py-3 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
-                  <Store className="h-4 w-4" />
-                  <span>Retail POS</span>
-                </TabsTrigger>
-              </TabsList>
-              <TabsContent value="active" className="mt-4">
-                <OrderManagement businessId={business.id} businessType="retail" />
-              </TabsContent>
-              <TabsContent value="retail-pos" className="mt-4">
-                <RetailPOS businessAccount={businessAccount} business={business} />
-              </TabsContent>
-            </Tabs>
-          </div>
         </TabsContent>
 
         <TabsContent value="inventory">

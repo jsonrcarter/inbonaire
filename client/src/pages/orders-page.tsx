@@ -4,12 +4,12 @@ import { useLocation } from "wouter";
 import { useAuth } from "@/hooks/use-auth";
 import { useBusinessAccount } from "@/hooks/use-business-account";
 import { AppHeader } from "@/components/app-header";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Store, Clock, CheckCircle, XCircle, Package, MapPin, Phone, Mail, ShoppingCart, Receipt, ClipboardList, UtensilsCrossed, Briefcase, Car, Ticket } from "lucide-react";
+import { Store, Clock, CheckCircle, XCircle, Package, ShoppingCart, Receipt, ClipboardList, UtensilsCrossed, Briefcase, Car, Ticket } from "lucide-react";
 import { formatCurrency } from "@/lib/utils/formatting";
 import { useLanguage } from "@/hooks/use-language";
 import { RestaurantPOS } from "@/components/business/pos/restaurant-pos";
@@ -17,20 +17,16 @@ import { RetailPOS } from "@/components/business/pos/retail-pos";
 import { ServicesPOS } from "@/components/business/pos/services-pos";
 import { RentalPOS } from "@/components/business/pos/rental-pos";
 import { EventsPOS } from "@/components/business/pos/events-pos";
+import { OrderManagement } from "@/components/business/order-management";
 
 export default function OrdersPage() {
   const { user } = useAuth();
   const { business, businessAccount, isLoading: isBusinessLoading } = useBusinessAccount();
   const [, navigate] = useLocation();
   const { t } = useLanguage();
-  const [activeTab, setActiveTab] = useState("incoming");
+  const [activeTab, setActiveTab] = useState("orders");
   
   const isBusinessUser = user?.role === 'BUSINESS';
-
-  const { data: incomingOrders = [], isLoading: loadingIncoming } = useQuery<any[]>({
-    queryKey: [`/api/business/orders/${business?.id}`],
-    enabled: isBusinessUser && !!business?.id,
-  });
 
   const { data: myPurchases = [], isLoading: loadingPurchases } = useQuery<any[]>({
     queryKey: ['/api/orders'],
@@ -151,7 +147,132 @@ export default function OrdersPage() {
     );
   };
 
-  // Business user view with tabs for incoming orders and personal purchases
+  const businessType = business?.businessType?.toLowerCase() || '';
+
+  const renderPOSTabs = () => {
+    if (!business || !businessAccount) {
+      return (
+        <Card>
+          <CardContent className="text-center py-12">
+            <Store className="h-16 w-16 mx-auto mb-4 opacity-20" />
+            <p className="text-muted-foreground">{t('orders.loadingBusiness', 'Loading business data...')}</p>
+          </CardContent>
+        </Card>
+      );
+    }
+
+    if (businessType === 'restaurant' || businessType === 'food') {
+      return (
+        <Tabs defaultValue="orders" className="w-full">
+          <TabsList className="grid w-full grid-cols-3 h-auto p-1">
+            <TabsTrigger value="orders" className="flex items-center gap-2 py-3">
+              <ClipboardList className="h-4 w-4" />
+              <span>Orders</span>
+            </TabsTrigger>
+            <TabsTrigger value="restaurant-pos" className="flex items-center gap-2 py-3 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
+              <UtensilsCrossed className="h-4 w-4" />
+              <span>Restaurant POS</span>
+            </TabsTrigger>
+            <TabsTrigger value="retail-pos" className="flex items-center gap-2 py-3 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
+              <Store className="h-4 w-4" />
+              <span>Retail POS</span>
+            </TabsTrigger>
+          </TabsList>
+          <TabsContent value="orders" className="mt-4">
+            <OrderManagement businessId={business.id} businessType="restaurant" />
+          </TabsContent>
+          <TabsContent value="restaurant-pos" className="mt-4">
+            <RestaurantPOS businessAccount={businessAccount} business={business} />
+          </TabsContent>
+          <TabsContent value="retail-pos" className="mt-4">
+            <RetailPOS businessAccount={businessAccount} business={business} />
+          </TabsContent>
+        </Tabs>
+      );
+    }
+
+    if (businessType === 'retail' || businessType === 'shopping') {
+      return (
+        <Tabs defaultValue="orders" className="w-full">
+          <TabsList className="grid w-full grid-cols-2 h-auto p-1">
+            <TabsTrigger value="orders" className="flex items-center gap-2 py-3">
+              <ClipboardList className="h-4 w-4" />
+              <span>Orders</span>
+            </TabsTrigger>
+            <TabsTrigger value="retail-pos" className="flex items-center gap-2 py-3 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
+              <Store className="h-4 w-4" />
+              <span>Retail POS</span>
+            </TabsTrigger>
+          </TabsList>
+          <TabsContent value="orders" className="mt-4">
+            <OrderManagement businessId={business.id} businessType="retail" />
+          </TabsContent>
+          <TabsContent value="retail-pos" className="mt-4">
+            <RetailPOS businessAccount={businessAccount} business={business} />
+          </TabsContent>
+        </Tabs>
+      );
+    }
+
+    if (businessType === 'service' || businessType === 'services') {
+      return (
+        <Tabs defaultValue="orders" className="w-full">
+          <TabsList className="grid w-full grid-cols-4 h-auto p-1">
+            <TabsTrigger value="orders" className="flex items-center gap-2 py-3">
+              <ClipboardList className="h-4 w-4" />
+              <span>Orders</span>
+            </TabsTrigger>
+            <TabsTrigger value="services-pos" className="flex items-center gap-2 py-3 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
+              <Briefcase className="h-4 w-4" />
+              <span>Services POS</span>
+            </TabsTrigger>
+            <TabsTrigger value="rental-pos" className="flex items-center gap-2 py-3 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
+              <Car className="h-4 w-4" />
+              <span>Rental POS</span>
+            </TabsTrigger>
+            <TabsTrigger value="events-pos" className="flex items-center gap-2 py-3 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
+              <Ticket className="h-4 w-4" />
+              <span>Events POS</span>
+            </TabsTrigger>
+          </TabsList>
+          <TabsContent value="orders" className="mt-4">
+            <OrderManagement businessId={business.id} businessType="service" />
+          </TabsContent>
+          <TabsContent value="services-pos" className="mt-4">
+            <ServicesPOS businessAccount={businessAccount} business={business} />
+          </TabsContent>
+          <TabsContent value="rental-pos" className="mt-4">
+            <RentalPOS businessAccount={businessAccount} business={business} />
+          </TabsContent>
+          <TabsContent value="events-pos" className="mt-4">
+            <EventsPOS businessAccount={businessAccount} business={business} />
+          </TabsContent>
+        </Tabs>
+      );
+    }
+
+    return (
+      <Tabs defaultValue="orders" className="w-full">
+        <TabsList className="grid w-full grid-cols-2 h-auto p-1">
+          <TabsTrigger value="orders" className="flex items-center gap-2 py-3">
+            <ClipboardList className="h-4 w-4" />
+            <span>Orders</span>
+          </TabsTrigger>
+          <TabsTrigger value="retail-pos" className="flex items-center gap-2 py-3 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
+            <Store className="h-4 w-4" />
+            <span>Retail POS</span>
+          </TabsTrigger>
+        </TabsList>
+        <TabsContent value="orders" className="mt-4">
+          <OrderManagement businessId={business.id} businessType="retail" />
+        </TabsContent>
+        <TabsContent value="retail-pos" className="mt-4">
+          <RetailPOS businessAccount={businessAccount} business={business} />
+        </TabsContent>
+      </Tabs>
+    );
+  };
+
   if (isBusinessUser) {
     return (
       <div className="min-h-screen bg-background pb-nav-safe overflow-x-hidden">
@@ -160,9 +281,9 @@ export default function OrdersPage() {
         <div className="container mx-auto px-4 py-6">
           <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
             <TabsList className="grid w-full grid-cols-2 mb-6">
-              <TabsTrigger value="incoming" className="flex items-center gap-2">
+              <TabsTrigger value="orders" className="flex items-center gap-2">
                 <Receipt className="h-4 w-4" />
-                {t('orders.incomingOrders')}
+                {t('orders.businessOrders', 'Business Orders')}
               </TabsTrigger>
               <TabsTrigger value="purchases" className="flex items-center gap-2">
                 <ShoppingCart className="h-4 w-4" />
@@ -170,16 +291,19 @@ export default function OrdersPage() {
               </TabsTrigger>
             </TabsList>
 
-            <TabsContent value="incoming">
+            <TabsContent value="orders">
               <div className="mb-4">
-                <h2 className="text-lg font-semibold">{t('orders.incomingOrders')} - {business?.name || t('business.dashboard.yourBusiness')}</h2>
-                <p className="text-sm text-muted-foreground">{t('orders.manageOrders')}</p>
+                <h2 className="text-lg font-semibold">{t('orders.ordersAndPOS', 'Orders & Point of Sale')} - {business?.name || t('business.dashboard.yourBusiness')}</h2>
+                <p className="text-sm text-muted-foreground">{t('orders.manageOrdersAndPOS', 'Manage orders and process sales')}</p>
               </div>
-              <OrdersList 
-                orders={incomingOrders} 
-                loading={loadingIncoming || isBusinessLoading}
-                emptyMessage={t('orders.noIncomingOrders')}
-              />
+              {isBusinessLoading ? (
+                <div className="space-y-4">
+                  <Skeleton className="h-12 w-full" />
+                  <Skeleton className="h-64 w-full" />
+                </div>
+              ) : (
+                renderPOSTabs()
+              )}
             </TabsContent>
 
             <TabsContent value="purchases">
@@ -199,7 +323,6 @@ export default function OrdersPage() {
     );
   }
 
-  // Consumer user view (should not reach here based on navigation, but fallback)
   return (
     <div className="min-h-screen bg-background pb-nav-safe overflow-x-hidden">
       <AppHeader title={t('orders.myOrders')} showBackButton={false} />
