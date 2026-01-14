@@ -277,10 +277,6 @@ export function RetailDashboard({ businessAccount, business, initialTab = "overv
       <Tabs value={activeTab} onValueChange={handleTabChange}>
         <ScrollArea className="w-full whitespace-nowrap mb-4">
           <TabsList className="inline-flex w-max">
-            <TabsTrigger value="profile" className="flex items-center gap-2">
-              <User className="h-4 w-4" />
-              {t("business.dashboard.tabs.profile", "Profile")}
-            </TabsTrigger>
             <TabsTrigger value="overview" className="flex items-center gap-2">
               <Home className="h-4 w-4" />
               {t("business.dashboard.tabs.overview")}
@@ -304,21 +300,6 @@ export function RetailDashboard({ businessAccount, business, initialTab = "overv
           </TabsList>
           <ScrollBar orientation="horizontal" />
         </ScrollArea>
-
-        <TabsContent value="profile">
-          <RetailLayout 
-            business={business} 
-            isOwner={true}
-            onEditAbout={() => setIsAboutEditorOpen(true)}
-            onEditContact={() => setIsContactEditorOpen(true)}
-            onEditHours={() => setIsHoursEditorOpen(true)}
-            onEditGallery={() => setIsGalleryEditorOpen(true)}
-            onAddListing={() => setIsAddListingOpen(true)}
-            onEditHero={() => setIsHeroEditorOpen(true)}
-            onEditFeatures={() => setIsFeaturesEditorOpen(true)}
-            onEditOrderTypes={() => setIsOrderTypesEditorOpen(true)}
-          />
-        </TabsContent>
 
         <TabsContent value="overview">
           <div className="space-y-6">

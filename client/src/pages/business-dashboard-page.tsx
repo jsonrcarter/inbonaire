@@ -391,10 +391,6 @@ export default function BusinessDashboardPage() {
                       <Store className="h-4 w-4" />
                       <span>Overview</span>
                     </TabsTrigger>
-                    <TabsTrigger value="menu" className="flex items-center gap-2 px-4" data-testid="tab-menu">
-                      <Utensils className="h-4 w-4" />
-                      <span>Menu & Products</span>
-                    </TabsTrigger>
                     <TabsTrigger value="orders" className="flex items-center gap-2 px-4" data-testid="tab-orders">
                       <Receipt className="h-4 w-4" />
                       <span>Orders</span>
