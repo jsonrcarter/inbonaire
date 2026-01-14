@@ -297,10 +297,6 @@ export function RestaurantDashboard({ businessAccount, business, initialTab = "o
               <Building2 className="h-4 w-4" />
               {t("business.dashboard.tabs.myBusiness", "My Business")}
             </TabsTrigger>
-            <TabsTrigger value="purchases" className="flex items-center gap-2">
-              <ShoppingCart className="h-4 w-4" />
-              {t("business.dashboard.tabs.myPurchases", "My Purchases")}
-            </TabsTrigger>
           </TabsList>
           <ScrollBar orientation="horizontal" />
         </ScrollArea>
@@ -448,23 +444,6 @@ export function RestaurantDashboard({ businessAccount, business, initialTab = "o
           </Card>
         </TabsContent>
 
-        <TabsContent value="purchases">
-          <Card>
-            <CardHeader>
-              <div className="flex items-center gap-2">
-                <ShoppingCart className="h-5 w-5 text-primary" />
-                <CardTitle>{t("business.dashboard.tabs.myPurchases", "My Purchases")}</CardTitle>
-              </div>
-              <CardDescription>Track and manage your business-related purchases</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <p className="text-center py-12 text-muted-foreground">
-                You haven't made any business purchases yet.
-              </p>
-            </CardContent>
-          </Card>
-        </TabsContent>
-
         <TabsContent value="settings">
           {!isSettingsUnlocked ? (
             <Card>
@@ -502,6 +481,21 @@ export function RestaurantDashboard({ businessAccount, business, initialTab = "o
               </CardHeader>
               <CardContent>
                 <InWallet />
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <div className="flex items-center gap-2">
+                  <ShoppingCart className="h-5 w-5 text-primary" />
+                  <CardTitle>{t("business.dashboard.tabs.myPurchases", "My Purchases")}</CardTitle>
+                </div>
+                <CardDescription>Track and manage your business-related purchases</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <p className="text-center py-12 text-muted-foreground">
+                  You haven't made any business purchases yet.
+                </p>
               </CardContent>
             </Card>
 
