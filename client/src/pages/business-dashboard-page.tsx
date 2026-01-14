@@ -102,6 +102,7 @@ export default function BusinessDashboardPage() {
   const [, navigate] = useLocation();
   const { user } = useAuth();
   const { business, businessAccount, isLoading, error, hasBusinessAccount } = useBusinessAccount();
+  const urlTab = useUrlTab();
   const [activeTab, setActiveTab] = React.useState("overview");
   const { toast } = useToast();
   const [challenges, setChallenges] = React.useState<Challenge[]>([]);
@@ -346,7 +347,6 @@ export default function BusinessDashboardPage() {
   }
 
   const businessType = business?.businessType;
-  const urlTab = useUrlTab();
 
   return (
     <div className="min-h-screen bg-background pb-nav-safe overflow-x-hidden">

@@ -146,7 +146,15 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
   const [customerPhone, setCustomerPhone] = useState("");
 
   const { data: products = mockProducts } = useQuery<RetailProduct[]>({
-    queryKey: [`/api/products`, business?.id],
+    queryKey: ['/api/business/products', business?.id],
+    queryFn: async () => {
+      const res = await fetch(`/api/business/${business?.id}/products`, { credentials: 'include' });
+      if (!res.ok) {
+        return mockProducts;
+      }
+      const data = await res.json();
+      return Array.isArray(data) ? data : mockProducts;
+    },
     enabled: !!business?.id
   });
 

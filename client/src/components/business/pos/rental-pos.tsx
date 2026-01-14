@@ -143,7 +143,15 @@ export function RentalPOS({ businessAccount, business }: RentalPOSProps) {
   const [customerID, setCustomerID] = useState("");
 
   const { data: assets = mockAssets } = useQuery<RentalAsset[]>({
-    queryKey: [`/api/rental-assets`, business?.id],
+    queryKey: ['/api/rentals/listings', business?.id],
+    queryFn: async () => {
+      const res = await fetch(`/api/rentals/listings`, { credentials: 'include' });
+      if (!res.ok) {
+        return mockAssets;
+      }
+      const data = await res.json();
+      return Array.isArray(data) ? data : mockAssets;
+    },
     enabled: !!business?.id
   });
 

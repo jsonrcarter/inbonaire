@@ -171,7 +171,15 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
   };
 
   const { data: menuItems = [], isLoading } = useQuery<MenuItem[]>({
-    queryKey: [`/api/menu-items`, business?.id],
+    queryKey: ['/api/menu-items', business?.id],
+    queryFn: async () => {
+      const res = await fetch(`/api/menu-items/${business?.id}`, { credentials: 'include' });
+      if (!res.ok) {
+        return [];
+      }
+      const data = await res.json();
+      return Array.isArray(data) ? data : [];
+    },
     enabled: !!business?.id
   });
 
