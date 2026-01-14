@@ -9,9 +9,14 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Store, Clock, CheckCircle, XCircle, Package, MapPin, Phone, Mail, ShoppingCart, Receipt } from "lucide-react";
+import { Store, Clock, CheckCircle, XCircle, Package, MapPin, Phone, Mail, ShoppingCart, Receipt, ClipboardList, UtensilsCrossed, Briefcase, Car, Ticket } from "lucide-react";
 import { formatCurrency } from "@/lib/utils/formatting";
 import { useLanguage } from "@/hooks/use-language";
+import { RestaurantPOS } from "@/components/business/pos/restaurant-pos";
+import { RetailPOS } from "@/components/business/pos/retail-pos";
+import { ServicesPOS } from "@/components/business/pos/services-pos";
+import { RentalPOS } from "@/components/business/pos/rental-pos";
+import { EventsPOS } from "@/components/business/pos/events-pos";
 
 export default function OrdersPage() {
   const { user } = useAuth();
