@@ -1,0 +1,1481 @@
+/**
+ * Restaurant POS - Standalone Component
+ * Adapted for InBonaire main app with useToast integration
+ */
+
+import { useState, useEffect } from 'react';
+import { useToast } from "@/hooks/use-toast";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
+import { 
+  Dialog, 
+  DialogContent, 
+  DialogHeader, 
+  DialogTitle,
+  DialogDescription,
+  DialogFooter 
+} from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
+import { Separator } from "@/components/ui/separator";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Switch } from "@/components/ui/switch";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useQuery } from "@tanstack/react-query";
+import { 
+  CreditCard, 
+  Banknote, 
+  QrCode, 
+  Wallet,
+  Calendar,
+  X,
+  Plus,
+  Minus
+} from "lucide-react";
+
+// ============================================================================
+// INTERFACES & TYPES
+// ============================================================================
+
+interface RestaurantPOSProps {
+  businessAccount: any;
+  business: any;
+}
+
+interface Table {
+  id: number;
+  tableNumber: string;
+  capacity: number;
+  status: 'available' | 'occupied' | 'reserved';
+}
+
+interface InviteData {
+  qrCode: string;
+  inviteCode: string;
+  orderId: string;
+  tableNumber: string;
+  reservationId?: string;
+  expiresAt: Date;
+}
+
+interface Reservation {
+  id: string;
+  name: string;
+  phone: string;
+  email?: string;
+  date: string;
+  time: string;
+  partySize: number;
+  table?: Table;
+  notes?: string;
+  inviteCode?: string;
+  status: 'pending' | 'confirmed' | 'seated' | 'completed' | 'cancelled';
+  createdAt: Date;
+}
+
+interface MenuItem {
+  id: number;
+  name: string;
+  price: number;
+  category: string;
+  description: string;
+  imageUrl?: string;
+  syncedFromMainApp?: boolean;
+  lastSyncedAt?: Date;
+}
+
+interface CartItem {
+  id: number;
+  name: string;
+  price: number;
+  quantity: number;
+  notes?: string;
+  imageUrl?: string;
+}
+
+interface PaymentItem {
+  id: string;
+  name: string;
+  price: number;
+  quantity: number;
+  discount?: number;
+  note?: string;
+}
+
+export interface PaymentData {
+  paymentMethod: string;
+  orderId?: string;
+  tableNumber?: string;
+  amount: number;
+  tip: number;
+  total: number;
+  change?: number;
+  cardLastFour?: string;
+  receiptType?: 'email' | 'print' | 'none';
+  receiptEmail?: string;
+  timestamp: Date;
+  inviteCode?: string;
+  qrCodeUrl?: string;
+  poolMembers?: Array<{
+    name: string;
+    contribution: number;
+    paid: boolean;
+    paymentMethod?: string;
+  }>;
+  transactionFee?: number;
+  transactionFeeRate?: string;
+  transactionFeePaidBy?: 'consumer' | 'business';
+}
+
+interface PaymentDialogProps {
+  open: boolean;
+  onClose: () => void;
+  onPaymentComplete: (paymentData: PaymentData) => void;
+  tableInfo?: {
+    tableNumber: string;
+    numberOfPeople: number;
+  };
+  orderInfo?: {
+    orderId: string;
+    customerName?: string;
+    phoneNumber?: string;
+  };
+  items: PaymentItem[];
+  subtotal: number;
+  taxRate?: number;
+  tipSuggestions?: number[];
+  serviceFee?: number;
+  isOnlineOrder?: boolean;
+  orderType?: 'dine-in' | 'takeout' | 'delivery' | 'retail' | 'rental';
+  toast: ReturnType<typeof useToast>['toast'];
+}
+
+// ============================================================================
+// MOCK DATA (Will be replaced with API data)
+// ============================================================================
+
+const defaultMenuItems: MenuItem[] = [
+  { 
+    id: 1, 
+    name: 'Grilled Salmon', 
+    price: 24.99, 
+    category: 'seafood', 
+    description: 'Fresh salmon with lemon butter sauce and seasonal vegetables', 
+    imageUrl: 'https://images.unsplash.com/photo-1519708227418-c8fd9a32b7a2?w=500&auto=format',
+    syncedFromMainApp: true,
+    lastSyncedAt: new Date()
+  },
+  { 
+    id: 2, 
+    name: 'Ribeye Steak', 
+    price: 29.99, 
+    category: 'mains', 
+    description: 'Prime cut 10oz ribeye with roasted vegetables and house sauce', 
+    imageUrl: 'https://images.unsplash.com/photo-1600891964092-4316c288032e?w=500&auto=format',
+    syncedFromMainApp: true,
+    lastSyncedAt: new Date()
+  },
+  { 
+    id: 3, 
+    name: 'Caesar Salad', 
+    price: 10.99, 
+    category: 'starters', 
+    description: 'Classic Caesar salad with our signature house dressing and croutons', 
+    imageUrl: 'https://images.unsplash.com/photo-1550304943-4f24f54ddde9?w=500&auto=format',
+    syncedFromMainApp: true,
+    lastSyncedAt: new Date()
+  },
+  { 
+    id: 4, 
+    name: 'Tropical Fruit Platter', 
+    price: 12.99, 
+    category: 'desserts', 
+    description: 'Selection of seasonal tropical fruits with honey yogurt dip', 
+    imageUrl: 'https://images.unsplash.com/photo-1478369402113-1fd53f17e8b4?w=500&auto=format',
+    syncedFromMainApp: true,
+    lastSyncedAt: new Date()
+  },
+  { 
+    id: 5, 
+    name: 'Sparkling Water', 
+    price: 3.99, 
+    category: 'drinks', 
+    description: 'Refreshing sparkling mineral water with lime', 
+    imageUrl: 'https://images.unsplash.com/photo-1560526833-af3904596acb?w=500&auto=format',
+    syncedFromMainApp: true, 
+    lastSyncedAt: new Date()
+  },
+  { 
+    id: 6, 
+    name: 'Lobster Bisque', 
+    price: 16.99, 
+    category: 'starters', 
+    description: 'Creamy lobster soup with herb croutons and fresh chives', 
+    imageUrl: 'https://images.unsplash.com/photo-1594756202469-9ff9799b2e4e?w=500&auto=format',
+    syncedFromMainApp: true,
+    lastSyncedAt: new Date()
+  },
+  { 
+    id: 7, 
+    name: 'Bonaire Seafood Pasta', 
+    price: 22.99, 
+    category: 'mains', 
+    description: 'Fresh pasta with local seafood in white wine sauce', 
+    imageUrl: 'https://images.unsplash.com/photo-1563379926898-05f4575a45d8?w=500&auto=format',
+    syncedFromMainApp: true,
+    lastSyncedAt: new Date()
+  }
+];
+
+const defaultTables: Table[] = [
+  { id: 1, tableNumber: '1', capacity: 2, status: 'available' },
+  { id: 2, tableNumber: '2', capacity: 4, status: 'occupied' },
+  { id: 3, tableNumber: '3', capacity: 6, status: 'reserved' },
+  { id: 4, tableNumber: '4', capacity: 4, status: 'available' },
+  { id: 5, tableNumber: '5', capacity: 2, status: 'available' },
+  { id: 6, tableNumber: '6', capacity: 8, status: 'available' }
+];
+
+const menuCategories = [
+  { id: 'starters', name: 'Starters', icon: '🥗' },
+  { id: 'mains', name: 'Main Course', icon: '🍽️' },
+  { id: 'seafood', name: 'Seafood', icon: '🦞' },
+  { id: 'desserts', name: 'Desserts', icon: '🍰' },
+  { id: 'drinks', name: 'Drinks', icon: '🍹' },
+];
+
+// ============================================================================
+// UTILITY FUNCTIONS
+// ============================================================================
+
+const generateInviteCode = (): string => {
+  const numbers = Math.floor(1000 + Math.random() * 9000).toString();
+  const letters = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+  const letter1 = letters.charAt(Math.floor(Math.random() * letters.length));
+  const letter2 = letters.charAt(Math.floor(Math.random() * letters.length));
+  return `${numbers}${letter1}${letter2}`;
+};
+
+const formatCurrency = (amount: number): string => {
+  return new Intl.NumberFormat('en-US', {
+    style: 'currency',
+    currency: 'USD'
+  }).format(amount);
+};
+
+// ============================================================================
+// PAYMENT DIALOG COMPONENT
+// ============================================================================
+
+function PaymentDialog({
+  open,
+  onClose,
+  onPaymentComplete,
+  tableInfo,
+  orderInfo,
+  items,
+  subtotal,
+  taxRate = 0.06,
+  tipSuggestions = [15, 18, 20],
+  serviceFee = 0,
+  isOnlineOrder = false,
+  orderType = 'dine-in',
+  toast
+}: PaymentDialogProps) {
+  const [paymentMethod, setPaymentMethod] = useState<string>('card');
+  const [tipPercentage, setTipPercentage] = useState<number | null>(null);
+  const [customTipAmount, setCustomTipAmount] = useState<string>('');
+  const [cashAmount, setCashAmount] = useState<string>('');
+  const [cardLastFour, setCardLastFour] = useState<string>('');
+  const [emitReceipt, setEmitReceipt] = useState<boolean>(true);
+  const [receiptType, setReceiptType] = useState<'email' | 'print'>('print');
+  const [receiptEmail, setReceiptEmail] = useState<string>('');
+  const [isProcessing, setIsProcessing] = useState<boolean>(false);
+  const [splitBill, setSplitBill] = useState<boolean>(false);
+  const [splitParts, setSplitParts] = useState<number>(2);
+  const [poolPaymentMode, setPoolPaymentMode] = useState<boolean>(false);
+  const [inviteCode, setInviteCode] = useState<string>('');
+  const [activeTab, setActiveTab] = useState<string>('summary');
+  
+  const [poolMembers, setPoolMembers] = useState<Array<{
+    name: string;
+    contribution: number;
+    paid: boolean;
+    paymentMethod?: string;
+  }>>([
+    { name: 'Guest 1', contribution: 30, paid: false },
+    { name: 'Guest 2', contribution: 20, paid: false },
+    { name: 'Guest 3', contribution: 25, paid: false }
+  ]);
+
+  const [walletBalance, setWalletBalance] = useState<number>(200);
+
+  const tax = subtotal * taxRate;
+  const tipAmount = tipPercentage 
+    ? (subtotal * (tipPercentage / 100)) 
+    : (customTipAmount ? parseFloat(customTipAmount) : 0);
+  
+  const transactionFeePercentage = 0.019;
+  const transactionFeeFixed = isOnlineOrder ? 0.12 : 0.10;
+  const transactionFeeRate = isOnlineOrder ? '1.9% + $0.12' : '1.9% + $0.10';
+  const transactionFeePaidBy = isOnlineOrder ? 'consumer' : 'business';
+  
+  const baseTotal = subtotal + tax + tipAmount + serviceFee;
+  const transactionFee = Math.round(((baseTotal * transactionFeePercentage) + transactionFeeFixed) * 100) / 100;
+  const total = isOnlineOrder ? Math.round((baseTotal + transactionFee) * 100) / 100 : Math.round(baseTotal * 100) / 100;
+  
+  const totalPoolContributions = poolMembers.reduce((sum, member) => sum + member.contribution, 0);
+  const change = paymentMethod === 'cash' && cashAmount ? Math.max(0, parseFloat(cashAmount) - total) : 0;
+
+  useEffect(() => {
+    if (open) {
+      const code = generateInviteCode();
+      setInviteCode(code);
+    }
+  }, [open, tableInfo?.tableNumber, orderInfo?.orderId]);
+
+  const handleProcessPayment = () => {
+    if (paymentMethod === 'wallet') {
+      if (walletBalance < total) {
+        toast({ title: "Insufficient Wallet Balance", description: "Please add funds or use another payment method", variant: "destructive" });
+        return;
+      }
+      setIsProcessing(true);
+      
+      setTimeout(() => {
+        const newBalance = walletBalance - total;
+        setWalletBalance(newBalance);
+        
+        const paymentData: PaymentData = {
+          paymentMethod: 'wallet',
+          orderId: orderInfo?.orderId,
+          tableNumber: tableInfo?.tableNumber,
+          amount: subtotal,
+          tip: tipAmount,
+          total,
+          timestamp: new Date(),
+          receiptType: emitReceipt ? receiptType : 'none',
+          receiptEmail: emitReceipt && receiptType === 'email' ? receiptEmail : undefined,
+          inviteCode: poolPaymentMode ? inviteCode : undefined,
+          transactionFee,
+          transactionFeeRate,
+          transactionFeePaidBy,
+        };
+        
+        onPaymentComplete(paymentData);
+        setIsProcessing(false);
+        toast({ title: "Payment Successful", description: `${formatCurrency(total)} paid via inWallet` });
+        onClose();
+      }, 1500);
+      return;
+    }
+
+    if (poolPaymentMode) {
+      const unpaidMembers = poolMembers.filter(m => !m.paid);
+      if (unpaidMembers.length > 0) {
+        toast({ title: "Pool Payment Incomplete", description: `${unpaidMembers.length} member(s) still need to pay`, variant: "destructive" });
+        return;
+      }
+      
+      if (totalPoolContributions < total) {
+        toast({ title: "Insufficient Pool Amount", description: `Pool total is ${formatCurrency(totalPoolContributions)}, but bill is ${formatCurrency(total)}`, variant: "destructive" });
+        return;
+      }
+      
+      setIsProcessing(true);
+      setTimeout(() => {
+        const paymentData: PaymentData = {
+          paymentMethod: 'pool',
+          orderId: orderInfo?.orderId,
+          tableNumber: tableInfo?.tableNumber,
+          amount: subtotal,
+          tip: tipAmount,
+          total,
+          timestamp: new Date(),
+          receiptType: emitReceipt ? receiptType : 'none',
+          receiptEmail: emitReceipt && receiptType === 'email' ? receiptEmail : undefined,
+          poolMembers: poolMembers,
+          inviteCode,
+          transactionFee,
+          transactionFeeRate,
+          transactionFeePaidBy,
+        };
+        onPaymentComplete(paymentData);
+        setIsProcessing(false);
+        toast({ title: "Pool Payment Successful", description: `${poolMembers.length} members contributed ${formatCurrency(totalPoolContributions)}` });
+        onClose();
+      }, 1500);
+      return;
+    }
+
+    if (paymentMethod === 'card' && !cardLastFour) {
+      toast({ title: "Card Information Required", description: "Please enter the last 4 digits of the card", variant: "destructive" });
+      return;
+    }
+
+    if (paymentMethod === 'cash' && (!cashAmount || parseFloat(cashAmount) < total)) {
+      toast({ title: "Invalid Cash Amount", description: "Please enter a cash amount that covers the total", variant: "destructive" });
+      return;
+    }
+
+    if (emitReceipt && receiptType === 'email' && !receiptEmail) {
+      toast({ title: "Email Required", description: "Please enter an email for the receipt", variant: "destructive" });
+      return;
+    }
+
+    setIsProcessing(true);
+    setTimeout(() => {
+      const paymentData: PaymentData = {
+        paymentMethod,
+        orderId: orderInfo?.orderId,
+        tableNumber: tableInfo?.tableNumber,
+        amount: subtotal,
+        tip: tipAmount,
+        total,
+        timestamp: new Date(),
+        receiptType: emitReceipt ? receiptType : 'none',
+        receiptEmail: emitReceipt && receiptType === 'email' ? receiptEmail : undefined,
+        transactionFee,
+        transactionFeeRate,
+        transactionFeePaidBy,
+        change: paymentMethod === 'cash' ? change : undefined,
+        cardLastFour: paymentMethod === 'card' ? cardLastFour : undefined,
+      };
+
+      onPaymentComplete(paymentData);
+      setIsProcessing(false);
+      toast({ title: "Payment Successful", description: `${formatCurrency(total)} paid via ${paymentMethod}` });
+      onClose();
+    }, 1500);
+  };
+
+  if (!open) return null;
+
+  const paymentMethods = [
+    { id: 'card', label: 'Card', icon: <CreditCard className="w-5 h-5" /> },
+    { id: 'cash', label: 'Cash', icon: <Banknote className="w-5 h-5" /> },
+    { id: 'wallet', label: 'inWallet', icon: <Wallet className="w-5 h-5" /> },
+    { id: 'qr', label: 'QR Code', icon: <QrCode className="w-5 h-5" /> },
+  ];
+
+  return (
+    <Dialog open={open} onOpenChange={() => onClose()}>
+      <DialogContent className="max-w-[600px] max-h-[90vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>Process Payment</DialogTitle>
+          <DialogDescription>
+            {tableInfo 
+              ? `Table ${tableInfo.tableNumber} (${tableInfo.numberOfPeople} guests)` 
+              : orderInfo?.customerName 
+                ? `Order for ${orderInfo.customerName}`
+                : `Order ${orderInfo?.orderId}`
+            }
+          </DialogDescription>
+        </DialogHeader>
+
+        <Tabs value={activeTab} onValueChange={setActiveTab}>
+          <TabsList className="grid w-full grid-cols-3">
+            <TabsTrigger value="summary">Summary</TabsTrigger>
+            <TabsTrigger value="payment">Payment</TabsTrigger>
+            <TabsTrigger value="receipt">Receipt</TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="summary" className="space-y-4">
+            <ScrollArea className="max-h-64">
+              <div className="space-y-3">
+                {items.map((item) => (
+                  <div key={item.id} className="flex justify-between items-center">
+                    <div className="flex-1">
+                      <div className="flex items-center">
+                        <span className="font-medium mr-2">{item.quantity}×</span>
+                        <span>{item.name}</span>
+                      </div>
+                      {item.note && (
+                        <p className="text-xs text-muted-foreground ml-6">{item.note}</p>
+                      )}
+                    </div>
+                    <span className="font-medium">{formatCurrency(item.price * item.quantity)}</span>
+                  </div>
+                ))}
+              </div>
+            </ScrollArea>
+            
+            <Separator />
+            
+            <div className="space-y-2 text-sm">
+              <div className="flex justify-between">
+                <span>Subtotal</span>
+                <span>{formatCurrency(subtotal)}</span>
+              </div>
+              <div className="flex justify-between">
+                <span>Tax ({(taxRate * 100).toFixed(0)}%)</span>
+                <span>{formatCurrency(tax)}</span>
+              </div>
+              {tipAmount > 0 && (
+                <div className="flex justify-between">
+                  <span>Tip {tipPercentage ? `(${tipPercentage}%)` : ''}</span>
+                  <span>{formatCurrency(tipAmount)}</span>
+                </div>
+              )}
+              <div className="flex justify-between pt-2 border-t border-dashed">
+                <div className="flex flex-col">
+                  <span className="text-muted-foreground">Transaction Fee ({transactionFeeRate})</span>
+                  <span className="text-xs text-muted-foreground">
+                    {isOnlineOrder ? 'Paid by customer (online order)' : 'Paid by business (in-person)'}
+                  </span>
+                </div>
+                <span className={isOnlineOrder ? '' : 'text-muted-foreground'}>{formatCurrency(transactionFee)}</span>
+              </div>
+            </div>
+            
+            <Separator />
+            
+            <div className="flex justify-between font-semibold text-lg">
+              <span>Total</span>
+              <span>{formatCurrency(total)}</span>
+            </div>
+            
+            {!isOnlineOrder && (
+              <div className="bg-amber-50 dark:bg-amber-900/20 p-3 rounded-lg text-sm">
+                <div className="flex items-center gap-2 text-amber-700 dark:text-amber-400">
+                  <span className="font-medium">Business Transaction Fee</span>
+                </div>
+                <p className="text-amber-600 dark:text-amber-500 mt-1">
+                  A fee of {formatCurrency(transactionFee)} ({transactionFeeRate}) will be charged to your business account.
+                </p>
+              </div>
+            )}
+          </TabsContent>
+
+          <TabsContent value="payment" className="space-y-6">
+            <div className="flex items-center justify-between p-3 bg-muted rounded-lg">
+              <div>
+                <p className="font-medium">Pool Payment</p>
+                <p className="text-sm text-muted-foreground">Split bill among multiple guests</p>
+              </div>
+              <Switch checked={poolPaymentMode} onCheckedChange={setPoolPaymentMode} />
+            </div>
+
+            {!poolPaymentMode && (
+              <>
+                <div className="space-y-2">
+                  <Label>Payment Method</Label>
+                  <div className="grid grid-cols-2 gap-2">
+                    {paymentMethods.map((method) => (
+                      <Button
+                        key={method.id}
+                        variant={paymentMethod === method.id ? "default" : "outline"}
+                        className="justify-start gap-2"
+                        onClick={() => setPaymentMethod(method.id)}
+                      >
+                        {method.icon}
+                        {method.label}
+                      </Button>
+                    ))}
+                  </div>
+                </div>
+
+                {paymentMethod === 'card' && (
+                  <div className="space-y-2">
+                    <Label>Card Last 4 Digits</Label>
+                    <Input
+                      value={cardLastFour}
+                      onChange={(e) => setCardLastFour(e.target.value.slice(0, 4))}
+                      placeholder="1234"
+                      maxLength={4}
+                    />
+                  </div>
+                )}
+
+                {paymentMethod === 'cash' && (
+                  <div className="space-y-2">
+                    <Label>Cash Received</Label>
+                    <Input
+                      type="number"
+                      value={cashAmount}
+                      onChange={(e) => setCashAmount(e.target.value)}
+                      placeholder="0.00"
+                    />
+                    {change > 0 && (
+                      <p className="text-sm text-green-600">Change due: {formatCurrency(change)}</p>
+                    )}
+                  </div>
+                )}
+
+                {paymentMethod === 'wallet' && (
+                  <div className="p-3 bg-muted rounded-lg">
+                    <p className="text-sm text-muted-foreground">Current Balance</p>
+                    <p className="text-xl font-semibold">{formatCurrency(walletBalance)}</p>
+                    {walletBalance < total && (
+                      <p className="text-sm text-red-500 mt-1">Insufficient balance</p>
+                    )}
+                  </div>
+                )}
+
+                <div className="space-y-2">
+                  <Label>Add Tip</Label>
+                  <div className="flex gap-2">
+                    {tipSuggestions.map((tip) => (
+                      <Button
+                        key={tip}
+                        variant={tipPercentage === tip ? "default" : "outline"}
+                        size="sm"
+                        onClick={() => {
+                          setTipPercentage(tipPercentage === tip ? null : tip);
+                          setCustomTipAmount('');
+                        }}
+                      >
+                        {tip}%
+                      </Button>
+                    ))}
+                    <Input
+                      type="number"
+                      placeholder="Custom"
+                      value={customTipAmount}
+                      onChange={(e) => {
+                        setCustomTipAmount(e.target.value);
+                        setTipPercentage(null);
+                      }}
+                      className="w-24"
+                    />
+                  </div>
+                </div>
+              </>
+            )}
+
+            {poolPaymentMode && (
+              <div className="space-y-3">
+                <div className="p-3 bg-muted rounded-lg">
+                  <p className="font-medium">Invite Code: {inviteCode}</p>
+                  <p className="text-sm text-muted-foreground">Share this code with guests to join the payment pool</p>
+                </div>
+                <div className="space-y-2">
+                  {poolMembers.map((member, index) => (
+                    <div key={index} className="flex items-center justify-between p-2 border rounded">
+                      <span>{member.name}</span>
+                      <div className="flex items-center gap-2">
+                        <span>{formatCurrency(member.contribution)}</span>
+                        <Badge variant={member.paid ? "default" : "secondary"}>
+                          {member.paid ? 'Paid' : 'Pending'}
+                        </Badge>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </TabsContent>
+
+          <TabsContent value="receipt" className="space-y-4">
+            <div className="flex items-center justify-between">
+              <Label>Issue Receipt</Label>
+              <Switch checked={emitReceipt} onCheckedChange={setEmitReceipt} />
+            </div>
+
+            {emitReceipt && (
+              <div className="space-y-3">
+                <div className="flex gap-2">
+                  <Button
+                    variant={receiptType === 'print' ? "default" : "outline"}
+                    onClick={() => setReceiptType('print')}
+                  >
+                    Print
+                  </Button>
+                  <Button
+                    variant={receiptType === 'email' ? "default" : "outline"}
+                    onClick={() => setReceiptType('email')}
+                  >
+                    Email
+                  </Button>
+                </div>
+
+                {receiptType === 'email' && (
+                  <div className="space-y-2">
+                    <Label>Email Address</Label>
+                    <Input
+                      type="email"
+                      value={receiptEmail}
+                      onChange={(e) => setReceiptEmail(e.target.value)}
+                      placeholder="customer@email.com"
+                    />
+                  </div>
+                )}
+              </div>
+            )}
+          </TabsContent>
+        </Tabs>
+
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose}>Cancel</Button>
+          <Button onClick={handleProcessPayment} disabled={isProcessing}>
+            {isProcessing ? 'Processing...' : `Pay ${formatCurrency(total)}`}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+// ============================================================================
+// MAIN RESTAURANT POS COMPONENT
+// ============================================================================
+
+export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps) {
+  const { toast } = useToast();
+  
+  // Fetch menu items from API if available
+  const { data: apiMenuItems } = useQuery<any[]>({
+    queryKey: ['/api/business', business?.id, 'menu-items'],
+    enabled: !!business?.id,
+  });
+  
+  // Use API menu items or fallback to default
+  const menuItems: MenuItem[] = apiMenuItems?.map(item => ({
+    id: item.id,
+    name: item.name,
+    price: parseFloat(item.price) || 0,
+    category: item.category || 'mains',
+    description: item.description || '',
+    imageUrl: item.imageUrl,
+    syncedFromMainApp: true,
+    lastSyncedAt: new Date()
+  })) || defaultMenuItems;
+
+  // State
+  const [cart, setCart] = useState<CartItem[]>([]);
+  const [orderType, setOrderType] = useState<'dine-in' | 'delivery' | 'pickup'>('dine-in');
+  const [selectedTable, setSelectedTable] = useState<Table | null>(null);
+  const [customerName, setCustomerName] = useState('');
+  const [customerPhone, setCustomerPhone] = useState('');
+  const [customerAddress, setCustomerAddress] = useState('');
+  const [showPaymentDialog, setShowPaymentDialog] = useState(false);
+  const [showReservationDialog, setShowReservationDialog] = useState(false);
+  const [showInviteDialog, setShowInviteDialog] = useState(false);
+  const [inviteData, setInviteData] = useState<InviteData | null>(null);
+  
+  // Reservation form state
+  const [reservationName, setReservationName] = useState('');
+  const [reservationPhone, setReservationPhone] = useState('');
+  const [reservationEmail, setReservationEmail] = useState('');
+  const [reservationDate, setReservationDate] = useState('');
+  const [reservationTime, setReservationTime] = useState('');
+  const [reservationPartySize, setReservationPartySize] = useState(2);
+  const [reservationTable, setReservationTable] = useState<Table | null>(null);
+  const [reservationNotes, setReservationNotes] = useState('');
+  const [reservations, setReservations] = useState<Reservation[]>([]);
+  
+  const [showCustomizeDialog, setShowCustomizeDialog] = useState(false);
+  const [itemToCustomize, setItemToCustomize] = useState<MenuItem | null>(null);
+  const [itemQuantity, setItemQuantity] = useState(1);
+  const [itemNotes, setItemNotes] = useState('');
+  const [showFloorPlanDialog, setShowFloorPlanDialog] = useState(false);
+  const [activeCategory, setActiveCategory] = useState('all');
+
+  const addToCart = (item: MenuItem) => {
+    setItemToCustomize(item);
+    setItemQuantity(1);
+    setItemNotes('');
+    setShowCustomizeDialog(true);
+  };
+
+  const handleAddCustomizedItem = () => {
+    if (itemToCustomize) {
+      const newItem: CartItem = {
+        id: itemToCustomize.id,
+        name: itemToCustomize.name,
+        price: itemToCustomize.price,
+        quantity: itemQuantity,
+        notes: itemNotes
+      };
+      setCart([...cart, newItem]);
+      setShowCustomizeDialog(false);
+      toast({ title: "Item Added", description: `${itemQuantity}x ${itemToCustomize.name} added to order` });
+    }
+  };
+
+  const removeFromCart = (index: number) => {
+    const newCart = [...cart];
+    newCart.splice(index, 1);
+    setCart(newCart);
+  };
+
+  const updateCartItemQuantity = (index: number, newQuantity: number) => {
+    if (newQuantity < 1) return;
+    const newCart = [...cart];
+    newCart[index].quantity = newQuantity;
+    setCart(newCart);
+  };
+
+  const calculateSubtotal = (): number => {
+    return cart.reduce((total, item) => total + (item.price * item.quantity), 0);
+  };
+
+  const handleSelectTable = (table: Table) => {
+    if (table.status === 'occupied') {
+      toast({ title: "Table Occupied", description: `Table ${table.tableNumber} is currently occupied.`, variant: "destructive" });
+      return;
+    }
+    if (table.status === 'reserved') {
+      toast({ title: "Table Reserved", description: `Table ${table.tableNumber} is currently reserved.` });
+    }
+    setSelectedTable(table);
+    setShowFloorPlanDialog(false);
+  };
+
+  const generateInviteCodes = (orderId: string, reservationId?: string) => {
+    const qrCode = reservationId 
+      ? `inbonaire.com/join/reservation/${reservationId}` 
+      : `inbonaire.com/join/order/${orderId}`;
+    const inviteCode = generateInviteCode();
+    const expiresAt = new Date();
+    expiresAt.setHours(expiresAt.getHours() + 24);
+
+    const newInviteData: InviteData = {
+      qrCode,
+      inviteCode,
+      orderId,
+      tableNumber: selectedTable?.tableNumber || '',
+      reservationId,
+      expiresAt
+    };
+    setInviteData(newInviteData);
+    return newInviteData;
+  };
+
+  const handleCreateReservation = () => {
+    if (!reservationName || !reservationPhone || !reservationDate || !reservationTime) {
+      toast({ title: "Missing Information", description: "Please fill in all required fields for the reservation.", variant: "destructive" });
+      return;
+    }
+
+    const reservationId = `RES-${Math.floor(1000 + Math.random() * 9000)}`;
+    const newReservation: Reservation = {
+      id: reservationId,
+      name: reservationName,
+      phone: reservationPhone,
+      email: reservationEmail || undefined,
+      date: reservationDate,
+      time: reservationTime,
+      partySize: reservationPartySize,
+      table: reservationTable as Table | undefined,
+      notes: reservationNotes || undefined,
+      status: 'confirmed',
+      createdAt: new Date()
+    };
+
+    setReservations([...reservations, newReservation]);
+    generateInviteCodes('', reservationId);
+    setShowInviteDialog(true);
+    setShowReservationDialog(false);
+    toast({ title: "Reservation Created", description: `Reservation ${reservationId} has been created for ${reservationName}` });
+  };
+
+  const handleCheckout = () => {
+    if (cart.length === 0) {
+      toast({ title: "Empty Order", description: "Please add items to the order before proceeding to checkout.", variant: "destructive" });
+      return;
+    }
+    if (orderType === 'dine-in' && !selectedTable) {
+      toast({ title: "Table Required", description: "Please select a table for dine-in orders.", variant: "destructive" });
+      return;
+    }
+    if (orderType === 'delivery' && (!customerName || !customerAddress || !customerPhone)) {
+      toast({ title: "Customer Information Required", description: "Please provide customer name, phone, and address for delivery.", variant: "destructive" });
+      return;
+    }
+    if (orderType === 'pickup' && (!customerName || !customerPhone)) {
+      toast({ title: "Customer Information Required", description: "Please provide customer name and phone for pickup.", variant: "destructive" });
+      return;
+    }
+    setShowPaymentDialog(true);
+  };
+
+  const handlePaymentComplete = (paymentData: PaymentData) => {
+    const orderId = `ORD-${Math.floor(1000 + Math.random() * 9000)}`;
+    if (orderType === 'dine-in' && selectedTable) {
+      generateInviteCodes(orderId);
+      setShowInviteDialog(true);
+    }
+
+    console.log("Order completed:", {
+      orderId,
+      orderType,
+      tableNumber: selectedTable?.tableNumber,
+      customerName,
+      customerPhone,
+      customerAddress,
+      items: cart,
+      subtotal: calculateSubtotal(),
+      payment: paymentData
+    });
+
+    toast({ title: "Order Completed", description: `Order ${orderId} has been processed successfully.` });
+    
+    if (!showInviteDialog) {
+      resetOrder();
+    }
+  };
+
+  const resetOrder = () => {
+    setCart([]);
+    setOrderType('dine-in');
+    setSelectedTable(null);
+    setCustomerName('');
+    setCustomerPhone('');
+    setCustomerAddress('');
+  };
+
+  return (
+    <div className="space-y-6 p-6">
+      {/* Header */}
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-semibold">Point of Sale</h1>
+          <p className="text-sm text-muted-foreground">Process orders and payments</p>
+        </div>
+        <Button variant="outline" onClick={() => setShowReservationDialog(true)}>
+          <Calendar className="w-4 h-4 mr-2" />
+          Create Reservation
+        </Button>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        {/* Menu Section */}
+        <div className="lg:col-span-2 space-y-4">
+          {/* Order Type Selection */}
+          <div className="bg-card border rounded-lg p-4">
+            <div className="flex gap-6">
+              {(['dine-in', 'delivery', 'pickup'] as const).map((type) => (
+                <label key={type} className="flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="radio"
+                    name="orderType"
+                    checked={orderType === type}
+                    onChange={() => setOrderType(type)}
+                    className="w-4 h-4"
+                  />
+                  <span className="capitalize">{type}</span>
+                </label>
+              ))}
+            </div>
+          </div>
+
+          {/* Customer/Table Info Section */}
+          <div className="bg-card border rounded-lg p-4">
+            {orderType === 'dine-in' ? (
+              <div className="space-y-3">
+                <div className="flex justify-between items-center">
+                  <h3 className="font-medium">Table Selection</h3>
+                  <Button variant="outline" size="sm" onClick={() => setShowFloorPlanDialog(true)}>
+                    Floor Plan
+                  </Button>
+                </div>
+
+                {selectedTable ? (
+                  <div className="bg-muted p-3 rounded-md flex justify-between items-center">
+                    <div>
+                      <div className="font-medium">Table {selectedTable.tableNumber}</div>
+                      <div className="text-sm text-muted-foreground">Capacity: {selectedTable.capacity}</div>
+                    </div>
+                    <Badge variant={
+                      selectedTable.status === 'available' ? 'default' :
+                      selectedTable.status === 'reserved' ? 'secondary' : 'outline'
+                    }>
+                      {selectedTable.status}
+                    </Badge>
+                  </div>
+                ) : (
+                  <div className="flex flex-wrap gap-2">
+                    {defaultTables.map(table => (
+                      <Button
+                        key={table.id}
+                        variant={table.status === 'occupied' ? 'ghost' : 'outline'}
+                        size="sm"
+                        onClick={() => handleSelectTable(table)}
+                        disabled={table.status === 'occupied'}
+                        className={table.status === 'reserved' ? 'border-orange-300 text-orange-700' : ''}
+                      >
+                        Table {table.tableNumber}
+                      </Button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="space-y-3">
+                <h3 className="font-medium">Customer Information</h3>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <Label className="text-muted-foreground">Name</Label>
+                    <Input
+                      value={customerName}
+                      onChange={(e) => setCustomerName(e.target.value)}
+                      placeholder="Customer name"
+                    />
+                  </div>
+                  <div>
+                    <Label className="text-muted-foreground">Phone</Label>
+                    <Input
+                      value={customerPhone}
+                      onChange={(e) => setCustomerPhone(e.target.value)}
+                      placeholder="Phone number"
+                    />
+                  </div>
+                </div>
+                {orderType === 'delivery' && (
+                  <div>
+                    <Label className="text-muted-foreground">Delivery Address</Label>
+                    <Input
+                      value={customerAddress}
+                      onChange={(e) => setCustomerAddress(e.target.value)}
+                      placeholder="Delivery address"
+                    />
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* Menu Items */}
+          <div className="bg-card border rounded-lg">
+            <div className="p-4 border-b">
+              <h3 className="font-semibold">Menu Items</h3>
+            </div>
+            <div className="p-4">
+              {/* Categories */}
+              <div className="flex flex-wrap gap-2 mb-4 pb-4 border-b sticky top-0 bg-card z-10">
+                <Button
+                  variant={activeCategory === 'all' ? 'default' : 'outline'}
+                  size="sm"
+                  onClick={() => setActiveCategory('all')}
+                >
+                  All
+                </Button>
+                {menuCategories.map(category => (
+                  <Button
+                    key={category.id}
+                    variant={activeCategory === category.id ? 'default' : 'outline'}
+                    size="sm"
+                    onClick={() => setActiveCategory(category.id)}
+                  >
+                    <span className="mr-1">{category.icon}</span>
+                    {category.name}
+                  </Button>
+                ))}
+              </div>
+
+              {/* Menu Items Grid */}
+              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 max-h-[500px] overflow-y-auto">
+                {menuItems
+                  .filter(item => activeCategory === 'all' || item.category === activeCategory)
+                  .map(item => (
+                    <div
+                      key={item.id}
+                      className="border rounded-lg cursor-pointer hover:border-primary transition-colors overflow-hidden"
+                      onClick={() => addToCart(item)}
+                    >
+                      {item.imageUrl && (
+                        <div className="relative h-28 w-full overflow-hidden">
+                          <img 
+                            src={item.imageUrl} 
+                            alt={item.name}
+                            className="h-full w-full object-cover"
+                          />
+                          {item.syncedFromMainApp && (
+                            <div className="absolute top-1 right-1 bg-green-500 text-white text-xs px-1.5 py-0.5 rounded">
+                              Synced
+                            </div>
+                          )}
+                        </div>
+                      )}
+                      <div className="p-2">
+                        <div className="font-medium text-sm">{item.name}</div>
+                        <div className="text-xs text-muted-foreground line-clamp-2 h-8">{item.description}</div>
+                        <div className="mt-1 font-semibold">${item.price.toFixed(2)}</div>
+                      </div>
+                    </div>
+                  ))}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Order Section */}
+        <div className="space-y-4">
+          <div className="bg-card border rounded-lg flex flex-col h-[calc(100vh-220px)]">
+            <div className="p-4 border-b">
+              <h3 className="font-semibold">Current Order</h3>
+              <p className="text-sm text-muted-foreground">
+                {orderType === 'dine-in' 
+                  ? selectedTable ? `Table ${selectedTable.tableNumber}` : 'No table selected'
+                  : orderType === 'delivery'
+                    ? customerName ? `Delivery for ${customerName}` : 'Delivery order'
+                    : customerName ? `Pickup for ${customerName}` : 'Pickup order'
+                }
+              </p>
+            </div>
+
+            <ScrollArea className="flex-1 p-4">
+              {cart.length === 0 ? (
+                <div className="h-full flex flex-col items-center justify-center text-center p-4">
+                  <p className="text-muted-foreground">No items in order</p>
+                  <p className="text-sm text-muted-foreground mt-1">Select items from the menu</p>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {cart.map((item, index) => (
+                    <div key={index} className="flex justify-between items-start pb-3 border-b last:border-0">
+                      <div className="flex-1">
+                        <div className="flex items-center gap-2">
+                          <Button
+                            variant="outline"
+                            size="icon"
+                            className="h-7 w-7"
+                            onClick={() => updateCartItemQuantity(index, item.quantity - 1)}
+                          >
+                            <Minus className="h-3 w-3" />
+                          </Button>
+                          <span className="w-6 text-center">{item.quantity}</span>
+                          <Button
+                            variant="outline"
+                            size="icon"
+                            className="h-7 w-7"
+                            onClick={() => updateCartItemQuantity(index, item.quantity + 1)}
+                          >
+                            <Plus className="h-3 w-3" />
+                          </Button>
+                          <span className="font-medium ml-2">{item.name}</span>
+                        </div>
+                        {item.notes && (
+                          <div className="text-xs text-muted-foreground ml-16 mt-1">{item.notes}</div>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <div className="text-right">
+                          <div>${(item.price * item.quantity).toFixed(2)}</div>
+                          <div className="text-xs text-muted-foreground">${item.price.toFixed(2)} each</div>
+                        </div>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-7 w-7 text-muted-foreground hover:text-red-500"
+                          onClick={() => removeFromCart(index)}
+                        >
+                          <X className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </ScrollArea>
+
+            <div className="p-4 border-t space-y-3">
+              <div className="flex justify-between">
+                <span>Subtotal</span>
+                <span>${calculateSubtotal().toFixed(2)}</span>
+              </div>
+              <div className="flex justify-between font-semibold text-lg">
+                <span>Total</span>
+                <span>${calculateSubtotal().toFixed(2)}</span>
+              </div>
+              <Button
+                className="w-full"
+                disabled={cart.length === 0}
+                onClick={handleCheckout}
+              >
+                Checkout
+              </Button>
+              <Button
+                variant="outline"
+                className="w-full"
+                disabled={cart.length === 0}
+                onClick={() => setCart([])}
+              >
+                Clear Order
+              </Button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Item Customization Dialog */}
+      <Dialog open={showCustomizeDialog} onOpenChange={setShowCustomizeDialog}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Customize Item</DialogTitle>
+            <DialogDescription>{itemToCustomize?.name}</DialogDescription>
+          </DialogHeader>
+          
+          <div className="space-y-4">
+            <div>
+              <Label>Quantity</Label>
+              <div className="flex items-center gap-2 mt-1">
+                <Button
+                  variant="outline"
+                  size="icon"
+                  onClick={() => setItemQuantity(Math.max(1, itemQuantity - 1))}
+                >
+                  <Minus className="h-4 w-4" />
+                </Button>
+                <Input
+                  type="number"
+                  value={itemQuantity}
+                  onChange={(e) => setItemQuantity(Math.max(1, parseInt(e.target.value) || 1))}
+                  className="w-16 text-center"
+                />
+                <Button
+                  variant="outline"
+                  size="icon"
+                  onClick={() => setItemQuantity(itemQuantity + 1)}
+                >
+                  <Plus className="h-4 w-4" />
+                </Button>
+              </div>
+            </div>
+
+            <div>
+              <Label>Special Instructions</Label>
+              <Input
+                value={itemNotes}
+                onChange={(e) => setItemNotes(e.target.value)}
+                placeholder="E.g., No onions, extra sauce, etc."
+                className="mt-1"
+              />
+            </div>
+
+            <div className="text-right text-sm">
+              Item total: ${((itemToCustomize?.price || 0) * itemQuantity).toFixed(2)}
+            </div>
+          </div>
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowCustomizeDialog(false)}>
+              Cancel
+            </Button>
+            <Button onClick={handleAddCustomizedItem}>
+              Add to Order
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Floor Plan Dialog */}
+      <Dialog open={showFloorPlanDialog} onOpenChange={setShowFloorPlanDialog}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Select a Table</DialogTitle>
+            <DialogDescription>Floor plan view</DialogDescription>
+          </DialogHeader>
+          
+          <div className="border rounded-lg p-4 min-h-[300px] bg-muted">
+            <div className="grid grid-cols-2 gap-4">
+              {defaultTables.map(table => (
+                <div 
+                  key={table.id}
+                  className={`border-2 rounded-md p-4 flex flex-col items-center justify-center cursor-pointer transition-colors ${
+                    table.status === 'available' ? 'border-green-500 bg-green-50 dark:bg-green-900/20' :
+                    table.status === 'reserved' ? 'border-orange-500 bg-orange-50 dark:bg-orange-900/20' :
+                    'border-red-500 bg-red-50 dark:bg-red-900/20'
+                  }`}
+                  onClick={() => handleSelectTable(table)}
+                >
+                  <div className="font-semibold">Table {table.tableNumber}</div>
+                  <div className="text-xs text-muted-foreground">
+                    {table.status === 'available' ? 'Available' : table.status === 'reserved' ? 'Reserved' : 'Occupied'}
+                  </div>
+                  <div className="text-xs mt-1 text-muted-foreground">{table.capacity} seats</div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowFloorPlanDialog(false)}>
+              Cancel
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Reservation Dialog */}
+      <Dialog open={showReservationDialog} onOpenChange={setShowReservationDialog}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Create Reservation</DialogTitle>
+            <DialogDescription>Fill in the details to create a new reservation</DialogDescription>
+          </DialogHeader>
+          
+          <div className="space-y-4">
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <Label>Name *</Label>
+                <Input
+                  value={reservationName}
+                  onChange={(e) => setReservationName(e.target.value)}
+                  placeholder="Guest name"
+                />
+              </div>
+              <div>
+                <Label>Phone *</Label>
+                <Input
+                  value={reservationPhone}
+                  onChange={(e) => setReservationPhone(e.target.value)}
+                  placeholder="Phone number"
+                />
+              </div>
+            </div>
+            
+            <div>
+              <Label>Email</Label>
+              <Input
+                type="email"
+                value={reservationEmail}
+                onChange={(e) => setReservationEmail(e.target.value)}
+                placeholder="Email address"
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <Label>Date *</Label>
+                <Input
+                  type="date"
+                  value={reservationDate}
+                  onChange={(e) => setReservationDate(e.target.value)}
+                />
+              </div>
+              <div>
+                <Label>Time *</Label>
+                <Input
+                  type="time"
+                  value={reservationTime}
+                  onChange={(e) => setReservationTime(e.target.value)}
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <Label>Party Size</Label>
+                <Input
+                  type="number"
+                  value={reservationPartySize}
+                  onChange={(e) => setReservationPartySize(parseInt(e.target.value) || 2)}
+                  min={1}
+                />
+              </div>
+              <div>
+                <Label>Table (Optional)</Label>
+                <select
+                  className="w-full p-2 border rounded"
+                  value={reservationTable?.id || ''}
+                  onChange={(e) => {
+                    const table = defaultTables.find(t => t.id === parseInt(e.target.value));
+                    setReservationTable(table || null);
+                  }}
+                >
+                  <option value="">No preference</option>
+                  {defaultTables.filter(t => t.status === 'available').map(table => (
+                    <option key={table.id} value={table.id}>
+                      Table {table.tableNumber} ({table.capacity} seats)
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <Label>Notes</Label>
+              <Input
+                value={reservationNotes}
+                onChange={(e) => setReservationNotes(e.target.value)}
+                placeholder="Special requests or notes"
+              />
+            </div>
+          </div>
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowReservationDialog(false)}>
+              Cancel
+            </Button>
+            <Button onClick={handleCreateReservation}>
+              Create Reservation
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Invite Code Dialog */}
+      <Dialog open={showInviteDialog} onOpenChange={(open) => {
+        setShowInviteDialog(open);
+        if (!open) resetOrder();
+      }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Order Created Successfully</DialogTitle>
+            <DialogDescription>Share this invite code with guests</DialogDescription>
+          </DialogHeader>
+          
+          {inviteData && (
+            <div className="space-y-4 text-center">
+              <div className="p-6 bg-muted rounded-lg">
+                <p className="text-sm text-muted-foreground mb-2">Invite Code</p>
+                <p className="text-3xl font-bold tracking-widest">{inviteData.inviteCode}</p>
+              </div>
+              
+              <div className="text-sm text-muted-foreground">
+                <p>Table: {inviteData.tableNumber || 'N/A'}</p>
+                <p>Expires: {inviteData.expiresAt.toLocaleString()}</p>
+              </div>
+
+              <div className="p-4 border rounded-lg">
+                <p className="text-sm text-muted-foreground mb-2">Or scan QR code</p>
+                <div className="w-32 h-32 mx-auto bg-muted rounded flex items-center justify-center">
+                  <QrCode className="w-16 h-16 text-muted-foreground" />
+                </div>
+              </div>
+            </div>
+          )}
+
+          <DialogFooter>
+            <Button onClick={() => {
+              setShowInviteDialog(false);
+              resetOrder();
+            }}>
+              Done
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Payment Dialog */}
+      <PaymentDialog
+        open={showPaymentDialog}
+        onClose={() => setShowPaymentDialog(false)}
+        onPaymentComplete={handlePaymentComplete}
+        tableInfo={selectedTable ? {
+          tableNumber: selectedTable.tableNumber,
+          numberOfPeople: selectedTable.capacity
+        } : undefined}
+        orderInfo={{
+          orderId: `ORD-${Date.now()}`,
+          customerName: customerName || undefined,
+          phoneNumber: customerPhone || undefined
+        }}
+        items={cart.map(item => ({
+          id: String(item.id),
+          name: item.name,
+          price: item.price,
+          quantity: item.quantity,
+          note: item.notes
+        }))}
+        subtotal={calculateSubtotal()}
+        orderType={orderType}
+        toast={toast}
+      />
+    </div>
+  );
+}
+
+export default RestaurantPOS;
