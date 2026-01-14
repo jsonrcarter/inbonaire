@@ -386,70 +386,37 @@ export function RestaurantDashboard({ businessAccount, business, initialTab = "o
               </Card>
             </div>
 
-            <div className="grid gap-6 md:grid-cols-2">
-              <Card>
-                <CardHeader>
-                  <CardTitle>{t("business.dashboard.recentOrders")}</CardTitle>
-                  <CardDescription>{t("business.dashboard.recentOrdersDescription")}</CardDescription>
-                </CardHeader>
-                <CardContent>
-                  {orders.length === 0 ? (
-                    <p className="text-center py-8 text-muted-foreground">{t("business.dashboard.noOrders")}</p>
-                  ) : (
-                    <div className="space-y-4">
-                      {orders.slice(0, 5).map((order: any) => (
-                        <div key={order.id} className="flex items-center justify-between p-4 border rounded-lg">
-                          <div className="flex-1">
-                            <p className="font-medium">{t("business.dashboard.orderNumber")}{order.id}</p>
-                            <p className="text-sm text-muted-foreground">
-                              {new Date(order.createdAt).toLocaleDateString()}
-                            </p>
-                          </div>
-                          <div className="text-right">
-                            <p className="font-medium">${order.totalAmount || "0.00"}</p>
-                            <Badge variant={order.status === "COMPLETED" ? "default" : "secondary"}>
-                              {order.status}
-                            </Badge>
-                          </div>
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between">
+                <div>
+                  <CardTitle>{t("business.dashboard.staff.title")}</CardTitle>
+                  <CardDescription>{t("business.dashboard.staff.description")}</CardDescription>
+                </div>
+                <Button size="sm" onClick={openNewStaff}>
+                  <Plus className="h-4 w-4 mr-1" />
+                  {t("business.dashboard.staff.addStaff")}
+                </Button>
+              </CardHeader>
+              <CardContent>
+                {staff.length === 0 ? (
+                  <p className="text-center py-8 text-muted-foreground">{t("business.dashboard.staff.noStaff")}</p>
+                ) : (
+                  <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+                    {staff.slice(0, 6).map((member) => (
+                      <div key={member.id} className="flex items-center justify-between p-4 border rounded-lg">
+                        <div className="flex-1">
+                          <p className="font-medium">{member.name}</p>
+                          <p className="text-sm text-muted-foreground">{member.email || t("business.dashboard.staff.email")}</p>
                         </div>
-                      ))}
-                    </div>
-                  )}
-                </CardContent>
-              </Card>
-
-              <Card>
-                <CardHeader className="flex flex-row items-center justify-between">
-                  <div>
-                    <CardTitle>{t("business.dashboard.staff.title")}</CardTitle>
-                    <CardDescription>{t("business.dashboard.staff.description")}</CardDescription>
+                        <Badge variant={member.isActive ? "default" : "secondary"}>
+                          {member.isActive ? t("business.dashboard.staff.active") : t("business.dashboard.staff.inactive")}
+                        </Badge>
+                      </div>
+                    ))}
                   </div>
-                  <Button size="sm" onClick={openNewStaff}>
-                    <Plus className="h-4 w-4 mr-1" />
-                    {t("common.save")}
-                  </Button>
-                </CardHeader>
-                <CardContent>
-                  {staff.length === 0 ? (
-                    <p className="text-center py-8 text-muted-foreground">{t("business.dashboard.staff.noStaff")}</p>
-                  ) : (
-                    <div className="space-y-4">
-                      {staff.slice(0, 5).map((member) => (
-                        <div key={member.id} className="flex items-center justify-between p-4 border rounded-lg">
-                          <div className="flex-1">
-                            <p className="font-medium">{member.name}</p>
-                            <p className="text-sm text-muted-foreground">{member.email || t("business.dashboard.staff.email")}</p>
-                          </div>
-                          <Badge variant={member.isActive ? "default" : "secondary"}>
-                            {member.isActive ? t("business.dashboard.staff.active") : t("business.dashboard.staff.inactive")}
-                          </Badge>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </CardContent>
-              </Card>
-            </div>
+                )}
+              </CardContent>
+            </Card>
           </div>
         </TabsContent>
 
