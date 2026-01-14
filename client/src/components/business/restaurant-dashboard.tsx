@@ -290,10 +290,6 @@ export function RestaurantDashboard({ businessAccount, business, initialTab = "o
               <Package className="h-4 w-4" />
               {t("business.dashboard.tabs.inventory")}
             </TabsTrigger>
-            <TabsTrigger value="reservations" className="flex items-center gap-2">
-              <Calendar className="h-4 w-4" />
-              {t("business.dashboard.tabs.bookings")}
-            </TabsTrigger>
             <TabsTrigger value="settings" className="flex items-center gap-2">
               <Building2 className="h-4 w-4" />
               {t("business.dashboard.tabs.myBusiness", "My Business")}

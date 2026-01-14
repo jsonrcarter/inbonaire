@@ -59,8 +59,18 @@ import { Badge } from "@/components/ui/badge";
 import { AppHeader } from "@/components/app-header";
 import { BusinessUpload } from "@/components/business/business-upload";
 import { ServiceDashboard } from "@/components/business/service-dashboard";
-import { RestaurantDashboard } from "@/components/business/restaurant-dashboard"; // Assuming this component will be created
-import { RetailDashboard } from "@/components/business/retail-dashboard"; // Assuming this component will be created
+import { RestaurantDashboard } from "@/components/business/restaurant-dashboard";
+import { RetailDashboard } from "@/components/business/retail-dashboard";
+import { RestaurantPOS } from "@/components/business/pos/restaurant-pos-new";
+
+interface Reservation {
+  id: number;
+  businessId: number;
+  bookingDate: string;
+  startTime: string;
+  notes: string | null;
+  status: string;
+}
 import { MenuItemsTabContent } from "@/components/business/menu-items-tab-content";
 import { CRPTabContent } from "@/components/business/crp-tab-content";
 import { InventoryTabContent } from "@/components/business/inventory-tab-content";
@@ -605,26 +615,33 @@ export default function BusinessDashboardPage() {
             <TabsContent value="orders" className="space-y-6 mt-6">
               <Tabs defaultValue="active" className="w-full">
                 <TabsList className="mb-4">
-                  <TabsTrigger value="active">Active Orders</TabsTrigger>
+                  <TabsTrigger value="active">
+                    {businessType === 'RESTAURANT' ? 'POS System' : 'Active Orders'}
+                  </TabsTrigger>
                   <TabsTrigger value="history">Order History</TabsTrigger>
+                  <TabsTrigger value="reservations">Bookings</TabsTrigger>
                   <TabsTrigger value="settings">Service Settings</TabsTrigger>
                   <TabsTrigger value="fulfillment">Fulfillment</TabsTrigger>
                 </TabsList>
 
                 <TabsContent value="active">
-                  <Card>
-                    <CardHeader>
-                      <CardTitle>Active Orders</CardTitle>
-                      <CardDescription>Real-time order management</CardDescription>
-                    </CardHeader>
-                    <CardContent>
-                      <div className="text-center py-12 text-muted-foreground">
-                        <ShoppingCart className="h-16 w-16 mx-auto mb-4 opacity-50" />
-                        <h3 className="text-lg font-semibold mb-2">No Active Orders</h3>
-                        <p className="text-sm">New orders will appear here in real-time</p>
-                      </div>
-                    </CardContent>
-                  </Card>
+                  {businessType === 'RESTAURANT' ? (
+                    <RestaurantPOS businessId={business?.id} />
+                  ) : (
+                    <Card>
+                      <CardHeader>
+                        <CardTitle>Active Orders</CardTitle>
+                        <CardDescription>Real-time order management</CardDescription>
+                      </CardHeader>
+                      <CardContent>
+                        <div className="text-center py-12 text-muted-foreground">
+                          <ShoppingCart className="h-16 w-16 mx-auto mb-4 opacity-50" />
+                          <h3 className="text-lg font-semibold mb-2">No Active Orders</h3>
+                          <p className="text-sm">New orders will appear here in real-time</p>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  )}
                 </TabsContent>
 
                 <TabsContent value="history">
@@ -638,6 +655,22 @@ export default function BusinessDashboardPage() {
                         <Receipt className="h-16 w-16 mx-auto mb-4 opacity-50" />
                         <h3 className="text-lg font-semibold mb-2">No Order History</h3>
                         <p className="text-sm">Completed orders will be recorded here</p>
+                      </div>
+                    </CardContent>
+                  </Card>
+                </TabsContent>
+
+                <TabsContent value="reservations">
+                  <Card>
+                    <CardHeader>
+                      <CardTitle>Bookings & Reservations</CardTitle>
+                      <CardDescription>Manage table bookings and reservations</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                      <div className="text-center py-12 text-muted-foreground">
+                        <Calendar className="h-16 w-16 mx-auto mb-4 opacity-50" />
+                        <h3 className="text-lg font-semibold mb-2">No Active Bookings</h3>
+                        <p className="text-sm">Upcoming reservations will appear here</p>
                       </div>
                     </CardContent>
                   </Card>
