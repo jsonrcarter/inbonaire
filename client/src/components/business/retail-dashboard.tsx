@@ -279,6 +279,10 @@ export function RetailDashboard({ businessAccount, business, initialTab = "overv
       <Tabs value={activeTab} onValueChange={handleTabChange}>
         <ScrollArea className="w-full whitespace-nowrap mb-4">
           <TabsList className="inline-flex w-max">
+            <TabsTrigger value="profile" className="flex items-center gap-2">
+              <User className="h-4 w-4" />
+              {t("business.dashboard.tabs.profile", "Profile")}
+            </TabsTrigger>
             <TabsTrigger value="overview" className="flex items-center gap-2">
               <Home className="h-4 w-4" />
               {t("business.dashboard.tabs.overview")}
