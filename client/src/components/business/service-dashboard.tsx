@@ -343,6 +343,21 @@ export function ServiceDashboard({ businessAccount, business, initialTab = "over
           <ScrollBar orientation="horizontal" />
         </ScrollArea>
 
+        <TabsContent value="profile">
+          <ServiceLayout 
+            business={business} 
+            isOwner={true}
+            onEditAbout={() => setIsAboutEditorOpen(true)}
+            onEditContact={() => setIsContactEditorOpen(true)}
+            onEditHours={() => setIsHoursEditorOpen(true)}
+            onEditGallery={() => setIsGalleryEditorOpen(true)}
+            onAddListing={() => setIsAddListingOpen(true)}
+            onEditHero={() => setIsHeroEditorOpen(true)}
+            onEditFeatures={() => setIsFeaturesEditorOpen(true)}
+            onEditOrderTypes={() => setIsOrderTypesEditorOpen(true)}
+          />
+        </TabsContent>
+
         <TabsContent value="overview">
           <div className="space-y-6">
             <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
