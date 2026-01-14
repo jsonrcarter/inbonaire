@@ -1251,7 +1251,7 @@ export default function EnhancedRegistration({
     <>
       <TermsDialog open={termsDialogOpen} onOpenChange={setTermsDialogOpen} />
       
-      <Dialog open={isOpen} onOpenChange={() => {}}>
+      <Dialog open={isOpen} onOpenChange={(open) => { if (!open) onClose(); }}>
         <DialogContent className="w-[95vw] max-w-[600px] max-h-[90vh] overflow-y-auto mx-auto">
         <DialogHeader>
           <div className="flex items-center justify-between">

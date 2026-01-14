@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { AppHeader } from "@/components/app-header";
 import { useAuth } from "@/hooks/use-auth";
 import { useBusinessAccount } from "@/hooks/use-business-account";
+import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -12,15 +13,18 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { CheckCircle, XCircle, Clock, Send, User, MessageSquare, Calendar, DollarSign } from "lucide-react";
+import { Textarea } from "@/components/ui/textarea";
+import { CheckCircle, XCircle, Clock, Send, User, MessageSquare, Calendar, DollarSign, Package, MapPin, CreditCard } from "lucide-react";
 import { orderStatusEnum } from "@shared/schema";
 import { formatCurrency } from "@/lib/utils/formatting";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { apiRequest } from "@/lib/queryClient";
 
 // Define type for the backend response
 interface OrdersResponse {
@@ -57,7 +61,50 @@ export default function BusinessOrdersPage() {
   const [, navigate] = useLocation();
   const { user, isLoading: authLoading } = useAuth();
   const { business, businessAccount, isLoading: businessLoading, hasBusinessAccount } = useBusinessAccount();
+  const { toast } = useToast();
   const [activeTab, setActiveTab] = useState("pending");
+  const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
+  const [isDetailsOpen, setIsDetailsOpen] = useState(false);
+  const [isMessageOpen, setIsMessageOpen] = useState(false);
+  const [messageText, setMessageText] = useState("");
+  const [isSendingMessage, setIsSendingMessage] = useState(false);
+  
+  const handleViewDetails = (order: Order) => {
+    setSelectedOrder(order);
+    setIsDetailsOpen(true);
+  };
+  
+  const handleMessageCustomer = (order: Order) => {
+    setSelectedOrder(order);
+    setMessageText("");
+    setIsMessageOpen(true);
+  };
+  
+  const handleSendMessage = async () => {
+    if (!selectedOrder || !messageText.trim()) return;
+    
+    setIsSendingMessage(true);
+    try {
+      await apiRequest("POST", "/api/messages", {
+        recipientId: selectedOrder.customerId,
+        content: `Regarding Order #${selectedOrder.id}: ${messageText}`,
+      });
+      toast({
+        title: "Message Sent",
+        description: `Your message has been sent to ${selectedOrder.customerName}`,
+      });
+      setIsMessageOpen(false);
+      setMessageText("");
+    } catch (error) {
+      toast({
+        title: "Failed to Send",
+        description: "Could not send message. Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsSendingMessage(false);
+    }
+  };
   
   // Redirect if user is not authenticated or not a business account (wait for loading first)
   useEffect(() => {
@@ -244,7 +291,9 @@ export default function BusinessOrdersPage() {
               orders={data?.orders || []} 
               isLoading={isLoading} 
               error={error as Error}
-              status="pending" 
+              status="pending"
+              onViewDetails={handleViewDetails}
+              onMessageCustomer={handleMessageCustomer}
             />
           </TabsContent>
           
@@ -253,7 +302,9 @@ export default function BusinessOrdersPage() {
               orders={data?.orders || []} 
               isLoading={isLoading} 
               error={error as Error} 
-              status="active" 
+              status="active"
+              onViewDetails={handleViewDetails}
+              onMessageCustomer={handleMessageCustomer}
             />
           </TabsContent>
           
@@ -262,7 +313,9 @@ export default function BusinessOrdersPage() {
               orders={data?.orders || []} 
               isLoading={isLoading} 
               error={error as Error} 
-              status="completed" 
+              status="completed"
+              onViewDetails={handleViewDetails}
+              onMessageCustomer={handleMessageCustomer}
             />
           </TabsContent>
           
@@ -271,11 +324,140 @@ export default function BusinessOrdersPage() {
               orders={data?.orders || []} 
               isLoading={isLoading} 
               error={error as Error} 
-              status="cancelled" 
+              status="cancelled"
+              onViewDetails={handleViewDetails}
+              onMessageCustomer={handleMessageCustomer}
             />
           </TabsContent>
         </Tabs>
       </div>
+      
+      {/* Order Details Dialog */}
+      <Dialog open={isDetailsOpen} onOpenChange={setIsDetailsOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Order #{selectedOrder?.id} Details</DialogTitle>
+          </DialogHeader>
+          {selectedOrder && (
+            <div className="space-y-4">
+              <div className="grid grid-cols-2 gap-3 text-sm">
+                <div className="flex items-center gap-2">
+                  <User className="h-4 w-4 text-muted-foreground" />
+                  <span className="font-medium">Customer:</span>
+                </div>
+                <span>{selectedOrder.customerName}</span>
+                
+                <div className="flex items-center gap-2">
+                  <Package className="h-4 w-4 text-muted-foreground" />
+                  <span className="font-medium">Type:</span>
+                </div>
+                <span>{selectedOrder.isDelivery ? 'Delivery' : 'Pick-up'}</span>
+                
+                {selectedOrder.deliveryAddress && (
+                  <>
+                    <div className="flex items-center gap-2">
+                      <MapPin className="h-4 w-4 text-muted-foreground" />
+                      <span className="font-medium">Address:</span>
+                    </div>
+                    <span>{selectedOrder.deliveryAddress}</span>
+                  </>
+                )}
+                
+                <div className="flex items-center gap-2">
+                  <CreditCard className="h-4 w-4 text-muted-foreground" />
+                  <span className="font-medium">Payment:</span>
+                </div>
+                <Badge variant={selectedOrder.paymentStatus === 'COMPLETED' ? 'default' : 'secondary'}>
+                  {selectedOrder.paymentStatus}
+                </Badge>
+              </div>
+              
+              <Separator />
+              
+              <div>
+                <h4 className="font-medium mb-2">Order Items</h4>
+                <div className="space-y-2">
+                  {selectedOrder.orderItems.map((item, idx) => (
+                    <div key={idx} className="flex justify-between text-sm">
+                      <span>{item.quantity}x {item.name}</span>
+                      <span>${(item.price * item.quantity).toFixed(2)}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+              
+              <Separator />
+              
+              <div className="space-y-1 text-sm">
+                <div className="flex justify-between">
+                  <span>Subtotal</span>
+                  <span>${selectedOrder.subtotal.toFixed(2)}</span>
+                </div>
+                <div className="flex justify-between text-muted-foreground">
+                  <span>Tax</span>
+                  <span>${selectedOrder.tax.toFixed(2)}</span>
+                </div>
+                <div className="flex justify-between text-muted-foreground">
+                  <span>Platform Fee</span>
+                  <span>${selectedOrder.platformFee.toFixed(2)}</span>
+                </div>
+                <div className="flex justify-between font-bold pt-1 border-t">
+                  <span>Total</span>
+                  <span>${selectedOrder.total.toFixed(2)}</span>
+                </div>
+              </div>
+              
+              {selectedOrder.specialInstructions && (
+                <div className="p-3 bg-amber-50 border border-amber-100 rounded-md text-sm">
+                  <p className="font-medium">Special Instructions:</p>
+                  <p className="text-muted-foreground">{selectedOrder.specialInstructions}</p>
+                </div>
+              )}
+            </div>
+          )}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setIsDetailsOpen(false)}>Close</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      
+      {/* Message Customer Dialog */}
+      <Dialog open={isMessageOpen} onOpenChange={setIsMessageOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Message Customer</DialogTitle>
+          </DialogHeader>
+          {selectedOrder && (
+            <div className="space-y-4">
+              <p className="text-sm text-muted-foreground">
+                Send a message to <span className="font-medium">{selectedOrder.customerName}</span> regarding Order #{selectedOrder.id}
+              </p>
+              <Textarea
+                placeholder="Type your message here..."
+                value={messageText}
+                onChange={(e) => setMessageText(e.target.value)}
+                rows={4}
+              />
+            </div>
+          )}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setIsMessageOpen(false)}>Cancel</Button>
+            <Button 
+              onClick={handleSendMessage} 
+              disabled={isSendingMessage || !messageText.trim()}
+            >
+              {isSendingMessage ? (
+                <>Sending...</>
+              ) : (
+                <>
+                  <Send className="h-4 w-4 mr-2" />
+                  Send Message
+                </>
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
@@ -285,9 +467,11 @@ interface OrdersListProps {
   isLoading: boolean;
   error: Error | null;
   status: string;
+  onViewDetails: (order: Order) => void;
+  onMessageCustomer: (order: Order) => void;
 }
 
-function OrdersList({ orders, isLoading, error, status }: OrdersListProps) {
+function OrdersList({ orders, isLoading, error, status, onViewDetails, onMessageCustomer }: OrdersListProps) {
   if (isLoading) {
     return (
       <div className="flex items-center justify-center py-10">
@@ -318,7 +502,12 @@ function OrdersList({ orders, isLoading, error, status }: OrdersListProps) {
   return (
     <div className="space-y-4">
       {orders.map(order => (
-        <OrderCard key={order.id} order={order} />
+        <OrderCard 
+          key={order.id} 
+          order={order} 
+          onViewDetails={onViewDetails}
+          onMessageCustomer={onMessageCustomer}
+        />
       ))}
     </div>
   );
@@ -326,10 +515,11 @@ function OrdersList({ orders, isLoading, error, status }: OrdersListProps) {
 
 interface OrderCardProps {
   order: Order;
+  onViewDetails: (order: Order) => void;
+  onMessageCustomer: (order: Order) => void;
 }
 
-function OrderCard({ order }: OrderCardProps) {
-  const [, navigate] = useLocation();
+function OrderCard({ order, onViewDetails, onMessageCustomer }: OrderCardProps) {
   
   // Format time relative to now
   const getTimeAgo = (date: Date) => {
@@ -433,11 +623,11 @@ function OrderCard({ order }: OrderCardProps) {
         )}
         
         <div className="mt-3 flex justify-between">
-          <Button variant="outline" size="sm" onClick={() => {/* Logic to view order details */}}>
+          <Button variant="outline" size="sm" onClick={() => onViewDetails(order)}>
             View Details
           </Button>
           
-          <Button variant="outline" size="sm" onClick={() => {/* Logic to message customer */}}>
+          <Button variant="outline" size="sm" onClick={() => onMessageCustomer(order)}>
             <MessageSquare className="h-4 w-4 mr-1" />
             Message
           </Button>

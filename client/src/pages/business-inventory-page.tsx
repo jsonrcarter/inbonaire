@@ -366,12 +366,37 @@ const BusinessInventoryPage = () => {
   
   // Handle scan barcode
   const handleScanBarcode = () => {
-    // TODO: Implement barcode scanning
     setIsScannerOpen(true);
-    toast({
-      title: "Barcode Scanner",
-      description: "The barcode scanner feature is coming soon.",
-    });
+  };
+  
+  // Handle barcode scan result
+  const handleBarcodeScanResult = async (barcode: string) => {
+    setIsScannerOpen(false);
+    try {
+      const res = await fetch(`/api/inventory/barcode/${barcode}`);
+      if (res.ok) {
+        const item = await res.json();
+        if (item) {
+          handleEditItem(item);
+          toast({
+            title: "Item Found",
+            description: `Found: ${item.name}`,
+          });
+        }
+      } else {
+        toast({
+          title: "Item Not Found",
+          description: `No item found with barcode: ${barcode}. You can add it as a new item.`,
+          variant: "destructive",
+        });
+      }
+    } catch (error) {
+      toast({
+        title: "Scan Error",
+        description: "Failed to look up barcode. Please try again.",
+        variant: "destructive",
+      });
+    }
   };
   
   // Toggle sort direction

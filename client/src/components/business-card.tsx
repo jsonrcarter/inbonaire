@@ -51,7 +51,11 @@ export function BusinessCard({ business, compact = false, onViewMenu, showOrderB
 
   const handleExternalClick = (e: React.MouseEvent) => {
     e.stopPropagation();
-    // Handle external link logic here
+    if (business.website) {
+      window.open(business.website, '_blank', 'noopener,noreferrer');
+    } else if (business.address) {
+      window.open(`https://maps.google.com/?q=${encodeURIComponent(business.address)}`, '_blank', 'noopener,noreferrer');
+    }
   };
 
   const handleViewMenu = (e: React.MouseEvent) => {
