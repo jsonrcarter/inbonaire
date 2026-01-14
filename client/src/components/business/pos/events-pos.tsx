@@ -330,31 +330,80 @@ export function EventsPOS({ businessAccount, business }: EventsPOSProps) {
     createOrderMutation.mutate(orderData);
   };
 
+  const [pendingScanToken, setPendingScanToken] = useState<string>("");
+
+  const validateTicketMutation = useMutation({
+    mutationFn: async (token: string) => {
+      setPendingScanToken(token);
+      return apiRequest("POST", "/api/qr/tokens/validate", { 
+        token,
+        businessId: business?.id
+      });
+    },
+    onSuccess: async (response) => {
+      const result = await response.json();
+      if (result.valid) {
+        const scannedTicket: ScannedTicket = {
+          ticketId: pendingScanToken,
+          eventName: result.contextData?.eventName || result.eventName || "Event",
+          attendeeName: result.contextData?.attendeeName || result.ticketNumber || "Guest",
+          ticketType: result.contextData?.ticketType || "Standard",
+          status: 'valid',
+          checkedInAt: new Date().toLocaleTimeString()
+        };
+        setLastScannedTicket(scannedTicket);
+        setScannedTickets(prev => [scannedTicket, ...prev]);
+        toast({ title: "Ticket validated successfully!" });
+      } else {
+        const errorTicket: ScannedTicket = {
+          ticketId: pendingScanToken,
+          eventName: "",
+          attendeeName: "",
+          ticketType: "",
+          status: result.error?.includes("used") || result.error?.includes("already") ? 'used' : 'invalid'
+        };
+        setLastScannedTicket(errorTicket);
+        toast({ title: result.error || "Invalid ticket", variant: "destructive" });
+      }
+      setShowScanResult(true);
+      setScannerInput("");
+      setPendingScanToken("");
+    },
+    onError: () => {
+      const errorTicket: ScannedTicket = {
+        ticketId: pendingScanToken,
+        eventName: "",
+        attendeeName: "",
+        ticketType: "",
+        status: 'invalid'
+      };
+      setLastScannedTicket(errorTicket);
+      setShowScanResult(true);
+      setScannerInput("");
+      setPendingScanToken("");
+      toast({ title: "Failed to validate ticket", variant: "destructive" });
+    }
+  });
+
   const handleScanTicket = () => {
     if (!scannerInput.trim()) return;
-
-    const isValid = scannerInput.length >= 8;
-    const mockTicket: ScannedTicket = {
-      ticketId: scannerInput,
-      eventName: isValid ? "Beach Sunset Party" : "",
-      attendeeName: isValid ? "John Doe" : "",
-      ticketType: isValid ? "VIP" : "",
-      status: isValid ? (Math.random() > 0.2 ? 'valid' : 'used') : 'invalid',
-      checkedInAt: undefined
-    };
-
-    if (mockTicket.status === 'valid') {
-      mockTicket.checkedInAt = new Date().toLocaleTimeString();
+    
+    const token = scannerInput.trim();
+    if (token.startsWith("eve_") || token.length >= 32) {
+      validateTicketMutation.mutate(token);
+    } else {
+      const errorTicket: ScannedTicket = {
+        ticketId: token,
+        eventName: "",
+        attendeeName: "",
+        ticketType: "",
+        status: 'invalid'
+      };
+      setLastScannedTicket(errorTicket);
+      setShowScanResult(true);
+      setScannerInput("");
+      toast({ title: "Invalid ticket format", variant: "destructive" });
     }
-
-    setLastScannedTicket(mockTicket);
-    setShowScanResult(true);
-
-    if (mockTicket.status !== 'invalid') {
-      setScannedTickets(prev => [mockTicket, ...prev]);
-    }
-
-    setScannerInput("");
   };
 
   const getStatusColor = (status: string) => {

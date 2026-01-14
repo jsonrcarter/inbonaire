@@ -159,6 +159,16 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
     partySize: "2",
     notes: ""
   });
+  const [generatedInviteCode, setGeneratedInviteCode] = useState<string | null>(null);
+  const [showInviteCodeDialog, setShowInviteCodeDialog] = useState(false);
+
+  const generateInviteCode = () => {
+    const code = `INV-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).substring(2, 6).toUpperCase()}`;
+    setGeneratedInviteCode(code);
+    setShowInviteCodeDialog(true);
+    toast({ title: "Invite code generated!", description: `Code: ${code}` });
+    return code;
+  };
 
   const { data: menuItems = [], isLoading } = useQuery<MenuItem[]>({
     queryKey: [`/api/menu-items`, business?.id],
@@ -357,6 +367,15 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
         >
           <Calendar className="h-4 w-4 mr-2" />
           New Reservation
+        </Button>
+
+        <Button 
+          variant="outline" 
+          size="sm"
+          onClick={generateInviteCode}
+        >
+          <QrCode className="h-4 w-4 mr-2" />
+          Generate Invite Code
         </Button>
       </div>
 
@@ -862,6 +881,51 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
             </Button>
             <Button onClick={() => setShowReceipt(false)}>
               New Order
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={showInviteCodeDialog} onOpenChange={setShowInviteCodeDialog}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <QrCode className="h-5 w-5 text-primary" />
+              Invite Code Generated
+            </DialogTitle>
+            <DialogDescription>
+              Share this code with customers for group orders or reservations
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="p-6 bg-muted rounded-lg text-center">
+              <p className="text-2xl font-mono font-bold tracking-wider">{generatedInviteCode}</p>
+            </div>
+            <div className="space-y-2 text-sm text-muted-foreground">
+              <p className="flex items-center gap-2">
+                <Users className="h-4 w-4" />
+                Party Size: {partySize} guests
+              </p>
+              {selectedTable && (
+                <p className="flex items-center gap-2">
+                  <UtensilsCrossed className="h-4 w-4" />
+                  Table: {selectedTable.tableNumber}
+                </p>
+              )}
+            </div>
+          </div>
+          <DialogFooter className="flex-col sm:flex-row gap-2">
+            <Button 
+              variant="outline" 
+              onClick={() => {
+                navigator.clipboard.writeText(generatedInviteCode || "");
+                toast({ title: "Code copied to clipboard" });
+              }}
+            >
+              Copy Code
+            </Button>
+            <Button onClick={() => setShowInviteCodeDialog(false)}>
+              Done
             </Button>
           </DialogFooter>
         </DialogContent>
