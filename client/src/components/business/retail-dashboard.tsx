@@ -287,7 +287,7 @@ export function RetailDashboard({ businessAccount, business, initialTab = "overv
               {t("business.dashboard.tabs.products")}
             </TabsTrigger>
             <TabsTrigger value="inventory" className="flex items-center gap-2">
-              <Grid3X3 className="h-4 w-4" />
+              <Package className="h-4 w-4" />
               {t("business.dashboard.tabs.inventory")}
             </TabsTrigger>
             <TabsTrigger value="settings" className="flex items-center gap-2">
