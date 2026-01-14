@@ -351,11 +351,10 @@ function PaymentDialog({
   const [receiptType, setReceiptType] = useState<'email' | 'print'>('print');
   const [receiptEmail, setReceiptEmail] = useState<string>('');
   const [isProcessing, setIsProcessing] = useState<boolean>(false);
-  const [splitBill, setSplitBill] = useState<boolean>(false);
-  const [splitParts, setSplitParts] = useState<number>(2);
   const [poolPaymentMode, setPoolPaymentMode] = useState<boolean>(false);
   const [inviteCode, setInviteCode] = useState<string>('');
   const [activeTab, setActiveTab] = useState<string>('summary');
+  const [showBiometricPrompt, setShowBiometricPrompt] = useState<boolean>(false);
   
   const [poolMembers, setPoolMembers] = useState<Array<{
     name: string;
@@ -371,7 +370,7 @@ function PaymentDialog({
   const [walletBalance, setWalletBalance] = useState<number>(200);
 
   const tax = subtotal * taxRate;
-  const tipAmount = tipPercentage 
+  const tipAmount = tipPercentage !== null 
     ? (subtotal * (tipPercentage / 100)) 
     : (customTipAmount ? parseFloat(customTipAmount) : 0);
   
@@ -401,31 +400,36 @@ function PaymentDialog({
         return;
       }
       setIsProcessing(true);
+      setShowBiometricPrompt(true);
       
       setTimeout(() => {
-        const newBalance = walletBalance - total;
-        setWalletBalance(newBalance);
+        setShowBiometricPrompt(false);
         
-        const paymentData: PaymentData = {
-          paymentMethod: 'wallet',
-          orderId: orderInfo?.orderId,
-          tableNumber: tableInfo?.tableNumber,
-          amount: subtotal,
-          tip: tipAmount,
-          total,
-          timestamp: new Date(),
-          receiptType: emitReceipt ? receiptType : 'none',
-          receiptEmail: emitReceipt && receiptType === 'email' ? receiptEmail : undefined,
-          inviteCode: poolPaymentMode ? inviteCode : undefined,
-          transactionFee,
-          transactionFeeRate,
-          transactionFeePaidBy,
-        };
-        
-        onPaymentComplete(paymentData);
-        setIsProcessing(false);
-        toast({ title: "Payment Successful", description: `${formatCurrency(total)} paid via inWallet` });
-        onClose();
+        setTimeout(() => {
+          const newBalance = walletBalance - total;
+          setWalletBalance(newBalance);
+          
+          const paymentData: PaymentData = {
+            paymentMethod: 'wallet',
+            orderId: orderInfo?.orderId,
+            tableNumber: tableInfo?.tableNumber,
+            amount: subtotal,
+            tip: tipAmount,
+            total,
+            timestamp: new Date(),
+            receiptType: emitReceipt ? receiptType : 'none',
+            receiptEmail: emitReceipt && receiptType === 'email' ? receiptEmail : undefined,
+            inviteCode: poolPaymentMode ? inviteCode : undefined,
+            transactionFee,
+            transactionFeeRate,
+            transactionFeePaidBy,
+          };
+          
+          onPaymentComplete(paymentData);
+          setIsProcessing(false);
+          toast({ title: "Payment Successful", description: `${formatCurrency(total)} paid via inWallet` });
+          onClose();
+        }, 1000);
       }, 1500);
       return;
     }
@@ -620,17 +624,20 @@ function PaymentDialog({
               <>
                 <div className="space-y-2">
                   <Label>Payment Method</Label>
-                  <div className="grid grid-cols-2 gap-2">
+                  <div className="grid grid-cols-2 gap-3">
                     {paymentMethods.map((method) => (
-                      <Button
+                      <button
                         key={method.id}
-                        variant={paymentMethod === method.id ? "default" : "outline"}
-                        className="justify-start gap-2"
+                        className={`p-4 border rounded-lg flex flex-col items-center gap-2 transition-colors ${
+                          paymentMethod === method.id 
+                            ? 'border-primary bg-primary/5' 
+                            : 'border-border hover:border-primary/50'
+                        }`}
                         onClick={() => setPaymentMethod(method.id)}
                       >
                         {method.icon}
-                        {method.label}
-                      </Button>
+                        <span className="capitalize">{method.label}</span>
+                      </button>
                     ))}
                   </div>
                 </div>
@@ -640,7 +647,7 @@ function PaymentDialog({
                     <Label>Card Last 4 Digits</Label>
                     <Input
                       value={cardLastFour}
-                      onChange={(e) => setCardLastFour(e.target.value.slice(0, 4))}
+                      onChange={(e) => setCardLastFour(e.target.value.replace(/\D/g, '').slice(0, 4))}
                       placeholder="1234"
                       maxLength={4}
                     />
@@ -648,105 +655,263 @@ function PaymentDialog({
                 )}
 
                 {paymentMethod === 'cash' && (
-                  <div className="space-y-2">
-                    <Label>Cash Received</Label>
-                    <Input
-                      type="number"
-                      value={cashAmount}
-                      onChange={(e) => setCashAmount(e.target.value)}
-                      placeholder="0.00"
-                    />
+                  <div className="space-y-4">
+                    <div className="space-y-2">
+                      <Label>Cash Amount Received</Label>
+                      <Input
+                        type="number"
+                        step="0.01"
+                        value={cashAmount}
+                        onChange={(e) => setCashAmount(e.target.value)}
+                        placeholder="0.00"
+                      />
+                    </div>
                     {change > 0 && (
-                      <p className="text-sm text-green-600">Change due: {formatCurrency(change)}</p>
+                      <div className="bg-green-50 dark:bg-green-900/20 p-3 rounded-lg">
+                        <p className="text-green-700 dark:text-green-400 font-medium">
+                          Change Due: {formatCurrency(change)}
+                        </p>
+                      </div>
                     )}
                   </div>
                 )}
 
                 {paymentMethod === 'wallet' && (
-                  <div className="p-3 bg-muted rounded-lg">
-                    <p className="text-sm text-muted-foreground">Current Balance</p>
-                    <p className="text-xl font-semibold">{formatCurrency(walletBalance)}</p>
+                  <div className="border rounded-lg p-4 space-y-3">
+                    <div className="flex justify-between items-center">
+                      <span>inWallet Balance</span>
+                      <span className="font-semibold">{formatCurrency(walletBalance)}</span>
+                    </div>
                     {walletBalance < total && (
-                      <p className="text-sm text-red-500 mt-1">Insufficient balance</p>
+                      <div className="bg-red-50 dark:bg-red-900/20 p-3 rounded-lg text-sm text-red-600">
+                        Insufficient balance. Need {formatCurrency(total - walletBalance)} more.
+                      </div>
                     )}
                   </div>
                 )}
 
-                <div className="space-y-2">
+                {paymentMethod === 'qr' && (
+                  <div className="border rounded-lg p-4 text-center space-y-3">
+                    <div className="w-32 h-32 mx-auto bg-muted rounded-lg flex items-center justify-center">
+                      <QrCode className="w-16 h-16 text-muted-foreground" />
+                    </div>
+                    <p className="text-sm text-muted-foreground">Scan QR code to pay {formatCurrency(total)}</p>
+                  </div>
+                )}
+
+                <div className="space-y-3">
                   <Label>Add Tip</Label>
-                  <div className="flex gap-2">
-                    {tipSuggestions.map((tip) => (
-                      <Button
-                        key={tip}
-                        variant={tipPercentage === tip ? "default" : "outline"}
-                        size="sm"
+                  <div className="grid grid-cols-4 gap-2">
+                    {tipSuggestions.map((percentage) => (
+                      <button
+                        key={percentage}
+                        className={`p-3 border rounded-lg text-center ${
+                          tipPercentage === percentage 
+                            ? 'border-primary bg-primary/5' 
+                            : 'border-border'
+                        }`}
                         onClick={() => {
-                          setTipPercentage(tipPercentage === tip ? null : tip);
+                          setTipPercentage(percentage);
                           setCustomTipAmount('');
                         }}
                       >
-                        {tip}%
-                      </Button>
+                        <div className="font-bold">{percentage}%</div>
+                        <div className="text-xs text-muted-foreground">{formatCurrency(subtotal * (percentage / 100))}</div>
+                      </button>
                     ))}
-                    <Input
-                      type="number"
-                      placeholder="Custom"
-                      value={customTipAmount}
-                      onChange={(e) => {
-                        setCustomTipAmount(e.target.value);
-                        setTipPercentage(null);
+                    <button
+                      className={`p-3 border rounded-lg text-center ${
+                        tipPercentage === 0 
+                          ? 'border-primary bg-primary/5' 
+                          : 'border-border'
+                      }`}
+                      onClick={() => {
+                        setTipPercentage(0);
+                        setCustomTipAmount('');
                       }}
-                      className="w-24"
-                    />
+                    >
+                      <div className="font-bold">No Tip</div>
+                      <div className="text-xs text-muted-foreground">$0.00</div>
+                    </button>
                   </div>
+                  <Input
+                    type="number"
+                    placeholder="Custom tip amount"
+                    value={customTipAmount}
+                    onChange={(e) => {
+                      setCustomTipAmount(e.target.value);
+                      setTipPercentage(null);
+                    }}
+                  />
                 </div>
               </>
             )}
 
             {poolPaymentMode && (
-              <div className="space-y-3">
-                <div className="p-3 bg-muted rounded-lg">
-                  <p className="font-medium">Invite Code: {inviteCode}</p>
-                  <p className="text-sm text-muted-foreground">Share this code with guests to join the payment pool</p>
-                </div>
-                <div className="space-y-2">
-                  {poolMembers.map((member, index) => (
-                    <div key={index} className="flex items-center justify-between p-2 border rounded">
-                      <span>{member.name}</span>
-                      <div className="flex items-center gap-2">
-                        <span>{formatCurrency(member.contribution)}</span>
-                        <Badge variant={member.paid ? "default" : "secondary"}>
-                          {member.paid ? 'Paid' : 'Pending'}
-                        </Badge>
+              <div className="space-y-4">
+                <div className="border rounded-md">
+                  <div className="p-3 bg-muted border-b flex justify-between items-center">
+                    <h3 className="font-medium">Pool Members</h3>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        setPoolMembers([
+                          ...poolMembers, 
+                          { name: `Guest ${poolMembers.length + 1}`, contribution: 0, paid: false }
+                        ]);
+                      }}
+                    >
+                      <Plus className="w-4 h-4 mr-1" />
+                      Add Member
+                    </Button>
+                  </div>
+                  <div className="divide-y">
+                    {poolMembers.map((member, index) => (
+                      <div key={index} className={`p-3 ${member.paid ? 'bg-green-50 dark:bg-green-900/20' : ''}`}>
+                        <div className="flex justify-between items-center mb-2">
+                          <div className="flex items-center gap-2">
+                            <Input
+                              value={member.name}
+                              onChange={(e) => {
+                                const newMembers = [...poolMembers];
+                                newMembers[index].name = e.target.value;
+                                setPoolMembers(newMembers);
+                              }}
+                              className="w-32 h-8 text-sm"
+                              placeholder="Guest name"
+                            />
+                            <Input
+                              type="number"
+                              value={member.contribution || ''}
+                              onChange={(e) => {
+                                const newMembers = [...poolMembers];
+                                newMembers[index].contribution = parseFloat(e.target.value) || 0;
+                                setPoolMembers(newMembers);
+                              }}
+                              className="w-20 h-8 text-sm"
+                              placeholder="0.00"
+                            />
+                          </div>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="text-muted-foreground hover:text-red-500"
+                            onClick={() => {
+                              const newMembers = [...poolMembers];
+                              newMembers.splice(index, 1);
+                              setPoolMembers(newMembers);
+                            }}
+                          >
+                            <X className="w-4 h-4" />
+                          </Button>
+                        </div>
+                        
+                        {!member.paid && (
+                          <div className="flex justify-end gap-2">
+                            {['card', 'cash', 'wallet'].map((method) => (
+                              <Button
+                                key={method}
+                                variant="outline"
+                                size="sm"
+                                className="text-xs capitalize"
+                                disabled={!member.contribution || member.contribution <= 0}
+                                onClick={() => {
+                                  if (!member.contribution || member.contribution <= 0) {
+                                    toast({ title: "Invalid Amount", description: "Please enter a valid contribution amount first", variant: "destructive" });
+                                    return;
+                                  }
+                                  const newMembers = [...poolMembers];
+                                  newMembers[index].paid = true;
+                                  newMembers[index].paymentMethod = method;
+                                  setPoolMembers(newMembers);
+                                  toast({ title: "Payment Received", description: `${member.name} paid ${formatCurrency(member.contribution)} via ${method}` });
+                                }}
+                              >
+                                {method}
+                              </Button>
+                            ))}
+                          </div>
+                        )}
+                        {member.paid && (
+                          <span className="text-xs text-green-600">Paid via {member.paymentMethod}</span>
+                        )}
                       </div>
+                    ))}
+                  </div>
+                  <div className="p-3 bg-muted border-t space-y-1">
+                    <div className="flex justify-between text-sm">
+                      <span>Total Contributed:</span>
+                      <span className="font-medium">{formatCurrency(totalPoolContributions)}</span>
                     </div>
-                  ))}
+                    <div className="flex justify-between text-sm">
+                      <span>Bill Total:</span>
+                      <span className="font-medium">{formatCurrency(total)}</span>
+                    </div>
+                    <div className="flex justify-between text-sm font-medium">
+                      <span className={totalPoolContributions < total ? 'text-red-500' : 'text-green-500'}>
+                        {totalPoolContributions < total ? 'Shortage' : 'Excess'}:
+                      </span>
+                      <span className={totalPoolContributions < total ? 'text-red-500' : 'text-green-500'}>
+                        {formatCurrency(Math.abs(totalPoolContributions - total))}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="border rounded-lg p-4">
+                  <h4 className="font-medium mb-3">Invite to Pool</h4>
+                  <div className="flex items-center gap-2 mb-4">
+                    <Input
+                      value={inviteCode}
+                      readOnly
+                      className="font-mono text-lg text-center bg-muted"
+                    />
+                    <Button
+                      variant="outline"
+                      onClick={() => {
+                        navigator.clipboard.writeText(inviteCode);
+                        toast({ title: "Copied", description: "Invite code copied to clipboard" });
+                      }}
+                    >
+                      Copy
+                    </Button>
+                  </div>
+                  <div className="flex justify-center">
+                    <div className="w-32 h-32 bg-muted rounded-lg flex items-center justify-center">
+                      <QrCode className="w-16 h-16 text-muted-foreground" />
+                    </div>
+                  </div>
+                  <p className="text-center text-sm text-muted-foreground mt-2">Scan to join payment pool</p>
                 </div>
               </div>
             )}
           </TabsContent>
 
           <TabsContent value="receipt" className="space-y-4">
-            <div className="flex items-center justify-between">
-              <Label>Issue Receipt</Label>
+            <div className="flex items-center justify-between p-3 bg-muted rounded-lg">
+              <div>
+                <p className="font-medium">Send Receipt</p>
+                <p className="text-sm text-muted-foreground">Email or print receipt for customer</p>
+              </div>
               <Switch checked={emitReceipt} onCheckedChange={setEmitReceipt} />
             </div>
 
             {emitReceipt && (
-              <div className="space-y-3">
-                <div className="flex gap-2">
-                  <Button
-                    variant={receiptType === 'print' ? "default" : "outline"}
+              <>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    className={`p-4 border rounded-lg text-center ${receiptType === 'print' ? 'border-primary bg-primary/5' : 'border-border'}`}
                     onClick={() => setReceiptType('print')}
                   >
-                    Print
-                  </Button>
-                  <Button
-                    variant={receiptType === 'email' ? "default" : "outline"}
+                    <div className="font-medium">Print Receipt</div>
+                  </button>
+                  <button
+                    className={`p-4 border rounded-lg text-center ${receiptType === 'email' ? 'border-primary bg-primary/5' : 'border-border'}`}
                     onClick={() => setReceiptType('email')}
                   >
-                    Email
-                  </Button>
+                    <div className="font-medium">Email Receipt</div>
+                  </button>
                 </div>
 
                 {receiptType === 'email' && (
@@ -760,17 +925,31 @@ function PaymentDialog({
                     />
                   </div>
                 )}
-              </div>
+              </>
             )}
           </TabsContent>
         </Tabs>
 
         <DialogFooter>
-          <Button variant="outline" onClick={onClose}>Cancel</Button>
+          <Button variant="outline" onClick={onClose} disabled={isProcessing}>Cancel</Button>
           <Button onClick={handleProcessPayment} disabled={isProcessing}>
             {isProcessing ? 'Processing...' : `Pay ${formatCurrency(total)}`}
           </Button>
         </DialogFooter>
+
+        {showBiometricPrompt && (
+          <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
+            <div className="bg-background rounded-lg p-6 max-w-sm w-full mx-4 text-center">
+              <div className="h-16 w-16 mx-auto mb-4 bg-blue-100 dark:bg-blue-900 rounded-full flex items-center justify-center animate-pulse">
+                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-blue-600">
+                  <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10" />
+                </svg>
+              </div>
+              <h3 className="text-lg font-semibold">Biometric Verification</h3>
+              <p className="text-sm text-muted-foreground mt-1">Verifying your identity...</p>
+            </div>
+          </div>
+        )}
       </DialogContent>
     </Dialog>
   );
