@@ -1,0 +1,764 @@
+import * as React from "react";
+import { useState, useMemo } from "react";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+  CardFooter
+} from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Badge } from "@/components/ui/badge";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Separator } from "@/components/ui/separator";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from "@/components/ui/tabs";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  Plus,
+  Minus,
+  Trash2,
+  ShoppingCart,
+  CreditCard,
+  Banknote,
+  Wallet,
+  Search,
+  Grid3X3,
+  List,
+  Printer,
+  CheckCircle,
+  Calendar,
+  Clock,
+  User,
+  Phone,
+  Mail,
+  CreditCard as IdCard,
+  Bike,
+  Waves,
+  Tent,
+  Umbrella
+} from "lucide-react";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
+import { useLanguage } from "@/hooks/use-language";
+
+interface RentalPOSProps {
+  businessAccount: any;
+  business: any;
+}
+
+interface RentalAsset {
+  id: string;
+  name: string;
+  category: string;
+  description: string;
+  pricePerDay: number;
+  pricePerHour: number;
+  available: boolean;
+  imageUrl?: string;
+  features: string[];
+}
+
+interface RentalCartItem {
+  id: string;
+  name: string;
+  pricePerDay: number;
+  pricePerHour: number;
+  duration: number;
+  durationType: 'hour' | 'day';
+  totalPrice: number;
+  startDate: string;
+  startTime: string;
+  features: string[];
+}
+
+const assetCategories = [
+  { id: "all", name: "All Assets", icon: "📦" },
+  { id: "outdoor", name: "Outdoor Sports", icon: "🚴" },
+  { id: "water", name: "Water Sports", icon: "🏄" },
+  { id: "camping", name: "Camping", icon: "⛺" },
+  { id: "beach", name: "Beach", icon: "🏖️" },
+  { id: "vehicles", name: "Vehicles", icon: "🚗" },
+  { id: "equipment", name: "Equipment", icon: "🔧" }
+];
+
+const mockAssets: RentalAsset[] = [
+  { id: "asset-001", name: "Mountain Bike", category: "outdoor", description: "High-quality mountain bike suitable for all terrains", pricePerDay: 25.00, pricePerHour: 5.00, available: true, features: ["Helmet included", "21-speed", "GPS tracker"] },
+  { id: "asset-002", name: "Kayak - Single", category: "water", description: "Single-person kayak with paddle and life jacket", pricePerDay: 35.00, pricePerHour: 8.00, available: true, features: ["Paddle included", "Life jacket", "Waterproof bag"] },
+  { id: "asset-003", name: "Camping Tent (4-person)", category: "camping", description: "Spacious 4-person tent for camping adventures", pricePerDay: 20.00, pricePerHour: 0, available: true, features: ["Stakes included", "Rainfly", "Setup guide"] },
+  { id: "asset-004", name: "Surfboard", category: "water", description: "Professional surfboard for experienced surfers", pricePerDay: 30.00, pricePerHour: 7.00, available: false, features: ["Wax included", "Leash", "Fins"] },
+  { id: "asset-005", name: "Beach Umbrella Set", category: "beach", description: "Large beach umbrella with chairs", pricePerDay: 15.00, pricePerHour: 3.00, available: true, features: ["Sand anchor", "UV protection", "2 chairs included"] },
+  { id: "asset-006", name: "Snorkeling Set", category: "water", description: "Complete snorkeling gear set", pricePerDay: 18.00, pricePerHour: 4.00, available: true, features: ["Mask", "Snorkel", "Fins", "Bag"] },
+  { id: "asset-007", name: "Electric Scooter", category: "vehicles", description: "Electric scooter for easy transportation", pricePerDay: 40.00, pricePerHour: 10.00, available: true, features: ["Helmet included", "40km range", "Phone mount"] },
+  { id: "asset-008", name: "Paddleboard", category: "water", description: "Stand-up paddleboard with paddle", pricePerDay: 28.00, pricePerHour: 6.00, available: true, features: ["Paddle included", "Ankle leash", "Pump"] },
+];
+
+export function RentalPOS({ businessAccount, business }: RentalPOSProps) {
+  const { toast } = useToast();
+  const { t } = useLanguage();
+  
+  const [cart, setCart] = useState<RentalCartItem[]>([]);
+  const [searchTerm, setSearchTerm] = useState("");
+  const [selectedCategory, setSelectedCategory] = useState("all");
+  const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
+  const [showCheckout, setShowCheckout] = useState(false);
+  const [paymentMethod, setPaymentMethod] = useState<"cash" | "card" | "wallet">("cash");
+  const [amountReceived, setAmountReceived] = useState("");
+  const [showReceipt, setShowReceipt] = useState(false);
+  const [lastOrder, setLastOrder] = useState<any>(null);
+  
+  const [showRentalDialog, setShowRentalDialog] = useState(false);
+  const [selectedAsset, setSelectedAsset] = useState<RentalAsset | null>(null);
+  const [rentalDate, setRentalDate] = useState("");
+  const [rentalTime, setRentalTime] = useState("");
+  const [rentalDuration, setRentalDuration] = useState("1");
+  const [durationType, setDurationType] = useState<"hour" | "day">("day");
+  
+  const [customerName, setCustomerName] = useState("");
+  const [customerPhone, setCustomerPhone] = useState("");
+  const [customerEmail, setCustomerEmail] = useState("");
+  const [customerID, setCustomerID] = useState("");
+
+  const { data: assets = mockAssets } = useQuery<RentalAsset[]>({
+    queryKey: [`/api/rental-assets`, business?.id],
+    enabled: !!business?.id
+  });
+
+  const createOrderMutation = useMutation({
+    mutationFn: async (orderData: any) => {
+      return apiRequest("POST", "/api/orders", orderData);
+    },
+    onSuccess: async (response) => {
+      const order = await response.json();
+      setLastOrder(order);
+      setShowCheckout(false);
+      setShowReceipt(true);
+      setCart([]);
+      setAmountReceived("");
+      setCustomerName("");
+      setCustomerPhone("");
+      setCustomerEmail("");
+      setCustomerID("");
+      queryClient.invalidateQueries({ queryKey: ['/api/orders/business', business?.id] });
+      toast({ title: "Rental booked successfully!" });
+    },
+    onError: () => {
+      toast({ title: "Failed to process rental", variant: "destructive" });
+    }
+  });
+
+  const filteredAssets = useMemo(() => {
+    return assets.filter(asset => {
+      const matchesSearch = asset.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                           asset.description.toLowerCase().includes(searchTerm.toLowerCase());
+      const matchesCategory = selectedCategory === 'all' || asset.category === selectedCategory;
+      return matchesSearch && matchesCategory;
+    });
+  }, [assets, searchTerm, selectedCategory]);
+
+  const openRentalDialog = (asset: RentalAsset) => {
+    if (!asset.available) {
+      toast({ title: "This item is currently unavailable", variant: "destructive" });
+      return;
+    }
+    setSelectedAsset(asset);
+    setRentalDate("");
+    setRentalTime("");
+    setRentalDuration("1");
+    setDurationType(asset.pricePerHour > 0 ? "hour" : "day");
+    setShowRentalDialog(true);
+  };
+
+  const addToCart = () => {
+    if (!selectedAsset || !rentalDate) {
+      toast({ title: "Please fill in all required fields", variant: "destructive" });
+      return;
+    }
+
+    const duration = parseInt(rentalDuration) || 1;
+    const pricePerUnit = durationType === 'hour' ? selectedAsset.pricePerHour : selectedAsset.pricePerDay;
+    const totalPrice = pricePerUnit * duration;
+
+    const cartItem: RentalCartItem = {
+      id: `${selectedAsset.id}-${Date.now()}`,
+      name: selectedAsset.name,
+      pricePerDay: selectedAsset.pricePerDay,
+      pricePerHour: selectedAsset.pricePerHour,
+      duration,
+      durationType,
+      totalPrice,
+      startDate: rentalDate,
+      startTime: rentalTime || "09:00",
+      features: selectedAsset.features
+    };
+
+    setCart(prev => [...prev, cartItem]);
+    setShowRentalDialog(false);
+    toast({ title: `Added ${selectedAsset.name} to cart` });
+  };
+
+  const removeFromCart = (itemId: string) => {
+    setCart(prev => prev.filter(item => item.id !== itemId));
+  };
+
+  const clearCart = () => setCart([]);
+
+  const subtotal = cart.reduce((sum, item) => sum + item.totalPrice, 0);
+  const taxRate = 0.085;
+  const tax = subtotal * taxRate;
+  const total = subtotal + tax;
+  const change = parseFloat(amountReceived) - total;
+
+  const canCheckout = () => {
+    return cart.length > 0 && customerName && customerPhone && customerID;
+  };
+
+  const handleCheckout = () => {
+    if (!canCheckout()) {
+      toast({ title: "Please fill in customer information", variant: "destructive" });
+      return;
+    }
+    setShowCheckout(true);
+  };
+
+  const processPayment = () => {
+    if (paymentMethod === 'cash' && (!amountReceived || parseFloat(amountReceived) < total)) {
+      toast({ title: "Insufficient payment amount", variant: "destructive" });
+      return;
+    }
+
+    const orderData = {
+      businessId: business.id,
+      customerId: null,
+      items: cart.map(item => ({
+        itemId: item.id,
+        name: item.name,
+        price: item.totalPrice.toString(),
+        quantity: 1,
+        duration: item.duration,
+        durationType: item.durationType,
+        startDate: item.startDate,
+        startTime: item.startTime
+      })),
+      subtotal: subtotal.toFixed(2),
+      tax: tax.toFixed(2),
+      totalAmount: total.toFixed(2),
+      paymentMethod,
+      orderType: 'RENTAL',
+      customerName,
+      customerPhone,
+      customerEmail: customerEmail || null,
+      customerID,
+      status: 'CONFIRMED'
+    };
+
+    createOrderMutation.mutate(orderData);
+  };
+
+  const getCategoryIcon = (category: string) => {
+    switch (category) {
+      case 'outdoor': return <Bike className="h-5 w-5" />;
+      case 'water': return <Waves className="h-5 w-5" />;
+      case 'camping': return <Tent className="h-5 w-5" />;
+      case 'beach': return <Umbrella className="h-5 w-5" />;
+      default: return null;
+    }
+  };
+
+  return (
+    <div className="flex flex-col gap-4">
+      <Card className="p-4">
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+          <div className="space-y-2">
+            <Label className="flex items-center gap-1">
+              <User className="h-4 w-4" />
+              Customer Name *
+            </Label>
+            <Input
+              value={customerName}
+              onChange={(e) => setCustomerName(e.target.value)}
+              placeholder="Full name"
+            />
+          </div>
+          <div className="space-y-2">
+            <Label className="flex items-center gap-1">
+              <Phone className="h-4 w-4" />
+              Phone *
+            </Label>
+            <Input
+              value={customerPhone}
+              onChange={(e) => setCustomerPhone(e.target.value)}
+              placeholder="Phone number"
+            />
+          </div>
+          <div className="space-y-2">
+            <Label className="flex items-center gap-1">
+              <Mail className="h-4 w-4" />
+              Email
+            </Label>
+            <Input
+              type="email"
+              value={customerEmail}
+              onChange={(e) => setCustomerEmail(e.target.value)}
+              placeholder="Email (optional)"
+            />
+          </div>
+          <div className="space-y-2">
+            <Label className="flex items-center gap-1">
+              <IdCard className="h-4 w-4" />
+              ID/License *
+            </Label>
+            <Input
+              value={customerID}
+              onChange={(e) => setCustomerID(e.target.value)}
+              placeholder="ID or license number"
+            />
+          </div>
+        </div>
+      </Card>
+
+      <div className="flex flex-col lg:flex-row gap-4 h-[calc(100vh-350px)] min-h-[500px]">
+        <div className="flex-1 flex flex-col">
+          <Card className="flex-1 flex flex-col">
+            <CardHeader className="pb-2">
+              <div className="flex items-center justify-between">
+                <div>
+                  <CardTitle>Rental Assets</CardTitle>
+                  <CardDescription>Select items to rent</CardDescription>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Button
+                    variant={viewMode === "grid" ? "default" : "outline"}
+                    size="icon"
+                    onClick={() => setViewMode("grid")}
+                  >
+                    <Grid3X3 className="h-4 w-4" />
+                  </Button>
+                  <Button
+                    variant={viewMode === "list" ? "default" : "outline"}
+                    size="icon"
+                    onClick={() => setViewMode("list")}
+                  >
+                    <List className="h-4 w-4" />
+                  </Button>
+                </div>
+              </div>
+              <div className="flex items-center gap-2 mt-2">
+                <div className="relative flex-1">
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                  <Input
+                    placeholder="Search assets..."
+                    value={searchTerm}
+                    onChange={(e) => setSearchTerm(e.target.value)}
+                    className="pl-9"
+                  />
+                </div>
+              </div>
+              <ScrollArea className="w-full whitespace-nowrap mt-2">
+                <div className="flex gap-2">
+                  {assetCategories.map(cat => (
+                    <Button
+                      key={cat.id}
+                      variant={selectedCategory === cat.id ? "default" : "outline"}
+                      size="sm"
+                      onClick={() => setSelectedCategory(cat.id)}
+                    >
+                      <span className="mr-1">{cat.icon}</span>
+                      {cat.name}
+                    </Button>
+                  ))}
+                </div>
+              </ScrollArea>
+            </CardHeader>
+            <CardContent className="flex-1 overflow-hidden">
+              <ScrollArea className="h-full">
+                {filteredAssets.length === 0 ? (
+                  <div className="flex items-center justify-center h-40">
+                    <p className="text-muted-foreground">No assets found</p>
+                  </div>
+                ) : viewMode === "grid" ? (
+                  <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+                    {filteredAssets.map(asset => (
+                      <button
+                        key={asset.id}
+                        onClick={() => openRentalDialog(asset)}
+                        disabled={!asset.available}
+                        className={`p-3 border rounded-lg text-left transition-colors ${
+                          asset.available 
+                            ? 'hover:border-primary hover:bg-accent cursor-pointer' 
+                            : 'opacity-50 cursor-not-allowed'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between mb-2">
+                          {getCategoryIcon(asset.category)}
+                          <Badge variant={asset.available ? "default" : "destructive"}>
+                            {asset.available ? "Available" : "Rented"}
+                          </Badge>
+                        </div>
+                        <p className="font-medium truncate">{asset.name}</p>
+                        <p className="text-xs text-muted-foreground line-clamp-2 mb-2">{asset.description}</p>
+                        <div className="flex flex-wrap gap-1 mb-2">
+                          {asset.features.slice(0, 2).map((f, i) => (
+                            <Badge key={i} variant="secondary" className="text-xs">{f}</Badge>
+                          ))}
+                        </div>
+                        <div className="text-sm">
+                          {asset.pricePerHour > 0 && (
+                            <p className="text-primary font-semibold">${asset.pricePerHour}/hr</p>
+                          )}
+                          <p className="text-primary font-semibold">${asset.pricePerDay}/day</p>
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    {filteredAssets.map(asset => (
+                      <button
+                        key={asset.id}
+                        onClick={() => openRentalDialog(asset)}
+                        disabled={!asset.available}
+                        className={`w-full p-3 border rounded-lg flex items-center justify-between transition-colors ${
+                          asset.available 
+                            ? 'hover:border-primary hover:bg-accent cursor-pointer' 
+                            : 'opacity-50 cursor-not-allowed'
+                        }`}
+                      >
+                        <div className="text-left flex-1">
+                          <div className="flex items-center gap-2">
+                            <p className="font-medium">{asset.name}</p>
+                            <Badge variant={asset.available ? "default" : "destructive"} className="text-xs">
+                              {asset.available ? "Available" : "Rented"}
+                            </Badge>
+                          </div>
+                          <p className="text-xs text-muted-foreground">{asset.description}</p>
+                        </div>
+                        <div className="text-right">
+                          {asset.pricePerHour > 0 && (
+                            <p className="font-semibold text-primary">${asset.pricePerHour}/hr</p>
+                          )}
+                          <p className="font-semibold text-primary">${asset.pricePerDay}/day</p>
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </ScrollArea>
+            </CardContent>
+          </Card>
+        </div>
+
+        <Card className="w-full lg:w-96 flex flex-col">
+          <CardHeader className="pb-2">
+            <div className="flex items-center justify-between">
+              <CardTitle className="flex items-center gap-2">
+                <ShoppingCart className="h-5 w-5" />
+                Rental Cart
+                {cart.length > 0 && <Badge variant="secondary">{cart.length}</Badge>}
+              </CardTitle>
+              {cart.length > 0 && (
+                <Button variant="ghost" size="sm" onClick={clearCart}>
+                  Clear
+                </Button>
+              )}
+            </div>
+          </CardHeader>
+          <CardContent className="flex-1 overflow-hidden">
+            <ScrollArea className="h-full">
+              {cart.length === 0 ? (
+                <div className="flex flex-col items-center justify-center h-40 text-muted-foreground">
+                  <ShoppingCart className="h-12 w-12 mb-2" />
+                  <p>No rentals selected</p>
+                  <p className="text-sm">Click on items to add</p>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {cart.map(item => (
+                    <div key={item.id} className="p-3 border rounded-lg">
+                      <div className="flex items-start justify-between mb-2">
+                        <div className="flex-1">
+                          <p className="font-medium">{item.name}</p>
+                          <p className="text-xs text-muted-foreground">
+                            {item.duration} {item.durationType}{item.duration > 1 ? 's' : ''} @ $
+                            {item.durationType === 'hour' ? item.pricePerHour : item.pricePerDay}/{item.durationType}
+                          </p>
+                        </div>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-7 w-7 text-destructive"
+                          onClick={() => removeFromCart(item.id)}
+                        >
+                          <Trash2 className="h-3 w-3" />
+                        </Button>
+                      </div>
+                      <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                        <Calendar className="h-3 w-3" />
+                        <span>{item.startDate}</span>
+                        <Clock className="h-3 w-3 ml-2" />
+                        <span>{item.startTime}</span>
+                      </div>
+                      <p className="text-right font-semibold mt-2">${item.totalPrice.toFixed(2)}</p>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </ScrollArea>
+          </CardContent>
+          <CardFooter className="flex-col border-t pt-4">
+            <div className="w-full space-y-2">
+              <div className="flex justify-between text-sm">
+                <span>Subtotal</span>
+                <span>${subtotal.toFixed(2)}</span>
+              </div>
+              <div className="flex justify-between text-sm text-muted-foreground">
+                <span>Tax (8.5%)</span>
+                <span>${tax.toFixed(2)}</span>
+              </div>
+              <Separator />
+              <div className="flex justify-between font-bold text-lg">
+                <span>Total</span>
+                <span>${total.toFixed(2)}</span>
+              </div>
+            </div>
+            <Button 
+              className="w-full mt-4" 
+              size="lg"
+              disabled={!canCheckout()}
+              onClick={handleCheckout}
+            >
+              Book Rentals ${total.toFixed(2)}
+            </Button>
+          </CardFooter>
+        </Card>
+      </div>
+
+      <Dialog open={showRentalDialog} onOpenChange={setShowRentalDialog}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Rent {selectedAsset?.name}</DialogTitle>
+            <DialogDescription>{selectedAsset?.description}</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label>Start Date *</Label>
+                <Input
+                  type="date"
+                  value={rentalDate}
+                  onChange={(e) => setRentalDate(e.target.value)}
+                  min={new Date().toISOString().split('T')[0]}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>Start Time</Label>
+                <Input
+                  type="time"
+                  value={rentalTime}
+                  onChange={(e) => setRentalTime(e.target.value)}
+                />
+              </div>
+            </div>
+            
+            <div className="space-y-2">
+              <Label>Duration Type</Label>
+              <RadioGroup 
+                value={durationType} 
+                onValueChange={(v) => setDurationType(v as 'hour' | 'day')}
+                className="flex gap-4"
+              >
+                {selectedAsset?.pricePerHour && selectedAsset.pricePerHour > 0 && (
+                  <div className="flex items-center gap-2">
+                    <RadioGroupItem value="hour" id="hour" />
+                    <Label htmlFor="hour">Hourly (${selectedAsset.pricePerHour}/hr)</Label>
+                  </div>
+                )}
+                <div className="flex items-center gap-2">
+                  <RadioGroupItem value="day" id="day" />
+                  <Label htmlFor="day">Daily (${selectedAsset?.pricePerDay}/day)</Label>
+                </div>
+              </RadioGroup>
+            </div>
+
+            <div className="space-y-2">
+              <Label>Duration ({durationType === 'hour' ? 'Hours' : 'Days'})</Label>
+              <Select value={rentalDuration} onValueChange={setRentalDuration}>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {[1, 2, 3, 4, 5, 6, 7, 8, 12, 24].map(n => (
+                    <SelectItem key={n} value={n.toString()}>
+                      {n} {durationType === 'hour' ? 'hour' : 'day'}{n > 1 ? 's' : ''}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            {selectedAsset?.features && selectedAsset.features.length > 0 && (
+              <div className="space-y-2">
+                <Label>Included Features</Label>
+                <div className="flex flex-wrap gap-2">
+                  {selectedAsset.features.map((f, i) => (
+                    <Badge key={i} variant="secondary">{f}</Badge>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div className="p-3 bg-muted rounded-lg">
+              <p className="text-sm">
+                Total: <span className="font-bold text-lg">
+                  ${((parseInt(rentalDuration) || 1) * (durationType === 'hour' 
+                    ? (selectedAsset?.pricePerHour || 0) 
+                    : (selectedAsset?.pricePerDay || 0))).toFixed(2)}
+                </span>
+              </p>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowRentalDialog(false)}>
+              Cancel
+            </Button>
+            <Button onClick={addToCart}>
+              Add to Cart
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={showCheckout} onOpenChange={setShowCheckout}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Complete Rental</DialogTitle>
+            <DialogDescription>
+              Customer: {customerName} | Total: ${total.toFixed(2)}
+            </DialogDescription>
+          </DialogHeader>
+          <Tabs value={paymentMethod} onValueChange={(v) => setPaymentMethod(v as any)}>
+            <TabsList className="grid w-full grid-cols-3">
+              <TabsTrigger value="cash" className="flex items-center gap-2">
+                <Banknote className="h-4 w-4" />
+                Cash
+              </TabsTrigger>
+              <TabsTrigger value="card" className="flex items-center gap-2">
+                <CreditCard className="h-4 w-4" />
+                Card
+              </TabsTrigger>
+              <TabsTrigger value="wallet" className="flex items-center gap-2">
+                <Wallet className="h-4 w-4" />
+                Wallet
+              </TabsTrigger>
+            </TabsList>
+            <TabsContent value="cash" className="space-y-4 mt-4">
+              <div className="space-y-2">
+                <Label>Amount Received</Label>
+                <Input
+                  type="number"
+                  step="0.01"
+                  value={amountReceived}
+                  onChange={(e) => setAmountReceived(e.target.value)}
+                  placeholder="0.00"
+                />
+              </div>
+              {parseFloat(amountReceived) >= total && (
+                <div className="p-3 bg-green-50 dark:bg-green-900/20 rounded-lg">
+                  <p className="text-sm text-green-600 dark:text-green-400">
+                    Change: ${change.toFixed(2)}
+                  </p>
+                </div>
+              )}
+            </TabsContent>
+            <TabsContent value="card" className="mt-4">
+              <p className="text-sm text-muted-foreground text-center py-4">
+                Card payment via terminal
+              </p>
+            </TabsContent>
+            <TabsContent value="wallet" className="mt-4">
+              <p className="text-sm text-muted-foreground text-center py-4">
+                InWallet payment
+              </p>
+            </TabsContent>
+          </Tabs>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowCheckout(false)}>
+              Cancel
+            </Button>
+            <Button 
+              onClick={processPayment}
+              disabled={createOrderMutation.isPending}
+            >
+              {createOrderMutation.isPending ? "Processing..." : `Confirm $${total.toFixed(2)}`}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={showReceipt} onOpenChange={setShowReceipt}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <CheckCircle className="h-5 w-5 text-green-500" />
+              Rental Confirmed
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="p-4 border rounded-lg space-y-2">
+              <div className="text-center border-b pb-2">
+                <p className="font-bold">{business?.name}</p>
+                <p className="text-sm text-muted-foreground">Rental Agreement</p>
+              </div>
+              {lastOrder && (
+                <>
+                  <p className="text-sm">Booking #{lastOrder.id}</p>
+                  <p className="text-sm">{new Date().toLocaleString()}</p>
+                  <Separator />
+                  <div className="flex justify-between font-bold">
+                    <span>Total</span>
+                    <span>${lastOrder.totalAmount}</span>
+                  </div>
+                  <p className="text-sm text-muted-foreground">
+                    Paid via {paymentMethod}
+                  </p>
+                </>
+              )}
+            </div>
+          </div>
+          <DialogFooter className="flex-col sm:flex-row gap-2">
+            <Button variant="outline" onClick={() => window.print()} className="flex items-center gap-2">
+              <Printer className="h-4 w-4" />
+              Print Agreement
+            </Button>
+            <Button onClick={() => setShowReceipt(false)}>
+              New Rental
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

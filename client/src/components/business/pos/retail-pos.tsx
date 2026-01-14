@@ -1,0 +1,766 @@
+import * as React from "react";
+import { useState, useMemo, useRef } from "react";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+  CardFooter
+} from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Badge } from "@/components/ui/badge";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Separator } from "@/components/ui/separator";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from "@/components/ui/tabs";
+import {
+  Plus,
+  Minus,
+  Trash2,
+  ShoppingCart,
+  CreditCard,
+  Banknote,
+  Wallet,
+  Search,
+  Grid3X3,
+  List,
+  Printer,
+  CheckCircle,
+  Barcode,
+  Scale,
+  Tag,
+  Package
+} from "lucide-react";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
+import { useLanguage } from "@/hooks/use-language";
+
+interface RetailPOSProps {
+  businessAccount: any;
+  business: any;
+}
+
+interface RetailProduct {
+  id: string;
+  name: string;
+  price: number;
+  category: string;
+  description?: string;
+  barcode?: string;
+  sku: string;
+  stock: number;
+  imageUrl?: string;
+  brand?: string;
+  weight?: string;
+  onSale?: boolean;
+  salePrice?: number;
+  byWeight?: boolean;
+  unit?: 'lb' | 'kg';
+  pricePerUnit?: number;
+  scannable?: boolean;
+}
+
+interface CartItem {
+  id: string;
+  name: string;
+  price: number;
+  quantity: number;
+  sku: string;
+  barcode?: string;
+  brand?: string;
+  imageUrl?: string;
+  salePrice?: number;
+  isWeighted?: boolean;
+  weight?: number;
+  unitPrice?: number;
+  unit?: 'lb' | 'kg';
+}
+
+const scannableCategories = [
+  { id: "all", name: "All Products", icon: "📦" },
+  { id: "beverages", name: "Beverages", icon: "🥤" },
+  { id: "snacks", name: "Snacks", icon: "🍿" },
+  { id: "bakery", name: "Bakery", icon: "🍞" },
+  { id: "dairy", name: "Dairy", icon: "🥛" },
+  { id: "household", name: "Household", icon: "🧽" },
+  { id: "electronics", name: "Electronics", icon: "📱" },
+  { id: "pharmacy", name: "Pharmacy", icon: "💊" }
+];
+
+const weighableCategories = [
+  { id: "fruits", name: "Fruits", icon: "🍎" },
+  { id: "vegetables", name: "Vegetables", icon: "🥕" },
+  { id: "bulk", name: "Bulk Items", icon: "⚖️" }
+];
+
+const mockProducts: RetailProduct[] = [
+  { id: "prod-001", name: "Coca Cola 330ml", price: 1.50, category: "beverages", barcode: "5000112548167", sku: "COKE-330", stock: 150, brand: "Coca Cola", scannable: true },
+  { id: "prod-002", name: "Lay's Classic Chips 150g", price: 2.99, category: "snacks", barcode: "0028400064774", sku: "LAYS-150", stock: 85, brand: "Lay's", onSale: true, salePrice: 2.49, scannable: true },
+  { id: "prod-003", name: "Wonder Bread White 680g", price: 3.25, category: "bakery", barcode: "0063211025109", sku: "WB-680", stock: 42, brand: "Wonder Bread", scannable: true },
+  { id: "prod-004", name: "Tide Detergent 2L", price: 8.99, category: "household", barcode: "0037000302261", sku: "TIDE-2L", stock: 28, brand: "Tide", scannable: true },
+  { id: "prod-005", name: "iPhone Charger Cable", price: 19.99, category: "electronics", barcode: "0190199534377", sku: "IPHONE-CABLE", stock: 15, brand: "Apple", onSale: true, salePrice: 14.99, scannable: true },
+  { id: "prod-006", name: "Advil Pain Relief 50ct", price: 7.49, category: "pharmacy", barcode: "0573301200500", sku: "ADVIL-50", stock: 67, brand: "Advil", scannable: true },
+  { id: "prod-007", name: "Milk Whole 1 Gallon", price: 3.79, category: "dairy", barcode: "0041303002124", sku: "MILK-GAL", stock: 38, brand: "Fresh Dairy", scannable: true },
+  { id: "fruit-001", name: "Bananas", price: 0.89, category: "fruits", sku: "BANANA-LB", stock: 100, byWeight: true, unit: "lb", pricePerUnit: 0.89, scannable: false },
+  { id: "fruit-002", name: "Apples - Red Delicious", price: 1.49, category: "fruits", sku: "APPLE-RED-LB", stock: 100, byWeight: true, unit: "lb", pricePerUnit: 1.49, scannable: false },
+  { id: "veg-001", name: "Potatoes - Russet", price: 0.99, category: "vegetables", sku: "POTATO-LB", stock: 100, byWeight: true, unit: "lb", pricePerUnit: 0.99, scannable: false },
+  { id: "veg-002", name: "Onions - Yellow", price: 1.19, category: "vegetables", sku: "ONION-LB", stock: 100, byWeight: true, unit: "lb", pricePerUnit: 1.19, scannable: false },
+];
+
+export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
+  const { toast } = useToast();
+  const { t } = useLanguage();
+  const barcodeInputRef = useRef<HTMLInputElement>(null);
+  
+  const [cart, setCart] = useState<CartItem[]>([]);
+  const [searchTerm, setSearchTerm] = useState("");
+  const [selectedCategory, setSelectedCategory] = useState("all");
+  const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
+  const [showCheckout, setShowCheckout] = useState(false);
+  const [paymentMethod, setPaymentMethod] = useState<"cash" | "card" | "wallet">("cash");
+  const [amountReceived, setAmountReceived] = useState("");
+  const [showReceipt, setShowReceipt] = useState(false);
+  const [lastOrder, setLastOrder] = useState<any>(null);
+  
+  const [barcodeInput, setBarcodeInput] = useState("");
+  const [showWeightDialog, setShowWeightDialog] = useState(false);
+  const [selectedProduct, setSelectedProduct] = useState<RetailProduct | null>(null);
+  const [weightValue, setWeightValue] = useState("");
+  const [customerName, setCustomerName] = useState("");
+  const [customerPhone, setCustomerPhone] = useState("");
+
+  const { data: products = mockProducts } = useQuery<RetailProduct[]>({
+    queryKey: [`/api/products`, business?.id],
+    enabled: !!business?.id
+  });
+
+  const createOrderMutation = useMutation({
+    mutationFn: async (orderData: any) => {
+      return apiRequest("POST", "/api/orders", orderData);
+    },
+    onSuccess: async (response) => {
+      const order = await response.json();
+      setLastOrder(order);
+      setShowCheckout(false);
+      setShowReceipt(true);
+      setCart([]);
+      setAmountReceived("");
+      setCustomerName("");
+      setCustomerPhone("");
+      queryClient.invalidateQueries({ queryKey: ['/api/orders/business', business?.id] });
+      toast({ title: "Sale completed successfully!" });
+    },
+    onError: () => {
+      toast({ title: "Failed to process sale", variant: "destructive" });
+    }
+  });
+
+  const allCategories = [...scannableCategories, ...weighableCategories];
+
+  const filteredProducts = useMemo(() => {
+    return products.filter(product => {
+      const matchesSearch = product.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                           product.sku.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                           (product.barcode && product.barcode.includes(searchTerm)) ||
+                           (product.brand && product.brand.toLowerCase().includes(searchTerm.toLowerCase()));
+      const matchesCategory = selectedCategory === 'all' || product.category === selectedCategory;
+      const inStock = product.stock > 0;
+      return matchesSearch && matchesCategory && inStock;
+    });
+  }, [products, searchTerm, selectedCategory]);
+
+  const handleBarcodeScan = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter' && barcodeInput) {
+      const product = products.find(p => p.barcode === barcodeInput);
+      if (product) {
+        if (product.stock <= 0) {
+          toast({ title: "Product out of stock", variant: "destructive" });
+        } else {
+          addToCart(product);
+          toast({ title: `Added ${product.name}` });
+        }
+      } else {
+        toast({ title: "Product not found", variant: "destructive" });
+      }
+      setBarcodeInput("");
+    }
+  };
+
+  const addToCart = (product: RetailProduct) => {
+    if (product.byWeight) {
+      setSelectedProduct(product);
+      setWeightValue("");
+      setShowWeightDialog(true);
+      return;
+    }
+
+    const price = product.onSale && product.salePrice ? product.salePrice : product.price;
+    
+    setCart(prev => {
+      const existing = prev.find(i => i.id === product.id && !i.isWeighted);
+      if (existing) {
+        return prev.map(i => 
+          i.id === product.id && !i.isWeighted ? { ...i, quantity: i.quantity + 1 } : i
+        );
+      }
+      return [...prev, {
+        id: product.id,
+        name: product.name,
+        price,
+        quantity: 1,
+        sku: product.sku,
+        barcode: product.barcode,
+        brand: product.brand,
+        imageUrl: product.imageUrl,
+        salePrice: product.salePrice
+      }];
+    });
+  };
+
+  const addWeightedItem = () => {
+    if (!selectedProduct || !weightValue || parseFloat(weightValue) <= 0) {
+      toast({ title: "Please enter a valid weight", variant: "destructive" });
+      return;
+    }
+
+    const weight = parseFloat(weightValue);
+    const totalPrice = weight * (selectedProduct.pricePerUnit || selectedProduct.price);
+
+    setCart(prev => [...prev, {
+      id: `${selectedProduct.id}-${Date.now()}`,
+      name: selectedProduct.name,
+      price: totalPrice,
+      quantity: 1,
+      sku: selectedProduct.sku,
+      isWeighted: true,
+      weight,
+      unitPrice: selectedProduct.pricePerUnit || selectedProduct.price,
+      unit: selectedProduct.unit
+    }]);
+
+    setShowWeightDialog(false);
+    setSelectedProduct(null);
+    setWeightValue("");
+    toast({ title: `Added ${weight} ${selectedProduct.unit} of ${selectedProduct.name}` });
+  };
+
+  const updateQuantity = (itemId: string, delta: number) => {
+    setCart(prev => {
+      return prev.map(item => {
+        if (item.id === itemId && !item.isWeighted) {
+          const newQty = item.quantity + delta;
+          return newQty > 0 ? { ...item, quantity: newQty } : item;
+        }
+        return item;
+      }).filter(item => item.quantity > 0);
+    });
+  };
+
+  const removeFromCart = (itemId: string) => {
+    setCart(prev => prev.filter(item => item.id !== itemId));
+  };
+
+  const clearCart = () => setCart([]);
+
+  const subtotal = cart.reduce((sum, item) => sum + (item.price * item.quantity), 0);
+  const taxRate = 0.085;
+  const tax = subtotal * taxRate;
+  const total = subtotal + tax;
+  const change = parseFloat(amountReceived) - total;
+
+  const handleCheckout = () => {
+    if (cart.length === 0) {
+      toast({ title: "Cart is empty", variant: "destructive" });
+      return;
+    }
+    setShowCheckout(true);
+  };
+
+  const processPayment = () => {
+    if (paymentMethod === 'cash' && (!amountReceived || parseFloat(amountReceived) < total)) {
+      toast({ title: "Insufficient payment amount", variant: "destructive" });
+      return;
+    }
+
+    const orderData = {
+      businessId: business.id,
+      customerId: null,
+      items: cart.map(item => ({
+        itemId: item.id,
+        name: item.name,
+        price: item.price.toString(),
+        quantity: item.quantity,
+        sku: item.sku,
+        isWeighted: item.isWeighted,
+        weight: item.weight,
+        unit: item.unit
+      })),
+      subtotal: subtotal.toFixed(2),
+      tax: tax.toFixed(2),
+      totalAmount: total.toFixed(2),
+      paymentMethod,
+      orderType: 'RETAIL_POS',
+      customerName: customerName || null,
+      customerPhone: customerPhone || null,
+      status: 'COMPLETED'
+    };
+
+    createOrderMutation.mutate(orderData);
+  };
+
+  return (
+    <div className="flex flex-col gap-4">
+      <Card className="p-4">
+        <div className="flex items-center gap-4">
+          <div className="flex-1 relative">
+            <Barcode className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+            <Input
+              ref={barcodeInputRef}
+              value={barcodeInput}
+              onChange={(e) => setBarcodeInput(e.target.value)}
+              onKeyDown={handleBarcodeScan}
+              placeholder="Scan barcode or enter manually..."
+              className="pl-10 text-lg"
+              autoFocus
+            />
+          </div>
+          <Button variant="outline" onClick={() => barcodeInputRef.current?.focus()}>
+            <Barcode className="h-4 w-4 mr-2" />
+            Focus Scanner
+          </Button>
+        </div>
+      </Card>
+
+      <div className="flex flex-col lg:flex-row gap-4 h-[calc(100vh-300px)] min-h-[500px]">
+        <div className="flex-1 flex flex-col">
+          <Card className="flex-1 flex flex-col">
+            <CardHeader className="pb-2">
+              <div className="flex items-center justify-between">
+                <div>
+                  <CardTitle className="flex items-center gap-2">
+                    <Package className="h-5 w-5" />
+                    Products
+                  </CardTitle>
+                  <CardDescription>Select products or scan barcodes</CardDescription>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Button
+                    variant={viewMode === "grid" ? "default" : "outline"}
+                    size="icon"
+                    onClick={() => setViewMode("grid")}
+                  >
+                    <Grid3X3 className="h-4 w-4" />
+                  </Button>
+                  <Button
+                    variant={viewMode === "list" ? "default" : "outline"}
+                    size="icon"
+                    onClick={() => setViewMode("list")}
+                  >
+                    <List className="h-4 w-4" />
+                  </Button>
+                </div>
+              </div>
+              <div className="flex items-center gap-2 mt-2">
+                <div className="relative flex-1">
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                  <Input
+                    placeholder="Search products, SKU, or brand..."
+                    value={searchTerm}
+                    onChange={(e) => setSearchTerm(e.target.value)}
+                    className="pl-9"
+                  />
+                </div>
+              </div>
+              <ScrollArea className="w-full whitespace-nowrap mt-2">
+                <div className="flex gap-2">
+                  {allCategories.map(cat => (
+                    <Button
+                      key={cat.id}
+                      variant={selectedCategory === cat.id ? "default" : "outline"}
+                      size="sm"
+                      onClick={() => setSelectedCategory(cat.id)}
+                    >
+                      <span className="mr-1">{cat.icon}</span>
+                      {cat.name}
+                    </Button>
+                  ))}
+                </div>
+              </ScrollArea>
+            </CardHeader>
+            <CardContent className="flex-1 overflow-hidden">
+              <ScrollArea className="h-full">
+                {filteredProducts.length === 0 ? (
+                  <div className="flex items-center justify-center h-40">
+                    <p className="text-muted-foreground">No products found</p>
+                  </div>
+                ) : viewMode === "grid" ? (
+                  <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
+                    {filteredProducts.map(product => (
+                      <button
+                        key={product.id}
+                        onClick={() => addToCart(product)}
+                        className="p-3 border rounded-lg hover:border-primary hover:bg-accent transition-colors text-left relative"
+                      >
+                        {product.onSale && (
+                          <Badge className="absolute top-2 right-2 bg-red-500">
+                            <Tag className="h-3 w-3 mr-1" />
+                            Sale
+                          </Badge>
+                        )}
+                        {product.byWeight && (
+                          <Badge variant="secondary" className="absolute top-2 right-2">
+                            <Scale className="h-3 w-3 mr-1" />
+                            By Weight
+                          </Badge>
+                        )}
+                        <p className="font-medium truncate">{product.name}</p>
+                        {product.brand && (
+                          <p className="text-xs text-muted-foreground">{product.brand}</p>
+                        )}
+                        <div className="flex items-center gap-2 mt-1">
+                          {product.onSale && product.salePrice ? (
+                            <>
+                              <p className="text-sm text-primary font-semibold">${product.salePrice.toFixed(2)}</p>
+                              <p className="text-xs text-muted-foreground line-through">${product.price.toFixed(2)}</p>
+                            </>
+                          ) : product.byWeight ? (
+                            <p className="text-sm text-primary font-semibold">${product.pricePerUnit?.toFixed(2)}/{product.unit}</p>
+                          ) : (
+                            <p className="text-sm text-primary font-semibold">${product.price.toFixed(2)}</p>
+                          )}
+                        </div>
+                        <p className="text-xs text-muted-foreground mt-1">SKU: {product.sku}</p>
+                      </button>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    {filteredProducts.map(product => (
+                      <button
+                        key={product.id}
+                        onClick={() => addToCart(product)}
+                        className="w-full p-3 border rounded-lg hover:border-primary hover:bg-accent transition-colors flex items-center justify-between"
+                      >
+                        <div className="text-left">
+                          <div className="flex items-center gap-2">
+                            <p className="font-medium">{product.name}</p>
+                            {product.onSale && <Badge className="bg-red-500 text-xs">Sale</Badge>}
+                            {product.byWeight && <Badge variant="secondary" className="text-xs">By Weight</Badge>}
+                          </div>
+                          <p className="text-xs text-muted-foreground">
+                            {product.brand && `${product.brand} • `}SKU: {product.sku}
+                          </p>
+                        </div>
+                        <div className="text-right">
+                          {product.onSale && product.salePrice ? (
+                            <div>
+                              <p className="font-semibold text-primary">${product.salePrice.toFixed(2)}</p>
+                              <p className="text-xs line-through text-muted-foreground">${product.price.toFixed(2)}</p>
+                            </div>
+                          ) : product.byWeight ? (
+                            <p className="font-semibold text-primary">${product.pricePerUnit?.toFixed(2)}/{product.unit}</p>
+                          ) : (
+                            <p className="font-semibold text-primary">${product.price.toFixed(2)}</p>
+                          )}
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </ScrollArea>
+            </CardContent>
+          </Card>
+        </div>
+
+        <Card className="w-full lg:w-96 flex flex-col">
+          <CardHeader className="pb-2">
+            <div className="flex items-center justify-between">
+              <CardTitle className="flex items-center gap-2">
+                <ShoppingCart className="h-5 w-5" />
+                Cart
+                {cart.length > 0 && (
+                  <Badge variant="secondary">{cart.reduce((sum, i) => sum + i.quantity, 0)}</Badge>
+                )}
+              </CardTitle>
+              {cart.length > 0 && (
+                <Button variant="ghost" size="sm" onClick={clearCart}>
+                  Clear
+                </Button>
+              )}
+            </div>
+          </CardHeader>
+          <CardContent className="flex-1 overflow-hidden">
+            <ScrollArea className="h-full">
+              {cart.length === 0 ? (
+                <div className="flex flex-col items-center justify-center h-40 text-muted-foreground">
+                  <ShoppingCart className="h-12 w-12 mb-2" />
+                  <p>Cart is empty</p>
+                  <p className="text-sm">Scan or select products</p>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {cart.map(item => (
+                    <div key={item.id} className="flex items-center gap-2 p-2 border rounded-lg">
+                      <div className="flex-1 min-w-0">
+                        <p className="font-medium truncate">{item.name}</p>
+                        {item.isWeighted ? (
+                          <p className="text-xs text-muted-foreground">
+                            {item.weight} {item.unit} @ ${item.unitPrice?.toFixed(2)}/{item.unit}
+                          </p>
+                        ) : (
+                          <p className="text-xs text-muted-foreground">${item.price.toFixed(2)} each</p>
+                        )}
+                      </div>
+                      {!item.isWeighted && (
+                        <div className="flex items-center gap-1">
+                          <Button
+                            variant="outline"
+                            size="icon"
+                            className="h-7 w-7"
+                            onClick={() => updateQuantity(item.id, -1)}
+                          >
+                            <Minus className="h-3 w-3" />
+                          </Button>
+                          <span className="w-8 text-center font-medium">{item.quantity}</span>
+                          <Button
+                            variant="outline"
+                            size="icon"
+                            className="h-7 w-7"
+                            onClick={() => updateQuantity(item.id, 1)}
+                          >
+                            <Plus className="h-3 w-3" />
+                          </Button>
+                        </div>
+                      )}
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-7 w-7 text-destructive"
+                        onClick={() => removeFromCart(item.id)}
+                      >
+                        <Trash2 className="h-3 w-3" />
+                      </Button>
+                      <p className="font-semibold w-16 text-right">
+                        ${(item.price * item.quantity).toFixed(2)}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </ScrollArea>
+          </CardContent>
+          <CardFooter className="flex-col border-t pt-4">
+            <div className="w-full space-y-2">
+              <div className="flex justify-between text-sm">
+                <span>Subtotal</span>
+                <span>${subtotal.toFixed(2)}</span>
+              </div>
+              <div className="flex justify-between text-sm text-muted-foreground">
+                <span>Tax (8.5%)</span>
+                <span>${tax.toFixed(2)}</span>
+              </div>
+              <Separator />
+              <div className="flex justify-between font-bold text-lg">
+                <span>Total</span>
+                <span>${total.toFixed(2)}</span>
+              </div>
+            </div>
+            <Button 
+              className="w-full mt-4" 
+              size="lg"
+              disabled={cart.length === 0}
+              onClick={handleCheckout}
+            >
+              Checkout ${total.toFixed(2)}
+            </Button>
+          </CardFooter>
+        </Card>
+      </div>
+
+      <Dialog open={showWeightDialog} onOpenChange={setShowWeightDialog}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Scale className="h-5 w-5" />
+              Enter Weight
+            </DialogTitle>
+            <DialogDescription>
+              {selectedProduct?.name} - ${selectedProduct?.pricePerUnit?.toFixed(2)}/{selectedProduct?.unit}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <Label>Weight ({selectedProduct?.unit})</Label>
+              <Input
+                type="number"
+                step="0.01"
+                value={weightValue}
+                onChange={(e) => setWeightValue(e.target.value)}
+                placeholder="0.00"
+                autoFocus
+              />
+            </div>
+            {weightValue && parseFloat(weightValue) > 0 && (
+              <div className="p-3 bg-muted rounded-lg">
+                <p className="text-sm">
+                  Total: <span className="font-bold">${(parseFloat(weightValue) * (selectedProduct?.pricePerUnit || 0)).toFixed(2)}</span>
+                </p>
+              </div>
+            )}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowWeightDialog(false)}>
+              Cancel
+            </Button>
+            <Button onClick={addWeightedItem}>
+              Add to Cart
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={showCheckout} onOpenChange={setShowCheckout}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Payment</DialogTitle>
+            <DialogDescription>Total: ${total.toFixed(2)}</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label>Customer Name (optional)</Label>
+                <Input
+                  value={customerName}
+                  onChange={(e) => setCustomerName(e.target.value)}
+                  placeholder="Name"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>Phone (optional)</Label>
+                <Input
+                  value={customerPhone}
+                  onChange={(e) => setCustomerPhone(e.target.value)}
+                  placeholder="Phone"
+                />
+              </div>
+            </div>
+          </div>
+          <Tabs value={paymentMethod} onValueChange={(v) => setPaymentMethod(v as any)}>
+            <TabsList className="grid w-full grid-cols-3">
+              <TabsTrigger value="cash" className="flex items-center gap-2">
+                <Banknote className="h-4 w-4" />
+                Cash
+              </TabsTrigger>
+              <TabsTrigger value="card" className="flex items-center gap-2">
+                <CreditCard className="h-4 w-4" />
+                Card
+              </TabsTrigger>
+              <TabsTrigger value="wallet" className="flex items-center gap-2">
+                <Wallet className="h-4 w-4" />
+                Wallet
+              </TabsTrigger>
+            </TabsList>
+            <TabsContent value="cash" className="space-y-4 mt-4">
+              <div className="space-y-2">
+                <Label>Amount Received</Label>
+                <Input
+                  type="number"
+                  step="0.01"
+                  value={amountReceived}
+                  onChange={(e) => setAmountReceived(e.target.value)}
+                  placeholder="0.00"
+                />
+              </div>
+              {parseFloat(amountReceived) >= total && (
+                <div className="p-3 bg-green-50 dark:bg-green-900/20 rounded-lg">
+                  <p className="text-sm text-green-600 dark:text-green-400">
+                    Change: ${change.toFixed(2)}
+                  </p>
+                </div>
+              )}
+            </TabsContent>
+            <TabsContent value="card" className="mt-4">
+              <p className="text-sm text-muted-foreground text-center py-4">
+                Card payment via terminal
+              </p>
+            </TabsContent>
+            <TabsContent value="wallet" className="mt-4">
+              <p className="text-sm text-muted-foreground text-center py-4">
+                InWallet payment
+              </p>
+            </TabsContent>
+          </Tabs>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowCheckout(false)}>
+              Cancel
+            </Button>
+            <Button 
+              onClick={processPayment}
+              disabled={createOrderMutation.isPending}
+            >
+              {createOrderMutation.isPending ? "Processing..." : `Pay $${total.toFixed(2)}`}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={showReceipt} onOpenChange={setShowReceipt}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <CheckCircle className="h-5 w-5 text-green-500" />
+              Sale Complete
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="p-4 border rounded-lg space-y-2">
+              <div className="text-center border-b pb-2">
+                <p className="font-bold">{business?.name}</p>
+                <p className="text-sm text-muted-foreground">Receipt</p>
+              </div>
+              {lastOrder && (
+                <>
+                  <p className="text-sm">Order #{lastOrder.id}</p>
+                  <p className="text-sm">{new Date().toLocaleString()}</p>
+                  <Separator />
+                  <div className="flex justify-between font-bold">
+                    <span>Total</span>
+                    <span>${lastOrder.totalAmount}</span>
+                  </div>
+                  <p className="text-sm text-muted-foreground">
+                    Paid via {paymentMethod}
+                  </p>
+                </>
+              )}
+            </div>
+          </div>
+          <DialogFooter className="flex-col sm:flex-row gap-2">
+            <Button variant="outline" onClick={() => window.print()} className="flex items-center gap-2">
+              <Printer className="h-4 w-4" />
+              Print
+            </Button>
+            <Button onClick={() => setShowReceipt(false)}>
+              New Sale
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

@@ -1,0 +1,924 @@
+import * as React from "react";
+import { useState, useMemo } from "react";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+  CardFooter
+} from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Badge } from "@/components/ui/badge";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Separator } from "@/components/ui/separator";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Textarea } from "@/components/ui/textarea";
+import { Switch } from "@/components/ui/switch";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from "@/components/ui/tabs";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  Plus,
+  Minus,
+  Trash2,
+  ShoppingCart,
+  CreditCard,
+  Banknote,
+  Wallet,
+  Search,
+  Grid3X3,
+  List,
+  Printer,
+  CheckCircle,
+  Calendar,
+  Clock,
+  User,
+  Phone,
+  Mail,
+  MapPin,
+  Car,
+  Briefcase,
+  DollarSign,
+  Home
+} from "lucide-react";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
+import { useLanguage } from "@/hooks/use-language";
+
+interface ServicesPOSProps {
+  businessAccount: any;
+  business: any;
+}
+
+interface ServiceItem {
+  id: number;
+  name: string;
+  description: string;
+  duration: number;
+  price: string;
+  category: string;
+  isActive: boolean;
+  requiresPayment: boolean;
+  maxCapacity: number;
+  mobileAvailable?: boolean;
+  mobileExtraCost?: number;
+}
+
+interface ServiceCartItem {
+  id: number;
+  name: string;
+  price: number;
+  duration: number;
+  quantity: number;
+  isMobile: boolean;
+  mobileExtraCost: number;
+  notes?: string;
+  addOns: AddOn[];
+}
+
+interface AddOn {
+  id: string;
+  name: string;
+  price: number;
+}
+
+interface Booking {
+  id: number;
+  customerName: string;
+  customerPhone: string;
+  date: string;
+  time: string;
+  status: string;
+  serviceName: string;
+}
+
+const serviceCategories = [
+  { id: "all", name: "All Services", icon: "📋" },
+  { id: "beauty", name: "Beauty & Wellness", icon: "💆" },
+  { id: "repair", name: "Repairs", icon: "🔧" },
+  { id: "cleaning", name: "Cleaning", icon: "🧹" },
+  { id: "consulting", name: "Consulting", icon: "💼" },
+  { id: "health", name: "Health", icon: "❤️" },
+  { id: "tech", name: "Tech Support", icon: "💻" }
+];
+
+const commonAddOns: AddOn[] = [
+  { id: "addon-1", name: "Express Service (+50%)", price: 0 },
+  { id: "addon-2", name: "Premium Materials", price: 15 },
+  { id: "addon-3", name: "Extended Warranty", price: 25 },
+  { id: "addon-4", name: "Priority Scheduling", price: 10 },
+];
+
+const mockServices: ServiceItem[] = [
+  { id: 1, name: "Full Body Massage", description: "Relaxing full body massage therapy", duration: 60, price: "75.00", category: "beauty", isActive: true, requiresPayment: true, maxCapacity: 1, mobileAvailable: true, mobileExtraCost: 20 },
+  { id: 2, name: "Haircut & Styling", description: "Professional haircut with styling", duration: 45, price: "45.00", category: "beauty", isActive: true, requiresPayment: true, maxCapacity: 1, mobileAvailable: true, mobileExtraCost: 15 },
+  { id: 3, name: "AC Repair", description: "Air conditioning repair and maintenance", duration: 120, price: "150.00", category: "repair", isActive: true, requiresPayment: false, maxCapacity: 1, mobileAvailable: true, mobileExtraCost: 30 },
+  { id: 4, name: "Deep House Cleaning", description: "Complete deep cleaning service", duration: 180, price: "200.00", category: "cleaning", isActive: true, requiresPayment: true, maxCapacity: 1, mobileAvailable: true, mobileExtraCost: 0 },
+  { id: 5, name: "Business Consultation", description: "1-hour business strategy consultation", duration: 60, price: "120.00", category: "consulting", isActive: true, requiresPayment: true, maxCapacity: 1, mobileAvailable: false },
+  { id: 6, name: "Computer Repair", description: "Hardware and software troubleshooting", duration: 90, price: "80.00", category: "tech", isActive: true, requiresPayment: false, maxCapacity: 1, mobileAvailable: true, mobileExtraCost: 25 },
+  { id: 7, name: "Manicure & Pedicure", description: "Complete nail care treatment", duration: 75, price: "55.00", category: "beauty", isActive: true, requiresPayment: true, maxCapacity: 1, mobileAvailable: true, mobileExtraCost: 15 },
+  { id: 8, name: "Personal Training Session", description: "One-on-one fitness training", duration: 60, price: "65.00", category: "health", isActive: true, requiresPayment: true, maxCapacity: 1, mobileAvailable: true, mobileExtraCost: 10 },
+];
+
+const mockUpcomingBookings: Booking[] = [
+  { id: 1, customerName: "John Smith", customerPhone: "+1234567890", date: "2026-01-15", time: "10:00", status: "CONFIRMED", serviceName: "Full Body Massage" },
+  { id: 2, customerName: "Sarah Johnson", customerPhone: "+1234567891", date: "2026-01-15", time: "14:00", status: "PENDING", serviceName: "Haircut & Styling" },
+  { id: 3, customerName: "Mike Wilson", customerPhone: "+1234567892", date: "2026-01-16", time: "09:00", status: "CONFIRMED", serviceName: "AC Repair" },
+];
+
+export function ServicesPOS({ businessAccount, business }: ServicesPOSProps) {
+  const { toast } = useToast();
+  const { t } = useLanguage();
+  
+  const [cart, setCart] = useState<ServiceCartItem[]>([]);
+  const [searchTerm, setSearchTerm] = useState("");
+  const [selectedCategory, setSelectedCategory] = useState("all");
+  const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
+  const [activeSection, setActiveSection] = useState<"services" | "bookings">("services");
+  const [showCheckout, setShowCheckout] = useState(false);
+  const [paymentMethod, setPaymentMethod] = useState<"cash" | "card" | "wallet">("cash");
+  const [amountReceived, setAmountReceived] = useState("");
+  const [showReceipt, setShowReceipt] = useState(false);
+  const [lastOrder, setLastOrder] = useState<any>(null);
+  
+  const [showServiceDialog, setShowServiceDialog] = useState(false);
+  const [selectedService, setSelectedService] = useState<ServiceItem | null>(null);
+  const [isMobileService, setIsMobileService] = useState(false);
+  const [selectedAddOns, setSelectedAddOns] = useState<string[]>([]);
+  const [serviceNotes, setServiceNotes] = useState("");
+  
+  const [customerName, setCustomerName] = useState("");
+  const [customerPhone, setCustomerPhone] = useState("");
+  const [customerEmail, setCustomerEmail] = useState("");
+  const [customerAddress, setCustomerAddress] = useState("");
+  const [appointmentDate, setAppointmentDate] = useState("");
+  const [appointmentTime, setAppointmentTime] = useState("");
+
+  const { data: services = mockServices } = useQuery<ServiceItem[]>({
+    queryKey: [`/api/business/${business?.id}/services`],
+    enabled: !!business?.id
+  });
+
+  const { data: upcomingBookings = mockUpcomingBookings } = useQuery<Booking[]>({
+    queryKey: [`/api/business/${business?.id}/bookings`],
+    enabled: !!business?.id
+  });
+
+  const createOrderMutation = useMutation({
+    mutationFn: async (orderData: any) => {
+      return apiRequest("POST", "/api/orders", orderData);
+    },
+    onSuccess: async (response) => {
+      const order = await response.json();
+      setLastOrder(order);
+      setShowCheckout(false);
+      setShowReceipt(true);
+      setCart([]);
+      setAmountReceived("");
+      resetCustomerForm();
+      queryClient.invalidateQueries({ queryKey: ['/api/orders/business', business?.id] });
+      toast({ title: "Service booked successfully!" });
+    },
+    onError: () => {
+      toast({ title: "Failed to process booking", variant: "destructive" });
+    }
+  });
+
+  const resetCustomerForm = () => {
+    setCustomerName("");
+    setCustomerPhone("");
+    setCustomerEmail("");
+    setCustomerAddress("");
+    setAppointmentDate("");
+    setAppointmentTime("");
+  };
+
+  const filteredServices = useMemo(() => {
+    return services.filter(service => {
+      const matchesSearch = service.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                           service.description.toLowerCase().includes(searchTerm.toLowerCase());
+      const matchesCategory = selectedCategory === 'all' || service.category === selectedCategory;
+      return matchesSearch && matchesCategory && service.isActive;
+    });
+  }, [services, searchTerm, selectedCategory]);
+
+  const openServiceDialog = (service: ServiceItem) => {
+    setSelectedService(service);
+    setIsMobileService(false);
+    setSelectedAddOns([]);
+    setServiceNotes("");
+    setShowServiceDialog(true);
+  };
+
+  const calculateServiceTotal = () => {
+    if (!selectedService) return 0;
+    let total = parseFloat(selectedService.price);
+    if (isMobileService && selectedService.mobileExtraCost) {
+      total += selectedService.mobileExtraCost;
+    }
+    selectedAddOns.forEach(addonId => {
+      const addon = commonAddOns.find(a => a.id === addonId);
+      if (addon) {
+        if (addon.id === "addon-1") {
+          total += parseFloat(selectedService.price) * 0.5;
+        } else {
+          total += addon.price;
+        }
+      }
+    });
+    return total;
+  };
+
+  const addToCart = () => {
+    if (!selectedService) return;
+
+    const addOns = selectedAddOns.map(id => {
+      const addon = commonAddOns.find(a => a.id === id);
+      if (!addon) return null;
+      return {
+        ...addon,
+        price: addon.id === "addon-1" ? parseFloat(selectedService.price) * 0.5 : addon.price
+      };
+    }).filter(Boolean) as AddOn[];
+
+    const cartItem: ServiceCartItem = {
+      id: selectedService.id,
+      name: selectedService.name,
+      price: parseFloat(selectedService.price),
+      duration: selectedService.duration,
+      quantity: 1,
+      isMobile: isMobileService,
+      mobileExtraCost: isMobileService && selectedService.mobileExtraCost ? selectedService.mobileExtraCost : 0,
+      notes: serviceNotes,
+      addOns
+    };
+
+    setCart(prev => [...prev, cartItem]);
+    setShowServiceDialog(false);
+    toast({ title: `Added ${selectedService.name} to cart` });
+  };
+
+  const removeFromCart = (index: number) => {
+    setCart(prev => prev.filter((_, i) => i !== index));
+  };
+
+  const clearCart = () => setCart([]);
+
+  const getItemTotal = (item: ServiceCartItem) => {
+    let total = item.price + item.mobileExtraCost;
+    item.addOns.forEach(addon => {
+      total += addon.price;
+    });
+    return total * item.quantity;
+  };
+
+  const subtotal = cart.reduce((sum, item) => sum + getItemTotal(item), 0);
+  const taxRate = 0.06;
+  const tax = subtotal * taxRate;
+  const total = subtotal + tax;
+  const change = parseFloat(amountReceived) - total;
+
+  const canCheckout = () => {
+    if (cart.length === 0) return false;
+    if (!customerName || !customerPhone) return false;
+    if (cart.some(item => item.isMobile) && !customerAddress) return false;
+    return true;
+  };
+
+  const handleCheckout = () => {
+    if (!canCheckout()) {
+      if (!customerName || !customerPhone) {
+        toast({ title: "Please enter customer information", variant: "destructive" });
+      } else if (cart.some(item => item.isMobile) && !customerAddress) {
+        toast({ title: "Please enter address for mobile service", variant: "destructive" });
+      }
+      return;
+    }
+    setShowCheckout(true);
+  };
+
+  const processPayment = () => {
+    if (paymentMethod === 'cash' && (!amountReceived || parseFloat(amountReceived) < total)) {
+      toast({ title: "Insufficient payment amount", variant: "destructive" });
+      return;
+    }
+
+    const orderData = {
+      businessId: business.id,
+      customerId: null,
+      items: cart.map(item => ({
+        itemId: item.id,
+        name: item.name,
+        price: getItemTotal(item).toString(),
+        quantity: item.quantity,
+        duration: item.duration,
+        isMobile: item.isMobile,
+        mobileExtraCost: item.mobileExtraCost,
+        addOns: item.addOns,
+        notes: item.notes
+      })),
+      subtotal: subtotal.toFixed(2),
+      tax: tax.toFixed(2),
+      totalAmount: total.toFixed(2),
+      paymentMethod,
+      orderType: 'SERVICE',
+      customerName,
+      customerPhone,
+      customerEmail: customerEmail || null,
+      customerAddress: cart.some(item => item.isMobile) ? customerAddress : null,
+      appointmentDate: appointmentDate || null,
+      appointmentTime: appointmentTime || null,
+      status: 'CONFIRMED'
+    };
+
+    createOrderMutation.mutate(orderData);
+  };
+
+  const formatDuration = (minutes: number) => {
+    if (minutes < 60) return `${minutes} min`;
+    const hours = Math.floor(minutes / 60);
+    const mins = minutes % 60;
+    return mins > 0 ? `${hours}h ${mins}m` : `${hours}h`;
+  };
+
+  const getStatusColor = (status: string) => {
+    switch (status) {
+      case 'CONFIRMED': return 'bg-green-100 text-green-800';
+      case 'PENDING': return 'bg-yellow-100 text-yellow-800';
+      case 'CANCELLED': return 'bg-red-100 text-red-800';
+      case 'COMPLETED': return 'bg-blue-100 text-blue-800';
+      default: return 'bg-gray-100 text-gray-800';
+    }
+  };
+
+  return (
+    <div className="flex flex-col gap-4">
+      <Tabs value={activeSection} onValueChange={(v) => setActiveSection(v as any)}>
+        <TabsList>
+          <TabsTrigger value="services" className="flex items-center gap-2">
+            <Briefcase className="h-4 w-4" />
+            Services POS
+          </TabsTrigger>
+          <TabsTrigger value="bookings" className="flex items-center gap-2">
+            <Calendar className="h-4 w-4" />
+            Today's Appointments
+          </TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="bookings" className="mt-4">
+          <Card>
+            <CardHeader>
+              <CardTitle>Upcoming Appointments</CardTitle>
+              <CardDescription>Today's scheduled appointments and bookings</CardDescription>
+            </CardHeader>
+            <CardContent>
+              {upcomingBookings.length === 0 ? (
+                <div className="text-center py-8 text-muted-foreground">
+                  <Calendar className="h-12 w-12 mx-auto mb-2 opacity-50" />
+                  <p>No appointments scheduled for today</p>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {upcomingBookings.map(booking => (
+                    <div key={booking.id} className="p-4 border rounded-lg flex items-center justify-between">
+                      <div className="flex-1">
+                        <div className="flex items-center gap-2 mb-1">
+                          <p className="font-medium">{booking.customerName}</p>
+                          <Badge className={getStatusColor(booking.status)}>{booking.status}</Badge>
+                        </div>
+                        <p className="text-sm text-muted-foreground">{booking.serviceName}</p>
+                        <div className="flex items-center gap-4 text-xs text-muted-foreground mt-1">
+                          <span className="flex items-center gap-1">
+                            <Calendar className="h-3 w-3" />
+                            {booking.date}
+                          </span>
+                          <span className="flex items-center gap-1">
+                            <Clock className="h-3 w-3" />
+                            {booking.time}
+                          </span>
+                          <span className="flex items-center gap-1">
+                            <Phone className="h-3 w-3" />
+                            {booking.customerPhone}
+                          </span>
+                        </div>
+                      </div>
+                      <div className="flex gap-2">
+                        <Button size="sm" variant="outline">Check In</Button>
+                        <Button size="sm">Start Service</Button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="services" className="mt-4">
+          <Card className="p-4 mb-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+              <div className="space-y-2">
+                <Label className="flex items-center gap-1">
+                  <User className="h-4 w-4" />
+                  Customer Name *
+                </Label>
+                <Input
+                  value={customerName}
+                  onChange={(e) => setCustomerName(e.target.value)}
+                  placeholder="Full name"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label className="flex items-center gap-1">
+                  <Phone className="h-4 w-4" />
+                  Phone *
+                </Label>
+                <Input
+                  value={customerPhone}
+                  onChange={(e) => setCustomerPhone(e.target.value)}
+                  placeholder="Phone number"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label className="flex items-center gap-1">
+                  <Mail className="h-4 w-4" />
+                  Email
+                </Label>
+                <Input
+                  type="email"
+                  value={customerEmail}
+                  onChange={(e) => setCustomerEmail(e.target.value)}
+                  placeholder="Email (optional)"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label className="flex items-center gap-1">
+                  <MapPin className="h-4 w-4" />
+                  Address (for mobile)
+                </Label>
+                <Input
+                  value={customerAddress}
+                  onChange={(e) => setCustomerAddress(e.target.value)}
+                  placeholder="Address if mobile service"
+                />
+              </div>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
+              <div className="space-y-2">
+                <Label className="flex items-center gap-1">
+                  <Calendar className="h-4 w-4" />
+                  Appointment Date
+                </Label>
+                <Input
+                  type="date"
+                  value={appointmentDate}
+                  onChange={(e) => setAppointmentDate(e.target.value)}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label className="flex items-center gap-1">
+                  <Clock className="h-4 w-4" />
+                  Appointment Time
+                </Label>
+                <Input
+                  type="time"
+                  value={appointmentTime}
+                  onChange={(e) => setAppointmentTime(e.target.value)}
+                />
+              </div>
+            </div>
+          </Card>
+
+          <div className="flex flex-col lg:flex-row gap-4 h-[calc(100vh-500px)] min-h-[400px]">
+            <div className="flex-1 flex flex-col">
+              <Card className="flex-1 flex flex-col">
+                <CardHeader className="pb-2">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <CardTitle>Services</CardTitle>
+                      <CardDescription>Select services to add</CardDescription>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Button
+                        variant={viewMode === "grid" ? "default" : "outline"}
+                        size="icon"
+                        onClick={() => setViewMode("grid")}
+                      >
+                        <Grid3X3 className="h-4 w-4" />
+                      </Button>
+                      <Button
+                        variant={viewMode === "list" ? "default" : "outline"}
+                        size="icon"
+                        onClick={() => setViewMode("list")}
+                      >
+                        <List className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2 mt-2">
+                    <div className="relative flex-1">
+                      <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                      <Input
+                        placeholder="Search services..."
+                        value={searchTerm}
+                        onChange={(e) => setSearchTerm(e.target.value)}
+                        className="pl-9"
+                      />
+                    </div>
+                  </div>
+                  <ScrollArea className="w-full whitespace-nowrap mt-2">
+                    <div className="flex gap-2">
+                      {serviceCategories.map(cat => (
+                        <Button
+                          key={cat.id}
+                          variant={selectedCategory === cat.id ? "default" : "outline"}
+                          size="sm"
+                          onClick={() => setSelectedCategory(cat.id)}
+                        >
+                          <span className="mr-1">{cat.icon}</span>
+                          {cat.name}
+                        </Button>
+                      ))}
+                    </div>
+                  </ScrollArea>
+                </CardHeader>
+                <CardContent className="flex-1 overflow-hidden">
+                  <ScrollArea className="h-full">
+                    {filteredServices.length === 0 ? (
+                      <div className="flex items-center justify-center h-40">
+                        <p className="text-muted-foreground">No services found</p>
+                      </div>
+                    ) : viewMode === "grid" ? (
+                      <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+                        {filteredServices.map(service => (
+                          <button
+                            key={service.id}
+                            onClick={() => openServiceDialog(service)}
+                            className="p-3 border rounded-lg hover:border-primary hover:bg-accent transition-colors text-left"
+                          >
+                            <div className="flex items-center justify-between mb-2">
+                              <Badge variant="secondary" className="text-xs">{formatDuration(service.duration)}</Badge>
+                              {service.mobileAvailable && (
+                                <Badge variant="outline" className="text-xs">
+                                  <Car className="h-3 w-3 mr-1" />
+                                  Mobile
+                                </Badge>
+                              )}
+                            </div>
+                            <p className="font-medium truncate">{service.name}</p>
+                            <p className="text-xs text-muted-foreground line-clamp-2 mb-2">{service.description}</p>
+                            <p className="text-primary font-semibold">${parseFloat(service.price).toFixed(2)}</p>
+                            {service.mobileAvailable && service.mobileExtraCost && service.mobileExtraCost > 0 && (
+                              <p className="text-xs text-muted-foreground">+${service.mobileExtraCost} for mobile</p>
+                            )}
+                          </button>
+                        ))}
+                      </div>
+                    ) : (
+                      <div className="space-y-2">
+                        {filteredServices.map(service => (
+                          <button
+                            key={service.id}
+                            onClick={() => openServiceDialog(service)}
+                            className="w-full p-3 border rounded-lg hover:border-primary hover:bg-accent transition-colors flex items-center justify-between"
+                          >
+                            <div className="text-left flex-1">
+                              <div className="flex items-center gap-2">
+                                <p className="font-medium">{service.name}</p>
+                                <Badge variant="secondary" className="text-xs">{formatDuration(service.duration)}</Badge>
+                                {service.mobileAvailable && (
+                                  <Badge variant="outline" className="text-xs">
+                                    <Car className="h-3 w-3 mr-1" />
+                                    Mobile
+                                  </Badge>
+                                )}
+                              </div>
+                              <p className="text-xs text-muted-foreground">{service.description}</p>
+                            </div>
+                            <div className="text-right">
+                              <p className="font-semibold text-primary">${parseFloat(service.price).toFixed(2)}</p>
+                              {service.mobileAvailable && service.mobileExtraCost && service.mobileExtraCost > 0 && (
+                                <p className="text-xs text-muted-foreground">+${service.mobileExtraCost} mobile</p>
+                              )}
+                            </div>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </ScrollArea>
+                </CardContent>
+              </Card>
+            </div>
+
+            <Card className="w-full lg:w-96 flex flex-col">
+              <CardHeader className="pb-2">
+                <div className="flex items-center justify-between">
+                  <CardTitle className="flex items-center gap-2">
+                    <ShoppingCart className="h-5 w-5" />
+                    Service Cart
+                    {cart.length > 0 && <Badge variant="secondary">{cart.length}</Badge>}
+                  </CardTitle>
+                  {cart.length > 0 && (
+                    <Button variant="ghost" size="sm" onClick={clearCart}>
+                      Clear
+                    </Button>
+                  )}
+                </div>
+              </CardHeader>
+              <CardContent className="flex-1 overflow-hidden">
+                <ScrollArea className="h-full">
+                  {cart.length === 0 ? (
+                    <div className="flex flex-col items-center justify-center h-40 text-muted-foreground">
+                      <Briefcase className="h-12 w-12 mb-2" />
+                      <p>No services selected</p>
+                      <p className="text-sm">Click on services to add</p>
+                    </div>
+                  ) : (
+                    <div className="space-y-3">
+                      {cart.map((item, index) => (
+                        <div key={index} className="p-3 border rounded-lg">
+                          <div className="flex items-start justify-between mb-2">
+                            <div className="flex-1">
+                              <p className="font-medium">{item.name}</p>
+                              <p className="text-xs text-muted-foreground">{formatDuration(item.duration)}</p>
+                            </div>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-7 w-7 text-destructive"
+                              onClick={() => removeFromCart(index)}
+                            >
+                              <Trash2 className="h-3 w-3" />
+                            </Button>
+                          </div>
+                          {item.isMobile && (
+                            <Badge variant="outline" className="text-xs mb-2">
+                              <Car className="h-3 w-3 mr-1" />
+                              Mobile (+${item.mobileExtraCost})
+                            </Badge>
+                          )}
+                          {item.addOns.length > 0 && (
+                            <div className="flex flex-wrap gap-1 mb-2">
+                              {item.addOns.map((addon, i) => (
+                                <Badge key={i} variant="secondary" className="text-xs">
+                                  {addon.name} +${addon.price.toFixed(0)}
+                                </Badge>
+                              ))}
+                            </div>
+                          )}
+                          {item.notes && (
+                            <p className="text-xs text-muted-foreground italic">Note: {item.notes}</p>
+                          )}
+                          <p className="text-right font-semibold mt-2">${getItemTotal(item).toFixed(2)}</p>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </ScrollArea>
+              </CardContent>
+              <CardFooter className="flex-col border-t pt-4">
+                <div className="w-full space-y-2">
+                  <div className="flex justify-between text-sm">
+                    <span>Subtotal</span>
+                    <span>${subtotal.toFixed(2)}</span>
+                  </div>
+                  <div className="flex justify-between text-sm text-muted-foreground">
+                    <span>Tax (6%)</span>
+                    <span>${tax.toFixed(2)}</span>
+                  </div>
+                  <Separator />
+                  <div className="flex justify-between font-bold text-lg">
+                    <span>Total</span>
+                    <span>${total.toFixed(2)}</span>
+                  </div>
+                </div>
+                <Button 
+                  className="w-full mt-4" 
+                  size="lg"
+                  disabled={!canCheckout()}
+                  onClick={handleCheckout}
+                >
+                  Book Services ${total.toFixed(2)}
+                </Button>
+              </CardFooter>
+            </Card>
+          </div>
+        </TabsContent>
+      </Tabs>
+
+      <Dialog open={showServiceDialog} onOpenChange={setShowServiceDialog}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>{selectedService?.name}</DialogTitle>
+            <DialogDescription>
+              {selectedService?.description} - {formatDuration(selectedService?.duration || 0)}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            {selectedService?.mobileAvailable && (
+              <div className="flex items-center justify-between p-3 border rounded-lg">
+                <div className="flex items-center gap-2">
+                  <Car className="h-5 w-5 text-primary" />
+                  <div>
+                    <p className="font-medium">Mobile Service (We Come to You)</p>
+                    {selectedService.mobileExtraCost && selectedService.mobileExtraCost > 0 ? (
+                      <p className="text-xs text-muted-foreground">+${selectedService.mobileExtraCost} extra</p>
+                    ) : (
+                      <p className="text-xs text-green-600">No extra charge</p>
+                    )}
+                  </div>
+                </div>
+                <Switch
+                  checked={isMobileService}
+                  onCheckedChange={setIsMobileService}
+                />
+              </div>
+            )}
+
+            <div className="space-y-2">
+              <Label>Add-ons (optional)</Label>
+              <div className="space-y-2">
+                {commonAddOns.map(addon => (
+                  <div key={addon.id} className="flex items-center gap-2">
+                    <Checkbox
+                      id={addon.id}
+                      checked={selectedAddOns.includes(addon.id)}
+                      onCheckedChange={(checked) => {
+                        if (checked) {
+                          setSelectedAddOns(prev => [...prev, addon.id]);
+                        } else {
+                          setSelectedAddOns(prev => prev.filter(id => id !== addon.id));
+                        }
+                      }}
+                    />
+                    <Label htmlFor={addon.id} className="flex-1 cursor-pointer">
+                      {addon.name}
+                    </Label>
+                    <span className="text-sm text-muted-foreground">
+                      {addon.id === "addon-1" ? `+$${(parseFloat(selectedService?.price || "0") * 0.5).toFixed(2)}` : `+$${addon.price}`}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <Label>Special Notes</Label>
+              <Textarea
+                value={serviceNotes}
+                onChange={(e) => setServiceNotes(e.target.value)}
+                placeholder="Any special requests or notes..."
+                rows={2}
+              />
+            </div>
+
+            <div className="p-3 bg-muted rounded-lg">
+              <p className="text-sm">
+                Total: <span className="font-bold text-lg">${calculateServiceTotal().toFixed(2)}</span>
+              </p>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowServiceDialog(false)}>
+              Cancel
+            </Button>
+            <Button onClick={addToCart}>
+              Add to Cart
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={showCheckout} onOpenChange={setShowCheckout}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Complete Booking</DialogTitle>
+            <DialogDescription>
+              Customer: {customerName} | Total: ${total.toFixed(2)}
+            </DialogDescription>
+          </DialogHeader>
+          <Tabs value={paymentMethod} onValueChange={(v) => setPaymentMethod(v as any)}>
+            <TabsList className="grid w-full grid-cols-3">
+              <TabsTrigger value="cash" className="flex items-center gap-2">
+                <Banknote className="h-4 w-4" />
+                Cash
+              </TabsTrigger>
+              <TabsTrigger value="card" className="flex items-center gap-2">
+                <CreditCard className="h-4 w-4" />
+                Card
+              </TabsTrigger>
+              <TabsTrigger value="wallet" className="flex items-center gap-2">
+                <Wallet className="h-4 w-4" />
+                Wallet
+              </TabsTrigger>
+            </TabsList>
+            <TabsContent value="cash" className="space-y-4 mt-4">
+              <div className="space-y-2">
+                <Label>Amount Received</Label>
+                <Input
+                  type="number"
+                  step="0.01"
+                  value={amountReceived}
+                  onChange={(e) => setAmountReceived(e.target.value)}
+                  placeholder="0.00"
+                />
+              </div>
+              {parseFloat(amountReceived) >= total && (
+                <div className="p-3 bg-green-50 dark:bg-green-900/20 rounded-lg">
+                  <p className="text-sm text-green-600 dark:text-green-400">
+                    Change: ${change.toFixed(2)}
+                  </p>
+                </div>
+              )}
+            </TabsContent>
+            <TabsContent value="card" className="mt-4">
+              <p className="text-sm text-muted-foreground text-center py-4">
+                Card payment via terminal
+              </p>
+            </TabsContent>
+            <TabsContent value="wallet" className="mt-4">
+              <p className="text-sm text-muted-foreground text-center py-4">
+                InWallet payment
+              </p>
+            </TabsContent>
+          </Tabs>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowCheckout(false)}>
+              Cancel
+            </Button>
+            <Button 
+              onClick={processPayment}
+              disabled={createOrderMutation.isPending}
+            >
+              {createOrderMutation.isPending ? "Processing..." : `Confirm $${total.toFixed(2)}`}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={showReceipt} onOpenChange={setShowReceipt}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <CheckCircle className="h-5 w-5 text-green-500" />
+              Booking Confirmed
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="p-4 border rounded-lg space-y-2">
+              <div className="text-center border-b pb-2">
+                <p className="font-bold">{business?.name}</p>
+                <p className="text-sm text-muted-foreground">Service Confirmation</p>
+              </div>
+              {lastOrder && (
+                <>
+                  <p className="text-sm">Booking #{lastOrder.id}</p>
+                  <p className="text-sm">{new Date().toLocaleString()}</p>
+                  <Separator />
+                  <div className="flex justify-between font-bold">
+                    <span>Total</span>
+                    <span>${lastOrder.totalAmount}</span>
+                  </div>
+                  <p className="text-sm text-muted-foreground">
+                    Paid via {paymentMethod}
+                  </p>
+                </>
+              )}
+            </div>
+          </div>
+          <DialogFooter className="flex-col sm:flex-row gap-2">
+            <Button variant="outline" onClick={() => window.print()} className="flex items-center gap-2">
+              <Printer className="h-4 w-4" />
+              Print
+            </Button>
+            <Button onClick={() => setShowReceipt(false)}>
+              New Booking
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
