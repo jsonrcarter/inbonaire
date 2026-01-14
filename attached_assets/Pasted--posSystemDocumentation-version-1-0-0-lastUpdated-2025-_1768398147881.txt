@@ -1,0 +1,506 @@
+{
+  "posSystemDocumentation": {
+    "version": "1.0.0",
+    "lastUpdated": "2025-12-05",
+    "description": "Comprehensive documentation of InBonaire Teams POS system for Restaurant, Retail, and Rental business modes",
+    
+    "architecture": {
+      "entryPoint": "client/src/pages/tab-content/pos-tab-simplified.tsx",
+      "routing": "Business mode determines which POS interface is rendered via BusinessModeProvider context",
+      "components": {
+        "main": "POSTab - Main POS component that routes to mode-specific implementations",
+        "restaurant": "POSTab (default in pos-tab-simplified.tsx)",
+        "retail": "RetailPOSTab (retail-pos.tsx)",
+        "rental": "RentalPOSTab (rental-pos.tsx)"
+      },
+      "sharedComponents": {
+        "paymentDialog": "client/src/components/payment-dialog.tsx",
+        "floorPlan": "client/src/components/floor-plan/enhanced-floor-plan.tsx",
+        "modeSwitcher": "client/src/components/mode-switcher.tsx"
+      }
+    },
+
+    "businessModes": {
+      "restaurant": {
+        "file": "client/src/pages/tab-content/pos-tab-simplified.tsx",
+        "description": "Full-service restaurant POS with menu management, table selection, reservations, and order processing",
+        
+        "interfaces": {
+          "Table": {
+            "id": "number",
+            "tableNumber": "string",
+            "capacity": "number",
+            "status": "'available' | 'occupied' | 'reserved'"
+          },
+          "InviteData": {
+            "qrCode": "string",
+            "inviteCode": "string",
+            "orderId": "string",
+            "tableNumber": "string",
+            "reservationId": "string (optional)",
+            "expiresAt": "Date"
+          },
+          "Reservation": {
+            "id": "string",
+            "name": "string",
+            "phone": "string",
+            "email": "string (optional)",
+            "date": "string",
+            "time": "string",
+            "partySize": "number",
+            "table": "Table (optional)",
+            "notes": "string (optional)",
+            "inviteCode": "string (optional)",
+            "status": "'pending' | 'confirmed' | 'seated' | 'completed' | 'cancelled'",
+            "createdAt": "Date"
+          },
+          "MenuItem": {
+            "id": "number",
+            "name": "string",
+            "price": "number",
+            "category": "string",
+            "description": "string",
+            "imageUrl": "string (optional)",
+            "syncedFromMainApp": "boolean (optional)",
+            "lastSyncedAt": "Date (optional)"
+          },
+          "CartItem": {
+            "id": "number",
+            "name": "string",
+            "price": "number",
+            "quantity": "number",
+            "notes": "string (optional)",
+            "imageUrl": "string (optional)"
+          }
+        },
+
+        "features": {
+          "orderTypes": {
+            "dineIn": {
+              "description": "In-restaurant dining",
+              "requiresTable": true,
+              "features": ["Table selection", "Floor plan view", "Invite code generation"]
+            },
+            "delivery": {
+              "description": "Delivery orders",
+              "requiresCustomerInfo": true,
+              "fields": ["name", "phone", "address"]
+            },
+            "pickup": {
+              "description": "Customer pickup orders",
+              "requiresCustomerInfo": true,
+              "fields": ["name", "phone"]
+            }
+          },
+          "menuManagement": {
+            "categories": [
+              { "id": "starters", "name": "Starters", "icon": "🥗" },
+              { "id": "mains", "name": "Main Course", "icon": "🍽️" },
+              { "id": "seafood", "name": "Seafood", "icon": "🦞" },
+              { "id": "desserts", "name": "Desserts", "icon": "🍰" },
+              { "id": "drinks", "name": "Drinks", "icon": "🍹" }
+            ],
+            "itemCustomization": {
+              "quantity": true,
+              "notes": true,
+              "modifiers": false
+            }
+          },
+          "tableManagement": {
+            "floorPlanView": true,
+            "statusTracking": ["available", "occupied", "reserved"],
+            "capacityDisplay": true
+          },
+          "reservations": {
+            "createReservation": true,
+            "fields": ["name", "phone", "email", "date", "time", "partySize", "table", "notes"],
+            "inviteCodeGeneration": true,
+            "qrCodeGeneration": true
+          },
+          "inviteCodes": {
+            "format": "4 numbers + 2 letters (e.g., 1234AB)",
+            "expiryTime": "24 hours",
+            "useCases": ["Pool payment", "Reservation tracking", "Order tracking"]
+          },
+          "cartManagement": {
+            "addItems": true,
+            "removeItems": true,
+            "updateQuantity": true,
+            "itemNotes": true,
+            "subtotalCalculation": true
+          }
+        },
+
+        "state": {
+          "cart": "CartItem[]",
+          "orderType": "'dine-in' | 'delivery' | 'pickup'",
+          "customerName": "string",
+          "customerPhone": "string",
+          "customerAddress": "string",
+          "selectedTable": "Table | null",
+          "showPaymentDialog": "boolean",
+          "showInviteDialog": "boolean",
+          "inviteData": "InviteData | null",
+          "showReservationDialog": "boolean",
+          "reservations": "Reservation[]",
+          "showCustomizeDialog": "boolean",
+          "itemToCustomize": "MenuItem | null",
+          "showFloorPlanDialog": "boolean",
+          "activeCategory": "string"
+        },
+
+        "mockData": {
+          "menuItems": [
+            { "id": 1, "name": "Grilled Salmon", "price": 24.99, "category": "seafood", "description": "Fresh salmon with lemon butter sauce and seasonal vegetables" },
+            { "id": 2, "name": "Ribeye Steak", "price": 29.99, "category": "mains", "description": "Prime cut 10oz ribeye with roasted vegetables and house sauce" },
+            { "id": 3, "name": "Caesar Salad", "price": 10.99, "category": "starters", "description": "Classic Caesar salad with our signature house dressing and croutons" },
+            { "id": 4, "name": "Tropical Fruit Platter", "price": 12.99, "category": "desserts", "description": "Selection of seasonal tropical fruits with honey yogurt dip" },
+            { "id": 5, "name": "Sparkling Water", "price": 3.99, "category": "drinks", "description": "Refreshing sparkling mineral water with lime" },
+            { "id": 6, "name": "Lobster Bisque", "price": 16.99, "category": "starters", "description": "Creamy lobster soup with herb croutons and fresh chives" },
+            { "id": 7, "name": "Bonaire Seafood Pasta", "price": 22.99, "category": "mains", "description": "Fresh pasta with local seafood in white wine sauce" }
+          ],
+          "tables": [
+            { "id": 1, "tableNumber": "1", "capacity": 2, "status": "available" },
+            { "id": 2, "tableNumber": "2", "capacity": 4, "status": "occupied" },
+            { "id": 3, "tableNumber": "3", "capacity": 6, "status": "reserved" },
+            { "id": 4, "tableNumber": "4", "capacity": 4, "status": "available" }
+          ]
+        }
+      },
+
+      "retail": {
+        "file": "client/src/pages/tab-content/retail-pos.tsx",
+        "description": "Retail store POS with barcode scanning, weight-based pricing, and product checkout",
+
+        "interfaces": {
+          "RetailProduct": {
+            "id": "string",
+            "name": "string",
+            "price": "number (Base price or price per unit for weight-based items)",
+            "category": "string",
+            "description": "string",
+            "barcode": "string (optional)",
+            "sku": "string",
+            "stock": "number",
+            "imageUrl": "string (optional)",
+            "brand": "string (optional)",
+            "weight": "string (optional, display weight like '330ml', '150g')",
+            "onSale": "boolean (optional)",
+            "salePrice": "number (optional)",
+            "byWeight": "boolean (optional, true for items sold by weight)",
+            "unit": "'lb' | 'kg' (optional)",
+            "pricePerUnit": "number (optional)",
+            "scannable": "boolean (optional, false for produce items)"
+          },
+          "CartItem": {
+            "id": "string",
+            "name": "string",
+            "price": "number (Total line price or unit price)",
+            "quantity": "number",
+            "sku": "string",
+            "barcode": "string (optional)",
+            "brand": "string (optional)",
+            "imageUrl": "string (optional)",
+            "salePrice": "number (optional)",
+            "isWeighted": "boolean (optional)",
+            "weight": "number (optional, weight in lb/kg)",
+            "unitPrice": "number (optional)",
+            "unit": "'lb' | 'kg' (optional)"
+          }
+        },
+
+        "features": {
+          "barcodeScanning": {
+            "enabled": true,
+            "autoFocus": true,
+            "productLookup": "By barcode field in product data",
+            "outOfStockHandling": true,
+            "unknownBarcodeHandling": true
+          },
+          "productCategories": {
+            "scannable": [
+              { "id": "beverages", "name": "Beverages", "icon": "🥤" },
+              { "id": "snacks", "name": "Snacks", "icon": "🍿" },
+              { "id": "bakery", "name": "Bakery", "icon": "🍞" },
+              { "id": "dairy", "name": "Dairy", "icon": "🥛" },
+              { "id": "household", "name": "Household", "icon": "🧽" },
+              { "id": "electronics", "name": "Electronics", "icon": "📱" },
+              { "id": "pharmacy", "name": "Pharmacy", "icon": "💊" }
+            ],
+            "unscannable": [
+              { "id": "fruits", "name": "Fruits", "icon": "🍎" },
+              { "id": "vegetables", "name": "Vegetables", "icon": "🥕" },
+              { "id": "other", "name": "Other (Bulk)", "icon": "⚖️" }
+            ]
+          },
+          "weightBasedPricing": {
+            "enabled": true,
+            "units": ["lb", "kg"],
+            "weightInputDialog": true,
+            "priceCalculation": "weight * pricePerUnit"
+          },
+          "salesAndDiscounts": {
+            "onSaleFlag": true,
+            "salePriceField": true,
+            "automaticPriceSelection": true
+          },
+          "productSearch": {
+            "fields": ["name", "sku", "barcode", "brand"]
+          },
+          "customerInfo": {
+            "optional": true,
+            "fields": ["name", "phone", "email"]
+          },
+          "taxCalculation": {
+            "rate": 0.085,
+            "description": "8.5% sales tax"
+          }
+        },
+
+        "state": {
+          "cart": "CartItem[]",
+          "barcodeInput": "string",
+          "isScanning": "boolean",
+          "searchQuery": "string",
+          "customerName": "string",
+          "customerPhone": "string",
+          "customerEmail": "string",
+          "showPaymentDialog": "boolean",
+          "activeCategory": "string",
+          "showWeightDialog": "boolean",
+          "selectedProduct": "RetailProduct | null",
+          "weightValue": "string"
+        },
+
+        "mockData": {
+          "scannableProducts": [
+            { "id": "prod-001", "name": "Coca Cola 330ml", "price": 1.50, "category": "beverages", "barcode": "5000112548167", "sku": "COKE-330", "stock": 150, "brand": "Coca Cola", "scannable": true },
+            { "id": "prod-002", "name": "Lay's Classic Chips 150g", "price": 2.99, "category": "snacks", "barcode": "0028400064774", "sku": "LAYS-150", "stock": 85, "brand": "Lay's", "onSale": true, "salePrice": 2.49, "scannable": true },
+            { "id": "prod-003", "name": "Wonder Bread White 680g", "price": 3.25, "category": "bakery", "barcode": "0063211025109", "sku": "WB-680", "stock": 42, "brand": "Wonder Bread", "scannable": true },
+            { "id": "prod-004", "name": "Tide Detergent 2L", "price": 8.99, "category": "household", "barcode": "0037000302261", "sku": "TIDE-2L", "stock": 28, "brand": "Tide", "scannable": true },
+            { "id": "prod-006", "name": "iPhone Charger Cable", "price": 19.99, "category": "electronics", "barcode": "0190199534377", "sku": "IPHONE-CABLE", "stock": 15, "brand": "Apple", "onSale": true, "salePrice": 14.99, "scannable": true },
+            { "id": "prod-007", "name": "Advil Pain Relief 50ct", "price": 7.49, "category": "pharmacy", "barcode": "0573301200500", "sku": "ADVIL-50", "stock": 67, "brand": "Advil", "scannable": true },
+            { "id": "prod-008", "name": "Milk Whole 1 Gallon", "price": 3.79, "category": "dairy", "barcode": "0041303002124", "sku": "MILK-GAL", "stock": 38, "brand": "Fresh Dairy", "scannable": true }
+          ],
+          "weightBasedProducts": [
+            { "id": "fruit-001", "name": "Bananas", "price": 0.89, "category": "fruits", "sku": "BANANA-LB", "byWeight": true, "unit": "lb", "pricePerUnit": 0.89, "scannable": false },
+            { "id": "fruit-002", "name": "Apples - Red Delicious", "price": 1.49, "category": "fruits", "sku": "APPLE-RED-LB", "byWeight": true, "unit": "lb", "pricePerUnit": 1.49, "scannable": false },
+            { "id": "fruit-003", "name": "Oranges", "price": 1.29, "category": "fruits", "sku": "ORANGE-LB", "byWeight": true, "unit": "lb", "pricePerUnit": 1.29, "scannable": false },
+            { "id": "veg-001", "name": "Potatoes - Russet", "price": 0.99, "category": "vegetables", "sku": "POTATO-LB", "byWeight": true, "unit": "lb", "pricePerUnit": 0.99, "scannable": false },
+            { "id": "veg-002", "name": "Onions - Yellow", "price": 1.19, "category": "vegetables", "sku": "ONION-LB", "byWeight": true, "unit": "lb", "pricePerUnit": 1.19, "scannable": false },
+            { "id": "veg-003", "name": "Carrots", "price": 1.39, "category": "vegetables", "sku": "CARROT-LB", "byWeight": true, "unit": "lb", "pricePerUnit": 1.39, "scannable": false },
+            { "id": "other-001", "name": "Bulk Rice - White", "price": 2.49, "category": "other", "sku": "RICE-LB", "byWeight": true, "unit": "lb", "pricePerUnit": 2.49, "scannable": false },
+            { "id": "other-002", "name": "Bulk Nuts - Mixed", "price": 6.99, "category": "other", "sku": "NUTS-LB", "byWeight": true, "unit": "lb", "pricePerUnit": 6.99, "scannable": false }
+          ]
+        }
+      },
+
+      "rental": {
+        "file": "client/src/pages/tab-content/rental-pos.tsx",
+        "description": "Rental business POS with asset booking, time-based pricing, and availability tracking",
+
+        "interfaces": {
+          "RentalAsset": {
+            "id": "string",
+            "name": "string",
+            "category": "string",
+            "description": "string",
+            "pricePerDay": "number",
+            "pricePerHour": "number",
+            "available": "boolean",
+            "imageUrl": "string (optional)",
+            "features": "string[]"
+          },
+          "RentalCartItem": {
+            "id": "string",
+            "name": "string",
+            "pricePerDay": "number",
+            "pricePerHour": "number",
+            "duration": "number",
+            "durationType": "'hour' | 'day'",
+            "totalPrice": "number",
+            "startDate": "string",
+            "startTime": "string"
+          }
+        },
+
+        "features": {
+          "assetCategories": [
+            { "id": "outdoor", "name": "Outdoor Sports", "icon": "🚴" },
+            { "id": "water", "name": "Water Sports", "icon": "🏄" },
+            { "id": "camping", "name": "Camping", "icon": "⛺" },
+            { "id": "beach", "name": "Beach", "icon": "🏖️" }
+          ],
+          "timeBasedPricing": {
+            "hourlyRates": true,
+            "dailyRates": true,
+            "durationInput": true,
+            "priceCalculation": "pricePerUnit * duration"
+          },
+          "availabilityTracking": {
+            "realTimeStatus": true,
+            "statusBadge": true,
+            "unavailableItemsDisabled": true
+          },
+          "rentalDetails": {
+            "dateSelection": true,
+            "timeSelection": true,
+            "durationTypeSelection": true,
+            "durationQuantity": true
+          },
+          "customerVerification": {
+            "required": true,
+            "fields": ["name", "phone", "email (optional)", "ID/License"]
+          },
+          "assetFeatures": {
+            "display": true,
+            "badges": true
+          },
+          "taxCalculation": {
+            "rate": 0.085,
+            "description": "8.5% tax"
+          }
+        },
+
+        "state": {
+          "cart": "RentalCartItem[]",
+          "customerName": "string",
+          "customerPhone": "string",
+          "customerEmail": "string",
+          "customerID": "string",
+          "showPaymentDialog": "boolean",
+          "activeCategory": "string",
+          "rentalDate": "string",
+          "rentalTime": "string",
+          "selectedAsset": "RentalAsset | null",
+          "rentalDuration": "number",
+          "durationType": "'hour' | 'day'"
+        },
+
+        "mockData": {
+          "assets": [
+            { "id": "asset-001", "name": "Mountain Bike", "category": "outdoor", "description": "High-quality mountain bike suitable for all terrains", "pricePerDay": 25.00, "pricePerHour": 5.00, "available": true, "features": ["Helmet included", "21-speed", "GPS tracker"] },
+            { "id": "asset-002", "name": "Kayak - Single", "category": "water", "description": "Single-person kayak with paddle and life jacket", "pricePerDay": 35.00, "pricePerHour": 8.00, "available": true, "features": ["Paddle included", "Life jacket", "Waterproof bag"] },
+            { "id": "asset-003", "name": "Camping Tent (4-person)", "category": "camping", "description": "Spacious 4-person tent for camping adventures", "pricePerDay": 20.00, "pricePerHour": 0, "available": true, "features": ["Stakes included", "Rainfly", "Setup guide"] },
+            { "id": "asset-004", "name": "Surfboard", "category": "water", "description": "Professional surfboard for experienced surfers", "pricePerDay": 30.00, "pricePerHour": 7.00, "available": false, "features": ["Wax included", "Leash", "Fins"] },
+            { "id": "asset-005", "name": "Beach Umbrella", "category": "beach", "description": "Large beach umbrella with sand anchor", "pricePerDay": 15.00, "pricePerHour": 3.00, "available": true, "features": ["Sand anchor", "UV protection", "Wind resistant"] }
+          ]
+        }
+      }
+    },
+
+    "paymentSystem": {
+      "file": "client/src/components/payment-dialog.tsx",
+      "description": "Unified payment processing dialog used by all POS modes",
+
+      "interfaces": {
+        "PaymentItem": {
+          "id": "string",
+          "name": "string",
+          "price": "number",
+          "quantity": "number",
+          "discount": "number (optional)",
+          "note": "string (optional)"
+        },
+        "PaymentDialogProps": {
+          "open": "boolean",
+          "onClose": "() => void",
+          "onPaymentComplete": "(paymentData: PaymentData) => void",
+          "tableInfo": "{ tableNumber: string, numberOfPeople: number } (optional)",
+          "orderInfo": "{ orderId: string, customerName?: string, phoneNumber?: string } (optional)",
+          "items": "PaymentItem[]",
+          "subtotal": "number",
+          "taxRate": "number (default: 0.06)",
+          "tipSuggestions": "number[] (default: [15, 18, 20])",
+          "serviceFee": "number (default: 0)",
+          "isOnlineOrder": "boolean (default: false)",
+          "orderType": "'dine-in' | 'takeout' | 'delivery' | 'retail' | 'rental' (default: 'dine-in')"
+        },
+        "PaymentData": {
+          "paymentMethod": "string",
+          "orderId": "string (optional)",
+          "tableNumber": "string (optional)",
+          "amount": "number",
+          "tip": "number",
+          "total": "number",
+          "change": "number (optional)",
+          "cardLastFour": "string (optional)",
+          "receiptType": "'email' | 'print' | 'none' (optional)",
+          "receiptEmail": "string (optional)",
+          "timestamp": "Date",
+          "inviteCode": "string (optional)",
+          "qrCodeUrl": "string (optional)",
+          "poolMembers": "Array<{ name: string, contribution: number, paid: boolean, paymentMethod?: string }> (optional)",
+          "transactionFee": "number (optional)",
+          "transactionFeeRate": "string (optional)",
+          "transactionFeePaidBy": "'consumer' | 'business' (optional)"
+        }
+      },
+
+      "features": {
+        "paymentMethods": ["card", "cash", "qr", "wallet"],
+        "tabs": ["summary", "payment", "receipt"],
+        "poolPayment": {
+          "enabled": true,
+          "location": "Inside Payment tab as toggle",
+          "memberPaymentMethods": ["card", "cash", "wallet"]
+        },
+        "transactionFees": {
+          "inPerson": { "rate": "1.9% + $0.10", "paidBy": "business" },
+          "online": { "rate": "1.9% + $0.12", "paidBy": "consumer" }
+        },
+        "tipOptions": {
+          "percentages": [15, 18, 20],
+          "noTip": true,
+          "customAmount": true
+        },
+        "receiptOptions": {
+          "print": true,
+          "email": true,
+          "none": true
+        },
+        "splitBill": {
+          "enabled": true,
+          "minSplit": 2,
+          "maxSplit": 20
+        },
+        "walletPayment": {
+          "balanceCheck": true,
+          "biometricVerification": true,
+          "transactionIdGeneration": true
+        }
+      }
+    },
+
+    "uiComponents": {
+      "layout": {
+        "structure": "2-column grid on large screens (2/3 + 1/3)",
+        "mobileLayout": "Single column stacked"
+      },
+      "cards": {
+        "usage": "Section containers for categories, cart, customer info",
+        "styling": "shadcn/ui Card components"
+      },
+      "buttons": {
+        "primary": "Action buttons (checkout, add to cart)",
+        "outline": "Secondary actions (cancel, clear)",
+        "destructive": "Remove/delete actions"
+      },
+      "badges": {
+        "usage": "Status indicators, sale tags, cart count"
+      },
+      "dialogs": {
+        "usage": "Payment, customization, floor plan, reservations"
+      }
+    },
+
+    "dependencies": {
+      "ui": ["@/components/ui/button", "@/components/ui/card", "@/components/ui/tabs", "@/components/ui/input", "@/components/ui/label", "@/components/ui/dialog", "@/components/ui/badge", "@/components/ui/separator", "@/components/ui/radio-group", "@/components/ui/select", "@/components/ui/scroll-area"],
+      "icons": ["lucide-react"],
+      "state": ["react (useState, useRef, useEffect)"],
+      "toast": ["@/hooks/use-toast"],
+      "seo": ["react-helmet-async"],
+      "context": ["@/components/mode-switcher (useBusinessMode)"]
+    }
+  }
+}
