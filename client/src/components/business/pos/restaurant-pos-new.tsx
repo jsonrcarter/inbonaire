@@ -224,6 +224,66 @@ const defaultMenuItems: MenuItem[] = [
     imageUrl: 'https://images.unsplash.com/photo-1563379926898-05f4575a45d8?w=500&auto=format',
     syncedFromMainApp: true,
     lastSyncedAt: new Date()
+  },
+  { 
+    id: 8, 
+    name: 'Chicken Wings', 
+    price: 14.99, 
+    category: 'starters', 
+    description: 'Crispy buffalo wings with blue cheese dip and celery sticks', 
+    imageUrl: 'https://images.unsplash.com/photo-1567620832903-9fc6debc209f?w=500&auto=format',
+    syncedFromMainApp: true,
+    lastSyncedAt: new Date()
+  },
+  { 
+    id: 9, 
+    name: 'Margherita Pizza', 
+    price: 18.99, 
+    category: 'mains', 
+    description: 'Classic Italian pizza with fresh mozzarella, tomato, and basil', 
+    imageUrl: 'https://images.unsplash.com/photo-1574071318508-1cdbab80d002?w=500&auto=format',
+    syncedFromMainApp: true,
+    lastSyncedAt: new Date()
+  },
+  { 
+    id: 10, 
+    name: 'Shrimp Cocktail', 
+    price: 19.99, 
+    category: 'seafood', 
+    description: 'Jumbo shrimp served chilled with spicy cocktail sauce', 
+    imageUrl: 'https://images.unsplash.com/photo-1565680018093-ebb6b9ab5460?w=500&auto=format',
+    syncedFromMainApp: true,
+    lastSyncedAt: new Date()
+  },
+  { 
+    id: 11, 
+    name: 'Chocolate Lava Cake', 
+    price: 9.99, 
+    category: 'desserts', 
+    description: 'Warm chocolate cake with molten center and vanilla ice cream', 
+    imageUrl: 'https://images.unsplash.com/photo-1624353365286-3f8d62daad51?w=500&auto=format',
+    syncedFromMainApp: true,
+    lastSyncedAt: new Date()
+  },
+  { 
+    id: 12, 
+    name: 'Mojito', 
+    price: 8.99, 
+    category: 'drinks', 
+    description: 'Fresh mint, lime, rum, and soda water - a Caribbean classic', 
+    imageUrl: 'https://images.unsplash.com/photo-1551538827-9c037cb4f32a?w=500&auto=format',
+    syncedFromMainApp: true,
+    lastSyncedAt: new Date()
+  },
+  { 
+    id: 13, 
+    name: 'Fish Tacos', 
+    price: 15.99, 
+    category: 'seafood', 
+    description: 'Grilled mahi-mahi with cabbage slaw and chipotle mayo', 
+    imageUrl: 'https://images.unsplash.com/photo-1551504734-5ee1c4a1479b?w=500&auto=format',
+    syncedFromMainApp: true,
+    lastSyncedAt: new Date()
   }
 ];
 
