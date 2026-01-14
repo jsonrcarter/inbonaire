@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { MessageSquare, User, DollarSign, Clock } from "lucide-react";
+import { MessageSquare, User, DollarSign, Clock, ShoppingCart } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 interface Client {
   id: number;
@@ -23,10 +24,20 @@ export default function MyPeoplePage() {
     <div className="container max-w-7xl mx-auto p-4 pb-24">
       <h1 className="text-2xl font-bold mb-6">My People</h1>
       
-      <div className="grid gap-6 lg:grid-cols-3">
-        {/* Chat Section */}
-        <div className="lg:col-span-2 space-y-6">
-          <Card className="h-[500px] flex flex-col">
+      <Tabs defaultValue="communication" className="w-full">
+        <TabsList className="mb-6">
+          <TabsTrigger value="communication" className="flex items-center gap-2">
+            <MessageSquare className="h-4 w-4" />
+            Communication
+          </TabsTrigger>
+          <TabsTrigger value="top-clients" className="flex items-center gap-2">
+            <User className="h-4 w-4" />
+            Top Clients
+          </TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="communication">
+          <Card className="h-[600px] flex flex-col">
             <CardHeader className="border-b">
               <div className="flex items-center gap-2">
                 <MessageSquare className="h-5 w-5 text-primary" />
@@ -42,10 +53,9 @@ export default function MyPeoplePage() {
               </div>
             </CardContent>
           </Card>
-        </div>
+        </TabsContent>
 
-        {/* Top Clients Section */}
-        <div className="space-y-6">
+        <TabsContent value="top-clients">
           <Card>
             <CardHeader>
               <div className="flex items-center gap-2">
@@ -54,10 +64,12 @@ export default function MyPeoplePage() {
               </div>
             </CardHeader>
             <CardContent>
-              <ScrollArea className="h-[400px]">
-                <div className="space-y-4">
+              <ScrollArea className="h-[500px]">
+                <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
                   {Array.isArray(clients) && clients.length === 0 ? (
-                    <p className="text-center py-8 text-muted-foreground">No client data available yet</p>
+                    <div className="col-span-full text-center py-12 text-muted-foreground">
+                      No client data available yet
+                    </div>
                   ) : (
                     Array.isArray(clients) && clients.map((client) => (
                       <div key={client.id} className="p-4 border rounded-lg space-y-2">
@@ -85,8 +97,8 @@ export default function MyPeoplePage() {
               </ScrollArea>
             </CardContent>
           </Card>
-        </div>
-      </div>
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }
