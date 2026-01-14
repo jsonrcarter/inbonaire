@@ -10,27 +10,27 @@ const adsByCategory = {
   food: [
     {
       id: 1,
-      title: "Discover Paradise Diving",
-      description: "20% off for certified divers. Book now!",
-      imageUrl: "https://images.unsplash.com/photo-1544551763-46a013bb70d5",
-      businessName: "Bonaire Dive Center",
-      link: "/business/3"
-    },
-    {
-      id: 2,
       title: "Weekend Brunch Special",
       description: "Complimentary mimosa with any brunch entree",
       imageUrl: "https://images.unsplash.com/photo-1414235077428-338989a2e8c0",
-      businessName: "Island Cafe",
-      link: "/business/2"
+      businessName: "Green Island Cafe",
+      link: "/business/27493"
+    },
+    {
+      id: 2,
+      title: "Flamingo Special Menu",
+      description: "Try our signature Caribbean dishes",
+      imageUrl: "https://images.unsplash.com/photo-1555939594-58d7cb561ad1",
+      businessName: "Flamingo Bistro",
+      link: "/business/27494"
     },
     {
       id: 3,
       title: "Sunset Cocktails",
       description: "Buy one, get one free from 5-7pm daily",
       imageUrl: "https://images.unsplash.com/photo-1536935338788-846bb9981813",
-      businessName: "Karel's Beach Bar",
-      link: "/business/11"
+      businessName: "Beach Bar",
+      link: "/business/27495"
     }
   ],
   shopping: [
@@ -39,24 +39,24 @@ const adsByCategory = {
       title: "Exclusive Souvenirs",
       description: "Handcrafted gifts from local artisans. 15% off your first purchase!",
       imageUrl: "https://images.unsplash.com/photo-1583940447650-4ad94e4a6b83",
-      businessName: "Bonaire Gift Shop",
-      link: "/business/5"
+      businessName: "Bonaire Treasures",
+      link: "/business/27500"
     },
     {
       id: 2,
-      title: "Weekend Fashion Sale",
-      description: "Up to 30% off select summer styles",
-      imageUrl: "https://images.unsplash.com/photo-1540221652346-e5dd6b50f3e7",
-      businessName: "Island Fashion",
-      link: "/business/6"
+      title: "Weekly Grocery Deals",
+      description: "Fresh produce and local favorites",
+      imageUrl: "https://images.unsplash.com/photo-1542838132-92c53300491e",
+      businessName: "Van den Tweel Supermarket",
+      link: "/business/27501"
     },
     {
       id: 3,
-      title: "Dive Gear Clearance",
-      description: "Professional equipment at unbeatable prices",
-      imageUrl: "https://images.unsplash.com/photo-1501561942-ec1065c4f3cb",
-      businessName: "Bonaire Dive Equipment",
-      link: "/business/7"
+      title: "Art Gallery Exhibition",
+      description: "Discover unique Caribbean artwork",
+      imageUrl: "https://images.unsplash.com/photo-1513519245088-0e12902e35a6",
+      businessName: "Elements Art Gallery",
+      link: "/business/27502"
     }
   ],
   events: [
@@ -66,7 +66,7 @@ const adsByCategory = {
       description: "Get your tickets for the island's biggest racing event",
       imageUrl: "https://images.unsplash.com/photo-1528155124528-06c125d81e89",
       businessName: "Bonaire Events Committee",
-      link: "/events/5"
+      link: "/events"
     },
     {
       id: 2,
@@ -74,7 +74,7 @@ const adsByCategory = {
       description: "Experience local cuisine and entertainment",
       imageUrl: "https://images.unsplash.com/photo-1555939594-58d7cb561ad1",
       businessName: "Tourism Corporation Bonaire",
-      link: "/events/9"
+      link: "/events"
     },
     {
       id: 3,
@@ -82,33 +82,33 @@ const adsByCategory = {
       description: "Annual underwater photography competition",
       imageUrl: "https://images.unsplash.com/photo-1604715892639-22e08a0f0b1f",
       businessName: "Bonaire Marine Park",
-      link: "/events/12"
+      link: "/events"
     }
   ],
   services: [
     {
       id: 1,
-      title: "Premium Car Rental",
-      description: "Explore Bonaire at your own pace. 10% off with code INBONAIRE",
-      imageUrl: "https://images.unsplash.com/photo-1533473359331-0135ef1b58bf",
-      businessName: "Island Wheels",
-      link: "/business/9"
-    },
-    {
-      id: 2,
-      title: "Onsite Tech Support",
-      description: "Vacation IT problems? We'll come to you!",
-      imageUrl: "https://images.unsplash.com/photo-1580795479023-9b93a11b834d",
-      businessName: "Bonaire Tech Solutions",
-      link: "/business/12"
-    },
-    {
-      id: 3,
       title: "Wellness Spa Retreat",
       description: "Book a package and get a free upgrade",
       imageUrl: "https://images.unsplash.com/photo-1544161515-4ab6ce6db874",
-      businessName: "Flamingo Wellness Spa",
-      link: "/business/15"
+      businessName: "Island Wellness Spa",
+      link: "/business/27492"
+    },
+    {
+      id: 2,
+      title: "Premium Car Rental",
+      description: "Explore Bonaire at your own pace. 10% off with code INBONAIRE",
+      imageUrl: "https://images.unsplash.com/photo-1533473359331-0135ef1b58bf",
+      businessName: "AB Car Rental",
+      link: "/business/27504"
+    },
+    {
+      id: 3,
+      title: "Island Adventures",
+      description: "Discover Bonaire's hidden gems with our guided tours",
+      imageUrl: "https://images.unsplash.com/photo-1469854523086-cc02fe5d8800",
+      businessName: "Bonaire Tours & Adventures",
+      link: "/business/27505"
     }
   ]
 };
