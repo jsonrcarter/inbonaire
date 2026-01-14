@@ -724,8 +724,8 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
   const { toast } = useToast();
   
   // Fetch menu items from API if available
-  const { data: apiMenuItems } = useQuery<any[]>({
-    queryKey: ['/api/business', business?.id, 'menu-items'],
+  const { data: apiMenuItems, isLoading: isLoadingMenu } = useQuery<any[]>({
+    queryKey: ['/api/business/menu-items'],
     enabled: !!business?.id,
   });
   

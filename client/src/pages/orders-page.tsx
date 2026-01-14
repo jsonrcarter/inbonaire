@@ -12,7 +12,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Store, Clock, CheckCircle, XCircle, Package, ShoppingCart, Receipt, ClipboardList, UtensilsCrossed, Briefcase, Car, Ticket } from "lucide-react";
 import { formatCurrency } from "@/lib/utils/formatting";
 import { useLanguage } from "@/hooks/use-language";
-import { RestaurantPOS } from "@/components/business/pos/restaurant-pos";
+import { RestaurantPOS } from "@/components/business/pos/restaurant-pos-new";
 import { RetailPOS } from "@/components/business/pos/retail-pos";
 import { ServicesPOS } from "@/components/business/pos/services-pos";
 import { RentalPOS } from "@/components/business/pos/rental-pos";
