@@ -502,33 +502,7 @@ export default function BusinessDashboardPage() {
                 </Card>
               </div>
 
-              {/* Ad Credit Balance Card */}
-              {creditInfo && (
-                <Card className="border-emerald-200 bg-gradient-to-r from-emerald-50 to-teal-50 dark:from-emerald-950/30 dark:to-teal-950/30">
-                  <CardContent className="p-6">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-4">
-                        <div className="w-12 h-12 rounded-lg bg-emerald-100 dark:bg-emerald-900/50 flex items-center justify-center">
-                          <Coins className="h-6 w-6 text-emerald-600 dark:text-emerald-400" />
-                        </div>
-                        <div>
-                          <p className="text-sm text-emerald-700 dark:text-emerald-300 font-medium">
-                            {creditInfo.creditType === 'AD_ONLY' ? 'Advertisement Credit' : 'Business Credit'}
-                          </p>
-                          <p className="text-3xl font-bold text-emerald-800 dark:text-emerald-200">
-                            ${creditInfo.balance}
-                          </p>
-                        </div>
-                      </div>
-                      <Badge variant={creditInfo.hasCredit ? "default" : "secondary"}>
-                        {creditInfo.hasCredit ? 'Active' : 'No Credit'}
-                      </Badge>
-                    </div>
-                  </CardContent>
-                </Card>
-              )}
-
-                <Separator className="my-6" />
+              <Separator className="my-6" />
 
                 {/* Quick Actions Grid */}
                 <Card>
