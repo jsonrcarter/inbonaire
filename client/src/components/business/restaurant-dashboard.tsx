@@ -746,6 +746,79 @@ export function RestaurantDashboard({ businessAccount, business, initialTab = "o
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Editor Dialogs - conditionally rendered to avoid accessing undefined properties */}
+      {isAboutEditorOpen && (
+        <AboutEditor
+          isOpen={isAboutEditorOpen}
+          onClose={() => setIsAboutEditorOpen(false)}
+          business={business}
+        />
+      )}
+
+      {isContactEditorOpen && (
+        <ContactInfoEditor
+          isOpen={isContactEditorOpen}
+          onClose={() => setIsContactEditorOpen(false)}
+          business={business}
+        />
+      )}
+
+      {isHoursEditorOpen && (
+        <BusinessHoursEditor
+          isOpen={isHoursEditorOpen}
+          onClose={() => setIsHoursEditorOpen(false)}
+          business={business}
+        />
+      )}
+
+      {isGalleryEditorOpen && (
+        <GalleryEditor
+          isOpen={isGalleryEditorOpen}
+          onClose={() => setIsGalleryEditorOpen(false)}
+          business={business}
+        />
+      )}
+
+      {isHeroEditorOpen && (
+        <HeroImageEditor
+          isOpen={isHeroEditorOpen}
+          onClose={() => setIsHeroEditorOpen(false)}
+          business={business}
+        />
+      )}
+
+      {isFeaturesEditorOpen && (
+        <KeyFeaturesEditor
+          isOpen={isFeaturesEditorOpen}
+          onClose={() => setIsFeaturesEditorOpen(false)}
+          business={business}
+        />
+      )}
+
+      {isOrderTypesEditorOpen && (
+        <DeliverySettingsEditor
+          isOpen={isOrderTypesEditorOpen}
+          onClose={() => setIsOrderTypesEditorOpen(false)}
+          business={business}
+        />
+      )}
+
+      {isChefEditorOpen && (
+        <ChefProfileEditor
+          isOpen={isChefEditorOpen}
+          onClose={() => setIsChefEditorOpen(false)}
+          business={business}
+        />
+      )}
+
+      {isAddListingOpen && (
+        <AddListingModal
+          isOpen={isAddListingOpen}
+          onClose={() => setIsAddListingOpen(false)}
+          businessId={business?.id}
+        />
+      )}
     </div>
   );
 }
