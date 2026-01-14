@@ -69,7 +69,7 @@ import {
 import { AddListingModal } from "@/components/add-listing-modal";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
-import { ShoppingCart } from "lucide-react";
+import { ShoppingCart, Car, Ticket } from "lucide-react";
 import { useLanguage } from "@/hooks/use-language";
 
 interface ServiceDashboardProps {
@@ -499,26 +499,43 @@ export function ServiceDashboard({ businessAccount, business, initialTab = "over
         </TabsContent>
 
         <TabsContent value="orders">
-          <Tabs defaultValue="active" className="w-full">
-            <TabsList className="mb-4">
-              <TabsTrigger value="active">Orders</TabsTrigger>
-              <TabsTrigger value="services-pos">Services POS</TabsTrigger>
-              <TabsTrigger value="rental-pos">Rental POS</TabsTrigger>
-              <TabsTrigger value="events">Events</TabsTrigger>
-            </TabsList>
-            <TabsContent value="active">
-              <OrderManagement businessId={business.id} businessType="service" />
-            </TabsContent>
-            <TabsContent value="services-pos">
-              <ServicesPOS businessAccount={businessAccount} business={business} />
-            </TabsContent>
-            <TabsContent value="rental-pos">
-              <RentalPOS businessAccount={businessAccount} business={business} />
-            </TabsContent>
-            <TabsContent value="events">
-              <EventsPOS businessAccount={businessAccount} business={business} />
-            </TabsContent>
-          </Tabs>
+          <div className="space-y-4">
+            <div className="flex items-center justify-between">
+              <h2 className="text-xl font-semibold">Orders & Point of Sale</h2>
+            </div>
+            <Tabs defaultValue="active" className="w-full">
+              <TabsList className="grid w-full grid-cols-4 h-auto p-1">
+                <TabsTrigger value="active" className="flex items-center gap-2 py-3">
+                  <ClipboardList className="h-4 w-4" />
+                  <span>Orders</span>
+                </TabsTrigger>
+                <TabsTrigger value="services-pos" className="flex items-center gap-2 py-3 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
+                  <Briefcase className="h-4 w-4" />
+                  <span>Services POS</span>
+                </TabsTrigger>
+                <TabsTrigger value="rental-pos" className="flex items-center gap-2 py-3 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
+                  <Car className="h-4 w-4" />
+                  <span>Rental POS</span>
+                </TabsTrigger>
+                <TabsTrigger value="events" className="flex items-center gap-2 py-3 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
+                  <Ticket className="h-4 w-4" />
+                  <span>Events POS</span>
+                </TabsTrigger>
+              </TabsList>
+              <TabsContent value="active" className="mt-4">
+                <OrderManagement businessId={business.id} businessType="service" />
+              </TabsContent>
+              <TabsContent value="services-pos" className="mt-4">
+                <ServicesPOS businessAccount={businessAccount} business={business} />
+              </TabsContent>
+              <TabsContent value="rental-pos" className="mt-4">
+                <RentalPOS businessAccount={businessAccount} business={business} />
+              </TabsContent>
+              <TabsContent value="events" className="mt-4">
+                <EventsPOS businessAccount={businessAccount} business={business} />
+              </TabsContent>
+            </Tabs>
+          </div>
         </TabsContent>
 
         <TabsContent value="services">

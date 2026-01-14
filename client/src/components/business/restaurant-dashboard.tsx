@@ -74,7 +74,7 @@ import { AddListingModal } from "@/components/add-listing-modal";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { useLanguage } from "@/hooks/use-language";
-import { ShoppingCart } from "lucide-react";
+import { ShoppingCart, ClipboardList, Store, UtensilsCrossed } from "lucide-react";
 
 interface RestaurantDashboardProps {
   businessAccount: any;
@@ -458,22 +458,36 @@ export function RestaurantDashboard({ businessAccount, business, initialTab = "o
         </TabsContent>
 
         <TabsContent value="orders">
-          <Tabs defaultValue="active" className="w-full">
-            <TabsList className="mb-4">
-              <TabsTrigger value="active">Orders</TabsTrigger>
-              <TabsTrigger value="restaurant-pos">Restaurant POS</TabsTrigger>
-              <TabsTrigger value="retail-pos">Retail POS</TabsTrigger>
-            </TabsList>
-            <TabsContent value="active">
-              <OrderManagement businessId={business.id} businessType="restaurant" />
-            </TabsContent>
-            <TabsContent value="restaurant-pos">
-              <RestaurantPOS businessAccount={businessAccount} business={business} />
-            </TabsContent>
-            <TabsContent value="retail-pos">
-              <RetailPOS businessAccount={businessAccount} business={business} />
-            </TabsContent>
-          </Tabs>
+          <div className="space-y-4">
+            <div className="flex items-center justify-between">
+              <h2 className="text-xl font-semibold">Orders & Point of Sale</h2>
+            </div>
+            <Tabs defaultValue="active" className="w-full">
+              <TabsList className="grid w-full grid-cols-3 h-auto p-1">
+                <TabsTrigger value="active" className="flex items-center gap-2 py-3">
+                  <ClipboardList className="h-4 w-4" />
+                  <span>Orders</span>
+                </TabsTrigger>
+                <TabsTrigger value="restaurant-pos" className="flex items-center gap-2 py-3 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
+                  <UtensilsCrossed className="h-4 w-4" />
+                  <span>Restaurant POS</span>
+                </TabsTrigger>
+                <TabsTrigger value="retail-pos" className="flex items-center gap-2 py-3 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
+                  <Store className="h-4 w-4" />
+                  <span>Retail POS</span>
+                </TabsTrigger>
+              </TabsList>
+              <TabsContent value="active" className="mt-4">
+                <OrderManagement businessId={business.id} businessType="restaurant" />
+              </TabsContent>
+              <TabsContent value="restaurant-pos" className="mt-4">
+                <RestaurantPOS businessAccount={businessAccount} business={business} />
+              </TabsContent>
+              <TabsContent value="retail-pos" className="mt-4">
+                <RetailPOS businessAccount={businessAccount} business={business} />
+              </TabsContent>
+            </Tabs>
+          </div>
         </TabsContent>
 
         <TabsContent value="inventory">

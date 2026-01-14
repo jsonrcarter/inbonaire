@@ -68,7 +68,7 @@ import { AddListingModal } from "@/components/add-listing-modal";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { useLanguage } from "@/hooks/use-language";
-import { ShoppingCart, Receipt } from "lucide-react";
+import { ShoppingCart, Receipt, ClipboardList, Store } from "lucide-react";
 
 interface RetailDashboardProps {
   businessAccount: any;
@@ -518,18 +518,29 @@ export function RetailDashboard({ businessAccount, business, initialTab = "overv
         </TabsContent>
 
         <TabsContent value="orders">
-          <Tabs defaultValue="active" className="w-full">
-            <TabsList className="mb-4">
-              <TabsTrigger value="active">Orders</TabsTrigger>
-              <TabsTrigger value="retail-pos">Retail POS</TabsTrigger>
-            </TabsList>
-            <TabsContent value="active">
-              <OrderManagement businessId={business.id} businessType="retail" />
-            </TabsContent>
-            <TabsContent value="retail-pos">
-              <RetailPOS businessAccount={businessAccount} business={business} />
-            </TabsContent>
-          </Tabs>
+          <div className="space-y-4">
+            <div className="flex items-center justify-between">
+              <h2 className="text-xl font-semibold">Orders & Point of Sale</h2>
+            </div>
+            <Tabs defaultValue="active" className="w-full">
+              <TabsList className="grid w-full grid-cols-2 h-auto p-1">
+                <TabsTrigger value="active" className="flex items-center gap-2 py-3">
+                  <ClipboardList className="h-4 w-4" />
+                  <span>Orders</span>
+                </TabsTrigger>
+                <TabsTrigger value="retail-pos" className="flex items-center gap-2 py-3 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
+                  <Store className="h-4 w-4" />
+                  <span>Retail POS</span>
+                </TabsTrigger>
+              </TabsList>
+              <TabsContent value="active" className="mt-4">
+                <OrderManagement businessId={business.id} businessType="retail" />
+              </TabsContent>
+              <TabsContent value="retail-pos" className="mt-4">
+                <RetailPOS businessAccount={businessAccount} business={business} />
+              </TabsContent>
+            </Tabs>
+          </div>
         </TabsContent>
 
         <TabsContent value="inventory">
