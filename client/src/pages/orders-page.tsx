@@ -279,45 +279,18 @@ export default function OrdersPage() {
         <AppHeader title={t('orders.orders')} showBackButton={false} />
         
         <div className="container mx-auto px-4 py-6">
-          <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-            <TabsList className="grid w-full grid-cols-2 mb-6">
-              <TabsTrigger value="orders" className="flex items-center gap-2">
-                <Receipt className="h-4 w-4" />
-                {t('orders.businessOrders', 'Business Orders')}
-              </TabsTrigger>
-              <TabsTrigger value="purchases" className="flex items-center gap-2">
-                <ShoppingCart className="h-4 w-4" />
-                {t('orders.myPurchases')}
-              </TabsTrigger>
-            </TabsList>
-
-            <TabsContent value="orders">
-              <div className="mb-4">
-                <h2 className="text-lg font-semibold">{t('orders.ordersAndPOS', 'Orders & Point of Sale')} - {business?.name || t('business.dashboard.yourBusiness')}</h2>
-                <p className="text-sm text-muted-foreground">{t('orders.manageOrdersAndPOS', 'Manage orders and process sales')}</p>
-              </div>
-              {isBusinessLoading ? (
-                <div className="space-y-4">
-                  <Skeleton className="h-12 w-full" />
-                  <Skeleton className="h-64 w-full" />
-                </div>
-              ) : (
-                renderPOSTabs()
-              )}
-            </TabsContent>
-
-            <TabsContent value="purchases">
-              <div className="mb-4">
-                <h2 className="text-lg font-semibold">{t('orders.myPurchases')}</h2>
-                <p className="text-sm text-muted-foreground">{t('orders.ordersFromOthers')}</p>
-              </div>
-              <OrdersList 
-                orders={myPurchases} 
-                loading={loadingPurchases}
-                emptyMessage={t('orders.noPurchasesYet')}
-              />
-            </TabsContent>
-          </Tabs>
+          <div className="mb-4">
+            <h2 className="text-lg font-semibold">{t('orders.ordersAndPOS', 'Orders & Point of Sale')} - {business?.name || t('business.dashboard.yourBusiness')}</h2>
+            <p className="text-sm text-muted-foreground">{t('orders.manageOrdersAndPOS', 'Manage orders and process sales')}</p>
+          </div>
+          {isBusinessLoading ? (
+            <div className="space-y-4">
+              <Skeleton className="h-12 w-full" />
+              <Skeleton className="h-64 w-full" />
+            </div>
+          ) : (
+            renderPOSTabs()
+          )}
         </div>
       </div>
     );
