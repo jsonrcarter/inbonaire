@@ -345,7 +345,7 @@ export function ServiceDashboard({ businessAccount, business, initialTab = "over
 
         <TabsContent value="overview">
           <div className="space-y-6">
-            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-5">
+            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
               <Card>
                 <CardContent className="p-6">
                   <div className="flex items-center justify-between">
@@ -390,18 +390,6 @@ export function ServiceDashboard({ businessAccount, business, initialTab = "over
                       <p className="text-2xl font-bold text-orange-600">{stats.lowStockAlerts}</p>
                     </div>
                     <AlertCircle className="h-8 w-8 text-orange-600" />
-                  </div>
-                </CardContent>
-              </Card>
-
-              <Card>
-                <CardContent className="p-6">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <p className="text-sm font-medium text-muted-foreground">{t("business.dashboard.overview.businessCredits", "Business Credits")}</p>
-                      <p className="text-2xl font-bold text-blue-600">${stats.adCredits}</p>
-                    </div>
-                    <CreditCard className="h-8 w-8 text-blue-500" />
                   </div>
                 </CardContent>
               </Card>
