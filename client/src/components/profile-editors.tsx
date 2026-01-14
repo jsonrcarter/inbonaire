@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
+import { useUpload } from "@/hooks/use-upload";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { Loader2, X, Plus, Upload, Image, Calendar, Truck, Gift, Wrench, Camera, DollarSign, MapPin, Globe, Facebook, Instagram, Twitter, Lock } from "lucide-react";
 
@@ -365,6 +366,17 @@ export function GalleryEditor({
   const [images, setImages] = useState<string[]>(currentImages);
   const [newImageUrl, setNewImageUrl] = useState("");
   const [isSaving, setIsSaving] = useState(false);
+  const fileInputRef = { current: null as HTMLInputElement | null };
+
+  const { uploadFile, isUploading } = useUpload({
+    onSuccess: (response) => {
+      setImages(prev => [...prev, response.objectPath]);
+      toast({ title: "Image uploaded successfully" });
+    },
+    onError: (error) => {
+      toast({ title: "Upload failed", description: error.message, variant: "destructive" });
+    }
+  });
 
   useEffect(() => {
     setImages(currentImages);
@@ -379,6 +391,18 @@ export function GalleryEditor({
 
   const removeImage = (index: number) => {
     setImages(prev => prev.filter((_, i) => i !== index));
+  };
+
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      if (!file.type.startsWith('image/')) {
+        toast({ title: "Please select an image file", variant: "destructive" });
+        return;
+      }
+      await uploadFile(file);
+    }
+    if (e.target) e.target.value = '';
   };
 
   const handleSave = async () => {
@@ -417,6 +441,34 @@ export function GalleryEditor({
               <Plus className="h-4 w-4" />
             </Button>
           </div>
+          <div className="flex justify-center">
+            <input
+              type="file"
+              accept="image/*"
+              onChange={handleFileUpload}
+              className="hidden"
+              id="gallery-file-upload"
+              ref={(el) => { fileInputRef.current = el; }}
+            />
+            <Button
+              variant="outline"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={isUploading}
+              className="w-full"
+            >
+              {isUploading ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  Uploading...
+                </>
+              ) : (
+                <>
+                  <Upload className="mr-2 h-4 w-4" />
+                  Upload Photo from Device
+                </>
+              )}
+            </Button>
+          </div>
           <div className="grid grid-cols-3 gap-2 max-h-[300px] overflow-y-auto">
             {images.map((img, idx) => (
               <div key={idx} className="relative group aspect-square" data-testid={`gallery-image-${idx}`}>
@@ -436,7 +488,7 @@ export function GalleryEditor({
           {images.length === 0 && (
             <div className="text-center py-8 text-muted-foreground">
               <Upload className="h-8 w-8 mx-auto mb-2 opacity-50" />
-              <p>No images yet. Add some photos to showcase your business.</p>
+              <p>No images yet. Upload photos or paste URLs to showcase your business.</p>
             </div>
           )}
         </div>
@@ -580,11 +632,57 @@ export function HeroImageEditor({
   const [heroImage, setHeroImage] = useState(currentHeroImage);
   const [profileImage, setProfileImage] = useState(currentProfileImage);
   const [isSaving, setIsSaving] = useState(false);
+  const heroInputRef = { current: null as HTMLInputElement | null };
+  const profileInputRef = { current: null as HTMLInputElement | null };
+
+  const { uploadFile: uploadHeroFile, isUploading: isUploadingHero } = useUpload({
+    onSuccess: (response) => {
+      setHeroImage(response.objectPath);
+      toast({ title: "Hero image uploaded" });
+    },
+    onError: (error) => {
+      toast({ title: "Upload failed", description: error.message, variant: "destructive" });
+    }
+  });
+
+  const { uploadFile: uploadProfileFile, isUploading: isUploadingProfile } = useUpload({
+    onSuccess: (response) => {
+      setProfileImage(response.objectPath);
+      toast({ title: "Profile photo uploaded" });
+    },
+    onError: (error) => {
+      toast({ title: "Upload failed", description: error.message, variant: "destructive" });
+    }
+  });
 
   useEffect(() => {
     setHeroImage(currentHeroImage);
     setProfileImage(currentProfileImage);
   }, [currentHeroImage, currentProfileImage, open]);
+
+  const handleHeroUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      if (!file.type.startsWith('image/')) {
+        toast({ title: "Please select an image file", variant: "destructive" });
+        return;
+      }
+      await uploadHeroFile(file);
+    }
+    if (e.target) e.target.value = '';
+  };
+
+  const handleProfileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      if (!file.type.startsWith('image/')) {
+        toast({ title: "Please select an image file", variant: "destructive" });
+        return;
+      }
+      await uploadProfileFile(file);
+    }
+    if (e.target) e.target.value = '';
+  };
 
   const handleSave = async () => {
     setIsSaving(true);
@@ -622,6 +720,33 @@ export function HeroImageEditor({
               className="mb-2"
               data-testid="input-hero-image"
             />
+            <input
+              type="file"
+              accept="image/*"
+              onChange={handleHeroUpload}
+              className="hidden"
+              id="hero-image-upload"
+              ref={(el) => { heroInputRef.current = el; }}
+            />
+            <Button
+              variant="outline"
+              onClick={() => heroInputRef.current?.click()}
+              disabled={isUploadingHero}
+              className="w-full mb-2"
+              size="sm"
+            >
+              {isUploadingHero ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  Uploading...
+                </>
+              ) : (
+                <>
+                  <Upload className="mr-2 h-4 w-4" />
+                  Upload Hero Image
+                </>
+              )}
+            </Button>
             {heroImage && (
               <div className="relative h-32 rounded-lg overflow-hidden">
                 <img src={heroImage} alt="Hero preview" className="w-full h-full object-cover" />
@@ -638,6 +763,33 @@ export function HeroImageEditor({
               className="mb-2"
               data-testid="input-profile-image"
             />
+            <input
+              type="file"
+              accept="image/*"
+              onChange={handleProfileUpload}
+              className="hidden"
+              id="profile-image-upload"
+              ref={(el) => { profileInputRef.current = el; }}
+            />
+            <Button
+              variant="outline"
+              onClick={() => profileInputRef.current?.click()}
+              disabled={isUploadingProfile}
+              className="w-full mb-2"
+              size="sm"
+            >
+              {isUploadingProfile ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  Uploading...
+                </>
+              ) : (
+                <>
+                  <Upload className="mr-2 h-4 w-4" />
+                  Upload Profile Photo
+                </>
+              )}
+            </Button>
             {profileImage && (
               <div className="w-20 h-20 rounded-full overflow-hidden border-4 border-white shadow-lg mx-auto">
                 <img src={profileImage} alt="Profile preview" className="w-full h-full object-cover" />
@@ -954,12 +1106,35 @@ export function ChefProfileEditor({
   const [chefBio, setChefBio] = useState(currentChefBio);
   const [chefPhoto, setChefPhoto] = useState(currentChefPhoto);
   const [isSaving, setIsSaving] = useState(false);
+  const fileInputRef = { current: null as HTMLInputElement | null };
+
+  const { uploadFile, isUploading } = useUpload({
+    onSuccess: (response) => {
+      setChefPhoto(response.objectPath);
+      toast({ title: "Photo uploaded successfully" });
+    },
+    onError: (error) => {
+      toast({ title: "Upload failed", description: error.message, variant: "destructive" });
+    }
+  });
 
   useEffect(() => {
     setChefName(currentChefName);
     setChefBio(currentChefBio);
     setChefPhoto(currentChefPhoto);
   }, [currentChefName, currentChefBio, currentChefPhoto, open]);
+
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      if (!file.type.startsWith('image/')) {
+        toast({ title: "Please select an image file", variant: "destructive" });
+        return;
+      }
+      await uploadFile(file);
+    }
+    if (e.target) e.target.value = '';
+  };
 
   const handleSave = async () => {
     setIsSaving(true);
@@ -1015,6 +1190,33 @@ export function ChefProfileEditor({
               placeholder="Paste image URL..."
               className="mt-1.5 mb-2"
             />
+            <input
+              type="file"
+              accept="image/*"
+              onChange={handleFileUpload}
+              className="hidden"
+              id="chef-photo-upload"
+              ref={(el) => { fileInputRef.current = el; }}
+            />
+            <Button
+              variant="outline"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={isUploading}
+              className="w-full mb-2"
+              size="sm"
+            >
+              {isUploading ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  Uploading...
+                </>
+              ) : (
+                <>
+                  <Upload className="mr-2 h-4 w-4" />
+                  Upload Photo
+                </>
+              )}
+            </Button>
             {chefPhoto && (
               <div className="w-24 h-36 rounded-lg overflow-hidden mx-auto">
                 <img src={chefPhoto} alt="Chef preview" className="w-full h-full object-cover" />

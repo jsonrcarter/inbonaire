@@ -838,7 +838,7 @@ export function RestaurantDashboard({ businessAccount, business, initialTab = "o
           businessId={business.id}
           currentChefName={business.chefName || ''}
           currentChefBio={business.chefBio || ''}
-          currentChefImage={business.chefImageUrl || ''}
+          currentChefPhoto={business.chefPhotoUrl || business.chefImageUrl || ''}
         />
       )}
 

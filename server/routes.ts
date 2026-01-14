@@ -19,6 +19,7 @@ import { randomUUID, createHash } from 'crypto';
 import { SubscriptionService } from './subscription-service';
 import { TRANSACTION_FEES, PRICING } from '@shared/pricing';
 import firestoreRoutes from './firestore/routes';
+import { registerObjectStorageRoutes } from './replit_integrations/object_storage';
 
 // Utility function to check if a business is currently open based on hours
 function isBusinessOpen(hours: any[]): boolean {
@@ -1616,6 +1617,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // Register Firestore API routes
   app.use('/api/firestore', firestoreRoutes);
+
+  // Register Object Storage routes for file uploads
+  registerObjectStorageRoutes(app);
 
   // Business routes
   app.get("/api/user/business", async (req, res) => {
