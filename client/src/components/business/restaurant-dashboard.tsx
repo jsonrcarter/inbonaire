@@ -748,67 +748,97 @@ export function RestaurantDashboard({ businessAccount, business, initialTab = "o
       </Dialog>
 
       {/* Editor Dialogs - conditionally rendered to avoid accessing undefined properties */}
-      {isAboutEditorOpen && (
+      {isAboutEditorOpen && business && (
         <AboutEditor
-          isOpen={isAboutEditorOpen}
-          onClose={() => setIsAboutEditorOpen(false)}
-          business={business}
+          open={isAboutEditorOpen}
+          onOpenChange={setIsAboutEditorOpen}
+          businessId={business.id}
+          currentDescription={business.description || ''}
+          currentCuisineCategories={business.cuisineCategories || []}
         />
       )}
 
-      {isContactEditorOpen && (
+      {isContactEditorOpen && business && (
         <ContactInfoEditor
-          isOpen={isContactEditorOpen}
-          onClose={() => setIsContactEditorOpen(false)}
-          business={business}
+          open={isContactEditorOpen}
+          onOpenChange={setIsContactEditorOpen}
+          businessId={business.id}
+          currentAddress={business.address || ''}
+          currentPhone={business.phone || ''}
+          currentEmail={business.email || ''}
+          currentWebsite={business.website || ''}
         />
       )}
 
-      {isHoursEditorOpen && (
+      {isHoursEditorOpen && business && (
         <BusinessHoursEditor
-          isOpen={isHoursEditorOpen}
-          onClose={() => setIsHoursEditorOpen(false)}
-          business={business}
+          open={isHoursEditorOpen}
+          onOpenChange={setIsHoursEditorOpen}
+          businessId={business.id}
+          currentHours={business.operatingHours || {
+            Monday: { open: '09:00', close: '17:00', closed: false },
+            Tuesday: { open: '09:00', close: '17:00', closed: false },
+            Wednesday: { open: '09:00', close: '17:00', closed: false },
+            Thursday: { open: '09:00', close: '17:00', closed: false },
+            Friday: { open: '09:00', close: '17:00', closed: false },
+            Saturday: { open: '10:00', close: '16:00', closed: false },
+            Sunday: { open: '10:00', close: '16:00', closed: true }
+          }}
         />
       )}
 
-      {isGalleryEditorOpen && (
+      {isGalleryEditorOpen && business && (
         <GalleryEditor
-          isOpen={isGalleryEditorOpen}
-          onClose={() => setIsGalleryEditorOpen(false)}
-          business={business}
+          open={isGalleryEditorOpen}
+          onOpenChange={setIsGalleryEditorOpen}
+          businessId={business.id}
+          currentImages={business.galleryImages || []}
         />
       )}
 
-      {isHeroEditorOpen && (
+      {isHeroEditorOpen && business && (
         <HeroImageEditor
-          isOpen={isHeroEditorOpen}
-          onClose={() => setIsHeroEditorOpen(false)}
-          business={business}
+          open={isHeroEditorOpen}
+          onOpenChange={setIsHeroEditorOpen}
+          businessId={business.id}
+          currentHeroImage={business.imageUrl || ''}
+          currentProfileImage={business.profileImageUrl || ''}
         />
       )}
 
-      {isFeaturesEditorOpen && (
+      {isFeaturesEditorOpen && business && (
         <KeyFeaturesEditor
-          isOpen={isFeaturesEditorOpen}
-          onClose={() => setIsFeaturesEditorOpen(false)}
-          business={business}
+          open={isFeaturesEditorOpen}
+          onOpenChange={setIsFeaturesEditorOpen}
+          businessId={business.id}
+          currentFeatures={business.keyFeatures || []}
         />
       )}
 
-      {isOrderTypesEditorOpen && (
+      {isOrderTypesEditorOpen && business && (
         <DeliverySettingsEditor
-          isOpen={isOrderTypesEditorOpen}
-          onClose={() => setIsOrderTypesEditorOpen(false)}
-          business={business}
+          open={isOrderTypesEditorOpen}
+          onOpenChange={setIsOrderTypesEditorOpen}
+          businessId={business.id}
+          currentSettings={{
+            deliveryAvailable: business.deliveryAvailable || false,
+            pickupAvailable: business.pickupAvailable || false,
+            dineInAvailable: business.dineInAvailable || false,
+            deliveryFee: business.deliveryFee || '0',
+            deliveryRadius: business.deliveryRadius || '5',
+            minimumOrder: business.minimumOrder || '0'
+          }}
         />
       )}
 
-      {isChefEditorOpen && (
+      {isChefEditorOpen && business && (
         <ChefProfileEditor
-          isOpen={isChefEditorOpen}
-          onClose={() => setIsChefEditorOpen(false)}
-          business={business}
+          open={isChefEditorOpen}
+          onOpenChange={setIsChefEditorOpen}
+          businessId={business.id}
+          currentChefName={business.chefName || ''}
+          currentChefBio={business.chefBio || ''}
+          currentChefImage={business.chefImageUrl || ''}
         />
       )}
 

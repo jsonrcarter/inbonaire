@@ -194,22 +194,28 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
     enabled: !!businessId,
   });
 
-  // Transform API response to expected format
-  const inventoryItems = rawInventoryItems.map((item: any) => ({
-    id: item.id,
-    name: item.name,
-    quantity: item.currentStock || 0,
-    unit: 'units',
-    category: item.category || 'OTHER',
-    supplier: item.supplier || '',
-    barcode: item.barcode || '',
-    reorderPoint: item.minStockThreshold || 5,
-    imageUrl: item.imageUrl,
-    lastRestocked: item.lastRestockDate ? new Date(item.lastRestockDate) : null,
-    consumptionRate: 0,
-    trend: 'stable' as const,
-    price: parseFloat(item.price) || 0
-  }));
+  // Transform API response to expected format, or use mock data if empty
+  const inventoryItems = React.useMemo(() => {
+    if (rawInventoryItems && rawInventoryItems.length > 0) {
+      return rawInventoryItems.map((item: any) => ({
+        id: item.id,
+        name: item.name,
+        quantity: item.currentStock || 0,
+        unit: 'units',
+        category: item.category || 'OTHER',
+        supplier: item.supplier || '',
+        barcode: item.barcode || '',
+        reorderPoint: item.minStockThreshold || 5,
+        imageUrl: item.imageUrl,
+        lastRestocked: item.lastRestockDate ? new Date(item.lastRestockDate) : null,
+        consumptionRate: 0,
+        trend: 'stable' as const,
+        price: parseFloat(item.price) || 0
+      }));
+    }
+    // Use mock data for demonstration when no real inventory exists
+    return mockInventoryItems;
+  }, [rawInventoryItems]);
 
   const handleScan = (data: BarcodeData) => {
     // Add to scanned items history
