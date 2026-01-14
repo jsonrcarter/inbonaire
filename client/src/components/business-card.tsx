@@ -51,10 +51,12 @@ export function BusinessCard({ business, compact = false, onViewMenu, showOrderB
 
   const handleExternalClick = (e: React.MouseEvent) => {
     e.stopPropagation();
-    if (business.website) {
-      window.open(business.website, '_blank', 'noopener,noreferrer');
+    if ((business as any).website) {
+      window.open((business as any).website, '_blank', 'noopener,noreferrer');
     } else if (business.address) {
       window.open(`https://maps.google.com/?q=${encodeURIComponent(business.address)}`, '_blank', 'noopener,noreferrer');
+    } else if (business.name) {
+      window.open(`https://www.google.com/search?q=${encodeURIComponent(business.name + ' Bonaire')}`, '_blank', 'noopener,noreferrer');
     }
   };
 

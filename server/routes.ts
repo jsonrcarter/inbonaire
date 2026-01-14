@@ -6362,6 +6362,47 @@ app.post("/api/business/setup", async (req, res) => {
     }
   });
 
+  // Send message to customer regarding their order (with ownership verification)
+  app.post('/api/business/orders/message', authMiddleware, async (req, res) => {
+    try {
+      const { orderId, businessId, recipientId, content } = req.body;
+      
+      if (!orderId || !businessId || !recipientId || !content) {
+        return res.status(400).json({ error: 'Missing required fields: orderId, businessId, recipientId, content' });
+      }
+      
+      // Verify user owns this business
+      const businessAccount = await storage.getBusinessAccountByUserId(req.user.id);
+      if (!businessAccount || businessAccount.businessId !== businessId) {
+        return res.status(403).json({ error: 'Access denied: You do not own this business' });
+      }
+      
+      // Verify the order belongs to this business
+      const order = await storage.getOrder(orderId);
+      if (!order || order.businessId !== businessId) {
+        return res.status(403).json({ error: 'Access denied: Order does not belong to this business' });
+      }
+      
+      // Verify the recipient is the customer on this order
+      if (order.userId !== recipientId) {
+        return res.status(403).json({ error: 'Access denied: Recipient is not the customer on this order' });
+      }
+      
+      // Create the message with order context
+      const message = await storage.createMessage({
+        senderId: req.user.id,
+        recipientId: recipientId,
+        content: `[Order #${orderId}] ${content}`,
+        type: 'ORDER_MESSAGE',
+      });
+      
+      res.json({ success: true, message });
+    } catch (error) {
+      logger.error('Error sending order message:', error);
+      res.status(500).json({ error: 'Failed to send message' });
+    }
+  });
+
   // Dashboard API Routes
   app.get('/api/dashboard/overview', authMiddleware, async (req, res) => {
     try {

@@ -81,24 +81,28 @@ export default function BusinessOrdersPage() {
   };
   
   const handleSendMessage = async () => {
-    if (!selectedOrder || !messageText.trim()) return;
+    if (!selectedOrder || !messageText.trim() || !business) return;
     
     setIsSendingMessage(true);
     try {
-      await apiRequest("POST", "/api/messages", {
+      await apiRequest("POST", "/api/business/orders/message", {
+        orderId: selectedOrder.id,
+        businessId: business.id,
         recipientId: selectedOrder.customerId,
-        content: `Regarding Order #${selectedOrder.id}: ${messageText}`,
+        content: messageText,
       });
+      
       toast({
         title: "Message Sent",
         description: `Your message has been sent to ${selectedOrder.customerName}`,
       });
       setIsMessageOpen(false);
       setMessageText("");
-    } catch (error) {
+    } catch (error: any) {
+      const errorMessage = error?.message || "Could not send message. Please try again.";
       toast({
         title: "Failed to Send",
-        description: "Could not send message. Please try again.",
+        description: errorMessage,
         variant: "destructive",
       });
     } finally {
