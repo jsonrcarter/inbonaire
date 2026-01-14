@@ -211,6 +211,11 @@ export function RestaurantLayout({
   const [reviewRating, setReviewRating] = useState(5);
   const [reviewText, setReviewText] = useState("");
   const [selectedMenuItemSize, setSelectedMenuItemSize] = useState<string>("");
+  const [showPasswordVerification, setShowPasswordVerification] = useState(false);
+  
+  const handlePasswordVerified = () => {
+    setShowPasswordVerification(false);
+  };
 
   const defaultPhotos: GalleryPhoto[] = [
     { url: "https://images.unsplash.com/photo-1414235077428-338989a2e8c0?w=800&h=600&fit=crop&auto=format&q=80", title: "Restaurant Interior" },
