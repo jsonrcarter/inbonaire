@@ -348,8 +348,8 @@ export function RentalPOS({ businessAccount, business }: RentalPOSProps) {
         </div>
       </Card>
 
-      <div className="flex flex-col lg:flex-row gap-4 h-[calc(100vh-350px)] min-h-[500px]">
-        <div className="flex-1 flex flex-col">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 h-[calc(100vh-350px)] min-h-[500px]">
+        <div className="lg:col-span-2 flex flex-col">
           <Card className="flex-1 flex flex-col">
             <CardHeader className="pb-2">
               <div className="flex items-center justify-between">
@@ -479,7 +479,7 @@ export function RentalPOS({ businessAccount, business }: RentalPOSProps) {
           </Card>
         </div>
 
-        <Card className="w-full lg:w-96 flex flex-col">
+        <Card className="flex flex-col">
           <CardHeader className="pb-2">
             <div className="flex items-center justify-between">
               <CardTitle className="flex items-center gap-2">

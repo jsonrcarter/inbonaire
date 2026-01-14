@@ -1,5 +1,5 @@
 import * as React from "react";
-import { useState, useMemo, useRef } from "react";
+import { useState, useMemo, useRef, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import {
   Card,
@@ -144,6 +144,13 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
   const [weightValue, setWeightValue] = useState("");
   const [customerName, setCustomerName] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
+
+  // Auto-focus barcode input on mount and after cart changes
+  useEffect(() => {
+    if (!showWeightDialog && !showCheckout && !showReceipt) {
+      barcodeInputRef.current?.focus();
+    }
+  }, [cart.length, showWeightDialog, showCheckout, showReceipt]);
 
   const { data: products = mockProducts } = useQuery<RetailProduct[]>({
     queryKey: ['/api/business/products', business?.id],
@@ -355,8 +362,8 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
         </div>
       </Card>
 
-      <div className="flex flex-col lg:flex-row gap-4 h-[calc(100vh-300px)] min-h-[500px]">
-        <div className="flex-1 flex flex-col">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 h-[calc(100vh-300px)] min-h-[500px]">
+        <div className="lg:col-span-2 flex flex-col">
           <Card className="flex-1 flex flex-col">
             <CardHeader className="pb-2">
               <div className="flex items-center justify-between">
@@ -496,7 +503,7 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
           </Card>
         </div>
 
-        <Card className="w-full lg:w-96 flex flex-col">
+        <Card className="flex flex-col">
           <CardHeader className="pb-2">
             <div className="flex items-center justify-between">
               <CardTitle className="flex items-center gap-2">

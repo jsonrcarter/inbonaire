@@ -106,7 +106,7 @@ export function PaymentDialog({
   const { toast } = useToast();
   
   // State - auto-select wallet for gift orders
-  const [activeTab, setActiveTab] = useState('payment');
+  const [activeTab, setActiveTab] = useState('summary');
   const [paymentMethod, setPaymentMethod] = useState<'card' | 'cash' | 'qr' | 'wallet' | 'pool'>(isGiftOrder ? 'wallet' : 'card');
   
   // Force wallet payment for gift orders
@@ -172,7 +172,7 @@ export function PaymentDialog({
   // Reset state when dialog opens
   useEffect(() => {
     if (open) {
-      setActiveTab('payment');
+      setActiveTab('summary');
       setPaymentMethod('card');
       setTipPercentage(18);
       setCustomTip('');
@@ -346,12 +346,72 @@ export function PaymentDialog({
           </DialogHeader>
 
           <Tabs value={activeTab} onValueChange={handleTabChange}>
-            <TabsList className="grid w-full grid-cols-4">
+            <TabsList className="grid w-full grid-cols-5">
+              <TabsTrigger value="summary" data-testid="tab-summary">Summary</TabsTrigger>
               <TabsTrigger value="payment" data-testid="tab-payment">Payment</TabsTrigger>
               <TabsTrigger value="tip" data-testid="tab-tip">Tip</TabsTrigger>
               <TabsTrigger value="pool" data-testid="tab-pool">Pool</TabsTrigger>
               <TabsTrigger value="receipt" data-testid="tab-receipt">Receipt</TabsTrigger>
             </TabsList>
+
+            {/* Summary Tab */}
+            <TabsContent value="summary" className="space-y-4 mt-4">
+              <Card>
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-base">Order Summary</CardTitle>
+                  <CardDescription>{businessName}</CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  {items.length > 0 ? (
+                    <div className="space-y-2 max-h-[200px] overflow-y-auto">
+                      {items.map((item, index) => (
+                        <div key={item.id || index} className="flex justify-between items-center text-sm py-1 border-b border-dashed last:border-0">
+                          <div className="flex-1">
+                            <span className="font-medium">{item.name}</span>
+                            {item.quantity > 1 && <span className="text-muted-foreground ml-1">×{item.quantity}</span>}
+                            {item.note && <p className="text-xs text-muted-foreground">{item.note}</p>}
+                          </div>
+                          <span className="font-medium">
+                            {formatCurrency(item.price * item.quantity)}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-sm text-muted-foreground text-center py-4">No items in order</p>
+                  )}
+                  
+                  <Separator />
+                  
+                  <div className="space-y-1">
+                    <div className="flex justify-between text-sm">
+                      <span>Subtotal</span>
+                      <span>{formatCurrency(subtotal)}</span>
+                    </div>
+                    <div className="flex justify-between text-sm text-muted-foreground">
+                      <span>Tip {customTip ? '(custom)' : tipPercentage ? `(${tipPercentage}%)` : '(none)'}</span>
+                      <span>{formatCurrency(tipAmount)}</span>
+                    </div>
+                    <div className="flex justify-between text-sm text-muted-foreground">
+                      <span>Transaction Fee</span>
+                      <span>{formatCurrency(transactionFee)}</span>
+                    </div>
+                    <Separator />
+                    <div className="flex justify-between font-bold text-lg pt-1">
+                      <span>Total</span>
+                      <span>{formatCurrency(total)}</span>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+              
+              <Button 
+                className="w-full" 
+                onClick={() => setActiveTab('payment')}
+              >
+                Continue to Payment
+              </Button>
+            </TabsContent>
 
             {/* Payment Tab */}
             <TabsContent value="payment" className="space-y-4 mt-4">

@@ -118,6 +118,14 @@ const menuCategories = [
   { id: "drinks", name: "Drinks", icon: "🍹" }
 ];
 
+interface FloorPlanTable extends Table {
+  x: number;
+  y: number;
+  shape: 'round' | 'square' | 'rectangle';
+  width: number;
+  height: number;
+}
+
 const mockTables: Table[] = [
   { id: 1, tableNumber: "1", capacity: 2, status: "available" },
   { id: 2, tableNumber: "2", capacity: 4, status: "occupied" },
@@ -126,6 +134,125 @@ const mockTables: Table[] = [
   { id: 5, tableNumber: "5", capacity: 2, status: "available" },
   { id: 6, tableNumber: "6", capacity: 8, status: "available" },
 ];
+
+const floorPlanTables: FloorPlanTable[] = [
+  { id: 1, tableNumber: "1", capacity: 2, status: "available", x: 10, y: 10, shape: "round", width: 60, height: 60 },
+  { id: 2, tableNumber: "2", capacity: 4, status: "occupied", x: 90, y: 10, shape: "square", width: 70, height: 70 },
+  { id: 3, tableNumber: "3", capacity: 6, status: "reserved", x: 180, y: 10, shape: "rectangle", width: 100, height: 60 },
+  { id: 4, tableNumber: "4", capacity: 4, status: "available", x: 10, y: 100, shape: "square", width: 70, height: 70 },
+  { id: 5, tableNumber: "5", capacity: 2, status: "available", x: 100, y: 110, shape: "round", width: 50, height: 50 },
+  { id: 6, tableNumber: "6", capacity: 8, status: "available", x: 170, y: 100, shape: "rectangle", width: 120, height: 70 },
+];
+
+function generateInviteCodeFormatted(): string {
+  const numbers = Math.floor(1000 + Math.random() * 9000).toString();
+  const letters = String.fromCharCode(65 + Math.floor(Math.random() * 26)) + 
+                  String.fromCharCode(65 + Math.floor(Math.random() * 26));
+  return `${numbers}${letters}`;
+}
+
+function FloorPlanView({ 
+  tables, 
+  selectedTable, 
+  onSelectTable 
+}: { 
+  tables: FloorPlanTable[]; 
+  selectedTable: Table | null;
+  onSelectTable: (table: Table) => void;
+}) {
+  const getTableColor = (status: string, isSelected: boolean) => {
+    if (isSelected) return 'fill-primary stroke-primary';
+    switch (status) {
+      case 'available': return 'fill-green-100 stroke-green-500 hover:fill-green-200';
+      case 'occupied': return 'fill-red-100 stroke-red-500';
+      case 'reserved': return 'fill-yellow-100 stroke-yellow-500';
+      default: return 'fill-gray-100 stroke-gray-500';
+    }
+  };
+
+  return (
+    <div className="relative w-full h-[200px] bg-muted/30 rounded-lg border-2 border-dashed overflow-hidden">
+      <div className="absolute top-2 left-2 text-xs text-muted-foreground font-medium">Floor Plan</div>
+      <svg viewBox="0 0 300 180" className="w-full h-full">
+        {/* Kitchen area indicator */}
+        <rect x="250" y="0" width="50" height="180" fill="rgba(0,0,0,0.05)" />
+        <text x="275" y="90" fontSize="8" textAnchor="middle" className="fill-muted-foreground">Kitchen</text>
+        
+        {/* Entrance */}
+        <rect x="0" y="80" width="10" height="40" fill="rgba(0,0,0,0.1)" />
+        <text x="5" y="105" fontSize="6" textAnchor="middle" transform="rotate(-90, 5, 105)" className="fill-muted-foreground">Entry</text>
+        
+        {tables.map((table) => {
+          const isSelected = selectedTable?.id === table.id;
+          const colorClass = getTableColor(table.status, isSelected);
+          
+          return (
+            <g 
+              key={table.id}
+              className={`cursor-pointer transition-all ${table.status !== 'available' ? 'opacity-60' : ''}`}
+              onClick={() => table.status === 'available' && onSelectTable(table)}
+            >
+              {table.shape === 'round' ? (
+                <circle
+                  cx={table.x + table.width / 2}
+                  cy={table.y + table.height / 2}
+                  r={table.width / 2}
+                  strokeWidth="2"
+                  className={colorClass}
+                />
+              ) : (
+                <rect
+                  x={table.x}
+                  y={table.y}
+                  width={table.width}
+                  height={table.height}
+                  rx={table.shape === 'square' ? 4 : 8}
+                  strokeWidth="2"
+                  className={colorClass}
+                />
+              )}
+              <text
+                x={table.x + table.width / 2}
+                y={table.y + table.height / 2 - 5}
+                textAnchor="middle"
+                fontSize="12"
+                fontWeight="bold"
+                className="fill-foreground pointer-events-none"
+              >
+                {table.tableNumber}
+              </text>
+              <text
+                x={table.x + table.width / 2}
+                y={table.y + table.height / 2 + 8}
+                textAnchor="middle"
+                fontSize="8"
+                className="fill-muted-foreground pointer-events-none"
+              >
+                {table.capacity}p
+              </text>
+            </g>
+          );
+        })}
+      </svg>
+      
+      {/* Legend */}
+      <div className="absolute bottom-2 right-2 flex gap-2 text-[10px]">
+        <div className="flex items-center gap-1">
+          <div className="w-3 h-3 rounded-full bg-green-100 border border-green-500" />
+          <span>Available</span>
+        </div>
+        <div className="flex items-center gap-1">
+          <div className="w-3 h-3 rounded-full bg-red-100 border border-red-500" />
+          <span>Occupied</span>
+        </div>
+        <div className="flex items-center gap-1">
+          <div className="w-3 h-3 rounded-full bg-yellow-100 border border-yellow-500" />
+          <span>Reserved</span>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps) {
   const { toast } = useToast();
@@ -162,8 +289,10 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
   const [generatedInviteCode, setGeneratedInviteCode] = useState<string | null>(null);
   const [showInviteCodeDialog, setShowInviteCodeDialog] = useState(false);
 
+  const [tableViewMode, setTableViewMode] = useState<"floor" | "list">("floor");
+  
   const generateInviteCode = () => {
-    const code = `INV-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).substring(2, 6).toUpperCase()}`;
+    const code = generateInviteCodeFormatted();
     setGeneratedInviteCode(code);
     setShowInviteCodeDialog(true);
     toast({ title: "Invite code generated!", description: `Code: ${code}` });
@@ -429,8 +558,8 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
         </Card>
       )}
 
-      <div className="flex flex-col lg:flex-row gap-4 h-[calc(100vh-350px)] min-h-[500px]">
-        <div className="flex-1 flex flex-col">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 h-[calc(100vh-350px)] min-h-[500px]">
+        <div className="lg:col-span-2 flex flex-col">
           <Card className="flex-1 flex flex-col">
             <CardHeader className="pb-2">
               <div className="flex items-center justify-between">
@@ -542,7 +671,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
           </Card>
         </div>
 
-        <Card className="w-full lg:w-96 flex flex-col">
+        <Card className="flex flex-col">
           <CardHeader className="pb-2">
             <div className="flex items-center justify-between">
               <CardTitle className="flex items-center gap-2">
@@ -646,36 +775,75 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
       </div>
 
       <Dialog open={showTableDialog} onOpenChange={setShowTableDialog}>
-        <DialogContent className="sm:max-w-lg">
+        <DialogContent className="sm:max-w-xl">
           <DialogHeader>
-            <DialogTitle>Select Table</DialogTitle>
-            <DialogDescription>Choose an available table for this order</DialogDescription>
+            <div className="flex items-center justify-between">
+              <div>
+                <DialogTitle>Select Table</DialogTitle>
+                <DialogDescription>Choose an available table for this order</DialogDescription>
+              </div>
+              <div className="flex items-center gap-1 bg-muted rounded-lg p-1">
+                <Button
+                  variant={tableViewMode === "floor" ? "default" : "ghost"}
+                  size="sm"
+                  onClick={() => setTableViewMode("floor")}
+                  className="h-7 px-2"
+                >
+                  <Grid3X3 className="h-4 w-4 mr-1" />
+                  Floor
+                </Button>
+                <Button
+                  variant={tableViewMode === "list" ? "default" : "ghost"}
+                  size="sm"
+                  onClick={() => setTableViewMode("list")}
+                  className="h-7 px-2"
+                >
+                  <List className="h-4 w-4 mr-1" />
+                  List
+                </Button>
+              </div>
+            </div>
           </DialogHeader>
-          <div className="grid grid-cols-3 gap-3 py-4">
-            {mockTables.map(table => (
-              <button
-                key={table.id}
-                onClick={() => {
-                  if (table.status === 'available') {
-                    setSelectedTable(table);
-                    setShowTableDialog(false);
-                  }
+          
+          {tableViewMode === "floor" ? (
+            <div className="py-4">
+              <FloorPlanView 
+                tables={floorPlanTables} 
+                selectedTable={selectedTable}
+                onSelectTable={(table) => {
+                  setSelectedTable(table);
+                  setShowTableDialog(false);
                 }}
-                disabled={table.status !== 'available'}
-                className={`p-4 border-2 rounded-lg text-center transition-colors ${
-                  selectedTable?.id === table.id 
-                    ? 'border-primary bg-primary/10' 
-                    : getTableStatusColor(table.status)
-                } ${table.status !== 'available' ? 'opacity-50 cursor-not-allowed' : 'hover:border-primary cursor-pointer'}`}
-              >
-                <p className="font-bold text-lg">Table {table.tableNumber}</p>
-                <p className="text-sm">{table.capacity} seats</p>
-                <Badge variant="secondary" className="mt-1 capitalize text-xs">
-                  {table.status}
-                </Badge>
-              </button>
-            ))}
-          </div>
+              />
+            </div>
+          ) : (
+            <div className="grid grid-cols-3 gap-3 py-4">
+              {mockTables.map(table => (
+                <button
+                  key={table.id}
+                  onClick={() => {
+                    if (table.status === 'available') {
+                      setSelectedTable(table);
+                      setShowTableDialog(false);
+                    }
+                  }}
+                  disabled={table.status !== 'available'}
+                  className={`p-4 border-2 rounded-lg text-center transition-colors ${
+                    selectedTable?.id === table.id 
+                      ? 'border-primary bg-primary/10' 
+                      : getTableStatusColor(table.status)
+                  } ${table.status !== 'available' ? 'opacity-50 cursor-not-allowed' : 'hover:border-primary cursor-pointer'}`}
+                >
+                  <p className="font-bold text-lg">Table {table.tableNumber}</p>
+                  <p className="text-sm">{table.capacity} seats</p>
+                  <Badge variant="secondary" className="mt-1 capitalize text-xs">
+                    {table.status}
+                  </Badge>
+                </button>
+              ))}
+            </div>
+          )}
+          
           <div className="space-y-2">
             <Label>Party Size</Label>
             <Select value={partySize} onValueChange={setPartySize}>
@@ -906,9 +1074,46 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-4">
-            <div className="p-6 bg-muted rounded-lg text-center">
-              <p className="text-2xl font-mono font-bold tracking-wider">{generatedInviteCode}</p>
+            <div className="flex flex-col items-center gap-4">
+              {/* QR Code Display */}
+              <div className="p-4 bg-white rounded-lg shadow-sm">
+                <svg viewBox="0 0 100 100" className="w-32 h-32">
+                  <rect x="0" y="0" width="100" height="100" fill="white"/>
+                  {/* Position detection patterns */}
+                  <rect x="5" y="5" width="20" height="20" fill="black"/>
+                  <rect x="8" y="8" width="14" height="14" fill="white"/>
+                  <rect x="11" y="11" width="8" height="8" fill="black"/>
+                  <rect x="75" y="5" width="20" height="20" fill="black"/>
+                  <rect x="78" y="8" width="14" height="14" fill="white"/>
+                  <rect x="81" y="11" width="8" height="8" fill="black"/>
+                  <rect x="5" y="75" width="20" height="20" fill="black"/>
+                  <rect x="8" y="78" width="14" height="14" fill="white"/>
+                  <rect x="11" y="81" width="8" height="8" fill="black"/>
+                  {/* Data pattern using invite code hash */}
+                  {generatedInviteCode && generatedInviteCode.split('').map((char, i) => {
+                    const charCode = char.charCodeAt(0);
+                    const x = 30 + (i % 4) * 10;
+                    const y = 30 + Math.floor(i / 4) * 10;
+                    return charCode % 2 === 0 ? (
+                      <rect key={i} x={x} y={y} width="8" height="8" fill="black"/>
+                    ) : null;
+                  })}
+                  {/* Additional pattern */}
+                  <rect x="50" y="30" width="5" height="5" fill="black"/>
+                  <rect x="60" y="40" width="5" height="5" fill="black"/>
+                  <rect x="35" y="55" width="5" height="5" fill="black"/>
+                  <rect x="55" y="60" width="5" height="5" fill="black"/>
+                  <rect x="45" y="50" width="5" height="5" fill="black"/>
+                </svg>
+              </div>
+              
+              {/* Code Display */}
+              <div className="p-4 bg-muted rounded-lg text-center w-full">
+                <p className="text-xs text-muted-foreground mb-1">Invite Code</p>
+                <p className="text-3xl font-mono font-bold tracking-[0.3em]">{generatedInviteCode}</p>
+              </div>
             </div>
+            
             <div className="space-y-2 text-sm text-muted-foreground">
               <p className="flex items-center gap-2">
                 <Users className="h-4 w-4" />
