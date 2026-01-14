@@ -56,7 +56,7 @@ import { LanguageSelector } from "@/components/language-selector";
 import InWallet from "@/components/inwallet";
 import { MenuItemsTabContent } from "@/components/business/menu-items-tab-content";
 import { InventoryTabContent } from "@/components/business/inventory-tab-content";
-import { POSSystem } from "@/components/business/pos-system";
+import { RestaurantPOS, RetailPOS } from "@/components/business/pos";
 import { OrderManagement } from "@/components/business/order-management";
 import { QreditManagement } from "@/components/business/qredit-management";
 import { RestaurantLayout } from "@/components/business-layouts/restaurant-layout";
@@ -461,13 +461,17 @@ export function RestaurantDashboard({ businessAccount, business, initialTab = "o
           <Tabs defaultValue="active" className="w-full">
             <TabsList className="mb-4">
               <TabsTrigger value="active">Orders</TabsTrigger>
-              <TabsTrigger value="pos">POS</TabsTrigger>
+              <TabsTrigger value="restaurant-pos">Restaurant POS</TabsTrigger>
+              <TabsTrigger value="retail-pos">Retail POS</TabsTrigger>
             </TabsList>
             <TabsContent value="active">
               <OrderManagement businessId={business.id} businessType="restaurant" />
             </TabsContent>
-            <TabsContent value="pos">
-              <POSSystem businessAccount={businessAccount} business={business} businessType="restaurant" />
+            <TabsContent value="restaurant-pos">
+              <RestaurantPOS businessAccount={businessAccount} business={business} />
+            </TabsContent>
+            <TabsContent value="retail-pos">
+              <RetailPOS businessAccount={businessAccount} business={business} />
             </TabsContent>
           </Tabs>
         </TabsContent>

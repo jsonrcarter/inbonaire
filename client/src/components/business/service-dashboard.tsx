@@ -53,7 +53,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { LanguageSelector } from "@/components/language-selector";
 import InWallet from "@/components/inwallet";
 import { InventoryTabContent } from "@/components/business/inventory-tab-content";
-import { POSSystem } from "@/components/business/pos-system";
+import { ServicesPOS, RentalPOS, EventsPOS } from "@/components/business/pos";
 import { OrderManagement } from "@/components/business/order-management";
 import { QreditManagement } from "@/components/business/qredit-management";
 import { ServiceLayout } from "@/components/business-layouts/service-layout";
@@ -502,13 +502,21 @@ export function ServiceDashboard({ businessAccount, business, initialTab = "over
           <Tabs defaultValue="active" className="w-full">
             <TabsList className="mb-4">
               <TabsTrigger value="active">Orders</TabsTrigger>
-              <TabsTrigger value="pos">POS</TabsTrigger>
+              <TabsTrigger value="services-pos">Services POS</TabsTrigger>
+              <TabsTrigger value="rental-pos">Rental POS</TabsTrigger>
+              <TabsTrigger value="events">Events</TabsTrigger>
             </TabsList>
             <TabsContent value="active">
               <OrderManagement businessId={business.id} businessType="service" />
             </TabsContent>
-            <TabsContent value="pos">
-              <POSSystem businessAccount={businessAccount} business={business} businessType="service" />
+            <TabsContent value="services-pos">
+              <ServicesPOS businessAccount={businessAccount} business={business} />
+            </TabsContent>
+            <TabsContent value="rental-pos">
+              <RentalPOS businessAccount={businessAccount} business={business} />
+            </TabsContent>
+            <TabsContent value="events">
+              <EventsPOS businessAccount={businessAccount} business={business} />
             </TabsContent>
           </Tabs>
         </TabsContent>
