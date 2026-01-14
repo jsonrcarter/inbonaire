@@ -91,7 +91,7 @@ export function OrderManagement({ businessId, businessType }: OrderManagementPro
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
   const [detailsOpen, setDetailsOpen] = useState(false);
 
-  const { data: orders = [], isLoading, refetch } = useQuery<Order[]>({
+  const { data: serverOrders = [], isLoading, refetch } = useQuery<Order[]>({
     queryKey: ['/api/business/orders', businessId],
     queryFn: async () => {
       const response = await fetch(`/api/business/orders/${businessId}`, {
@@ -102,6 +102,75 @@ export function OrderManagement({ businessId, businessType }: OrderManagementPro
     },
     refetchInterval: 30000
   });
+
+  const orders = React.useMemo(() => {
+    if (serverOrders.length > 0) return serverOrders;
+    
+    // Generate mock orders if no real orders exist
+    const mockOrders: Order[] = [
+      {
+        id: -1,
+        orderNumber: "ORD-7241",
+        status: "PENDING",
+        totalAmount: 45.50,
+        subtotal: 40.00,
+        taxAmount: 2.40,
+        tipAmount: 3.10,
+        paymentStatus: "PENDING",
+        serviceType: businessType === 'restaurant' ? 'DINE_IN' : businessType === 'retail' ? 'PICKUP' : 'ONSITE',
+        customerName: "Jan de Vries",
+        createdAt: new Date(Date.now() - 10 * 60000).toISOString(),
+        updatedAt: new Date().toISOString(),
+        specialInstructions: businessType === 'restaurant' ? "Allergies: Nuts. Extra spicy." : "Fragile items, please handle with care."
+      },
+      {
+        id: -2,
+        orderNumber: "ORD-8823",
+        status: "PREPARING",
+        totalAmount: 124.99,
+        subtotal: 110.00,
+        taxAmount: 6.60,
+        tipAmount: 8.39,
+        paymentStatus: "PAID",
+        paymentMethod: "CARD",
+        serviceType: businessType === 'restaurant' ? 'DELIVERY' : businessType === 'retail' ? 'SHIPPING' : 'ONSITE',
+        customerName: "Maria Gutierez",
+        createdAt: new Date(Date.now() - 45 * 60000).toISOString(),
+        updatedAt: new Date().toISOString(),
+        deliveryAddress: "Kaya Grandi 12, Kralendijk, Bonaire"
+      },
+      {
+        id: -3,
+        orderNumber: "ORD-9102",
+        status: "READY",
+        totalAmount: 32.00,
+        subtotal: 30.00,
+        taxAmount: 2.00,
+        paymentStatus: "PAID",
+        paymentMethod: "WALLET",
+        serviceType: 'PICKUP',
+        customerName: "Peter Smith",
+        createdAt: new Date(Date.now() - 2 * 60 * 60000).toISOString(),
+        updatedAt: new Date().toISOString()
+      },
+      {
+        id: -4,
+        orderNumber: "ORD-6539",
+        status: "COMPLETED",
+        totalAmount: 78.25,
+        subtotal: 70.00,
+        taxAmount: 4.20,
+        tipAmount: 4.05,
+        paymentStatus: "PAID",
+        paymentMethod: "CASH",
+        serviceType: 'PICKUP',
+        customerName: "Lisa Wong",
+        createdAt: new Date(Date.now() - 5 * 60 * 60000).toISOString(),
+        updatedAt: new Date().toISOString()
+      }
+    ];
+    return mockOrders;
+  }, [serverOrders, businessType]);
 
   const updateStatusMutation = useMutation({
     mutationFn: async ({ orderId, status }: { orderId: number; status: string }) => {
