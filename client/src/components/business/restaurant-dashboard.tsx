@@ -149,6 +149,11 @@ export function RestaurantDashboard({ businessAccount, business, initialTab = "o
     enabled: !!business?.id
   });
 
+  const { data: reservations = [] } = useQuery<any[]>({
+    queryKey: [`/api/bookings/business/${business?.id}`],
+    enabled: !!business?.id
+  });
+
   const pendingOrders = orders.filter((o: any) => 
     o.status === 'PENDING' || o.status === 'PREPARING'
   );
@@ -468,9 +473,32 @@ export function RestaurantDashboard({ businessAccount, business, initialTab = "o
               <CardDescription>Manage table bookings and availability</CardDescription>
             </CardHeader>
             <CardContent>
-              <p className="text-center py-8 text-muted-foreground">
-                No reservations yet
-              </p>
+              {reservations.length === 0 ? (
+                <p className="text-center py-8 text-muted-foreground">
+                  No reservations yet
+                </p>
+              ) : (
+                <div className="space-y-4">
+                  {reservations.map((reservation: any) => (
+                    <div key={reservation.id} className="flex items-center justify-between p-4 border rounded-lg">
+                      <div className="flex-1">
+                        <p className="font-medium">Reservation #{reservation.id}</p>
+                        <p className="text-sm text-muted-foreground">
+                          {new Date(reservation.bookingDate).toLocaleDateString()} at {reservation.startTime}
+                        </p>
+                        {reservation.notes && (
+                          <p className="text-sm text-muted-foreground mt-1">{reservation.notes}</p>
+                        )}
+                      </div>
+                      <div className="text-right">
+                        <Badge variant={reservation.status === "CONFIRMED" ? "default" : reservation.status === "CANCELLED" ? "destructive" : "secondary"}>
+                          {reservation.status}
+                        </Badge>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
             </CardContent>
           </Card>
         </TabsContent>
