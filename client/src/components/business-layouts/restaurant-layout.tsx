@@ -989,7 +989,15 @@ export function RestaurantLayout({
         {/* Card 3: Head Chef Profile (Mobile) */}
         <Card>
           <CardHeader>
-            <CardTitle>Meet Our Head Chef</CardTitle>
+            <div className="flex items-center justify-between">
+              <CardTitle>Meet Our Head Chef</CardTitle>
+              {ownerVerified && onEditChef && (
+                <Button variant="ghost" size="sm" onClick={onEditChef} data-testid="button-edit-chef-mobile">
+                  <Pencil className="h-4 w-4 mr-1" />
+                  <span className="hidden sm:inline">Edit</span>
+                </Button>
+              )}
+            </div>
           </CardHeader>
           <CardContent>
             <div className="flex gap-4">
