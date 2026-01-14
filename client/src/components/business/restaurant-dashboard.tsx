@@ -449,6 +449,10 @@ export function RestaurantDashboard({ businessAccount, business, initialTab = "o
           </div>
         </TabsContent>
 
+        <TabsContent value="menu">
+          <MenuItemsTabContent businessAccount={businessAccount} />
+        </TabsContent>
+
         <TabsContent value="orders">
           <Tabs defaultValue="active" className="w-full">
             <TabsList className="mb-4">
