@@ -49,7 +49,8 @@ import {
   Globe,
   Wallet,
   Lock,
-  Building2
+  Building2,
+  CreditCard
 } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { LanguageSelector } from "@/components/language-selector";
@@ -268,8 +269,8 @@ export function RestaurantDashboard({ businessAccount, business, initialTab = "o
         </div>
         {creditInfo?.hasCredit && (
           <Badge variant="outline" className="flex items-center gap-2 px-4 py-2">
-            <Coins className="h-4 w-4 text-yellow-500" />
-            <span className="font-medium">${creditInfo.balance} {t("business.dashboard.overview.adCredits")}</span>
+            <CreditCard className="h-4 w-4 text-blue-500" />
+            <span className="font-medium">${creditInfo.balance} {t("business.dashboard.overview.businessCredits", "Business Credits")}</span>
           </Badge>
         )}
       </div>
@@ -356,10 +357,10 @@ export function RestaurantDashboard({ businessAccount, business, initialTab = "o
                 <CardContent className="p-6">
                   <div className="flex items-center justify-between">
                     <div>
-                      <p className="text-sm font-medium text-muted-foreground">{t("business.dashboard.overview.adCredits")}</p>
-                      <p className="text-2xl font-bold text-green-600">${stats.adCredits}</p>
+                      <p className="text-sm font-medium text-muted-foreground">{t("business.dashboard.overview.businessCredits", "Business Credits")}</p>
+                      <p className="text-2xl font-bold text-blue-600">${stats.adCredits}</p>
                     </div>
-                    <Coins className="h-8 w-8 text-yellow-500" />
+                    <CreditCard className="h-8 w-8 text-blue-500" />
                   </div>
                 </CardContent>
               </Card>
