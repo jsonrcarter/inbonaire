@@ -260,11 +260,15 @@ export function BusinessHoursEditor({
   onSaved
 }: BusinessHoursEditorProps) {
   const { toast } = useToast();
-  const [hours, setHours] = useState(currentHours);
+  const defaultHours = DAYS.reduce((acc, day) => ({
+    ...acc,
+    [day]: { open: "09:00", close: "22:00", closed: false }
+  }), {} as Record<string, { open: string; close: string; closed: boolean }>);
+  const [hours, setHours] = useState(currentHours || defaultHours);
   const [isSaving, setIsSaving] = useState(false);
 
   useEffect(() => {
-    setHours(currentHours);
+    setHours(currentHours && Object.keys(currentHours).length > 0 ? currentHours : defaultHours);
   }, [currentHours, open]);
 
   const updateDay = (day: string, field: "open" | "close" | "closed", value: string | boolean) => {
@@ -363,7 +367,7 @@ export function GalleryEditor({
   onSaved
 }: GalleryEditorProps) {
   const { toast } = useToast();
-  const [images, setImages] = useState<string[]>(currentImages);
+  const [images, setImages] = useState<string[]>(currentImages || []);
   const [newImageUrl, setNewImageUrl] = useState("");
   const [isSaving, setIsSaving] = useState(false);
   const fileInputRef = { current: null as HTMLInputElement | null };
@@ -379,7 +383,7 @@ export function GalleryEditor({
   });
 
   useEffect(() => {
-    setImages(currentImages);
+    setImages(currentImages || []);
   }, [currentImages, open]);
 
   const addImage = () => {
@@ -901,16 +905,13 @@ export function KeyFeaturesEditor({
   onSaved
 }: KeyFeaturesEditorProps) {
   const { toast } = useToast();
-  const [features, setFeatures] = useState<string[]>(currentFeatures);
+  const defaultFeatures = ["Quality Products", "Excellent Service", "Competitive Prices"];
+  const [features, setFeatures] = useState<string[]>(currentFeatures || defaultFeatures);
   const [newFeature, setNewFeature] = useState("");
   const [isSaving, setIsSaving] = useState(false);
 
   useEffect(() => {
-    setFeatures(currentFeatures.length > 0 ? currentFeatures : [
-      "Quality Products",
-      "Excellent Service",
-      "Competitive Prices"
-    ]);
+    setFeatures((currentFeatures && currentFeatures.length > 0) ? currentFeatures : defaultFeatures);
   }, [currentFeatures, open]);
 
   const addFeature = () => {
@@ -1009,11 +1010,17 @@ export function DeliverySettingsEditor({
   onSaved
 }: DeliverySettingsEditorProps) {
   const { toast } = useToast();
-  const [settings, setSettings] = useState(currentSettings);
+  const defaultSettings = {
+    deliveryAvailable: false,
+    mobileServiceAvailable: false,
+    hasBookingCalendar: false,
+    giftsEnabled: false
+  };
+  const [settings, setSettings] = useState(currentSettings || defaultSettings);
   const [isSaving, setIsSaving] = useState(false);
 
   useEffect(() => {
-    setSettings(currentSettings);
+    setSettings(currentSettings || defaultSettings);
   }, [currentSettings, open]);
 
   const handleSave = async () => {
@@ -1644,11 +1651,11 @@ export function TakeoutEditor({
   onSaved
 }: TakeoutEditorProps) {
   const { toast } = useToast();
-  const [takeoutAvailable, setTakeoutAvailable] = useState(currentTakeoutAvailable);
+  const [takeoutAvailable, setTakeoutAvailable] = useState(currentTakeoutAvailable ?? false);
   const [isSaving, setIsSaving] = useState(false);
 
   useEffect(() => {
-    setTakeoutAvailable(currentTakeoutAvailable);
+    setTakeoutAvailable(currentTakeoutAvailable ?? false);
   }, [currentTakeoutAvailable, open]);
 
   const handleSave = async () => {

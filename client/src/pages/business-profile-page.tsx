@@ -162,54 +162,76 @@ export default function BusinessProfilePage() {
       {renderProfileLayout()}
 
       <AboutEditor 
-        business={business}
-        isOpen={isAboutEditorOpen}
-        onClose={() => setIsAboutEditorOpen(false)}
+        open={isAboutEditorOpen}
+        onOpenChange={setIsAboutEditorOpen}
+        businessId={business.id}
+        currentDescription={business.description || ""}
       />
       <ContactInfoEditor
-        business={business}
-        isOpen={isContactEditorOpen}
-        onClose={() => setIsContactEditorOpen(false)}
+        open={isContactEditorOpen}
+        onOpenChange={setIsContactEditorOpen}
+        businessId={business.id}
+        currentPhone={business.phone || ""}
+        currentEmail={business.email || ""}
+        currentAddress={business.address || ""}
+        currentWebsite={business.website || ""}
       />
       <BusinessHoursEditor
-        business={business}
-        isOpen={isHoursEditorOpen}
-        onClose={() => setIsHoursEditorOpen(false)}
+        open={isHoursEditorOpen}
+        onOpenChange={setIsHoursEditorOpen}
+        businessId={business.id}
+        currentHours={business.operatingHours || {}}
       />
       <GalleryEditor
-        business={business}
-        isOpen={isGalleryEditorOpen}
-        onClose={() => setIsGalleryEditorOpen(false)}
+        open={isGalleryEditorOpen}
+        onOpenChange={setIsGalleryEditorOpen}
+        businessId={business.id}
+        currentImages={business.galleryImages || []}
       />
       <HeroImageEditor
-        business={business}
-        isOpen={isHeroEditorOpen}
-        onClose={() => setIsHeroEditorOpen(false)}
+        open={isHeroEditorOpen}
+        onOpenChange={setIsHeroEditorOpen}
+        businessId={business.id}
+        currentHeroImage={business.coverImage || ""}
+        currentProfileImage={business.profileImage || ""}
       />
       <KeyFeaturesEditor
-        business={business}
-        isOpen={isFeaturesEditorOpen}
-        onClose={() => setIsFeaturesEditorOpen(false)}
+        open={isFeaturesEditorOpen}
+        onOpenChange={setIsFeaturesEditorOpen}
+        businessId={business.id}
+        currentFeatures={business.keyFeatures || []}
       />
       <DeliverySettingsEditor
-        business={business}
-        isOpen={isDeliveryEditorOpen}
-        onClose={() => setIsDeliveryEditorOpen(false)}
+        open={isDeliveryEditorOpen}
+        onOpenChange={setIsDeliveryEditorOpen}
+        businessId={business.id}
+        currentSettings={{
+          deliveryAvailable: business.deliveryAvailable || false,
+          mobileServiceAvailable: business.mobileServiceAvailable || false,
+          hasBookingCalendar: business.hasBookingCalendar || false,
+          giftsEnabled: business.giftsEnabled || false,
+        }}
+        businessType={business.businessType}
       />
       <AddListingModal
-        business={business}
         isOpen={isAddListingOpen}
         onClose={() => setIsAddListingOpen(false)}
+        businessId={business.id}
+        businessType={business.businessType}
       />
       <ChefProfileEditor
-        business={business}
-        isOpen={isChefEditorOpen}
-        onClose={() => setIsChefEditorOpen(false)}
+        open={isChefEditorOpen}
+        onOpenChange={setIsChefEditorOpen}
+        businessId={business.id}
+        currentChefName={business.chefName || ""}
+        currentChefBio={business.chefBio || ""}
+        currentChefPhoto={business.chefPhoto || ""}
       />
       <TakeoutEditor
-        business={business}
-        isOpen={isOrderTypesEditorOpen}
-        onClose={() => setIsOrderTypesEditorOpen(false)}
+        open={isOrderTypesEditorOpen}
+        onOpenChange={setIsOrderTypesEditorOpen}
+        businessId={business.id}
+        currentTakeoutAvailable={business.takeoutAvailable || false}
       />
     </div>
   );
