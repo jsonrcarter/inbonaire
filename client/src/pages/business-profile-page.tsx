@@ -4,7 +4,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { useLocation } from "wouter";
-import { User, ArrowLeft, Store } from "lucide-react";
+import { User, ArrowLeft, Store, Camera, Pencil } from "lucide-react";
 import { RestaurantLayout } from "@/components/business-layouts/restaurant-layout";
 import { RetailLayout } from "@/components/business-layouts/retail-layout";
 import { ServiceLayout } from "@/components/business-layouts/service-layout";
@@ -158,6 +158,66 @@ export default function BusinessProfilePage() {
           <h1 className="text-2xl font-bold">Business Profile</h1>
         </div>
       </div>
+
+      {/* Banner & Profile Photo Section */}
+      <Card className="mb-6 overflow-hidden">
+        <div className="relative">
+          {/* Banner/Hero Image */}
+          <div className="relative h-48 bg-gradient-to-r from-primary/20 to-primary/5">
+            {business.coverImage ? (
+              <img 
+                src={business.coverImage} 
+                alt="Business banner" 
+                className="w-full h-full object-cover"
+              />
+            ) : (
+              <div className="w-full h-full flex items-center justify-center bg-muted">
+                <Camera className="h-12 w-12 text-muted-foreground/50" />
+              </div>
+            )}
+            <Button
+              size="sm"
+              variant="secondary"
+              className="absolute top-3 right-3 gap-1"
+              onClick={() => setIsHeroEditorOpen(true)}
+            >
+              <Pencil className="h-4 w-4" />
+              Edit Photos
+            </Button>
+          </div>
+          
+          {/* Profile Image */}
+          <div className="absolute -bottom-12 left-6">
+            <div className="relative">
+              <div className="w-24 h-24 rounded-xl border-4 border-background bg-muted overflow-hidden shadow-lg">
+                {business.profileImage ? (
+                  <img 
+                    src={business.profileImage} 
+                    alt="Business profile" 
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  <div className="w-full h-full flex items-center justify-center">
+                    <Store className="h-10 w-10 text-muted-foreground/50" />
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+        
+        {/* Business Name & Type Badge */}
+        <CardContent className="pt-14 pb-4">
+          <div className="flex items-start justify-between">
+            <div>
+              <h2 className="text-xl font-bold">{business.name}</h2>
+              <p className="text-sm text-muted-foreground capitalize">
+                {business.businessType?.toLowerCase().replace('_', ' ')} Business
+              </p>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
       
       {renderProfileLayout()}
 

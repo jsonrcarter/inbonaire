@@ -66,6 +66,8 @@ import {
   challengeComments, ChallengeComment, InsertChallengeComment,
   challengeLikes, ChallengeLike, InsertChallengeLike,
   challengeLeaderboards, ChallengeLeaderboard, InsertChallengeLeaderboard,
+  challengeSteps, ChallengeStep, InsertChallengeStep,
+  userChallengeProgress,
   // Vibes Feature
   eventAlbums, EventAlbum, InsertEventAlbum,
   eventPhotos, EventPhoto, InsertEventPhoto,
@@ -520,6 +522,12 @@ export interface IStorage {
   getChallengeParticipants(challengeId: number): Promise<ChallengeParticipation[]>;
   getUserChallengeParticipations(userId: number): Promise<ChallengeParticipation[]>;
   updateChallengeParticipation(id: number, data: Partial<InsertChallengeParticipation>): Promise<ChallengeParticipation>;
+  
+  // Challenge Steps methods
+  createChallengeStep(step: any): Promise<any>;
+  getChallengeSteps(challengeId: number): Promise<any[]>;
+  getChallengeParticipations(challengeId: number): Promise<ChallengeParticipation[]>;
+  getUserChallengeProgress(challengeId: number, userId: number): Promise<any[]>;
 
   // Booking system methods
   createBooking(booking: InsertBooking): Promise<Booking>;
@@ -6021,6 +6029,22 @@ export class DatabaseStorage implements IStorage {
     throw new Error("Challenge participation update not implemented in memory storage");
   }
 
+  async createChallengeStep(step: any): Promise<any> {
+    throw new Error("Challenge step creation not implemented in memory storage");
+  }
+
+  async getChallengeSteps(challengeId: number): Promise<any[]> {
+    return [];
+  }
+
+  async getChallengeParticipations(challengeId: number): Promise<ChallengeParticipation[]> {
+    return [];
+  }
+
+  async getUserChallengeProgress(challengeId: number, userId: number): Promise<any[]> {
+    return [];
+  }
+
   // Business account methods
   async getBusinessAccount(businessId: number): Promise<BusinessAccount | undefined> {
     const [account] = await db.select().from(businessAccounts).where(eq(businessAccounts.id, businessId)).limit(1);
@@ -8186,6 +8210,33 @@ export class DatabaseStorage implements IStorage {
       .returning();
     if (!updated) throw new Error(`Challenge participation not found: ${id}`);
     return updated;
+  }
+
+  async createChallengeStep(step: any): Promise<any> {
+    const [newStep] = await db.insert(challengeSteps).values({
+      ...step,
+      createdAt: new Date()
+    }).returning();
+    return newStep;
+  }
+
+  async getChallengeSteps(challengeId: number): Promise<any[]> {
+    return await db.select().from(challengeSteps)
+      .where(eq(challengeSteps.challengeId, challengeId))
+      .orderBy(challengeSteps.stepNumber);
+  }
+
+  async getChallengeParticipations(challengeId: number): Promise<ChallengeParticipation[]> {
+    return await db.select().from(challengeParticipations)
+      .where(eq(challengeParticipations.challengeId, challengeId));
+  }
+
+  async getUserChallengeProgress(challengeId: number, userId: number): Promise<any[]> {
+    return await db.select().from(userChallengeProgress)
+      .where(and(
+        eq(userChallengeProgress.challengeId, challengeId),
+        eq(userChallengeProgress.userId, userId)
+      ));
   }
 
   // Tour Listings methods

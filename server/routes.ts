@@ -3,7 +3,7 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { setupAuth, hashPassword } from "./auth";
 import { format, addDays, subDays, addHours } from "date-fns";
-import { BusinessCategory, InsertReview, insertUserFeedbackSchema, insertSupportTicketSchema, insertDealSchema } from "@shared/schema";
+import { BusinessCategory, InsertReview, insertUserFeedbackSchema, insertSupportTicketSchema, insertDealSchema, insertCommunityChallengeSchema } from "@shared/schema";
 import { getVapidPublicKey, sendNewDealNotification, sendNewEventNotification } from "./push-notifications";
 import { initializePermissions, authMiddleware, rbacMiddleware } from "./rbac";
 import { initializeFirebase, verifyFirebaseToken } from "./firebase";
@@ -6645,6 +6645,124 @@ app.post("/api/business/setup", async (req, res) => {
     } catch (error) {
       logger.error('Error fetching bookings:', error);
       res.status(500).json({ error: 'Failed to fetch bookings' });
+    }
+  });
+
+  // Business Challenges API - For My Challenges tab in business dashboard
+  app.get('/api/business/:businessId/challenges', authMiddleware, async (req, res) => {
+    try {
+      const businessId = parseInt(req.params.businessId);
+      const userId = req.user.id;
+      
+      // Verify ownership - only business owner can view their challenges
+      const businessAccount = await storage.getBusinessAccountByUserId(userId);
+      if (!businessAccount || businessAccount.businessId !== businessId) {
+        return res.status(403).json({ error: 'Not authorized to view challenges for this business' });
+      }
+
+      const challenges = await storage.getChallengesByBusiness(businessId);
+      res.json(challenges);
+    } catch (error) {
+      logger.error('Error fetching business challenges:', error);
+      res.status(500).json({ error: 'Failed to fetch business challenges' });
+    }
+  });
+
+  app.post('/api/business/:businessId/challenges', authMiddleware, async (req, res) => {
+    try {
+      const businessId = parseInt(req.params.businessId);
+      const userId = req.user.id;
+      
+      // Verify ownership
+      const businessAccount = await storage.getBusinessAccountByUserId(userId);
+      if (!businessAccount || businessAccount.businessId !== businessId) {
+        return res.status(403).json({ error: 'Not authorized to create challenges for this business' });
+      }
+
+      // Validate request body with Zod schema
+      const challengeInput = {
+        ...req.body,
+        businessId,
+        status: req.body.status || 'DRAFT',
+        startDate: req.body.startDate ? new Date(req.body.startDate) : undefined,
+        endDate: req.body.endDate ? new Date(req.body.endDate) : undefined,
+      };
+
+      const validationResult = insertCommunityChallengeSchema.safeParse(challengeInput);
+      if (!validationResult.success) {
+        return res.status(400).json({ 
+          error: 'Invalid challenge data', 
+          details: validationResult.error.errors 
+        });
+      }
+
+      const challenge = await storage.createChallenge(validationResult.data);
+      
+      // Create 8 steps for the challenge
+      const steps = [];
+      for (let i = 1; i <= 8; i++) {
+        const stepData = {
+          challengeId: challenge.id,
+          stepNumber: i,
+          title: `Step ${i}`,
+          description: `Checkpoint ${i}`,
+          qrCode: `cha_${challenge.id}_step_${i}_${Date.now()}`,
+          qrCodeData: JSON.stringify({ challengeId: challenge.id, stepNumber: i }),
+          location: null,
+        };
+        const step = await storage.createChallengeStep(stepData);
+        steps.push(step);
+      }
+
+      res.status(201).json({ ...challenge, steps });
+    } catch (error) {
+      logger.error('Error creating business challenge:', error);
+      res.status(500).json({ error: 'Failed to create challenge' });
+    }
+  });
+
+  app.get('/api/challenges/:id/participants', authMiddleware, async (req, res) => {
+    try {
+      const challengeId = parseInt(req.params.id);
+      const userId = req.user.id;
+      
+      // Get the challenge to verify ownership
+      const challenge = await storage.getChallenge(challengeId);
+      if (!challenge) {
+        return res.status(404).json({ error: 'Challenge not found' });
+      }
+      
+      // Verify ownership - only business owner can view participant details
+      const businessAccount = await storage.getBusinessAccountByUserId(userId);
+      if (!businessAccount || businessAccount.businessId !== challenge.businessId) {
+        return res.status(403).json({ error: 'Not authorized to view participants for this challenge' });
+      }
+
+      const participations = await storage.getChallengeParticipations(challengeId);
+      
+      // Enrich with user info and progress (only for business owners)
+      const enrichedParticipants = await Promise.all(participations.map(async (p: any) => {
+        const user = await storage.getUser(p.userId);
+        const progress = await storage.getUserChallengeProgress(challengeId, p.userId);
+        const completedSteps = progress?.filter((step: any) => step.completedAt).length || 0;
+        
+        return {
+          id: p.id,
+          challengeId: p.challengeId,
+          userId: p.userId,
+          status: p.status,
+          userName: user?.displayName || user?.username || `User #${p.userId}`,
+          completedSteps,
+          totalSteps: 8,
+          joinedAt: p.createdAt,
+          completedAt: p.completedAt,
+        };
+      }));
+
+      res.json(enrichedParticipants);
+    } catch (error) {
+      logger.error('Error fetching challenge participants:', error);
+      res.status(500).json({ error: 'Failed to fetch participants' });
     }
   });
 

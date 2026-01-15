@@ -1,0 +1,840 @@
+import { useState } from "react";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  Trophy,
+  Plus,
+  Edit,
+  Trash2,
+  Users,
+  QrCode,
+  Calendar,
+  Eye,
+  Target,
+  Camera,
+  MapPin,
+  Share2,
+  Gift,
+  Star,
+  Clock,
+  CheckCircle,
+  AlertCircle,
+  Loader2,
+  Download,
+  ChevronRight,
+  BarChart3
+} from "lucide-react";
+import { format } from "date-fns";
+import { SecureQRCode } from "@/components/secure-qr-code";
+
+interface CommunityChallenge {
+  id: number;
+  businessId: number;
+  title: string;
+  description: string;
+  type: string;
+  status: string;
+  imageUrl: string | null;
+  startDate: string;
+  endDate: string;
+  maxParticipants: number | null;
+  currentParticipants: number;
+  prizeDescription: string | null;
+  prizeValue: string | null;
+  rules: string | null;
+  viewCount: number;
+  shareCount: number;
+  isSponsored: boolean;
+  createdAt: string;
+}
+
+interface ChallengeStep {
+  id: number;
+  challengeId: number;
+  stepNumber: number;
+  title: string;
+  description: string | null;
+  qrCode: string;
+  qrCodeData: string;
+  location: string | null;
+}
+
+interface ChallengeParticipant {
+  id: number;
+  challengeId: number;
+  userId: number;
+  status: string;
+  completedSteps: number;
+  totalSteps: number;
+  userName?: string;
+  userEmail?: string;
+  joinedAt: string;
+  completedAt?: string;
+}
+
+interface BusinessChallengesTabProps {
+  businessId: number;
+  businessName: string;
+}
+
+const challengeTypes = [
+  { value: 'PHOTO_CONTEST', label: 'Photo Contest', icon: Camera },
+  { value: 'CHECK_IN', label: 'Check-in Challenge', icon: MapPin },
+  { value: 'PURCHASE_GOAL', label: 'Purchase Goal', icon: Target },
+  { value: 'TRIVIA', label: 'Trivia Challenge', icon: Star },
+  { value: 'SOCIAL_SHARE', label: 'Social Share', icon: Share2 },
+  { value: 'SCAVENGER_HUNT', label: 'Scavenger Hunt', icon: Gift },
+];
+
+export function BusinessChallengesTab({ businessId, businessName }: BusinessChallengesTabProps) {
+  const { toast } = useToast();
+  const [activeTab, setActiveTab] = useState("overview");
+  const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
+  const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
+  const [isQRDialogOpen, setIsQRDialogOpen] = useState(false);
+  const [isParticipantsDialogOpen, setIsParticipantsDialogOpen] = useState(false);
+  const [selectedChallenge, setSelectedChallenge] = useState<CommunityChallenge | null>(null);
+  const [selectedSteps, setSelectedSteps] = useState<ChallengeStep[]>([]);
+
+  const [formData, setFormData] = useState({
+    title: "",
+    description: "",
+    type: "SCAVENGER_HUNT",
+    startDate: "",
+    endDate: "",
+    maxParticipants: "",
+    prizeDescription: "",
+    prizeValue: "",
+    rules: "",
+    isSponsored: false,
+    totalSteps: 8,
+  });
+
+  const { data: challenges = [], isLoading } = useQuery<CommunityChallenge[]>({
+    queryKey: [`/api/business/${businessId}/challenges`],
+  });
+
+  const { data: participants = [] } = useQuery<ChallengeParticipant[]>({
+    queryKey: [`/api/challenges/${selectedChallenge?.id}/participants`],
+    enabled: !!selectedChallenge && isParticipantsDialogOpen,
+  });
+
+  const createChallengeMutation = useMutation({
+    mutationFn: async (data: any) => {
+      const response = await apiRequest("POST", `/api/business/${businessId}/challenges`, data);
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [`/api/business/${businessId}/challenges`] });
+      setIsCreateDialogOpen(false);
+      resetForm();
+      toast({ title: "Challenge created successfully!" });
+    },
+    onError: (error: any) => {
+      toast({ title: "Failed to create challenge", description: error.message, variant: "destructive" });
+    }
+  });
+
+  const updateChallengeMutation = useMutation({
+    mutationFn: async ({ id, data }: { id: number; data: any }) => {
+      const response = await apiRequest("PATCH", `/api/challenges/${id}`, data);
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [`/api/business/${businessId}/challenges`] });
+      setIsEditDialogOpen(false);
+      setSelectedChallenge(null);
+      toast({ title: "Challenge updated successfully!" });
+    },
+    onError: (error: any) => {
+      toast({ title: "Failed to update challenge", description: error.message, variant: "destructive" });
+    }
+  });
+
+  const deleteChallengeMutation = useMutation({
+    mutationFn: async (id: number) => {
+      await apiRequest("DELETE", `/api/challenges/${id}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [`/api/business/${businessId}/challenges`] });
+      toast({ title: "Challenge deleted" });
+    },
+    onError: (error: any) => {
+      toast({ title: "Failed to delete challenge", description: error.message, variant: "destructive" });
+    }
+  });
+
+  const resetForm = () => {
+    setFormData({
+      title: "",
+      description: "",
+      type: "SCAVENGER_HUNT",
+      startDate: "",
+      endDate: "",
+      maxParticipants: "",
+      prizeDescription: "",
+      prizeValue: "",
+      rules: "",
+      isSponsored: false,
+      totalSteps: 8,
+    });
+  };
+
+  const handleCreateChallenge = () => {
+    if (!formData.title || !formData.description || !formData.startDate || !formData.endDate) {
+      toast({ title: "Please fill in all required fields", variant: "destructive" });
+      return;
+    }
+    createChallengeMutation.mutate({
+      ...formData,
+      maxParticipants: formData.maxParticipants ? parseInt(formData.maxParticipants) : null,
+      prizeValue: formData.prizeValue ? parseFloat(formData.prizeValue) : null,
+    });
+  };
+
+  const handleEditChallenge = (challenge: CommunityChallenge) => {
+    setSelectedChallenge(challenge);
+    setFormData({
+      title: challenge.title,
+      description: challenge.description,
+      type: challenge.type,
+      startDate: challenge.startDate ? format(new Date(challenge.startDate), "yyyy-MM-dd") : "",
+      endDate: challenge.endDate ? format(new Date(challenge.endDate), "yyyy-MM-dd") : "",
+      maxParticipants: challenge.maxParticipants?.toString() || "",
+      prizeDescription: challenge.prizeDescription || "",
+      prizeValue: challenge.prizeValue || "",
+      rules: challenge.rules || "",
+      isSponsored: challenge.isSponsored,
+      totalSteps: 8,
+    });
+    setIsEditDialogOpen(true);
+  };
+
+  const handleViewQRCodes = async (challenge: CommunityChallenge) => {
+    setSelectedChallenge(challenge);
+    try {
+      const response = await fetch(`/api/challenges/${challenge.id}/steps`);
+      if (response.ok) {
+        const steps = await response.json();
+        setSelectedSteps(steps);
+      } else {
+        setSelectedSteps([]);
+      }
+    } catch {
+      setSelectedSteps([]);
+    }
+    setIsQRDialogOpen(true);
+  };
+
+  const handleViewParticipants = (challenge: CommunityChallenge) => {
+    setSelectedChallenge(challenge);
+    setIsParticipantsDialogOpen(true);
+  };
+
+  const getStatusBadge = (status: string) => {
+    switch (status) {
+      case "ACTIVE":
+        return <Badge className="bg-green-500">Active</Badge>;
+      case "DRAFT":
+        return <Badge variant="secondary">Draft</Badge>;
+      case "COMPLETED":
+        return <Badge variant="outline">Completed</Badge>;
+      case "CANCELLED":
+        return <Badge variant="destructive">Cancelled</Badge>;
+      default:
+        return <Badge variant="secondary">{status}</Badge>;
+    }
+  };
+
+  const getTypeIcon = (type: string) => {
+    const typeConfig = challengeTypes.find(t => t.value === type);
+    if (typeConfig) {
+      const Icon = typeConfig.icon;
+      return <Icon className="h-4 w-4" />;
+    }
+    return <Trophy className="h-4 w-4" />;
+  };
+
+  const activeChallenges = challenges.filter(c => c.status === "ACTIVE");
+  const draftChallenges = challenges.filter(c => c.status === "DRAFT");
+  const completedChallenges = challenges.filter(c => c.status === "COMPLETED");
+  const totalParticipants = challenges.reduce((sum, c) => sum + (c.currentParticipants || 0), 0);
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center p-8">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      {/* Header */}
+      <div className="flex items-center justify-between">
+        <div>
+          <h2 className="text-2xl font-bold flex items-center gap-2">
+            <Trophy className="h-6 w-6 text-primary" />
+            My Challenges
+          </h2>
+          <p className="text-muted-foreground">Create and manage community challenges for your customers</p>
+        </div>
+        <Button onClick={() => setIsCreateDialogOpen(true)} className="gap-2">
+          <Plus className="h-4 w-4" />
+          Create Challenge
+        </Button>
+      </div>
+
+      {/* Stats Cards */}
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <Card>
+          <CardContent className="p-4">
+            <div className="flex items-center gap-3">
+              <div className="p-2 bg-green-100 rounded-lg">
+                <CheckCircle className="h-5 w-5 text-green-600" />
+              </div>
+              <div>
+                <p className="text-2xl font-bold">{activeChallenges.length}</p>
+                <p className="text-sm text-muted-foreground">Active</p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="p-4">
+            <div className="flex items-center gap-3">
+              <div className="p-2 bg-blue-100 rounded-lg">
+                <Users className="h-5 w-5 text-blue-600" />
+              </div>
+              <div>
+                <p className="text-2xl font-bold">{totalParticipants}</p>
+                <p className="text-sm text-muted-foreground">Participants</p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="p-4">
+            <div className="flex items-center gap-3">
+              <div className="p-2 bg-yellow-100 rounded-lg">
+                <Clock className="h-5 w-5 text-yellow-600" />
+              </div>
+              <div>
+                <p className="text-2xl font-bold">{draftChallenges.length}</p>
+                <p className="text-sm text-muted-foreground">Drafts</p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="p-4">
+            <div className="flex items-center gap-3">
+              <div className="p-2 bg-gray-100 rounded-lg">
+                <Trophy className="h-5 w-5 text-gray-600" />
+              </div>
+              <div>
+                <p className="text-2xl font-bold">{completedChallenges.length}</p>
+                <p className="text-sm text-muted-foreground">Completed</p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Challenge Tabs */}
+      <Tabs value={activeTab} onValueChange={setActiveTab}>
+        <TabsList>
+          <TabsTrigger value="overview">All Challenges</TabsTrigger>
+          <TabsTrigger value="active">Active ({activeChallenges.length})</TabsTrigger>
+          <TabsTrigger value="drafts">Drafts ({draftChallenges.length})</TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="overview" className="mt-4">
+          <ChallengesList
+            challenges={challenges}
+            onEdit={handleEditChallenge}
+            onViewQR={handleViewQRCodes}
+            onViewParticipants={handleViewParticipants}
+            onDelete={(id) => deleteChallengeMutation.mutate(id)}
+            getStatusBadge={getStatusBadge}
+            getTypeIcon={getTypeIcon}
+          />
+        </TabsContent>
+
+        <TabsContent value="active" className="mt-4">
+          <ChallengesList
+            challenges={activeChallenges}
+            onEdit={handleEditChallenge}
+            onViewQR={handleViewQRCodes}
+            onViewParticipants={handleViewParticipants}
+            onDelete={(id) => deleteChallengeMutation.mutate(id)}
+            getStatusBadge={getStatusBadge}
+            getTypeIcon={getTypeIcon}
+          />
+        </TabsContent>
+
+        <TabsContent value="drafts" className="mt-4">
+          <ChallengesList
+            challenges={draftChallenges}
+            onEdit={handleEditChallenge}
+            onViewQR={handleViewQRCodes}
+            onViewParticipants={handleViewParticipants}
+            onDelete={(id) => deleteChallengeMutation.mutate(id)}
+            getStatusBadge={getStatusBadge}
+            getTypeIcon={getTypeIcon}
+          />
+        </TabsContent>
+      </Tabs>
+
+      {/* Create Challenge Dialog */}
+      <Dialog open={isCreateDialogOpen} onOpenChange={setIsCreateDialogOpen}>
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Create New Challenge</DialogTitle>
+            <DialogDescription>
+              Set up a community challenge with 8 QR code steps for participants to complete
+            </DialogDescription>
+          </DialogHeader>
+          <ChallengeForm
+            formData={formData}
+            setFormData={setFormData}
+            onSubmit={handleCreateChallenge}
+            isSubmitting={createChallengeMutation.isPending}
+            submitLabel="Create Challenge"
+          />
+        </DialogContent>
+      </Dialog>
+
+      {/* Edit Challenge Dialog */}
+      <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Edit Challenge</DialogTitle>
+            <DialogDescription>
+              Update your challenge details
+            </DialogDescription>
+          </DialogHeader>
+          <ChallengeForm
+            formData={formData}
+            setFormData={setFormData}
+            onSubmit={() => {
+              if (selectedChallenge) {
+                updateChallengeMutation.mutate({
+                  id: selectedChallenge.id,
+                  data: {
+                    ...formData,
+                    maxParticipants: formData.maxParticipants ? parseInt(formData.maxParticipants) : null,
+                    prizeValue: formData.prizeValue ? parseFloat(formData.prizeValue) : null,
+                  }
+                });
+              }
+            }}
+            isSubmitting={updateChallengeMutation.isPending}
+            submitLabel="Save Changes"
+          />
+        </DialogContent>
+      </Dialog>
+
+      {/* QR Codes Dialog */}
+      <Dialog open={isQRDialogOpen} onOpenChange={setIsQRDialogOpen}>
+        <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <QrCode className="h-5 w-5" />
+              Challenge QR Codes - {selectedChallenge?.title}
+            </DialogTitle>
+            <DialogDescription>
+              Print or download QR codes for each step. Place them at your locations for participants to scan.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mt-4">
+            {Array.from({ length: 8 }, (_, i) => i + 1).map((stepNum) => {
+              const step = selectedSteps.find(s => s.stepNumber === stepNum);
+              return (
+                <Card key={stepNum} className="text-center">
+                  <CardHeader className="pb-2">
+                    <CardTitle className="text-sm">Step {stepNum}</CardTitle>
+                    <CardDescription className="text-xs">
+                      {step?.title || `Checkpoint ${stepNum}`}
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent className="pt-0">
+                    {selectedChallenge && (
+                      <SecureQRCode
+                        qrType="CHALLENGE_STEP"
+                        referenceId={selectedChallenge.id * 10 + stepNum}
+                        businessId={businessId}
+                        singleUse={false}
+                        size={120}
+                        showDownload={true}
+                        className="mx-auto"
+                      />
+                    )}
+                    <p className="text-xs text-muted-foreground mt-2">
+                      {step?.location || "Set location"}
+                    </p>
+                  </CardContent>
+                </Card>
+              );
+            })}
+          </div>
+          <DialogFooter className="mt-4">
+            <Button variant="outline" onClick={() => setIsQRDialogOpen(false)}>
+              Close
+            </Button>
+            <Button className="gap-2">
+              <Download className="h-4 w-4" />
+              Download All QR Codes
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Participants Dialog */}
+      <Dialog open={isParticipantsDialogOpen} onOpenChange={setIsParticipantsDialogOpen}>
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Users className="h-5 w-5" />
+              Participants - {selectedChallenge?.title}
+            </DialogTitle>
+            <DialogDescription>
+              Track participant progress through the challenge steps
+            </DialogDescription>
+          </DialogHeader>
+          <div className="mt-4">
+            {participants.length === 0 ? (
+              <div className="text-center py-8">
+                <Users className="h-12 w-12 mx-auto text-muted-foreground/50 mb-3" />
+                <p className="text-muted-foreground">No participants yet</p>
+                <p className="text-sm text-muted-foreground">Share your challenge to get participants!</p>
+              </div>
+            ) : (
+              <ScrollArea className="h-[400px]">
+                <div className="space-y-3">
+                  {participants.map((participant) => (
+                    <Card key={participant.id}>
+                      <CardContent className="p-4">
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center gap-3">
+                            <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center">
+                              <Users className="h-5 w-5 text-primary" />
+                            </div>
+                            <div>
+                              <p className="font-medium">{participant.userName || `User #${participant.userId}`}</p>
+                              <p className="text-sm text-muted-foreground">
+                                Joined {format(new Date(participant.joinedAt), "MMM d, yyyy")}
+                              </p>
+                            </div>
+                          </div>
+                          <div className="text-right">
+                            <div className="flex items-center gap-2">
+                              <div className="w-24 h-2 bg-muted rounded-full overflow-hidden">
+                                <div 
+                                  className="h-full bg-primary transition-all"
+                                  style={{ width: `${(participant.completedSteps / 8) * 100}%` }}
+                                />
+                              </div>
+                              <span className="text-sm font-medium">{participant.completedSteps}/8</span>
+                            </div>
+                            <Badge variant={participant.status === "COMPLETED" ? "default" : "secondary"} className="mt-1">
+                              {participant.status}
+                            </Badge>
+                          </div>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  ))}
+                </div>
+              </ScrollArea>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
+
+interface ChallengesListProps {
+  challenges: CommunityChallenge[];
+  onEdit: (challenge: CommunityChallenge) => void;
+  onViewQR: (challenge: CommunityChallenge) => void;
+  onViewParticipants: (challenge: CommunityChallenge) => void;
+  onDelete: (id: number) => void;
+  getStatusBadge: (status: string) => React.ReactNode;
+  getTypeIcon: (type: string) => React.ReactNode;
+}
+
+function ChallengesList({ 
+  challenges, 
+  onEdit, 
+  onViewQR, 
+  onViewParticipants, 
+  onDelete,
+  getStatusBadge,
+  getTypeIcon
+}: ChallengesListProps) {
+  if (challenges.length === 0) {
+    return (
+      <Card>
+        <CardContent className="py-12 text-center">
+          <Trophy className="h-12 w-12 mx-auto text-muted-foreground/50 mb-4" />
+          <h3 className="text-lg font-semibold mb-2">No Challenges Yet</h3>
+          <p className="text-muted-foreground mb-4">
+            Create your first community challenge to engage customers!
+          </p>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  return (
+    <div className="space-y-4">
+      {challenges.map((challenge) => (
+        <Card key={challenge.id} className="overflow-hidden">
+          <CardContent className="p-0">
+            <div className="flex">
+              {challenge.imageUrl && (
+                <div className="w-32 h-32 flex-shrink-0">
+                  <img 
+                    src={challenge.imageUrl} 
+                    alt={challenge.title}
+                    className="w-full h-full object-cover"
+                  />
+                </div>
+              )}
+              <div className="flex-1 p-4">
+                <div className="flex items-start justify-between">
+                  <div className="flex-1">
+                    <div className="flex items-center gap-2 mb-1">
+                      {getTypeIcon(challenge.type)}
+                      <h3 className="font-semibold">{challenge.title}</h3>
+                      {getStatusBadge(challenge.status)}
+                    </div>
+                    <p className="text-sm text-muted-foreground line-clamp-2 mb-2">
+                      {challenge.description}
+                    </p>
+                    <div className="flex items-center gap-4 text-sm text-muted-foreground">
+                      <span className="flex items-center gap-1">
+                        <Users className="h-4 w-4" />
+                        {challenge.currentParticipants || 0} participants
+                      </span>
+                      <span className="flex items-center gap-1">
+                        <Calendar className="h-4 w-4" />
+                        {format(new Date(challenge.startDate), "MMM d")} - {format(new Date(challenge.endDate), "MMM d")}
+                      </span>
+                      <span className="flex items-center gap-1">
+                        <Eye className="h-4 w-4" />
+                        {challenge.viewCount || 0} views
+                      </span>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2 ml-4">
+                    <Button variant="outline" size="sm" onClick={() => onViewQR(challenge)}>
+                      <QrCode className="h-4 w-4" />
+                    </Button>
+                    <Button variant="outline" size="sm" onClick={() => onViewParticipants(challenge)}>
+                      <Users className="h-4 w-4" />
+                    </Button>
+                    <Button variant="outline" size="sm" onClick={() => onEdit(challenge)}>
+                      <Edit className="h-4 w-4" />
+                    </Button>
+                    <Button 
+                      variant="outline" 
+                      size="sm" 
+                      className="text-destructive hover:bg-destructive/10"
+                      onClick={() => onDelete(challenge.id)}
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      ))}
+    </div>
+  );
+}
+
+interface ChallengeFormProps {
+  formData: {
+    title: string;
+    description: string;
+    type: string;
+    startDate: string;
+    endDate: string;
+    maxParticipants: string;
+    prizeDescription: string;
+    prizeValue: string;
+    rules: string;
+    isSponsored: boolean;
+    totalSteps: number;
+  };
+  setFormData: (data: any) => void;
+  onSubmit: () => void;
+  isSubmitting: boolean;
+  submitLabel: string;
+}
+
+function ChallengeForm({ formData, setFormData, onSubmit, isSubmitting, submitLabel }: ChallengeFormProps) {
+  return (
+    <div className="space-y-4">
+      <div className="grid grid-cols-2 gap-4">
+        <div className="col-span-2">
+          <Label htmlFor="title">Challenge Title *</Label>
+          <Input
+            id="title"
+            value={formData.title}
+            onChange={(e) => setFormData({ ...formData, title: e.target.value })}
+            placeholder="e.g., Island Explorer Challenge"
+          />
+        </div>
+
+        <div className="col-span-2">
+          <Label htmlFor="description">Description *</Label>
+          <Textarea
+            id="description"
+            value={formData.description}
+            onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+            placeholder="Describe what participants need to do..."
+            rows={3}
+          />
+        </div>
+
+        <div>
+          <Label htmlFor="type">Challenge Type</Label>
+          <Select
+            value={formData.type}
+            onValueChange={(value) => setFormData({ ...formData, type: value })}
+          >
+            <SelectTrigger>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {challengeTypes.map((type) => (
+                <SelectItem key={type.value} value={type.value}>
+                  <div className="flex items-center gap-2">
+                    <type.icon className="h-4 w-4" />
+                    {type.label}
+                  </div>
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+
+        <div>
+          <Label htmlFor="maxParticipants">Max Participants</Label>
+          <Input
+            id="maxParticipants"
+            type="number"
+            value={formData.maxParticipants}
+            onChange={(e) => setFormData({ ...formData, maxParticipants: e.target.value })}
+            placeholder="Leave empty for unlimited"
+          />
+        </div>
+
+        <div>
+          <Label htmlFor="startDate">Start Date *</Label>
+          <Input
+            id="startDate"
+            type="date"
+            value={formData.startDate}
+            onChange={(e) => setFormData({ ...formData, startDate: e.target.value })}
+          />
+        </div>
+
+        <div>
+          <Label htmlFor="endDate">End Date *</Label>
+          <Input
+            id="endDate"
+            type="date"
+            value={formData.endDate}
+            onChange={(e) => setFormData({ ...formData, endDate: e.target.value })}
+          />
+        </div>
+
+        <div className="col-span-2">
+          <Label htmlFor="prizeDescription">Prize Description</Label>
+          <Input
+            id="prizeDescription"
+            value={formData.prizeDescription}
+            onChange={(e) => setFormData({ ...formData, prizeDescription: e.target.value })}
+            placeholder="e.g., $50 Gift Card + Free Meal"
+          />
+        </div>
+
+        <div>
+          <Label htmlFor="prizeValue">Prize Value ($)</Label>
+          <Input
+            id="prizeValue"
+            type="number"
+            step="0.01"
+            value={formData.prizeValue}
+            onChange={(e) => setFormData({ ...formData, prizeValue: e.target.value })}
+            placeholder="0.00"
+          />
+        </div>
+
+        <div className="flex items-center gap-3 pt-6">
+          <Switch
+            id="isSponsored"
+            checked={formData.isSponsored}
+            onCheckedChange={(checked) => setFormData({ ...formData, isSponsored: checked })}
+          />
+          <Label htmlFor="isSponsored">Sponsored Challenge</Label>
+        </div>
+
+        <div className="col-span-2">
+          <Label htmlFor="rules">Rules & Requirements</Label>
+          <Textarea
+            id="rules"
+            value={formData.rules}
+            onChange={(e) => setFormData({ ...formData, rules: e.target.value })}
+            placeholder="List the rules and requirements for this challenge..."
+            rows={3}
+          />
+        </div>
+      </div>
+
+      <div className="bg-muted/50 rounded-lg p-4">
+        <div className="flex items-center gap-2 mb-2">
+          <QrCode className="h-5 w-5 text-primary" />
+          <span className="font-medium">8-Step QR Code System</span>
+        </div>
+        <p className="text-sm text-muted-foreground">
+          After creating this challenge, you'll be able to generate 8 unique QR codes. 
+          Place these at different locations for participants to scan and track their progress.
+        </p>
+      </div>
+
+      <DialogFooter>
+        <Button onClick={onSubmit} disabled={isSubmitting}>
+          {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+          {submitLabel}
+        </Button>
+      </DialogFooter>
+    </div>
+  );
+}
