@@ -106,7 +106,12 @@ import {
   // QR Tokens
   qrTokens, QrToken, InsertQrToken,
   // Tour Listings
-  tourListings, TourListing, InsertTourListing
+  tourListings, TourListing, InsertTourListing,
+  // Staff Management
+  businessEmployees, BusinessEmployee, InsertBusinessEmployee,
+  employeeTimeRecords, EmployeeTimeRecord, InsertEmployeeTimeRecord,
+  employeeSchedules, EmployeeSchedule, InsertEmployeeSchedule,
+  businessStaffSettings, BusinessStaffSettings, InsertBusinessStaffSettings
 } from "@shared/schema";
 import expressSession from "express-session";
 import createMemoryStore from "memorystore";
@@ -8286,6 +8291,161 @@ export class DatabaseStorage implements IStorage {
 
   async deleteTourListing(id: number): Promise<void> {
     await db.delete(tourListings).where(eq(tourListings.id, id));
+  }
+
+  // ==================== STAFF MANAGEMENT ====================
+
+  // Business Employees
+  async getBusinessEmployees(businessId: number): Promise<BusinessEmployee[]> {
+    return await db.select().from(businessEmployees)
+      .where(eq(businessEmployees.businessId, businessId))
+      .orderBy(businessEmployees.createdAt);
+  }
+
+  async getBusinessEmployee(id: number): Promise<BusinessEmployee | undefined> {
+    const [employee] = await db.select().from(businessEmployees)
+      .where(eq(businessEmployees.id, id))
+      .limit(1);
+    return employee;
+  }
+
+  async getBusinessEmployeeByUserId(businessId: number, userId: number): Promise<BusinessEmployee | undefined> {
+    const [employee] = await db.select().from(businessEmployees)
+      .where(and(
+        eq(businessEmployees.businessId, businessId),
+        eq(businessEmployees.userId, userId)
+      ))
+      .limit(1);
+    return employee;
+  }
+
+  async createBusinessEmployee(employee: InsertBusinessEmployee): Promise<BusinessEmployee> {
+    const [newEmployee] = await db.insert(businessEmployees).values({
+      ...employee,
+      createdAt: new Date(),
+      updatedAt: new Date()
+    }).returning();
+    return newEmployee;
+  }
+
+  async updateBusinessEmployee(id: number, data: Partial<InsertBusinessEmployee>): Promise<BusinessEmployee> {
+    const [updated] = await db.update(businessEmployees)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(businessEmployees.id, id))
+      .returning();
+    if (!updated) throw new Error(`Employee not found: ${id}`);
+    return updated;
+  }
+
+  async deleteBusinessEmployee(id: number): Promise<void> {
+    await db.delete(businessEmployees).where(eq(businessEmployees.id, id));
+  }
+
+  // Employee Time Records
+  async getEmployeeTimeRecords(businessId: number, since?: Date): Promise<EmployeeTimeRecord[]> {
+    const conditions = [eq(employeeTimeRecords.businessId, businessId)];
+    if (since) {
+      conditions.push(gte(employeeTimeRecords.timestamp, since));
+    }
+    return await db.select().from(employeeTimeRecords)
+      .where(and(...conditions))
+      .orderBy(desc(employeeTimeRecords.timestamp));
+  }
+
+  async getEmployeeTimeRecordsForEmployee(employeeId: number, since?: Date): Promise<EmployeeTimeRecord[]> {
+    const conditions = [eq(employeeTimeRecords.employeeId, employeeId)];
+    if (since) {
+      conditions.push(gte(employeeTimeRecords.timestamp, since));
+    }
+    return await db.select().from(employeeTimeRecords)
+      .where(and(...conditions))
+      .orderBy(desc(employeeTimeRecords.timestamp));
+  }
+
+  async createEmployeeTimeRecord(record: InsertEmployeeTimeRecord): Promise<EmployeeTimeRecord> {
+    const [newRecord] = await db.insert(employeeTimeRecords).values({
+      ...record,
+      createdAt: new Date()
+    }).returning();
+    return newRecord;
+  }
+
+  async getLatestTimeRecord(employeeId: number): Promise<EmployeeTimeRecord | undefined> {
+    const [record] = await db.select().from(employeeTimeRecords)
+      .where(eq(employeeTimeRecords.employeeId, employeeId))
+      .orderBy(desc(employeeTimeRecords.timestamp))
+      .limit(1);
+    return record;
+  }
+
+  // Employee Schedules
+  async getEmployeeSchedules(businessId: number): Promise<EmployeeSchedule[]> {
+    return await db.select().from(employeeSchedules)
+      .where(eq(employeeSchedules.businessId, businessId))
+      .orderBy(employeeSchedules.employeeId, employeeSchedules.dayOfWeek);
+  }
+
+  async getEmployeeSchedulesByEmployee(employeeId: number): Promise<EmployeeSchedule[]> {
+    return await db.select().from(employeeSchedules)
+      .where(eq(employeeSchedules.employeeId, employeeId))
+      .orderBy(employeeSchedules.dayOfWeek);
+  }
+
+  async upsertEmployeeSchedule(schedule: InsertEmployeeSchedule): Promise<EmployeeSchedule> {
+    // Check if schedule exists for this employee and day
+    const [existing] = await db.select().from(employeeSchedules)
+      .where(and(
+        eq(employeeSchedules.employeeId, schedule.employeeId),
+        eq(employeeSchedules.dayOfWeek, schedule.dayOfWeek)
+      ))
+      .limit(1);
+    
+    if (existing) {
+      const [updated] = await db.update(employeeSchedules)
+        .set({ ...schedule, updatedAt: new Date() })
+        .where(eq(employeeSchedules.id, existing.id))
+        .returning();
+      return updated;
+    } else {
+      const [created] = await db.insert(employeeSchedules).values({
+        ...schedule,
+        createdAt: new Date(),
+        updatedAt: new Date()
+      }).returning();
+      return created;
+    }
+  }
+
+  async deleteEmployeeSchedule(id: number): Promise<void> {
+    await db.delete(employeeSchedules).where(eq(employeeSchedules.id, id));
+  }
+
+  // Business Staff Settings
+  async getBusinessStaffSettings(businessId: number): Promise<BusinessStaffSettings | undefined> {
+    const [settings] = await db.select().from(businessStaffSettings)
+      .where(eq(businessStaffSettings.businessId, businessId))
+      .limit(1);
+    return settings;
+  }
+
+  async upsertBusinessStaffSettings(businessId: number, password: string): Promise<BusinessStaffSettings> {
+    const existing = await this.getBusinessStaffSettings(businessId);
+    
+    if (existing) {
+      const [updated] = await db.update(businessStaffSettings)
+        .set({ staffEditPassword: password, updatedAt: new Date() })
+        .where(eq(businessStaffSettings.businessId, businessId))
+        .returning();
+      return updated;
+    } else {
+      const [created] = await db.insert(businessStaffSettings).values({
+        businessId,
+        staffEditPassword: password,
+        createdAt: new Date(),
+        updatedAt: new Date()
+      }).returning();
+      return created;
+    }
   }
 }
 

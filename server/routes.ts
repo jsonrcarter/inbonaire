@@ -11870,5 +11870,372 @@ app.post("/api/business/setup", async (req, res) => {
     }
   });
 
+  // ==================== STAFF MANAGEMENT ====================
+
+  // Get all employees for a business
+  app.get('/api/business/staff', authMiddleware, async (req, res) => {
+    try {
+      const business = await storage.getBusinessByOwner(req.user!.id);
+      if (!business) {
+        return res.status(404).json({ error: 'Business not found' });
+      }
+
+      const employees = await storage.getBusinessEmployees(business.id);
+      
+      // Enrich with user details
+      const enrichedEmployees = await Promise.all(employees.map(async (emp) => {
+        const user = await storage.getUser(emp.userId);
+        return {
+          ...emp,
+          user: user ? {
+            id: user.id,
+            username: user.username,
+            fullName: user.fullName,
+            accountNumber: user.accountNumber,
+            profilePicture: user.profilePicture
+          } : null
+        };
+      }));
+
+      res.json(enrichedEmployees);
+    } catch (error: any) {
+      logger.error('Error fetching employees:', error);
+      res.status(500).json({ error: 'Failed to fetch employees' });
+    }
+  });
+
+  // Add an employee by account number
+  app.post('/api/business/staff', authMiddleware, async (req, res) => {
+    try {
+      const business = await storage.getBusinessByOwner(req.user!.id);
+      if (!business) {
+        return res.status(404).json({ error: 'Business not found' });
+      }
+
+      const { accountNumber, position, hourlyRate, notes } = req.body;
+
+      // Find user by account number
+      const user = await storage.getUserByAccountNumber(accountNumber);
+      if (!user) {
+        return res.status(404).json({ error: 'User not found with that account number' });
+      }
+
+      // Check if already an employee
+      const existing = await storage.getBusinessEmployeeByUserId(business.id, user.id);
+      if (existing) {
+        return res.status(400).json({ error: 'User is already an employee' });
+      }
+
+      const employee = await storage.createBusinessEmployee({
+        businessId: business.id,
+        userId: user.id,
+        position,
+        hourlyRate,
+        notes,
+        status: 'ACTIVE'
+      });
+
+      res.status(201).json({
+        ...employee,
+        user: {
+          id: user.id,
+          username: user.username,
+          fullName: user.fullName,
+          accountNumber: user.accountNumber,
+          profilePicture: user.profilePicture
+        }
+      });
+    } catch (error: any) {
+      logger.error('Error creating employee:', error);
+      res.status(500).json({ error: 'Failed to create employee' });
+    }
+  });
+
+  // Update an employee
+  app.patch('/api/business/staff/:id', authMiddleware, async (req, res) => {
+    try {
+      const business = await storage.getBusinessByOwner(req.user!.id);
+      if (!business) {
+        return res.status(404).json({ error: 'Business not found' });
+      }
+
+      const employeeId = parseInt(req.params.id);
+      const employee = await storage.getBusinessEmployee(employeeId);
+      
+      if (!employee || employee.businessId !== business.id) {
+        return res.status(404).json({ error: 'Employee not found' });
+      }
+
+      const updated = await storage.updateBusinessEmployee(employeeId, req.body);
+      res.json(updated);
+    } catch (error: any) {
+      logger.error('Error updating employee:', error);
+      res.status(500).json({ error: 'Failed to update employee' });
+    }
+  });
+
+  // Delete an employee
+  app.delete('/api/business/staff/:id', authMiddleware, async (req, res) => {
+    try {
+      const business = await storage.getBusinessByOwner(req.user!.id);
+      if (!business) {
+        return res.status(404).json({ error: 'Business not found' });
+      }
+
+      const employeeId = parseInt(req.params.id);
+      const employee = await storage.getBusinessEmployee(employeeId);
+      
+      if (!employee || employee.businessId !== business.id) {
+        return res.status(404).json({ error: 'Employee not found' });
+      }
+
+      await storage.deleteBusinessEmployee(employeeId);
+      res.json({ success: true });
+    } catch (error: any) {
+      logger.error('Error deleting employee:', error);
+      res.status(500).json({ error: 'Failed to delete employee' });
+    }
+  });
+
+  // Get time records for last 24 hours
+  app.get('/api/business/staff/time-records', authMiddleware, async (req, res) => {
+    try {
+      const business = await storage.getBusinessByOwner(req.user!.id);
+      if (!business) {
+        return res.status(404).json({ error: 'Business not found' });
+      }
+
+      const since = new Date(Date.now() - 24 * 60 * 60 * 1000); // 24 hours ago
+      const records = await storage.getEmployeeTimeRecords(business.id, since);
+
+      // Enrich with employee and user details
+      const enrichedRecords = await Promise.all(records.map(async (record) => {
+        const employee = await storage.getBusinessEmployee(record.employeeId);
+        const user = employee ? await storage.getUser(employee.userId) : null;
+        return {
+          ...record,
+          employee: employee ? {
+            id: employee.id,
+            position: employee.position,
+            userName: user?.fullName || user?.username
+          } : null
+        };
+      }));
+
+      res.json(enrichedRecords);
+    } catch (error: any) {
+      logger.error('Error fetching time records:', error);
+      res.status(500).json({ error: 'Failed to fetch time records' });
+    }
+  });
+
+  // Clock in/out endpoint (for employee scanning QR)
+  app.post('/api/business/staff/clock', authMiddleware, async (req, res) => {
+    try {
+      const { businessId, qrToken } = req.body;
+      const userId = req.user!.id;
+
+      // Verify this user is an employee of the business
+      const employee = await storage.getBusinessEmployeeByUserId(businessId, userId);
+      if (!employee) {
+        return res.status(403).json({ error: 'You are not an employee of this business' });
+      }
+
+      if (employee.status !== 'ACTIVE') {
+        return res.status(403).json({ error: 'Your employee status is not active' });
+      }
+
+      // Determine if this is clock in or clock out based on last record
+      const lastRecord = await storage.getLatestTimeRecord(employee.id);
+      const recordType = (!lastRecord || lastRecord.recordType === 'CLOCK_OUT') ? 'CLOCK_IN' : 'CLOCK_OUT';
+
+      // Validate QR token if provided
+      let qrTokenId = null;
+      if (qrToken) {
+        const token = await storage.getQrToken(qrToken);
+        if (token && token.businessId === businessId && token.status === 'ACTIVE') {
+          qrTokenId = token.id;
+        }
+      }
+
+      const timeRecord = await storage.createEmployeeTimeRecord({
+        employeeId: employee.id,
+        businessId,
+        userId,
+        recordType,
+        timestamp: new Date(),
+        qrTokenId,
+        notes: null
+      });
+
+      res.status(201).json({
+        ...timeRecord,
+        message: recordType === 'CLOCK_IN' ? 'Clocked in successfully' : 'Clocked out successfully'
+      });
+    } catch (error: any) {
+      logger.error('Error clocking in/out:', error);
+      res.status(500).json({ error: 'Failed to clock in/out' });
+    }
+  });
+
+  // Generate clock in/out QR token for business
+  app.post('/api/business/staff/clock-qr', authMiddleware, async (req, res) => {
+    try {
+      const business = await storage.getBusinessByOwner(req.user!.id);
+      if (!business) {
+        return res.status(404).json({ error: 'Business not found' });
+      }
+
+      // Create a QR token that's valid for 12 hours
+      const token = await storage.createQrToken({
+        token: `clock_${randomUUID()}`,
+        qrType: 'PRODUCT_SERVICE', // Reusing type for clock in/out
+        referenceId: business.id,
+        businessId: business.id,
+        userId: req.user!.id,
+        singleUse: false,
+        expiresAt: new Date(Date.now() + 12 * 60 * 60 * 1000), // 12 hours
+        metadata: { type: 'STAFF_CLOCK' }
+      });
+
+      res.json({ token: token.token, expiresAt: token.expiresAt });
+    } catch (error: any) {
+      logger.error('Error creating clock QR token:', error);
+      res.status(500).json({ error: 'Failed to create clock QR token' });
+    }
+  });
+
+  // Get employee schedules
+  app.get('/api/business/staff/schedules', authMiddleware, async (req, res) => {
+    try {
+      const business = await storage.getBusinessByOwner(req.user!.id);
+      if (!business) {
+        return res.status(404).json({ error: 'Business not found' });
+      }
+
+      const schedules = await storage.getEmployeeSchedules(business.id);
+      res.json(schedules);
+    } catch (error: any) {
+      logger.error('Error fetching schedules:', error);
+      res.status(500).json({ error: 'Failed to fetch schedules' });
+    }
+  });
+
+  // Update employee schedule (password protected)
+  app.post('/api/business/staff/schedules', authMiddleware, async (req, res) => {
+    try {
+      const business = await storage.getBusinessByOwner(req.user!.id);
+      if (!business) {
+        return res.status(404).json({ error: 'Business not found' });
+      }
+
+      const { employeeId, dayOfWeek, startTime, endTime, isOff, password } = req.body;
+
+      // Verify password if set
+      const settings = await storage.getBusinessStaffSettings(business.id);
+      if (settings?.staffEditPassword) {
+        const bcrypt = await import('bcrypt');
+        const isValid = await bcrypt.compare(password || '', settings.staffEditPassword);
+        if (!isValid) {
+          return res.status(403).json({ error: 'Invalid password' });
+        }
+      }
+
+      // Verify employee belongs to business
+      const employee = await storage.getBusinessEmployee(employeeId);
+      if (!employee || employee.businessId !== business.id) {
+        return res.status(404).json({ error: 'Employee not found' });
+      }
+
+      const schedule = await storage.upsertEmployeeSchedule({
+        employeeId,
+        businessId: business.id,
+        dayOfWeek,
+        startTime,
+        endTime,
+        isOff: isOff || false
+      });
+
+      res.json(schedule);
+    } catch (error: any) {
+      logger.error('Error updating schedule:', error);
+      res.status(500).json({ error: 'Failed to update schedule' });
+    }
+  });
+
+  // Verify staff edit password
+  app.post('/api/business/staff/verify-password', authMiddleware, async (req, res) => {
+    try {
+      const business = await storage.getBusinessByOwner(req.user!.id);
+      if (!business) {
+        return res.status(404).json({ error: 'Business not found' });
+      }
+
+      const { password } = req.body;
+      const settings = await storage.getBusinessStaffSettings(business.id);
+      
+      if (!settings?.staffEditPassword) {
+        // No password set means anyone can edit
+        return res.json({ valid: true, hasPassword: false });
+      }
+
+      const bcrypt = await import('bcrypt');
+      const isValid = await bcrypt.compare(password || '', settings.staffEditPassword);
+      
+      res.json({ valid: isValid, hasPassword: true });
+    } catch (error: any) {
+      logger.error('Error verifying password:', error);
+      res.status(500).json({ error: 'Failed to verify password' });
+    }
+  });
+
+  // Set/update staff edit password
+  app.post('/api/business/staff/set-password', authMiddleware, async (req, res) => {
+    try {
+      const business = await storage.getBusinessByOwner(req.user!.id);
+      if (!business) {
+        return res.status(404).json({ error: 'Business not found' });
+      }
+
+      const { newPassword, currentPassword } = req.body;
+
+      // Check current password if one exists
+      const settings = await storage.getBusinessStaffSettings(business.id);
+      if (settings?.staffEditPassword) {
+        const bcrypt = await import('bcrypt');
+        const isValid = await bcrypt.compare(currentPassword || '', settings.staffEditPassword);
+        if (!isValid) {
+          return res.status(403).json({ error: 'Current password is incorrect' });
+        }
+      }
+
+      // Hash and save new password
+      const bcrypt = await import('bcrypt');
+      const hashedPassword = await bcrypt.hash(newPassword, 10);
+      await storage.upsertBusinessStaffSettings(business.id, hashedPassword);
+
+      res.json({ success: true });
+    } catch (error: any) {
+      logger.error('Error setting password:', error);
+      res.status(500).json({ error: 'Failed to set password' });
+    }
+  });
+
+  // Check if staff password is set
+  app.get('/api/business/staff/password-status', authMiddleware, async (req, res) => {
+    try {
+      const business = await storage.getBusinessByOwner(req.user!.id);
+      if (!business) {
+        return res.status(404).json({ error: 'Business not found' });
+      }
+
+      const settings = await storage.getBusinessStaffSettings(business.id);
+      res.json({ hasPassword: !!settings?.staffEditPassword });
+    } catch (error: any) {
+      logger.error('Error checking password status:', error);
+      res.status(500).json({ error: 'Failed to check password status' });
+    }
+  });
+
   return httpServer;
 }
