@@ -360,7 +360,6 @@ export default function BusinessDashboardPage() {
   const quickActions = [
     { label: "New Menu Item", icon: Plus, color: "text-blue-600", action: () => setActiveTab("marketing") },
     { label: "Create Post", icon: Megaphone, color: "text-purple-600", action: () => setActiveTab("marketing") },
-    { label: "View Orders", icon: ShoppingCart, color: "text-green-600", action: () => setActiveTab("orders") },
   ];
 
   return (
@@ -406,10 +405,6 @@ export default function BusinessDashboardPage() {
                       <Store className="h-4 w-4" />
                       <span>Overview</span>
                     </TabsTrigger>
-                    <TabsTrigger value="orders" className="flex items-center gap-2 px-4" data-testid="tab-orders">
-                      <Receipt className="h-4 w-4" />
-                      <span>Orders</span>
-                    </TabsTrigger>
                     <TabsTrigger value="marketing" className="flex items-center gap-2 px-4" data-testid="tab-marketing">
                       <Megaphone className="h-4 w-4" />
                       <span>Marketing</span>
@@ -445,7 +440,7 @@ export default function BusinessDashboardPage() {
               {/* OVERVIEW TAB */}
               <TabsContent value="overview" className="space-y-6 mt-0">
                 {/* Stats Cards Row */}
-                <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+                <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
                   <Card>
                     <CardContent className="p-6">
                       <div className="flex items-center justify-between">
@@ -456,21 +451,6 @@ export default function BusinessDashboardPage() {
                         </div>
                         <div className="w-12 h-12 rounded-lg bg-green-100 dark:bg-green-900/30 flex items-center justify-center">
                           <DollarSign className="h-6 w-6 text-green-600 dark:text-green-400" />
-                        </div>
-                      </div>
-                    </CardContent>
-                  </Card>
-
-                  <Card>
-                    <CardContent className="p-6">
-                      <div className="flex items-center justify-between">
-                        <div>
-                          <p className="text-sm text-muted-foreground font-medium">Pending Orders</p>
-                          <p className="text-2xl font-bold">0</p>
-                          <p className="text-xs text-muted-foreground mt-1">No pending orders</p>
-                        </div>
-                        <div className="w-12 h-12 rounded-lg bg-blue-100 dark:bg-blue-900/30 flex items-center justify-center">
-                          <ShoppingCart className="h-6 w-6 text-blue-600 dark:text-blue-400" />
                         </div>
                       </div>
                     </CardContent>
@@ -581,24 +561,6 @@ export default function BusinessDashboardPage() {
                         <span><strong>Customer Relationship Program</strong> - Loyalty programs</span>
                       </li>
                     </ul>
-                  </CardContent>
-                </Card>
-              </TabsContent>
-
-              {/* ORDERS TAB */}
-              <TabsContent value="orders" className="space-y-6 mt-6">
-                <Card>
-                  <CardHeader>
-                    <CardTitle>Order Management</CardTitle>
-                    <CardDescription>View and process customer orders</CardDescription>
-                  </CardHeader>
-                  <CardContent>
-                    <div className="text-center py-12 text-muted-foreground">
-                      <ShoppingCart className="h-16 w-16 mx-auto mb-4 opacity-50" />
-                      <h3 className="text-lg font-semibold mb-2">No Active Orders</h3>
-                      <p className="text-sm">When customers place orders, they will appear here</p>
-                      <Button variant="outline" className="mt-4">View Order History</Button>
-                    </div>
                   </CardContent>
                 </Card>
               </TabsContent>
