@@ -133,51 +133,96 @@ export function BusinessReviewsSection({ businessId, businessType, currentUserId
     ? (reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length).toFixed(1)
     : '0.0';
 
+  const ratingCounts = [0, 0, 0, 0, 0];
+  reviews?.forEach(r => {
+    if (r.rating >= 1 && r.rating <= 5) {
+      ratingCounts[r.rating - 1]++;
+    }
+  });
+
   const hasUserReviewed = currentUserId && reviews?.some(r => r.userId === currentUserId);
 
   return (
     <Card>
-      <CardHeader className="flex flex-row items-center justify-between">
-        <div className="flex items-center gap-3">
+      <CardHeader className="flex flex-col space-y-4">
+        <div className="flex items-center justify-between w-full">
           <CardTitle className="text-lg flex items-center gap-2">
             <MessageSquare className="h-5 w-5" />
             Reviews
           </CardTitle>
-          {reviews && reviews.length > 0 && (
-            <div className="flex items-center gap-1 text-sm">
-              <Star className="h-4 w-4 fill-yellow-400 text-yellow-400" />
-              <span className="font-medium">{avgRating}</span>
-              <span className="text-muted-foreground">({reviews.length})</span>
-            </div>
+          
+          {currentUserId && !hasUserReviewed && (
+            <Dialog open={isFormOpen} onOpenChange={setIsFormOpen}>
+              <DialogTrigger asChild>
+                <Button size="sm">
+                  <Plus className="h-4 w-4 mr-1" />
+                  Write Review
+                </Button>
+              </DialogTrigger>
+              <DialogContent>
+                <DialogHeader>
+                  <DialogTitle>Write a Review</DialogTitle>
+                </DialogHeader>
+                <ReviewForm
+                  businessId={businessId}
+                  onSubmit={async (data) => {
+                    await createReviewMutation.mutateAsync(data);
+                  }}
+                  onCancel={() => setIsFormOpen(false)}
+                  isLoading={createReviewMutation.isPending}
+                />
+              </DialogContent>
+            </Dialog>
           )}
         </div>
-        
-        {currentUserId && !hasUserReviewed && (
-          <Dialog open={isFormOpen} onOpenChange={setIsFormOpen}>
-            <DialogTrigger asChild>
-              <Button size="sm">
-                <Plus className="h-4 w-4 mr-1" />
-                Write Review
-              </Button>
-            </DialogTrigger>
-            <DialogContent>
-              <DialogHeader>
-                <DialogTitle>Write a Review</DialogTitle>
-              </DialogHeader>
-              <ReviewForm
-                businessId={businessId}
-                onSubmit={async (data) => {
-                  await createReviewMutation.mutateAsync(data);
-                }}
-                onCancel={() => setIsFormOpen(false)}
-                isLoading={createReviewMutation.isPending}
-              />
-            </DialogContent>
-          </Dialog>
+
+        {reviews && reviews.length > 0 && (
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 py-4 border-b border-t">
+            <div className="flex flex-col items-center justify-center">
+              <span className="text-4xl font-bold">{avgRating}</span>
+              <div className="flex items-center gap-0.5 my-1">
+                {[1, 2, 3, 4, 5].map((star) => (
+                  <Star
+                    key={star}
+                    className={`h-4 w-4 ${
+                      star <= Math.round(Number(avgRating))
+                        ? "fill-yellow-400 text-yellow-400"
+                        : "text-muted-foreground"
+                    }`}
+                  />
+                ))}
+              </div>
+              <span className="text-sm text-muted-foreground">
+                {reviews.length} total reviews
+              </span>
+            </div>
+
+            <div className="md:col-span-2 space-y-2">
+              {[5, 4, 3, 2, 1].map((star) => {
+                const count = ratingCounts[star - 1];
+                const percentage = reviews.length > 0 ? (count / reviews.length) * 100 : 0;
+                return (
+                  <div key={star} className="flex items-center gap-2 text-sm">
+                    <span className="w-3 text-right">{star}</span>
+                    <Star className="h-3 w-3 fill-yellow-400 text-yellow-400" />
+                    <div className="flex-1 h-2 bg-muted rounded-full overflow-hidden">
+                      <div 
+                        className="h-full bg-yellow-400 transition-all duration-500"
+                        style={{ width: `${percentage}%` }}
+                      />
+                    </div>
+                    <span className="w-10 text-right text-muted-foreground">
+                      {count}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
         )}
       </CardHeader>
       
-      <CardContent>
+      <CardContent className="pt-6">
         {isLoading ? (
           <div className="space-y-3">
             {[1, 2, 3].map(i => (
