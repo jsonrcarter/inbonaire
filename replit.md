@@ -164,3 +164,6 @@ Implemented a comprehensive backend-validated QR code system for fraud preventio
 - All validation happens server-side
 - Tokens tied to specific users and reference entities
 - Revocation support for compromised tokens
+
+## Pending Deep Scans
+- **Deep Scan 1**: Comprehensive App QA and Bug Scanning. Objective: Perform a complete automated analysis and quality assurance check of the app, scanning every feature, page, tab, button, input, interactive element, and visual component to identify bugs, errors, nonresponsive features, layout issues, or usability problems. (Requested: January 2026)
