@@ -2864,7 +2864,11 @@ app.post("/api/business/setup", async (req, res) => {
         chefName,
         chefBio,
         chefPhotoUrl,
-        keyFeatures
+        keyFeatures,
+        latitude,
+        longitude,
+        socialMedia,
+        takeoutAvailable
       } = req.body;
 
       // Build update object with only provided fields
@@ -2890,6 +2894,10 @@ app.post("/api/business/setup", async (req, res) => {
       if (chefBio !== undefined) updateData.chefBio = chefBio;
       if (chefPhotoUrl !== undefined) updateData.chefPhotoUrl = chefPhotoUrl;
       if (keyFeatures !== undefined) updateData.keyFeatures = keyFeatures;
+      if (latitude !== undefined) updateData.latitude = latitude;
+      if (longitude !== undefined) updateData.longitude = longitude;
+      if (socialMedia !== undefined) updateData.socialMedia = socialMedia;
+      if (takeoutAvailable !== undefined) updateData.takeoutAvailable = takeoutAvailable;
 
       // Perform update
       const updatedBusiness = await storage.updateBusiness(id, updateData);

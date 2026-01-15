@@ -187,6 +187,10 @@ export const businesses = pgTable("businesses", {
   mobileServiceAvailable: boolean("mobile_service_available").default(false),
   giftsEnabled: boolean("gifts_enabled").default(true),
   bookingsEnabled: boolean("bookings_enabled").default(false),
+  takeoutAvailable: boolean("takeout_available").default(false),
+  
+  // Social media
+  socialMedia: json("social_media"),
 
   // Layout preferences
   layoutStyle: text("layout_style"), // "restaurant", "retail", "service"
