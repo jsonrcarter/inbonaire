@@ -90,7 +90,7 @@ export default function ProfilePage() {
   // Get tab from URL query params
   const getTabFromUrl = React.useCallback(() => {
     const params = new URLSearchParams(window.location.search);
-    return params.get('tab') || 'dashboard';
+    return params.get('tab') || 'settings';
   }, []);
   
   const [activeTab, setActiveTab] = React.useState(getTabFromUrl);
@@ -965,28 +965,15 @@ export default function ProfilePage() {
           )}
         </div>
 
-        {/* 4-Tab Structure */}
+        {/* Settings Tab Only */}
         <Tabs value={activeTab} onValueChange={handleTabChange} className="space-y-6">
-          <TabsList className="grid w-full grid-cols-4">
-            <TabsTrigger value="dashboard" data-testid="tab-dashboard">
-              <LayoutDashboard className="h-4 w-4 mr-2" />
-              <span className="hidden sm:inline">{t('profile.dashboard')}</span>
-            </TabsTrigger>
-            <TabsTrigger value="myprofile" data-testid="tab-myprofile">
-              <User className="h-4 w-4 mr-2" />
-              <span className="hidden sm:inline">{t('profile.myProfile')}</span>
-            </TabsTrigger>
-            <TabsTrigger value="inwallet" data-testid="tab-inwallet">
-              <Wallet className="h-4 w-4 mr-2" />
-              <span className="hidden sm:inline">{t('wallet.inWallet')}</span>
-            </TabsTrigger>
+          <TabsList className="grid w-full grid-cols-1">
             <TabsTrigger value="settings" data-testid="tab-settings">
               <Settings className="h-4 w-4 mr-2" />
               <span className="hidden sm:inline">{t('profile.settings')}</span>
             </TabsTrigger>
           </TabsList>
 
-          {/* TAB 1: DASHBOARD (Overview + Activity) */}
           <TabsContent value="dashboard" className="space-y-6">
             {/* Quick Stats Row */}
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
@@ -1819,12 +1806,7 @@ export default function ProfilePage() {
             </Card>
           </TabsContent>
 
-          {/* TAB 3: INWALLET + Transaction History */}
-          <TabsContent value="inwallet" className="space-y-6">
-            <InWallet />
-          </TabsContent>
-
-          {/* TAB 4: SETTINGS */}
+          {/* SETTINGS */}
           <TabsContent value="settings" className="space-y-6">
             {/* Profile Visibility */}
             <Card>
@@ -1867,75 +1849,6 @@ export default function ProfilePage() {
                   {profileVisibility === 'FRIENDS_ONLY' && "Only friends can view your profile"}
                   {profileVisibility === 'PRIVATE' && "No one can view your profile except you"}
                 </p>
-              </CardContent>
-            </Card>
-
-            {/* Privacy Settings */}
-            <Card>
-              <CardHeader>
-                <CardTitle>Privacy Settings</CardTitle>
-                <CardDescription>Control what others can see on your profile</CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <Label>Show Favorites</Label>
-                    <p className="text-sm text-muted-foreground">Display your favorite businesses on your profile</p>
-                  </div>
-                  <Switch
-                    checked={showFavorites}
-                    onCheckedChange={(checked) => handlePrivacyChange('favorites', checked)}
-                    data-testid="switch-show-favorites"
-                  />
-                </div>
-                <Separator />
-                <div className="flex items-center justify-between">
-                  <div>
-                    <Label>Show Wishlist</Label>
-                    <p className="text-sm text-muted-foreground">Display your wishlist items on your profile</p>
-                  </div>
-                  <Switch
-                    checked={showWishlist}
-                    onCheckedChange={(checked) => handlePrivacyChange('wishlist', checked)}
-                    data-testid="switch-show-wishlist"
-                  />
-                </div>
-                <Separator />
-                <div className="flex items-center justify-between">
-                  <div>
-                    <Label>Show Challenges</Label>
-                    <p className="text-sm text-muted-foreground">Display your challenge progress on your profile</p>
-                  </div>
-                  <Switch
-                    checked={showChallenges}
-                    onCheckedChange={(checked) => handlePrivacyChange('challenges', checked)}
-                    data-testid="switch-show-challenges"
-                  />
-                </div>
-                <Separator />
-                <div className="flex items-center justify-between">
-                  <div>
-                    <Label>Show Confirmed Events</Label>
-                    <p className="text-sm text-muted-foreground">Display events you're attending on your profile</p>
-                  </div>
-                  <Switch
-                    checked={showConfirmedEvents}
-                    onCheckedChange={(checked) => handlePrivacyChange('events', checked)}
-                    data-testid="switch-show-events"
-                  />
-                </div>
-                <Separator />
-                <div className="flex items-center justify-between">
-                  <div>
-                    <Label>Allow Gifts from Friends</Label>
-                    <p className="text-sm text-muted-foreground">Let friends send you gifts and vouchers</p>
-                  </div>
-                  <Switch
-                    checked={allowGifts}
-                    onCheckedChange={(checked) => handlePrivacyChange('gifts', checked)}
-                    data-testid="switch-allow-gifts"
-                  />
-                </div>
               </CardContent>
             </Card>
 
