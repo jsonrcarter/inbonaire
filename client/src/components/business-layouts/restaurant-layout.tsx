@@ -435,15 +435,15 @@ export function RestaurantLayout({
 
       {/* Action Buttons */}
       <div className="flex flex-wrap gap-3">
-        <Button 
-          onClick={onReserveTable}
-          className="flex items-center gap-2"
-        >
-          <Calendar className="h-4 w-4" />
-          Reserve Table
-        </Button>
-
-
+        {business.hasTableReservation && (
+          <Button 
+            onClick={onReserveTable}
+            className="flex items-center gap-2"
+          >
+            <Calendar className="h-4 w-4" />
+            Reserve Table
+          </Button>
+        )}
       </div>
 
       {/* Desktop Layout: All 4 cards in 2x2 grid */}

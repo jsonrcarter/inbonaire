@@ -239,13 +239,15 @@ export function ServiceLayout({
 
       {/* Action Buttons */}
       <div className="flex flex-wrap gap-3">
-        <Button 
-          onClick={onViewCalendar}
-          className="flex items-center gap-2"
-        >
-          <Calendar className="h-4 w-4" />
-          View Availability
-        </Button>
+        {business.bookingsEnabled && (
+          <Button 
+            onClick={onViewCalendar}
+            className="flex items-center gap-2"
+          >
+            <Calendar className="h-4 w-4" />
+            View Availability
+          </Button>
+        )}
         
         <Button variant="outline" className="flex items-center gap-2">
           <Heart className="h-4 w-4" />
