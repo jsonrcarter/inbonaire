@@ -69,6 +69,7 @@ interface ServiceLayoutProps {
     phone: string;
     imageUrl: string;
     profileImageUrl?: string;
+    logoUrl?: string;
     rating?: number;
     priceRange: string;
     isPremium?: boolean;
@@ -92,6 +93,7 @@ interface ServiceLayoutProps {
   onEditPriceRange?: () => void;
   onEditLocation?: () => void;
   onEditSocialMedia?: () => void;
+  onEditLogo?: () => void;
 }
 
 export function ServiceLayout({ 
@@ -112,7 +114,8 @@ export function ServiceLayout({
   onEditOrderTypes,
   onEditPriceRange,
   onEditLocation,
-  onEditSocialMedia
+  onEditSocialMedia,
+  onEditLogo
 }: ServiceLayoutProps) {
   const { toast } = useToast();
   
@@ -203,12 +206,25 @@ export function ServiceLayout({
 
         {/* Profile Photo Thumbnail - Centered */}
         <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2">
-          <div className="w-24 h-24 rounded-full border-4 border-white overflow-hidden shadow-lg">
-            <img 
-              src={business.profileImageUrl || "https://images.unsplash.com/photo-1507652313519-d4e9174996dd?w=200&h=200&fit=crop&auto=format&q=80"}
-              alt={`${business.name} profile`}
-              className="w-full h-full object-cover"
-            />
+          <div className="relative group/logo">
+            <div className="w-24 h-24 rounded-full border-4 border-white overflow-hidden shadow-lg">
+              <img 
+                src={business.profileImageUrl || "https://images.unsplash.com/photo-1507652313519-d4e9174996dd?w=200&h=200&fit=crop&auto=format&q=80"}
+                alt={`${business.name} profile`}
+                className="w-full h-full object-cover"
+              />
+            </div>
+            {isOwner && onEditLogo && (
+              <Button 
+                variant="secondary" 
+                size="sm"
+                className="absolute -bottom-1 -right-1 h-8 w-8 p-0 rounded-full shadow-lg opacity-0 group-hover/logo:opacity-100 transition-opacity"
+                onClick={onEditLogo}
+                data-testid="button-edit-logo"
+              >
+                <Pencil className="h-3 w-3" />
+              </Button>
+            )}
           </div>
         </div>
       </div>

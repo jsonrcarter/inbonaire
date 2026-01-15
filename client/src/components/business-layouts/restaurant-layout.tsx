@@ -90,6 +90,7 @@ interface RestaurantLayoutProps {
     email?: string;
     website?: string;
     imageUrl: string;
+    logoUrl?: string;
     rating?: number;
     priceRange: string;
     isPremium?: boolean;
@@ -121,6 +122,7 @@ interface RestaurantLayoutProps {
   onEditLocation?: () => void;
   onEditSocialMedia?: () => void;
   onEditTakeout?: () => void;
+  onEditLogo?: () => void;
 }
 
 // Gallery Content Component with auto-scroll to selected photo
@@ -192,7 +194,8 @@ export function RestaurantLayout({
   onEditPriceRange,
   onEditLocation,
   onEditSocialMedia,
-  onEditTakeout
+  onEditTakeout,
+  onEditLogo
 }: RestaurantLayoutProps) {
   const { user } = useAuth();
   const { toast } = useToast();
@@ -365,6 +368,59 @@ export function RestaurantLayout({
       )}
 
       {/* Hero Section with Profile Photo */}
+      <div className="relative h-64 md:h-80 rounded-xl overflow-hidden group">
+        <img 
+          src={business.imageUrl || "https://images.unsplash.com/photo-1414235077428-338989a2e8c0?w=1200&h=600&fit=crop&auto=format&q=80"}
+          alt={business.name}
+          className="w-full h-full object-cover"
+        />
+        
+        {/* Edit Hero Button - Owner Only */}
+        {ownerVerified && onEditHero && (
+          <Button 
+            variant="secondary" 
+            size="sm" 
+            className="absolute top-3 right-3 opacity-0 group-hover:opacity-100 transition-opacity shadow-lg"
+            onClick={onEditHero}
+            data-testid="button-edit-hero"
+          >
+            <Pencil className="h-4 w-4 mr-1" />
+            Edit Images
+          </Button>
+        )}
+
+        {/* Profile Photo Thumbnail - Centered */}
+        <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2">
+          <div className="relative group/logo">
+            <div className="w-24 h-24 rounded-full border-4 border-white overflow-hidden shadow-lg">
+              <img 
+                src={business.logoUrl || business.imageUrl || "https://images.unsplash.com/photo-1414235077428-338989a2e8c0?w=200&h=200&fit=crop&auto=format&q=80"}
+                alt={`${business.name} logo`}
+                className="w-full h-full object-cover"
+              />
+            </div>
+            {ownerVerified && onEditLogo && (
+              <Button 
+                variant="secondary" 
+                size="sm"
+                className="absolute -bottom-1 -right-1 h-8 w-8 p-0 rounded-full shadow-lg opacity-0 group-hover/logo:opacity-100 transition-opacity"
+                onClick={onEditLogo}
+                data-testid="button-edit-logo"
+              >
+                <Pencil className="h-3 w-3" />
+              </Button>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Business Name - Below Banner */}
+      <div className="text-center py-4">
+        <div className="flex items-center justify-center gap-2">
+          <h1 className="text-3xl font-bold">{business.name}</h1>
+          <PremiumTag isPremium={business.isPremium || false} size="lg" />
+        </div>
+      </div>
 
       {/* Action Buttons */}
       <div className="flex flex-wrap gap-3">

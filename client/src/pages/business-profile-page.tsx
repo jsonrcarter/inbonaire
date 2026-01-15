@@ -22,7 +22,8 @@ import {
   TakeoutEditor,
   PriceRangeEditor,
   LocationEditor,
-  SocialMediaEditor
+  SocialMediaEditor,
+  LogoEditor
 } from "@/components/profile-editors";
 import { AddListingModal } from "@/components/add-listing-modal";
 import { BookingCalendar } from "@/components/booking-calendar";
@@ -45,6 +46,7 @@ export default function BusinessProfilePage() {
   const [isLocationEditorOpen, setIsLocationEditorOpen] = useState(false);
   const [isSocialMediaEditorOpen, setIsSocialMediaEditorOpen] = useState(false);
   const [isTakeoutEditorOpen, setIsTakeoutEditorOpen] = useState(false);
+  const [isLogoEditorOpen, setIsLogoEditorOpen] = useState(false);
   const [isBookingOpen, setIsBookingOpen] = useState(false);
 
   const { data: businessData, isLoading } = useQuery<{ businessAccount: any; business: any }>({
@@ -105,6 +107,7 @@ export default function BusinessProfilePage() {
             onEditLocation={() => setIsLocationEditorOpen(true)}
             onEditSocialMedia={() => setIsSocialMediaEditorOpen(true)}
             onEditTakeout={() => setIsTakeoutEditorOpen(true)}
+            onEditLogo={() => setIsLogoEditorOpen(true)}
             onReserveTable={() => setIsBookingOpen(true)}
           />
         );
@@ -124,6 +127,7 @@ export default function BusinessProfilePage() {
             onEditPriceRange={() => setIsPriceRangeEditorOpen(true)}
             onEditLocation={() => setIsLocationEditorOpen(true)}
             onEditSocialMedia={() => setIsSocialMediaEditorOpen(true)}
+            onEditLogo={() => setIsLogoEditorOpen(true)}
           />
         );
       case "SERVICE":
@@ -142,6 +146,7 @@ export default function BusinessProfilePage() {
             onEditPriceRange={() => setIsPriceRangeEditorOpen(true)}
             onEditLocation={() => setIsLocationEditorOpen(true)}
             onEditSocialMedia={() => setIsSocialMediaEditorOpen(true)}
+            onEditLogo={() => setIsLogoEditorOpen(true)}
             onBookService={() => setIsBookingOpen(true)}
             onViewCalendar={() => setIsBookingOpen(true)}
           />
@@ -272,6 +277,12 @@ export default function BusinessProfilePage() {
           currentTakeoutAvailable={business.takeoutAvailable || false}
         />
       )}
+      <LogoEditor
+        open={isLogoEditorOpen}
+        onOpenChange={setIsLogoEditorOpen}
+        businessId={business.id}
+        currentLogoUrl={business.logoUrl || ""}
+      />
       <Dialog open={isBookingOpen} onOpenChange={setIsBookingOpen}>
         <DialogContent className="max-w-4xl max-h-[90vh] overflow-auto">
           <DialogHeader>

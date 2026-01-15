@@ -158,6 +158,7 @@ export const businesses = pgTable("businesses", {
   website: text("website"),
   email: text("email"),
   imageUrl: text("image_url"),
+  logoUrl: text("logo_url"), // Business profile/logo photo
   latitude: text("latitude"),
   longitude: text("longitude"),
   priceRange: priceRangeEnum("price_range"),

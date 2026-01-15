@@ -1704,3 +1704,149 @@ export function TakeoutEditor({
     </Dialog>
   );
 }
+
+interface LogoEditorProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  businessId: number;
+  currentLogoUrl?: string;
+  onSaved?: () => void;
+}
+
+export function LogoEditor({
+  open,
+  onOpenChange,
+  businessId,
+  currentLogoUrl,
+  onSaved
+}: LogoEditorProps) {
+  const { toast } = useToast();
+  const [logoUrl, setLogoUrl] = useState(currentLogoUrl || "");
+  const [isSaving, setIsSaving] = useState(false);
+  const fileInputRef = { current: null as HTMLInputElement | null };
+
+  const { uploadFile, isUploading } = useUpload({
+    onSuccess: (response) => {
+      setLogoUrl(response.objectPath);
+      toast({ title: "Logo uploaded successfully" });
+    },
+    onError: (error) => {
+      toast({ title: "Upload failed", description: error.message, variant: "destructive" });
+    }
+  });
+
+  useEffect(() => {
+    setLogoUrl(currentLogoUrl || "");
+  }, [currentLogoUrl, open]);
+
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      if (!file.type.startsWith('image/')) {
+        toast({ title: "Please select an image file", variant: "destructive" });
+        return;
+      }
+      await uploadFile(file);
+    }
+    if (e.target) e.target.value = '';
+  };
+
+  const handleSave = async () => {
+    setIsSaving(true);
+    try {
+      await apiRequest("PATCH", `/api/businesses/${businessId}`, { logoUrl });
+      queryClient.invalidateQueries({ queryKey: [`/api/businesses/${businessId}`] });
+      toast({ title: "Business logo updated" });
+      onOpenChange(false);
+      onSaved?.();
+    } catch (error) {
+      toast({ title: "Failed to save changes", variant: "destructive" });
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const removeLogo = () => {
+    setLogoUrl("");
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-sm">
+        <DialogHeader>
+          <DialogTitle>Edit Business Logo</DialogTitle>
+        </DialogHeader>
+        <div className="space-y-4 py-4">
+          <div className="flex flex-col items-center gap-4">
+            {logoUrl ? (
+              <div className="relative">
+                <img 
+                  src={logoUrl} 
+                  alt="Business Logo" 
+                  className="w-32 h-32 object-cover rounded-full border-4 border-muted"
+                />
+                <Button
+                  variant="destructive"
+                  size="icon"
+                  className="absolute -top-2 -right-2 h-8 w-8 rounded-full"
+                  onClick={removeLogo}
+                >
+                  <X className="h-4 w-4" />
+                </Button>
+              </div>
+            ) : (
+              <div className="w-32 h-32 rounded-full bg-muted flex items-center justify-center border-4 border-dashed border-muted-foreground/30">
+                <Camera className="h-10 w-10 text-muted-foreground/50" />
+              </div>
+            )}
+            <input
+              type="file"
+              accept="image/*"
+              onChange={handleFileUpload}
+              className="hidden"
+              id="logo-file-upload"
+              ref={(el) => { fileInputRef.current = el; }}
+            />
+            <Button
+              variant="outline"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={isUploading}
+              className="w-full"
+            >
+              {isUploading ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  Uploading...
+                </>
+              ) : (
+                <>
+                  <Upload className="mr-2 h-4 w-4" />
+                  Upload Logo
+                </>
+              )}
+            </Button>
+          </div>
+          <div>
+            <Label htmlFor="logo-url">Or paste image URL</Label>
+            <Input
+              id="logo-url"
+              value={logoUrl}
+              onChange={(e) => setLogoUrl(e.target.value)}
+              placeholder="https://example.com/logo.jpg"
+              className="mt-1.5"
+            />
+          </div>
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => onOpenChange(false)}>
+            Cancel
+          </Button>
+          <Button onClick={handleSave} disabled={isSaving}>
+            {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            Save Changes
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
