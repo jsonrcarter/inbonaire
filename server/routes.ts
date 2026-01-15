@@ -3,6 +3,7 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { setupAuth, hashPassword } from "./auth";
 import { format, addDays, subDays, addHours } from "date-fns";
+import { z } from "zod";
 import { BusinessCategory, InsertReview, insertUserFeedbackSchema, insertSupportTicketSchema, insertDealSchema, insertCommunityChallengeSchema } from "@shared/schema";
 import { getVapidPublicKey, sendNewDealNotification, sendNewEventNotification } from "./push-notifications";
 import { initializePermissions, authMiddleware, rbacMiddleware } from "./rbac";
@@ -12234,6 +12235,412 @@ app.post("/api/business/setup", async (req, res) => {
     } catch (error: any) {
       logger.error('Error checking password status:', error);
       res.status(500).json({ error: 'Failed to check password status' });
+    }
+  });
+
+  // ============================================================================
+  // DELIVERY TRACKING SYSTEM ENDPOINTS
+  // ============================================================================
+
+  // Get all delivery orders for a business
+  app.get('/api/business/deliveries', authMiddleware, async (req, res) => {
+    try {
+      const business = await storage.getBusinessByOwner(req.user!.id);
+      if (!business) {
+        return res.status(404).json({ error: 'Business not found' });
+      }
+
+      const deliveries = await storage.getDeliveryOrdersByBusiness(business.id);
+      
+      // Enrich with order and customer details
+      const enrichedDeliveries = await Promise.all(deliveries.map(async (delivery) => {
+        const order = await storage.getOrder(delivery.orderId);
+        const customer = await storage.getUser(delivery.customerId);
+        let driver = null;
+        let driverUser = null;
+        
+        if (delivery.driverId) {
+          driver = await storage.getBusinessEmployee(delivery.driverId);
+          if (delivery.driverUserId) {
+            driverUser = await storage.getUser(delivery.driverUserId);
+          }
+        }
+        
+        return {
+          ...delivery,
+          order: order ? {
+            id: order.id,
+            orderNumber: order.orderNumber,
+            status: order.status,
+            totalAmount: order.totalAmount,
+            createdAt: order.createdAt
+          } : null,
+          customer: customer ? {
+            id: customer.id,
+            fullName: customer.fullName || customer.username,
+            phone: customer.phoneNumber,
+            email: customer.email
+          } : null,
+          driver: driver ? {
+            id: driver.id,
+            position: driver.position,
+            userId: driver.userId,
+            name: driverUser?.fullName || driverUser?.username || 'Unknown'
+          } : null,
+          businessType: business.businessType
+        };
+      }));
+
+      res.json(enrichedDeliveries);
+    } catch (error: any) {
+      logger.error('Error fetching deliveries:', error);
+      res.status(500).json({ error: 'Failed to fetch deliveries' });
+    }
+  });
+
+  // Create a delivery record for an order
+  const createDeliverySchema = z.object({
+    orderId: z.number().int().positive(),
+    customerId: z.number().int().positive(),
+    deliveryAddress: z.any().optional(),
+    customerPhone: z.string().optional(),
+    estimatedDeliveryTime: z.number().int().optional(),
+    deliveryNotes: z.string().optional()
+  });
+
+  app.post('/api/business/deliveries', authMiddleware, async (req, res) => {
+    try {
+      const business = await storage.getBusinessByOwner(req.user!.id);
+      if (!business) {
+        return res.status(404).json({ error: 'Business not found' });
+      }
+
+      const validationResult = createDeliverySchema.safeParse(req.body);
+      if (!validationResult.success) {
+        return res.status(400).json({ error: 'Invalid request data', details: validationResult.error.errors });
+      }
+
+      const { orderId, customerId, deliveryAddress, customerPhone, estimatedDeliveryTime, deliveryNotes } = validationResult.data;
+
+      // Verify the order exists and belongs to this business
+      const order = await storage.getOrder(orderId);
+      if (!order) {
+        return res.status(404).json({ error: 'Order not found' });
+      }
+      if (order.businessId !== business.id) {
+        return res.status(403).json({ error: 'Order does not belong to this business' });
+      }
+
+      // Check if delivery already exists for this order
+      const existing = await storage.getOrderDelivery(orderId);
+      if (existing) {
+        return res.status(400).json({ error: 'Delivery already exists for this order' });
+      }
+
+      const delivery = await storage.createOrderDelivery({
+        orderId,
+        businessId: business.id,
+        customerId,
+        deliveryAddress,
+        customerPhone,
+        estimatedDeliveryTime,
+        deliveryNotes,
+        deliveryStatus: 'PREPARING'
+      });
+
+      res.json(delivery);
+    } catch (error: any) {
+      logger.error('Error creating delivery:', error);
+      res.status(500).json({ error: 'Failed to create delivery' });
+    }
+  });
+
+  // Assign a driver to a delivery order
+  const assignDriverSchema = z.object({
+    driverId: z.number().int().positive()
+  });
+
+  app.post('/api/business/deliveries/:orderId/assign-driver', authMiddleware, async (req, res) => {
+    try {
+      const business = await storage.getBusinessByOwner(req.user!.id);
+      if (!business) {
+        return res.status(404).json({ error: 'Business not found' });
+      }
+
+      const orderId = parseInt(req.params.orderId);
+      if (isNaN(orderId) || orderId <= 0) {
+        return res.status(400).json({ error: 'Invalid order ID' });
+      }
+
+      const validationResult = assignDriverSchema.safeParse(req.body);
+      if (!validationResult.success) {
+        return res.status(400).json({ error: 'Invalid request data', details: validationResult.error.errors });
+      }
+
+      const { driverId } = validationResult.data;
+
+      // Verify the driver belongs to this business
+      const driver = await storage.getBusinessEmployee(driverId);
+      if (!driver || driver.businessId !== business.id) {
+        return res.status(400).json({ error: 'Driver not found or does not belong to this business' });
+      }
+
+      // Verify the order exists and belongs to this business
+      const order = await storage.getOrder(orderId);
+      if (!order) {
+        return res.status(404).json({ error: 'Order not found' });
+      }
+      if (order.businessId !== business.id) {
+        return res.status(403).json({ error: 'Order does not belong to this business' });
+      }
+
+      // Get or create delivery record
+      let delivery = await storage.getOrderDelivery(orderId);
+      if (!delivery) {
+        // Create delivery record if it doesn't exist
+        delivery = await storage.createOrderDelivery({
+          orderId,
+          businessId: business.id,
+          customerId: order.userId,
+          deliveryStatus: 'PREPARING'
+        });
+      }
+
+      // Assign driver
+      const updated = await storage.assignDeliveryDriver(orderId, driverId, driver.userId);
+
+      // Generate QR tokens for pickup and dropoff
+      const pickupToken = storage.generateSecureToken('del_pickup');
+      const dropoffToken = storage.generateSecureToken('del_dropoff');
+      
+      // Create pickup QR token (driver scans at business)
+      const pickupQr = await storage.createQrToken({
+        token: pickupToken,
+        qrType: 'DELIVERY_PICKUP',
+        referenceId: orderId,
+        userId: driver.userId,
+        businessId: business.id,
+        singleUse: true,
+        expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000) // 24 hours
+      });
+      
+      // Create dropoff QR token (customer scans from driver's app)
+      const dropoffQr = await storage.createQrToken({
+        token: dropoffToken,
+        qrType: 'DELIVERY_DROPOFF',
+        referenceId: orderId,
+        userId: delivery.customerId,
+        businessId: business.id,
+        singleUse: true,
+        expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000) // 24 hours
+      });
+
+      // Link QR tokens to delivery
+      await storage.setDeliveryPickupQr(orderId, pickupQr.id);
+      await storage.setDeliveryDropoffQr(orderId, dropoffQr.id);
+
+      res.json({
+        ...updated,
+        pickupQrToken: pickupToken,
+        dropoffQrToken: dropoffToken
+      });
+    } catch (error: any) {
+      logger.error('Error assigning driver:', error);
+      res.status(500).json({ error: 'Failed to assign driver' });
+    }
+  });
+
+  // Scan QR code for delivery status update (pickup or dropoff)
+  const scanQrSchema = z.object({
+    token: z.string().min(1)
+  });
+
+  app.post('/api/delivery/scan-qr', authMiddleware, async (req, res) => {
+    try {
+      const validationResult = scanQrSchema.safeParse(req.body);
+      if (!validationResult.success) {
+        return res.status(400).json({ error: 'Invalid request data', details: validationResult.error.errors });
+      }
+
+      const { token } = validationResult.data;
+      const userId = req.user!.id;
+
+      // Validate the QR token
+      const qrToken = await storage.getQrToken(token);
+      if (!qrToken) {
+        return res.status(404).json({ error: 'Invalid QR code' });
+      }
+
+      if (qrToken.status !== 'ACTIVE') {
+        return res.status(400).json({ error: 'This QR code has already been used or expired' });
+      }
+
+      if (qrToken.expiresAt && new Date(qrToken.expiresAt) < new Date()) {
+        return res.status(400).json({ error: 'This QR code has expired' });
+      }
+
+      const orderId = qrToken.referenceId;
+      const delivery = await storage.getOrderDelivery(orderId);
+      
+      if (!delivery) {
+        return res.status(404).json({ error: 'Delivery not found' });
+      }
+
+      // Handle pickup scan (driver picks up from business)
+      if (qrToken.qrType === 'DELIVERY_PICKUP') {
+        // Verify scanner is the assigned driver
+        if (delivery.driverUserId !== userId) {
+          return res.status(403).json({ error: 'Only the assigned driver can scan pickup QR' });
+        }
+
+        // Update status to out for delivery
+        await storage.updateDeliveryStatus(orderId, 'OUT_FOR_DELIVERY');
+        
+        // Mark QR as used
+        await storage.validateAndUseQrToken(token, userId);
+
+        res.json({ 
+          success: true, 
+          message: 'Pickup confirmed - Order is now out for delivery',
+          newStatus: 'OUT_FOR_DELIVERY'
+        });
+      }
+      // Handle dropoff scan (customer receives from driver)
+      else if (qrToken.qrType === 'DELIVERY_DROPOFF') {
+        // Verify scanner is the customer
+        if (delivery.customerId !== userId) {
+          return res.status(403).json({ error: 'Only the customer can confirm delivery receipt' });
+        }
+
+        // Update status to delivered
+        await storage.updateDeliveryStatus(orderId, 'DELIVERED');
+        
+        // Mark QR as used
+        await storage.validateAndUseQrToken(token, userId);
+
+        res.json({ 
+          success: true, 
+          message: 'Delivery confirmed - Order has been delivered',
+          newStatus: 'DELIVERED'
+        });
+      }
+      else {
+        return res.status(400).json({ error: 'Invalid QR code type for delivery' });
+      }
+    } catch (error: any) {
+      logger.error('Error scanning delivery QR:', error);
+      res.status(500).json({ error: 'Failed to process QR scan' });
+    }
+  });
+
+  // Get delivery QR codes for an order (business or driver view)
+  app.get('/api/business/deliveries/:orderId/qr-codes', authMiddleware, async (req, res) => {
+    try {
+      const orderId = parseInt(req.params.orderId);
+      const delivery = await storage.getOrderDelivery(orderId);
+      
+      if (!delivery) {
+        return res.status(404).json({ error: 'Delivery not found' });
+      }
+
+      // Verify access (business owner or assigned driver)
+      const business = await storage.getBusinessByOwner(req.user!.id);
+      const isBusinessOwner = business && business.id === delivery.businessId;
+      const isDriver = delivery.driverUserId === req.user!.id;
+
+      if (!isBusinessOwner && !isDriver) {
+        return res.status(403).json({ error: 'Access denied' });
+      }
+
+      const pickupQr = delivery.pickupQrTokenId ? await storage.getQrTokenById(delivery.pickupQrTokenId) : null;
+      const dropoffQr = delivery.dropoffQrTokenId ? await storage.getQrTokenById(delivery.dropoffQrTokenId) : null;
+
+      res.json({
+        pickupQr: pickupQr ? {
+          token: pickupQr.token,
+          status: pickupQr.status,
+          expiresAt: pickupQr.expiresAt
+        } : null,
+        dropoffQr: dropoffQr ? {
+          token: dropoffQr.token,
+          status: dropoffQr.status,
+          expiresAt: dropoffQr.expiresAt
+        } : null,
+        deliveryStatus: delivery.deliveryStatus
+      });
+    } catch (error: any) {
+      logger.error('Error fetching delivery QR codes:', error);
+      res.status(500).json({ error: 'Failed to fetch QR codes' });
+    }
+  });
+
+  // Update delivery status manually (business owner only, for edge cases)
+  const updateStatusSchema = z.object({
+    status: z.enum(['PENDING', 'PREPARING', 'OUT_FOR_DELIVERY', 'DELIVERED'])
+  });
+
+  app.patch('/api/business/deliveries/:orderId/status', authMiddleware, async (req, res) => {
+    try {
+      const business = await storage.getBusinessByOwner(req.user!.id);
+      if (!business) {
+        return res.status(404).json({ error: 'Business not found' });
+      }
+
+      const orderId = parseInt(req.params.orderId);
+      if (isNaN(orderId) || orderId <= 0) {
+        return res.status(400).json({ error: 'Invalid order ID' });
+      }
+
+      const validationResult = updateStatusSchema.safeParse(req.body);
+      if (!validationResult.success) {
+        return res.status(400).json({ error: 'Invalid request data', details: validationResult.error.errors });
+      }
+
+      const { status } = validationResult.data;
+
+      const delivery = await storage.getOrderDelivery(orderId);
+      if (!delivery || delivery.businessId !== business.id) {
+        return res.status(404).json({ error: 'Delivery not found' });
+      }
+
+      const updated = await storage.updateDeliveryStatus(orderId, status);
+      res.json(updated);
+    } catch (error: any) {
+      logger.error('Error updating delivery status:', error);
+      res.status(500).json({ error: 'Failed to update status' });
+    }
+  });
+
+  // Get drivers (employees) available for delivery assignment
+  app.get('/api/business/delivery-drivers', authMiddleware, async (req, res) => {
+    try {
+      const business = await storage.getBusinessByOwner(req.user!.id);
+      if (!business) {
+        return res.status(404).json({ error: 'Business not found' });
+      }
+
+      const employees = await storage.getBusinessEmployees(business.id);
+      
+      // Filter active employees and enrich with user details
+      const drivers = await Promise.all(
+        employees
+          .filter(emp => emp.status === 'ACTIVE')
+          .map(async (emp) => {
+            const user = await storage.getUser(emp.userId);
+            return {
+              id: emp.id,
+              userId: emp.userId,
+              name: user?.fullName || user?.username || 'Unknown',
+              position: emp.position,
+              phone: user?.phoneNumber || null
+            };
+          })
+      );
+
+      res.json(drivers);
+    } catch (error: any) {
+      logger.error('Error fetching delivery drivers:', error);
+      res.status(500).json({ error: 'Failed to fetch drivers' });
     }
   });
 

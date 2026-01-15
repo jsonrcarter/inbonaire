@@ -111,7 +111,9 @@ import {
   businessEmployees, BusinessEmployee, InsertBusinessEmployee,
   employeeTimeRecords, EmployeeTimeRecord, InsertEmployeeTimeRecord,
   employeeSchedules, EmployeeSchedule, InsertEmployeeSchedule,
-  businessStaffSettings, BusinessStaffSettings, InsertBusinessStaffSettings
+  businessStaffSettings, BusinessStaffSettings, InsertBusinessStaffSettings,
+  // Delivery Tracking
+  orderDeliveries, OrderDelivery, InsertOrderDelivery
 } from "@shared/schema";
 import expressSession from "express-session";
 import createMemoryStore from "memorystore";
@@ -729,6 +731,22 @@ export interface IStorage {
   createTourListing(listing: InsertTourListing): Promise<TourListing>;
   updateTourListing(id: number, data: Partial<InsertTourListing>): Promise<TourListing>;
   deleteTourListing(id: number): Promise<void>;
+
+  // ============================================================================
+  // DELIVERY TRACKING SYSTEM
+  // ============================================================================
+  
+  // Order Delivery methods
+  getOrderDelivery(orderId: number): Promise<OrderDelivery | undefined>;
+  getOrderDeliveryById(id: number): Promise<OrderDelivery | undefined>;
+  getDeliveryOrdersByBusiness(businessId: number): Promise<OrderDelivery[]>;
+  getDeliveryOrdersByDriver(driverId: number): Promise<OrderDelivery[]>;
+  createOrderDelivery(delivery: InsertOrderDelivery): Promise<OrderDelivery>;
+  updateOrderDelivery(orderId: number, data: Partial<InsertOrderDelivery>): Promise<OrderDelivery>;
+  assignDeliveryDriver(orderId: number, driverId: number, driverUserId: number): Promise<OrderDelivery>;
+  updateDeliveryStatus(orderId: number, status: string, timestamp?: Date): Promise<OrderDelivery>;
+  setDeliveryPickupQr(orderId: number, qrTokenId: number): Promise<OrderDelivery>;
+  setDeliveryDropoffQr(orderId: number, qrTokenId: number): Promise<OrderDelivery>;
 }
 
 export class MemStorage implements IStorage {
@@ -4817,6 +4835,50 @@ export class MemStorage implements IStorage {
   async deleteTourListing(id: number): Promise<void> {
     // No-op for MemStorage
   }
+
+  // ============================================================================
+  // DELIVERY TRACKING SYSTEM - Stub implementations for MemStorage
+  // ============================================================================
+  
+  async getOrderDelivery(orderId: number): Promise<OrderDelivery | undefined> {
+    return undefined;
+  }
+
+  async getOrderDeliveryById(id: number): Promise<OrderDelivery | undefined> {
+    return undefined;
+  }
+
+  async getDeliveryOrdersByBusiness(businessId: number): Promise<OrderDelivery[]> {
+    return [];
+  }
+
+  async getDeliveryOrdersByDriver(driverId: number): Promise<OrderDelivery[]> {
+    return [];
+  }
+
+  async createOrderDelivery(delivery: InsertOrderDelivery): Promise<OrderDelivery> {
+    throw new Error("Delivery tracking not implemented in MemStorage");
+  }
+
+  async updateOrderDelivery(orderId: number, data: Partial<InsertOrderDelivery>): Promise<OrderDelivery> {
+    throw new Error("Delivery tracking not implemented in MemStorage");
+  }
+
+  async assignDeliveryDriver(orderId: number, driverId: number, driverUserId: number): Promise<OrderDelivery> {
+    throw new Error("Delivery tracking not implemented in MemStorage");
+  }
+
+  async updateDeliveryStatus(orderId: number, status: string, timestamp?: Date): Promise<OrderDelivery> {
+    throw new Error("Delivery tracking not implemented in MemStorage");
+  }
+
+  async setDeliveryPickupQr(orderId: number, qrTokenId: number): Promise<OrderDelivery> {
+    throw new Error("Delivery tracking not implemented in MemStorage");
+  }
+
+  async setDeliveryDropoffQr(orderId: number, qrTokenId: number): Promise<OrderDelivery> {
+    throw new Error("Delivery tracking not implemented in MemStorage");
+  }
 }
 
 import { db } from "./db";
@@ -8446,6 +8508,113 @@ export class DatabaseStorage implements IStorage {
       }).returning();
       return created;
     }
+  }
+
+  // ============================================================================
+  // DELIVERY TRACKING SYSTEM
+  // ============================================================================
+  
+  async getOrderDelivery(orderId: number): Promise<OrderDelivery | undefined> {
+    const [delivery] = await db.select().from(orderDeliveries)
+      .where(eq(orderDeliveries.orderId, orderId))
+      .limit(1);
+    return delivery;
+  }
+
+  async getOrderDeliveryById(id: number): Promise<OrderDelivery | undefined> {
+    const [delivery] = await db.select().from(orderDeliveries)
+      .where(eq(orderDeliveries.id, id))
+      .limit(1);
+    return delivery;
+  }
+
+  async getDeliveryOrdersByBusiness(businessId: number): Promise<OrderDelivery[]> {
+    return await db.select().from(orderDeliveries)
+      .where(eq(orderDeliveries.businessId, businessId))
+      .orderBy(orderDeliveries.createdAt);
+  }
+
+  async getDeliveryOrdersByDriver(driverId: number): Promise<OrderDelivery[]> {
+    return await db.select().from(orderDeliveries)
+      .where(eq(orderDeliveries.driverId, driverId))
+      .orderBy(orderDeliveries.createdAt);
+  }
+
+  async createOrderDelivery(delivery: InsertOrderDelivery): Promise<OrderDelivery> {
+    const [created] = await db.insert(orderDeliveries).values({
+      ...delivery,
+      createdAt: new Date(),
+      updatedAt: new Date()
+    }).returning();
+    return created;
+  }
+
+  async updateOrderDelivery(orderId: number, data: Partial<InsertOrderDelivery>): Promise<OrderDelivery> {
+    const [updated] = await db.update(orderDeliveries)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(orderDeliveries.orderId, orderId))
+      .returning();
+    if (!updated) throw new Error(`Delivery not found for order: ${orderId}`);
+    return updated;
+  }
+
+  async assignDeliveryDriver(orderId: number, driverId: number, driverUserId: number): Promise<OrderDelivery> {
+    // Get driver phone from users table
+    const [driver] = await db.select().from(users)
+      .where(eq(users.id, driverUserId))
+      .limit(1);
+    
+    const [updated] = await db.update(orderDeliveries)
+      .set({ 
+        driverId, 
+        driverUserId,
+        driverPhone: driver?.phoneNumber || null,
+        driverAssignedAt: new Date(),
+        updatedAt: new Date() 
+      })
+      .where(eq(orderDeliveries.orderId, orderId))
+      .returning();
+    if (!updated) throw new Error(`Delivery not found for order: ${orderId}`);
+    return updated;
+  }
+
+  async updateDeliveryStatus(orderId: number, status: string, timestamp?: Date): Promise<OrderDelivery> {
+    const updateData: any = { 
+      deliveryStatus: status as 'PENDING' | 'PREPARING' | 'OUT_FOR_DELIVERY' | 'DELIVERED',
+      updatedAt: new Date() 
+    };
+    
+    // Set appropriate timestamp based on status
+    if (status === 'OUT_FOR_DELIVERY') {
+      updateData.pickedUpAt = timestamp || new Date();
+    } else if (status === 'DELIVERED') {
+      updateData.deliveredAt = timestamp || new Date();
+    }
+    
+    const [updated] = await db.update(orderDeliveries)
+      .set(updateData)
+      .where(eq(orderDeliveries.orderId, orderId))
+      .returning();
+    if (!updated) throw new Error(`Delivery not found for order: ${orderId}`);
+    return updated;
+  }
+
+  async setDeliveryPickupQr(orderId: number, qrTokenId: number): Promise<OrderDelivery> {
+    const [updated] = await db.update(orderDeliveries)
+      .set({ pickupQrTokenId: qrTokenId, updatedAt: new Date() })
+      .where(eq(orderDeliveries.orderId, orderId))
+      .returning();
+    if (!updated) throw new Error(`Delivery not found for order: ${orderId}`);
+    return updated;
+  }
+
+  async setDeliveryDropoffQr(orderId: number, qrTokenId: number): Promise<OrderDelivery> {
+    const [updated] = await db.update(orderDeliveries)
+      .set({ dropoffQrTokenId: qrTokenId, updatedAt: new Date() })
+      .where(eq(orderDeliveries.orderId, orderId))
+      .returning();
+    if (!updated) throw new Error(`Delivery not found for order: ${orderId}`);
+    return updated;
   }
 }
 

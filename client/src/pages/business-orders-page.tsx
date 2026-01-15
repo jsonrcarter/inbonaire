@@ -20,10 +20,11 @@ import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Textarea } from "@/components/ui/textarea";
-import { CheckCircle, XCircle, Clock, Send, User, MessageSquare, Calendar, DollarSign, Package, MapPin, CreditCard } from "lucide-react";
+import { CheckCircle, XCircle, Clock, Send, User, MessageSquare, Calendar, DollarSign, Package, MapPin, CreditCard, Truck } from "lucide-react";
 import { orderStatusEnum } from "@shared/schema";
 import { formatCurrency } from "@/lib/utils/formatting";
 import { RestaurantPOS } from "@/components/business/pos/restaurant-pos";
+import { DeliveryTrackingTab } from "@/components/business/delivery-tracking-tab";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { apiRequest } from "@/lib/queryClient";
 
@@ -284,10 +285,14 @@ export default function BusinessOrdersPage() {
       
       <div className="p-4">
         <Tabs value={activeTab} onValueChange={setActiveTab} className="mb-6">
-          <TabsList className="grid grid-cols-5 mb-4">
+          <TabsList className="grid grid-cols-6 mb-4">
             <TabsTrigger value="pos">POS</TabsTrigger>
             <TabsTrigger value="pending">Pending</TabsTrigger>
             <TabsTrigger value="active">Active</TabsTrigger>
+            <TabsTrigger value="delivery" className="flex items-center gap-1">
+              <Truck className="h-3 w-3" />
+              Delivery
+            </TabsTrigger>
             <TabsTrigger value="completed">Completed</TabsTrigger>
             <TabsTrigger value="cancelled">Cancelled</TabsTrigger>
           </TabsList>
@@ -321,6 +326,14 @@ export default function BusinessOrdersPage() {
               onViewDetails={handleViewDetails}
               onMessageCustomer={handleMessageCustomer}
             />
+          </TabsContent>
+
+          <TabsContent value="delivery" className="mt-0">
+            {business && (
+              <DeliveryTrackingTab 
+                businessType={business.businessType as 'RESTAURANT' | 'SHOP' | 'SERVICE'} 
+              />
+            )}
           </TabsContent>
           
           <TabsContent value="completed" className="mt-0">

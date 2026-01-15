@@ -2850,7 +2850,9 @@ export const qrTokenTypeEnum = pgEnum('qr_token_type', [
   'CHALLENGE_STEP',
   'ORDER',
   'PRODUCT_SERVICE',
-  'GIFT_ORDER'
+  'GIFT_ORDER',
+  'DELIVERY_PICKUP',  // Driver picks up order from business
+  'DELIVERY_DROPOFF'  // Customer receives delivery from driver
 ]);
 
 export const qrTokenStatusEnum = pgEnum('qr_token_status', ['ACTIVE', 'USED', 'EXPIRED', 'REVOKED']);
@@ -3022,3 +3024,52 @@ export const insertBusinessStaffSettingsSchema = createInsertSchema(businessStaf
 
 export type BusinessStaffSettings = typeof businessStaffSettings.$inferSelect;
 export type InsertBusinessStaffSettings = z.infer<typeof insertBusinessStaffSettingsSchema>;
+
+// ==================== DELIVERY TRACKING ====================
+
+// Delivery Status Enum - normalized values that map to business-specific terminology
+export const deliveryStatusEnum = pgEnum('delivery_status', [
+  'PENDING',        // Order placed, awaiting preparation
+  'PREPARING',      // Restaurant: Being Made | Services: Order Status | Shopping: Preparing for Delivery
+  'OUT_FOR_DELIVERY', // Restaurant/Shopping: Out for Delivery | Services: Out for Service  
+  'DELIVERED'       // Restaurant/Shopping: Delivered | Services: Service Delivered
+]);
+
+// Order Deliveries - tracking delivery assignments and status
+export const orderDeliveries = pgTable("order_deliveries", {
+  id: serial("id").primaryKey(),
+  orderId: integer("order_id").notNull().unique(), // Links to newOrders.id
+  businessId: integer("business_id").notNull(),
+  driverId: integer("driver_id"), // Links to business_employees.id (assigned driver)
+  driverUserId: integer("driver_user_id"), // Links to users.id (driver's user account)
+  customerId: integer("customer_id").notNull(), // Links to users.id (customer)
+  deliveryStatus: deliveryStatusEnum("delivery_status").default('PENDING'),
+  // QR token references for status transitions
+  pickupQrTokenId: integer("pickup_qr_token_id"), // QR for driver pickup
+  dropoffQrTokenId: integer("dropoff_qr_token_id"), // QR for customer receipt
+  // Timestamps for tracking
+  driverAssignedAt: timestamp("driver_assigned_at"),
+  pickedUpAt: timestamp("picked_up_at"), // When driver scanned pickup QR
+  deliveredAt: timestamp("delivered_at"), // When customer scanned dropoff QR
+  estimatedDeliveryTime: integer("estimated_delivery_time"), // Minutes
+  deliveryNotes: text("delivery_notes"),
+  deliveryAddress: json("delivery_address"), // Copy from order for quick reference
+  customerPhone: text("customer_phone"),
+  driverPhone: text("driver_phone"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertOrderDeliverySchema = createInsertSchema(orderDeliveries).omit({
+  id: true,
+  pickupQrTokenId: true,
+  dropoffQrTokenId: true,
+  driverAssignedAt: true,
+  pickedUpAt: true,
+  deliveredAt: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type OrderDelivery = typeof orderDeliveries.$inferSelect;
+export type InsertOrderDelivery = z.infer<typeof insertOrderDeliverySchema>;
