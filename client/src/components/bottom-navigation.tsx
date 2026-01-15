@@ -56,15 +56,15 @@ export function BottomNavigation() {
     return (
       <nav className="fixed bottom-0 left-0 right-0 backdrop-blur-md border-t border-border z-40 bg-white/25 dark:bg-black/25">
         <div className="flex items-center justify-around h-16 max-w-md mx-auto px-4">
-          {/* 1. Home - Business profile management */}
+          {/* 1. Profile - Business profile management */}
           <Link
-            href="/business-dashboard?tab=profile"
-            className={linkClass('/business-dashboard', 'profile')}
-            data-testid="nav-home"
+            href="/business-profile"
+            className={linkClass('/business-profile')}
+            data-testid="nav-profile"
           >
-            <Home className={iconClass('/business-dashboard', 'profile')} />
+            <User className={iconClass('/business-profile')} />
             <span className="font-medium">{t('navigation.profile', 'Profile')}</span>
-            <span className={dotClass('/business-dashboard', 'profile')} />
+            <span className={dotClass('/business-profile')} />
           </Link>
 
           {/* 2. Dashboard */}

@@ -306,10 +306,6 @@ export function RestaurantDashboard({ businessAccount, business, initialTab = "o
               <Package className="h-4 w-4" />
               {t("business.dashboard.tabs.inventory")}
             </TabsTrigger>
-            <TabsTrigger value="profile" className="flex items-center gap-2">
-              <Store className="h-4 w-4" />
-              {t("business.dashboard.tabs.profile", "Profile")}
-            </TabsTrigger>
             <TabsTrigger value="settings" className="flex items-center gap-2">
               <Building2 className="h-4 w-4" />
               {t("business.dashboard.tabs.myBusiness", "My Business")}
@@ -317,22 +313,6 @@ export function RestaurantDashboard({ businessAccount, business, initialTab = "o
           </TabsList>
           <ScrollBar orientation="horizontal" />
         </ScrollArea>
-
-        <TabsContent value="profile">
-          <RestaurantLayout 
-            business={business} 
-            isOwner={true}
-            onEditAbout={() => setIsAboutEditorOpen(true)}
-            onEditContact={() => setIsContactEditorOpen(true)}
-            onEditHours={() => setIsHoursEditorOpen(true)}
-            onEditGallery={() => setIsGalleryEditorOpen(true)}
-            onEditChef={() => setIsChefEditorOpen(true)}
-            onAddListing={() => setIsAddListingOpen(true)}
-            onEditHero={() => setIsHeroEditorOpen(true)}
-            onEditFeatures={() => setIsFeaturesEditorOpen(true)}
-            onEditOrderTypes={() => setIsOrderTypesEditorOpen(true)}
-          />
-        </TabsContent>
 
         <TabsContent value="overview">
           <div className="space-y-6">

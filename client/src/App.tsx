@@ -55,6 +55,7 @@ import SupportDashboardPage from "@/pages/support-dashboard-page";
 import AdminDashboardPage from "@/pages/admin-dashboard-page";
 
 import MyPeoplePage from '@/pages/my-people-page';
+import BusinessProfilePage from '@/pages/business-profile-page';
 
 // Import route protection components
 import { ProtectedRoute } from "@/lib/protected-route";
@@ -134,6 +135,7 @@ export default function App() {
                               <Route path="/business-dashboard" component={BusinessDashboardPage} />
                               <ProtectedRoute path="/business-analytics" component={BusinessAnalyticsPage} />
                               <ProtectedRoute path="/my-people" component={MyPeoplePage} />
+                              <ProtectedRoute path="/business-profile" component={BusinessProfilePage} />
                               <Route path="/business/:id" component={BusinessDetailPage} />
                               <Route path="/settings/theme" component={ThemeSettingsPage} />
                               <Route path="/settings/language" component={LanguageSettingsPage} />
