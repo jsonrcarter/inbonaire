@@ -1,5 +1,5 @@
 export const RESTAURANT_CATEGORIES = [
-  { id: "LOCAL_SOUL_FOOD", label: "Local Soul Food" },
+  { id: "LOCAL_CUISINE", label: "Local Cuisine" },
   { id: "FINE_DINING", label: "Fine Dining" },
   { id: "INTERNATIONAL", label: "International" },
   { id: "FAST_FOOD", label: "Fast Food" },

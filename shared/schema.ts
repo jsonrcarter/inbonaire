@@ -86,10 +86,12 @@ export const businessCategoryEnum = pgEnum('business_category', [
   // Restaurant categories
   'LOCAL_CUISINE', 
   'DINING', 
-  'SOUL_FOOD', 
   'FAST_FOOD', 
   'INTERNATIONAL',
   'VEGAN',
+  'FOOD_TRUCK',
+  'HOME_KITCHEN',
+  'BAKERY',
 
   // Shop categories
   'CLOTHING',

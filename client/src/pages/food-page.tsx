@@ -130,7 +130,7 @@ export default function FoodPage() {
 
   // Restaurant categories with icons - 7 official inBonaire restaurant categories
   const RESTAURANT_CATEGORIES = [
-    { id: "LOCAL_SOUL_FOOD", label: t('food.categories.localSoulFood'), icon: TreePalm },
+    { id: "LOCAL_CUISINE", label: t('food.categories.localCuisine', 'Local Cuisine'), icon: TreePalm },
     { id: "FINE_DINING", label: t('food.categories.fineDining'), icon: Wine },
     { id: "INTERNATIONAL", label: t('food.categories.international'), icon: Globe },
     { id: "FAST_FOOD", label: t('food.categories.fastFood'), icon: Sandwich },
