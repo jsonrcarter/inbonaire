@@ -4,10 +4,12 @@ import { useAuth } from "@/hooks/use-auth";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { useLocation } from "wouter";
-import { User, ArrowLeft, Store, Camera, Pencil } from "lucide-react";
+import { Store } from "lucide-react";
+import { AppHeader } from "@/components/app-header";
 import { RestaurantLayout } from "@/components/business-layouts/restaurant-layout";
 import { RetailLayout } from "@/components/business-layouts/retail-layout";
 import { ServiceLayout } from "@/components/business-layouts/service-layout";
+import { BusinessReviewsSection } from "@/components/reviews/BusinessReviewsSection";
 import { 
   AboutEditor,
   ContactInfoEditor,
@@ -17,9 +19,14 @@ import {
   KeyFeaturesEditor,
   DeliverySettingsEditor,
   ChefProfileEditor,
-  TakeoutEditor
+  TakeoutEditor,
+  PriceRangeEditor,
+  LocationEditor,
+  SocialMediaEditor
 } from "@/components/profile-editors";
 import { AddListingModal } from "@/components/add-listing-modal";
+import { BookingCalendar } from "@/components/booking-calendar";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 export default function BusinessProfilePage() {
   const { user } = useAuth();
@@ -35,6 +42,11 @@ export default function BusinessProfilePage() {
   const [isOrderTypesEditorOpen, setIsOrderTypesEditorOpen] = useState(false);
   const [isChefEditorOpen, setIsChefEditorOpen] = useState(false);
   const [isDeliveryEditorOpen, setIsDeliveryEditorOpen] = useState(false);
+  const [isPriceRangeEditorOpen, setIsPriceRangeEditorOpen] = useState(false);
+  const [isLocationEditorOpen, setIsLocationEditorOpen] = useState(false);
+  const [isSocialMediaEditorOpen, setIsSocialMediaEditorOpen] = useState(false);
+  const [isTakeoutEditorOpen, setIsTakeoutEditorOpen] = useState(false);
+  const [isBookingOpen, setIsBookingOpen] = useState(false);
 
   const { data: businessData, isLoading } = useQuery<{ businessAccount: any; business: any }>({
     queryKey: ["/api/user/business"],
@@ -99,6 +111,11 @@ export default function BusinessProfilePage() {
             onEditHero={() => setIsHeroEditorOpen(true)}
             onEditFeatures={() => setIsFeaturesEditorOpen(true)}
             onEditOrderTypes={() => setIsOrderTypesEditorOpen(true)}
+            onEditPriceRange={() => setIsPriceRangeEditorOpen(true)}
+            onEditLocation={() => setIsLocationEditorOpen(true)}
+            onEditSocialMedia={() => setIsSocialMediaEditorOpen(true)}
+            onEditTakeout={() => setIsTakeoutEditorOpen(true)}
+            onReserveTable={() => setIsBookingOpen(true)}
           />
         );
       case "RETAIL":
@@ -115,6 +132,9 @@ export default function BusinessProfilePage() {
             onEditFeatures={() => setIsFeaturesEditorOpen(true)}
             onEditDelivery={() => setIsDeliveryEditorOpen(true)}
             onEditOrderTypes={() => setIsOrderTypesEditorOpen(true)}
+            onEditPriceRange={() => setIsPriceRangeEditorOpen(true)}
+            onEditLocation={() => setIsLocationEditorOpen(true)}
+            onEditSocialMedia={() => setIsSocialMediaEditorOpen(true)}
           />
         );
       case "SERVICE":
@@ -130,6 +150,11 @@ export default function BusinessProfilePage() {
             onEditHero={() => setIsHeroEditorOpen(true)}
             onEditFeatures={() => setIsFeaturesEditorOpen(true)}
             onEditOrderTypes={() => setIsOrderTypesEditorOpen(true)}
+            onEditPriceRange={() => setIsPriceRangeEditorOpen(true)}
+            onEditLocation={() => setIsLocationEditorOpen(true)}
+            onEditSocialMedia={() => setIsSocialMediaEditorOpen(true)}
+            onBookService={() => setIsBookingOpen(true)}
+            onViewCalendar={() => setIsBookingOpen(true)}
           />
         );
       default:
@@ -144,82 +169,22 @@ export default function BusinessProfilePage() {
   };
 
   return (
-    <div className="container max-w-7xl mx-auto p-4 pb-24">
-      <div className="flex items-center gap-4 mb-6">
-        <Button 
-          variant="ghost" 
-          size="icon"
-          onClick={() => navigate("/business-dashboard")}
-        >
-          <ArrowLeft className="h-5 w-5" />
-        </Button>
-        <div className="flex items-center gap-2">
-          <User className="h-6 w-6 text-primary" />
-          <h1 className="text-2xl font-bold">Business Profile</h1>
-        </div>
-      </div>
+    <div className="min-h-screen bg-background pb-nav-safe overflow-x-hidden">
+      <AppHeader showBackButton={true} />
 
-      {/* Banner & Profile Photo Section */}
-      <Card className="mb-6 overflow-hidden">
-        <div className="relative">
-          {/* Banner/Hero Image */}
-          <div className="relative h-48 bg-gradient-to-r from-primary/20 to-primary/5">
-            {business.coverImage ? (
-              <img 
-                src={business.coverImage} 
-                alt="Business banner" 
-                className="w-full h-full object-cover"
-              />
-            ) : (
-              <div className="w-full h-full flex items-center justify-center bg-muted">
-                <Camera className="h-12 w-12 text-muted-foreground/50" />
-              </div>
-            )}
-            <Button
-              size="sm"
-              variant="secondary"
-              className="absolute top-3 right-3 gap-1"
-              onClick={() => setIsHeroEditorOpen(true)}
-            >
-              <Pencil className="h-4 w-4" />
-              Edit Photos
-            </Button>
-          </div>
-          
-          {/* Profile Image */}
-          <div className="absolute -bottom-12 left-6">
-            <div className="relative">
-              <div className="w-24 h-24 rounded-xl border-4 border-background bg-muted overflow-hidden shadow-lg">
-                {business.profileImage ? (
-                  <img 
-                    src={business.profileImage} 
-                    alt="Business profile" 
-                    className="w-full h-full object-cover"
-                  />
-                ) : (
-                  <div className="w-full h-full flex items-center justify-center">
-                    <Store className="h-10 w-10 text-muted-foreground/50" />
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
-        </div>
-        
-        {/* Business Name & Type Badge */}
-        <CardContent className="pt-14 pb-4">
-          <div className="flex items-start justify-between">
-            <div>
-              <h2 className="text-xl font-bold">{business.name}</h2>
-              <p className="text-sm text-muted-foreground capitalize">
-                {business.businessType?.toLowerCase().replace('_', ' ')} Business
-              </p>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-      
+      {/* Render business type-specific layout - identical to public view */}
       {renderProfileLayout()}
+
+      {/* Reviews Section for Restaurant and Service businesses - matching public view */}
+      {(businessType === 'RESTAURANT' || businessType === 'SERVICE') && (
+        <div className="container mx-auto px-4 py-4">
+          <BusinessReviewsSection 
+            businessId={business.id}
+            businessType={businessType}
+            currentUserId={user?.id}
+          />
+        </div>
+      )}
 
       <AboutEditor 
         open={isAboutEditorOpen}
@@ -293,6 +258,50 @@ export default function BusinessProfilePage() {
         businessId={business.id}
         currentTakeoutAvailable={business.takeoutAvailable || false}
       />
+      <PriceRangeEditor
+        open={isPriceRangeEditorOpen}
+        onOpenChange={setIsPriceRangeEditorOpen}
+        businessId={business.id}
+        currentPriceRange={business.priceRange || "MEDIUM"}
+      />
+      <LocationEditor
+        open={isLocationEditorOpen}
+        onOpenChange={setIsLocationEditorOpen}
+        businessId={business.id}
+        currentAddress={business.address || ""}
+        currentLatitude={business.latitude}
+        currentLongitude={business.longitude}
+      />
+      <SocialMediaEditor
+        open={isSocialMediaEditorOpen}
+        onOpenChange={setIsSocialMediaEditorOpen}
+        businessId={business.id}
+        currentFacebook={business.facebookUrl || ""}
+        currentInstagram={business.instagramUrl || ""}
+        currentTwitter={business.twitterUrl || ""}
+        currentWebsite={business.website || ""}
+      />
+      {businessType === "RESTAURANT" && (
+        <TakeoutEditor
+          open={isTakeoutEditorOpen}
+          onOpenChange={setIsTakeoutEditorOpen}
+          businessId={business.id}
+          currentTakeoutAvailable={business.takeoutAvailable || false}
+        />
+      )}
+      <Dialog open={isBookingOpen} onOpenChange={setIsBookingOpen}>
+        <DialogContent className="max-w-4xl max-h-[90vh] overflow-auto">
+          <DialogHeader>
+            <DialogTitle>Book at {business.name}</DialogTitle>
+          </DialogHeader>
+          <BookingCalendar
+            businessId={business.id}
+            businessName={business.name}
+            isOpen={isBookingOpen}
+            onClose={() => setIsBookingOpen(false)}
+          />
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
