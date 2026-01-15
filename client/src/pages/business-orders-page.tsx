@@ -23,6 +23,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { CheckCircle, XCircle, Clock, Send, User, MessageSquare, Calendar, DollarSign, Package, MapPin, CreditCard } from "lucide-react";
 import { orderStatusEnum } from "@shared/schema";
 import { formatCurrency } from "@/lib/utils/formatting";
+import { RestaurantPOS } from "@/components/business/pos/restaurant-pos";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { apiRequest } from "@/lib/queryClient";
 
@@ -62,7 +63,7 @@ export default function BusinessOrdersPage() {
   const { user, isLoading: authLoading } = useAuth();
   const { business, businessAccount, isLoading: businessLoading, hasBusinessAccount } = useBusinessAccount();
   const { toast } = useToast();
-  const [activeTab, setActiveTab] = useState("pending");
+  const [activeTab, setActiveTab] = useState("pos");
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
   const [isDetailsOpen, setIsDetailsOpen] = useState(false);
   const [isMessageOpen, setIsMessageOpen] = useState(false);
@@ -283,12 +284,22 @@ export default function BusinessOrdersPage() {
       
       <div className="p-4">
         <Tabs defaultValue={activeTab} onValueChange={setActiveTab} className="mb-6">
-          <TabsList className="grid grid-cols-4 mb-4">
+          <TabsList className="grid grid-cols-5 mb-4">
+            <TabsTrigger value="pos">POS</TabsTrigger>
             <TabsTrigger value="pending">Pending</TabsTrigger>
             <TabsTrigger value="active">Active</TabsTrigger>
             <TabsTrigger value="completed">Completed</TabsTrigger>
             <TabsTrigger value="cancelled">Cancelled</TabsTrigger>
           </TabsList>
+
+          <TabsContent value="pos" className="mt-0">
+            {business && (
+              <RestaurantPOS 
+                business={business} 
+                businessAccount={businessAccount} 
+              />
+            )}
+          </TabsContent>
           
           <TabsContent value="pending" className="mt-0">
             <OrdersList 
