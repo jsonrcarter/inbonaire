@@ -57,7 +57,6 @@ import { LanguageSelector } from "@/components/language-selector";
 import InWallet from "@/components/inwallet";
 import { MenuItemsTabContent } from "@/components/business/menu-items-tab-content";
 import { InventoryTabContent } from "@/components/business/inventory-tab-content";
-import { MyPeopleTabContent } from "@/components/business/my-people-tab-content";
 import { QreditManagement } from "@/components/business/qredit-management";
 import { RestaurantLayout } from "@/components/business-layouts/restaurant-layout";
 import { 
@@ -309,10 +308,6 @@ export function RestaurantDashboard({ businessAccount, business, initialTab = "o
               <Store className="h-4 w-4" />
               {t("business.dashboard.tabs.profile", "Profile")}
             </TabsTrigger>
-            <TabsTrigger value="my-people" className="flex items-center gap-2">
-              <Users className="h-4 w-4" />
-              {t("business.dashboard.tabs.myPeople", "My People")}
-            </TabsTrigger>
             <TabsTrigger value="settings" className="flex items-center gap-2">
               <Building2 className="h-4 w-4" />
               {t("business.dashboard.tabs.myBusiness", "My Business")}
@@ -485,10 +480,6 @@ export function RestaurantDashboard({ businessAccount, business, initialTab = "o
 
         <TabsContent value="inventory">
           <InventoryTabContent businessAccount={businessAccount} />
-        </TabsContent>
-
-        <TabsContent value="my-people">
-          <MyPeopleTabContent businessAccount={businessAccount} />
         </TabsContent>
 
         <TabsContent value="reservations">
