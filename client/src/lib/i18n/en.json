@@ -339,7 +339,9 @@
         "analytics": "Analytics",
         "profile": "Profile",
         "settings": "Settings",
-        "qredits": "Qredits"
+        "qredits": "Qredits",
+        "myPeople": "My People",
+        "myBusiness": "My Business"
       },
       "recentOrders": "Recent Orders",
       "recentOrdersDescription": "Manage your most recent customer orders",
@@ -371,7 +373,8 @@
         "lowStockAlerts": "Low Stock Alerts",
         "adCredits": "Ad Credits",
         "qredits": "Qredits",
-        "viewAll": "View All"
+        "viewAll": "View All",
+        "businessCredits": "Business Credits"
       },
       "staff": {
         "title": "Staff Management",
