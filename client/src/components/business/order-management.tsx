@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -103,7 +103,7 @@ export function OrderManagement({ businessId, businessType }: OrderManagementPro
     refetchInterval: 30000
   });
 
-  const orders = React.useMemo(() => {
+  const orders = useMemo(() => {
     if (serverOrders.length > 0) return serverOrders;
     
     // Generate mock orders if no real orders exist
