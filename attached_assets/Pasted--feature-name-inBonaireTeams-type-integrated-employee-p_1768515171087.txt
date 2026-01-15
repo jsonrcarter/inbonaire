@@ -1,0 +1,110 @@
+{
+  "feature_name": "inBonaireTeams",
+  "type": "integrated_employee_portal",
+  "ui_constraint": {
+    "interface_changes_allowed": false,
+    "description": "The existing app interface, navigation structure, and tabs must remain unchanged. The feature is implemented through conditional access, overlays, floating indicators, and existing pages only."
+  },
+  "objective": "Provide an integrated employee clock-in, operations, and delivery management system within the existing inBonaire app using QR-based authentication, without altering the app’s core UI.",
+  "account_relationships": {
+    "employee_account_type": "personal_inbonaire_account",
+    "business_account_type": "shopping_business_account",
+    "assignment_method": "business_owner_assigns_existing_user_account"
+  },
+  "employee_titles": {
+    "customizable": true,
+    "purpose": "organizational_label_only",
+    "permission_impact": "none",
+    "access_level": "all_employees_have_identical_access"
+  },
+  "clock_in_system": {
+    "method": "qr_code",
+    "qr_code_location": "my_team_page_in_logged_in_business_account",
+    "behavior": {
+      "auto_toggle": true,
+      "description": "Scanning the QR code automatically clocks the employee in if clocked out, or clocks them out if already clocked in."
+    },
+    "business_scope": "clock_in_is_valid_only_for_the_specific_business",
+    "attendance_logging": {
+      "clock_in_time": true,
+      "clock_out_time": true,
+      "session_duration": true
+    }
+  },
+  "post_clock_in_behavior": {
+    "auto_open_portal": true,
+    "portal_name": "inBonaireTeams",
+    "floating_indicator": {
+      "enabled": true,
+      "style": "round_floating_popup",
+      "visibility": "visible_only_while_clocked_in",
+      "location": "persistent_overlay_on_consumer_app",
+      "interaction": "tap_to_open_inbonaireteams_portal"
+    }
+  },
+  "portal_access_rules": {
+    "access_condition": "employee_must_be_clocked_in",
+    "business_restriction": "employee_can_only_access_the_business_they_are_clocked_into",
+    "revocation": {
+      "on_clock_out": true,
+      "on_session_end": true,
+      "effect": "immediate_loss_of_portal_access_and_indicator_removal"
+    }
+  },
+  "employee_portal_tabs": {
+    "pos": {
+      "enabled": true,
+      "capabilities": ["take_orders", "process_orders"]
+    },
+    "orders": {
+      "enabled": true,
+      "capabilities": [
+        "view_orders",
+        "manage_orders",
+        "assign_orders",
+        "track_deliveries"
+      ]
+    },
+    "inventory": {
+      "enabled": true,
+      "capabilities": ["view_inventory"]
+    },
+    "my_people": {
+      "enabled": true,
+      "capabilities": [
+        "view_team_members",
+        "internal_coordination",
+        "client_communication_chat",
+        "client_intelligence_access"
+      ]
+    }
+  },
+  "explicit_restrictions": {
+    "business_profile_editing": false,
+    "pricing_changes": false,
+    "financial_access": false,
+    "payout_management": false,
+    "access_to_other_businesses": false
+  },
+  "security_and_scope": {
+    "session_based_access": true,
+    "real_time_permission_enforcement": true,
+    "qr_code_validation": "business_specific",
+    "employee_identity_verification": "logged_in_personal_account"
+  },
+  "non_goals": [
+    "No new navigation tabs",
+    "No redesign of existing pages",
+    "No separate employee app",
+    "No role-based permission differences",
+    "No backend-only employee dashboard"
+  ],
+  "success_criteria": [
+    "Employees can clock in and out via QR code without UI changes",
+    "inBonaireTeams portal opens automatically on clock-in",
+    "Floating clocked-in indicator remains visible during active sessions",
+    "Employees can manage orders and deliveries for one business only",
+    "All access is revoked immediately on clock-out",
+    "Core consumer and business app interfaces remain visually unchanged"
+  ]
+}

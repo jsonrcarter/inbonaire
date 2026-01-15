@@ -75,7 +75,7 @@ import { AddListingModal } from "@/components/add-listing-modal";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { useLanguage } from "@/hooks/use-language";
-import { ShoppingCart, ClipboardList, Store, UtensilsCrossed } from "lucide-react";
+import { ShoppingCart, Store, UtensilsCrossed } from "lucide-react";
 
 interface RestaurantDashboardProps {
   businessAccount: any;
@@ -102,13 +102,6 @@ interface BusinessCreditInfo {
   isExpired?: boolean;
 }
 
-const mockOrders = [
-  { id: 1001, status: 'PENDING', orderType: 'dine-in', tableNumber: 'Table 5', itemCount: 3, total: '45.99', createdAt: new Date().toISOString(), customerName: 'Walk-in' },
-  { id: 1002, status: 'PREPARING', orderType: 'delivery', tableNumber: null, itemCount: 2, total: '28.50', createdAt: new Date().toISOString(), customerName: 'John D.' },
-  { id: 1003, status: 'READY', orderType: 'pickup', tableNumber: null, itemCount: 4, total: '62.00', createdAt: new Date().toISOString(), customerName: 'Sarah M.' },
-  { id: 1004, status: 'COMPLETED', orderType: 'dine-in', tableNumber: 'Table 2', itemCount: 5, total: '89.99', createdAt: new Date(Date.now() - 3600000).toISOString(), customerName: 'Party of 4' },
-  { id: 1005, status: 'PENDING', orderType: 'delivery', tableNumber: null, itemCount: 1, total: '15.99', createdAt: new Date().toISOString(), customerName: 'Mike R.' },
-];
 
 export function RestaurantDashboard({ businessAccount, business, initialTab = "overview" }: RestaurantDashboardProps) {
   const [activeTab, setActiveTab] = useState(initialTab);
@@ -144,7 +137,7 @@ export function RestaurantDashboard({ businessAccount, business, initialTab = "o
     enabled: !!business?.id
   });
 
-  const orders = rawOrders.length > 0 ? rawOrders : mockOrders;
+  const orders = rawOrders;
 
   const { data: staff = [], isLoading: staffLoading } = useQuery<StaffMember[]>({
     queryKey: [`/api/business/${business?.id}/staff`],
@@ -289,10 +282,6 @@ export function RestaurantDashboard({ businessAccount, business, initialTab = "o
               <Home className="h-4 w-4" />
               {t("business.dashboard.tabs.overview")}
             </TabsTrigger>
-            <TabsTrigger value="orders" className="flex items-center gap-2">
-              <ClipboardList className="h-4 w-4" />
-              {t("business.dashboard.tabs.orders", "Orders")}
-            </TabsTrigger>
             <TabsTrigger value="menu" className="flex items-center gap-2">
               <Utensils className="h-4 w-4" />
               {t("business.dashboard.tabs.menu")}
@@ -419,62 +408,6 @@ export function RestaurantDashboard({ businessAccount, business, initialTab = "o
                     ))}
                   </div>
                 )}
-              </CardContent>
-            </Card>
-          </div>
-        </TabsContent>
-
-        <TabsContent value="orders">
-          <div className="space-y-6">
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <ClipboardList className="h-5 w-5" />
-                  Order Management
-                </CardTitle>
-                <CardDescription>View and manage incoming orders</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-4">
-                  {orders.map((order: any) => (
-                    <div key={order.id} className="flex items-center justify-between p-4 border rounded-lg hover:bg-muted/50 transition-colors">
-                      <div className="flex-1">
-                        <div className="flex items-center gap-3">
-                          <p className="font-semibold">Order #{order.id}</p>
-                          <Badge variant={
-                            order.status === 'PENDING' ? 'secondary' :
-                            order.status === 'PREPARING' ? 'default' :
-                            order.status === 'READY' ? 'outline' : 'secondary'
-                          }>
-                            {order.status}
-                          </Badge>
-                          <Badge variant="outline" className="capitalize">{order.orderType}</Badge>
-                        </div>
-                        <p className="text-sm text-muted-foreground mt-1">
-                          {order.customerName} • {order.itemCount} items • {order.tableNumber || order.orderType}
-                        </p>
-                      </div>
-                      <div className="text-right">
-                        <p className="font-bold">${parseFloat(order.total).toFixed(2)}</p>
-                        <p className="text-sm text-muted-foreground">
-                          {new Date(order.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                        </p>
-                      </div>
-                      <div className="ml-4 flex gap-2">
-                        <Button size="sm" variant="outline">View</Button>
-                        {order.status === 'PENDING' && (
-                          <Button size="sm">Start</Button>
-                        )}
-                        {order.status === 'PREPARING' && (
-                          <Button size="sm">Ready</Button>
-                        )}
-                        {order.status === 'READY' && (
-                          <Button size="sm">Complete</Button>
-                        )}
-                      </div>
-                    </div>
-                  ))}
-                </div>
               </CardContent>
             </Card>
           </div>
