@@ -38,17 +38,8 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/component
 
 const DIETARY_TAGS = [
   { value: 'VEGAN', label: 'Vegan' },
-  { value: 'VEGETARIAN', label: 'Vegetarian' },
   { value: 'GLUTEN_FREE', label: 'Gluten-Free' },
-  { value: 'DAIRY_FREE', label: 'Dairy-Free' },
-  { value: 'PESCATARIAN', label: 'Pescatarian' },
-  { value: 'HEALTHY', label: 'Healthy' },
-  { value: 'NUT_FREE', label: 'Nut-Free' },
-  { value: 'HALAL', label: 'Halal' },
-  { value: 'KOSHER', label: 'Kosher' },
-  { value: 'SPICY', label: 'Spicy' },
-  { value: 'ORGANIC', label: 'Organic' },
-  { value: 'LOCAL', label: 'Local' },
+  { value: 'HEALTHY_CHOICE', label: 'Healthy Choice' },
 ];
 
 const mockCategories = [
@@ -74,20 +65,18 @@ const mockMenuItems = [
 const menuItemSchema = z.object({
   name: z.string().min(2, "Name must be at least 2 characters"),
   description: z.string().optional(),
-  price: z.coerce.number().min(0, "Price can't be negative"),
   priceKids: z.coerce.number().optional().nullable(),
   priceSmall: z.coerce.number().optional().nullable(),
   priceLarge: z.coerce.number().optional().nullable(),
+  displayPriceOption: z.enum(['kids', 'small', 'large']).default('small'),
   categoryId: z.coerce.number().min(1, "Category is required"),
   imageUrl: z.string().optional(),
   isPopular: z.boolean().default(false),
   isAvailable: z.boolean().default(true),
-  sizeKidsAvailable: z.boolean().default(false),
-  sizeSmallAvailable: z.boolean().default(true),
-  sizeLargeAvailable: z.boolean().default(true),
   quantityMode: z.enum(['MANUAL', 'NEUTRAL']).default('NEUTRAL'),
   availableQuantity: z.coerce.number().optional().nullable(),
   dietaryTags: z.array(z.string()).default([]),
+  budgetEligible: z.boolean().default(false),
 });
 
 type MenuItemFormValues = z.infer<typeof menuItemSchema>;
@@ -123,25 +112,27 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
   const [showBulkDeleteDialog, setShowBulkDeleteDialog] = useState(false);
   const [bulkSelectMode, setBulkSelectMode] = useState(false);
 
+  const [imageFile, setImageFile] = useState<File | null>(null);
+  const [imagePreview, setImagePreview] = useState<string | null>(null);
+  const [isUploadingImage, setIsUploadingImage] = useState(false);
+
   const form = useForm<MenuItemFormValues>({
     resolver: zodResolver(menuItemSchema),
     defaultValues: {
       name: '',
       description: '',
-      price: 0,
       priceKids: null,
       priceSmall: null,
       priceLarge: null,
+      displayPriceOption: 'small',
       categoryId: 0,
       imageUrl: '',
       isPopular: false,
       isAvailable: true,
-      sizeKidsAvailable: false,
-      sizeSmallAvailable: true,
-      sizeLargeAvailable: true,
       quantityMode: 'NEUTRAL',
       availableQuantity: null,
       dietaryTags: [],
+      budgetEligible: false,
     },
   });
 
@@ -291,25 +282,67 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
     },
   });
 
+  const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      setImageFile(file);
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        setImagePreview(reader.result as string);
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
+  const uploadImage = async (): Promise<string | null> => {
+    if (!imageFile) return null;
+    
+    setIsUploadingImage(true);
+    const formData = new FormData();
+    formData.append('file', imageFile);
+    formData.append('businessId', businessAccount?.id?.toString() || '');
+
+    try {
+      const response = await fetch('/api/upload/menu-item', {
+        method: 'POST',
+        body: formData,
+        credentials: 'include',
+      });
+
+      if (!response.ok) {
+        throw new Error('Upload failed');
+      }
+
+      const data = await response.json();
+      return data.url;
+    } catch (error) {
+      console.error('Image upload error:', error);
+      toast({ title: "Error", description: "Failed to upload image", variant: "destructive" });
+      return null;
+    } finally {
+      setIsUploadingImage(false);
+    }
+  };
+
   const handleAdd = () => {
     form.reset({
       name: '',
       description: '',
-      price: 0,
       priceKids: null,
       priceSmall: null,
       priceLarge: null,
+      displayPriceOption: 'small',
       categoryId: categories?.[0]?.id || 0,
       imageUrl: '',
       isPopular: false,
       isAvailable: true,
-      sizeKidsAvailable: false,
-      sizeSmallAvailable: true,
-      sizeLargeAvailable: true,
       quantityMode: 'NEUTRAL',
       availableQuantity: null,
       dietaryTags: [],
+      budgetEligible: false,
     });
+    setImageFile(null);
+    setImagePreview(null);
     setShowAddDialog(true);
   };
 
@@ -318,21 +351,21 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
     form.reset({
       name: item.name,
       description: item.description || '',
-      price: parseFloat(item.price),
       priceKids: item.priceKids ? parseFloat(item.priceKids) : null,
       priceSmall: item.priceSmall ? parseFloat(item.priceSmall) : null,
       priceLarge: item.priceLarge ? parseFloat(item.priceLarge) : null,
+      displayPriceOption: item.displayPriceOption || 'small',
       categoryId: item.categoryId,
       imageUrl: item.imageUrl || '',
       isPopular: item.isPopular || false,
       isAvailable: item.isAvailable ?? true,
-      sizeKidsAvailable: item.sizeKidsAvailable || false,
-      sizeSmallAvailable: item.sizeSmallAvailable ?? true,
-      sizeLargeAvailable: item.sizeLargeAvailable ?? true,
       quantityMode: item.quantityMode || 'NEUTRAL',
       availableQuantity: item.availableQuantity,
       dietaryTags: item.dietaryTags || [],
+      budgetEligible: item.budgetEligible || false,
     });
+    setImageFile(null);
+    setImagePreview(item.imageUrl || null);
     setShowEditDialog(true);
   };
 
@@ -341,11 +374,37 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
     setShowDeleteDialog(true);
   };
 
-  const onSubmit = (values: MenuItemFormValues) => {
+  const onSubmit = async (values: MenuItemFormValues) => {
+    let imageUrl = values.imageUrl;
+    
+    if (imageFile) {
+      const uploadedUrl = await uploadImage();
+      if (uploadedUrl) {
+        imageUrl = uploadedUrl;
+      }
+    }
+
+    const displayPrice = values.displayPriceOption === 'kids' 
+      ? values.priceKids 
+      : values.displayPriceOption === 'small' 
+        ? values.priceSmall 
+        : values.priceLarge;
+    
+    const budgetEligible = displayPrice !== null && displayPrice !== undefined && displayPrice < 14;
+    
+    const price = displayPrice || 0;
+
+    const submitData = {
+      ...values,
+      price,
+      imageUrl,
+      budgetEligible,
+    };
+
     if (showEditDialog && selectedItem) {
-      updateMutation.mutate({ id: selectedItem.id, data: values });
+      updateMutation.mutate({ id: selectedItem.id, data: submitData });
     } else {
-      createMutation.mutate(values);
+      createMutation.mutate(submitData);
     }
   };
 
@@ -439,42 +498,42 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
 
   const quantityMode = form.watch('quantityMode');
   const selectedDietaryTags = form.watch('dietaryTags');
-  const sizeKidsAvailable = form.watch('sizeKidsAvailable');
-  const sizeSmallAvailable = form.watch('sizeSmallAvailable');
-  const sizeLargeAvailable = form.watch('sizeLargeAvailable');
+  const priceKids = form.watch('priceKids');
+  const priceSmall = form.watch('priceSmall');
+  const priceLarge = form.watch('priceLarge');
+  const displayPriceOption = form.watch('displayPriceOption');
+
+  const getDisplayPrice = () => {
+    if (displayPriceOption === 'kids') return priceKids;
+    if (displayPriceOption === 'small') return priceSmall;
+    if (displayPriceOption === 'large') return priceLarge;
+    return null;
+  };
+
+  const isBudgetEligible = () => {
+    const dp = getDisplayPrice();
+    return dp !== null && dp !== undefined && dp < 14;
+  };
 
   const MenuItemForm = () => (
     <Form {...form}>
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-        <div className="grid grid-cols-2 gap-4">
-          <FormField
-            control={form.control}
-            name="name"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>Item Name *</FormLabel>
-                <FormControl>
-                  <Input placeholder="e.g., Grilled Fish" {...field} data-testid="input-menu-item-name" />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-          <FormField
-            control={form.control}
-            name="price"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>Price (USD) *</FormLabel>
-                <FormControl>
-                  <Input type="number" step="0.01" placeholder="0.00" {...field} data-testid="input-menu-item-price" />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-        </div>
+        {/* Item Name */}
+        <FormField
+          control={form.control}
+          name="name"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Item Name *</FormLabel>
+              <FormControl>
+                <Input placeholder="e.g., Grilled Fish" {...field} data-testid="input-menu-item-name" />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
 
+        {/* Description */}
         <FormField
           control={form.control}
           name="description"
@@ -489,46 +548,63 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
           )}
         />
 
-        <div className="grid grid-cols-2 gap-4">
-          <FormField
-            control={form.control}
-            name="categoryId"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>Category *</FormLabel>
-                <Select onValueChange={(v) => field.onChange(parseInt(v))} value={field.value?.toString()}>
-                  <FormControl>
-                    <SelectTrigger data-testid="select-menu-item-category">
-                      <SelectValue placeholder="Select category" />
-                    </SelectTrigger>
-                  </FormControl>
-                  <SelectContent>
-                    {categories?.map((cat) => (
-                      <SelectItem key={cat.id} value={cat.id.toString()}>{cat.name}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <FormMessage />
-              </FormItem>
+        {/* Image Upload Only */}
+        <div className="space-y-3">
+          <FormLabel>Item Image *</FormLabel>
+          <div className="flex items-center gap-4">
+            <Input
+              type="file"
+              accept="image/*"
+              onChange={handleImageChange}
+              className="max-w-xs cursor-pointer"
+              data-testid="input-menu-item-image"
+            />
+            {(imagePreview || form.getValues('imageUrl')) && (
+              <div className="relative w-20 h-20 rounded-md overflow-hidden border">
+                <img
+                  src={imagePreview || form.getValues('imageUrl')}
+                  alt="Preview"
+                  className="w-full h-full object-cover"
+                />
+              </div>
             )}
-          />
-          <FormField
-            control={form.control}
-            name="imageUrl"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>Image URL</FormLabel>
-                <FormControl>
-                  <Input placeholder="https://..." {...field} data-testid="input-menu-item-image" />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
+          </div>
+          <FormDescription className="text-xs">Upload an image for your menu item (required)</FormDescription>
         </div>
 
+        {/* Category - Dynamic from business custom categories */}
+        <FormField
+          control={form.control}
+          name="categoryId"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Category *</FormLabel>
+              <Select onValueChange={(v) => field.onChange(parseInt(v))} value={field.value?.toString()}>
+                <FormControl>
+                  <SelectTrigger data-testid="select-menu-item-category">
+                    <SelectValue placeholder="Select category" />
+                  </SelectTrigger>
+                </FormControl>
+                <SelectContent>
+                  {categories?.length === 0 ? (
+                    <SelectItem value="0" disabled>No categories - create one first</SelectItem>
+                  ) : (
+                    categories?.map((cat) => (
+                      <SelectItem key={cat.id} value={cat.id.toString()}>{cat.name}</SelectItem>
+                    ))
+                  )}
+                </SelectContent>
+              </Select>
+              <FormDescription className="text-xs">Categories are managed in Menu Categories section above</FormDescription>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
+        {/* Dietary Tags - Only 3 options */}
         <div className="space-y-3">
           <FormLabel>Dietary Tags</FormLabel>
+          <FormDescription className="text-xs">Select applicable dietary options</FormDescription>
           <div className="flex flex-wrap gap-2">
             {DIETARY_TAGS.map((tag) => (
               <Badge
@@ -544,6 +620,7 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
           </div>
         </div>
 
+        {/* Popular & Available toggles */}
         <div className="grid grid-cols-2 gap-4">
           <FormField
             control={form.control}
@@ -577,37 +654,43 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
           />
         </div>
 
+        {/* Size Options & Pricing - Price enables size, must select display price */}
         <div className="space-y-3">
-          <FormLabel>Size Options & Pricing</FormLabel>
-          <FormDescription className="text-xs">Enable size options and set their prices (leave empty to use default price)</FormDescription>
+          <FormLabel>Size & Pricing *</FormLabel>
+          <FormDescription className="text-xs">Enter a price to enable each size option. Select one as the display price (shown on menu cards).</FormDescription>
+          
           <div className="space-y-3">
-            <div className="grid grid-cols-2 gap-3 items-center rounded-lg border p-3">
-              <FormField
-                control={form.control}
-                name="sizeKidsAvailable"
-                render={({ field }) => (
-                  <FormItem className="flex items-center gap-2 space-y-0">
-                    <FormControl>
-                      <Switch checked={field.value} onCheckedChange={field.onChange} data-testid="switch-size-kids" />
-                    </FormControl>
-                    <FormLabel className="text-sm font-medium">Kids Size</FormLabel>
-                  </FormItem>
-                )}
+            {/* Kids Size */}
+            <div className={`flex items-center gap-3 rounded-lg border p-3 ${displayPriceOption === 'kids' && priceKids ? 'border-primary bg-primary/5' : ''}`}>
+              <input 
+                type="radio" 
+                name="displayPrice" 
+                value="kids"
+                checked={displayPriceOption === 'kids'}
+                onChange={() => form.setValue('displayPriceOption', 'kids')}
+                disabled={!priceKids}
+                className="h-4 w-4"
               />
+              <span className="text-sm font-medium w-20">Kids</span>
               <FormField
                 control={form.control}
                 name="priceKids"
                 render={({ field }) => (
-                  <FormItem>
+                  <FormItem className="flex-1">
                     <FormControl>
                       <Input 
                         type="number" 
                         step="0.01" 
-                        placeholder="Kids price"
-                        disabled={!sizeKidsAvailable}
+                        placeholder="Enter price to enable"
                         {...field} 
                         value={field.value ?? ''} 
-                        onChange={(e) => field.onChange(e.target.value ? parseFloat(e.target.value) : null)}
+                        onChange={(e) => {
+                          const val = e.target.value ? parseFloat(e.target.value) : null;
+                          field.onChange(val);
+                          if (!val && displayPriceOption === 'kids') {
+                            form.setValue('displayPriceOption', priceSmall ? 'small' : priceLarge ? 'large' : 'small');
+                          }
+                        }}
                         data-testid="input-price-kids"
                         className="h-8"
                       />
@@ -615,34 +698,42 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
                   </FormItem>
                 )}
               />
+              {displayPriceOption === 'kids' && priceKids && (
+                <Badge variant="default" className="text-xs">Display Price</Badge>
+              )}
             </div>
-            <div className="grid grid-cols-2 gap-3 items-center rounded-lg border p-3">
-              <FormField
-                control={form.control}
-                name="sizeSmallAvailable"
-                render={({ field }) => (
-                  <FormItem className="flex items-center gap-2 space-y-0">
-                    <FormControl>
-                      <Switch checked={field.value} onCheckedChange={field.onChange} data-testid="switch-size-small" />
-                    </FormControl>
-                    <FormLabel className="text-sm font-medium">Small Size</FormLabel>
-                  </FormItem>
-                )}
+
+            {/* Small/Regular Size */}
+            <div className={`flex items-center gap-3 rounded-lg border p-3 ${displayPriceOption === 'small' && priceSmall ? 'border-primary bg-primary/5' : ''}`}>
+              <input 
+                type="radio" 
+                name="displayPrice" 
+                value="small"
+                checked={displayPriceOption === 'small'}
+                onChange={() => form.setValue('displayPriceOption', 'small')}
+                disabled={!priceSmall}
+                className="h-4 w-4"
               />
+              <span className="text-sm font-medium w-20">Regular</span>
               <FormField
                 control={form.control}
                 name="priceSmall"
                 render={({ field }) => (
-                  <FormItem>
+                  <FormItem className="flex-1">
                     <FormControl>
                       <Input 
                         type="number" 
                         step="0.01" 
-                        placeholder="Small price"
-                        disabled={!sizeSmallAvailable}
+                        placeholder="Enter price to enable"
                         {...field} 
                         value={field.value ?? ''} 
-                        onChange={(e) => field.onChange(e.target.value ? parseFloat(e.target.value) : null)}
+                        onChange={(e) => {
+                          const val = e.target.value ? parseFloat(e.target.value) : null;
+                          field.onChange(val);
+                          if (!val && displayPriceOption === 'small') {
+                            form.setValue('displayPriceOption', priceKids ? 'kids' : priceLarge ? 'large' : 'small');
+                          }
+                        }}
                         data-testid="input-price-small"
                         className="h-8"
                       />
@@ -650,34 +741,42 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
                   </FormItem>
                 )}
               />
+              {displayPriceOption === 'small' && priceSmall && (
+                <Badge variant="default" className="text-xs">Display Price</Badge>
+              )}
             </div>
-            <div className="grid grid-cols-2 gap-3 items-center rounded-lg border p-3">
-              <FormField
-                control={form.control}
-                name="sizeLargeAvailable"
-                render={({ field }) => (
-                  <FormItem className="flex items-center gap-2 space-y-0">
-                    <FormControl>
-                      <Switch checked={field.value} onCheckedChange={field.onChange} data-testid="switch-size-large" />
-                    </FormControl>
-                    <FormLabel className="text-sm font-medium">Large Size</FormLabel>
-                  </FormItem>
-                )}
+
+            {/* Large Size */}
+            <div className={`flex items-center gap-3 rounded-lg border p-3 ${displayPriceOption === 'large' && priceLarge ? 'border-primary bg-primary/5' : ''}`}>
+              <input 
+                type="radio" 
+                name="displayPrice" 
+                value="large"
+                checked={displayPriceOption === 'large'}
+                onChange={() => form.setValue('displayPriceOption', 'large')}
+                disabled={!priceLarge}
+                className="h-4 w-4"
               />
+              <span className="text-sm font-medium w-20">Large</span>
               <FormField
                 control={form.control}
                 name="priceLarge"
                 render={({ field }) => (
-                  <FormItem>
+                  <FormItem className="flex-1">
                     <FormControl>
                       <Input 
                         type="number" 
                         step="0.01" 
-                        placeholder="Large price"
-                        disabled={!sizeLargeAvailable}
+                        placeholder="Enter price to enable"
                         {...field} 
                         value={field.value ?? ''} 
-                        onChange={(e) => field.onChange(e.target.value ? parseFloat(e.target.value) : null)}
+                        onChange={(e) => {
+                          const val = e.target.value ? parseFloat(e.target.value) : null;
+                          field.onChange(val);
+                          if (!val && displayPriceOption === 'large') {
+                            form.setValue('displayPriceOption', priceSmall ? 'small' : priceKids ? 'kids' : 'small');
+                          }
+                        }}
                         data-testid="input-price-large"
                         className="h-8"
                       />
@@ -685,8 +784,26 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
                   </FormItem>
                 )}
               />
+              {displayPriceOption === 'large' && priceLarge && (
+                <Badge variant="default" className="text-xs">Display Price</Badge>
+              )}
             </div>
           </div>
+
+          {/* Budget Eligibility Auto-Tag Display */}
+          {getDisplayPrice() && (
+            <div className={`rounded-lg p-3 ${isBudgetEligible() ? 'bg-green-50 border border-green-200' : 'bg-gray-50 border'}`}>
+              <div className="flex items-center gap-2">
+                <span className="text-sm font-medium">Display Price:</span>
+                <span className="font-bold">${getDisplayPrice()?.toFixed(2)}</span>
+                {isBudgetEligible() ? (
+                  <Badge variant="default" className="bg-green-600">Budget Eligible (under $14)</Badge>
+                ) : (
+                  <Badge variant="outline">Not Budget Eligible</Badge>
+                )}
+              </div>
+            </div>
+          )}
         </div>
 
         <div className="space-y-3">
