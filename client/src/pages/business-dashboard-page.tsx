@@ -74,6 +74,7 @@ interface Reservation {
 import { MenuItemsTabContent } from "@/components/business/menu-items-tab-content";
 import { CRPTabContent } from "@/components/business/crp-tab-content";
 import { InventoryTabContent } from "@/components/business/inventory-tab-content";
+import { StaffManagementTab } from "@/components/business/staff-management-tab";
 import { BusinessOrderSettings } from "@/components/business-order-settings";
 import BusinessChallengeManager from "@/components/business-challenge-manager";
 import { BusinessManagementTabs } from "@/components/business/management-tabs";
@@ -428,6 +429,10 @@ export default function BusinessDashboardPage() {
                     <TabsTrigger value="scanner" className="flex items-center gap-2 px-4" data-testid="tab-scanner">
                       <Eye className="h-4 w-4" />
                       <span>Scanner</span>
+                    </TabsTrigger>
+                    <TabsTrigger value="staff" className="flex items-center gap-2 px-4" data-testid="tab-staff">
+                      <Users className="h-4 w-4" />
+                      <span>Staff</span>
                     </TabsTrigger>
                   </TabsList>
                   <ScrollBar orientation="horizontal" />
@@ -821,6 +826,11 @@ export default function BusinessDashboardPage() {
               {/* SCANNER TAB */}
               <TabsContent value="scanner" className="space-y-6 mt-6">
                 <QRScannerSection businessId={business?.id} />
+              </TabsContent>
+
+              {/* STAFF MANAGEMENT TAB */}
+              <TabsContent value="staff" className="space-y-6 mt-6">
+                <StaffManagementTab />
               </TabsContent>
             </div>
           </Tabs>
