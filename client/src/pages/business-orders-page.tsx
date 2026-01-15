@@ -283,7 +283,7 @@ export default function BusinessOrdersPage() {
       <AppHeader title="Orders" showBackButton showSearch={false} />
       
       <div className="p-4">
-        <Tabs defaultValue={activeTab} onValueChange={setActiveTab} className="mb-6">
+        <Tabs value={activeTab} onValueChange={setActiveTab} className="mb-6">
           <TabsList className="grid grid-cols-5 mb-4">
             <TabsTrigger value="pos">POS</TabsTrigger>
             <TabsTrigger value="pending">Pending</TabsTrigger>
