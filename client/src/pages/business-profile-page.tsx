@@ -41,7 +41,6 @@ export default function BusinessProfilePage() {
   const [isFeaturesEditorOpen, setIsFeaturesEditorOpen] = useState(false);
   const [isOrderTypesEditorOpen, setIsOrderTypesEditorOpen] = useState(false);
   const [isChefEditorOpen, setIsChefEditorOpen] = useState(false);
-  const [isDeliveryEditorOpen, setIsDeliveryEditorOpen] = useState(false);
   const [isPriceRangeEditorOpen, setIsPriceRangeEditorOpen] = useState(false);
   const [isLocationEditorOpen, setIsLocationEditorOpen] = useState(false);
   const [isSocialMediaEditorOpen, setIsSocialMediaEditorOpen] = useState(false);
@@ -55,39 +54,30 @@ export default function BusinessProfilePage() {
 
   if (isLoading) {
     return (
-      <div className="container max-w-7xl mx-auto p-4 pb-24">
-        <div className="flex items-center gap-2 mb-6">
-          <Store className="h-6 w-6 text-primary" />
-          <h1 className="text-2xl font-bold">Business Profile</h1>
+      <div className="min-h-screen bg-background">
+        <AppHeader showBackButton={true} />
+        <div className="container mx-auto px-4 py-12 text-center">
+          <div className="animate-spin w-8 h-8 border-4 border-primary border-t-transparent rounded-full mx-auto mb-4"></div>
+          <p>Loading business profile...</p>
         </div>
-        <Card>
-          <CardContent className="py-12 text-center">
-            <div className="animate-pulse">Loading...</div>
-          </CardContent>
-        </Card>
       </div>
     );
   }
 
   if (!businessData?.businessAccount || !businessData?.business) {
     return (
-      <div className="container max-w-7xl mx-auto p-4 pb-24">
-        <div className="flex items-center gap-2 mb-6">
-          <Store className="h-6 w-6 text-primary" />
-          <h1 className="text-2xl font-bold">Business Profile</h1>
+      <div className="min-h-screen bg-background">
+        <AppHeader showBackButton={true} />
+        <div className="container mx-auto px-4 py-12 text-center">
+          <Store className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
+          <h2 className="text-2xl font-bold mb-4">Business Account Required</h2>
+          <p className="text-muted-foreground mb-6">
+            You need a business account to access your business profile.
+          </p>
+          <Button onClick={() => navigate("/business-setup")}>
+            Set Up Business
+          </Button>
         </div>
-        <Card>
-          <CardContent className="py-12 text-center">
-            <Store className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
-            <h3 className="text-lg font-semibold mb-2">Business Account Required</h3>
-            <p className="text-muted-foreground mb-4">
-              You need a business account to access your business profile.
-            </p>
-            <Button onClick={() => navigate("/business-setup")}>
-              Set Up Business
-            </Button>
-          </CardContent>
-        </Card>
       </div>
     );
   }
@@ -130,7 +120,6 @@ export default function BusinessProfilePage() {
             onAddListing={() => setIsAddListingOpen(true)}
             onEditHero={() => setIsHeroEditorOpen(true)}
             onEditFeatures={() => setIsFeaturesEditorOpen(true)}
-            onEditDelivery={() => setIsDeliveryEditorOpen(true)}
             onEditOrderTypes={() => setIsOrderTypesEditorOpen(true)}
             onEditPriceRange={() => setIsPriceRangeEditorOpen(true)}
             onEditLocation={() => setIsLocationEditorOpen(true)}
@@ -227,8 +216,8 @@ export default function BusinessProfilePage() {
         currentFeatures={business.keyFeatures || []}
       />
       <DeliverySettingsEditor
-        open={isDeliveryEditorOpen}
-        onOpenChange={setIsDeliveryEditorOpen}
+        open={isOrderTypesEditorOpen}
+        onOpenChange={setIsOrderTypesEditorOpen}
         businessId={business.id}
         currentSettings={{
           deliveryAvailable: business.deliveryAvailable || false,
@@ -251,12 +240,6 @@ export default function BusinessProfilePage() {
         currentChefName={business.chefName || ""}
         currentChefBio={business.chefBio || ""}
         currentChefPhoto={business.chefPhoto || ""}
-      />
-      <TakeoutEditor
-        open={isOrderTypesEditorOpen}
-        onOpenChange={setIsOrderTypesEditorOpen}
-        businessId={business.id}
-        currentTakeoutAvailable={business.takeoutAvailable || false}
       />
       <PriceRangeEditor
         open={isPriceRangeEditorOpen}
