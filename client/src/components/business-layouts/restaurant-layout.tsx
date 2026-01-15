@@ -239,6 +239,17 @@ export function RestaurantLayout({
   
   const displayDeals = deals.length > 0 ? deals : defaultDeals;
   
+  const defaultMenuItems: MenuItem[] = [
+    { id: 1, name: "Grilled Caribbean Lobster", description: "Fresh local lobster grilled with garlic butter, served with seasonal vegetables and rice", price: 45.00, category: "Seafood", imageUrl: "https://images.unsplash.com/photo-1559737558-2f5a35f4523b?w=400&h=300&fit=crop", isVegan: false, isGlutenFree: true, isHealthyChoice: false, isPescatarian: true },
+    { id: 2, name: "Coconut Shrimp", description: "Crispy coconut-crusted shrimp with mango dipping sauce and fresh greens", price: 18.50, category: "Appetizers", imageUrl: "https://images.unsplash.com/photo-1565680018093-ebb6b9e6e9b0?w=400&h=300&fit=crop", isVegan: false, isGlutenFree: false, isHealthyChoice: false, isPescatarian: true },
+    { id: 3, name: "Island Garden Salad", description: "Fresh mixed greens with tropical fruits, avocado, and passion fruit vinaigrette", price: 14.00, category: "Salads", imageUrl: "https://images.unsplash.com/photo-1512621776951-a57141f2eefd?w=400&h=300&fit=crop", isVegan: true, isGlutenFree: true, isHealthyChoice: true, isPescatarian: false },
+    { id: 4, name: "Catch of the Day", description: "Fresh local fish prepared your way - grilled, pan-seared, or blackened with Caribbean spices", price: 32.00, category: "Seafood", imageUrl: "https://images.unsplash.com/photo-1519708227418-c8fd9a32b7a2?w=400&h=300&fit=crop", isVegan: false, isGlutenFree: true, isHealthyChoice: true, isPescatarian: true },
+    { id: 5, name: "Jerk Chicken", description: "Traditional Caribbean jerk-spiced chicken with plantains and rice & peas", price: 24.00, category: "Main Course", imageUrl: "https://images.unsplash.com/photo-1598515214211-89d3c73ae83b?w=400&h=300&fit=crop", isVegan: false, isGlutenFree: true, isHealthyChoice: false, isPescatarian: false },
+    { id: 6, name: "Tropical Fruit Plate", description: "Assortment of fresh local fruits with coconut cream and honey drizzle", price: 12.00, category: "Desserts", imageUrl: "https://images.unsplash.com/photo-1490474418585-ba9bad8fd0ea?w=400&h=300&fit=crop", isVegan: true, isGlutenFree: true, isHealthyChoice: true, isPescatarian: false }
+  ];
+  
+  const displayMenuItems = menuItems.length > 0 ? menuItems : defaultMenuItems;
+  
   const getDealStyles = (color: string = 'primary') => {
     switch (color) {
       case 'green': return { bg: 'bg-green-50 dark:bg-green-900/20', border: 'border-green-500', text: 'text-green-600 dark:text-green-400' };
@@ -323,7 +334,7 @@ export function RestaurantLayout({
   };
 
   // Filter menu items based on dietary preferences
-  const filteredMenuItems = menuItems.filter(item => {
+  const filteredMenuItems = displayMenuItems.filter(item => {
     if (veganFilterActive && !hasDietaryTag(item.dietary, 'vegan')) {
       return false;
     }
@@ -342,10 +353,10 @@ export function RestaurantLayout({
   const categories = Array.from(new Set(filteredMenuItems.map(item => item.category)));
 
   // Check if any menu items match the dietary filters
-  const hasVeganItems = menuItems.some(item => hasDietaryTag(item.dietary, 'vegan'));
-  const hasGlutenFreeItems = menuItems.some(item => hasDietaryTag(item.dietary, 'gluten-free') || hasDietaryTag(item.dietary, 'gluten_free'));
-  const hasHealthyItems = menuItems.some(item => hasDietaryTag(item.dietary, 'healthy'));
-  const hasPescatarianItems = menuItems.some(item => hasDietaryTag(item.dietary, 'pescatarian'));
+  const hasVeganItems = displayMenuItems.some(item => hasDietaryTag(item.dietary, 'vegan'));
+  const hasGlutenFreeItems = displayMenuItems.some(item => hasDietaryTag(item.dietary, 'gluten-free') || hasDietaryTag(item.dietary, 'gluten_free'));
+  const hasHealthyItems = displayMenuItems.some(item => hasDietaryTag(item.dietary, 'healthy'));
+  const hasPescatarianItems = displayMenuItems.some(item => hasDietaryTag(item.dietary, 'pescatarian'));
 
   const ownerVerified = isOwner || Boolean(user && user.id === business.id);
 
@@ -794,7 +805,7 @@ export function RestaurantLayout({
       />
 
       {/* Menu Section */}
-      {(menuItems.length > 0 || isOwner) && (
+      {(displayMenuItems.length > 0 || isOwner) && (
         <Card>
           <CardHeader>
             <div className="flex items-center justify-between">
