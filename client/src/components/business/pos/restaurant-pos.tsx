@@ -77,6 +77,8 @@ interface CartItem {
   quantity: number;
   notes?: string;
   imageUrl?: string;
+  size?: SizeOption;
+  sizeLabel?: string;
 }
 
 interface MenuItem {
@@ -87,7 +89,18 @@ interface MenuItem {
   description?: string;
   imageUrl?: string;
   inStock?: boolean;
+  // Size options
+  sizeKidsAvailable?: boolean;
+  sizeSmallAvailable?: boolean;
+  sizeLargeAvailable?: boolean;
+  priceKids?: string;
+  priceSmall?: string;
+  priceLarge?: string;
+  // Ingredients
+  ingredients?: string;
 }
+
+type SizeOption = 'regular' | 'kids' | 'small' | 'large';
 
 interface Table {
   id: number;
@@ -288,6 +301,10 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
   });
   const [generatedInviteCode, setGeneratedInviteCode] = useState<string | null>(null);
   const [showInviteCodeDialog, setShowInviteCodeDialog] = useState(false);
+  const [selectedMenuItem, setSelectedMenuItem] = useState<MenuItem | null>(null);
+  const [showItemDetailDialog, setShowItemDetailDialog] = useState(false);
+  const [selectedSize, setSelectedSize] = useState<SizeOption>('regular');
+  const [itemQuantity, setItemQuantity] = useState(1);
 
   const [tableViewMode, setTableViewMode] = useState<"floor" | "list">("floor");
   
@@ -344,22 +361,64 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
     });
   }, [menuItems, searchTerm, selectedCategory]);
 
-  const addToCart = (item: MenuItem) => {
+  const getItemPriceForSize = (item: MenuItem, size: SizeOption): number => {
+    switch (size) {
+      case 'kids':
+        return parseFloat(item.priceKids || item.price) || 0;
+      case 'small':
+        return parseFloat(item.priceSmall || item.price) || 0;
+      case 'large':
+        return parseFloat(item.priceLarge || item.price) || 0;
+      default:
+        return parseFloat(item.price) || 0;
+    }
+  };
+
+  const getSizeLabel = (size: SizeOption): string => {
+    switch (size) {
+      case 'kids': return 'Kids';
+      case 'small': return 'Small';
+      case 'large': return 'Large';
+      default: return 'Regular';
+    }
+  };
+
+  const handleItemClick = (item: MenuItem) => {
+    setSelectedMenuItem(item);
+    setSelectedSize('regular');
+    setItemQuantity(1);
+    setShowItemDetailDialog(true);
+  };
+
+  const addToCartWithSize = (item: MenuItem, size: SizeOption, quantity: number) => {
+    const price = getItemPriceForSize(item, size);
+    const sizeLabel = getSizeLabel(size);
+    const cartItemKey = `${item.id}-${size}`;
+    
     setCart(prev => {
-      const existing = prev.find(i => i.id === item.id);
+      const existing = prev.find(i => i.id === item.id && i.size === size);
       if (existing) {
         return prev.map(i => 
-          i.id === item.id ? { ...i, quantity: i.quantity + 1 } : i
+          (i.id === item.id && i.size === size) ? { ...i, quantity: i.quantity + quantity } : i
         );
       }
       return [...prev, {
         id: item.id,
-        name: item.name,
-        price: parseFloat(item.price) || 0,
-        quantity: 1,
-        imageUrl: item.imageUrl
+        name: size === 'regular' ? item.name : `${item.name} (${sizeLabel})`,
+        price: price,
+        quantity: quantity,
+        imageUrl: item.imageUrl,
+        size: size,
+        sizeLabel: sizeLabel
       }];
     });
+    
+    setShowItemDetailDialog(false);
+    setSelectedMenuItem(null);
+  };
+
+  const addToCart = (item: MenuItem) => {
+    addToCartWithSize(item, 'regular', 1);
   };
 
   const updateQuantity = (itemId: number, delta: number) => {
@@ -626,7 +685,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
                     {filteredItems.map(item => (
                       <button
                         key={item.id}
-                        onClick={() => addToCart(item)}
+                        onClick={() => handleItemClick(item)}
                         className="p-3 border rounded-lg hover:border-primary hover:bg-accent transition-colors text-left"
                       >
                         {item.imageUrl && (
@@ -647,7 +706,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
                     {filteredItems.map(item => (
                       <button
                         key={item.id}
-                        onClick={() => addToCart(item)}
+                        onClick={() => handleItemClick(item)}
                         className="w-full p-3 border rounded-lg hover:border-primary hover:bg-accent transition-colors flex items-center justify-between"
                       >
                         <div className="flex items-center gap-3">
@@ -947,6 +1006,145 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
               setReservationForm({ name: "", phone: "", email: "", date: "", time: "", partySize: "2", notes: "" });
             }}>
               Create Reservation
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Menu Item Detail Dialog */}
+      <Dialog open={showItemDetailDialog} onOpenChange={setShowItemDetailDialog}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>{selectedMenuItem?.name}</DialogTitle>
+            {selectedMenuItem?.description && (
+              <DialogDescription>{selectedMenuItem.description}</DialogDescription>
+            )}
+          </DialogHeader>
+          
+          {selectedMenuItem && (
+            <div className="space-y-6">
+              {/* Item Image */}
+              {selectedMenuItem.imageUrl && (
+                <div className="aspect-video rounded-lg overflow-hidden bg-muted">
+                  <img 
+                    src={selectedMenuItem.imageUrl} 
+                    alt={selectedMenuItem.name} 
+                    className="w-full h-full object-cover" 
+                  />
+                </div>
+              )}
+
+              {/* Size Selection */}
+              {(selectedMenuItem.sizeSmallAvailable || selectedMenuItem.sizeLargeAvailable || selectedMenuItem.sizeKidsAvailable) && (
+                <div className="space-y-3">
+                  <Label className="text-sm font-medium">Select Size (Optional)</Label>
+                  <RadioGroup 
+                    value={selectedSize} 
+                    onValueChange={(v) => setSelectedSize(v as SizeOption)}
+                    className="grid gap-2"
+                  >
+                    <div className="flex items-center justify-between p-3 border rounded-lg hover:bg-accent transition-colors">
+                      <div className="flex items-center space-x-3">
+                        <RadioGroupItem value="regular" id="size-regular" />
+                        <Label htmlFor="size-regular" className="font-normal cursor-pointer">Regular</Label>
+                      </div>
+                      <span className="font-semibold text-primary">
+                        ${parseFloat(selectedMenuItem.price).toFixed(2)}
+                      </span>
+                    </div>
+                    
+                    {selectedMenuItem.sizeKidsAvailable && selectedMenuItem.priceKids && (
+                      <div className="flex items-center justify-between p-3 border rounded-lg hover:bg-accent transition-colors">
+                        <div className="flex items-center space-x-3">
+                          <RadioGroupItem value="kids" id="size-kids" />
+                          <Label htmlFor="size-kids" className="font-normal cursor-pointer">Kids</Label>
+                        </div>
+                        <span className="font-semibold text-primary">
+                          ${parseFloat(selectedMenuItem.priceKids).toFixed(2)}
+                        </span>
+                      </div>
+                    )}
+                    
+                    {selectedMenuItem.sizeSmallAvailable && selectedMenuItem.priceSmall && (
+                      <div className="flex items-center justify-between p-3 border rounded-lg hover:bg-accent transition-colors">
+                        <div className="flex items-center space-x-3">
+                          <RadioGroupItem value="small" id="size-small" />
+                          <Label htmlFor="size-small" className="font-normal cursor-pointer">Small</Label>
+                        </div>
+                        <span className="font-semibold text-primary">
+                          ${parseFloat(selectedMenuItem.priceSmall).toFixed(2)}
+                        </span>
+                      </div>
+                    )}
+                    
+                    {selectedMenuItem.sizeLargeAvailable && selectedMenuItem.priceLarge && (
+                      <div className="flex items-center justify-between p-3 border rounded-lg hover:bg-accent transition-colors">
+                        <div className="flex items-center space-x-3">
+                          <RadioGroupItem value="large" id="size-large" />
+                          <Label htmlFor="size-large" className="font-normal cursor-pointer">Large</Label>
+                        </div>
+                        <span className="font-semibold text-primary">
+                          ${parseFloat(selectedMenuItem.priceLarge).toFixed(2)}
+                        </span>
+                      </div>
+                    )}
+                  </RadioGroup>
+                </div>
+              )}
+
+              {/* Ingredients Section */}
+              {selectedMenuItem.ingredients && (
+                <div className="space-y-2">
+                  <Label className="text-sm font-medium">Ingredients</Label>
+                  <div className="p-3 bg-muted/50 rounded-lg">
+                    <div className="flex flex-wrap gap-2">
+                      {selectedMenuItem.ingredients.split(',').map((ingredient, index) => (
+                        <Badge key={index} variant="secondary" className="text-xs">
+                          {ingredient.trim()}
+                        </Badge>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Quantity Selector */}
+              <div className="flex items-center justify-between">
+                <Label className="text-sm font-medium">Quantity</Label>
+                <div className="flex items-center gap-3">
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    className="h-8 w-8"
+                    onClick={() => setItemQuantity(prev => Math.max(1, prev - 1))}
+                    disabled={itemQuantity <= 1}
+                  >
+                    <Minus className="h-4 w-4" />
+                  </Button>
+                  <span className="w-8 text-center font-semibold">{itemQuantity}</span>
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    className="h-8 w-8"
+                    onClick={() => setItemQuantity(prev => prev + 1)}
+                  >
+                    <Plus className="h-4 w-4" />
+                  </Button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          <DialogFooter className="flex-col sm:flex-row gap-2 mt-4">
+            <Button variant="outline" onClick={() => setShowItemDetailDialog(false)}>
+              Cancel
+            </Button>
+            <Button 
+              onClick={() => selectedMenuItem && addToCartWithSize(selectedMenuItem, selectedSize, itemQuantity)}
+              className="flex items-center gap-2"
+            >
+              <ShoppingCart className="h-4 w-4" />
+              Add to Order - ${selectedMenuItem ? (getItemPriceForSize(selectedMenuItem, selectedSize) * itemQuantity).toFixed(2) : '0.00'}
             </Button>
           </DialogFooter>
         </DialogContent>

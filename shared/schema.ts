@@ -1433,6 +1433,7 @@ export const menuItems = pgTable("menu_items", {
   sizeKidsAvailable: boolean("size_kids_available").default(false),
   sizeSmallAvailable: boolean("size_small_available").default(true),
   sizeLargeAvailable: boolean("size_large_available").default(true),
+  ingredients: text("ingredients"), // Comma-separated list of ingredients
   availableQuantity: integer("available_quantity"),
   quantityMode: quantityModeEnum("quantity_mode").default('NEUTRAL'),
   teamsSyncOverride: boolean("teams_sync_override").default(false),
