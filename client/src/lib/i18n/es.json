@@ -72,7 +72,9 @@
       "fineDining": "Alta Cocina",
       "international": "Internacional",
       "fastFood": "Comida Rápida",
-      "foodTruck": "Food Truck"
+      "foodTruck": "Food Truck",
+      "homeKitchen": "Cocina Casera",
+      "bakery": "Panadería"
     }
   },
   "shopping": {

@@ -76,11 +76,13 @@
     "fullMenu": "Full Menu",
     "browseMenuDescription": "Browse our complete selection of dishes",
     "categories": {
-      "localSoulFood": "Local Cuisine",
+      "localSoulFood": "Local Soul Food",
       "fineDining": "Fine Dining",
       "international": "International",
       "fastFood": "Fast Food",
-      "foodTruck": "Food Truck"
+      "foodTruck": "Food Truck",
+      "homeKitchen": "Home Kitchen",
+      "bakery": "Bakery"
     }
   },
   "shopping": {

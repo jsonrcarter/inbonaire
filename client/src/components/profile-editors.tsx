@@ -41,8 +41,7 @@ export function AboutEditor({
   }, [currentDescription, currentCuisineCategories, open]);
 
   const availableCuisineTypes = [
-    "Caribbean", "Seafood", "Local Cuisine", "Fine Dining", "Italian", "Mexican",
-    "Asian", "American", "Vegetarian", "Vegan", "BBQ", "Fast Food", "Café", "Bakery"
+    "Local Soul Food", "Fine Dining", "International", "Fast Food", "Food Truck", "Home Kitchen", "Bakery"
   ];
 
   const toggleCategory = (category: string) => {

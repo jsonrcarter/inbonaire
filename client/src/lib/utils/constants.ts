@@ -1,13 +1,11 @@
 export const RESTAURANT_CATEGORIES = [
-  { id: "LOCAL_CUISINE", label: "Local Cuisine" },
-  { id: "FINE_DINING", label: "Fine dining" },
+  { id: "LOCAL_SOUL_FOOD", label: "Local Soul Food" },
+  { id: "FINE_DINING", label: "Fine Dining" },
   { id: "INTERNATIONAL", label: "International" },
-  { id: "FAST_FOOD", label: "Fast food" },
-  { id: "FOOD_TRUCK", label: "Food Trucks & Home Kitchens" },
-  { id: "SEAFOOD", label: "Seafood" },
-  { id: "ITALIAN", label: "Italian" },
-  { id: "ASIAN", label: "Asian" },
-  { id: "MEXICAN", label: "Mexican" }
+  { id: "FAST_FOOD", label: "Fast Food" },
+  { id: "FOOD_TRUCK", label: "Food Truck" },
+  { id: "HOME_KITCHEN", label: "Home Kitchen" },
+  { id: "BAKERY", label: "Bakery" }
 ];
 
 export const SHOP_CATEGORIES = [

@@ -458,29 +458,47 @@ export function RestaurantLayout({
 
               {/* Opening Hours */}
               <div>
-                <div className="flex items-center gap-2 mb-3">
-                  <Clock className="h-4 w-4" />
-                  <h4 className="font-medium">Opening Hours</h4>
-                  {/* Delivery Icon - Only shown if business offers delivery */}
-                  {business.deliveryAvailable && (
-                    <div className="ml-2 flex items-center" title="Delivery Available">
-                      <Truck className="h-4 w-4 text-green-600 dark:text-green-400" />
-                    </div>
+                <div className="flex items-center justify-between mb-3">
+                  <div className="flex items-center gap-2">
+                    <Clock className="h-4 w-4" />
+                    <h4 className="font-medium">Opening Hours</h4>
+                    {business.deliveryAvailable && (
+                      <div className="ml-2 flex items-center" title="Delivery Available">
+                        <Truck className="h-4 w-4 text-green-600 dark:text-green-400" />
+                      </div>
+                    )}
+                  </div>
+                  {ownerVerified && onEditHours && (
+                    <Button variant="ghost" size="sm" onClick={onEditHours} data-testid="button-edit-hours">
+                      <Pencil className="h-4 w-4 mr-1" />
+                      <span className="hidden sm:inline">Edit</span>
+                    </Button>
                   )}
                 </div>
                 <div className="space-y-1 text-sm">
-                  <div className="flex justify-between">
-                    <span>Monday - Friday</span>
-                    <span>11:00 AM - 10:00 PM</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span>Saturday</span>
-                    <span>10:00 AM - 11:00 PM</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span>Sunday</span>
-                    <span>10:00 AM - 9:00 PM</span>
-                  </div>
+                  {business.operatingHours && Object.keys(business.operatingHours).length > 0 ? (
+                    Object.entries(business.operatingHours).map(([day, hours]) => (
+                      <div key={day} className="flex justify-between">
+                        <span>{day}</span>
+                        <span>{hours.closed ? 'Closed' : `${hours.open} - ${hours.close}`}</span>
+                      </div>
+                    ))
+                  ) : (
+                    <>
+                      <div className="flex justify-between">
+                        <span>Monday - Friday</span>
+                        <span>11:00 AM - 10:00 PM</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span>Saturday</span>
+                        <span>10:00 AM - 11:00 PM</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span>Sunday</span>
+                        <span>10:00 AM - 9:00 PM</span>
+                      </div>
+                    </>
+                  )}
                 </div>
               </div>
             </CardContent>
@@ -659,23 +677,42 @@ export function RestaurantLayout({
 
             {/* Opening Hours */}
             <div>
-              <div className="flex items-center gap-2 mb-3">
-                <Clock className="h-4 w-4" />
-                <h4 className="font-medium">Opening Hours</h4>
+              <div className="flex items-center justify-between mb-3">
+                <div className="flex items-center gap-2">
+                  <Clock className="h-4 w-4" />
+                  <h4 className="font-medium">Opening Hours</h4>
+                </div>
+                {ownerVerified && onEditHours && (
+                  <Button variant="ghost" size="sm" onClick={onEditHours} data-testid="button-edit-hours-mobile">
+                    <Pencil className="h-4 w-4 mr-1" />
+                    <span className="hidden sm:inline">Edit</span>
+                  </Button>
+                )}
               </div>
               <div className="space-y-1 text-sm">
-                <div className="flex justify-between">
-                  <span>Monday - Friday</span>
-                  <span>11:00 AM - 10:00 PM</span>
-                </div>
-                <div className="flex justify-between">
-                  <span>Saturday</span>
-                  <span>10:00 AM - 11:00 PM</span>
-                </div>
-                <div className="flex justify-between">
-                  <span>Sunday</span>
-                  <span>10:00 AM - 9:00 PM</span>
-                </div>
+                {business.operatingHours && Object.keys(business.operatingHours).length > 0 ? (
+                  Object.entries(business.operatingHours).map(([day, hours]) => (
+                    <div key={day} className="flex justify-between">
+                      <span>{day}</span>
+                      <span>{hours.closed ? 'Closed' : `${hours.open} - ${hours.close}`}</span>
+                    </div>
+                  ))
+                ) : (
+                  <>
+                    <div className="flex justify-between">
+                      <span>Monday - Friday</span>
+                      <span>11:00 AM - 10:00 PM</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span>Saturday</span>
+                      <span>10:00 AM - 11:00 PM</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span>Sunday</span>
+                      <span>10:00 AM - 9:00 PM</span>
+                    </div>
+                  </>
+                )}
               </div>
             </div>
           </CardContent>

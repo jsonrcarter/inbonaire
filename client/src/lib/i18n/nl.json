@@ -72,7 +72,9 @@
       "fineDining": "Fine Dining",
       "international": "Internationaal",
       "fastFood": "Fast Food",
-      "foodTruck": "Food Truck"
+      "foodTruck": "Food Truck",
+      "homeKitchen": "Thuiskeuken",
+      "bakery": "Bakkerij"
     }
   },
   "shopping": {
