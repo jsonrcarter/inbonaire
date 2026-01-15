@@ -113,7 +113,9 @@ import {
   employeeSchedules, EmployeeSchedule, InsertEmployeeSchedule,
   businessStaffSettings, BusinessStaffSettings, InsertBusinessStaffSettings,
   // Delivery Tracking
-  orderDeliveries, OrderDelivery, InsertOrderDelivery
+  orderDeliveries, OrderDelivery, InsertOrderDelivery,
+  // Employee Clock Sessions (inBonaireTeams)
+  employeeClockSessions, EmployeeClockSession, InsertEmployeeClockSession
 } from "@shared/schema";
 import expressSession from "express-session";
 import createMemoryStore from "memorystore";
@@ -6211,6 +6213,17 @@ export class DatabaseStorage implements IStorage {
     return qrToken;
   }
 
+  async getQrTokenByBusinessAndType(businessId: number, qrType: string): Promise<QrToken | undefined> {
+    const [qrToken] = await db.select().from(qrTokens)
+      .where(and(
+        eq(qrTokens.businessId, businessId),
+        eq(qrTokens.qrType, qrType as any),
+        eq(qrTokens.status, 'ACTIVE')
+      ))
+      .limit(1);
+    return qrToken;
+  }
+
   async createQrToken(tokenData: InsertQrToken): Promise<QrToken> {
     const secureToken = tokenData.token || this.generateSecureToken();
     const [newToken] = await db.insert(qrTokens).values({
@@ -8615,6 +8628,86 @@ export class DatabaseStorage implements IStorage {
       .returning();
     if (!updated) throw new Error(`Delivery not found for order: ${orderId}`);
     return updated;
+  }
+
+  // ============================================================================
+  // EMPLOYEE CLOCK SESSIONS (inBonaireTeams)
+  // ============================================================================
+  
+  async getActiveClockSession(userId: number): Promise<EmployeeClockSession | undefined> {
+    const [session] = await db.select().from(employeeClockSessions)
+      .where(and(
+        eq(employeeClockSessions.userId, userId),
+        eq(employeeClockSessions.isActive, true)
+      ))
+      .limit(1);
+    return session;
+  }
+
+  async getActiveClockSessionForBusiness(userId: number, businessId: number): Promise<EmployeeClockSession | undefined> {
+    const [session] = await db.select().from(employeeClockSessions)
+      .where(and(
+        eq(employeeClockSessions.userId, userId),
+        eq(employeeClockSessions.businessId, businessId),
+        eq(employeeClockSessions.isActive, true)
+      ))
+      .limit(1);
+    return session;
+  }
+
+  async getClockSessionsByBusiness(businessId: number, activeOnly: boolean = false): Promise<EmployeeClockSession[]> {
+    const conditions = [eq(employeeClockSessions.businessId, businessId)];
+    if (activeOnly) {
+      conditions.push(eq(employeeClockSessions.isActive, true));
+    }
+    return await db.select().from(employeeClockSessions)
+      .where(and(...conditions))
+      .orderBy(desc(employeeClockSessions.clockInTime));
+  }
+
+  async createClockSession(session: InsertEmployeeClockSession): Promise<EmployeeClockSession> {
+    const [created] = await db.insert(employeeClockSessions).values({
+      ...session,
+      isActive: true,
+      createdAt: new Date(),
+      updatedAt: new Date()
+    }).returning();
+    return created;
+  }
+
+  async endClockSession(sessionId: number): Promise<EmployeeClockSession> {
+    const session = await db.select().from(employeeClockSessions)
+      .where(eq(employeeClockSessions.id, sessionId))
+      .limit(1);
+    
+    if (!session[0]) throw new Error(`Clock session not found: ${sessionId}`);
+    
+    const clockOutTime = new Date();
+    const clockInTime = new Date(session[0].clockInTime);
+    const totalMinutes = Math.round((clockOutTime.getTime() - clockInTime.getTime()) / 60000);
+    
+    const [updated] = await db.update(employeeClockSessions)
+      .set({ 
+        isActive: false, 
+        clockOutTime, 
+        totalMinutes,
+        updatedAt: new Date() 
+      })
+      .where(eq(employeeClockSessions.id, sessionId))
+      .returning();
+    return updated;
+  }
+
+  async getEmployeeByUserId(userId: number): Promise<BusinessEmployee | undefined> {
+    const [employee] = await db.select().from(businessEmployees)
+      .where(eq(businessEmployees.userId, userId))
+      .limit(1);
+    return employee;
+  }
+
+  async getEmployeesByUserId(userId: number): Promise<BusinessEmployee[]> {
+    return await db.select().from(businessEmployees)
+      .where(eq(businessEmployees.userId, userId));
   }
 }
 

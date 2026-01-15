@@ -114,23 +114,28 @@ export function StaffManagementTab() {
     queryKey: ["/api/business/staff/password-status"],
   });
 
-  const { data: clockQr, refetch: refetchClockQr } = useQuery<{ token: string; expiresAt: string }>({
-    queryKey: ["/api/business/staff/clock-qr"],
-    enabled: false,
+  const { data: clockQr, refetch: refetchClockQr } = useQuery<{ token: string; businessName: string }>({
+    queryKey: ["/api/business/clock-qr"],
   });
 
   const generateClockQrMutation = useMutation({
-    mutationFn: () => apiRequest("/api/business/staff/clock-qr", { method: "POST" }),
-    onSuccess: (data) => {
-      queryClient.setQueryData(["/api/business/staff/clock-qr"], data);
-      toast({ title: "QR Code generated", description: "Valid for 12 hours" });
+    mutationFn: async () => {
+      const res = await apiRequest("POST", "/api/business/clock-qr");
+      return res.json();
+    },
+    onSuccess: (data: any) => {
+      queryClient.setQueryData(["/api/business/clock-qr"], data);
+      queryClient.invalidateQueries({ queryKey: ["/api/business/clock-qr"] });
+      toast({ title: "QR Code generated", description: "Employees can use this to clock in/out" });
     },
     onError: () => toast({ title: "Failed to generate QR", variant: "destructive" })
   });
 
   const addEmployeeMutation = useMutation({
-    mutationFn: (data: typeof newEmployeeData) => 
-      apiRequest("/api/business/staff", { method: "POST", body: JSON.stringify(data) }),
+    mutationFn: async (data: typeof newEmployeeData) => {
+      const res = await apiRequest("POST", "/api/business/staff", data);
+      return res.json();
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/business/staff"] });
       setShowAddEmployee(false);
@@ -141,7 +146,10 @@ export function StaffManagementTab() {
   });
 
   const deleteEmployeeMutation = useMutation({
-    mutationFn: (id: number) => apiRequest(`/api/business/staff/${id}`, { method: "DELETE" }),
+    mutationFn: async (id: number) => {
+      const res = await apiRequest("DELETE", `/api/business/staff/${id}`);
+      return res.json();
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/business/staff"] });
       toast({ title: "Employee removed" });
@@ -150,8 +158,10 @@ export function StaffManagementTab() {
   });
 
   const verifyPasswordMutation = useMutation({
-    mutationFn: (pwd: string) => 
-      apiRequest("/api/business/staff/verify-password", { method: "POST", body: JSON.stringify({ password: pwd }) }),
+    mutationFn: async (pwd: string) => {
+      const res = await apiRequest("POST", "/api/business/staff/verify-password", { password: pwd });
+      return res.json();
+    },
     onSuccess: (data: { valid: boolean; hasPassword: boolean }) => {
       if (data.valid) {
         setIsPasswordVerified(true);
@@ -165,8 +175,10 @@ export function StaffManagementTab() {
   });
 
   const setPasswordMutation = useMutation({
-    mutationFn: (data: { newPassword: string; currentPassword?: string }) => 
-      apiRequest("/api/business/staff/set-password", { method: "POST", body: JSON.stringify(data) }),
+    mutationFn: async (data: { newPassword: string; currentPassword?: string }) => {
+      const res = await apiRequest("POST", "/api/business/staff/set-password", data);
+      return res.json();
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/business/staff/password-status"] });
       setShowSetPasswordDialog(false);
@@ -178,8 +190,10 @@ export function StaffManagementTab() {
   });
 
   const updateScheduleMutation = useMutation({
-    mutationFn: (data: { employeeId: number; dayOfWeek: number; startTime: string; endTime: string; isOff: boolean; password?: string }) => 
-      apiRequest("/api/business/staff/schedules", { method: "POST", body: JSON.stringify(data) }),
+    mutationFn: async (data: { employeeId: number; dayOfWeek: number; startTime: string; endTime: string; isOff: boolean; password?: string }) => {
+      const res = await apiRequest("POST", "/api/business/staff/schedules", data);
+      return res.json();
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/business/staff/schedules"] });
       toast({ title: "Schedule updated" });
@@ -274,18 +288,27 @@ export function StaffManagementTab() {
             
             {clockQr && (
               <div className="flex flex-col items-center gap-4 p-6 border rounded-lg bg-white">
+                <div className="text-center mb-2">
+                  <h3 className="font-semibold text-lg">inBonaireTeams</h3>
+                  <p className="text-sm text-muted-foreground">{clockQr.businessName}</p>
+                </div>
                 <QRCodeSVG 
-                  value={JSON.stringify({ type: "STAFF_CLOCK", token: clockQr.token })} 
+                  value={clockQr.token} 
                   size={200}
                   level="H"
                 />
-                <p className="text-sm text-muted-foreground">
-                  Expires: {format(new Date(clockQr.expiresAt), "MMM d, yyyy h:mm a")}
-                </p>
                 <p className="text-xs text-center text-muted-foreground max-w-sm">
-                  Employees scan this QR code with their phone to clock in or out. 
+                  Employees scan this QR code with their inBonaire app to clock in or out. 
                   Each scan automatically toggles between clock in and clock out.
+                  When clocked in, employees get access to the inBonaireTeams portal.
                 </p>
+              </div>
+            )}
+            
+            {!clockQr && (
+              <div className="text-center py-8 text-muted-foreground">
+                <QrCode className="h-16 w-16 mx-auto mb-4 opacity-30" />
+                <p>Generate a QR code to enable employee clock-in/out</p>
               </div>
             )}
           </CardContent>

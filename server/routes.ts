@@ -12644,5 +12644,470 @@ app.post("/api/business/setup", async (req, res) => {
     }
   });
 
+  // ============================================================================
+  // INBONAIRE TEAMS - Employee Clock-in/out System
+  // ============================================================================
+
+  // Get current user's active clock session (if any)
+  app.get('/api/teams/clock-status', authMiddleware, async (req, res) => {
+    try {
+      const userId = req.user!.id;
+      const session = await storage.getActiveClockSession(userId);
+      
+      if (!session) {
+        return res.json({ clockedIn: false, session: null });
+      }
+      
+      // Get business details for the session
+      const business = await storage.getBusiness(session.businessId);
+      const employee = await storage.getBusinessEmployee(session.employeeId);
+      
+      res.json({
+        clockedIn: true,
+        session: {
+          id: session.id,
+          businessId: session.businessId,
+          businessName: business?.name || 'Unknown Business',
+          businessType: business?.businessType,
+          employeeId: session.employeeId,
+          position: employee?.position,
+          clockInTime: session.clockInTime
+        }
+      });
+    } catch (error: any) {
+      logger.error('Error fetching clock status:', error);
+      res.status(500).json({ error: 'Failed to fetch clock status' });
+    }
+  });
+
+  // Scan QR code to clock in/out (auto-toggle)
+  const clockQrSchema = z.object({
+    token: z.string().min(1)
+  });
+
+  app.post('/api/teams/clock-scan', authMiddleware, async (req, res) => {
+    try {
+      const validationResult = clockQrSchema.safeParse(req.body);
+      if (!validationResult.success) {
+        return res.status(400).json({ error: 'Invalid request data', details: validationResult.error.errors });
+      }
+
+      const { token } = validationResult.data;
+      const userId = req.user!.id;
+
+      // Validate the QR token
+      const qrToken = await storage.getQrToken(token);
+      if (!qrToken) {
+        return res.status(404).json({ error: 'Invalid QR code' });
+      }
+
+      if (qrToken.qrType !== 'EMPLOYEE_CLOCK') {
+        return res.status(400).json({ error: 'Invalid QR code type for clock-in/out' });
+      }
+
+      if (qrToken.status !== 'ACTIVE') {
+        return res.status(400).json({ error: 'This QR code is no longer active' });
+      }
+
+      const businessId = qrToken.businessId;
+      if (!businessId) {
+        return res.status(400).json({ error: 'QR code not associated with a business' });
+      }
+
+      // Check if user is an employee of this business
+      const employee = await storage.getBusinessEmployeeByUserId(businessId, userId);
+      if (!employee) {
+        return res.status(403).json({ error: 'You are not an employee of this business' });
+      }
+
+      if (employee.status !== 'ACTIVE') {
+        return res.status(403).json({ error: 'Your employee account is not active' });
+      }
+
+      // Check for active session
+      const activeSession = await storage.getActiveClockSessionForBusiness(userId, businessId);
+      const business = await storage.getBusiness(businessId);
+
+      if (activeSession) {
+        // Clock out
+        const endedSession = await storage.endClockSession(activeSession.id);
+        
+        // Create time record for clock-out
+        await storage.createEmployeeTimeRecord({
+          employeeId: employee.id,
+          businessId: businessId,
+          userId: userId,
+          recordType: 'CLOCK_OUT',
+          timestamp: new Date(),
+          qrTokenId: qrToken.id
+        });
+
+        res.json({
+          action: 'CLOCK_OUT',
+          message: 'You have been clocked out successfully',
+          session: {
+            id: endedSession.id,
+            totalMinutes: endedSession.totalMinutes,
+            clockInTime: endedSession.clockInTime,
+            clockOutTime: endedSession.clockOutTime
+          },
+          businessName: business?.name
+        });
+      } else {
+        // Check if user is clocked into another business
+        const otherSession = await storage.getActiveClockSession(userId);
+        if (otherSession) {
+          const otherBusiness = await storage.getBusiness(otherSession.businessId);
+          return res.status(400).json({ 
+            error: `You are already clocked in at ${otherBusiness?.name || 'another business'}. Please clock out first.` 
+          });
+        }
+
+        // Clock in
+        const newSession = await storage.createClockSession({
+          employeeId: employee.id,
+          businessId: businessId,
+          userId: userId,
+          clockInTime: new Date(),
+          clockInQrTokenId: qrToken.id,
+          isActive: true
+        });
+
+        // Create time record for clock-in
+        await storage.createEmployeeTimeRecord({
+          employeeId: employee.id,
+          businessId: businessId,
+          userId: userId,
+          recordType: 'CLOCK_IN',
+          timestamp: new Date(),
+          qrTokenId: qrToken.id
+        });
+
+        res.json({
+          action: 'CLOCK_IN',
+          message: 'You have been clocked in successfully',
+          session: {
+            id: newSession.id,
+            businessId: businessId,
+            businessName: business?.name,
+            businessType: business?.businessType,
+            employeeId: employee.id,
+            position: employee.position,
+            clockInTime: newSession.clockInTime
+          },
+          portalAccess: true
+        });
+      }
+    } catch (error: any) {
+      logger.error('Error processing clock scan:', error);
+      res.status(500).json({ error: 'Failed to process clock scan' });
+    }
+  });
+
+  // Manual clock out (if user can't scan QR)
+  app.post('/api/teams/clock-out', authMiddleware, async (req, res) => {
+    try {
+      const userId = req.user!.id;
+      const session = await storage.getActiveClockSession(userId);
+      
+      if (!session) {
+        return res.status(400).json({ error: 'You are not currently clocked in' });
+      }
+
+      const employee = await storage.getBusinessEmployee(session.employeeId);
+      const business = await storage.getBusiness(session.businessId);
+      
+      const endedSession = await storage.endClockSession(session.id);
+
+      // Create time record
+      await storage.createEmployeeTimeRecord({
+        employeeId: session.employeeId,
+        businessId: session.businessId,
+        userId: userId,
+        recordType: 'CLOCK_OUT',
+        timestamp: new Date(),
+        notes: 'Manual clock out'
+      });
+
+      res.json({
+        action: 'CLOCK_OUT',
+        message: 'You have been clocked out successfully',
+        session: {
+          id: endedSession.id,
+          totalMinutes: endedSession.totalMinutes,
+          clockInTime: endedSession.clockInTime,
+          clockOutTime: endedSession.clockOutTime
+        },
+        businessName: business?.name
+      });
+    } catch (error: any) {
+      logger.error('Error clocking out:', error);
+      res.status(500).json({ error: 'Failed to clock out' });
+    }
+  });
+
+  // Get portal data for clocked-in employee
+  app.get('/api/teams/portal', authMiddleware, async (req, res) => {
+    try {
+      const userId = req.user!.id;
+      const session = await storage.getActiveClockSession(userId);
+      
+      if (!session) {
+        return res.status(403).json({ error: 'Portal access requires active clock-in session' });
+      }
+
+      const business = await storage.getBusiness(session.businessId);
+      const employee = await storage.getBusinessEmployee(session.employeeId);
+      
+      if (!business) {
+        return res.status(404).json({ error: 'Business not found' });
+      }
+
+      // Get portal capabilities based on business type
+      res.json({
+        session: {
+          id: session.id,
+          clockInTime: session.clockInTime,
+          businessId: session.businessId
+        },
+        business: {
+          id: business.id,
+          name: business.name,
+          businessType: business.businessType,
+          address: business.address,
+          phone: business.phone
+        },
+        employee: {
+          id: employee?.id,
+          position: employee?.position
+        },
+        capabilities: {
+          pos: true,
+          orders: true,
+          inventory: true,
+          myPeople: true
+        }
+      });
+    } catch (error: any) {
+      logger.error('Error fetching portal data:', error);
+      res.status(500).json({ error: 'Failed to fetch portal data' });
+    }
+  });
+
+  // Get orders for employee portal (same business they're clocked into)
+  app.get('/api/teams/orders', authMiddleware, async (req, res) => {
+    try {
+      const userId = req.user!.id;
+      const session = await storage.getActiveClockSession(userId);
+      
+      if (!session) {
+        return res.status(403).json({ error: 'Orders access requires active clock-in session' });
+      }
+
+      const orders = await storage.getOrdersByBusiness(session.businessId);
+      res.json(orders);
+    } catch (error: any) {
+      logger.error('Error fetching team orders:', error);
+      res.status(500).json({ error: 'Failed to fetch orders' });
+    }
+  });
+
+  // Get deliveries for employee portal
+  app.get('/api/teams/deliveries', authMiddleware, async (req, res) => {
+    try {
+      const userId = req.user!.id;
+      const session = await storage.getActiveClockSession(userId);
+      
+      if (!session) {
+        return res.status(403).json({ error: 'Deliveries access requires active clock-in session' });
+      }
+
+      const deliveries = await storage.getDeliveryOrdersByBusiness(session.businessId);
+      
+      // Enrich with order and customer details
+      const enrichedDeliveries = await Promise.all(deliveries.map(async (delivery) => {
+        const order = await storage.getOrder(delivery.orderId);
+        const customer = delivery.customerId ? await storage.getUser(delivery.customerId) : null;
+        const driver = delivery.driverId ? await storage.getBusinessEmployee(delivery.driverId) : null;
+        const driverUser = driver?.userId ? await storage.getUser(driver.userId) : null;
+        
+        return {
+          ...delivery,
+          order: order ? {
+            id: order.id,
+            status: order.status,
+            total: order.total,
+            createdAt: order.createdAt
+          } : null,
+          customer: customer ? {
+            id: customer.id,
+            fullName: customer.fullName || customer.username,
+            phone: customer.phoneNumber
+          } : null,
+          driver: driver ? {
+            id: driver.id,
+            position: driver.position,
+            name: driverUser?.fullName || driverUser?.username || 'Unknown'
+          } : null
+        };
+      }));
+
+      res.json(enrichedDeliveries);
+    } catch (error: any) {
+      logger.error('Error fetching team deliveries:', error);
+      res.status(500).json({ error: 'Failed to fetch deliveries' });
+    }
+  });
+
+  // Get inventory for employee portal
+  app.get('/api/teams/inventory', authMiddleware, async (req, res) => {
+    try {
+      const userId = req.user!.id;
+      const session = await storage.getActiveClockSession(userId);
+      
+      if (!session) {
+        return res.status(403).json({ error: 'Inventory access requires active clock-in session' });
+      }
+
+      const inventory = await storage.getInventoryItems(session.businessId);
+      res.json(inventory);
+    } catch (error: any) {
+      logger.error('Error fetching team inventory:', error);
+      res.status(500).json({ error: 'Failed to fetch inventory' });
+    }
+  });
+
+  // Get team members for employee portal
+  app.get('/api/teams/members', authMiddleware, async (req, res) => {
+    try {
+      const userId = req.user!.id;
+      const session = await storage.getActiveClockSession(userId);
+      
+      if (!session) {
+        return res.status(403).json({ error: 'Team access requires active clock-in session' });
+      }
+
+      const employees = await storage.getBusinessEmployees(session.businessId);
+      
+      // Enrich with user details and check who's clocked in
+      const members = await Promise.all(employees.map(async (emp) => {
+        const user = await storage.getUser(emp.userId);
+        const activeSession = await storage.getActiveClockSessionForBusiness(emp.userId, session.businessId);
+        
+        return {
+          id: emp.id,
+          userId: emp.userId,
+          name: user?.fullName || user?.username || 'Unknown',
+          position: emp.position,
+          status: emp.status,
+          isClockedIn: !!activeSession,
+          phone: user?.phoneNumber
+        };
+      }));
+
+      res.json(members);
+    } catch (error: any) {
+      logger.error('Error fetching team members:', error);
+      res.status(500).json({ error: 'Failed to fetch team members' });
+    }
+  });
+
+  // Get existing clock-in QR code for business
+  app.get('/api/business/clock-qr', authMiddleware, async (req, res) => {
+    try {
+      const business = await storage.getBusinessByOwner(req.user!.id);
+      if (!business) {
+        return res.status(404).json({ error: 'Business not found' });
+      }
+
+      const existingToken = await storage.getQrTokenByBusinessAndType(business.id, 'EMPLOYEE_CLOCK');
+      if (existingToken && existingToken.status === 'ACTIVE') {
+        return res.json({
+          token: existingToken.token,
+          qrType: 'EMPLOYEE_CLOCK',
+          businessId: business.id,
+          businessName: business.name
+        });
+      }
+
+      res.json(null);
+    } catch (error: any) {
+      logger.error('Error fetching clock QR:', error);
+      res.status(500).json({ error: 'Failed to fetch clock QR' });
+    }
+  });
+
+  // Generate clock-in QR code for business (business owner only)
+  app.post('/api/business/clock-qr', authMiddleware, async (req, res) => {
+    try {
+      const business = await storage.getBusinessByOwner(req.user!.id);
+      if (!business) {
+        return res.status(404).json({ error: 'Business not found' });
+      }
+
+      // Check if there's already an active clock QR for this business
+      const existingToken = await storage.getQrTokenByBusinessAndType(business.id, 'EMPLOYEE_CLOCK');
+      if (existingToken && existingToken.status === 'ACTIVE') {
+        return res.json({
+          token: existingToken.token,
+          qrType: 'EMPLOYEE_CLOCK',
+          businessId: business.id,
+          businessName: business.name
+        });
+      }
+
+      // Generate new QR token
+      const token = storage.generateSecureToken('clock');
+      const qrToken = await storage.createQrToken({
+        token,
+        qrType: 'EMPLOYEE_CLOCK',
+        referenceId: business.id, // Business ID as reference
+        businessId: business.id,
+        singleUse: false, // Clock QR is reusable
+        expiresAt: null // No expiration for clock QR
+      });
+
+      res.json({
+        token: qrToken.token,
+        qrType: 'EMPLOYEE_CLOCK',
+        businessId: business.id,
+        businessName: business.name
+      });
+    } catch (error: any) {
+      logger.error('Error generating clock QR:', error);
+      res.status(500).json({ error: 'Failed to generate clock QR' });
+    }
+  });
+
+  // Get active clock sessions for business (business owner view)
+  app.get('/api/business/clock-sessions', authMiddleware, async (req, res) => {
+    try {
+      const business = await storage.getBusinessByOwner(req.user!.id);
+      if (!business) {
+        return res.status(404).json({ error: 'Business not found' });
+      }
+
+      const activeOnly = req.query.active === 'true';
+      const sessions = await storage.getClockSessionsByBusiness(business.id, activeOnly);
+      
+      // Enrich with employee details
+      const enrichedSessions = await Promise.all(sessions.map(async (session) => {
+        const employee = await storage.getBusinessEmployee(session.employeeId);
+        const user = await storage.getUser(session.userId);
+        
+        return {
+          ...session,
+          employeeName: user?.fullName || user?.username || 'Unknown',
+          position: employee?.position
+        };
+      }));
+
+      res.json(enrichedSessions);
+    } catch (error: any) {
+      logger.error('Error fetching clock sessions:', error);
+      res.status(500).json({ error: 'Failed to fetch clock sessions' });
+    }
+  });
+
   return httpServer;
 }

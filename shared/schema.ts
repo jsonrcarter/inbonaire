@@ -2852,7 +2852,8 @@ export const qrTokenTypeEnum = pgEnum('qr_token_type', [
   'PRODUCT_SERVICE',
   'GIFT_ORDER',
   'DELIVERY_PICKUP',  // Driver picks up order from business
-  'DELIVERY_DROPOFF'  // Customer receives delivery from driver
+  'DELIVERY_DROPOFF', // Customer receives delivery from driver
+  'EMPLOYEE_CLOCK'    // Employee clock-in/out QR code
 ]);
 
 export const qrTokenStatusEnum = pgEnum('qr_token_status', ['ACTIVE', 'USED', 'EXPIRED', 'REVOKED']);
@@ -3073,3 +3074,34 @@ export const insertOrderDeliverySchema = createInsertSchema(orderDeliveries).omi
 
 export type OrderDelivery = typeof orderDeliveries.$inferSelect;
 export type InsertOrderDelivery = z.infer<typeof insertOrderDeliverySchema>;
+
+// ==================== EMPLOYEE CLOCK SESSIONS (inBonaireTeams) ====================
+
+// Active clock-in sessions for employees
+export const employeeClockSessions = pgTable("employee_clock_sessions", {
+  id: serial("id").primaryKey(),
+  employeeId: integer("employee_id").notNull(), // Links to business_employees.id
+  businessId: integer("business_id").notNull(),
+  userId: integer("user_id").notNull(), // The logged-in user
+  clockInTime: timestamp("clock_in_time").notNull().defaultNow(),
+  clockOutTime: timestamp("clock_out_time"), // Null when still clocked in
+  clockInQrTokenId: integer("clock_in_qr_token_id"),
+  clockOutQrTokenId: integer("clock_out_qr_token_id"),
+  isActive: boolean("is_active").default(true), // True = currently clocked in
+  totalMinutes: integer("total_minutes"), // Calculated on clock out
+  notes: text("notes"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertEmployeeClockSessionSchema = createInsertSchema(employeeClockSessions).omit({
+  id: true,
+  clockOutTime: true,
+  clockOutQrTokenId: true,
+  totalMinutes: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type EmployeeClockSession = typeof employeeClockSessions.$inferSelect;
+export type InsertEmployeeClockSession = z.infer<typeof insertEmployeeClockSessionSchema>;

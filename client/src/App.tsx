@@ -57,6 +57,9 @@ import AdminDashboardPage from "@/pages/admin-dashboard-page";
 import MyPeoplePage from '@/pages/my-people-page';
 import BusinessProfilePage from '@/pages/business-profile-page';
 
+// Import Teams components
+import { TeamsWrapper } from '@/components/teams/teams-wrapper';
+
 // Import route protection components
 import { ProtectedRoute } from "@/lib/protected-route";
 
@@ -155,6 +158,7 @@ export default function App() {
                               <Route component={NotFound} />
                             </Switch>
                             <BottomNavigation />
+                            <TeamsWrapper />
                             <Toaster />
                             </div>
                           </Router>
