@@ -5341,6 +5341,20 @@ export class DatabaseStorage implements IStorage {
     };
   }
 
+  async getMenuItemDietaryTags(menuItemId: number): Promise<MenuItemDietaryTag[]> {
+    return await db.select().from(menuItemDietaryTags).where(eq(menuItemDietaryTags.menuItemId, menuItemId));
+  }
+
+  async createMenuItemDietaryTag(tag: InsertMenuItemDietaryTag): Promise<MenuItemDietaryTag> {
+    const [newTag] = await db.insert(menuItemDietaryTags).values(tag).returning();
+    return newTag;
+  }
+
+  async deleteMenuItemDietaryTag(menuItemId: number, tag: string): Promise<void> {
+    await db.delete(menuItemDietaryTags)
+      .where(and(eq(menuItemDietaryTags.menuItemId, menuItemId), eq(menuItemDietaryTags.tag, tag as any)));
+  }
+
   async getBusinessHours(businessId: number): Promise<BusinessHours[]> {
     return await db.select().from(businessHours).where(eq(businessHours.businessId, businessId));
   }
