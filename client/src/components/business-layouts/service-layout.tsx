@@ -393,6 +393,11 @@ export function ServiceLayout({
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <span className="text-sm font-medium text-muted-foreground">Service Options:</span>
+                  {isOwner && onEditOrderTypes && (
+                    <Button variant="ghost" size="sm" onClick={onEditOrderTypes} className="h-6 px-2">
+                      <Pencil className="h-3 w-3" />
+                    </Button>
+                  )}
                 </div>
                 <div className="flex items-center gap-3">
                   {availableTypes.map(({ icon: Icon, label }) => (
