@@ -2928,3 +2928,95 @@ export const insertTourListingSchema = createInsertSchema(tourListings).omit({
 
 export type TourListing = typeof tourListings.$inferSelect;
 export type InsertTourListing = z.infer<typeof insertTourListingSchema>;
+
+// ==================== STAFF MANAGEMENT ====================
+
+// Employee Status Enum
+export const employeeStatusEnum = pgEnum('employee_status', ['ACTIVE', 'INACTIVE', 'ON_LEAVE', 'TERMINATED']);
+
+// Business Employees - linking users to businesses with position
+export const businessEmployees = pgTable("business_employees", {
+  id: serial("id").primaryKey(),
+  businessId: integer("business_id").notNull(),
+  userId: integer("user_id").notNull(), // Links to users table (their inBonaire account)
+  position: text("position").notNull(), // Job title
+  status: employeeStatusEnum("status").default('ACTIVE'),
+  hireDate: timestamp("hire_date").defaultNow(),
+  hourlyRate: decimal("hourly_rate", { precision: 10, scale: 2 }),
+  notes: text("notes"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertBusinessEmployeeSchema = createInsertSchema(businessEmployees).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type BusinessEmployee = typeof businessEmployees.$inferSelect;
+export type InsertBusinessEmployee = z.infer<typeof insertBusinessEmployeeSchema>;
+
+// Time Record Type Enum
+export const timeRecordTypeEnum = pgEnum('time_record_type', ['CLOCK_IN', 'CLOCK_OUT']);
+
+// Employee Time Records - clock in/out timestamps
+export const employeeTimeRecords = pgTable("employee_time_records", {
+  id: serial("id").primaryKey(),
+  employeeId: integer("employee_id").notNull(), // Links to business_employees.id
+  businessId: integer("business_id").notNull(),
+  userId: integer("user_id").notNull(), // The user who clocked in/out
+  recordType: timeRecordTypeEnum("record_type").notNull(),
+  timestamp: timestamp("timestamp").notNull().defaultNow(),
+  qrTokenId: integer("qr_token_id"), // Reference to the QR token used
+  notes: text("notes"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertEmployeeTimeRecordSchema = createInsertSchema(employeeTimeRecords).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type EmployeeTimeRecord = typeof employeeTimeRecords.$inferSelect;
+export type InsertEmployeeTimeRecord = z.infer<typeof insertEmployeeTimeRecordSchema>;
+
+// Employee Schedules - work schedules per employee
+export const employeeSchedules = pgTable("employee_schedules", {
+  id: serial("id").primaryKey(),
+  employeeId: integer("employee_id").notNull(), // Links to business_employees.id
+  businessId: integer("business_id").notNull(),
+  dayOfWeek: integer("day_of_week").notNull(), // 0 = Sunday, 1 = Monday, etc.
+  startTime: text("start_time").notNull(), // Format: "09:00"
+  endTime: text("end_time").notNull(), // Format: "17:00"
+  isOff: boolean("is_off").default(false), // If true, employee is off this day
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertEmployeeScheduleSchema = createInsertSchema(employeeSchedules).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type EmployeeSchedule = typeof employeeSchedules.$inferSelect;
+export type InsertEmployeeSchedule = z.infer<typeof insertEmployeeScheduleSchema>;
+
+// Business Staff Settings - password for editing schedules
+export const businessStaffSettings = pgTable("business_staff_settings", {
+  id: serial("id").primaryKey(),
+  businessId: integer("business_id").notNull().unique(),
+  staffEditPassword: text("staff_edit_password"), // Hashed password for schedule editing
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertBusinessStaffSettingsSchema = createInsertSchema(businessStaffSettings).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type BusinessStaffSettings = typeof businessStaffSettings.$inferSelect;
+export type InsertBusinessStaffSettings = z.infer<typeof insertBusinessStaffSettingsSchema>;
