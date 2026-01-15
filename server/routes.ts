@@ -2873,8 +2873,9 @@ app.post("/api/business/setup", async (req, res) => {
       } = req.body;
 
       // Build update object with only provided fields
+      // NOTE: Business name is immutable after creation - cannot be changed
       const updateData: any = {};
-      if (name !== undefined) updateData.name = name;
+      // if (name !== undefined) updateData.name = name; // DISABLED: name is immutable after creation
       if (description !== undefined) updateData.description = description;
       if (address !== undefined) updateData.address = address;
       if (phone !== undefined) updateData.phone = phone;

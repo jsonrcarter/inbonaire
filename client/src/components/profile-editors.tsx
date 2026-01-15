@@ -829,58 +829,28 @@ export function BusinessNameEditor({
   currentName,
   onSaved
 }: BusinessNameEditorProps) {
-  const { toast } = useToast();
-  const [name, setName] = useState(currentName);
-  const [isSaving, setIsSaving] = useState(false);
-
-  useEffect(() => {
-    setName(currentName);
-  }, [currentName, open]);
-
-  const handleSave = async () => {
-    if (!name.trim()) {
-      toast({ title: "Business name is required", variant: "destructive" });
-      return;
-    }
-    setIsSaving(true);
-    try {
-      await apiRequest("PATCH", `/api/businesses/${businessId}`, { name });
-      queryClient.invalidateQueries({ queryKey: [`/api/businesses/${businessId}`] });
-      queryClient.invalidateQueries({ queryKey: ['/api/user/business'] });
-      toast({ title: "Business name updated" });
-      onOpenChange(false);
-      onSaved?.();
-    } catch (error) {
-      toast({ title: "Failed to save changes", variant: "destructive" });
-    } finally {
-      setIsSaving(false);
-    }
-  };
-
+  // Business name is immutable after account creation - display read-only view
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-md">
         <DialogHeader>
-          <DialogTitle>Edit Business Name</DialogTitle>
+          <DialogTitle className="flex items-center gap-2">
+            <Lock className="h-4 w-4" />
+            Business Name
+          </DialogTitle>
         </DialogHeader>
-        <div className="py-4">
-          <Label htmlFor="businessName">Business Name</Label>
-          <Input
-            id="businessName"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder="Your business name"
-            className="mt-1.5"
-            data-testid="input-business-name"
-          />
+        <div className="py-4 space-y-3">
+          <div className="flex items-center gap-2 p-3 bg-muted rounded-lg">
+            <Lock className="h-4 w-4 text-muted-foreground" />
+            <span className="font-medium">{currentName}</span>
+          </div>
+          <p className="text-sm text-muted-foreground">
+            Your business name cannot be changed after account creation. This ensures consistency for your customers and maintains your business identity.
+          </p>
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
-            Cancel
-          </Button>
-          <Button onClick={handleSave} disabled={isSaving}>
-            {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-            Save Changes
+            Close
           </Button>
         </DialogFooter>
       </DialogContent>

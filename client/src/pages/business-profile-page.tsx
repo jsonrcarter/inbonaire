@@ -95,7 +95,6 @@ export default function BusinessProfilePage() {
             business={business} 
             isOwner={true}
             onEditAbout={() => setIsAboutEditorOpen(true)}
-            onEditContact={() => setIsContactEditorOpen(true)}
             onEditHours={() => setIsHoursEditorOpen(true)}
             onEditGallery={() => setIsGalleryEditorOpen(true)}
             onEditChef={() => setIsChefEditorOpen(true)}
@@ -104,7 +103,6 @@ export default function BusinessProfilePage() {
             onEditFeatures={() => setIsFeaturesEditorOpen(true)}
             onEditOrderTypes={() => setIsOrderTypesEditorOpen(true)}
             onEditPriceRange={() => setIsPriceRangeEditorOpen(true)}
-            onEditLocation={() => setIsLocationEditorOpen(true)}
             onEditSocialMedia={() => setIsSocialMediaEditorOpen(true)}
             onEditTakeout={() => setIsTakeoutEditorOpen(true)}
             onEditLogo={() => setIsLogoEditorOpen(true)}
@@ -117,7 +115,6 @@ export default function BusinessProfilePage() {
             business={business} 
             isOwner={true}
             onEditAbout={() => setIsAboutEditorOpen(true)}
-            onEditContact={() => setIsContactEditorOpen(true)}
             onEditHours={() => setIsHoursEditorOpen(true)}
             onEditGallery={() => setIsGalleryEditorOpen(true)}
             onAddListing={() => setIsAddListingOpen(true)}
@@ -125,7 +122,6 @@ export default function BusinessProfilePage() {
             onEditFeatures={() => setIsFeaturesEditorOpen(true)}
             onEditOrderTypes={() => setIsOrderTypesEditorOpen(true)}
             onEditPriceRange={() => setIsPriceRangeEditorOpen(true)}
-            onEditLocation={() => setIsLocationEditorOpen(true)}
             onEditSocialMedia={() => setIsSocialMediaEditorOpen(true)}
             onEditLogo={() => setIsLogoEditorOpen(true)}
           />
@@ -136,7 +132,6 @@ export default function BusinessProfilePage() {
             business={business} 
             isOwner={true}
             onEditAbout={() => setIsAboutEditorOpen(true)}
-            onEditContact={() => setIsContactEditorOpen(true)}
             onEditHours={() => setIsHoursEditorOpen(true)}
             onEditGallery={() => setIsGalleryEditorOpen(true)}
             onAddListing={() => setIsAddListingOpen(true)}
@@ -144,7 +139,6 @@ export default function BusinessProfilePage() {
             onEditFeatures={() => setIsFeaturesEditorOpen(true)}
             onEditOrderTypes={() => setIsOrderTypesEditorOpen(true)}
             onEditPriceRange={() => setIsPriceRangeEditorOpen(true)}
-            onEditLocation={() => setIsLocationEditorOpen(true)}
             onEditSocialMedia={() => setIsSocialMediaEditorOpen(true)}
             onEditLogo={() => setIsLogoEditorOpen(true)}
             onBookService={() => setIsBookingOpen(true)}
