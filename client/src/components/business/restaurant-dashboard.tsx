@@ -280,12 +280,6 @@ export function RestaurantDashboard({ businessAccount, business, initialTab = "o
           <h1 className="text-2xl font-bold">{business?.name}</h1>
           <p className="text-muted-foreground">{t("business.dashboard.title")}</p>
         </div>
-        {creditInfo?.hasCredit && (
-          <Badge variant="outline" className="flex items-center gap-2 px-4 py-2">
-            <CreditCard className="h-4 w-4 text-blue-500" />
-            <span className="font-medium">${creditInfo.balance} {t("business.dashboard.overview.businessCredits", "Business Credits")}</span>
-          </Badge>
-        )}
       </div>
 
       <Tabs value={activeTab} onValueChange={handleTabChange}>

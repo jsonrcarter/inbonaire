@@ -390,8 +390,6 @@ export default function BusinessDashboardPage() {
               </div>
             </div>
           </div>
-
-          <Tabs defaultValue="overview" value={activeTab} onValueChange={setActiveTab}>
             {/* Sticky Tab Bar */}
             <div className="sticky top-0 z-40 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 border-b">
               <div className="container mx-auto px-6">
