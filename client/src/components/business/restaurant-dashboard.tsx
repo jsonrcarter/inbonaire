@@ -2,6 +2,7 @@
 import * as React from "react";
 import { useState, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
+import { useLocation } from "wouter";
 import {
   Card,
   CardContent,
@@ -113,6 +114,7 @@ export function RestaurantDashboard({ businessAccount, business, initialTab = "o
   const { toast } = useToast();
   const { t } = useLanguage();
   const { logoutMutation } = useAuth();
+  const [, navigate] = useLocation();
   const [isStaffDialogOpen, setIsStaffDialogOpen] = useState(false);
   const [editingStaff, setEditingStaff] = useState<StaffMember | null>(null);
   const [staffForm, setStaffForm] = useState({ name: "", email: "", phone: "" });
@@ -383,6 +385,24 @@ export function RestaurantDashboard({ businessAccount, business, initialTab = "o
                 </CardContent>
               </Card>
             </div>
+
+            <Card className="mb-6">
+              <CardHeader>
+                <CardTitle className="text-lg">Quick Actions</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="flex flex-wrap gap-3">
+                  <Button variant="outline" onClick={() => navigate("/my-people")} className="flex items-center gap-2">
+                    <Users className="h-4 w-4" />
+                    My People
+                  </Button>
+                  <Button variant="outline" onClick={() => navigate("/business-analytics")} className="flex items-center gap-2">
+                    <TrendingUp className="h-4 w-4" />
+                    Analytics
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
 
             <Card>
               <CardHeader className="flex flex-row items-center justify-between">
