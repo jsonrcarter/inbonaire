@@ -144,8 +144,8 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
     queryKey: ['/api/business/menu-categories'],
   });
 
-  const menuItems = rawMenuItems && rawMenuItems.length > 0 ? rawMenuItems : mockMenuItems;
-  const categories = rawCategories && rawCategories.length > 0 ? rawCategories : mockCategories;
+  const menuItems = rawMenuItems || [];
+  const categories = rawCategories || [];
 
   const categoryForm = useForm<CategoryFormValues>({
     resolver: zodResolver(categorySchema),
@@ -375,12 +375,38 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
   };
 
   const onSubmit = async (values: MenuItemFormValues) => {
+    const hasKidsPrice = values.priceKids !== null && values.priceKids !== undefined && values.priceKids > 0;
+    const hasSmallPrice = values.priceSmall !== null && values.priceSmall !== undefined && values.priceSmall > 0;
+    const hasLargePrice = values.priceLarge !== null && values.priceLarge !== undefined && values.priceLarge > 0;
+
+    if (!hasKidsPrice && !hasSmallPrice && !hasLargePrice) {
+      toast({ title: "Error", description: "Please enter at least one size price", variant: "destructive" });
+      return;
+    }
+
+    const selectedOptionHasPrice = 
+      (values.displayPriceOption === 'kids' && hasKidsPrice) ||
+      (values.displayPriceOption === 'small' && hasSmallPrice) ||
+      (values.displayPriceOption === 'large' && hasLargePrice);
+
+    if (!selectedOptionHasPrice) {
+      toast({ title: "Error", description: "Please select a display price from one of your entered prices", variant: "destructive" });
+      return;
+    }
+
+    if (!imageFile && !values.imageUrl) {
+      toast({ title: "Error", description: "Please upload an image for your menu item", variant: "destructive" });
+      return;
+    }
+
     let imageUrl = values.imageUrl;
     
     if (imageFile) {
       const uploadedUrl = await uploadImage();
       if (uploadedUrl) {
         imageUrl = uploadedUrl;
+      } else {
+        return;
       }
     }
 
@@ -399,6 +425,9 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
       price,
       imageUrl,
       budgetEligible,
+      sizeKidsAvailable: hasKidsPrice,
+      sizeSmallAvailable: hasSmallPrice,
+      sizeLargeAvailable: hasLargePrice,
     };
 
     if (showEditDialog && selectedItem) {
