@@ -1612,7 +1612,142 @@ async function seedDatabase() {
       comment: "Great selection of beach wear. Prices are a bit high but the quality is good."
     });
 
-    console.log("Database seeded successfully");
+    // Create mock employees for Ocean View Restaurant
+    const employee1Password = await hashPassword("Employee123!");
+    const employee1User = await storage.createUser({
+      username: "maria_server",
+      email: "maria@oceanview.example.com",
+      password: employee1Password,
+      fullName: "Maria Rodriguez",
+      role: "CUSTOMER",
+      emailVerified: true,
+      accountNumber: "IB-2026-00101"
+    });
+
+    const employee2Password = await hashPassword("Employee123!");
+    const employee2User = await storage.createUser({
+      username: "carlos_chef",
+      email: "carlos@oceanview.example.com",
+      password: employee2Password,
+      fullName: "Carlos Santos",
+      role: "CUSTOMER",
+      emailVerified: true,
+      accountNumber: "IB-2026-00102"
+    });
+
+    const employee3Password = await hashPassword("Employee123!");
+    const employee3User = await storage.createUser({
+      username: "ana_hostess",
+      email: "ana@oceanview.example.com",
+      password: employee3Password,
+      fullName: "Ana Martinez",
+      role: "CUSTOMER",
+      emailVerified: true,
+      accountNumber: "IB-2026-00103"
+    });
+
+    // Create business employees linked to the restaurant
+    const emp1 = await storage.createBusinessEmployee({
+      businessId: oceanViewRestaurant.id,
+      userId: employee1User.id,
+      position: "Server",
+      hourlyRate: "12.50",
+      status: "ACTIVE"
+    });
+
+    const emp2 = await storage.createBusinessEmployee({
+      businessId: oceanViewRestaurant.id,
+      userId: employee2User.id,
+      position: "Head Chef",
+      hourlyRate: "25.00",
+      status: "ACTIVE"
+    });
+
+    const emp3 = await storage.createBusinessEmployee({
+      businessId: oceanViewRestaurant.id,
+      userId: employee3User.id,
+      position: "Hostess",
+      hourlyRate: "10.00",
+      status: "ACTIVE"
+    });
+
+    // Create mock time records for the employees (last 24 hours)
+    const now = new Date();
+    const yesterday = new Date(now.getTime() - 24 * 60 * 60 * 1000);
+    
+    await storage.createEmployeeTimeRecord({
+      employeeId: emp1.id,
+      businessId: oceanViewRestaurant.id,
+      userId: employee1User.id,
+      recordType: "CLOCK_IN",
+      timestamp: new Date(yesterday.getTime() + 8 * 60 * 60 * 1000) // 8 AM yesterday
+    });
+
+    await storage.createEmployeeTimeRecord({
+      employeeId: emp1.id,
+      businessId: oceanViewRestaurant.id,
+      userId: employee1User.id,
+      recordType: "CLOCK_OUT",
+      timestamp: new Date(yesterday.getTime() + 16 * 60 * 60 * 1000) // 4 PM yesterday
+    });
+
+    await storage.createEmployeeTimeRecord({
+      employeeId: emp2.id,
+      businessId: oceanViewRestaurant.id,
+      userId: employee2User.id,
+      recordType: "CLOCK_IN",
+      timestamp: new Date(now.getTime() - 6 * 60 * 60 * 1000) // 6 hours ago
+    });
+
+    await storage.createEmployeeTimeRecord({
+      employeeId: emp3.id,
+      businessId: oceanViewRestaurant.id,
+      userId: employee3User.id,
+      recordType: "CLOCK_IN",
+      timestamp: new Date(now.getTime() - 4 * 60 * 60 * 1000) // 4 hours ago
+    });
+
+    await storage.createEmployeeTimeRecord({
+      employeeId: emp3.id,
+      businessId: oceanViewRestaurant.id,
+      userId: employee3User.id,
+      recordType: "CLOCK_OUT",
+      timestamp: new Date(now.getTime() - 1 * 60 * 60 * 1000) // 1 hour ago
+    });
+
+    // Create mock schedules for employees (weekly schedule)
+    const weeklySchedules = [
+      // Maria - Server: Mon-Fri 8am-4pm
+      { employeeId: emp1.id, dayOfWeek: 1, startTime: "08:00", endTime: "16:00", isOff: false },
+      { employeeId: emp1.id, dayOfWeek: 2, startTime: "08:00", endTime: "16:00", isOff: false },
+      { employeeId: emp1.id, dayOfWeek: 3, startTime: "08:00", endTime: "16:00", isOff: false },
+      { employeeId: emp1.id, dayOfWeek: 4, startTime: "08:00", endTime: "16:00", isOff: false },
+      { employeeId: emp1.id, dayOfWeek: 5, startTime: "08:00", endTime: "16:00", isOff: false },
+      { employeeId: emp1.id, dayOfWeek: 6, startTime: "10:00", endTime: "18:00", isOff: false },
+      { employeeId: emp1.id, dayOfWeek: 0, startTime: "00:00", endTime: "00:00", isOff: true },
+      // Carlos - Chef: Tue-Sat 10am-8pm
+      { employeeId: emp2.id, dayOfWeek: 0, startTime: "00:00", endTime: "00:00", isOff: true },
+      { employeeId: emp2.id, dayOfWeek: 1, startTime: "00:00", endTime: "00:00", isOff: true },
+      { employeeId: emp2.id, dayOfWeek: 2, startTime: "10:00", endTime: "20:00", isOff: false },
+      { employeeId: emp2.id, dayOfWeek: 3, startTime: "10:00", endTime: "20:00", isOff: false },
+      { employeeId: emp2.id, dayOfWeek: 4, startTime: "10:00", endTime: "20:00", isOff: false },
+      { employeeId: emp2.id, dayOfWeek: 5, startTime: "10:00", endTime: "20:00", isOff: false },
+      { employeeId: emp2.id, dayOfWeek: 6, startTime: "10:00", endTime: "22:00", isOff: false },
+      // Ana - Hostess: Wed-Sun 11am-7pm
+      { employeeId: emp3.id, dayOfWeek: 0, startTime: "11:00", endTime: "19:00", isOff: false },
+      { employeeId: emp3.id, dayOfWeek: 1, startTime: "00:00", endTime: "00:00", isOff: true },
+      { employeeId: emp3.id, dayOfWeek: 2, startTime: "00:00", endTime: "00:00", isOff: true },
+      { employeeId: emp3.id, dayOfWeek: 3, startTime: "11:00", endTime: "19:00", isOff: false },
+      { employeeId: emp3.id, dayOfWeek: 4, startTime: "11:00", endTime: "19:00", isOff: false },
+      { employeeId: emp3.id, dayOfWeek: 5, startTime: "11:00", endTime: "19:00", isOff: false },
+      { employeeId: emp3.id, dayOfWeek: 6, startTime: "11:00", endTime: "19:00", isOff: false }
+    ];
+
+    for (const schedule of weeklySchedules) {
+      await storage.createEmployeeSchedule(schedule);
+    }
+
+    console.log("Database seeded successfully with mock employees, time records, and schedules");
   } catch (error) {
     console.error("Error seeding database:", error);
   }
@@ -12941,10 +13076,41 @@ app.post("/api/business/setup", async (req, res) => {
     }
   });
 
-  // Scan QR code to clock in/out (auto-toggle)
+  // Scan QR code to clock in/out
   const clockQrSchema = z.object({
     token: z.string().min(1)
   });
+
+  // Helper to parse and validate deterministic clock QR codes
+  function parseDeterministicClockQR(token: string): { valid: boolean; businessId?: number; type?: 'CLOCK_IN' | 'CLOCK_OUT'; error?: string } {
+    // Format: INBONAIRE-CLOCK_IN-{businessId}-{year}-{cycle} or INBONAIRE-CLOCK_OUT-{businessId}-{year}-{cycle}
+    const match = token.match(/^INBONAIRE-(CLOCK_IN|CLOCK_OUT)-(\d+)-(\d{4})-(\d+)$/);
+    if (!match) {
+      return { valid: false, error: 'Invalid QR code format' };
+    }
+    
+    const [, type, businessIdStr, yearStr, cycleStr] = match;
+    const businessId = parseInt(businessIdStr);
+    const year = parseInt(yearStr);
+    const cycle = parseInt(cycleStr);
+    
+    // Validate the cycle is current (allow 1 cycle tolerance for edge cases)
+    const now = new Date();
+    const currentYear = now.getFullYear();
+    const startOfYear = new Date(currentYear, 0, 1);
+    const dayOfYear = Math.floor((now.getTime() - startOfYear.getTime()) / (24 * 60 * 60 * 1000));
+    const currentCycle = Math.floor(dayOfYear / 25);
+    
+    if (year !== currentYear) {
+      return { valid: false, error: 'QR code has expired (wrong year)' };
+    }
+    
+    if (Math.abs(cycle - currentCycle) > 1) {
+      return { valid: false, error: 'QR code has expired. Please use the current QR code.' };
+    }
+    
+    return { valid: true, businessId, type: type as 'CLOCK_IN' | 'CLOCK_OUT' };
+  }
 
   app.post('/api/teams/clock-scan', authMiddleware, async (req, res) => {
     try {
@@ -12956,23 +13122,35 @@ app.post("/api/business/setup", async (req, res) => {
       const { token } = validationResult.data;
       const userId = req.user!.id;
 
-      // Validate the QR token
-      const qrToken = await storage.getQrToken(token);
-      if (!qrToken) {
-        return res.status(404).json({ error: 'Invalid QR code' });
-      }
+      // First try parsing as deterministic clock QR
+      const deterministicResult = parseDeterministicClockQR(token);
+      
+      let businessId: number;
+      let actionType: 'CLOCK_IN' | 'CLOCK_OUT' | null = null;
+      
+      if (deterministicResult.valid && deterministicResult.businessId) {
+        // New deterministic QR code format
+        businessId = deterministicResult.businessId;
+        actionType = deterministicResult.type || null;
+      } else {
+        // Fallback to legacy token-based QR validation
+        const qrToken = await storage.getQrToken(token);
+        if (!qrToken) {
+          return res.status(404).json({ error: deterministicResult.error || 'Invalid QR code' });
+        }
 
-      if (qrToken.qrType !== 'EMPLOYEE_CLOCK') {
-        return res.status(400).json({ error: 'Invalid QR code type for clock-in/out' });
-      }
+        if (qrToken.qrType !== 'EMPLOYEE_CLOCK') {
+          return res.status(400).json({ error: 'Invalid QR code type for clock-in/out' });
+        }
 
-      if (qrToken.status !== 'ACTIVE') {
-        return res.status(400).json({ error: 'This QR code is no longer active' });
-      }
+        if (qrToken.status !== 'ACTIVE') {
+          return res.status(400).json({ error: 'This QR code is no longer active' });
+        }
 
-      const businessId = qrToken.businessId;
-      if (!businessId) {
-        return res.status(400).json({ error: 'QR code not associated with a business' });
+        businessId = qrToken.businessId!;
+        if (!businessId) {
+          return res.status(400).json({ error: 'QR code not associated with a business' });
+        }
       }
 
       // Check if user is an employee of this business
@@ -12988,6 +13166,15 @@ app.post("/api/business/setup", async (req, res) => {
       // Check for active session
       const activeSession = await storage.getActiveClockSessionForBusiness(userId, businessId);
       const business = await storage.getBusiness(businessId);
+      
+      // If using new QR codes, enforce the action type
+      if (actionType === 'CLOCK_OUT' && !activeSession) {
+        return res.status(400).json({ error: 'You are not clocked in. Please scan the Clock In QR code first.' });
+      }
+      
+      if (actionType === 'CLOCK_IN' && activeSession) {
+        return res.status(400).json({ error: 'You are already clocked in. Please scan the Clock Out QR code to clock out.' });
+      }
 
       if (activeSession) {
         // Clock out
@@ -13366,7 +13553,19 @@ app.post("/api/business/setup", async (req, res) => {
     }
   });
 
-  // Get existing clock-in QR code for business
+  // Helper function to generate deterministic clock QR codes with 25-day rotation
+  function generateDeterministicClockQR(businessId: number, type: 'CLOCK_IN' | 'CLOCK_OUT'): string {
+    const now = new Date();
+    const startOfYear = new Date(now.getFullYear(), 0, 1);
+    const dayOfYear = Math.floor((now.getTime() - startOfYear.getTime()) / (24 * 60 * 60 * 1000));
+    const cycleNumber = Math.floor(dayOfYear / 25); // Rotates every 25 days
+    const year = now.getFullYear();
+    
+    // Create deterministic token: INBONAIRE-{TYPE}-{BUSINESS_ID}-{YEAR}-{CYCLE}
+    return `INBONAIRE-${type}-${businessId}-${year}-${cycleNumber}`;
+  }
+
+  // Get permanent clock-in and clock-out QR codes for business (always available, no generation needed)
   app.get('/api/business/clock-qr', authMiddleware, async (req, res) => {
     try {
       const business = await storage.getBusinessByOwner(req.user!.id);
@@ -13374,62 +13573,33 @@ app.post("/api/business/setup", async (req, res) => {
         return res.status(404).json({ error: 'Business not found' });
       }
 
-      const existingToken = await storage.getQrTokenByBusinessAndType(business.id, 'EMPLOYEE_CLOCK');
-      if (existingToken && existingToken.status === 'ACTIVE') {
-        return res.json({
-          token: existingToken.token,
-          qrType: 'EMPLOYEE_CLOCK',
-          businessId: business.id,
-          businessName: business.name
-        });
-      }
+      // Generate deterministic QR codes - always available, rotate every 25 days
+      const clockInToken = generateDeterministicClockQR(business.id, 'CLOCK_IN');
+      const clockOutToken = generateDeterministicClockQR(business.id, 'CLOCK_OUT');
+      
+      // Calculate days until next rotation
+      const now = new Date();
+      const startOfYear = new Date(now.getFullYear(), 0, 1);
+      const dayOfYear = Math.floor((now.getTime() - startOfYear.getTime()) / (24 * 60 * 60 * 1000));
+      const daysUntilRotation = 25 - (dayOfYear % 25);
 
-      res.json(null);
+      res.json({
+        clockIn: {
+          token: clockInToken,
+          qrType: 'CLOCK_IN'
+        },
+        clockOut: {
+          token: clockOutToken,
+          qrType: 'CLOCK_OUT'
+        },
+        businessId: business.id,
+        businessName: business.name,
+        daysUntilRotation,
+        rotationCycle: 25
+      });
     } catch (error: any) {
       logger.error('Error fetching clock QR:', error);
       res.status(500).json({ error: 'Failed to fetch clock QR' });
-    }
-  });
-
-  // Generate clock-in QR code for business (business owner only)
-  app.post('/api/business/clock-qr', authMiddleware, async (req, res) => {
-    try {
-      const business = await storage.getBusinessByOwner(req.user!.id);
-      if (!business) {
-        return res.status(404).json({ error: 'Business not found' });
-      }
-
-      // Check if there's already an active clock QR for this business
-      const existingToken = await storage.getQrTokenByBusinessAndType(business.id, 'EMPLOYEE_CLOCK');
-      if (existingToken && existingToken.status === 'ACTIVE') {
-        return res.json({
-          token: existingToken.token,
-          qrType: 'EMPLOYEE_CLOCK',
-          businessId: business.id,
-          businessName: business.name
-        });
-      }
-
-      // Generate new QR token
-      const token = storage.generateSecureToken('clock');
-      const qrToken = await storage.createQrToken({
-        token,
-        qrType: 'EMPLOYEE_CLOCK',
-        referenceId: business.id, // Business ID as reference
-        businessId: business.id,
-        singleUse: false, // Clock QR is reusable
-        expiresAt: null // No expiration for clock QR
-      });
-
-      res.json({
-        token: qrToken.token,
-        qrType: 'EMPLOYEE_CLOCK',
-        businessId: business.id,
-        businessName: business.name
-      });
-    } catch (error: any) {
-      logger.error('Error generating clock QR:', error);
-      res.status(500).json({ error: 'Failed to generate clock QR' });
     }
   });
 

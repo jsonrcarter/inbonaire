@@ -114,21 +114,17 @@ export function StaffManagementTab() {
     queryKey: ["/api/business/staff/password-status"],
   });
 
-  const { data: clockQr, refetch: refetchClockQr } = useQuery<{ token: string; businessName: string }>({
-    queryKey: ["/api/business/clock-qr"],
-  });
+  interface ClockQRData {
+    clockIn: { token: string; qrType: string };
+    clockOut: { token: string; qrType: string };
+    businessId: number;
+    businessName: string;
+    daysUntilRotation: number;
+    rotationCycle: number;
+  }
 
-  const generateClockQrMutation = useMutation({
-    mutationFn: async () => {
-      const res = await apiRequest("POST", "/api/business/clock-qr");
-      return res.json();
-    },
-    onSuccess: (data: any) => {
-      queryClient.setQueryData(["/api/business/clock-qr"], data);
-      queryClient.invalidateQueries({ queryKey: ["/api/business/clock-qr"] });
-      toast({ title: "QR Code generated", description: "Employees can use this to clock in/out" });
-    },
-    onError: () => toast({ title: "Failed to generate QR", variant: "destructive" })
+  const { data: clockQr } = useQuery<ClockQRData>({
+    queryKey: ["/api/business/clock-qr"],
   });
 
   const addEmployeeMutation = useMutation({
@@ -268,49 +264,77 @@ export function StaffManagementTab() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <QrCode className="h-5 w-5" />
-              Staff Clock In/Out QR
+              Staff Clock In/Out QR Codes
             </CardTitle>
             <CardDescription>
-              Generate a QR code for employees to scan when clocking in or out
+              Display these QR codes for employees to scan when clocking in or out.
+              {clockQr && (
+                <span className="block mt-1 text-xs">
+                  Codes rotate automatically every {clockQr.rotationCycle} days. Next rotation in {clockQr.daysUntilRotation} days.
+                </span>
+              )}
             </CardDescription>
           </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="flex gap-4 items-center">
-              <Button onClick={() => generateClockQrMutation.mutate()} disabled={generateClockQrMutation.isPending}>
-                {generateClockQrMutation.isPending ? (
-                  <RefreshCw className="h-4 w-4 animate-spin mr-2" />
-                ) : (
-                  <QrCode className="h-4 w-4 mr-2" />
-                )}
-                Generate New QR Code
-              </Button>
-            </div>
-            
-            {clockQr && (
-              <div className="flex flex-col items-center gap-4 p-6 border rounded-lg bg-white">
-                <div className="text-center mb-2">
-                  <h3 className="font-semibold text-lg">inBonaireTeams</h3>
-                  <p className="text-sm text-muted-foreground">{clockQr.businessName}</p>
+          <CardContent>
+            {clockQr ? (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                {/* Clock IN QR Code */}
+                <div className="flex flex-col items-center gap-4 p-6 border-2 border-green-500 rounded-xl bg-green-50 dark:bg-green-950/20">
+                  <div className="text-center">
+                    <div className="flex items-center justify-center gap-2 mb-2">
+                      <LogIn className="h-6 w-6 text-green-600" />
+                      <h3 className="font-bold text-xl text-green-700 dark:text-green-400">CLOCK IN</h3>
+                    </div>
+                    <p className="text-sm text-green-600 dark:text-green-500">{clockQr.businessName}</p>
+                  </div>
+                  <div className="bg-white p-4 rounded-lg shadow-md">
+                    <QRCodeSVG 
+                      value={clockQr.clockIn.token} 
+                      size={220}
+                      level="H"
+                      fgColor="#16a34a"
+                    />
+                  </div>
+                  <p className="text-xs text-center text-green-700 dark:text-green-400 font-medium">
+                    Scan to START your shift
+                  </p>
                 </div>
-                <QRCodeSVG 
-                  value={clockQr.token} 
-                  size={200}
-                  level="H"
-                />
-                <p className="text-xs text-center text-muted-foreground max-w-sm">
-                  Employees scan this QR code with their inBonaire app to clock in or out. 
-                  Each scan automatically toggles between clock in and clock out.
-                  When clocked in, employees get access to the inBonaireTeams portal.
-                </p>
+
+                {/* Clock OUT QR Code */}
+                <div className="flex flex-col items-center gap-4 p-6 border-2 border-red-500 rounded-xl bg-red-50 dark:bg-red-950/20">
+                  <div className="text-center">
+                    <div className="flex items-center justify-center gap-2 mb-2">
+                      <LogOut className="h-6 w-6 text-red-600" />
+                      <h3 className="font-bold text-xl text-red-700 dark:text-red-400">CLOCK OUT</h3>
+                    </div>
+                    <p className="text-sm text-red-600 dark:text-red-500">{clockQr.businessName}</p>
+                  </div>
+                  <div className="bg-white p-4 rounded-lg shadow-md">
+                    <QRCodeSVG 
+                      value={clockQr.clockOut.token} 
+                      size={220}
+                      level="H"
+                      fgColor="#dc2626"
+                    />
+                  </div>
+                  <p className="text-xs text-center text-red-700 dark:text-red-400 font-medium">
+                    Scan to END your shift
+                  </p>
+                </div>
+              </div>
+            ) : (
+              <div className="text-center py-8 text-muted-foreground">
+                <RefreshCw className="h-16 w-16 mx-auto mb-4 animate-spin opacity-30" />
+                <p>Loading QR codes...</p>
               </div>
             )}
             
-            {!clockQr && (
-              <div className="text-center py-8 text-muted-foreground">
-                <QrCode className="h-16 w-16 mx-auto mb-4 opacity-30" />
-                <p>Generate a QR code to enable employee clock-in/out</p>
-              </div>
-            )}
+            <div className="mt-6 p-4 bg-muted/50 rounded-lg">
+              <p className="text-sm text-center text-muted-foreground">
+                These QR codes are unique to your business and automatically rotate every 25 days for security.
+                When an employee scans the Clock In code, they get access to the inBonaireTeams portal.
+              </p>
+            </div>
           </CardContent>
         </Card>
       )}
