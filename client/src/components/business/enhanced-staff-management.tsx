@@ -186,18 +186,66 @@ export function EnhancedStaffManagement() {
     notes: ""
   });
 
+  // Transform demo data to match Employee interface
+  const mockEmployees: Employee[] = demoEmployees.map(e => ({
+    id: e.id,
+    businessId: 1,
+    userId: e.id,
+    position: e.position,
+    hourlyRate: e.hourlyRate.toString(),
+    status: e.status === 'active' ? 'active' : e.status === 'on_break' ? 'break' : 'inactive',
+    notes: null,
+    hireDate: e.hireDate,
+    createdAt: e.hireDate,
+    user: {
+      id: e.id,
+      username: e.name.toLowerCase().replace(' ', '.'),
+      fullName: e.name,
+      accountNumber: `ACC${1000 + e.id}`,
+      profilePicture: null,
+      email: e.email,
+      phone: e.phone
+    },
+    performance: {
+      ordersProcessed: e.performance.ordersCompleted,
+      avgOrderTime: e.performance.avgServiceTime,
+      customerRating: e.performance.customerRating,
+      attendance: e.performance.punctualityScore
+    },
+    permissions: e.permissions
+  }));
+
+  const mockTimeRecords: TimeRecord[] = demoTimeRecords.map(r => ({
+    id: r.id,
+    employeeId: r.employeeId,
+    businessId: 1,
+    recordType: r.status === 'clocked_in' ? 'CLOCK_IN' : r.status === 'on_break' ? 'BREAK_START' : 'CLOCK_OUT',
+    timestamp: r.clockIn,
+    notes: null,
+    employee: {
+      id: r.employeeId,
+      position: demoEmployees.find(e => e.id === r.employeeId)?.position || 'Staff',
+      userName: r.employeeName
+    }
+  }));
+
   // Queries
-  const { data: employees = [], isLoading: employeesLoading } = useQuery<Employee[]>({
+  const { data: apiEmployees = [], isLoading: employeesLoading } = useQuery<Employee[]>({
     queryKey: ["/api/business/staff"],
   });
 
-  const { data: timeRecords = [], refetch: refetchRecords } = useQuery<TimeRecord[]>({
+  const { data: apiTimeRecords = [], refetch: refetchRecords } = useQuery<TimeRecord[]>({
     queryKey: ["/api/business/staff/time-records"],
   });
 
-  const { data: schedules = [] } = useQuery<Schedule[]>({
+  const { data: apiSchedules = [] } = useQuery<Schedule[]>({
     queryKey: ["/api/business/staff/schedules"],
   });
+
+  // Use API data if available, otherwise use demo data
+  const employees = apiEmployees.length > 0 ? apiEmployees : mockEmployees;
+  const timeRecords = apiTimeRecords.length > 0 ? apiTimeRecords : mockTimeRecords;
+  const schedules = apiSchedules;
 
   const { data: passwordStatus } = useQuery<{ hasPassword: boolean }>({
     queryKey: ["/api/business/staff/password-status"],

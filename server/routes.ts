@@ -1671,6 +1671,102 @@ async function seedDatabase() {
       status: "ACTIVE"
     });
 
+    // Create additional employees for more demo data variety
+    const employee4Password = await hashPassword("Employee123!");
+    const employee4User = await storage.createUser({
+      username: "miguel_bartender",
+      email: "miguel@oceanview.example.com",
+      password: employee4Password,
+      fullName: "Miguel Hernandez",
+      role: "CUSTOMER",
+      emailVerified: true,
+      accountNumber: "IB-2026-00104"
+    });
+
+    const employee5Password = await hashPassword("Employee123!");
+    const employee5User = await storage.createUser({
+      username: "sophie_host",
+      email: "sophie@oceanview.example.com",
+      password: employee5Password,
+      fullName: "Sophie Williams",
+      role: "CUSTOMER",
+      emailVerified: true,
+      accountNumber: "IB-2026-00105"
+    });
+
+    const employee6Password = await hashPassword("Employee123!");
+    const employee6User = await storage.createUser({
+      username: "james_cook",
+      email: "james@oceanview.example.com",
+      password: employee6Password,
+      fullName: "James Peterson",
+      role: "CUSTOMER",
+      emailVerified: true,
+      accountNumber: "IB-2026-00106"
+    });
+
+    const employee7Password = await hashPassword("Employee123!");
+    const employee7User = await storage.createUser({
+      username: "elena_server",
+      email: "elena@oceanview.example.com",
+      password: employee7Password,
+      fullName: "Elena Dominguez",
+      role: "CUSTOMER",
+      emailVerified: true,
+      accountNumber: "IB-2026-00107"
+    });
+
+    const employee8Password = await hashPassword("Employee123!");
+    const employee8User = await storage.createUser({
+      username: "david_dishwasher",
+      email: "david@oceanview.example.com",
+      password: employee8Password,
+      fullName: "David Chen",
+      role: "CUSTOMER",
+      emailVerified: true,
+      accountNumber: "IB-2026-00108"
+    });
+
+    const emp4 = await storage.createBusinessEmployee({
+      businessId: oceanViewRestaurant.id,
+      userId: employee4User.id,
+      position: "Bartender",
+      hourlyRate: "18.00",
+      status: "ACTIVE"
+    });
+
+    const emp5 = await storage.createBusinessEmployee({
+      businessId: oceanViewRestaurant.id,
+      userId: employee5User.id,
+      position: "Host",
+      hourlyRate: "14.00",
+      status: "ACTIVE"
+    });
+
+    const emp6 = await storage.createBusinessEmployee({
+      businessId: oceanViewRestaurant.id,
+      userId: employee6User.id,
+      position: "Line Cook",
+      hourlyRate: "16.50",
+      status: "ACTIVE"
+    });
+
+    const emp7 = await storage.createBusinessEmployee({
+      businessId: oceanViewRestaurant.id,
+      userId: employee7User.id,
+      position: "Server",
+      hourlyRate: "15.00",
+      status: "ACTIVE"
+    });
+
+    const emp8 = await storage.createBusinessEmployee({
+      businessId: oceanViewRestaurant.id,
+      userId: employee8User.id,
+      position: "Dishwasher",
+      hourlyRate: "12.50",
+      status: "ACTIVE"
+    });
+
     // Create mock time records for the employees (last 24 hours)
     const now = new Date();
     const yesterday = new Date(now.getTime() - 24 * 60 * 60 * 1000);
@@ -1715,6 +1811,39 @@ async function seedDatabase() {
       timestamp: new Date(now.getTime() - 1 * 60 * 60 * 1000) // 1 hour ago
     });
 
+    // Additional time records for new employees
+    await storage.createEmployeeTimeRecord({
+      employeeId: emp4.id,
+      businessId: oceanViewRestaurant.id,
+      userId: employee4User.id,
+      recordType: "CLOCK_IN",
+      timestamp: new Date(now.getTime() - 2 * 60 * 60 * 1000) // 2 hours ago
+    });
+
+    await storage.createEmployeeTimeRecord({
+      employeeId: emp5.id,
+      businessId: oceanViewRestaurant.id,
+      userId: employee5User.id,
+      recordType: "CLOCK_IN",
+      timestamp: new Date(now.getTime() - 5 * 60 * 60 * 1000) // 5 hours ago
+    });
+
+    await storage.createEmployeeTimeRecord({
+      employeeId: emp7.id,
+      businessId: oceanViewRestaurant.id,
+      userId: employee7User.id,
+      recordType: "CLOCK_IN",
+      timestamp: new Date(now.getTime() - 1 * 60 * 60 * 1000) // 1 hour ago
+    });
+
+    await storage.createEmployeeTimeRecord({
+      employeeId: emp8.id,
+      businessId: oceanViewRestaurant.id,
+      userId: employee8User.id,
+      recordType: "CLOCK_IN",
+      timestamp: new Date(now.getTime() - 3 * 60 * 60 * 1000) // 3 hours ago
+    });
+
     // Create mock schedules for employees (weekly schedule)
     const weeklySchedules = [
       // Maria - Server: Mon-Fri 8am-4pm
@@ -1740,7 +1869,47 @@ async function seedDatabase() {
       { employeeId: emp3.id, dayOfWeek: 3, startTime: "11:00", endTime: "19:00", isOff: false },
       { employeeId: emp3.id, dayOfWeek: 4, startTime: "11:00", endTime: "19:00", isOff: false },
       { employeeId: emp3.id, dayOfWeek: 5, startTime: "11:00", endTime: "19:00", isOff: false },
-      { employeeId: emp3.id, dayOfWeek: 6, startTime: "11:00", endTime: "19:00", isOff: false }
+      { employeeId: emp3.id, dayOfWeek: 6, startTime: "11:00", endTime: "19:00", isOff: false },
+      // Miguel - Bartender: Mon-Sat 4pm-12am
+      { employeeId: emp4.id, dayOfWeek: 0, startTime: "00:00", endTime: "00:00", isOff: true },
+      { employeeId: emp4.id, dayOfWeek: 1, startTime: "16:00", endTime: "00:00", isOff: false },
+      { employeeId: emp4.id, dayOfWeek: 2, startTime: "16:00", endTime: "00:00", isOff: false },
+      { employeeId: emp4.id, dayOfWeek: 3, startTime: "16:00", endTime: "00:00", isOff: false },
+      { employeeId: emp4.id, dayOfWeek: 4, startTime: "16:00", endTime: "00:00", isOff: false },
+      { employeeId: emp4.id, dayOfWeek: 5, startTime: "16:00", endTime: "00:00", isOff: false },
+      { employeeId: emp4.id, dayOfWeek: 6, startTime: "16:00", endTime: "00:00", isOff: false },
+      // Sophie - Host: Daily 11am-7pm except Tue
+      { employeeId: emp5.id, dayOfWeek: 0, startTime: "11:00", endTime: "19:00", isOff: false },
+      { employeeId: emp5.id, dayOfWeek: 1, startTime: "11:00", endTime: "19:00", isOff: false },
+      { employeeId: emp5.id, dayOfWeek: 2, startTime: "00:00", endTime: "00:00", isOff: true },
+      { employeeId: emp5.id, dayOfWeek: 3, startTime: "11:00", endTime: "19:00", isOff: false },
+      { employeeId: emp5.id, dayOfWeek: 4, startTime: "11:00", endTime: "19:00", isOff: false },
+      { employeeId: emp5.id, dayOfWeek: 5, startTime: "11:00", endTime: "19:00", isOff: false },
+      { employeeId: emp5.id, dayOfWeek: 6, startTime: "17:00", endTime: "23:00", isOff: false },
+      // James - Line Cook: Wed-Sun 6am-2pm
+      { employeeId: emp6.id, dayOfWeek: 0, startTime: "06:00", endTime: "14:00", isOff: false },
+      { employeeId: emp6.id, dayOfWeek: 1, startTime: "00:00", endTime: "00:00", isOff: true },
+      { employeeId: emp6.id, dayOfWeek: 2, startTime: "00:00", endTime: "00:00", isOff: true },
+      { employeeId: emp6.id, dayOfWeek: 3, startTime: "06:00", endTime: "14:00", isOff: false },
+      { employeeId: emp6.id, dayOfWeek: 4, startTime: "06:00", endTime: "14:00", isOff: false },
+      { employeeId: emp6.id, dayOfWeek: 5, startTime: "10:00", endTime: "18:00", isOff: false },
+      { employeeId: emp6.id, dayOfWeek: 6, startTime: "10:00", endTime: "18:00", isOff: false },
+      // Elena - Server: Thu-Mon 5pm-11pm
+      { employeeId: emp7.id, dayOfWeek: 0, startTime: "17:00", endTime: "23:00", isOff: false },
+      { employeeId: emp7.id, dayOfWeek: 1, startTime: "17:00", endTime: "23:00", isOff: false },
+      { employeeId: emp7.id, dayOfWeek: 2, startTime: "00:00", endTime: "00:00", isOff: true },
+      { employeeId: emp7.id, dayOfWeek: 3, startTime: "00:00", endTime: "00:00", isOff: true },
+      { employeeId: emp7.id, dayOfWeek: 4, startTime: "17:00", endTime: "23:00", isOff: false },
+      { employeeId: emp7.id, dayOfWeek: 5, startTime: "17:00", endTime: "23:00", isOff: false },
+      { employeeId: emp7.id, dayOfWeek: 6, startTime: "11:00", endTime: "19:00", isOff: false },
+      // David - Dishwasher: Daily 10am-6pm except Wed
+      { employeeId: emp8.id, dayOfWeek: 0, startTime: "10:00", endTime: "18:00", isOff: false },
+      { employeeId: emp8.id, dayOfWeek: 1, startTime: "10:00", endTime: "18:00", isOff: false },
+      { employeeId: emp8.id, dayOfWeek: 2, startTime: "10:00", endTime: "18:00", isOff: false },
+      { employeeId: emp8.id, dayOfWeek: 3, startTime: "00:00", endTime: "00:00", isOff: true },
+      { employeeId: emp8.id, dayOfWeek: 4, startTime: "10:00", endTime: "18:00", isOff: false },
+      { employeeId: emp8.id, dayOfWeek: 5, startTime: "10:00", endTime: "18:00", isOff: false },
+      { employeeId: emp8.id, dayOfWeek: 6, startTime: "10:00", endTime: "18:00", isOff: false }
     ];
 
     for (const schedule of weeklySchedules) {
