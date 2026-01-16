@@ -1,0 +1,609 @@
+{
+  "restaurantPaymentSystem": {
+    "name": "Restaurant Payment Dialog System",
+    "version": "1.0.0",
+    "description": "Complete restaurant point-of-sale payment processing system with multiple payment methods, pool payments, tips, and receipt management",
+    "filePath": "client/src/components/payment-dialog.tsx",
+    
+    "dialogStructure": {
+      "title": "Process Payment",
+      "subtitle": "Dynamic based on order context (Table number with guest count, customer name, or order ID)",
+      "maxWidth": "600px",
+      "tabs": ["summary", "payment", "receipt"]
+    },
+
+    "tabs": {
+      "summary": {
+        "name": "Summary",
+        "description": "Displays the complete order breakdown with all items, taxes, fees, and totals",
+        "sections": {
+          "orderItems": {
+            "description": "Scrollable list of ordered items",
+            "maxHeight": "256px",
+            "itemDisplay": {
+              "quantity": "Number with × symbol (e.g., 2×)",
+              "name": "Item name",
+              "note": "Optional special instructions in smaller text",
+              "discount": "Badge showing percentage discount if applicable",
+              "lineTotal": "Price × quantity formatted as currency"
+            }
+          },
+          "costBreakdown": {
+            "subtotal": "Sum of all items before tax",
+            "tax": {
+              "label": "Tax",
+              "displayFormat": "Shows percentage (e.g., Tax (6%))",
+              "defaultRate": 0.06
+            },
+            "serviceFee": {
+              "label": "Service Fee",
+              "conditionalDisplay": "Only shown if serviceFee > 0"
+            },
+            "tip": {
+              "label": "Tip",
+              "displayFormat": "Shows percentage if tip selected (e.g., Tip (18%))",
+              "conditionalDisplay": "Only shown if tipAmount > 0"
+            },
+            "transactionFee": {
+              "label": "Transaction Fee",
+              "displayFormat": "Shows rate (e.g., 1.9% + $0.10)",
+              "inPersonRate": "1.9% + $0.10 (paid by business)",
+              "onlineRate": "1.9% + $0.12 (paid by customer)",
+              "calculation": "(baseTotal × 0.019) + fixedFee",
+              "payerInfo": "Text shows who pays (customer for online, business for in-person)"
+            }
+          },
+          "total": {
+            "displayStyle": "Large font, semibold",
+            "calculation": "subtotal + tax + tip + serviceFee + (transactionFee if online order)"
+          },
+          "businessFeeNotice": {
+            "conditionalDisplay": "Only shown for in-person orders",
+            "backgroundColor": "amber-50 (light) / amber-900/20 (dark)",
+            "icon": "Info circle",
+            "message": "A fee of {amount} ({rate}) will be charged to your business account"
+          },
+          "splitBillDisplay": {
+            "conditionalDisplay": "Only shown when splitBill is enabled",
+            "backgroundColor": "gray-50 (light) / gray-800 (dark)",
+            "controls": {
+              "splitParts": {
+                "min": 2,
+                "max": 10,
+                "default": 2,
+                "incrementDecrement": "Circular buttons for +/-"
+              },
+              "perPersonAmount": "total / splitParts"
+            }
+          }
+        }
+      },
+
+      "payment": {
+        "name": "Payment",
+        "description": "Payment method selection, wallet integration, tip selection, and pool payment management",
+        "sections": {
+          "paymentMethodSelection": {
+            "label": "Payment Method",
+            "type": "RadioGroup",
+            "methods": {
+              "card": {
+                "id": "card",
+                "label": "Card",
+                "icon": "Credit card SVG",
+                "additionalInputs": {
+                  "cardLastFour": {
+                    "label": "Card Last 4 Digits",
+                    "type": "text",
+                    "maxLength": 4,
+                    "placeholder": "1234",
+                    "required": true
+                  }
+                }
+              },
+              "cash": {
+                "id": "cash",
+                "label": "Cash",
+                "icon": "Banknote SVG",
+                "additionalInputs": {
+                  "cashAmount": {
+                    "label": "Cash Received",
+                    "type": "number",
+                    "placeholder": "0.00",
+                    "required": true,
+                    "validation": "Must be >= total"
+                  }
+                },
+                "changeCalculation": {
+                  "display": "Change Due card shown when cash > total",
+                  "backgroundColor": "green-50 (light) / green-900/20 (dark)",
+                  "formula": "cashAmount - total"
+                }
+              },
+              "qr": {
+                "id": "qr",
+                "label": "QR Code",
+                "icon": "QR code SVG"
+              },
+              "wallet": {
+                "id": "wallet",
+                "label": "inWallet",
+                "icon": "Wallet SVG",
+                "walletFeatures": {
+                  "balanceDisplay": {
+                    "label": "Available Balance",
+                    "format": "Currency (e.g., $200.00)"
+                  },
+                  "biometricVerification": {
+                    "type": "FaceID simulation",
+                    "icon": "Shield icon",
+                    "animatedPrompt": true,
+                    "processingText": "Verifying with FaceID"
+                  },
+                  "transactionConfirmation": {
+                    "backgroundColor": "green-50 (light) / green-900/20 (dark)",
+                    "displays": ["Transaction ID (WB-XXXXX format)", "New Balance", "Time"]
+                  },
+                  "insufficientBalance": {
+                    "topUpPrompt": true,
+                    "topUpAmounts": [20, 50, 100, 200],
+                    "buttonStyle": "Grid of 2x2"
+                  }
+                }
+              }
+            }
+          },
+
+          "poolPaymentToggle": {
+            "label": "Pool Payment",
+            "type": "Switch",
+            "description": "Enable to split payment between multiple guests with individual contributions"
+          },
+
+          "poolPaymentMode": {
+            "conditionalDisplay": "Only shown when poolPaymentMode is enabled",
+            "sections": {
+              "poolMembers": {
+                "header": "Pool Members with Add Member button",
+                "memberCard": {
+                  "nameInput": {
+                    "placeholder": "Guest name",
+                    "default": "Guest N"
+                  },
+                  "contributionInput": {
+                    "type": "number",
+                    "placeholder": "0.00"
+                  },
+                  "removeButton": "× symbol",
+                  "paymentButtons": {
+                    "conditionalDisplay": "Only shown for unpaid members",
+                    "options": [
+                      {"label": "Pay with Card", "method": "card"},
+                      {"label": "Pay with App", "method": "app"},
+                      {"label": "Pay with Cash", "method": "cash"},
+                      {"label": "Pay with inWallet", "method": "wallet"}
+                    ]
+                  },
+                  "paidState": {
+                    "backgroundColor": "green-50 (light) / green-900/20 (dark)",
+                    "hidePaymentButtons": true
+                  }
+                },
+                "footer": {
+                  "totalContributed": "Sum of all member contributions",
+                  "billTotal": "Order total",
+                  "difference": {
+                    "shortage": "Red text when contributions < total",
+                    "excess": "Green text when contributions >= total"
+                  }
+                }
+              },
+              "poolStatusCard": {
+                "title": "Pool Status",
+                "subtitle": "Total bill: {total} • Pool: {poolTotal}",
+                "progressBar": {
+                  "calculation": "(1 - remainingAmount / totalContributions) × 100",
+                  "height": "8px"
+                },
+                "percentageDisplay": "{X}% collected"
+              },
+              "inviteCodeSection": {
+                "title": "Invite to Table Pot",
+                "regenerateButton": "Regenerate code button",
+                "qrCodeDisplay": {
+                  "size": "128px × 128px",
+                  "label": "Scan to join pool"
+                },
+                "inviteCode": {
+                  "format": "4 digits + 2 letters (e.g., 1234AB)",
+                  "display": "Monospace, large, bold, centered",
+                  "copyButton": "Clipboard icon"
+                },
+                "shareButtons": [
+                  {"label": "Send via Chat", "icon": "MessageCircle"},
+                  {"label": "Send via SMS", "icon": "Phone"}
+                ]
+              }
+            }
+          },
+
+          "tipSelection": {
+            "label": "Add Tip",
+            "layout": "Grid with 3 columns",
+            "options": {
+              "percentageButtons": {
+                "default": [15, 18, 20],
+                "customizable": true,
+                "buttonHeight": "64px",
+                "display": {
+                  "percentage": "Large bold text",
+                  "dollarAmount": "Small text below showing calculated amount"
+                }
+              },
+              "noTip": {
+                "label": "No Tip",
+                "amount": "$0.00"
+              },
+              "customTip": {
+                "label": "Custom",
+                "spanColumns": 2,
+                "input": {
+                  "placeholder": "0.00",
+                  "type": "number"
+                }
+              }
+            }
+          }
+        }
+      },
+
+      "receipt": {
+        "name": "Receipt",
+        "description": "Receipt generation options and live preview",
+        "sections": {
+          "emitReceiptToggle": {
+            "label": "Emit Receipt",
+            "type": "Switch",
+            "default": true
+          },
+          "receiptTypeSelection": {
+            "conditionalDisplay": "Only shown when emitReceipt is true",
+            "type": "RadioGroup",
+            "options": [
+              {"id": "print", "label": "Print Receipt", "icon": "Printer icon"},
+              {"id": "email", "label": "Email Receipt", "icon": "Mail icon"}
+            ]
+          },
+          "emailInput": {
+            "conditionalDisplay": "Only shown when receiptType is 'email'",
+            "label": "Email Address",
+            "type": "email",
+            "placeholder": "customer@example.com",
+            "validation": "Required when email receipt selected"
+          },
+          "receiptPreview": {
+            "title": "Receipt Preview",
+            "backgroundColor": "gray-50 (light) / gray-800 (dark)",
+            "style": "Bordered card with dotted top border (receipt tape effect)",
+            "content": {
+              "header": {
+                "businessLogo": "Placeholder or actual logo",
+                "businessName": "Dynamic from state",
+                "businessContact": "Phone number",
+                "businessEmail": "Email address"
+              },
+              "orderInfo": {
+                "orderId": "Order ID or Table number",
+                "date": "Current date formatted",
+                "time": "Current time formatted",
+                "paymentMethod": "Selected payment method"
+              },
+              "itemsList": {
+                "format": "Qty × Name ... Price",
+                "alignment": "Left name, right price"
+              },
+              "totals": {
+                "subtotal": true,
+                "tax": "With percentage",
+                "serviceFee": "If applicable",
+                "tip": "If added",
+                "transactionFee": "With rate and payer info",
+                "total": "Bold, larger text"
+              },
+              "footer": {
+                "thankYouMessage": "Thank you for dining with us!",
+                "poolInfo": "If pool payment, shows invite code",
+                "timestamp": "Transaction timestamp"
+              }
+            }
+          }
+        }
+      }
+    },
+
+    "dialogFooter": {
+      "cancelButton": {
+        "label": "Cancel",
+        "variant": "outline",
+        "action": "onClose()"
+      },
+      "processPaymentButton": {
+        "label": "Process Payment",
+        "loadingState": {
+          "showSpinner": true,
+          "label": "Processing..."
+        },
+        "action": "handleProcessPayment()"
+      }
+    },
+
+    "stateManagement": {
+      "paymentState": {
+        "paymentMethod": {"type": "string", "default": "card", "options": ["card", "cash", "qr", "wallet"]},
+        "tipPercentage": {"type": "number | null", "default": null},
+        "customTipAmount": {"type": "string", "default": ""},
+        "cashAmount": {"type": "string", "default": ""},
+        "cardLastFour": {"type": "string", "default": ""},
+        "emitReceipt": {"type": "boolean", "default": true},
+        "receiptType": {"type": "string", "default": "print", "options": ["email", "print"]},
+        "receiptEmail": {"type": "string", "default": ""},
+        "isProcessing": {"type": "boolean", "default": false},
+        "splitBill": {"type": "boolean", "default": false},
+        "splitParts": {"type": "number", "default": 2, "min": 2, "max": 10}
+      },
+      "walletState": {
+        "walletBalance": {"type": "number", "description": "Current wallet balance"},
+        "walletTransactionId": {"type": "string", "format": "WB-XXXXX"},
+        "walletUser": {"type": "string", "description": "Wallet account holder name"},
+        "walletUserId": {"type": "string", "format": "WL-XXXXXX"},
+        "isBiometricVerified": {"type": "boolean", "default": false},
+        "showBiometricPrompt": {"type": "boolean", "default": false},
+        "walletError": {"type": "string | null", "default": null},
+        "showTopUpPrompt": {"type": "boolean", "default": false}
+      },
+      "poolState": {
+        "poolPaymentMode": {"type": "boolean", "default": false},
+        "poolMembers": {
+          "type": "array",
+          "itemSchema": {
+            "name": "string",
+            "contribution": "number",
+            "paid": "boolean",
+            "paymentMethod": "string (optional)"
+          },
+          "default": [
+            {"name": "Guest 1", "contribution": 30, "paid": false},
+            {"name": "Guest 2", "contribution": 20, "paid": false},
+            {"name": "Guest 3", "contribution": 25, "paid": false}
+          ]
+        }
+      },
+      "inviteState": {
+        "inviteCode": {"type": "string", "format": "4 digits + 2 letters"},
+        "showInviteOptions": {"type": "boolean", "default": false}
+      },
+      "businessInfo": {
+        "businessLogo": {"type": "string", "default": "/logo.png"},
+        "businessName": {"type": "string", "default": "Vega Delight Café"},
+        "businessContact": {"type": "string", "default": "+1 (555) 123-4567"},
+        "businessEmail": {"type": "string", "default": "contact@vegadelight.com"}
+      }
+    },
+
+    "props": {
+      "open": {"type": "boolean", "required": true, "description": "Controls dialog visibility"},
+      "onClose": {"type": "function", "required": true, "description": "Callback when dialog is closed"},
+      "onPaymentComplete": {"type": "function", "required": true, "description": "Callback with PaymentData when payment succeeds"},
+      "tableInfo": {
+        "type": "object",
+        "required": false,
+        "schema": {
+          "tableNumber": "string",
+          "numberOfPeople": "number"
+        }
+      },
+      "orderInfo": {
+        "type": "object",
+        "required": false,
+        "schema": {
+          "orderId": "string",
+          "customerName": "string (optional)",
+          "phoneNumber": "string (optional)"
+        }
+      },
+      "items": {
+        "type": "array",
+        "required": true,
+        "itemSchema": {
+          "id": "string",
+          "name": "string",
+          "price": "number",
+          "quantity": "number",
+          "discount": "number (optional)",
+          "note": "string (optional)"
+        }
+      },
+      "subtotal": {"type": "number", "required": true},
+      "taxRate": {"type": "number", "default": 0.06, "description": "Tax rate as decimal (e.g., 0.06 for 6%)"},
+      "tipSuggestions": {"type": "array", "default": [15, 18, 20], "description": "Tip percentages to display"},
+      "serviceFee": {"type": "number", "default": 0},
+      "isOnlineOrder": {"type": "boolean", "default": false, "description": "true = consumer pays transaction fee"},
+      "orderType": {"type": "string", "default": "dine-in", "options": ["dine-in", "takeout", "delivery", "retail", "rental"]}
+    },
+
+    "paymentDataOutput": {
+      "interface": "PaymentData",
+      "fields": {
+        "paymentMethod": {"type": "string", "options": ["card", "cash", "qr", "wallet", "pool"]},
+        "orderId": {"type": "string", "optional": true},
+        "tableNumber": {"type": "string", "optional": true},
+        "amount": {"type": "number", "description": "Subtotal"},
+        "tip": {"type": "number"},
+        "total": {"type": "number"},
+        "change": {"type": "number", "optional": true, "description": "For cash payments"},
+        "cardLastFour": {"type": "string", "optional": true, "description": "For card payments"},
+        "receiptType": {"type": "string", "options": ["email", "print", "none"], "optional": true},
+        "receiptEmail": {"type": "string", "optional": true},
+        "timestamp": {"type": "Date"},
+        "inviteCode": {"type": "string", "optional": true, "description": "For pool payments"},
+        "qrCodeUrl": {"type": "string", "optional": true, "description": "For pool payments"},
+        "poolMembers": {
+          "type": "array",
+          "optional": true,
+          "itemSchema": {
+            "name": "string",
+            "contribution": "number",
+            "paid": "boolean",
+            "paymentMethod": "string (optional)"
+          }
+        },
+        "transactionFee": {"type": "number", "optional": true},
+        "transactionFeeRate": {"type": "string", "optional": true, "example": "1.9% + $0.10"},
+        "transactionFeePaidBy": {"type": "string", "options": ["consumer", "business"], "optional": true}
+      }
+    },
+
+    "calculations": {
+      "tax": "subtotal × taxRate",
+      "tipAmount": "tipPercentage ? (subtotal × tipPercentage / 100) : customTipAmount",
+      "transactionFeePercentage": 0.019,
+      "transactionFeeFixed": {
+        "inPerson": 0.10,
+        "online": 0.12
+      },
+      "transactionFee": "(baseTotal × 0.019) + fixedFee, rounded to 2 decimals",
+      "baseTotal": "subtotal + tax + tipAmount + serviceFee",
+      "total": {
+        "online": "baseTotal + transactionFee",
+        "inPerson": "baseTotal (fee charged separately to business)"
+      },
+      "perPersonAmount": "total / splitParts",
+      "change": "cashAmount - total (if cashAmount > total)",
+      "totalPoolContributions": "sum of all poolMembers[].contribution",
+      "remainingPoolAmount": "sum of contributions where member.paid === false"
+    },
+
+    "validations": {
+      "cardPayment": {
+        "rule": "cardLastFour must be provided",
+        "errorMessage": "Please enter the last 4 digits of the card"
+      },
+      "cashPayment": {
+        "rule": "cashAmount must be >= total",
+        "errorMessage": "Please enter a cash amount that covers the total"
+      },
+      "emailReceipt": {
+        "rule": "receiptEmail must be provided when receiptType is 'email'",
+        "errorMessage": "Please enter an email for the receipt"
+      },
+      "poolPayment": {
+        "allMembersPaid": {
+          "rule": "All pool members must have paid = true",
+          "errorMessage": "{X} member(s) still need to pay their portion"
+        },
+        "sufficientContributions": {
+          "rule": "totalPoolContributions >= total",
+          "errorMessage": "Pool total is {poolTotal}, but bill is {total}"
+        }
+      },
+      "walletPayment": {
+        "rule": "walletBalance >= total",
+        "errorMessage": "Please add funds to your wallet or use another payment method"
+      }
+    },
+
+    "toastNotifications": {
+      "paymentSuccessful": {
+        "title": "Payment Successful",
+        "description": "${total} paid via {paymentMethod}"
+      },
+      "poolPaymentSuccessful": {
+        "title": "Pool Payment Successful",
+        "description": "{memberCount} members contributed {totalContributions}"
+      },
+      "walletPaymentSuccessful": {
+        "title": "Payment Successful",
+        "description": "{total} paid via inWallet. New balance: {newBalance}"
+      },
+      "memberPaid": {
+        "title": "Payment Received",
+        "description": "{memberName} paid {contribution} via {paymentMethod}"
+      },
+      "inviteSent": {
+        "chat": {
+          "title": "Invite Sent",
+          "description": "Pool invite code sent to customer's chat"
+        },
+        "sms": {
+          "title": "SMS Sent",
+          "description": "Pool invite code sent to {phoneNumber}"
+        },
+        "smsError": {
+          "title": "Cannot Send SMS",
+          "description": "No phone number provided for this order",
+          "variant": "destructive"
+        }
+      },
+      "codeCopied": {
+        "title": "Copied",
+        "description": "Invite code copied to clipboard"
+      },
+      "walletTopUp": {
+        "title": "Wallet Updated",
+        "description": "Added {amount} to your wallet"
+      }
+    },
+
+    "uiComponents": {
+      "dependencies": [
+        "@/components/ui/dialog",
+        "@/components/ui/button",
+        "@/components/ui/input",
+        "@/components/ui/label",
+        "@/components/ui/separator",
+        "@/components/ui/tabs",
+        "@/components/ui/card",
+        "@/components/ui/radio-group",
+        "@/components/ui/switch",
+        "@/components/ui/badge",
+        "@/components/ui/progress",
+        "@/hooks/use-toast",
+        "@/components/custom-icons"
+      ],
+      "icons": {
+        "card": "Credit card rectangle with line",
+        "cash": "Banknote with dollar circle",
+        "qr": "QR code pattern",
+        "app": "Smartphone with dots",
+        "wallet": "Wallet shape with lines"
+      }
+    },
+
+    "inviteCodeGeneration": {
+      "format": "4 digits + 2 uppercase letters",
+      "digitsRange": "1000-9999",
+      "allowedLetters": "ABCDEFGHJKLMNPQRSTUVWXYZ (excludes I, O to avoid confusion)",
+      "example": "1234AB",
+      "regeneration": "On dialog open or manual button click"
+    },
+
+    "receiptPreviewFeatures": {
+      "liveUpdate": true,
+      "printStyle": "Dotted border top simulating receipt paper",
+      "sections": [
+        "Business header with logo",
+        "Order information",
+        "Item list with quantities and prices",
+        "Cost breakdown (subtotal, tax, fees, tip)",
+        "Total",
+        "Footer with thank you message",
+        "Pool invite code (if applicable)"
+      ]
+    },
+
+    "usageExample": {
+      "import": "import { PaymentDialog, PaymentData } from '@/components/payment-dialog';",
+      "jsx": "<PaymentDialog\n  open={showPaymentDialog}\n  onClose={() => setShowPaymentDialog(false)}\n  onPaymentComplete={(data: PaymentData) => {\n    console.log('Payment completed:', data);\n    // Handle successful payment\n  }}\n  tableInfo={{ tableNumber: 'T1', numberOfPeople: 4 }}\n  orderInfo={{ orderId: 'ORD-001', customerName: 'John Doe' }}\n  items={[\n    { id: '1', name: 'Burger', price: 15.99, quantity: 2 },\n    { id: '2', name: 'Fries', price: 4.99, quantity: 1 },\n    { id: '3', name: 'Soda', price: 2.99, quantity: 2, note: 'No ice' }\n  ]}\n  subtotal={41.95}\n  taxRate={0.06}\n  tipSuggestions={[15, 18, 20]}\n  serviceFee={0}\n  isOnlineOrder={false}\n  orderType=\"dine-in\"\n/>"
+    }
+  }
+}
