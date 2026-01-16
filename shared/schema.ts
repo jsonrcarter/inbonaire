@@ -1112,7 +1112,8 @@ export const dietaryTagEnum = pgEnum('dietary_tag', [
 // Menu item quantity mode enum
 export const quantityModeEnum = pgEnum('quantity_mode', [
   'MANUAL',
-  'NEUTRAL'
+  'NEUTRAL',
+  'INFINITE'
 ]);
 
 // Menu item type enum (for budget filter - only meals are budget eligible)
@@ -1440,6 +1441,7 @@ export const menuItems = pgTable("menu_items", {
   ingredients: text("ingredients"), // Comma-separated list of ingredients
   availableQuantity: integer("available_quantity"),
   quantityMode: quantityModeEnum("quantity_mode").default('NEUTRAL'),
+  inventoryItemId: integer("inventory_item_id"), // Link to inventory item for auto-sync
   teamsSyncOverride: boolean("teams_sync_override").default(false),
   displayOrder: integer("display_order").default(999),
   itemType: menuItemTypeEnum("item_type").default('MEAL'),
