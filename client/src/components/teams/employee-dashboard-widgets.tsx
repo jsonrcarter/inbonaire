@@ -20,6 +20,7 @@ import {
   Target,
   Award
 } from "lucide-react";
+import { demoEmployeePortalData, demoShifts } from "@/lib/demo-data";
 
 interface EmployeeSchedule {
   dayOfWeek: number;
@@ -47,15 +48,35 @@ interface PerformanceMetrics {
 
 const DAYS_OF_WEEK = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
+const demoClockStatus = {
+  isClockedIn: demoEmployeePortalData.clockedIn,
+  session: demoEmployeePortalData.clockedIn ? {
+    id: 1,
+    clockInTime: demoEmployeePortalData.clockInTime,
+    clockOutTime: null,
+    isActive: true,
+    totalMinutes: Math.floor(demoEmployeePortalData.todayHours * 60)
+  } : undefined
+};
+
+const demoRecentSessions: ClockSession[] = [
+  { id: 1, clockInTime: new Date(Date.now() - 5.5 * 3600000).toISOString(), clockOutTime: null, isActive: true, totalMinutes: null },
+  { id: 2, clockInTime: new Date(Date.now() - 24 * 3600000).toISOString(), clockOutTime: new Date(Date.now() - 16 * 3600000).toISOString(), isActive: false, totalMinutes: 480 },
+  { id: 3, clockInTime: new Date(Date.now() - 48 * 3600000).toISOString(), clockOutTime: new Date(Date.now() - 40 * 3600000).toISOString(), isActive: false, totalMinutes: 420 },
+];
+
 export function EmployeeClockWidget() {
-  const { data: clockStatus } = useQuery<{ isClockedIn: boolean; session?: ClockSession }>({
+  const { data: apiClockStatus } = useQuery<{ isClockedIn: boolean; session?: ClockSession }>({
     queryKey: ["/api/teams/clock-status"],
     refetchInterval: 30000,
   });
 
-  const { data: recentSessions = [] } = useQuery<ClockSession[]>({
+  const { data: apiRecentSessions = [] } = useQuery<ClockSession[]>({
     queryKey: ["/api/teams/clock-sessions"],
   });
+
+  const clockStatus = apiClockStatus || demoClockStatus;
+  const recentSessions = apiRecentSessions.length > 0 ? apiRecentSessions : demoRecentSessions;
 
   const formatDuration = (minutes: number): string => {
     const hours = Math.floor(minutes / 60);
@@ -128,10 +149,25 @@ export function EmployeeClockWidget() {
   );
 }
 
+const demoSchedule: EmployeeSchedule[] = demoEmployeePortalData.upcomingShifts.map((shift, idx) => {
+  const shiftDate = new Date(shift.date);
+  return {
+    dayOfWeek: shiftDate.getDay(),
+    startTime: shift.start,
+    endTime: shift.end,
+    isOff: false
+  };
+}).concat([
+  { dayOfWeek: 0, startTime: "", endTime: "", isOff: true },
+  { dayOfWeek: 6, startTime: "", endTime: "", isOff: true }
+]);
+
 export function EmployeeScheduleWidget() {
-  const { data: schedule = [] } = useQuery<EmployeeSchedule[]>({
+  const { data: apiSchedule = [] } = useQuery<EmployeeSchedule[]>({
     queryKey: ["/api/teams/my-schedule"],
   });
+
+  const schedule = apiSchedule.length > 0 ? apiSchedule : demoSchedule;
 
   const today = new Date().getDay();
   const todaySchedule = schedule.find(s => s.dayOfWeek === today);
@@ -212,21 +248,21 @@ export function EmployeeScheduleWidget() {
   );
 }
 
+const demoPerformance: PerformanceMetrics = {
+  ordersProcessed: demoEmployeePortalData.performance.ordersServed,
+  avgOrderTime: 8.5,
+  customerRating: demoEmployeePortalData.performance.avgRating,
+  attendance: demoEmployeePortalData.performance.punctualityScore,
+  weeklyTarget: 150,
+  weeklyActual: 127
+};
+
 export function EmployeePerformanceWidget() {
-  const { data: performance } = useQuery<PerformanceMetrics>({
+  const { data: apiPerformance } = useQuery<PerformanceMetrics>({
     queryKey: ["/api/teams/my-performance"],
   });
 
-  const defaultPerformance: PerformanceMetrics = {
-    ordersProcessed: 0,
-    avgOrderTime: 0,
-    customerRating: 0,
-    attendance: 0,
-    weeklyTarget: 100,
-    weeklyActual: 0
-  };
-
-  const metrics = performance || defaultPerformance;
+  const metrics = apiPerformance || demoPerformance;
   const targetProgress = Math.min((metrics.weeklyActual / metrics.weeklyTarget) * 100, 100);
 
   return (

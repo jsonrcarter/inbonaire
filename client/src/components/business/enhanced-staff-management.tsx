@@ -46,6 +46,7 @@ import {
   Undo2
 } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
+import { demoEmployees, demoShifts, demoTimeRecords } from "@/lib/demo-data";
 
 interface Employee {
   id: number;

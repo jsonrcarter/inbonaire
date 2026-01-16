@@ -33,6 +33,7 @@ import {
   AlertCircle,
   MapPin
 } from "lucide-react";
+import { demoTables, demoReservations, demoFloorZones, demoWalls } from "@/lib/demo-data";
 
 interface Reservation {
   id: number;
@@ -101,23 +102,64 @@ const DEFAULT_COLORS: TableColorTheme = {
   zones: "rgba(219, 234, 254, 0.3)"
 };
 
-// Mock data
-const mockTables: Table[] = [
-  { id: 1, number: "T1", status: "available", capacity: 4, shape: "square", position: { x: 50, y: 50 }, width: 60, height: 60 },
-  { id: 2, number: "T2", status: "reserved", capacity: 6, shape: "rectangle", position: { x: 150, y: 50 }, width: 100, height: 60, reservation: { name: "Smith Party", time: "7:00 PM", date: "2024-01-16", guests: 5 } },
-  { id: 3, number: "T3", status: "active", capacity: 2, shape: "circle", position: { x: 300, y: 50 }, width: 50, height: 50, occupancy: 2 },
-  { id: 4, number: "T4", status: "available", capacity: 4, shape: "square", position: { x: 50, y: 150 }, width: 60, height: 60 },
-  { id: 5, number: "T5", status: "needs_cleaning", capacity: 4, shape: "square", position: { x: 150, y: 150 }, width: 60, height: 60 },
-  { id: 6, number: "T6", status: "available", capacity: 8, shape: "rectangle", position: { x: 250, y: 150 }, width: 120, height: 70 },
-  { id: 7, number: "Bar1", status: "available", capacity: 2, shape: "circle", position: { x: 400, y: 80 }, width: 40, height: 40 },
-  { id: 8, number: "Bar2", status: "active", capacity: 2, shape: "circle", position: { x: 450, y: 80 }, width: 40, height: 40, occupancy: 1 },
-];
+// Transform shared demo data to local format
+const mapDemoTableStatus = (status: string): Table['status'] => {
+  const statusMap: Record<string, Table['status']> = {
+    'available': 'available',
+    'occupied': 'active',
+    'reserved': 'reserved',
+    'cleaning': 'needs_cleaning'
+  };
+  return statusMap[status] || 'available';
+};
 
-const mockReservations: Reservation[] = [
-  { id: 1, name: "Johnson Family", time: "6:30 PM", date: "2024-01-16", guests: 4, tableId: null, phone: "+1 555-0123", status: "confirmed" },
-  { id: 2, name: "Smith Party", time: "7:00 PM", date: "2024-01-16", guests: 5, tableId: 2, phone: "+1 555-0456", status: "confirmed" },
-  { id: 3, name: "Williams", time: "8:00 PM", date: "2024-01-16", guests: 2, tableId: null, phone: "+1 555-0789", status: "pending" },
-];
+const mockTables: Table[] = demoTables.map((t, idx) => ({
+  id: idx + 1,
+  number: t.number,
+  status: mapDemoTableStatus(t.status),
+  capacity: t.capacity,
+  shape: t.shape === 'square' ? 'square' : t.shape === 'circle' ? 'circle' : 'rectangle',
+  position: { x: t.x, y: t.y },
+  width: t.width,
+  height: t.height,
+  occupancy: t.status === 'occupied' ? Math.min(t.capacity, Math.ceil(t.capacity * 0.75)) : undefined,
+  reservation: t.reservation ? {
+    name: t.reservation.name,
+    time: t.reservation.time,
+    date: new Date().toISOString().split('T')[0],
+    guests: t.reservation.partySize
+  } : undefined
+}));
+
+const mockReservations: Reservation[] = demoReservations.map((r, idx) => ({
+  id: idx + 1,
+  name: r.customerName,
+  time: r.time,
+  date: r.date,
+  guests: r.partySize,
+  tableId: r.tableId ? mockTables.findIndex(t => demoTables.find(dt => dt.id === r.tableId)?.number === t.number) + 1 : null,
+  phone: r.phone,
+  status: r.status === 'pending' ? 'pending' : r.status === 'confirmed' ? 'confirmed' : 'canceled',
+  notes: r.notes
+}));
+
+const initialZones: Zone[] = demoFloorZones.map(z => ({
+  id: z.id,
+  name: z.name,
+  x: z.x,
+  y: z.y,
+  width: z.width,
+  height: z.height,
+  color: z.color
+}));
+
+const initialWalls: WallSegment[] = demoWalls.map(w => ({
+  id: w.id,
+  startX: w.x1,
+  startY: w.y1,
+  endX: w.x2,
+  endY: w.y2
+}));
 
 interface EnhancedFloorPlanProps {
   tables?: Table[];
@@ -140,8 +182,8 @@ export function EnhancedFloorPlan({
   // State
   const [localTables, setLocalTables] = useState<Table[]>(tables);
   const [localReservations, setLocalReservations] = useState<Reservation[]>(reservations);
-  const [walls, setWalls] = useState<WallSegment[]>([]);
-  const [zones, setZones] = useState<Zone[]>([]);
+  const [walls, setWalls] = useState<WallSegment[]>(initialWalls);
+  const [zones, setZones] = useState<Zone[]>(initialZones);
   const [colorTheme, setColorTheme] = useState<TableColorTheme>(DEFAULT_COLORS);
   
   const [isEditMode, setIsEditMode] = useState(editMode);

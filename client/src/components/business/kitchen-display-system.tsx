@@ -32,6 +32,7 @@ import {
   RefreshCw
 } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
+import { demoKitchenOrders } from "@/lib/demo-data";
 
 interface CookingStep {
   step: string;
@@ -75,94 +76,16 @@ const getCategoryIcon = (category: string) => {
   }
 };
 
-// Mock data for demonstration
-const mockOrders: KitchenOrder[] = [
-  {
-    id: "order-001",
-    orderNumber: "#ORD-3945",
-    tableNumber: "8",
-    serverName: "Michael",
-    timestamp: new Date(Date.now() - 10 * 60 * 1000),
-    status: "new",
-    priority: "normal",
-    items: [
-      {
-        id: "item-001",
-        name: "Grilled Salmon",
-        quantity: 2,
-        status: "pending",
-        category: "Mains",
-        specialInstructions: "Cook well done",
-        modifiers: ["No spices", "Extra lemon"],
-        prepTime: 15,
-        cookingSteps: [
-          { step: "Heat grill to medium-high", completed: false },
-          { step: "Season salmon fillet", completed: false },
-          { step: "Grill 5-7 minutes per side", completed: false },
-          { step: "Garnish with lemon", completed: false }
-        ]
-      },
-      {
-        id: "item-002",
-        name: "Caesar Salad",
-        quantity: 1,
-        status: "pending",
-        category: "Starters",
-        prepTime: 5,
-        cookingSteps: [
-          { step: "Prep romaine lettuce", completed: false },
-          { step: "Add croutons and parmesan", completed: false },
-          { step: "Drizzle dressing", completed: false }
-        ]
-      }
-    ]
-  },
-  {
-    id: "order-002",
-    orderNumber: "#ORD-3946",
-    tableNumber: "3",
-    serverName: "Sarah",
-    timestamp: new Date(Date.now() - 5 * 60 * 1000),
-    status: "preparing",
-    priority: "rush",
-    items: [
-      {
-        id: "item-003",
-        name: "Steak Medium Rare",
-        quantity: 1,
-        status: "in_progress",
-        category: "Mains",
-        modifiers: ["Medium-rare", "Extra butter"],
-        prepTime: 12,
-        cookingSteps: [
-          { step: "Season steak generously", completed: true },
-          { step: "Sear 3-4 min each side", completed: true },
-          { step: "Rest for 5 minutes", completed: false },
-          { step: "Plate with sides", completed: false }
-        ]
-      }
-    ]
-  },
-  {
-    id: "order-003",
-    orderNumber: "#ORD-3944",
-    tableNumber: "12",
-    serverName: "John",
-    timestamp: new Date(Date.now() - 25 * 60 * 1000),
-    status: "ready",
-    priority: "normal",
-    items: [
-      {
-        id: "item-004",
-        name: "Fish & Chips",
-        quantity: 2,
-        status: "completed",
-        category: "Mains",
-        prepTime: 10
-      }
-    ]
-  }
-];
+// Use shared demo data from demo-data.ts
+const mockOrders: KitchenOrder[] = demoKitchenOrders.map(order => ({
+  ...order,
+  status: order.status as 'new' | 'preparing' | 'ready' | 'completed',
+  priority: order.priority as 'normal' | 'urgent' | 'rush',
+  items: order.items.map(item => ({
+    ...item,
+    status: item.status as 'pending' | 'in_progress' | 'completed'
+  }))
+}));
 
 interface KitchenDisplaySystemProps {
   businessId?: number;
