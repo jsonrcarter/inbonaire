@@ -518,6 +518,12 @@ export interface IStorage {
   deleteInventoryItem(businessId: number, itemId: number): Promise<boolean>;
   getInventoryTransactions(businessId: number, itemId: number): Promise<InventoryTransaction[]>;
   createInventoryTransaction(transaction: InsertInventoryTransaction): Promise<InventoryTransaction>;
+  
+  // Menu-Inventory Sync methods
+  getMenuItemsByInventoryItem(inventoryItemId: number): Promise<MenuItem[]>;
+  linkMenuItemToInventory(menuItemId: number, inventoryItemId: number): Promise<MenuItem>;
+  unlinkMenuItemFromInventory(menuItemId: number): Promise<MenuItem>;
+  syncMenuItemsFromInventory(inventoryItemId: number): Promise<void>;
 
   // Community Challenge Board methods
   getChallenges(status?: string, type?: string): Promise<CommunityChallenge[]>;
