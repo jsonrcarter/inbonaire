@@ -163,15 +163,15 @@ export default function OrdersPage() {
 
     if (businessType === 'restaurant' || businessType === 'food') {
       return (
-        <Tabs defaultValue="orders" className="w-full">
+        <Tabs defaultValue="restaurant-pos" className="w-full">
           <TabsList className="grid w-full grid-cols-3 h-auto p-1">
-            <TabsTrigger value="orders" className="flex items-center gap-2 py-3">
-              <ClipboardList className="h-4 w-4" />
-              <span>Orders</span>
-            </TabsTrigger>
             <TabsTrigger value="restaurant-pos" className="flex items-center gap-2 py-3 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
               <UtensilsCrossed className="h-4 w-4" />
               <span>Restaurant POS</span>
+            </TabsTrigger>
+            <TabsTrigger value="orders" className="flex items-center gap-2 py-3">
+              <ClipboardList className="h-4 w-4" />
+              <span>Orders</span>
             </TabsTrigger>
             <TabsTrigger value="retail-pos" className="flex items-center gap-2 py-3 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
               <Store className="h-4 w-4" />
@@ -193,15 +193,15 @@ export default function OrdersPage() {
 
     if (businessType === 'retail' || businessType === 'shopping') {
       return (
-        <Tabs defaultValue="orders" className="w-full">
+        <Tabs defaultValue="retail-pos" className="w-full">
           <TabsList className="grid w-full grid-cols-2 h-auto p-1">
-            <TabsTrigger value="orders" className="flex items-center gap-2 py-3">
-              <ClipboardList className="h-4 w-4" />
-              <span>Orders</span>
-            </TabsTrigger>
             <TabsTrigger value="retail-pos" className="flex items-center gap-2 py-3 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
               <Store className="h-4 w-4" />
               <span>Retail POS</span>
+            </TabsTrigger>
+            <TabsTrigger value="orders" className="flex items-center gap-2 py-3">
+              <ClipboardList className="h-4 w-4" />
+              <span>Orders</span>
             </TabsTrigger>
           </TabsList>
           <TabsContent value="orders" className="mt-4">
@@ -216,15 +216,15 @@ export default function OrdersPage() {
 
     if (businessType === 'service' || businessType === 'services') {
       return (
-        <Tabs defaultValue="orders" className="w-full">
+        <Tabs defaultValue="services-pos" className="w-full">
           <TabsList className="grid w-full grid-cols-4 h-auto p-1">
-            <TabsTrigger value="orders" className="flex items-center gap-2 py-3">
-              <ClipboardList className="h-4 w-4" />
-              <span>Orders</span>
-            </TabsTrigger>
             <TabsTrigger value="services-pos" className="flex items-center gap-2 py-3 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
               <Briefcase className="h-4 w-4" />
               <span>Services POS</span>
+            </TabsTrigger>
+            <TabsTrigger value="orders" className="flex items-center gap-2 py-3">
+              <ClipboardList className="h-4 w-4" />
+              <span>Orders</span>
             </TabsTrigger>
             <TabsTrigger value="rental-pos" className="flex items-center gap-2 py-3 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
               <Car className="h-4 w-4" />
@@ -252,22 +252,22 @@ export default function OrdersPage() {
     }
 
     return (
-      <Tabs defaultValue="orders" className="w-full">
+      <Tabs defaultValue="retail-pos" className="w-full">
         <TabsList className="grid w-full grid-cols-2 h-auto p-1">
-          <TabsTrigger value="orders" className="flex items-center gap-2 py-3">
-            <ClipboardList className="h-4 w-4" />
-            <span>Orders</span>
-          </TabsTrigger>
           <TabsTrigger value="retail-pos" className="flex items-center gap-2 py-3 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
             <Store className="h-4 w-4" />
             <span>Retail POS</span>
           </TabsTrigger>
+          <TabsTrigger value="orders" className="flex items-center gap-2 py-3">
+            <ClipboardList className="h-4 w-4" />
+            <span>Orders</span>
+          </TabsTrigger>
         </TabsList>
-        <TabsContent value="orders" className="mt-4">
-          <OrderManagement businessId={business.id} businessType="retail" />
-        </TabsContent>
         <TabsContent value="retail-pos" className="mt-4">
           <RetailPOS businessAccount={businessAccount} business={business} />
+        </TabsContent>
+        <TabsContent value="orders" className="mt-4">
+          <OrderManagement businessId={business.id} businessType="retail" />
         </TabsContent>
       </Tabs>
     );

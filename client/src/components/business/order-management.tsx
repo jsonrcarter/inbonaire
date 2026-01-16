@@ -23,7 +23,14 @@ import {
   MapPin,
   User,
   DollarSign,
-  Calendar
+  Calendar,
+  CalendarCheck,
+  Users,
+  Utensils,
+  Car,
+  Ticket,
+  Scissors,
+  Briefcase
 } from "lucide-react";
 import { format, formatDistanceToNow } from "date-fns";
 
@@ -53,6 +60,22 @@ interface Order {
 interface OrderManagementProps {
   businessId: number;
   businessType: 'restaurant' | 'retail' | 'service';
+}
+
+interface Booking {
+  id: number;
+  customerName: string;
+  customerPhone: string;
+  customerEmail?: string;
+  bookingDate: string;
+  startTime: string;
+  endTime?: string;
+  partySize?: number;
+  serviceType: string;
+  status: 'PENDING' | 'CONFIRMED' | 'CANCELLED' | 'COMPLETED' | 'NO_SHOW';
+  notes?: string;
+  specialRequests?: string;
+  createdAt: string;
 }
 
 const STATUS_FLOW = {
@@ -172,6 +195,175 @@ export function OrderManagement({ businessId, businessType }: OrderManagementPro
     return mockOrders;
   }, [serverOrders, businessType]);
 
+  const mockBookings = useMemo((): Booking[] => {
+    const today = new Date();
+    const tomorrow = new Date(today);
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    const dayAfter = new Date(today);
+    dayAfter.setDate(dayAfter.getDate() + 2);
+    
+    if (businessType === 'restaurant') {
+      return [
+        {
+          id: 1,
+          customerName: "Van der Berg Family",
+          customerPhone: "+599 717-1234",
+          customerEmail: "vanderberg@email.com",
+          bookingDate: today.toISOString().split('T')[0],
+          startTime: "19:00",
+          endTime: "21:00",
+          partySize: 6,
+          serviceType: "Table Reservation",
+          status: "CONFIRMED",
+          notes: "Birthday celebration - surprise cake",
+          specialRequests: "Window seat preferred, high chair needed",
+          createdAt: new Date(Date.now() - 2 * 24 * 60 * 60000).toISOString()
+        },
+        {
+          id: 2,
+          customerName: "Carlos Mendez",
+          customerPhone: "+599 717-5678",
+          bookingDate: today.toISOString().split('T')[0],
+          startTime: "20:30",
+          partySize: 2,
+          serviceType: "Table Reservation",
+          status: "PENDING",
+          specialRequests: "Quiet area, anniversary dinner",
+          createdAt: new Date(Date.now() - 1 * 60 * 60000).toISOString()
+        },
+        {
+          id: 3,
+          customerName: "Tourist Group - Blue Bay",
+          customerPhone: "+599 700-9999",
+          customerEmail: "tours@bluebay.com",
+          bookingDate: tomorrow.toISOString().split('T')[0],
+          startTime: "13:00",
+          endTime: "15:00",
+          partySize: 12,
+          serviceType: "Group Dining",
+          status: "CONFIRMED",
+          notes: "Pre-paid group lunch package",
+          specialRequests: "Vegetarian options needed for 3 guests",
+          createdAt: new Date(Date.now() - 5 * 24 * 60 * 60000).toISOString()
+        },
+        {
+          id: 4,
+          customerName: "Lisa Johnson",
+          customerPhone: "+599 717-3333",
+          bookingDate: dayAfter.toISOString().split('T')[0],
+          startTime: "18:30",
+          partySize: 4,
+          serviceType: "Table Reservation",
+          status: "CONFIRMED",
+          createdAt: new Date(Date.now() - 3 * 24 * 60 * 60000).toISOString()
+        }
+      ];
+    } else if (businessType === 'service') {
+      return [
+        {
+          id: 1,
+          customerName: "Sophie Martinez",
+          customerPhone: "+599 717-4444",
+          customerEmail: "sophie.m@email.com",
+          bookingDate: today.toISOString().split('T')[0],
+          startTime: "10:00",
+          endTime: "11:30",
+          serviceType: "Hair Styling & Color",
+          status: "CONFIRMED",
+          notes: "Regular client - balayage touch-up",
+          specialRequests: "Prefers Maria as stylist",
+          createdAt: new Date(Date.now() - 1 * 24 * 60 * 60000).toISOString()
+        },
+        {
+          id: 2,
+          customerName: "John Peterson",
+          customerPhone: "+599 717-5555",
+          bookingDate: today.toISOString().split('T')[0],
+          startTime: "14:00",
+          endTime: "15:00",
+          serviceType: "Car Rental - SUV",
+          status: "PENDING",
+          notes: "Pickup at airport",
+          specialRequests: "GPS and child seat needed",
+          createdAt: new Date(Date.now() - 2 * 60 * 60000).toISOString()
+        },
+        {
+          id: 3,
+          customerName: "Emma & David Wilson",
+          customerPhone: "+599 717-6666",
+          customerEmail: "wilsonfamily@email.com",
+          bookingDate: tomorrow.toISOString().split('T')[0],
+          startTime: "09:00",
+          endTime: "17:00",
+          serviceType: "Snorkeling Tour",
+          status: "CONFIRMED",
+          partySize: 2,
+          notes: "Honeymoon couple - complimentary champagne",
+          specialRequests: "Underwater camera rental",
+          createdAt: new Date(Date.now() - 4 * 24 * 60 * 60000).toISOString()
+        },
+        {
+          id: 4,
+          customerName: "Resort Palm Beach",
+          customerPhone: "+599 717-7777",
+          customerEmail: "concierge@palmbeach.com",
+          bookingDate: dayAfter.toISOString().split('T')[0],
+          startTime: "08:00",
+          endTime: "12:00",
+          serviceType: "Massage & Spa Package",
+          status: "CONFIRMED",
+          partySize: 4,
+          notes: "Corporate booking - 4 guests",
+          createdAt: new Date(Date.now() - 2 * 24 * 60 * 60000).toISOString()
+        }
+      ];
+    } else {
+      return [
+        {
+          id: 1,
+          customerName: "Michael Brown",
+          customerPhone: "+599 717-8888",
+          bookingDate: today.toISOString().split('T')[0],
+          startTime: "11:00",
+          serviceType: "Product Pickup",
+          status: "CONFIRMED",
+          notes: "Pre-ordered items ready for collection",
+          specialRequests: "Large order - may need help to car",
+          createdAt: new Date(Date.now() - 1 * 24 * 60 * 60000).toISOString()
+        },
+        {
+          id: 2,
+          customerName: "Anna Chen",
+          customerPhone: "+599 717-9999",
+          customerEmail: "anna.chen@email.com",
+          bookingDate: tomorrow.toISOString().split('T')[0],
+          startTime: "15:00",
+          serviceType: "Personal Shopping Appointment",
+          status: "PENDING",
+          partySize: 2,
+          notes: "VIP customer - anniversary gift shopping",
+          createdAt: new Date(Date.now() - 3 * 60 * 60000).toISOString()
+        },
+        {
+          id: 3,
+          customerName: "Beach Resort Store",
+          customerPhone: "+599 700-1111",
+          customerEmail: "purchasing@beachresort.com",
+          bookingDate: dayAfter.toISOString().split('T')[0],
+          startTime: "09:00",
+          serviceType: "Wholesale Order Consultation",
+          status: "CONFIRMED",
+          notes: "Quarterly bulk order discussion",
+          createdAt: new Date(Date.now() - 5 * 24 * 60 * 60000).toISOString()
+        }
+      ];
+    }
+  }, [businessType]);
+
+  const upcomingBookings = mockBookings.filter(b => 
+    ['PENDING', 'CONFIRMED'].includes(b.status)
+  );
+
   const updateStatusMutation = useMutation({
     mutationFn: async ({ orderId, status }: { orderId: number; status: string }) => {
       return apiRequest('PATCH', `/api/orders/${orderId}/status`, { status });
@@ -279,6 +471,10 @@ export function OrderManagement({ businessId, businessType }: OrderManagementPro
             <Clock className="h-4 w-4" />
             {t("business.orders.active")} ({activeOrders.length})
           </TabsTrigger>
+          <TabsTrigger value="bookings" className="flex items-center gap-2">
+            <CalendarCheck className="h-4 w-4" />
+            Bookings ({upcomingBookings.length})
+          </TabsTrigger>
           <TabsTrigger value="completed" className="flex items-center gap-2">
             <CheckCircle className="h-4 w-4" />
             {t("business.orders.history")} ({completedOrders.length})
@@ -369,6 +565,144 @@ export function OrderManagement({ businessId, businessType }: OrderManagementPro
                               {t("business.orders.actions.cancel")}
                             </Button>
                           )}
+                        </div>
+                      </div>
+                    </CardContent>
+                  </Card>
+                );
+              })}
+            </div>
+          )}
+        </TabsContent>
+
+        <TabsContent value="bookings" className="mt-4">
+          {mockBookings.length === 0 ? (
+            <Card>
+              <CardContent className="flex flex-col items-center justify-center py-12">
+                <CalendarCheck className="h-12 w-12 text-muted-foreground mb-4" />
+                <h3 className="font-medium mb-2">No Upcoming Bookings</h3>
+                <p className="text-muted-foreground text-center">
+                  When customers make reservations or appointments, they will appear here.
+                </p>
+              </CardContent>
+            </Card>
+          ) : (
+            <div className="space-y-4">
+              <div className="flex items-center justify-between mb-4">
+                <h3 className="text-lg font-semibold">Customer Bookings & Reservations</h3>
+                <Badge variant="outline" className="text-sm">
+                  {upcomingBookings.length} upcoming
+                </Badge>
+              </div>
+              
+              {mockBookings.map((booking) => {
+                const getBookingIcon = () => {
+                  if (businessType === 'restaurant') return Utensils;
+                  if (booking.serviceType.toLowerCase().includes('car') || booking.serviceType.toLowerCase().includes('rental')) return Car;
+                  if (booking.serviceType.toLowerCase().includes('tour') || booking.serviceType.toLowerCase().includes('snorkel')) return Ticket;
+                  if (booking.serviceType.toLowerCase().includes('hair') || booking.serviceType.toLowerCase().includes('spa')) return Scissors;
+                  return Briefcase;
+                };
+                const BookingIcon = getBookingIcon();
+                
+                const getStatusColor = (status: string) => {
+                  switch (status) {
+                    case 'CONFIRMED': return 'bg-green-500';
+                    case 'PENDING': return 'bg-yellow-500';
+                    case 'CANCELLED': return 'bg-red-500';
+                    case 'COMPLETED': return 'bg-blue-500';
+                    case 'NO_SHOW': return 'bg-gray-500';
+                    default: return 'bg-gray-400';
+                  }
+                };
+                
+                const bookingDate = new Date(booking.bookingDate);
+                const isToday = bookingDate.toDateString() === new Date().toDateString();
+                const isTomorrow = bookingDate.toDateString() === new Date(Date.now() + 24 * 60 * 60000).toDateString();
+                
+                return (
+                  <Card key={booking.id} className={`hover:shadow-md transition-shadow ${isToday ? 'border-l-4 border-l-green-500' : ''}`}>
+                    <CardContent className="p-4">
+                      <div className="flex flex-col lg:flex-row gap-4 lg:items-start justify-between">
+                        <div className="flex-1 space-y-3">
+                          <div className="flex items-center gap-3 flex-wrap">
+                            <Badge className={`${getStatusColor(booking.status)} text-white`}>
+                              {booking.status}
+                            </Badge>
+                            <div className="flex items-center gap-2 text-sm font-medium">
+                              <BookingIcon className="h-4 w-4 text-primary" />
+                              {booking.serviceType}
+                            </div>
+                            {isToday && (
+                              <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200">
+                                Today
+                              </Badge>
+                            )}
+                            {isTomorrow && (
+                              <Badge variant="outline" className="bg-blue-50 text-blue-700 border-blue-200">
+                                Tomorrow
+                              </Badge>
+                            )}
+                          </div>
+                          
+                          <div className="flex flex-wrap gap-4 text-sm">
+                            <span className="flex items-center gap-1 font-medium">
+                              <User className="h-4 w-4 text-muted-foreground" />
+                              {booking.customerName}
+                            </span>
+                            <span className="flex items-center gap-1 text-muted-foreground">
+                              <Phone className="h-4 w-4" />
+                              {booking.customerPhone}
+                            </span>
+                            {booking.partySize && (
+                              <span className="flex items-center gap-1 text-muted-foreground">
+                                <Users className="h-4 w-4" />
+                                {booking.partySize} {booking.partySize === 1 ? 'guest' : 'guests'}
+                              </span>
+                            )}
+                          </div>
+                          
+                          <div className="flex flex-wrap gap-4 text-sm text-muted-foreground">
+                            <span className="flex items-center gap-1">
+                              <Calendar className="h-4 w-4" />
+                              {format(bookingDate, 'EEE, MMM d, yyyy')}
+                            </span>
+                            <span className="flex items-center gap-1">
+                              <Clock className="h-4 w-4" />
+                              {booking.startTime}
+                              {booking.endTime && ` - ${booking.endTime}`}
+                            </span>
+                          </div>
+                          
+                          {(booking.notes || booking.specialRequests) && (
+                            <div className="bg-muted/50 rounded-lg p-3 text-sm space-y-1">
+                              {booking.notes && (
+                                <p><span className="font-medium">Notes:</span> {booking.notes}</p>
+                              )}
+                              {booking.specialRequests && (
+                                <p><span className="font-medium">Special Requests:</span> {booking.specialRequests}</p>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                        
+                        <div className="flex gap-2 lg:flex-col">
+                          {booking.status === 'PENDING' && (
+                            <Button size="sm" className="bg-green-600 hover:bg-green-700">
+                              <CheckCircle className="h-4 w-4 mr-1" />
+                              Confirm
+                            </Button>
+                          )}
+                          {booking.status === 'CONFIRMED' && (
+                            <Button size="sm" variant="outline">
+                              <CheckCircle className="h-4 w-4 mr-1" />
+                              Check In
+                            </Button>
+                          )}
+                          <Button size="sm" variant="ghost">
+                            <Phone className="h-4 w-4 mr-1" />
+                            Call
+                          </Button>
                         </div>
                       </div>
                     </CardContent>

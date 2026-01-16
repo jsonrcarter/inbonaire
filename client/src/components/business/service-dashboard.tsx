@@ -315,6 +315,10 @@ export function ServiceDashboard({ businessAccount, business, initialTab = "over
       <Tabs value={activeTab} onValueChange={handleTabChange}>
         <ScrollArea className="w-full whitespace-nowrap mb-4">
           <TabsList className="inline-flex w-max">
+            <TabsTrigger value="myteam" className="flex items-center gap-2">
+              <Users className="h-4 w-4" />
+              My Team
+            </TabsTrigger>
             <TabsTrigger value="overview" className="flex items-center gap-2">
               <Home className="h-4 w-4" />
               {t("business.dashboard.tabs.overview")}
@@ -338,10 +342,6 @@ export function ServiceDashboard({ businessAccount, business, initialTab = "over
             <TabsTrigger value="settings" className="flex items-center gap-2">
               <Building2 className="h-4 w-4" />
               {t("business.dashboard.tabs.myBusiness", "My Business")}
-            </TabsTrigger>
-            <TabsTrigger value="myteam" className="flex items-center gap-2">
-              <Users className="h-4 w-4" />
-              My Team
             </TabsTrigger>
           </TabsList>
           <ScrollBar orientation="horizontal" />

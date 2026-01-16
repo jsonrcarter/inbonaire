@@ -402,6 +402,10 @@ export default function BusinessDashboardPage() {
               <div className="container mx-auto px-6">
                 <ScrollArea className="w-full whitespace-nowrap">
                   <TabsList className="inline-flex w-max h-12 p-1 bg-transparent">
+                    <TabsTrigger value="staff" className="flex items-center gap-2 px-4" data-testid="tab-my-team">
+                      <Users className="h-4 w-4" />
+                      <span>My Team</span>
+                    </TabsTrigger>
                     <TabsTrigger value="overview" className="flex items-center gap-2 px-4" data-testid="tab-overview">
                       <Store className="h-4 w-4" />
                       <span>Overview</span>
@@ -429,10 +433,6 @@ export default function BusinessDashboardPage() {
                     <TabsTrigger value="scanner" className="flex items-center gap-2 px-4" data-testid="tab-scanner">
                       <Eye className="h-4 w-4" />
                       <span>Scanner</span>
-                    </TabsTrigger>
-                    <TabsTrigger value="staff" className="flex items-center gap-2 px-4" data-testid="tab-my-team">
-                      <Users className="h-4 w-4" />
-                      <span>My Team</span>
                     </TabsTrigger>
                   </TabsList>
                   <ScrollBar orientation="horizontal" />
