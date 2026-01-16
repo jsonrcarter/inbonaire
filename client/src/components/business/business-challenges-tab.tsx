@@ -65,6 +65,7 @@ interface CommunityChallenge {
   shareCount: number;
   isSponsored: boolean;
   createdAt: string;
+  steps?: { stepNumber: number; description: string }[];
 }
 
 interface ChallengeStep {
@@ -101,8 +102,8 @@ const challengeTypes = [
   { value: 'CHECK_IN', label: 'Check-in Challenge', icon: MapPin },
   { value: 'PURCHASE_GOAL', label: 'Purchase Goal', icon: Target },
   { value: 'TRIVIA', label: 'Trivia Challenge', icon: Star },
-  { value: 'SOCIAL_SHARE', label: 'Social Share', icon: Share2 },
   { value: 'SCAVENGER_HUNT', label: 'Scavenger Hunt', icon: Gift },
+  { value: 'OTHER', label: '*Other', icon: Trophy },
 ];
 
 export function BusinessChallengesTab({ businessId, businessName }: BusinessChallengesTabProps) {
@@ -127,6 +128,7 @@ export function BusinessChallengesTab({ businessId, businessName }: BusinessChal
     rules: "",
     isSponsored: false,
     totalSteps: 8,
+    steps: [] as { stepNumber: number; description: string }[],
   });
 
   const { data: challenges = [], isLoading } = useQuery<CommunityChallenge[]>({
@@ -196,6 +198,7 @@ export function BusinessChallengesTab({ businessId, businessName }: BusinessChal
       rules: "",
       isSponsored: false,
       totalSteps: 8,
+      steps: [],
     });
   };
 
@@ -225,6 +228,7 @@ export function BusinessChallengesTab({ businessId, businessName }: BusinessChal
       rules: challenge.rules || "",
       isSponsored: challenge.isSponsored,
       totalSteps: 8,
+      steps: challenge.steps || [],
     });
     setIsEditDialogOpen(true);
   };
@@ -420,6 +424,7 @@ export function BusinessChallengesTab({ businessId, businessName }: BusinessChal
             onSubmit={handleCreateChallenge}
             isSubmitting={createChallengeMutation.isPending}
             submitLabel="Create Challenge"
+            businessId={businessId}
           />
         </DialogContent>
       </Dialog>
@@ -450,6 +455,8 @@ export function BusinessChallengesTab({ businessId, businessName }: BusinessChal
             }}
             isSubmitting={updateChallengeMutation.isPending}
             submitLabel="Save Changes"
+            businessId={businessId}
+            challengeId={selectedChallenge?.id}
           />
         </DialogContent>
       </Dialog>
@@ -690,14 +697,52 @@ interface ChallengeFormProps {
     rules: string;
     isSponsored: boolean;
     totalSteps: number;
+    steps: { stepNumber: number; description: string }[];
   };
   setFormData: (data: any) => void;
   onSubmit: () => void;
   isSubmitting: boolean;
   submitLabel: string;
+  businessId: number;
+  challengeId?: number;
 }
 
-function ChallengeForm({ formData, setFormData, onSubmit, isSubmitting, submitLabel }: ChallengeFormProps) {
+function ChallengeForm({ formData, setFormData, onSubmit, isSubmitting, submitLabel, businessId, challengeId }: ChallengeFormProps) {
+  const addStep = () => {
+    if (formData.steps.length >= 8) return;
+    const newStepNumber = formData.steps.length + 1;
+    setFormData({
+      ...formData,
+      steps: [...formData.steps, { stepNumber: newStepNumber, description: "" }]
+    });
+  };
+
+  const updateStep = (stepNumber: number, description: string) => {
+    setFormData({
+      ...formData,
+      steps: formData.steps.map(s => 
+        s.stepNumber === stepNumber ? { ...s, description } : s
+      )
+    });
+  };
+
+  const removeStep = (stepNumber: number) => {
+    const updatedSteps = formData.steps
+      .filter(s => s.stepNumber !== stepNumber)
+      .map((s, index) => ({ ...s, stepNumber: index + 1 }));
+    setFormData({ ...formData, steps: updatedSteps });
+  };
+
+  const downloadQRCode = (stepNumber: number) => {
+    const canvas = document.querySelector(`#step-qr-${stepNumber} canvas`) as HTMLCanvasElement;
+    if (canvas) {
+      const link = document.createElement('a');
+      link.download = `challenge-step-${stepNumber}-qr.png`;
+      link.href = canvas.toDataURL('image/png');
+      link.click();
+    }
+  };
+
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-2 gap-4">
@@ -818,15 +863,94 @@ function ChallengeForm({ formData, setFormData, onSubmit, isSubmitting, submitLa
         </div>
       </div>
 
-      <div className="bg-muted/50 rounded-lg p-4">
-        <div className="flex items-center gap-2 mb-2">
-          <QrCode className="h-5 w-5 text-primary" />
-          <span className="font-medium">8-Step QR Code System</span>
+      {/* Challenge Steps Section */}
+      <div className="border rounded-lg p-4 space-y-4">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <QrCode className="h-5 w-5 text-primary" />
+            <span className="font-medium">Challenge Steps (Max 8)</span>
+          </div>
+          <Button 
+            type="button" 
+            variant="outline" 
+            size="sm"
+            onClick={addStep}
+            disabled={formData.steps.length >= 8}
+          >
+            <Plus className="h-4 w-4 mr-1" />
+            Add Step
+          </Button>
         </div>
+        
         <p className="text-sm text-muted-foreground">
-          After creating this challenge, you'll be able to generate 8 unique QR codes. 
-          Place these at different locations for participants to scan and track their progress.
+          Add steps that participants need to complete. Each step will automatically generate a unique QR code.
         </p>
+
+        {formData.steps.length === 0 ? (
+          <div className="text-center py-6 bg-muted/30 rounded-lg border border-dashed">
+            <QrCode className="h-8 w-8 mx-auto text-muted-foreground/50 mb-2" />
+            <p className="text-sm text-muted-foreground">No steps added yet</p>
+            <p className="text-xs text-muted-foreground">Click "Add Step" to create challenge steps with QR codes</p>
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {formData.steps.map((step) => (
+              <div key={step.stepNumber} className="flex gap-3 items-start p-3 bg-muted/30 rounded-lg border">
+                <div className="flex-shrink-0 w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center">
+                  <span className="text-sm font-medium text-primary">{step.stepNumber}</span>
+                </div>
+                
+                <div className="flex-1 min-w-0">
+                  <Textarea
+                    value={step.description}
+                    onChange={(e) => updateStep(step.stepNumber, e.target.value)}
+                    placeholder={`Describe what participants need to do for step ${step.stepNumber}...`}
+                    rows={2}
+                    className="text-sm"
+                  />
+                </div>
+                
+                {/* QR Code Thumbnail - only show when step has description AND editing existing challenge */}
+                {step.description.trim() && challengeId ? (
+                  <div id={`step-qr-${step.stepNumber}`} className="flex-shrink-0 flex flex-col items-center gap-1">
+                    <SecureQRCode
+                      qrType="CHALLENGE_STEP"
+                      referenceId={challengeId * 10 + step.stepNumber}
+                      businessId={businessId}
+                      singleUse={false}
+                      size={48}
+                      showDownload={false}
+                      className="border rounded"
+                    />
+                    <Button 
+                      type="button" 
+                      variant="ghost" 
+                      size="sm" 
+                      className="h-6 px-2 text-xs"
+                      onClick={() => downloadQRCode(step.stepNumber)}
+                    >
+                      <Download className="h-3 w-3" />
+                    </Button>
+                  </div>
+                ) : step.description.trim() ? (
+                  <div className="flex-shrink-0 w-12 h-12 rounded border bg-muted/50 flex items-center justify-center" title="QR code will be generated after saving">
+                    <QrCode className="h-5 w-5 text-muted-foreground/50" />
+                  </div>
+                ) : null}
+                
+                <Button 
+                  type="button" 
+                  variant="ghost" 
+                  size="sm"
+                  className="flex-shrink-0 text-destructive hover:bg-destructive/10"
+                  onClick={() => removeStep(step.stepNumber)}
+                >
+                  <Trash2 className="h-4 w-4" />
+                </Button>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
       <DialogFooter>

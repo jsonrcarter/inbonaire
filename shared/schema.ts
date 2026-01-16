@@ -578,8 +578,8 @@ export const challengeTypeEnum = pgEnum('challenge_type', [
   'CHECK_IN', 
   'PURCHASE_GOAL',
   'TRIVIA',
-  'SOCIAL_SHARE',
-  'SCAVENGER_HUNT'
+  'SCAVENGER_HUNT',
+  'OTHER'
 ]);
 
 export const challengeStatusEnum = pgEnum('challenge_status', [
@@ -1915,6 +1915,7 @@ export const communityChallenges = pgTable("community_challenges", {
   prizeValue: decimal("prize_value", { precision: 10, scale: 2 }),
   rules: text("rules"),
   requirements: json("requirements"), // Flexible requirements object
+  steps: json("steps").$type<{ stepNumber: number; description: string }[]>(), // Challenge steps (max 8)
   viewCount: integer("view_count").default(0),
   shareCount: integer("share_count").default(0),
   isSponsored: boolean("is_sponsored").default(false),

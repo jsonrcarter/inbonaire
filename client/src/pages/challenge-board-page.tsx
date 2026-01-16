@@ -40,7 +40,7 @@ function ChallengeCard({ challenge, onParticipate, onViewDetails }: ChallengeCar
       case 'PHOTO_CONTEST': return <Camera className="h-4 w-4" />;
       case 'CHECK_IN': return <MapPin className="h-4 w-4" />;
       case 'PURCHASE_GOAL': return <ShoppingBag className="h-4 w-4" />;
-      case 'SOCIAL_SHARE': return <Share2 className="h-4 w-4" />;
+      case 'OTHER': return <Trophy className="h-4 w-4" />;
       case 'REVIEW_CHALLENGE': return <Star className="h-4 w-4" />;
       case 'LOYALTY_POINTS': return <Gift className="h-4 w-4" />;
       case 'COMMUNITY_GOAL': return <Users className="h-4 w-4" />;
@@ -230,18 +230,18 @@ export default function ChallengeBoardPage() {
     },
     {
       id: 5,
-      title: "Social Media Star",
-      description: "Share your experience at our shop on social media with #BonaireShopping to win amazing prizes!",
+      title: "Island Treasures Hunt",
+      description: "Complete our custom treasure hunt across the island to discover hidden gems and win prizes!",
       businessName: "Island Treasures Shop",
       businessId: 5,
-      type: 'SOCIAL_SHARE',
+      type: 'OTHER',
       status: 'COMPLETED',
       startDate: new Date('2024-01-01'),
       endDate: new Date('2024-06-30'),
       participants: 89,
       prize: "Shopping voucher $100",
       imageUrl: "https://images.unsplash.com/photo-1441986300917-64674bd600d8?w=400&h=400&fit=crop",
-      requirements: "Must include #BonaireShopping hashtag",
+      requirements: "Complete all custom challenges",
       isParticipating: true,
       hasCompleted: true,
     },
@@ -354,6 +354,22 @@ export default function ChallengeBoardPage() {
                 </div>
               )}
               
+              {selectedChallenge.steps && selectedChallenge.steps.length > 0 && (
+                <div>
+                  <h3 className="font-semibold text-foreground mb-3">Challenge Steps</h3>
+                  <div className="space-y-2">
+                    {selectedChallenge.steps.map((step: { stepNumber: number; description: string }) => (
+                      <div key={step.stepNumber} className="flex items-start gap-3 p-3 bg-muted/50 rounded-lg border">
+                        <div className="flex-shrink-0 w-6 h-6 rounded-full bg-primary/10 flex items-center justify-center">
+                          <span className="text-xs font-medium text-primary">{step.stepNumber}</span>
+                        </div>
+                        <p className="text-sm text-muted-foreground flex-1">{step.description}</p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+              
               {selectedChallenge.prizeDescription && (
                 <div>
                   <h3 className="font-semibold text-foreground mb-2">Prize</h3>
@@ -447,7 +463,7 @@ export default function ChallengeBoardPage() {
                 <SelectItem value="PHOTO_CONTEST">Photo Contest</SelectItem>
                 <SelectItem value="CHECK_IN">Check-in</SelectItem>
                 <SelectItem value="PURCHASE_GOAL">Purchase Goal</SelectItem>
-                <SelectItem value="SOCIAL_SHARE">Social Share</SelectItem>
+                <SelectItem value="OTHER">*Other</SelectItem>
                 <SelectItem value="REVIEW_CHALLENGE">Reviews</SelectItem>
                 <SelectItem value="LOYALTY_POINTS">Loyalty Points</SelectItem>
                 <SelectItem value="COMMUNITY_GOAL">Community Goal</SelectItem>
