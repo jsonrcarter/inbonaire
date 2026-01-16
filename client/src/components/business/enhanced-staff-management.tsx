@@ -230,11 +230,11 @@ export function EnhancedStaffManagement() {
   }));
 
   // Queries
-  const { data: apiEmployees = [], isLoading: employeesLoading } = useQuery<Employee[]>({
+  const { data: apiEmployees = [], isLoading: employeesLoading, isError: employeesError } = useQuery<Employee[]>({
     queryKey: ["/api/business/staff"],
   });
 
-  const { data: apiTimeRecords = [], refetch: refetchRecords } = useQuery<TimeRecord[]>({
+  const { data: apiTimeRecords = [], refetch: refetchRecords, isError: recordsError } = useQuery<TimeRecord[]>({
     queryKey: ["/api/business/staff/time-records"],
   });
 
@@ -242,9 +242,9 @@ export function EnhancedStaffManagement() {
     queryKey: ["/api/business/staff/schedules"],
   });
 
-  // Use API data if available, otherwise use demo data
-  const employees = apiEmployees.length > 0 ? apiEmployees : mockEmployees;
-  const timeRecords = apiTimeRecords.length > 0 ? apiTimeRecords : mockTimeRecords;
+  // Use API data if available and no errors, otherwise use demo data
+  const employees = (!employeesError && apiEmployees.length > 0) ? apiEmployees : mockEmployees;
+  const timeRecords = (!recordsError && apiTimeRecords.length > 0) ? apiTimeRecords : mockTimeRecords;
   const schedules = apiSchedules;
 
   const { data: passwordStatus } = useQuery<{ hasPassword: boolean }>({

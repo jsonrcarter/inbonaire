@@ -95,7 +95,7 @@ export function KitchenDisplaySystem({ businessId }: KitchenDisplaySystemProps) 
   const { toast } = useToast();
   const queryClient = useQueryClient();
   
-  const { data: realOrders = [] } = useQuery<any[]>({
+  const { data: realOrders = [], isError: ordersError } = useQuery<any[]>({
     queryKey: [`/api/business/orders/${businessId}`],
     enabled: !!businessId,
     refetchInterval: 10000,
@@ -132,7 +132,9 @@ export function KitchenDisplaySystem({ businessId }: KitchenDisplaySystemProps) 
       });
   };
 
-  const kitchenOrders = businessId ? mapOrdersToKitchen(realOrders) : mockOrders;
+  // Use API data if available and no errors, otherwise use demo data
+  const mappedRealOrders = mapOrdersToKitchen(realOrders);
+  const kitchenOrders = (businessId && !ordersError && mappedRealOrders.length > 0) ? mappedRealOrders : mockOrders;
   const [orders, setOrders] = useState<KitchenOrder[]>(kitchenOrders);
   const [activeCategory, setActiveCategory] = useState("All");
   const [hideCompleted, setHideCompleted] = useState(true);
