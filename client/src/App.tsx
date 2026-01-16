@@ -53,12 +53,14 @@ import AdminMigrationPage from "@/pages/admin-migration-page";
 import AdminCreditsPage from "@/pages/admin-credits-page";
 import SupportDashboardPage from "@/pages/support-dashboard-page";
 import AdminDashboardPage from "@/pages/admin-dashboard-page";
+import TeamsDashboardPage from "@/pages/teams-dashboard-page";
 
 import MyPeoplePage from '@/pages/my-people-page';
 import BusinessProfilePage from '@/pages/business-profile-page';
 
 // Import Teams components
 import { TeamsWrapper } from '@/components/teams/teams-wrapper';
+import { OrderNotificationBanner } from '@/components/order-notifications';
 
 // Import route protection components
 import { ProtectedRoute } from "@/lib/protected-route";
@@ -155,10 +157,12 @@ export default function App() {
                               <ProtectedRoute path="/admin/credits" component={AdminCreditsPage} />
                               <ProtectedRoute path="/admin-dashboard" component={AdminDashboardPage} />
                               <ProtectedRoute path="/support-dashboard" component={SupportDashboardPage} />
+                              <Route path="/teams" component={TeamsDashboardPage} />
                               <Route component={NotFound} />
                             </Switch>
                             <BottomNavigation />
                             <TeamsWrapper />
+                            <OrderNotificationBanner />
                             <Toaster />
                             </div>
                           </Router>

@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Clock, X, ChevronUp } from "lucide-react";
@@ -19,11 +20,8 @@ interface ClockStatusResponse {
   session: ClockSession | null;
 }
 
-interface ClockedInIndicatorProps {
-  onOpenPortal: () => void;
-}
-
-export function ClockedInIndicator({ onOpenPortal }: ClockedInIndicatorProps) {
+export function ClockedInIndicator() {
+  const [, navigate] = useLocation();
   const [isMinimized, setIsMinimized] = useState(false);
   const [elapsedTime, setElapsedTime] = useState("");
 
@@ -60,6 +58,10 @@ export function ClockedInIndicator({ onOpenPortal }: ClockedInIndicatorProps) {
   }
 
   const { session } = clockStatus;
+
+  const handleOpenTeams = () => {
+    navigate("/teams");
+  };
 
   if (isMinimized) {
     return (
@@ -103,7 +105,7 @@ export function ClockedInIndicator({ onOpenPortal }: ClockedInIndicatorProps) {
         </div>
 
         <Button
-          onClick={onOpenPortal}
+          onClick={handleOpenTeams}
           className="w-full bg-white text-green-700 hover:bg-green-50 font-semibold"
         >
           <ChevronUp className="h-4 w-4 mr-2" />

@@ -6358,6 +6358,63 @@ app.post("/api/business/setup", async (req, res) => {
     }
   });
 
+  // Get messages for a specific order (customer view)
+  app.get('/api/orders/:orderId/messages', authMiddleware, async (req, res) => {
+    try {
+      const orderId = parseInt(req.params.orderId);
+      const order = await storage.getOrder(orderId);
+      
+      if (!order) {
+        return res.status(404).json({ error: 'Order not found' });
+      }
+      
+      // Verify the user owns this order
+      if (order.userId !== req.user!.id) {
+        return res.status(403).json({ error: 'Access denied' });
+      }
+      
+      const messages = await storage.getMessagesByOrder(orderId);
+      res.json(messages);
+    } catch (error) {
+      logger.error('Error fetching order messages:', error);
+      res.status(500).json({ error: 'Failed to fetch order messages' });
+    }
+  });
+
+  // Get all unread order messages for the user (notifications)
+  app.get('/api/orders/notifications/unread', authMiddleware, async (req, res) => {
+    try {
+      const messages = await storage.getMessagesByRecipient(req.user!.id);
+      // Filter for unread order-related messages
+      const unreadOrderMessages = messages.filter(m => m.orderId && !m.isRead);
+      res.json(unreadOrderMessages);
+    } catch (error) {
+      logger.error('Error fetching unread order notifications:', error);
+      res.status(500).json({ error: 'Failed to fetch notifications' });
+    }
+  });
+
+  // Mark order message as read
+  app.patch('/api/orders/messages/:messageId/read', authMiddleware, async (req, res) => {
+    try {
+      const messageId = parseInt(req.params.messageId);
+      
+      // Get the message to verify ownership
+      const messages = await storage.getMessagesByRecipient(req.user!.id);
+      const message = messages.find(m => m.id === messageId);
+      
+      if (!message) {
+        return res.status(404).json({ error: 'Message not found or not authorized' });
+      }
+      
+      await storage.markMessageAsRead(messageId);
+      res.json({ success: true });
+    } catch (error) {
+      logger.error('Error marking message as read:', error);
+      res.status(500).json({ error: 'Failed to mark message as read' });
+    }
+  });
+
   // Get business orders (orders received by the business)
   app.get('/api/business/orders/:businessId', authMiddleware, async (req, res) => {
     try {
@@ -13009,6 +13066,99 @@ app.post("/api/business/setup", async (req, res) => {
     } catch (error: any) {
       logger.error('Error fetching team members:', error);
       res.status(500).json({ error: 'Failed to fetch team members' });
+    }
+  });
+
+  // Send message to customer about their order (employee portal)
+  app.post('/api/teams/orders/:orderId/message', authMiddleware, async (req, res) => {
+    try {
+      const userId = req.user!.id;
+      const orderId = parseInt(req.params.orderId);
+      const { content, messageType } = req.body;
+      
+      const session = await storage.getActiveClockSession(userId);
+      if (!session) {
+        return res.status(403).json({ error: 'Messaging requires active clock-in session' });
+      }
+
+      // Verify the order belongs to this business
+      const order = await storage.getOrder(orderId);
+      if (!order || order.businessId !== session.businessId) {
+        return res.status(404).json({ error: 'Order not found' });
+      }
+
+      // Send the message directly linked to the order
+      const message = await storage.createMessage({
+        senderId: userId,
+        recipientId: order.userId,
+        orderId: orderId,
+        content: content,
+        messageType: messageType === 'quick' ? 'SYSTEM' : 'TEXT',
+        isRead: false
+      });
+
+      // TODO: Send push notification to customer
+
+      res.json({ success: true, message });
+    } catch (error: any) {
+      logger.error('Error sending order message:', error);
+      res.status(500).json({ error: 'Failed to send message' });
+    }
+  });
+
+  // Update order status (employee portal)
+  app.patch('/api/teams/orders/:orderId/status', authMiddleware, async (req, res) => {
+    try {
+      const userId = req.user!.id;
+      const orderId = parseInt(req.params.orderId);
+      const { status } = req.body;
+      
+      const session = await storage.getActiveClockSession(userId);
+      if (!session) {
+        return res.status(403).json({ error: 'Order updates require active clock-in session' });
+      }
+
+      // Verify the order belongs to this business
+      const order = await storage.getOrder(orderId);
+      if (!order || order.businessId !== session.businessId) {
+        return res.status(404).json({ error: 'Order not found' });
+      }
+
+      const validStatuses = ['PENDING', 'PREPARING', 'READY', 'COMPLETED', 'CANCELLED'];
+      if (!validStatuses.includes(status)) {
+        return res.status(400).json({ error: 'Invalid status' });
+      }
+
+      const updatedOrder = await storage.updateOrder(orderId, { status });
+      res.json({ success: true, order: updatedOrder });
+    } catch (error: any) {
+      logger.error('Error updating order status:', error);
+      res.status(500).json({ error: 'Failed to update order status' });
+    }
+  });
+
+  // Get messages for an order (employee portal)
+  app.get('/api/teams/orders/:orderId/messages', authMiddleware, async (req, res) => {
+    try {
+      const userId = req.user!.id;
+      const orderId = parseInt(req.params.orderId);
+      
+      const session = await storage.getActiveClockSession(userId);
+      if (!session) {
+        return res.status(403).json({ error: 'Messages access requires active clock-in session' });
+      }
+
+      // Verify the order belongs to this business
+      const order = await storage.getOrder(orderId);
+      if (!order || order.businessId !== session.businessId) {
+        return res.status(404).json({ error: 'Order not found' });
+      }
+
+      const messages = await storage.getMessagesByOrder(orderId);
+      res.json(messages);
+    } catch (error: any) {
+      logger.error('Error fetching order messages:', error);
+      res.status(500).json({ error: 'Failed to fetch messages' });
     }
   });
 
