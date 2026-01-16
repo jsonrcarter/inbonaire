@@ -30,9 +30,20 @@ import {
   Car,
   Ticket,
   Scissors,
-  Briefcase
+  Briefcase,
+  Hash,
+  ShoppingCart
 } from "lucide-react";
 import { format, formatDistanceToNow } from "date-fns";
+
+interface OrderItem {
+  id: number;
+  name: string;
+  quantity: number;
+  price: number;
+  notes?: string;
+  modifiers?: string[];
+}
 
 interface Order {
   id: number;
@@ -53,8 +64,10 @@ interface Order {
   updatedAt: string;
   customerName?: string;
   customerPhone?: string;
+  customerEmail?: string;
+  customerAccountNumber?: string;
   deliveryAddress?: any;
-  items?: any[];
+  items?: OrderItem[];
 }
 
 interface OrderManagementProps {
@@ -67,6 +80,7 @@ interface Booking {
   customerName: string;
   customerPhone: string;
   customerEmail?: string;
+  customerAccountNumber?: string;
   bookingDate: string;
   startTime: string;
   endTime?: string;
@@ -142,9 +156,18 @@ export function OrderManagement({ businessId, businessType }: OrderManagementPro
         paymentStatus: "PENDING",
         serviceType: businessType === 'restaurant' ? 'DINE_IN' : businessType === 'retail' ? 'PICKUP' : 'ONSITE',
         customerName: "Jan de Vries",
+        customerPhone: "+599 717-2234",
+        customerAccountNumber: "IB-2024-00147",
         createdAt: new Date(Date.now() - 10 * 60000).toISOString(),
         updatedAt: new Date().toISOString(),
-        specialInstructions: businessType === 'restaurant' ? "Allergies: Nuts. Extra spicy." : "Fragile items, please handle with care."
+        specialInstructions: businessType === 'restaurant' ? "Allergies: Nuts. Extra spicy." : "Fragile items, please handle with care.",
+        items: businessType === 'restaurant' ? [
+          { id: 1, name: "Grilled Caribbean Lobster", quantity: 1, price: 24.00, notes: "Extra butter sauce" },
+          { id: 2, name: "Caesar Salad", quantity: 2, price: 8.00, modifiers: ["No croutons", "Dressing on side"] }
+        ] : [
+          { id: 1, name: "Snorkel Set - Premium", quantity: 1, price: 35.00 },
+          { id: 2, name: "Beach Towel", quantity: 1, price: 5.00 }
+        ]
       },
       {
         id: -2,
@@ -158,9 +181,20 @@ export function OrderManagement({ businessId, businessType }: OrderManagementPro
         paymentMethod: "CARD",
         serviceType: businessType === 'restaurant' ? 'DELIVERY' : businessType === 'retail' ? 'SHIPPING' : 'ONSITE',
         customerName: "Maria Gutierez",
+        customerPhone: "+599 717-5544",
+        customerEmail: "maria.g@email.com",
+        customerAccountNumber: "IB-2024-00892",
         createdAt: new Date(Date.now() - 45 * 60000).toISOString(),
         updatedAt: new Date().toISOString(),
-        deliveryAddress: "Kaya Grandi 12, Kralendijk, Bonaire"
+        deliveryAddress: "Kaya Grandi 12, Kralendijk, Bonaire",
+        items: businessType === 'restaurant' ? [
+          { id: 1, name: "Seafood Platter for Two", quantity: 1, price: 65.00 },
+          { id: 2, name: "House Wine - Bottle", quantity: 1, price: 28.00 },
+          { id: 3, name: "Tiramisu", quantity: 2, price: 8.50 }
+        ] : [
+          { id: 1, name: "Diving Equipment Rental - Full Day", quantity: 2, price: 45.00 },
+          { id: 2, name: "Underwater Camera", quantity: 1, price: 20.00 }
+        ]
       },
       {
         id: -3,
@@ -173,8 +207,13 @@ export function OrderManagement({ businessId, businessType }: OrderManagementPro
         paymentMethod: "WALLET",
         serviceType: 'PICKUP',
         customerName: "Peter Smith",
+        customerPhone: "+599 717-8877",
         createdAt: new Date(Date.now() - 2 * 60 * 60000).toISOString(),
-        updatedAt: new Date().toISOString()
+        updatedAt: new Date().toISOString(),
+        items: [
+          { id: 1, name: "Local Craft Beer - 6 Pack", quantity: 2, price: 12.00 },
+          { id: 2, name: "Chips & Snacks Bundle", quantity: 1, price: 6.00 }
+        ]
       },
       {
         id: -4,
@@ -188,8 +227,14 @@ export function OrderManagement({ businessId, businessType }: OrderManagementPro
         paymentMethod: "CASH",
         serviceType: 'PICKUP',
         customerName: "Lisa Wong",
+        customerPhone: "+599 717-3366",
+        customerAccountNumber: "IB-2023-00421",
         createdAt: new Date(Date.now() - 5 * 60 * 60000).toISOString(),
-        updatedAt: new Date().toISOString()
+        updatedAt: new Date().toISOString(),
+        items: [
+          { id: 1, name: "Sunglasses - Polarized", quantity: 1, price: 45.00 },
+          { id: 2, name: "Reef-Safe Sunscreen SPF 50", quantity: 2, price: 12.50 }
+        ]
       }
     ];
     return mockOrders;
@@ -209,6 +254,7 @@ export function OrderManagement({ businessId, businessType }: OrderManagementPro
           customerName: "Van der Berg Family",
           customerPhone: "+599 717-1234",
           customerEmail: "vanderberg@email.com",
+          customerAccountNumber: "IB-2024-00312",
           bookingDate: today.toISOString().split('T')[0],
           startTime: "19:00",
           endTime: "21:00",
@@ -250,6 +296,7 @@ export function OrderManagement({ businessId, businessType }: OrderManagementPro
           id: 4,
           customerName: "Lisa Johnson",
           customerPhone: "+599 717-3333",
+          customerAccountNumber: "IB-2023-00189",
           bookingDate: dayAfter.toISOString().split('T')[0],
           startTime: "18:30",
           partySize: 4,
@@ -265,6 +312,7 @@ export function OrderManagement({ businessId, businessType }: OrderManagementPro
           customerName: "Sophie Martinez",
           customerPhone: "+599 717-4444",
           customerEmail: "sophie.m@email.com",
+          customerAccountNumber: "IB-2024-00567",
           bookingDate: today.toISOString().split('T')[0],
           startTime: "10:00",
           endTime: "11:30",
@@ -292,6 +340,7 @@ export function OrderManagement({ businessId, businessType }: OrderManagementPro
           customerName: "Emma & David Wilson",
           customerPhone: "+599 717-6666",
           customerEmail: "wilsonfamily@email.com",
+          customerAccountNumber: "IB-2024-00234",
           bookingDate: tomorrow.toISOString().split('T')[0],
           startTime: "09:00",
           endTime: "17:00",
@@ -650,6 +699,12 @@ export function OrderManagement({ businessId, businessType }: OrderManagementPro
                               <User className="h-4 w-4 text-muted-foreground" />
                               {booking.customerName}
                             </span>
+                            {booking.customerAccountNumber && (
+                              <Badge variant="secondary" className="font-mono text-xs">
+                                <Hash className="h-3 w-3 mr-1" />
+                                {booking.customerAccountNumber}
+                              </Badge>
+                            )}
                             <span className="flex items-center gap-1 text-muted-foreground">
                               <Phone className="h-4 w-4" />
                               {booking.customerPhone}
@@ -794,6 +849,16 @@ export function OrderManagement({ businessId, businessType }: OrderManagementPro
                     </div>
                   )}
 
+                  {selectedOrder.customerAccountNumber && (
+                    <div className="flex items-center gap-2">
+                      <Hash className="h-4 w-4 text-muted-foreground" />
+                      <span className="text-sm font-medium">Profile ID:</span>
+                      <Badge variant="secondary" className="font-mono">
+                        {selectedOrder.customerAccountNumber}
+                      </Badge>
+                    </div>
+                  )}
+
                   <div className="flex items-center gap-2">
                     <Package className="h-4 w-4 text-muted-foreground" />
                     <span className="text-sm font-medium">{t("business.orders.serviceType")}:</span>
@@ -823,6 +888,49 @@ export function OrderManagement({ businessId, businessType }: OrderManagementPro
                   <div className="bg-muted p-3 rounded-lg">
                     <p className="text-sm font-medium mb-1">{t("business.orders.specialInstructions")}:</p>
                     <p className="text-sm">{selectedOrder.specialInstructions}</p>
+                  </div>
+                )}
+
+                {selectedOrder.items && selectedOrder.items.length > 0 && (
+                  <div className="border-t pt-4">
+                    <div className="flex items-center gap-2 mb-3">
+                      <ShoppingCart className="h-4 w-4 text-muted-foreground" />
+                      <h4 className="font-medium">Order Items</h4>
+                      <Badge variant="outline" className="ml-auto">
+                        {selectedOrder.items.length} {selectedOrder.items.length === 1 ? 'item' : 'items'}
+                      </Badge>
+                    </div>
+                    <div className="space-y-3">
+                      {selectedOrder.items.map((item) => (
+                        <div key={item.id} className="bg-muted/50 rounded-lg p-3">
+                          <div className="flex justify-between items-start">
+                            <div className="flex-1">
+                              <div className="flex items-center gap-2">
+                                <span className="font-medium">{item.quantity}x</span>
+                                <span className="font-medium">{item.name}</span>
+                              </div>
+                              {item.notes && (
+                                <p className="text-sm text-muted-foreground mt-1 italic">
+                                  Note: {item.notes}
+                                </p>
+                              )}
+                              {item.modifiers && item.modifiers.length > 0 && (
+                                <div className="flex flex-wrap gap-1 mt-1">
+                                  {item.modifiers.map((mod, idx) => (
+                                    <Badge key={idx} variant="outline" className="text-xs">
+                                      {mod}
+                                    </Badge>
+                                  ))}
+                                </div>
+                              )}
+                            </div>
+                            <span className="font-medium text-sm">
+                              {formatCurrency(item.price * item.quantity)}
+                            </span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
                   </div>
                 )}
 

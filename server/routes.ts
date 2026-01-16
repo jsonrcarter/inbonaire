@@ -1714,6 +1714,70 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Customer lookup by account number - for businesses to find customer profiles
+  app.get("/api/customers/lookup", async (req, res) => {
+    if (!req.isAuthenticated()) return res.sendStatus(401);
+
+    try {
+      const { accountNumber } = req.query;
+
+      if (!accountNumber || typeof accountNumber !== 'string') {
+        return res.status(400).json({ message: "Account number is required" });
+      }
+
+      // Validate account number format (IB-YYYY-NNNNN)
+      const accountPattern = /^IB-\d{4}-\d{5}$/;
+      if (!accountPattern.test(accountNumber)) {
+        return res.status(400).json({ message: "Invalid account number format. Expected: IB-YYYY-NNNNN" });
+      }
+
+      // Find user by account number
+      const user = await storage.getUserByAccountNumber(accountNumber);
+
+      if (!user) {
+        return res.status(404).json({ message: "Customer not found" });
+      }
+
+      // Get order statistics for this customer if the method exists
+      let completedOrdersCount = 0;
+      let totalSpent = 0;
+      
+      if (typeof storage.getOrdersByUserId === 'function') {
+        try {
+          const orders = await storage.getOrdersByUserId(user.id);
+          const completedOrders = orders.filter((o: any) => o.status === 'COMPLETED');
+          completedOrdersCount = completedOrders.length;
+          totalSpent = completedOrders.reduce((sum: number, o: any) => 
+            sum + (parseFloat(o.totalAmount) || 0), 0
+          );
+        } catch (orderError) {
+          console.error("Error fetching order statistics:", orderError);
+        }
+      }
+
+      // Calculate if top client (10+ orders or $500+ spent)
+      const isTopClient = completedOrdersCount >= 10 || totalSpent >= 500;
+
+      const customerProfile = {
+        id: user.id,
+        accountNumber: user.accountNumber,
+        fullName: user.fullName || user.username,
+        email: user.email,
+        phone: (user as any).phone || null,
+        profilePicture: user.profilePicture,
+        totalOrders: completedOrdersCount,
+        loyaltyPoints: (user as any).loyaltyPoints || 0,
+        isTopClient,
+        lastVisit: user.lastActive?.toISOString() || user.lastLogin?.toISOString()
+      };
+
+      res.json(customerProfile);
+    } catch (error) {
+      console.error("Error looking up customer:", error);
+      res.status(500).json({ message: "Error looking up customer" });
+    }
+  });
+
   // User profile update endpoint (displayName, bio, banner image)
   app.patch("/api/user/profile", async (req, res) => {
     if (!req.isAuthenticated()) return res.sendStatus(401);
