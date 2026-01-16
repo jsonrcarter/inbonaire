@@ -1744,7 +1744,7 @@ async function seedDatabase() {
     ];
 
     for (const schedule of weeklySchedules) {
-      await storage.createEmployeeSchedule(schedule);
+      await storage.upsertEmployeeSchedule(schedule);
     }
 
     console.log("Database seeded successfully with mock employees, time records, and schedules");
@@ -13186,8 +13186,7 @@ app.post("/api/business/setup", async (req, res) => {
           businessId: businessId,
           userId: userId,
           recordType: 'CLOCK_OUT',
-          timestamp: new Date(),
-          qrTokenId: qrToken.id
+          timestamp: new Date()
         });
 
         res.json({
@@ -13217,7 +13216,6 @@ app.post("/api/business/setup", async (req, res) => {
           businessId: businessId,
           userId: userId,
           clockInTime: new Date(),
-          clockInQrTokenId: qrToken.id,
           isActive: true
         });
 
@@ -13227,8 +13225,7 @@ app.post("/api/business/setup", async (req, res) => {
           businessId: businessId,
           userId: userId,
           recordType: 'CLOCK_IN',
-          timestamp: new Date(),
-          qrTokenId: qrToken.id
+          timestamp: new Date()
         });
 
         res.json({

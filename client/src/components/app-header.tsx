@@ -129,8 +129,8 @@ export function AppHeader({
 
         {/* Right Section - Messages + Menu button + Theme toggle + Profile thumbnail */}
         <div className="flex items-center space-x-2">
-          {/* Messages button - only show if authenticated */}
-          {user && (
+          {/* Messages button - only show if authenticated AND not a business user */}
+          {user && user.role !== 'BUSINESS' && (
             <Button 
               variant="ghost" 
               size="sm"
@@ -247,18 +247,70 @@ export function AppHeader({
 
           <ThemeToggle />
           {user ? (
-            <Button
-              variant="ghost"
-              size="sm"
-              className="p-0 h-8 w-8 rounded-full"
-              onClick={() => navigate('/profile')}
-              data-testid="button-profile-avatar"
-            >
-              <Avatar className="h-8 w-8">
-                <AvatarImage src={user.profilePicture || undefined} alt={(user as any).displayName || user.username} />
-                <AvatarFallback>{((user as any).displayName || user.username)?.[0]?.toUpperCase() || 'U'}</AvatarFallback>
-              </Avatar>
-            </Button>
+            user.role === 'BUSINESS' ? (
+              /* Business user - show dropdown with limited options */
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="p-0 h-8 w-8 rounded-full"
+                    data-testid="button-profile-avatar-business"
+                  >
+                    <Avatar className="h-8 w-8">
+                      <AvatarImage src={user.profilePicture || undefined} alt={(user as any).displayName || user.username} />
+                      <AvatarFallback>{((user as any).displayName || user.username)?.[0]?.toUpperCase() || 'U'}</AvatarFallback>
+                    </Avatar>
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-64">
+                  {/* Business Info - FIRST */}
+                  <div className="px-3 py-3 border-b">
+                    <p className="font-semibold text-sm">{(user as any).fullName || user.username}</p>
+                    <p className="text-xs text-muted-foreground">Business Account</p>
+                    {user.accountNumber && (
+                      <p className="text-xs font-mono text-primary mt-1">{user.accountNumber}</p>
+                    )}
+                  </div>
+                  
+                  {/* Language Settings */}
+                  <DropdownMenuItem onClick={() => navigate('/settings/language')}>
+                    <Globe className="h-4 w-4 mr-2" />
+                    {t('navigation.language', 'Language')}
+                  </DropdownMenuItem>
+                  
+                  <DropdownMenuSeparator />
+                  
+                  {/* Log Out - LAST */}
+                  <DropdownMenuItem 
+                    className="text-red-600 cursor-pointer"
+                    onClick={() => {
+                      logoutMutation.mutate(undefined, {
+                        onSuccess: () => navigate('/auth')
+                      });
+                    }}
+                    disabled={logoutMutation.isPending}
+                  >
+                    <LogOut className="h-4 w-4 mr-2" />
+                    {logoutMutation.isPending ? 'Signing out...' : t('auth.logout', 'Sign Out')}
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            ) : (
+              /* Regular user - redirect to profile */
+              <Button
+                variant="ghost"
+                size="sm"
+                className="p-0 h-8 w-8 rounded-full"
+                onClick={() => navigate('/profile')}
+                data-testid="button-profile-avatar"
+              >
+                <Avatar className="h-8 w-8">
+                  <AvatarImage src={user.profilePicture || undefined} alt={(user as any).displayName || user.username} />
+                  <AvatarFallback>{((user as any).displayName || user.username)?.[0]?.toUpperCase() || 'U'}</AvatarFallback>
+                </Avatar>
+              </Button>
+            )
           ) : (
             <Button
               variant="ghost"
