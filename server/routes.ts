@@ -13816,6 +13816,7 @@ app.post("/api/business/setup", async (req, res) => {
 
   const payQrPaymentSchema = z.object({
     qrCode: z.string().min(1, 'QR code is required'),
+    sessionToken: z.string().min(1, 'Session token is required. Please scan the QR code first.'),
     paymentMethod: z.enum(['wallet', 'card'], { 
       errorMap: () => ({ message: 'Payment method must be wallet or card' })
     })
@@ -13869,7 +13870,58 @@ app.post("/api/business/setup", async (req, res) => {
     }
   });
 
-  // Get QR payment intent by code (customer scans and fetches details)
+  // Scan QR payment (customer scans and gets session token for authorization)
+  app.post('/api/qr-payments/scan', authMiddleware, async (req, res) => {
+    try {
+      const { qrCode } = req.body;
+      if (!qrCode || typeof qrCode !== 'string') {
+        return res.status(400).json({ error: 'QR code is required' });
+      }
+
+      const intent = await storage.getQrPaymentIntentByCode(qrCode);
+      if (!intent) {
+        return res.status(404).json({ error: 'QR payment not found' });
+      }
+
+      // Check if expired
+      if (new Date(intent.expiresAt) < new Date()) {
+        if (intent.status === 'PENDING') {
+          await storage.expireQrPaymentIntent(intent.id);
+        }
+        return res.status(410).json({ error: 'QR payment has expired' });
+      }
+
+      if (intent.status !== 'PENDING') {
+        return res.status(400).json({ error: `QR payment is ${intent.status.toLowerCase()}` });
+      }
+
+      // Generate session token tied to this user
+      const sessionToken = `SESS-${req.user!.id}-${Date.now()}-${randomUUID().substring(0, 8).toUpperCase()}`;
+      
+      // Bind session to this user (5 min expiration)
+      const updated = await storage.setQrPaymentScanSession(intent.id, req.user!.id, sessionToken);
+
+      // Get business info
+      const business = await storage.getBusiness(intent.businessId);
+
+      res.json({
+        id: updated.id,
+        amount: updated.amount,
+        tipAmount: updated.tipAmount,
+        total: updated.total,
+        expiresAt: updated.expiresAt,
+        sessionToken, // Client must provide this when paying
+        sessionExpiresAt: updated.scanSessionExpiresAt,
+        businessName: business?.name,
+        businessLogo: business?.logo
+      });
+    } catch (error: any) {
+      logger.error('Error scanning QR payment:', error);
+      res.status(500).json({ error: 'Failed to scan QR payment' });
+    }
+  });
+
+  // Get QR payment intent by code (public - for preview only, no session)
   app.get('/api/qr-payments/code/:qrCode', async (req, res) => {
     try {
       const { qrCode } = req.params;
@@ -13891,13 +13943,17 @@ app.post("/api/business/setup", async (req, res) => {
         return res.status(400).json({ error: `QR payment is ${intent.status.toLowerCase()}` });
       }
 
-      // Get business info
+      // Get business info - return minimal info for preview
       const business = await storage.getBusiness(intent.businessId);
 
       res.json({
-        ...intent,
+        id: intent.id,
+        amount: intent.amount,
+        total: intent.total,
         businessName: business?.name,
-        businessLogo: business?.logo
+        businessLogo: business?.logo,
+        expiresAt: intent.expiresAt,
+        requiresAuth: true // Indicates client must call /scan endpoint with auth
       });
     } catch (error: any) {
       logger.error('Error fetching QR payment:', error);
@@ -13905,7 +13961,7 @@ app.post("/api/business/setup", async (req, res) => {
     }
   });
 
-  // Complete QR payment (customer pays) - requires qrCode for authorization
+  // Complete QR payment (customer pays) - requires sessionToken for authorization
   app.post('/api/qr-payments/pay', authMiddleware, async (req, res) => {
     try {
       // Validate with Zod schema
@@ -13913,27 +13969,24 @@ app.post("/api/business/setup", async (req, res) => {
       if (!parseResult.success) {
         return res.status(400).json({ error: parseResult.error.errors[0].message });
       }
-      const { qrCode, paymentMethod } = parseResult.data;
+      const { qrCode, sessionToken, paymentMethod } = parseResult.data;
 
-      // Get intent by QR code - this ensures authorization (knowledge of QR code = authorization)
-      const intent = await storage.getQrPaymentIntentByCode(qrCode);
-      if (!intent) {
-        return res.status(404).json({ error: 'QR payment not found' });
+      // Validate scan session - ensures payer is the one who scanned the QR
+      const sessionValidation = await storage.validateQrPaymentSession(qrCode, sessionToken, req.user!.id);
+      if (!sessionValidation.valid) {
+        return res.status(403).json({ error: sessionValidation.error });
       }
+      const intent = sessionValidation.intent!;
 
       // Idempotency check - if already paid, return success with existing data
       if (intent.status === 'PAID') {
         return res.json({ ...intent, alreadyPaid: true, message: 'Payment already completed' });
       }
 
-      // Check if expired
+      // Check if QR expired (separate from session expiration)
       if (new Date(intent.expiresAt) < new Date()) {
         await storage.expireQrPaymentIntent(intent.id);
         return res.status(410).json({ error: 'QR payment has expired' });
-      }
-
-      if (intent.status !== 'PENDING') {
-        return res.status(400).json({ error: `QR payment is ${intent.status.toLowerCase()}` });
       }
 
       const total = parseFloat(intent.total);

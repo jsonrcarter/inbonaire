@@ -769,6 +769,8 @@ export interface IStorage {
   completeQrPayment(id: number, payerId: number, paymentMethod: string, transactionId: string): Promise<QrPaymentIntent>;
   expireQrPaymentIntent(id: number): Promise<QrPaymentIntent>;
   cancelQrPaymentIntent(id: number): Promise<QrPaymentIntent>;
+  setQrPaymentScanSession(intentId: number, userId: number, sessionToken: string): Promise<QrPaymentIntent>;
+  validateQrPaymentSession(qrCode: string, sessionToken: string, userId: number): Promise<{ valid: boolean; intent?: QrPaymentIntent; error?: string }>;
   atomicWalletDebit(userId: number, amount: number): Promise<{ success: boolean; newBalance: string; error?: string }>;
 }
 
@@ -8852,6 +8854,46 @@ export class DatabaseStorage implements IStorage {
       .returning();
     if (!updated) throw new Error(`QR payment intent not found: ${id}`);
     return updated;
+  }
+
+  // Set scan session for QR payment - binds payment to specific user
+  async setQrPaymentScanSession(intentId: number, userId: number, sessionToken: string): Promise<QrPaymentIntent> {
+    const sessionExpiresAt = new Date(Date.now() + 5 * 60 * 1000); // 5 minute session
+    const [updated] = await db.update(qrPaymentIntents)
+      .set({
+        scanSessionToken: sessionToken,
+        scanSessionUserId: userId,
+        scanSessionExpiresAt: sessionExpiresAt,
+        updatedAt: new Date()
+      })
+      .where(eq(qrPaymentIntents.id, intentId))
+      .returning();
+    if (!updated) throw new Error(`QR payment intent not found: ${intentId}`);
+    return updated;
+  }
+
+  // Validate scan session for QR payment
+  async validateQrPaymentSession(qrCode: string, sessionToken: string, userId: number): Promise<{ valid: boolean; intent?: QrPaymentIntent; error?: string }> {
+    const intent = await this.getQrPaymentIntentByCode(qrCode);
+    if (!intent) {
+      return { valid: false, error: 'QR payment not found' };
+    }
+    if (intent.status !== 'PENDING') {
+      return { valid: false, error: `Payment is ${intent.status.toLowerCase()}` };
+    }
+    if (!intent.scanSessionToken || !intent.scanSessionUserId) {
+      return { valid: false, error: 'No active scan session. Please scan the QR code first.' };
+    }
+    if (intent.scanSessionToken !== sessionToken) {
+      return { valid: false, error: 'Invalid session token' };
+    }
+    if (intent.scanSessionUserId !== userId) {
+      return { valid: false, error: 'Session belongs to a different user' };
+    }
+    if (intent.scanSessionExpiresAt && new Date(intent.scanSessionExpiresAt) < new Date()) {
+      return { valid: false, error: 'Session expired. Please scan the QR code again.' };
+    }
+    return { valid: true, intent };
   }
 
   // Atomic wallet debit - uses conditional update to prevent race conditions

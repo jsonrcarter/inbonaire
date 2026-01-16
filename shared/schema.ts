@@ -3136,6 +3136,10 @@ export const qrPaymentIntents = pgTable("qr_payment_intents", {
   expiresAt: timestamp("expires_at").notNull(), // When QR becomes invalid
   paidAt: timestamp("paid_at"), // When payment was completed
   metadata: json("metadata"), // Additional data like items, table number, etc
+  // Scan session binding - ties payment to specific user who scanned
+  scanSessionToken: text("scan_session_token"), // Token issued on scan
+  scanSessionUserId: integer("scan_session_user_id"), // User who scanned the QR
+  scanSessionExpiresAt: timestamp("scan_session_expires_at"), // Session expiration (5 min)
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
@@ -3146,6 +3150,9 @@ export const insertQrPaymentIntentSchema = createInsertSchema(qrPaymentIntents).
   paymentMethod: true,
   transactionId: true,
   paidAt: true,
+  scanSessionToken: true,
+  scanSessionUserId: true,
+  scanSessionExpiresAt: true,
   createdAt: true,
   updatedAt: true,
 });
