@@ -60,6 +60,7 @@ import { MenuItemsTabContent } from "@/components/business/menu-items-tab-conten
 import { InventoryTabContent } from "@/components/business/inventory-tab-content";
 import { QreditManagement } from "@/components/business/qredit-management";
 import { BusinessChallengesTab } from "@/components/business/business-challenges-tab";
+import { StaffManagementTab } from "@/components/business/staff-management-tab";
 import { RestaurantLayout } from "@/components/business-layouts/restaurant-layout";
 import { 
   AboutEditor,
@@ -297,6 +298,10 @@ export function RestaurantDashboard({ businessAccount, business, initialTab = "o
             <TabsTrigger value="settings" className="flex items-center gap-2">
               <Building2 className="h-4 w-4" />
               {t("business.dashboard.tabs.myBusiness", "My Business")}
+            </TabsTrigger>
+            <TabsTrigger value="myteam" className="flex items-center gap-2">
+              <Users className="h-4 w-4" />
+              My Team
             </TabsTrigger>
           </TabsList>
           <ScrollBar orientation="horizontal" />
@@ -712,6 +717,11 @@ export function RestaurantDashboard({ businessAccount, business, initialTab = "o
             </Card>
           </div>
           )}
+        </TabsContent>
+
+        {/* MY TEAM TAB */}
+        <TabsContent value="myteam">
+          <StaffManagementTab />
         </TabsContent>
       </Tabs>
 

@@ -155,7 +155,7 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
 
   const menuItems = rawMenuItems || [];
   const categories = rawCategories || [];
-  const inventoryItems = rawInventoryItems || [];
+  const inventoryItems = Array.isArray(rawInventoryItems) ? rawInventoryItems : [];
 
   const categoryForm = useForm<CategoryFormValues>({
     resolver: zodResolver(categorySchema),

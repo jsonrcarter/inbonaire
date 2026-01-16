@@ -54,6 +54,7 @@ import InWallet from "@/components/inwallet";
 import { InventoryTabContent } from "@/components/business/inventory-tab-content";
 import { QreditManagement } from "@/components/business/qredit-management";
 import { BusinessChallengesTab } from "@/components/business/business-challenges-tab";
+import { StaffManagementTab } from "@/components/business/staff-management-tab";
 import { RetailLayout } from "@/components/business-layouts/retail-layout";
 import { 
   AboutEditor,
@@ -292,6 +293,10 @@ export function RetailDashboard({ businessAccount, business, initialTab = "overv
             <TabsTrigger value="settings" className="flex items-center gap-2">
               <Building2 className="h-4 w-4" />
               {t("business.dashboard.tabs.myBusiness", "My Business")}
+            </TabsTrigger>
+            <TabsTrigger value="myteam" className="flex items-center gap-2">
+              <Users className="h-4 w-4" />
+              My Team
             </TabsTrigger>
           </TabsList>
           <ScrollBar orientation="horizontal" />
@@ -750,6 +755,11 @@ export function RetailDashboard({ businessAccount, business, initialTab = "overv
             </Card>
           </div>
           )}
+        </TabsContent>
+
+        {/* MY TEAM TAB */}
+        <TabsContent value="myteam">
+          <StaffManagementTab />
         </TabsContent>
       </Tabs>
 

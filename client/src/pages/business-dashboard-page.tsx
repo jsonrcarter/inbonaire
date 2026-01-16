@@ -430,9 +430,9 @@ export default function BusinessDashboardPage() {
                       <Eye className="h-4 w-4" />
                       <span>Scanner</span>
                     </TabsTrigger>
-                    <TabsTrigger value="staff" className="flex items-center gap-2 px-4" data-testid="tab-staff">
+                    <TabsTrigger value="staff" className="flex items-center gap-2 px-4" data-testid="tab-my-team">
                       <Users className="h-4 w-4" />
-                      <span>Staff</span>
+                      <span>My Team</span>
                     </TabsTrigger>
                   </TabsList>
                   <ScrollBar orientation="horizontal" />
@@ -828,7 +828,7 @@ export default function BusinessDashboardPage() {
                 <QRScannerSection businessId={business?.id} />
               </TabsContent>
 
-              {/* STAFF MANAGEMENT TAB */}
+              {/* MY TEAM TAB - Staff Management for all business types */}
               <TabsContent value="staff" className="space-y-6 mt-6">
                 <StaffManagementTab />
               </TabsContent>
