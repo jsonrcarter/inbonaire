@@ -32,7 +32,10 @@ import {
   ChevronUp,
   GripVertical,
   CheckSquare,
-  Square
+  Square,
+  Infinity,
+  Package,
+  Link2
 } from 'lucide-react';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 
@@ -73,8 +76,9 @@ const menuItemSchema = z.object({
   imageUrl: z.string().optional(),
   isPopular: z.boolean().default(false),
   isAvailable: z.boolean().default(true),
-  quantityMode: z.enum(['MANUAL', 'NEUTRAL']).default('NEUTRAL'),
+  quantityMode: z.enum(['MANUAL', 'NEUTRAL', 'INFINITE']).default('NEUTRAL'),
   availableQuantity: z.coerce.number().optional().nullable(),
+  inventoryItemId: z.coerce.number().optional().nullable(),
   dietaryTags: z.array(z.string()).default([]),
   budgetEligible: z.boolean().default(false),
 });
@@ -131,6 +135,7 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
       isAvailable: true,
       quantityMode: 'NEUTRAL',
       availableQuantity: null,
+      inventoryItemId: null,
       dietaryTags: [],
       budgetEligible: false,
     },
@@ -144,8 +149,13 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
     queryKey: ['/api/business/menu-categories'],
   });
 
+  const { data: rawInventoryItems } = useQuery<any[]>({
+    queryKey: ['/api/business/inventory'],
+  });
+
   const menuItems = rawMenuItems || [];
   const categories = rawCategories || [];
+  const inventoryItems = rawInventoryItems || [];
 
   const categoryForm = useForm<CategoryFormValues>({
     resolver: zodResolver(categorySchema),
@@ -338,6 +348,7 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
       isAvailable: true,
       quantityMode: 'NEUTRAL',
       availableQuantity: null,
+      inventoryItemId: null,
       dietaryTags: [],
       budgetEligible: false,
     });
@@ -361,6 +372,7 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
       isAvailable: item.isAvailable ?? true,
       quantityMode: item.quantityMode || 'NEUTRAL',
       availableQuantity: item.availableQuantity,
+      inventoryItemId: item.inventoryItemId || null,
       dietaryTags: item.dietaryTags || [],
       budgetEligible: item.budgetEligible || false,
     });
@@ -526,11 +538,24 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
   };
 
   const quantityMode = form.watch('quantityMode');
+  const inventoryItemId = form.watch('inventoryItemId');
+  const isAvailable = form.watch('isAvailable');
   const selectedDietaryTags = form.watch('dietaryTags');
   const priceKids = form.watch('priceKids');
   const priceSmall = form.watch('priceSmall');
   const priceLarge = form.watch('priceLarge');
   const displayPriceOption = form.watch('displayPriceOption');
+
+  const handleInventoryLink = (inventoryId: number | null) => {
+    form.setValue('inventoryItemId', inventoryId);
+    if (inventoryId) {
+      const invItem = inventoryItems.find((i: any) => i.id === inventoryId);
+      if (invItem && invItem.currentStock !== undefined) {
+        form.setValue('availableQuantity', invItem.currentStock);
+        form.setValue('quantityMode', 'MANUAL');
+      }
+    }
+  };
 
   const getDisplayPrice = () => {
     if (displayPriceOption === 'kids') return priceKids;
@@ -835,53 +860,125 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
           )}
         </div>
 
-        <div className="space-y-3">
-          <FormLabel>Quantity Management</FormLabel>
-          <div className="grid grid-cols-2 gap-4">
+        <div className="space-y-4 border rounded-lg p-4 bg-muted/30">
+          <div className="flex items-center justify-between">
+            <FormLabel className="text-base font-semibold">Availability & Quantity</FormLabel>
             <FormField
               control={form.control}
-              name="quantityMode"
+              name="isAvailable"
               render={({ field }) => (
-                <FormItem>
-                  <Select onValueChange={field.onChange} value={field.value}>
-                    <FormControl>
-                      <SelectTrigger data-testid="select-quantity-mode">
-                        <SelectValue />
-                      </SelectTrigger>
-                    </FormControl>
-                    <SelectContent>
-                      <SelectItem value="NEUTRAL">Neutral (Always Available)</SelectItem>
-                      <SelectItem value="MANUAL">Manual Quantity</SelectItem>
-                    </SelectContent>
-                  </Select>
-                  <FormDescription className="text-xs">
-                    {field.value === 'NEUTRAL' ? 'Item always shows as available' : 'Track specific quantity'}
-                  </FormDescription>
+                <FormItem className="flex items-center gap-2">
+                  <FormLabel className={`text-sm ${field.value ? 'text-green-600' : 'text-red-500'}`}>
+                    {field.value ? 'Available' : 'Unavailable'}
+                  </FormLabel>
+                  <FormControl>
+                    <Switch
+                      checked={field.value}
+                      onCheckedChange={field.onChange}
+                      data-testid="switch-availability"
+                    />
+                  </FormControl>
                 </FormItem>
               )}
             />
-            {quantityMode === 'MANUAL' && (
+          </div>
+          
+          {!isAvailable && (
+            <div className="bg-red-50 border border-red-200 rounded-md p-3">
+              <p className="text-sm text-red-700">This item will not be displayed on your menu or available for ordering.</p>
+            </div>
+          )}
+          
+          <div className="space-y-3">
+            <FormLabel className="text-sm">Quantity Mode</FormLabel>
+            <div className="flex gap-2">
+              <Button
+                type="button"
+                variant={quantityMode === 'NEUTRAL' ? 'default' : 'outline'}
+                size="sm"
+                onClick={() => form.setValue('quantityMode', 'NEUTRAL')}
+                className="flex-1"
+              >
+                Neutral
+              </Button>
+              <Button
+                type="button"
+                variant={quantityMode === 'MANUAL' ? 'default' : 'outline'}
+                size="sm"
+                onClick={() => form.setValue('quantityMode', 'MANUAL')}
+                className="flex-1"
+              >
+                Manual
+              </Button>
+              <Button
+                type="button"
+                variant={quantityMode === 'INFINITE' ? 'default' : 'outline'}
+                size="sm"
+                onClick={() => form.setValue('quantityMode', 'INFINITE')}
+                className="flex-1"
+                title="Unlimited quantity"
+              >
+                <Infinity className="h-4 w-4" />
+              </Button>
+            </div>
+            <FormDescription className="text-xs">
+              {quantityMode === 'NEUTRAL' && 'Item always shows as available'}
+              {quantityMode === 'MANUAL' && 'Track specific quantity - set to 0 to mark unavailable'}
+              {quantityMode === 'INFINITE' && 'Unlimited quantity available'}
+            </FormDescription>
+          </div>
+
+          {quantityMode === 'MANUAL' && (
+            <div className="grid grid-cols-2 gap-4">
               <FormField
                 control={form.control}
                 name="availableQuantity"
                 render={({ field }) => (
                   <FormItem>
+                    <FormLabel className="text-sm">Available Quantity</FormLabel>
                     <FormControl>
                       <Input 
                         type="number" 
-                        placeholder="Quantity" 
+                        placeholder="Enter quantity" 
+                        min={0}
                         {...field} 
                         value={field.value ?? ''} 
                         onChange={(e) => field.onChange(e.target.value ? parseInt(e.target.value) : null)}
                         data-testid="input-quantity"
                       />
                     </FormControl>
-                    <FormDescription className="text-xs">0 = Unavailable</FormDescription>
+                    <FormDescription className="text-xs">Set to 0 to hide item from menu</FormDescription>
                   </FormItem>
                 )}
               />
-            )}
-          </div>
+              
+              <FormItem>
+                <FormLabel className="text-sm flex items-center gap-1">
+                  <Link2 className="h-3 w-3" /> Link to Inventory
+                </FormLabel>
+                <Select 
+                  onValueChange={(v) => handleInventoryLink(v === 'none' ? null : parseInt(v))} 
+                  value={inventoryItemId?.toString() || 'none'}
+                >
+                  <SelectTrigger data-testid="select-inventory-link">
+                    <SelectValue placeholder="Select inventory item" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">No link</SelectItem>
+                    {inventoryItems.map((inv: any) => (
+                      <SelectItem key={inv.id} value={inv.id.toString()}>
+                        <span className="flex items-center gap-2">
+                          <Package className="h-3 w-3" />
+                          {inv.name} ({inv.currentStock || 0} in stock)
+                        </span>
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <FormDescription className="text-xs">Auto-sync quantity from inventory</FormDescription>
+              </FormItem>
+            </div>
+          )}
         </div>
 
         <DialogFooter>
@@ -1136,10 +1233,28 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
                       {!item.isAvailable && (
                         <Badge variant="destructive">Unavailable</Badge>
                       )}
-                      {item.quantityMode === 'MANUAL' && item.availableQuantity === 0 && (
+                      {item.isAvailable && item.quantityMode === 'INFINITE' && (
+                        <Badge variant="outline" className="text-blue-600 border-blue-300">
+                          <Infinity className="h-3 w-3 mr-1" />
+                          Unlimited
+                        </Badge>
+                      )}
+                      {item.isAvailable && item.quantityMode === 'MANUAL' && item.availableQuantity === 0 && (
                         <Badge variant="outline" className="text-red-500 border-red-500">
                           <AlertCircle className="h-3 w-3 mr-1" />
                           Out of Stock
+                        </Badge>
+                      )}
+                      {item.isAvailable && item.quantityMode === 'MANUAL' && item.availableQuantity > 0 && (
+                        <Badge variant="outline" className="text-green-600 border-green-300">
+                          <Package className="h-3 w-3 mr-1" />
+                          Qty: {item.availableQuantity}
+                        </Badge>
+                      )}
+                      {item.isAvailable && item.quantityMode === 'MANUAL' && (item.availableQuantity === null || item.availableQuantity === undefined) && (
+                        <Badge variant="outline" className="text-yellow-600 border-yellow-300">
+                          <Package className="h-3 w-3 mr-1" />
+                          Qty: Not set
                         </Badge>
                       )}
                     </div>

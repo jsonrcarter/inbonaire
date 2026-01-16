@@ -239,8 +239,18 @@ export default function BusinessDetailPage() {
     };
 
     // Transform database menu items to RestaurantLayout format
+    // Filter out unavailable items: isAvailable=false OR (quantityMode=MANUAL AND availableQuantity=0)
     const menuItemsForLayout = (dbMenuItems && dbMenuItems.length > 0) 
-      ? dbMenuItems.map(item => ({
+      ? dbMenuItems
+        .filter(item => {
+          // If explicitly marked as unavailable, don't show
+          if (item.isAvailable === false) return false;
+          // If manual quantity mode and quantity is exactly 0, don't show
+          // (null means not yet set, treat as available)
+          if (item.quantityMode === 'MANUAL' && item.availableQuantity === 0) return false;
+          return true;
+        })
+        .map(item => ({
           id: item.id,
           name: item.name,
           description: item.description || '',
