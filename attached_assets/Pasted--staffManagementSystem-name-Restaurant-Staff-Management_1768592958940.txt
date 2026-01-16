@@ -1,0 +1,528 @@
+{
+  "staffManagementSystem": {
+    "name": "Restaurant Staff Management System",
+    "version": "1.0.0",
+    "description": "Complete staff management system with employee directory, scheduling, clock-in/out functionality, performance tracking, and role-based access control",
+    "filePath": "client/src/pages/tab-content/staff-management.tsx",
+
+    "pageHeader": {
+      "title": "Staff Management",
+      "controls": {
+        "editModeButton": {
+          "viewMode": "Enter Edit Mode (with lock icon)",
+          "editMode": "Exit Edit Mode (with unlock icon)"
+        },
+        "editModeTimer": {
+          "display": "Badge showing remaining edit time",
+          "format": "MM:SS",
+          "duration": "30 minutes"
+        }
+      }
+    },
+
+    "tabs": {
+      "staff": {
+        "name": "Staff",
+        "description": "Staff directory with employee information and management"
+      },
+      "scheduling": {
+        "name": "Scheduling",
+        "description": "Interactive calendar for managing employee schedules"
+      },
+      "clock": {
+        "name": "Clock-In/Out",
+        "description": "Time clock management for employee attendance"
+      }
+    },
+
+    "interfaces": {
+      "staffMember": {
+        "id": "number",
+        "name": "string",
+        "role": "string (e.g., 'Manager', 'Waitstaff', 'Chef', 'Bartender', 'Delivery Driver', 'Host')",
+        "email": "string",
+        "phone": "string",
+        "status": "'active' | 'inactive'",
+        "avatar": "string (URL)",
+        "schedule": "ScheduleDay[]",
+        "performance": {
+          "ordersProcessed": "number",
+          "avgOrderTime": "number (minutes)",
+          "customerRating": "number (0-5)",
+          "attendance": "number (percentage)"
+        },
+        "permissions": "string[] (e.g., ['admin', 'inventory', 'orders', 'staff', 'reports'])"
+      },
+      "scheduleDay": {
+        "day": "string (day of week)",
+        "shift": "string (e.g., '9am - 5pm' or 'Off')"
+      },
+      "shift": {
+        "id": "number",
+        "name": "string (e.g., 'Morning Shift', 'Mid Shift', 'Evening Shift', 'Closing Shift')",
+        "startTime": "string (e.g., '7:00 AM')",
+        "endTime": "string (e.g., '3:00 PM')",
+        "positions": "string[] (roles that work this shift)",
+        "dayOfWeek": "string[] (days this shift is available)",
+        "color": "string (hex color for calendar display)"
+      },
+      "scheduleEntry": {
+        "id": "string",
+        "date": "Date",
+        "employeeId": "number",
+        "employeeName": "string",
+        "employeeRole": "string",
+        "employeeAvatar": "string",
+        "shiftId": "number",
+        "shiftName": "string",
+        "startTime": "string",
+        "endTime": "string",
+        "color": "string"
+      },
+      "clockLog": {
+        "id": "number",
+        "employeeId": "number",
+        "employeeName": "string",
+        "action": "'Clock In' | 'Clock Out' | 'Lunch Break In' | 'Lunch Break Off' | 'Return from Break'",
+        "timestamp": "string",
+        "shiftId": "number",
+        "status": "'active' | 'inactive' | 'break' | 'lunch'"
+      }
+    },
+
+    "shiftTemplates": [
+      {
+        "name": "Morning Shift",
+        "time": "7:00 AM - 3:00 PM",
+        "color": "#9333ea"
+      },
+      {
+        "name": "Mid Shift",
+        "time": "11:00 AM - 7:00 PM",
+        "color": "#2563eb"
+      },
+      {
+        "name": "Evening Shift",
+        "time": "4:00 PM - 12:00 AM",
+        "color": "#f97316"
+      },
+      {
+        "name": "Closing Shift",
+        "time": "5:00 PM - 1:00 AM",
+        "color": "#ef4444"
+      }
+    ],
+
+    "staffTab": {
+      "sections": {
+        "staffDirectory": {
+          "title": "Staff Directory",
+          "addButton": "Add Staff (only visible in edit mode)",
+          "layout": "Responsive grid (1-3 columns)"
+        },
+        "activeStaff": {
+          "filter": "status === 'active'",
+          "cardLayout": {
+            "header": {
+              "avatar": "48x48 circular image",
+              "name": "Employee name",
+              "role": "Employee role",
+              "statusBadge": "Active (green)"
+            },
+            "content": {
+              "email": "Employee email",
+              "phone": "Employee phone",
+              "todayShift": "Current day's shift from schedule"
+            },
+            "actions": {
+              "viewDetails": "Opens staff details dialog",
+              "edit": "Edit button (only in edit mode)"
+            }
+          }
+        },
+        "inactiveStaff": {
+          "title": "Inactive Staff",
+          "conditionalDisplay": "Only shown if inactive staff exist",
+          "statusBadge": "Inactive (outline)"
+        }
+      },
+
+      "staffDetailsDialog": {
+        "sections": {
+          "header": {
+            "avatar": "Large employee photo",
+            "name": "Full name",
+            "role": "Role/position",
+            "statusBadge": "Active/Inactive"
+          },
+          "contactInfo": {
+            "email": "Email address",
+            "phone": "Phone number"
+          },
+          "schedule": {
+            "title": "Weekly Schedule",
+            "display": "Table with day and shift columns"
+          },
+          "performance": {
+            "title": "Performance Metrics",
+            "metrics": {
+              "ordersProcessed": "Total orders handled",
+              "avgOrderTime": "Average time per order (minutes)",
+              "customerRating": "Rating out of 5 with stars",
+              "attendance": "Attendance percentage"
+            }
+          },
+          "permissions": {
+            "title": "System Permissions",
+            "display": "List of permission badges"
+          }
+        }
+      }
+    },
+
+    "schedulingTab": {
+      "calendarViews": {
+        "day": {
+          "description": "Single day view with all shifts",
+          "dateFormat": "Weekday, Month Day"
+        },
+        "week": {
+          "description": "7-day week view starting Monday",
+          "dateFormat": "Mon DD",
+          "default": true
+        },
+        "month": {
+          "description": "Full month calendar grid (42 days)",
+          "dateFormat": "Day number only"
+        },
+        "year": {
+          "description": "12-month overview",
+          "dateFormat": "Month name only"
+        }
+      },
+      "navigation": {
+        "previousButton": "Navigate to previous period",
+        "nextButton": "Navigate to next period",
+        "todayButton": "Jump to current date",
+        "viewToggle": "Buttons for day/week/month/year views"
+      },
+      "calendarDisplay": {
+        "header": {
+          "title": "Staff Schedule",
+          "subtitle": "Current month and year"
+        },
+        "dayCell": {
+          "dateNumber": "Day of month",
+          "currentDayHighlight": "Blue background for today",
+          "otherMonthDimmed": "Grayed out for days outside current month",
+          "shiftsDisplay": "Colored shift cards with employee info"
+        },
+        "shiftCard": {
+          "employeeName": "First name or shortened name",
+          "shiftName": "Shift type (abbreviated)",
+          "time": "Start - End time",
+          "color": "Background color based on shift type",
+          "conflictIndicator": "Red border if schedule conflict detected"
+        }
+      },
+      "conflictDetection": {
+        "description": "Automatic detection of scheduling conflicts",
+        "trigger": "When same employee has multiple shifts on same day",
+        "indicator": "Red border around conflicting shifts"
+      },
+      "shiftDialog": {
+        "trigger": "Click on day cell or shift card",
+        "addShift": {
+          "employeeSelect": "Dropdown of available employees",
+          "shiftSelect": "Dropdown of shift templates",
+          "dateDisplay": "Selected date"
+        },
+        "editShift": {
+          "currentInfo": "Existing shift details",
+          "modifyOptions": "Change employee, shift type, or delete"
+        }
+      }
+    },
+
+    "clockTab": {
+      "modes": {
+        "viewMode": {
+          "description": "View clock-in/out history and status",
+          "controls": {
+            "clockModeToggle": "Button to enter clock mode"
+          }
+        },
+        "clockMode": {
+          "description": "Interactive clock-in/out for employees",
+          "passcodeRequired": true,
+          "controls": {
+            "exitButton": "Exit clock mode"
+          }
+        }
+      },
+      "employeeGrid": {
+        "layout": "Responsive card grid",
+        "employeeCard": {
+          "avatar": "Employee photo",
+          "name": "Employee name",
+          "role": "Employee role",
+          "statusIndicator": {
+            "active": {
+              "border": "green",
+              "text": "Clocked In",
+              "background": "green-50"
+            },
+            "inactive": {
+              "border": "gray",
+              "text": "Clocked Out",
+              "background": "gray-50"
+            },
+            "break": {
+              "border": "yellow",
+              "text": "On Break",
+              "background": "yellow-50"
+            },
+            "lunch": {
+              "border": "orange",
+              "text": "On Lunch",
+              "background": "orange-50"
+            }
+          },
+          "clickAction": "Opens clock action dialog in clock mode"
+        }
+      },
+      "clockActionDialog": {
+        "trigger": "Click on employee card in clock mode",
+        "options": {
+          "clockIn": {
+            "condition": "status === 'inactive'",
+            "action": "Clock employee in"
+          },
+          "clockOut": {
+            "condition": "status === 'active' || status === 'break'",
+            "action": "Clock employee out"
+          },
+          "lunchBreak": {
+            "condition": "status === 'active'",
+            "action": "Start/end lunch break"
+          },
+          "regularBreak": {
+            "condition": "status === 'active'",
+            "action": "Start/end regular break"
+          }
+        },
+        "confirmationButtons": true,
+        "undoFeature": {
+          "duration": "60 seconds",
+          "description": "Ability to undo last clock action"
+        }
+      },
+      "clockHistory": {
+        "display": "Recent clock-in/out log entries",
+        "columns": {
+          "employee": "Employee name",
+          "action": "Clock In/Out/Break type",
+          "timestamp": "Date and time",
+          "shift": "Associated shift"
+        }
+      }
+    },
+
+    "passcodeSystem": {
+      "editModePasscode": {
+        "defaultCode": "123456 (demo)",
+        "dialog": {
+          "title": "Enter Admin Passcode",
+          "input": "6-digit passcode field",
+          "errorMessage": "Invalid passcode",
+          "lockout": {
+            "attempts": 3,
+            "duration": "15 minutes"
+          }
+        }
+      },
+      "clockModePasscode": {
+        "dialog": {
+          "title": "Enter Clock Mode Passcode",
+          "description": "Enter passcode to enable clock-in/out mode"
+        }
+      }
+    },
+
+    "editMode": {
+      "timer": {
+        "duration": "30 minutes",
+        "displayFormat": "MM:SS",
+        "autoExpiry": "Automatically exits edit mode when timer reaches 0",
+        "notification": "Toast notification on expiry"
+      },
+      "capabilities": {
+        "addStaff": "Add new employees",
+        "editStaff": "Modify employee details",
+        "modifySchedule": "Add/edit/delete shifts",
+        "managePermissions": "Update employee permissions"
+      }
+    },
+
+    "stateManagement": {
+      "tabs": {
+        "activeTab": "'staff' | 'scheduling' | 'clock'"
+      },
+      "staffDialog": {
+        "selectedStaffMember": "StaffMember | null",
+        "showStaffDetails": "boolean",
+        "staffEditMode": "boolean"
+      },
+      "scheduling": {
+        "selectedDate": "Date | null",
+        "showShiftDialog": "boolean",
+        "selectedShiftDetails": "ScheduleEntry | null",
+        "currentDate": "Date",
+        "calendarView": "'day' | 'week' | 'month' | 'year'",
+        "calendarOffset": "number"
+      },
+      "clockMode": {
+        "clockMode": "boolean",
+        "showClockModeDialog": "boolean",
+        "showClockConfirmDialog": "boolean",
+        "selectedClockAction": "{ employeeId, action, currentStatus } | null",
+        "lastClockAction": "{ logEntry, previousStatus } | null",
+        "undoTimer": "NodeJS.Timeout | null"
+      },
+      "passcode": {
+        "isEditMode": "boolean",
+        "passcodeDialog": "boolean",
+        "passcode": "string",
+        "passcodeError": "string",
+        "passcodeAttempts": "number",
+        "isPasscodeLocked": "boolean",
+        "editTimeLeft": "number (seconds)",
+        "editTimerActive": "boolean"
+      }
+    },
+
+    "toastNotifications": {
+      "editModeEnabled": {
+        "title": "Edit Mode Enabled",
+        "description": "You can now make changes to staff settings"
+      },
+      "editModeExpired": {
+        "title": "Edit Mode Expired",
+        "description": "Your edit session has timed out due to inactivity"
+      },
+      "viewMode": {
+        "title": "View Mode",
+        "description": "Switched back to view-only mode"
+      },
+      "clockModeDisabled": {
+        "title": "Clock Mode Disabled",
+        "description": "Returned to normal view mode"
+      },
+      "clockIn": {
+        "title": "Clock In Successful",
+        "description": "{employeeName} has been clocked in"
+      },
+      "clockOut": {
+        "title": "Clock Out Successful",
+        "description": "{employeeName} has been clocked out"
+      },
+      "lunchBreakStart": {
+        "title": "Lunch Break Started",
+        "description": "{employeeName} has gone on lunch break"
+      },
+      "lunchBreakEnd": {
+        "title": "Returned from Lunch",
+        "description": "{employeeName} has returned from lunch"
+      },
+      "actionUndone": {
+        "title": "Action Undone",
+        "description": "The last clock action for {employeeName} has been undone"
+      }
+    },
+
+    "helperFunctions": {
+      "formatTime": {
+        "description": "Formats seconds to MM:SS format",
+        "usage": "Edit mode timer display"
+      },
+      "formatDate": {
+        "description": "Formats date based on calendar view type",
+        "formats": {
+          "day": "Weekday, Month Day",
+          "week": "Mon DD",
+          "month": "Day number",
+          "year": "Month name"
+        }
+      },
+      "formatDayName": {
+        "description": "Returns short weekday name",
+        "format": "Mon, Tue, Wed..."
+      },
+      "formatMonthYear": {
+        "description": "Returns month and year for header",
+        "format": "Month Year"
+      },
+      "isCurrentDay": {
+        "description": "Checks if date is today",
+        "return": "boolean"
+      },
+      "hasScheduleConflict": {
+        "description": "Detects if employee has multiple shifts on same day",
+        "return": "boolean"
+      },
+      "getShiftsForDate": {
+        "description": "Returns all schedule entries for a specific date",
+        "return": "ScheduleEntry[]"
+      },
+      "navigateCalendar": {
+        "description": "Navigates calendar based on view type and direction",
+        "parameters": ["direction (-1 or 1)"]
+      }
+    },
+
+    "uiComponents": {
+      "dependencies": [
+        "@/components/ui/card",
+        "@/components/ui/tabs",
+        "@/components/ui/button",
+        "@/components/ui/badge",
+        "@/components/ui/dialog",
+        "@/components/ui/input",
+        "@/components/ui/label",
+        "@/components/ui/switch",
+        "@/components/ui/scroll-area",
+        "@/components/ui/select",
+        "@/components/ui/separator",
+        "@/hooks/use-toast"
+      ]
+    },
+
+    "usageExample": {
+      "import": "import { StaffManagement } from '@/pages/tab-content/staff-management';",
+      "jsx": "<StaffManagement />",
+      "sampleStaff": {
+        "id": 1,
+        "name": "James Wilson",
+        "role": "Manager",
+        "email": "james.wilson@restaurant.com",
+        "phone": "+1 555-123-4567",
+        "status": "active",
+        "avatar": "https://example.com/avatar.jpg",
+        "schedule": [
+          { "day": "Monday", "shift": "9am - 5pm" },
+          { "day": "Tuesday", "shift": "9am - 5pm" },
+          { "day": "Wednesday", "shift": "9am - 5pm" },
+          { "day": "Thursday", "shift": "9am - 5pm" },
+          { "day": "Friday", "shift": "9am - 5pm" }
+        ],
+        "performance": {
+          "ordersProcessed": 283,
+          "avgOrderTime": 4.2,
+          "customerRating": 4.8,
+          "attendance": 97
+        },
+        "permissions": ["admin", "inventory", "orders", "staff", "reports"]
+      }
+    }
+  }
+}

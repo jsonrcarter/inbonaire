@@ -32,6 +32,13 @@ import { RestaurantPOS } from "@/components/business/pos/restaurant-pos";
 import { RetailPOS } from "@/components/business/pos/retail-pos";
 import { ServicesPOS } from "@/components/business/pos/services-pos";
 import { EventsPOS } from "@/components/business/pos/events-pos";
+import { 
+  EmployeeClockWidget, 
+  EmployeeScheduleWidget, 
+  EmployeePerformanceWidget,
+  EmployeeQuickActions 
+} from "@/components/teams/employee-dashboard-widgets";
+import { Home, BarChart3, CalendarDays } from "lucide-react";
 
 interface PortalData {
   session: {
@@ -54,6 +61,12 @@ interface PortalData {
     id: number;
     subscriptionTier: string;
   };
+  capabilities?: {
+    pos: boolean;
+    orders: boolean;
+    inventory: boolean;
+    myPeople: boolean;
+  };
 }
 
 interface OrderMessage {
@@ -75,7 +88,7 @@ const QUICK_MESSAGES = [
 
 export default function TeamsDashboardPage() {
   const [, navigate] = useLocation();
-  const [activeTab, setActiveTab] = useState("orders");
+  const [activeTab, setActiveTab] = useState("dashboard");
   const [selectedOrder, setSelectedOrder] = useState<any>(null);
   const [customMessage, setCustomMessage] = useState("");
   const [elapsedTime, setElapsedTime] = useState("");
@@ -303,6 +316,10 @@ export default function TeamsDashboardPage() {
       <div className="container mx-auto px-4 py-6">
         <Tabs value={activeTab} onValueChange={setActiveTab}>
           <TabsList className="w-full justify-start mb-6 bg-muted/50 p-1 h-auto flex-wrap">
+            <TabsTrigger value="dashboard" className="flex items-center gap-2 py-3 px-4">
+              <Home className="h-4 w-4" />
+              My Dashboard
+            </TabsTrigger>
             <TabsTrigger value="orders" className="flex items-center gap-2 py-3 px-4">
               <ClipboardList className="h-4 w-4" />
               Orders
@@ -328,6 +345,27 @@ export default function TeamsDashboardPage() {
               My Team
             </TabsTrigger>
           </TabsList>
+
+          {/* Employee Dashboard Tab */}
+          <TabsContent value="dashboard" className="space-y-6">
+            <div>
+              <h2 className="text-2xl font-bold">My Dashboard</h2>
+              <p className="text-muted-foreground">Your personal work overview</p>
+            </div>
+            
+            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+              <EmployeeClockWidget />
+              <EmployeeScheduleWidget />
+              <EmployeePerformanceWidget />
+            </div>
+
+            <EmployeeQuickActions permissions={[
+              ...(portalData?.capabilities?.orders ? ['orders'] : []),
+              ...(portalData?.capabilities?.inventory ? ['inventory'] : []),
+              ...(portalData?.capabilities?.pos ? ['pos'] : []),
+              ...(portalData?.capabilities?.myPeople ? ['staff'] : [])
+            ]} />
+          </TabsContent>
 
           <TabsContent value="orders" className="space-y-4">
             <Card>

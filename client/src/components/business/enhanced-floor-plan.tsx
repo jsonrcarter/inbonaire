@@ -1,0 +1,766 @@
+import * as React from "react";
+import { useState, useRef, useCallback } from "react";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Separator } from "@/components/ui/separator";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Calendar } from "@/components/ui/calendar";
+import { useToast } from "@/hooks/use-toast";
+import { format, addDays, subDays } from "date-fns";
+import {
+  ChevronLeft,
+  ChevronRight,
+  CalendarIcon,
+  Clock,
+  Users,
+  Plus,
+  Edit,
+  Trash2,
+  Palette,
+  Square,
+  Circle,
+  Move,
+  Minus,
+  Check,
+  X,
+  Phone,
+  AlertCircle,
+  MapPin
+} from "lucide-react";
+
+interface Reservation {
+  id: number;
+  name: string;
+  time: string;
+  date: string;
+  guests: number;
+  tableId: number | null;
+  phone: string;
+  status: 'confirmed' | 'pending' | 'canceled';
+  notes?: string;
+}
+
+interface Table {
+  id: number;
+  number: string;
+  status: 'available' | 'reserved' | 'active' | 'needs_cleaning';
+  capacity: number;
+  shape: 'square' | 'circle' | 'rectangle';
+  position: { x: number; y: number };
+  width?: number;
+  height?: number;
+  occupancy?: number;
+  reservation?: {
+    name: string;
+    time: string;
+    date: string;
+    guests: number;
+    notes?: string;
+  };
+}
+
+interface WallSegment {
+  id: string;
+  startX: number;
+  startY: number;
+  endX: number;
+  endY: number;
+}
+
+interface Zone {
+  id: string;
+  name: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  color: string;
+}
+
+interface TableColorTheme {
+  available: string;
+  reserved: string;
+  active: string;
+  needs_cleaning: string;
+  walls: string;
+  zones: string;
+}
+
+const DEFAULT_COLORS: TableColorTheme = {
+  available: "#10b981",
+  reserved: "#3b82f6",
+  active: "#ef4444",
+  needs_cleaning: "#6b7280",
+  walls: "#374151",
+  zones: "rgba(219, 234, 254, 0.3)"
+};
+
+// Mock data
+const mockTables: Table[] = [
+  { id: 1, number: "T1", status: "available", capacity: 4, shape: "square", position: { x: 50, y: 50 }, width: 60, height: 60 },
+  { id: 2, number: "T2", status: "reserved", capacity: 6, shape: "rectangle", position: { x: 150, y: 50 }, width: 100, height: 60, reservation: { name: "Smith Party", time: "7:00 PM", date: "2024-01-16", guests: 5 } },
+  { id: 3, number: "T3", status: "active", capacity: 2, shape: "circle", position: { x: 300, y: 50 }, width: 50, height: 50, occupancy: 2 },
+  { id: 4, number: "T4", status: "available", capacity: 4, shape: "square", position: { x: 50, y: 150 }, width: 60, height: 60 },
+  { id: 5, number: "T5", status: "needs_cleaning", capacity: 4, shape: "square", position: { x: 150, y: 150 }, width: 60, height: 60 },
+  { id: 6, number: "T6", status: "available", capacity: 8, shape: "rectangle", position: { x: 250, y: 150 }, width: 120, height: 70 },
+  { id: 7, number: "Bar1", status: "available", capacity: 2, shape: "circle", position: { x: 400, y: 80 }, width: 40, height: 40 },
+  { id: 8, number: "Bar2", status: "active", capacity: 2, shape: "circle", position: { x: 450, y: 80 }, width: 40, height: 40, occupancy: 1 },
+];
+
+const mockReservations: Reservation[] = [
+  { id: 1, name: "Johnson Family", time: "6:30 PM", date: "2024-01-16", guests: 4, tableId: null, phone: "+1 555-0123", status: "confirmed" },
+  { id: 2, name: "Smith Party", time: "7:00 PM", date: "2024-01-16", guests: 5, tableId: 2, phone: "+1 555-0456", status: "confirmed" },
+  { id: 3, name: "Williams", time: "8:00 PM", date: "2024-01-16", guests: 2, tableId: null, phone: "+1 555-0789", status: "pending" },
+];
+
+interface EnhancedFloorPlanProps {
+  tables?: Table[];
+  reservations?: Reservation[];
+  onTableSelect?: (table: Table) => void;
+  onTableUpdate?: (table: Table) => void;
+  editMode?: boolean;
+}
+
+export function EnhancedFloorPlan({
+  tables = mockTables,
+  reservations = mockReservations,
+  onTableSelect,
+  onTableUpdate,
+  editMode = false
+}: EnhancedFloorPlanProps) {
+  const { toast } = useToast();
+  const canvasRef = useRef<HTMLDivElement>(null);
+  
+  // State
+  const [localTables, setLocalTables] = useState<Table[]>(tables);
+  const [localReservations, setLocalReservations] = useState<Reservation[]>(reservations);
+  const [walls, setWalls] = useState<WallSegment[]>([]);
+  const [zones, setZones] = useState<Zone[]>([]);
+  const [colorTheme, setColorTheme] = useState<TableColorTheme>(DEFAULT_COLORS);
+  
+  const [isEditMode, setIsEditMode] = useState(editMode);
+  const [drawingMode, setDrawingMode] = useState<'none' | 'table' | 'wall' | 'zone'>('none');
+  const [selectedTable, setSelectedTable] = useState<Table | null>(null);
+  const [showTableDetails, setShowTableDetails] = useState(false);
+  const [showAssignDialog, setShowAssignDialog] = useState(false);
+  const [showColorPicker, setShowColorPicker] = useState(false);
+  const [showZoneDialog, setShowZoneDialog] = useState(false);
+  const [pendingZoneName, setPendingZoneName] = useState("");
+  
+  // Wall drawing state
+  const [isDrawingWall, setIsDrawingWall] = useState(false);
+  const [wallStart, setWallStart] = useState<{ x: number; y: number } | null>(null);
+  
+  // Zone drawing state
+  const [isDrawingZone, setIsDrawingZone] = useState(false);
+  const [zoneStart, setZoneStart] = useState<{ x: number; y: number } | null>(null);
+  const [pendingZone, setPendingZone] = useState<{ x: number; y: number; width: number; height: number } | null>(null);
+  
+  // Date/Time navigation
+  const [currentDate, setCurrentDate] = useState(new Date());
+  const [selectedTime, setSelectedTime] = useState("12:00");
+  const [datePickerOpen, setDatePickerOpen] = useState(false);
+  
+  // Dragging state
+  const [draggedTable, setDraggedTable] = useState<number | null>(null);
+  const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 });
+
+  const getStatusColor = (status: Table['status']): string => {
+    return colorTheme[status];
+  };
+
+  const getTimeBadgeColor = (time: string): string => {
+    const now = new Date();
+    const resTime = new Date(`${format(currentDate, 'yyyy-MM-dd')} ${time}`);
+    const diffMins = (resTime.getTime() - now.getTime()) / 60000;
+    
+    if (diffMins < -30) return "gray";
+    if (diffMins <= 15) return "blue";
+    return "green";
+  };
+
+  const handleCanvasClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (!isEditMode) return;
+    
+    const rect = canvasRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+    
+    if (drawingMode === 'table') {
+      const newTable: Table = {
+        id: Date.now(),
+        number: `T${localTables.length + 1}`,
+        status: 'available',
+        capacity: 4,
+        shape: 'square',
+        position: { x, y },
+        width: 60,
+        height: 60
+      };
+      setLocalTables([...localTables, newTable]);
+      toast({ title: "Table Added", description: `Table ${newTable.number} has been added` });
+    } else if (drawingMode === 'wall') {
+      if (!isDrawingWall) {
+        setIsDrawingWall(true);
+        setWallStart({ x, y });
+      } else {
+        if (wallStart) {
+          const newWall: WallSegment = {
+            id: `wall-${Date.now()}`,
+            startX: wallStart.x,
+            startY: wallStart.y,
+            endX: x,
+            endY: y
+          };
+          setWalls([...walls, newWall]);
+          toast({ title: "Wall Added" });
+        }
+        setIsDrawingWall(false);
+        setWallStart(null);
+      }
+    } else if (drawingMode === 'zone') {
+      if (!isDrawingZone) {
+        setIsDrawingZone(true);
+        setZoneStart({ x, y });
+      } else {
+        if (zoneStart) {
+          setPendingZone({
+            x: Math.min(zoneStart.x, x),
+            y: Math.min(zoneStart.y, y),
+            width: Math.abs(x - zoneStart.x),
+            height: Math.abs(y - zoneStart.y)
+          });
+          setShowZoneDialog(true);
+        }
+        setIsDrawingZone(false);
+        setZoneStart(null);
+      }
+    }
+  };
+
+  const handleTableClick = (table: Table, e: React.MouseEvent) => {
+    e.stopPropagation();
+    setSelectedTable(table);
+    setShowTableDetails(true);
+    onTableSelect?.(table);
+  };
+
+  const handleTableDragStart = (table: Table, e: React.MouseEvent) => {
+    if (!isEditMode) return;
+    e.preventDefault();
+    const rect = canvasRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    
+    setDraggedTable(table.id);
+    setDragOffset({
+      x: e.clientX - rect.left - table.position.x,
+      y: e.clientY - rect.top - table.position.y
+    });
+  };
+
+  const handleMouseMove = (e: React.MouseEvent) => {
+    if (draggedTable && isEditMode) {
+      const rect = canvasRef.current?.getBoundingClientRect();
+      if (!rect) return;
+      
+      const newX = e.clientX - rect.left - dragOffset.x;
+      const newY = e.clientY - rect.top - dragOffset.y;
+      
+      setLocalTables(prev => prev.map(t => 
+        t.id === draggedTable ? { ...t, position: { x: newX, y: newY } } : t
+      ));
+    }
+  };
+
+  const handleMouseUp = () => {
+    setDraggedTable(null);
+  };
+
+  const handleAssignReservation = (reservation: Reservation, tableId: number) => {
+    const table = localTables.find(t => t.id === tableId);
+    if (!table) return;
+    
+    setLocalReservations(prev => prev.map(r => 
+      r.id === reservation.id ? { ...r, tableId } : r
+    ));
+    
+    setLocalTables(prev => prev.map(t => 
+      t.id === tableId ? {
+        ...t,
+        status: 'reserved' as const,
+        reservation: {
+          name: reservation.name,
+          time: reservation.time,
+          date: reservation.date,
+          guests: reservation.guests,
+          notes: reservation.notes
+        }
+      } : t
+    ));
+    
+    toast({
+      title: "Table Assigned",
+      description: `${reservation.name} assigned to Table ${table.number}`
+    });
+    setShowAssignDialog(false);
+  };
+
+  const handleChangeTableStatus = (tableId: number, newStatus: Table['status']) => {
+    setLocalTables(prev => prev.map(t => 
+      t.id === tableId ? { ...t, status: newStatus, reservation: newStatus === 'available' ? undefined : t.reservation } : t
+    ));
+    setShowTableDetails(false);
+    toast({ title: "Status Updated" });
+  };
+
+  const handleCreateZone = () => {
+    if (!pendingZone || !pendingZoneName) return;
+    
+    const newZone: Zone = {
+      id: `zone-${Date.now()}`,
+      name: pendingZoneName,
+      x: pendingZone.x,
+      y: pendingZone.y,
+      width: pendingZone.width,
+      height: pendingZone.height,
+      color: colorTheme.zones
+    };
+    setZones([...zones, newZone]);
+    setPendingZone(null);
+    setPendingZoneName("");
+    setShowZoneDialog(false);
+    toast({ title: "Zone Added", description: `Zone "${newZone.name}" has been added` });
+  };
+
+  const unassignedReservations = localReservations.filter(r => r.tableId === null && r.status !== 'canceled');
+  const availableTables = localTables.filter(t => t.status === 'available');
+
+  return (
+    <div className="space-y-4">
+      {/* Header Controls */}
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex items-center gap-2">
+          <Button variant="outline" size="icon" onClick={() => setCurrentDate(subDays(currentDate, 1))}>
+            <ChevronLeft className="h-4 w-4" />
+          </Button>
+          <Popover open={datePickerOpen} onOpenChange={setDatePickerOpen}>
+            <PopoverTrigger asChild>
+              <Button variant="outline" className="gap-2">
+                <CalendarIcon className="h-4 w-4" />
+                {format(currentDate, "EEE, MMM d, yyyy")}
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent className="w-auto p-0" align="start">
+              <Calendar mode="single" selected={currentDate} onSelect={(date) => { if (date) setCurrentDate(date); setDatePickerOpen(false); }} />
+            </PopoverContent>
+          </Popover>
+          <Button variant="outline" size="icon" onClick={() => setCurrentDate(addDays(currentDate, 1))}>
+            <ChevronRight className="h-4 w-4" />
+          </Button>
+          <Button variant="outline" size="sm" onClick={() => setCurrentDate(new Date())}>Today</Button>
+          <Select value={selectedTime} onValueChange={setSelectedTime}>
+            <SelectTrigger className="w-[100px]">
+              <Clock className="h-4 w-4 mr-1" />
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {Array.from({ length: 24 }, (_, i) => {
+                const hour = i.toString().padStart(2, '0');
+                return <SelectItem key={hour} value={`${hour}:00`}>{`${hour}:00`}</SelectItem>;
+              })}
+            </SelectContent>
+          </Select>
+        </div>
+
+        {/* Edit Mode Controls */}
+        <div className="flex items-center gap-2">
+          <Button
+            variant={isEditMode ? "default" : "outline"}
+            onClick={() => setIsEditMode(!isEditMode)}
+          >
+            <Edit className="h-4 w-4 mr-2" />
+            {isEditMode ? "Exit Edit" : "Edit Layout"}
+          </Button>
+          
+          {isEditMode && (
+            <>
+              <Button
+                variant={drawingMode === 'table' ? "secondary" : "outline"}
+                size="icon"
+                onClick={() => setDrawingMode(drawingMode === 'table' ? 'none' : 'table')}
+                title="Add Table"
+              >
+                <Plus className="h-4 w-4" />
+              </Button>
+              <Button
+                variant={drawingMode === 'wall' ? "secondary" : "outline"}
+                size="icon"
+                onClick={() => setDrawingMode(drawingMode === 'wall' ? 'none' : 'wall')}
+                title="Draw Wall"
+              >
+                <Minus className="h-4 w-4" />
+              </Button>
+              <Button
+                variant={drawingMode === 'zone' ? "secondary" : "outline"}
+                size="icon"
+                onClick={() => setDrawingMode(drawingMode === 'zone' ? 'none' : 'zone')}
+                title="Draw Zone"
+              >
+                <Square className="h-4 w-4" />
+              </Button>
+              <Button
+                variant="outline"
+                size="icon"
+                onClick={() => setShowColorPicker(true)}
+                title="Colors"
+              >
+                <Palette className="h-4 w-4" />
+              </Button>
+            </>
+          )}
+        </div>
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-4">
+        {/* Floor Plan Canvas */}
+        <div className="lg:col-span-3">
+          <Card>
+            <CardContent className="p-4">
+              <div
+                ref={canvasRef}
+                className="relative w-full h-[500px] bg-gray-50 dark:bg-gray-900 rounded-lg border-2 border-dashed overflow-hidden"
+                style={{ cursor: isEditMode && drawingMode !== 'none' ? 'crosshair' : 'default' }}
+                onClick={handleCanvasClick}
+                onMouseMove={handleMouseMove}
+                onMouseUp={handleMouseUp}
+                onMouseLeave={handleMouseUp}
+              >
+                {/* Grid overlay */}
+                <svg className="absolute inset-0 w-full h-full pointer-events-none opacity-20">
+                  <defs>
+                    <pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse">
+                      <path d="M 20 0 L 0 0 0 20" fill="none" stroke="currentColor" strokeWidth="0.5" />
+                    </pattern>
+                  </defs>
+                  <rect width="100%" height="100%" fill="url(#grid)" />
+                </svg>
+
+                {/* Zones */}
+                {zones.map(zone => (
+                  <div
+                    key={zone.id}
+                    className="absolute border-2 border-dashed border-blue-300 rounded-lg flex items-center justify-center"
+                    style={{
+                      left: zone.x,
+                      top: zone.y,
+                      width: zone.width,
+                      height: zone.height,
+                      backgroundColor: zone.color
+                    }}
+                  >
+                    <span className="text-xs text-muted-foreground font-medium">{zone.name}</span>
+                  </div>
+                ))}
+
+                {/* Walls */}
+                <svg className="absolute inset-0 w-full h-full pointer-events-none">
+                  {walls.map(wall => (
+                    <line
+                      key={wall.id}
+                      x1={wall.startX}
+                      y1={wall.startY}
+                      x2={wall.endX}
+                      y2={wall.endY}
+                      stroke={colorTheme.walls}
+                      strokeWidth="8"
+                      strokeLinecap="round"
+                    />
+                  ))}
+                  {isDrawingWall && wallStart && (
+                    <circle cx={wallStart.x} cy={wallStart.y} r="5" fill={colorTheme.walls} />
+                  )}
+                </svg>
+
+                {/* Tables */}
+                {localTables.map(table => (
+                  <div
+                    key={table.id}
+                    className={`absolute flex flex-col items-center justify-center text-white font-bold shadow-lg transition-transform ${isEditMode ? 'cursor-move hover:scale-105' : 'cursor-pointer hover:scale-102'}`}
+                    style={{
+                      left: table.position.x,
+                      top: table.position.y,
+                      width: table.width || 60,
+                      height: table.height || 60,
+                      backgroundColor: getStatusColor(table.status),
+                      borderRadius: table.shape === 'circle' ? '50%' : table.shape === 'rectangle' ? '8px' : '4px',
+                      border: selectedTable?.id === table.id ? '3px solid white' : 'none',
+                      boxShadow: selectedTable?.id === table.id ? '0 0 0 2px black' : undefined
+                    }}
+                    onClick={(e) => handleTableClick(table, e)}
+                    onMouseDown={(e) => handleTableDragStart(table, e)}
+                  >
+                    <span className="text-sm">{table.number}</span>
+                    <span className="text-xs opacity-80">Cap: {table.capacity}</span>
+                    {table.reservation && (
+                      <Badge className="absolute -top-2 -right-2 text-xs bg-white text-black">
+                        {table.reservation.time}
+                      </Badge>
+                    )}
+                    {table.occupancy !== undefined && table.status === 'active' && (
+                      <Badge className="absolute -bottom-2 -right-2 text-xs bg-white text-black">
+                        <Users className="h-3 w-3 mr-1" />
+                        {table.occupancy}
+                      </Badge>
+                    )}
+                  </div>
+                ))}
+
+                {/* Legend */}
+                <div className="absolute bottom-2 left-2 flex gap-3 bg-white/90 dark:bg-gray-800/90 p-2 rounded-lg text-xs">
+                  <div className="flex items-center gap-1">
+                    <div className="w-3 h-3 rounded" style={{ backgroundColor: colorTheme.available }} />
+                    <span>Available</span>
+                  </div>
+                  <div className="flex items-center gap-1">
+                    <div className="w-3 h-3 rounded" style={{ backgroundColor: colorTheme.reserved }} />
+                    <span>Reserved</span>
+                  </div>
+                  <div className="flex items-center gap-1">
+                    <div className="w-3 h-3 rounded" style={{ backgroundColor: colorTheme.active }} />
+                    <span>Occupied</span>
+                  </div>
+                  <div className="flex items-center gap-1">
+                    <div className="w-3 h-3 rounded" style={{ backgroundColor: colorTheme.needs_cleaning }} />
+                    <span>Cleaning</span>
+                  </div>
+                </div>
+
+                {/* Kitchen indicator */}
+                <div className="absolute right-0 top-0 bottom-0 w-16 bg-gray-200 dark:bg-gray-700 flex items-center justify-center">
+                  <span className="text-xs text-muted-foreground font-medium -rotate-90">KITCHEN</span>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Reservations Panel */}
+        <div className="lg:col-span-1">
+          <Card className="h-full">
+            <CardHeader className="pb-2">
+              <CardTitle className="text-base flex items-center gap-2">
+                <CalendarIcon className="h-4 w-4" />
+                Reservations
+              </CardTitle>
+              <CardDescription>{format(currentDate, "MMM d, yyyy")}</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <ScrollArea className="h-[440px]">
+                <div className="space-y-3">
+                  {localReservations.map(res => (
+                    <Card key={res.id} className={`${res.tableId === null ? 'border-orange-300 bg-orange-50 dark:bg-orange-950/20' : ''}`}>
+                      <CardContent className="p-3 space-y-2">
+                        <div className="flex items-center justify-between">
+                          <span className="font-medium">{res.name}</span>
+                          <Badge 
+                            variant="outline" 
+                            className={`text-xs ${
+                              getTimeBadgeColor(res.time) === 'blue' ? 'bg-blue-100 text-blue-700' :
+                              getTimeBadgeColor(res.time) === 'green' ? 'bg-green-100 text-green-700' :
+                              'bg-gray-100 text-gray-700'
+                            }`}
+                          >
+                            {res.time}
+                          </Badge>
+                        </div>
+                        <div className="flex items-center gap-3 text-xs text-muted-foreground">
+                          <span className="flex items-center gap-1">
+                            <Users className="h-3 w-3" />
+                            {res.guests}
+                          </span>
+                          <span className="flex items-center gap-1">
+                            <Phone className="h-3 w-3" />
+                            {res.phone}
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between">
+                          <Badge variant={res.status === 'confirmed' ? 'default' : res.status === 'pending' ? 'secondary' : 'destructive'}>
+                            {res.status}
+                          </Badge>
+                          {res.tableId ? (
+                            <span className="text-xs">Table {localTables.find(t => t.id === res.tableId)?.number}</span>
+                          ) : (
+                            <Button 
+                              size="sm" 
+                              variant="outline" 
+                              className="h-6 text-xs"
+                              onClick={() => { setSelectedTable(null); setShowAssignDialog(true); }}
+                            >
+                              Assign Table
+                            </Button>
+                          )}
+                        </div>
+                      </CardContent>
+                    </Card>
+                  ))}
+                  {localReservations.length === 0 && (
+                    <p className="text-center text-muted-foreground py-8">No reservations for this date</p>
+                  )}
+                </div>
+              </ScrollArea>
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+
+      {/* Table Details Dialog */}
+      <Dialog open={showTableDetails} onOpenChange={setShowTableDetails}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              Table {selectedTable?.number}
+              <Badge style={{ backgroundColor: getStatusColor(selectedTable?.status || 'available') }}>
+                {selectedTable?.status}
+              </Badge>
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="grid grid-cols-2 gap-4 text-sm">
+              <div>
+                <Label className="text-muted-foreground">Capacity</Label>
+                <p className="font-medium">{selectedTable?.capacity} guests</p>
+              </div>
+              <div>
+                <Label className="text-muted-foreground">Shape</Label>
+                <p className="font-medium capitalize">{selectedTable?.shape}</p>
+              </div>
+              {selectedTable?.occupancy !== undefined && (
+                <div>
+                  <Label className="text-muted-foreground">Current Occupancy</Label>
+                  <p className="font-medium">{selectedTable.occupancy} guests</p>
+                </div>
+              )}
+            </div>
+
+            {selectedTable?.reservation && (
+              <div className="p-3 bg-blue-50 dark:bg-blue-950/20 rounded-lg">
+                <Label className="text-muted-foreground">Reservation</Label>
+                <p className="font-medium">{selectedTable.reservation.name}</p>
+                <p className="text-sm text-muted-foreground">{selectedTable.reservation.time} • {selectedTable.reservation.guests} guests</p>
+              </div>
+            )}
+
+            <Separator />
+
+            <div className="space-y-2">
+              <Label>Change Status</Label>
+              <Select value={selectedTable?.status} onValueChange={(v) => selectedTable && handleChangeTableStatus(selectedTable.id, v as Table['status'])}>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="available">Available</SelectItem>
+                  <SelectItem value="reserved">Reserved</SelectItem>
+                  <SelectItem value="active">Occupied</SelectItem>
+                  <SelectItem value="needs_cleaning">Needs Cleaning</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowTableDetails(false)}>Close</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Assign Reservation Dialog */}
+      <Dialog open={showAssignDialog} onOpenChange={setShowAssignDialog}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Assign Table</DialogTitle>
+            <DialogDescription>Select an available table for this reservation</DialogDescription>
+          </DialogHeader>
+          <div className="grid grid-cols-3 gap-3">
+            {availableTables.map(table => (
+              <Button
+                key={table.id}
+                variant="outline"
+                className="h-20 flex-col"
+                onClick={() => {
+                  const res = unassignedReservations[0];
+                  if (res) handleAssignReservation(res, table.id);
+                }}
+              >
+                <span className="text-lg font-bold">{table.number}</span>
+                <span className="text-xs text-muted-foreground">Cap: {table.capacity}</span>
+              </Button>
+            ))}
+            {availableTables.length === 0 && (
+              <p className="col-span-3 text-center text-muted-foreground py-4">No available tables</p>
+            )}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowAssignDialog(false)}>Cancel</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Zone Name Dialog */}
+      <Dialog open={showZoneDialog} onOpenChange={setShowZoneDialog}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Name Your Zone</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label>Zone Name</Label>
+              <Input
+                placeholder="e.g., Patio, Bar Area, VIP Section"
+                value={pendingZoneName}
+                onChange={(e) => setPendingZoneName(e.target.value)}
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => { setShowZoneDialog(false); setPendingZone(null); }}>Cancel</Button>
+            <Button onClick={handleCreateZone} disabled={!pendingZoneName}>Create Zone</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Color Picker Dialog */}
+      <Dialog open={showColorPicker} onOpenChange={setShowColorPicker}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Customize Colors</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            {Object.entries(colorTheme).map(([key, value]) => (
+              <div key={key} className="flex items-center justify-between">
+                <Label className="capitalize">{key.replace('_', ' ')}</Label>
+                <Input
+                  type="color"
+                  value={value.startsWith('rgba') ? '#3b82f6' : value}
+                  onChange={(e) => setColorTheme({ ...colorTheme, [key]: e.target.value })}
+                  className="w-16 h-8 p-0 border-0"
+                />
+              </div>
+            ))}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => { setColorTheme(DEFAULT_COLORS); toast({ title: "Colors Reset" }); }}>Reset</Button>
+            <Button onClick={() => setShowColorPicker(false)}>Done</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

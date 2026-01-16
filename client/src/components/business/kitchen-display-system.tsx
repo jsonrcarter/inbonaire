@@ -1,0 +1,639 @@
+import * as React from "react";
+import { useState, useEffect } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Switch } from "@/components/ui/switch";
+import { Label } from "@/components/ui/label";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Separator } from "@/components/ui/separator";
+import { useToast } from "@/hooks/use-toast";
+import { formatDistanceToNow, format } from "date-fns";
+import {
+  ChefHat,
+  Clock,
+  AlertTriangle,
+  Flame,
+  Check,
+  Play,
+  Eye,
+  Package,
+  UtensilsCrossed,
+  Coffee,
+  Cake,
+  Wine,
+  Leaf,
+  Minimize2,
+  Maximize2,
+  RefreshCw
+} from "lucide-react";
+import { apiRequest } from "@/lib/queryClient";
+
+interface CookingStep {
+  step: string;
+  completed: boolean;
+}
+
+interface OrderItem {
+  id: string;
+  name: string;
+  quantity: number;
+  status: 'pending' | 'in_progress' | 'completed';
+  category: string;
+  specialInstructions?: string;
+  modifiers?: string[];
+  prepTime: number;
+  cookingSteps?: CookingStep[];
+}
+
+interface KitchenOrder {
+  id: string;
+  orderNumber: string;
+  tableNumber?: string;
+  customerName?: string;
+  serverName?: string;
+  timestamp: Date;
+  status: 'new' | 'preparing' | 'ready' | 'completed';
+  priority: 'normal' | 'urgent' | 'rush';
+  items: OrderItem[];
+}
+
+const CATEGORIES = ["All", "Starters", "Mains", "Sides", "Desserts", "Drinks"];
+
+const getCategoryIcon = (category: string) => {
+  switch (category.toLowerCase()) {
+    case 'starters': return Leaf;
+    case 'mains': return UtensilsCrossed;
+    case 'sides': return Package;
+    case 'desserts': return Cake;
+    case 'drinks': return Wine;
+    default: return ChefHat;
+  }
+};
+
+// Mock data for demonstration
+const mockOrders: KitchenOrder[] = [
+  {
+    id: "order-001",
+    orderNumber: "#ORD-3945",
+    tableNumber: "8",
+    serverName: "Michael",
+    timestamp: new Date(Date.now() - 10 * 60 * 1000),
+    status: "new",
+    priority: "normal",
+    items: [
+      {
+        id: "item-001",
+        name: "Grilled Salmon",
+        quantity: 2,
+        status: "pending",
+        category: "Mains",
+        specialInstructions: "Cook well done",
+        modifiers: ["No spices", "Extra lemon"],
+        prepTime: 15,
+        cookingSteps: [
+          { step: "Heat grill to medium-high", completed: false },
+          { step: "Season salmon fillet", completed: false },
+          { step: "Grill 5-7 minutes per side", completed: false },
+          { step: "Garnish with lemon", completed: false }
+        ]
+      },
+      {
+        id: "item-002",
+        name: "Caesar Salad",
+        quantity: 1,
+        status: "pending",
+        category: "Starters",
+        prepTime: 5,
+        cookingSteps: [
+          { step: "Prep romaine lettuce", completed: false },
+          { step: "Add croutons and parmesan", completed: false },
+          { step: "Drizzle dressing", completed: false }
+        ]
+      }
+    ]
+  },
+  {
+    id: "order-002",
+    orderNumber: "#ORD-3946",
+    tableNumber: "3",
+    serverName: "Sarah",
+    timestamp: new Date(Date.now() - 5 * 60 * 1000),
+    status: "preparing",
+    priority: "rush",
+    items: [
+      {
+        id: "item-003",
+        name: "Steak Medium Rare",
+        quantity: 1,
+        status: "in_progress",
+        category: "Mains",
+        modifiers: ["Medium-rare", "Extra butter"],
+        prepTime: 12,
+        cookingSteps: [
+          { step: "Season steak generously", completed: true },
+          { step: "Sear 3-4 min each side", completed: true },
+          { step: "Rest for 5 minutes", completed: false },
+          { step: "Plate with sides", completed: false }
+        ]
+      }
+    ]
+  },
+  {
+    id: "order-003",
+    orderNumber: "#ORD-3944",
+    tableNumber: "12",
+    serverName: "John",
+    timestamp: new Date(Date.now() - 25 * 60 * 1000),
+    status: "ready",
+    priority: "normal",
+    items: [
+      {
+        id: "item-004",
+        name: "Fish & Chips",
+        quantity: 2,
+        status: "completed",
+        category: "Mains",
+        prepTime: 10
+      }
+    ]
+  }
+];
+
+interface KitchenDisplaySystemProps {
+  businessId?: number;
+}
+
+export function KitchenDisplaySystem({ businessId }: KitchenDisplaySystemProps) {
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+  
+  const { data: realOrders = [] } = useQuery<any[]>({
+    queryKey: [`/api/business/orders/${businessId}`],
+    enabled: !!businessId,
+    refetchInterval: 10000,
+  });
+
+  const mapOrdersToKitchen = (apiOrders: any[]): KitchenOrder[] => {
+    return apiOrders
+      .filter(o => ['PENDING', 'PREPARING', 'READY'].includes(o.status))
+      .map(order => {
+        const createdAt = order.createdAt ? new Date(order.createdAt) : new Date();
+        const timestamp = isNaN(createdAt.getTime()) ? new Date() : createdAt;
+        
+        return {
+          id: `order-${order.id}`,
+          orderNumber: `#ORD-${order.id}`,
+          tableNumber: order.tableNumber || undefined,
+          customerName: order.customerName,
+          serverName: order.serverName || 'Staff',
+          timestamp,
+          status: order.status === 'PENDING' ? 'new' as const : order.status === 'PREPARING' ? 'preparing' as const : 'ready' as const,
+          priority: order.priority === 'RUSH' ? 'rush' as const : order.priority === 'URGENT' ? 'urgent' as const : 'normal' as const,
+          items: (order.items || []).map((item: any, idx: number) => ({
+            id: `item-${order.id}-${idx}`,
+            name: item.name || item.menuItemName || 'Unknown Item',
+            quantity: item.quantity || 1,
+            status: (item.status || 'pending') as 'pending' | 'in_progress' | 'completed',
+            category: item.category || 'Mains',
+            specialInstructions: item.specialInstructions,
+            modifiers: item.modifiers || [],
+            prepTime: item.prepTime || 10,
+            cookingSteps: item.cookingSteps || []
+          }))
+        };
+      });
+  };
+
+  const kitchenOrders = businessId ? mapOrdersToKitchen(realOrders) : mockOrders;
+  const [orders, setOrders] = useState<KitchenOrder[]>(kitchenOrders);
+  const [activeCategory, setActiveCategory] = useState("All");
+  const [hideCompleted, setHideCompleted] = useState(true);
+  const [compactView, setCompactView] = useState(false);
+  const [selectedOrder, setSelectedOrder] = useState<KitchenOrder | null>(null);
+  const [showOrderDetails, setShowOrderDetails] = useState(false);
+
+  React.useEffect(() => {
+    if (businessId) {
+      setOrders(mapOrdersToKitchen(realOrders));
+    }
+  }, [realOrders, businessId]);
+
+  const getTimeElapsed = (timestamp: Date): string => {
+    const diff = Date.now() - timestamp.getTime();
+    const mins = Math.floor(diff / 60000);
+    if (mins < 1) return "Just now";
+    if (mins === 1) return "1 min ago";
+    if (mins < 60) return `${mins} mins ago`;
+    const hours = Math.floor(mins / 60);
+    if (hours === 1) return "1 hour ago";
+    return `${hours} hours ago`;
+  };
+
+  const getTotalPrepTime = (order: KitchenOrder): number => {
+    return order.items
+      .filter(item => item.status !== 'completed')
+      .reduce((sum, item) => sum + item.prepTime, 0);
+  };
+
+  const getItemStatusCounts = (order: KitchenOrder) => {
+    return {
+      pending: order.items.filter(i => i.status === 'pending').length,
+      in_progress: order.items.filter(i => i.status === 'in_progress').length,
+      completed: order.items.filter(i => i.status === 'completed').length
+    };
+  };
+
+  const handleMarkStepComplete = (orderId: string, itemId: string, stepIndex: number) => {
+    setOrders(prev => prev.map(order => {
+      if (order.id !== orderId) return order;
+      return {
+        ...order,
+        items: order.items.map(item => {
+          if (item.id !== itemId || !item.cookingSteps) return item;
+          const newSteps = [...item.cookingSteps];
+          newSteps[stepIndex] = { ...newSteps[stepIndex], completed: true };
+          return { ...item, cookingSteps: newSteps };
+        })
+      };
+    }));
+    toast({ title: "Step completed", description: "Progress updated for the order" });
+  };
+
+  const handleMarkItemComplete = (orderId: string, itemId: string) => {
+    setOrders(prev => prev.map(order => {
+      if (order.id !== orderId) return order;
+      const newItems = order.items.map(item => 
+        item.id === itemId ? { ...item, status: 'completed' as const } : item
+      );
+      const allCompleted = newItems.every(i => i.status === 'completed');
+      return {
+        ...order,
+        items: newItems,
+        status: allCompleted ? 'ready' : order.status
+      };
+    }));
+    toast({ title: "Item completed", description: "Item marked as ready" });
+  };
+
+  const handleChangeOrderStatus = (orderId: string, newStatus: KitchenOrder['status']) => {
+    setOrders(prev => prev.map(order => {
+      if (order.id !== orderId) return order;
+      return { ...order, status: newStatus };
+    }));
+    toast({ title: "Order status updated", description: `Order is now ${newStatus}` });
+  };
+
+  const filterOrders = (status: KitchenOrder['status']): KitchenOrder[] => {
+    let filtered = orders.filter(o => o.status === status);
+    if (activeCategory !== "All") {
+      filtered = filtered.filter(o => o.items.some(i => i.category === activeCategory));
+    }
+    return filtered;
+  };
+
+  const newOrders = filterOrders('new');
+  const preparingOrders = filterOrders('preparing');
+  const readyOrders = filterOrders('ready');
+
+  const OrderCard = ({ order }: { order: KitchenOrder }) => {
+    const statusCounts = getItemStatusCounts(order);
+    const prepTime = getTotalPrepTime(order);
+    
+    return (
+      <Card className={`
+        ${order.priority === 'rush' ? 'border-l-4 border-l-red-500' : ''}
+        ${order.priority === 'urgent' ? 'border-l-4 border-l-orange-500' : ''}
+      `}>
+        <CardHeader className="pb-2">
+          <div className="flex items-center justify-between">
+            <div>
+              <CardTitle className="text-lg">{order.orderNumber}</CardTitle>
+              <CardDescription>
+                {order.tableNumber ? `Table ${order.tableNumber}` : 'Delivery'} • {order.serverName}
+              </CardDescription>
+            </div>
+            <div className="flex flex-col items-end gap-1">
+              {order.priority === 'rush' && (
+                <Badge variant="destructive" className="gap-1">
+                  <Flame className="h-3 w-3" />
+                  RUSH
+                </Badge>
+              )}
+              {order.priority === 'urgent' && (
+                <Badge className="bg-orange-100 text-orange-800 dark:bg-orange-900/30 dark:text-orange-300">
+                  <AlertTriangle className="h-3 w-3 mr-1" />
+                  URGENT
+                </Badge>
+              )}
+            </div>
+          </div>
+          <div className="flex items-center gap-4 text-xs text-muted-foreground mt-1">
+            <span className="flex items-center gap-1">
+              <Clock className="h-3 w-3" />
+              {getTimeElapsed(order.timestamp)}
+            </span>
+            {prepTime > 0 && (
+              <span className="flex items-center gap-1">
+                <ChefHat className="h-3 w-3" />
+                ~{prepTime} min
+              </span>
+            )}
+          </div>
+        </CardHeader>
+
+        {!compactView && (
+          <CardContent className="pb-2">
+            <div className="space-y-1">
+              {order.items.slice(0, 3).map((item) => (
+                <div key={item.id} className="flex items-center justify-between text-sm">
+                  <div className="flex items-center gap-2">
+                    <span className="font-medium">{item.quantity}×</span>
+                    <span>{item.name}</span>
+                    {item.modifiers && item.modifiers.length > 0 && (
+                      <Badge variant="outline" className="text-xs">{item.modifiers.length} mod</Badge>
+                    )}
+                  </div>
+                  <span className={`text-xs ${
+                    item.status === 'completed' ? 'text-green-600' :
+                    item.status === 'in_progress' ? 'text-blue-600' : 'text-gray-600'
+                  }`}>
+                    {item.status === 'completed' ? 'Ready' : item.status === 'in_progress' ? 'Cooking' : 'Waiting'}
+                  </span>
+                </div>
+              ))}
+              {order.items.length > 3 && (
+                <p className="text-xs text-muted-foreground">+{order.items.length - 3} more items</p>
+              )}
+            </div>
+          </CardContent>
+        )}
+
+        <CardContent className="pb-2">
+          <div className="grid grid-cols-3 gap-2 text-center text-xs">
+            <div className="p-2 bg-gray-100 dark:bg-gray-800 rounded">
+              <p className="font-bold">{statusCounts.pending}</p>
+              <p className="text-muted-foreground">Not Started</p>
+            </div>
+            <div className="p-2 bg-blue-50 dark:bg-blue-900/20 rounded">
+              <p className="font-bold text-blue-600">{statusCounts.in_progress}</p>
+              <p className="text-muted-foreground">Cooking</p>
+            </div>
+            <div className="p-2 bg-green-50 dark:bg-green-900/20 rounded">
+              <p className="font-bold text-green-600">{statusCounts.completed}</p>
+              <p className="text-muted-foreground">Ready</p>
+            </div>
+          </div>
+        </CardContent>
+
+        <CardFooter className="flex gap-2">
+          <Button variant="outline" size="sm" className="flex-1" onClick={() => { setSelectedOrder(order); setShowOrderDetails(true); }}>
+            <Eye className="h-4 w-4 mr-1" />
+            Details
+          </Button>
+          <Button size="sm" className="flex-1" onClick={() => {
+            if (order.status === 'new') handleChangeOrderStatus(order.id, 'preparing');
+            else if (order.status === 'preparing') handleChangeOrderStatus(order.id, 'ready');
+            else if (order.status === 'ready') handleChangeOrderStatus(order.id, 'completed');
+          }}>
+            {order.status === 'new' && <><Play className="h-4 w-4 mr-1" />Start</>}
+            {order.status === 'preparing' && <><Check className="h-4 w-4 mr-1" />Ready</>}
+            {order.status === 'ready' && <><Check className="h-4 w-4 mr-1" />Done</>}
+          </Button>
+        </CardFooter>
+      </Card>
+    );
+  };
+
+  const EmptyColumn = ({ message }: { message: string }) => (
+    <Card className="border-dashed">
+      <CardContent className="p-8 text-center text-muted-foreground">
+        <ChefHat className="h-8 w-8 mx-auto mb-2 opacity-30" />
+        <p>{message}</p>
+      </CardContent>
+    </Card>
+  );
+
+  return (
+    <div className="space-y-4">
+      {/* Header Controls */}
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h2 className="text-2xl font-bold flex items-center gap-2">
+            <ChefHat className="h-6 w-6" />
+            Kitchen Display System
+          </h2>
+          <p className="text-muted-foreground text-sm">Manage active orders and cooking progress</p>
+        </div>
+        <div className="flex items-center gap-4">
+          <div className="flex items-center gap-2">
+            <Switch id="hide-completed" checked={hideCompleted} onCheckedChange={setHideCompleted} />
+            <Label htmlFor="hide-completed" className="text-sm">Hide Completed</Label>
+          </div>
+          <div className="flex items-center gap-2">
+            <Switch id="compact-view" checked={compactView} onCheckedChange={setCompactView} />
+            <Label htmlFor="compact-view" className="text-sm">
+              {compactView ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
+            </Label>
+          </div>
+          <Button variant="outline" size="icon">
+            <RefreshCw className="h-4 w-4" />
+          </Button>
+        </div>
+      </div>
+
+      {/* Category Filters */}
+      <Tabs value={activeCategory} onValueChange={setActiveCategory}>
+        <TabsList>
+          {CATEGORIES.map(cat => {
+            const Icon = getCategoryIcon(cat);
+            return (
+              <TabsTrigger key={cat} value={cat} className="gap-1">
+                <Icon className="h-4 w-4" />
+                {cat}
+              </TabsTrigger>
+            );
+          })}
+        </TabsList>
+      </Tabs>
+
+      {/* Kanban Board */}
+      <div className="grid gap-4 md:grid-cols-3">
+        {/* New Orders Column */}
+        <div className="space-y-3">
+          <div className="flex items-center gap-2">
+            <Badge variant="outline" className="bg-blue-50 text-blue-700 border-blue-200">
+              {newOrders.length}
+            </Badge>
+            <h3 className="font-semibold">New Orders</h3>
+          </div>
+          <ScrollArea className="h-[calc(100vh-300px)]">
+            <div className="space-y-3 pr-2">
+              {newOrders.length === 0 ? (
+                <EmptyColumn message="No new orders" />
+              ) : (
+                newOrders.map(order => <OrderCard key={order.id} order={order} />)
+              )}
+            </div>
+          </ScrollArea>
+        </div>
+
+        {/* Preparing Column */}
+        <div className="space-y-3">
+          <div className="flex items-center gap-2">
+            <Badge variant="outline" className="bg-yellow-50 text-yellow-700 border-yellow-200">
+              {preparingOrders.length}
+            </Badge>
+            <h3 className="font-semibold">Preparing</h3>
+          </div>
+          <ScrollArea className="h-[calc(100vh-300px)]">
+            <div className="space-y-3 pr-2">
+              {preparingOrders.length === 0 ? (
+                <EmptyColumn message="No orders in preparation" />
+              ) : (
+                preparingOrders.map(order => <OrderCard key={order.id} order={order} />)
+              )}
+            </div>
+          </ScrollArea>
+        </div>
+
+        {/* Ready Column */}
+        <div className="space-y-3">
+          <div className="flex items-center gap-2">
+            <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200">
+              {readyOrders.length}
+            </Badge>
+            <h3 className="font-semibold">Ready for Pickup</h3>
+          </div>
+          <ScrollArea className="h-[calc(100vh-300px)]">
+            <div className="space-y-3 pr-2">
+              {readyOrders.length === 0 ? (
+                <EmptyColumn message="No orders ready" />
+              ) : (
+                readyOrders.map(order => <OrderCard key={order.id} order={order} />)
+              )}
+            </div>
+          </ScrollArea>
+        </div>
+      </div>
+
+      {/* Order Details Dialog */}
+      <Dialog open={showOrderDetails} onOpenChange={setShowOrderDetails}>
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <div className="flex items-center justify-between">
+              <div>
+                <DialogTitle className="flex items-center gap-2">
+                  {selectedOrder?.orderNumber}
+                  {selectedOrder?.priority === 'rush' && (
+                    <Badge variant="destructive"><Flame className="h-3 w-3 mr-1" />RUSH</Badge>
+                  )}
+                  {selectedOrder?.priority === 'urgent' && (
+                    <Badge className="bg-orange-100 text-orange-800">URGENT</Badge>
+                  )}
+                </DialogTitle>
+                <DialogDescription>
+                  {selectedOrder?.tableNumber ? `Table ${selectedOrder.tableNumber}` : 'Delivery'} • Server: {selectedOrder?.serverName}
+                </DialogDescription>
+              </div>
+              <div className="text-right text-sm text-muted-foreground">
+                Placed {selectedOrder && getTimeElapsed(selectedOrder.timestamp)}
+                <br />
+                {selectedOrder && format(selectedOrder.timestamp, "h:mm a")}
+              </div>
+            </div>
+          </DialogHeader>
+
+          <div className="space-y-4">
+            <h4 className="font-semibold">Items</h4>
+            <div className="space-y-4 bg-muted/50 p-4 rounded-lg">
+              {selectedOrder?.items.map((item) => (
+                <Card key={item.id}>
+                  <CardHeader className="pb-2">
+                    <div className="flex items-start justify-between">
+                      <div className="flex items-center gap-2">
+                        <span className="text-lg font-bold">{item.quantity}×</span>
+                        <div>
+                          <span className="font-medium">{item.name}</span>
+                          <div className="flex gap-1 mt-1">
+                            {item.modifiers?.map((mod, idx) => (
+                              <Badge key={idx} variant="outline" className="text-xs">{mod}</Badge>
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <Badge variant="outline" className="text-xs">{item.prepTime} min</Badge>
+                        <span className={`text-sm font-medium ${
+                          item.status === 'completed' ? 'text-green-600' :
+                          item.status === 'in_progress' ? 'text-blue-600' : 'text-gray-500'
+                        }`}>
+                          {item.status === 'completed' ? 'Ready' : item.status === 'in_progress' ? 'Cooking' : 'Pending'}
+                        </span>
+                      </div>
+                    </div>
+                  </CardHeader>
+
+                  {item.specialInstructions && (
+                    <CardContent className="pb-2">
+                      <div className="p-2 bg-yellow-50 dark:bg-yellow-900/20 rounded border border-yellow-200 dark:border-yellow-800 text-sm">
+                        <AlertTriangle className="h-4 w-4 inline mr-1 text-yellow-600" />
+                        Note: {item.specialInstructions}
+                      </div>
+                    </CardContent>
+                  )}
+
+                  {item.cookingSteps && item.cookingSteps.length > 0 && (
+                    <CardContent className="pb-2">
+                      <p className="text-sm font-medium mb-2">Cooking Steps</p>
+                      <div className="space-y-2">
+                        {item.cookingSteps.map((step, idx) => (
+                          <div
+                            key={idx}
+                            className={`flex items-center gap-2 p-2 rounded ${step.completed ? 'bg-green-50 dark:bg-green-900/20 line-through text-muted-foreground' : ''}`}
+                          >
+                            <Checkbox
+                              checked={step.completed}
+                              onCheckedChange={() => handleMarkStepComplete(selectedOrder!.id, item.id, idx)}
+                            />
+                            <span className="text-sm">{step.step}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </CardContent>
+                  )}
+
+                  <CardFooter className="flex justify-between">
+                    <Badge variant="outline">{item.category}</Badge>
+                    {item.status !== 'completed' && (
+                      <Button size="sm" onClick={() => handleMarkItemComplete(selectedOrder!.id, item.id)}>
+                        {item.status === 'pending' ? 'Start Cooking' : 'Mark Ready'}
+                      </Button>
+                    )}
+                  </CardFooter>
+                </Card>
+              ))}
+            </div>
+          </div>
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowOrderDetails(false)}>Close</Button>
+            {selectedOrder?.status !== 'ready' && selectedOrder?.status !== 'completed' && (
+              <Button onClick={() => {
+                if (selectedOrder?.status === 'new') handleChangeOrderStatus(selectedOrder.id, 'preparing');
+                else if (selectedOrder?.status === 'preparing') handleChangeOrderStatus(selectedOrder.id, 'ready');
+                setShowOrderDetails(false);
+              }}>
+                {selectedOrder?.status === 'new' ? 'Start Preparing' : 'Mark All Ready'}
+              </Button>
+            )}
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

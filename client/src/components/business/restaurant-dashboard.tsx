@@ -60,7 +60,9 @@ import { MenuItemsTabContent } from "@/components/business/menu-items-tab-conten
 import { InventoryTabContent } from "@/components/business/inventory-tab-content";
 import { QreditManagement } from "@/components/business/qredit-management";
 import { BusinessChallengesTab } from "@/components/business/business-challenges-tab";
-import { StaffManagementTab } from "@/components/business/staff-management-tab";
+import { EnhancedStaffManagement } from "@/components/business/enhanced-staff-management";
+import { KitchenDisplaySystem } from "@/components/business/kitchen-display-system";
+import { EnhancedFloorPlan } from "@/components/business/enhanced-floor-plan";
 import { RestaurantLayout } from "@/components/business-layouts/restaurant-layout";
 import { 
   AboutEditor,
@@ -298,6 +300,14 @@ export function RestaurantDashboard({ businessAccount, business, initialTab = "o
             <TabsTrigger value="challenges" className="flex items-center gap-2">
               <TrendingUp className="h-4 w-4" />
               My Challenges
+            </TabsTrigger>
+            <TabsTrigger value="kitchen" className="flex items-center gap-2">
+              <ChefHat className="h-4 w-4" />
+              Kitchen Display
+            </TabsTrigger>
+            <TabsTrigger value="floorplan" className="flex items-center gap-2">
+              <Calendar className="h-4 w-4" />
+              Floor Plan
             </TabsTrigger>
             <TabsTrigger value="settings" className="flex items-center gap-2">
               <Building2 className="h-4 w-4" />
@@ -721,7 +731,15 @@ export function RestaurantDashboard({ businessAccount, business, initialTab = "o
 
         {/* MY TEAM TAB */}
         <TabsContent value="myteam">
-          <StaffManagementTab />
+          <EnhancedStaffManagement />
+        </TabsContent>
+
+        <TabsContent value="kitchen">
+          <KitchenDisplaySystem businessId={business?.id} />
+        </TabsContent>
+
+        <TabsContent value="floorplan">
+          <EnhancedFloorPlan />
         </TabsContent>
       </Tabs>
 
