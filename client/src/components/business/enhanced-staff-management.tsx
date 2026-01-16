@@ -166,13 +166,7 @@ export function EnhancedStaffManagement() {
   const [selectedShiftEmployee, setSelectedShiftEmployee] = useState<number | null>(null);
   const [selectedShiftTemplate, setSelectedShiftTemplate] = useState<string>("");
   
-  // Clock state (simplified - no password protection)
-  const [lastClockAction, setLastClockAction] = useState<{ employee: Employee; action: string; timestamp: Date } | null>(null);
-  const [undoTimeout, setUndoTimeout] = useState<NodeJS.Timeout | null>(null);
-  
-  // Employee clock statuses (mock for now)
-  const [employeeStatuses, setEmployeeStatuses] = useState<Map<number, ClockStatus>>(new Map());
-  
+    
   // New employee form
   const [newEmployeeData, setNewEmployeeData] = useState({
     accountNumber: "",
@@ -370,10 +364,6 @@ export function EnhancedStaffManagement() {
     return `${schedule.startTime} - ${schedule.endTime}`;
   };
 
-  const getEmployeeStatus = (employeeId: number): ClockStatus => {
-    return employeeStatuses.get(employeeId) || { employeeId, status: 'inactive' };
-  };
-
   const handleEditModeToggle = () => {
     if (isEditMode) {
       setIsEditMode(false);
@@ -396,56 +386,7 @@ export function EnhancedStaffManagement() {
     }
   };
 
-  const handleClockAction = (employee: Employee, action: string) => {
-    const newStatus: ClockStatus = {
-      employeeId: employee.id,
-      status: action === 'clockIn' ? 'active' : 
-              action === 'clockOut' ? 'inactive' :
-              action === 'lunchBreak' ? 'lunch' : 'break',
-      clockInTime: action === 'clockIn' ? new Date().toISOString() : undefined,
-      lastAction: action
-    };
-    
-    setEmployeeStatuses(new Map(employeeStatuses.set(employee.id, newStatus)));
-    setLastClockAction({ employee, action, timestamp: new Date() });
-    setShowClockConfirm(false);
-    
-    const actionLabels: Record<string, string> = {
-      clockIn: "clocked in",
-      clockOut: "clocked out",
-      lunchBreak: "gone on lunch break",
-      regularBreak: "gone on break"
-    };
-    
-    toast({
-      title: `${action === 'clockIn' ? 'Clock In' : action === 'clockOut' ? 'Clock Out' : 'Break'} Successful`,
-      description: `${employee.user?.fullName || employee.user?.username} has been ${actionLabels[action]}`,
-    });
-    
-    // Set undo timer
-    if (undoTimeout) clearTimeout(undoTimeout);
-    const timeout = setTimeout(() => setLastClockAction(null), 60000);
-    setUndoTimeout(timeout);
-  };
-
-  const handleUndoClockAction = () => {
-    if (!lastClockAction) return;
-    
-    const prevStatus: ClockStatus = {
-      employeeId: lastClockAction.employee.id,
-      status: lastClockAction.action === 'clockIn' ? 'inactive' : 'active',
-    };
-    setEmployeeStatuses(new Map(employeeStatuses.set(lastClockAction.employee.id, prevStatus)));
-    
-    toast({
-      title: "Action Undone",
-      description: `The last clock action for ${lastClockAction.employee.user?.fullName} has been undone`,
-    });
-    
-    if (undoTimeout) clearTimeout(undoTimeout);
-    setLastClockAction(null);
-  };
-
+  
   const navigateCalendar = (direction: number) => {
     if (calendarView === "day") {
       setCurrentDate(addDays(currentDate, direction));
@@ -717,19 +658,11 @@ export function EnhancedStaffManagement() {
 
         {/* Clock Tab */}
         <TabsContent value="clock" className="space-y-6 mt-6">
-          <div className="flex items-center justify-between">
-            <div>
-              <h3 className="text-lg font-semibold">Clock-In/Out Management</h3>
-              <p className="text-sm text-muted-foreground">
-                Display QR codes for employees to scan when clocking in or out
-              </p>
-            </div>
-            {lastClockAction && (
-              <Button variant="outline" onClick={handleUndoClockAction}>
-                <Undo2 className="h-4 w-4 mr-2" />
-                Undo Last Action
-              </Button>
-            )}
+          <div>
+            <h3 className="text-lg font-semibold">Clock-In/Out Management</h3>
+            <p className="text-sm text-muted-foreground">
+              Display QR codes for employees to scan when clocking in or out
+            </p>
           </div>
 
           {/* QR Codes Section - Always visible with demo fallback */}
