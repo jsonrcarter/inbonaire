@@ -1,4 +1,4 @@
-import { Star, Image, Video, User } from "lucide-react";
+import { Star, Image, Video, User, Store, MessageSquare } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
@@ -29,15 +29,19 @@ interface Review {
   createdAt: string;
   author?: ReviewAuthor;
   media?: ReviewMedia[];
+  ownerResponse?: string;
+  ownerResponseAt?: string;
 }
 
 interface ReviewCardProps {
   review: Review;
   onClick?: () => void;
+  showReplyButton?: boolean;
+  onReply?: () => void;
 }
 
-export function ReviewCard({ review, onClick }: ReviewCardProps) {
-  const { author, rating, comment, hasPhotos, hasVideo, createdAt, media } = review;
+export function ReviewCard({ review, onClick, showReplyButton, onReply }: ReviewCardProps) {
+  const { author, rating, comment, hasPhotos, hasVideo, createdAt, media, ownerResponse, ownerResponseAt } = review;
   
   const renderStars = (rating: number) => {
     return Array.from({ length: 5 }, (_, i) => (
@@ -130,6 +134,36 @@ export function ReviewCard({ review, onClick }: ReviewCardProps) {
                   </div>
                 )}
               </div>
+            )}
+
+            {ownerResponse && (
+              <div className="mt-3 p-3 bg-blue-50 dark:bg-blue-950/30 rounded-lg border-l-4 border-blue-500">
+                <div className="flex items-center gap-2 mb-1">
+                  <Store className="h-4 w-4 text-blue-600" />
+                  <span className="text-xs font-medium text-blue-700 dark:text-blue-400">Business Response</span>
+                  {ownerResponseAt && (
+                    <span className="text-xs text-muted-foreground">
+                      {formatDistanceToNow(new Date(ownerResponseAt), { addSuffix: true })}
+                    </span>
+                  )}
+                </div>
+                <p className="text-sm text-blue-900 dark:text-blue-100 line-clamp-3">
+                  {ownerResponse}
+                </p>
+              </div>
+            )}
+
+            {showReplyButton && !ownerResponse && (
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onReply?.();
+                }}
+                className="mt-2 flex items-center gap-1 text-xs text-primary hover:underline"
+              >
+                <MessageSquare className="h-3 w-3" />
+                Reply to this review
+              </button>
             )}
           </div>
         </div>

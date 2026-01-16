@@ -1,10 +1,12 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Star, MessageSquare, Plus } from "lucide-react";
+import { Star, MessageSquare, Plus, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Textarea } from "@/components/ui/textarea";
+import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import { ReviewCard } from "./ReviewCard";
@@ -39,17 +41,22 @@ interface Review {
   updatedAt?: string;
   author?: ReviewAuthor;
   media?: ReviewMedia[];
+  ownerResponse?: string;
+  ownerResponseAt?: string;
 }
 
 interface BusinessReviewsSectionProps {
   businessId: number;
   businessType: string;
   currentUserId?: number;
+  isBusinessOwner?: boolean;
 }
 
-export function BusinessReviewsSection({ businessId, businessType, currentUserId }: BusinessReviewsSectionProps) {
+export function BusinessReviewsSection({ businessId, businessType, currentUserId, isBusinessOwner }: BusinessReviewsSectionProps) {
   const [selectedReview, setSelectedReview] = useState<Review | null>(null);
   const [isFormOpen, setIsFormOpen] = useState(false);
+  const [replyingToReview, setReplyingToReview] = useState<Review | null>(null);
+  const [replyText, setReplyText] = useState("");
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
@@ -120,6 +127,29 @@ export function BusinessReviewsSection({ businessId, businessType, currentUserId
       toast({
         title: "Error",
         description: error.message || "Failed to submit review",
+        variant: "destructive"
+      });
+    }
+  });
+
+  const replyToReviewMutation = useMutation({
+    mutationFn: async ({ reviewId, response }: { reviewId: number; response: string }) => {
+      const res = await apiRequest('POST', `/api/reviews/${reviewId}/respond`, { response });
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/businesses', businessId, 'reviews'] });
+      setReplyingToReview(null);
+      setReplyText("");
+      toast({
+        title: "Response posted",
+        description: "Your response has been added to the review"
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to post response",
         variant: "destructive"
       });
     }
@@ -236,6 +266,8 @@ export function BusinessReviewsSection({ businessId, businessType, currentUserId
                 key={review.id}
                 review={review}
                 onClick={() => setSelectedReview(review)}
+                showReplyButton={isBusinessOwner && !review.ownerResponse}
+                onReply={() => setReplyingToReview(review)}
               />
             ))}
           </div>
@@ -256,6 +288,76 @@ export function BusinessReviewsSection({ businessId, businessType, currentUserId
         onClose={() => setSelectedReview(null)}
         isOwner={currentUserId === selectedReview?.userId}
       />
+
+      <Dialog open={!!replyingToReview} onOpenChange={(open) => !open && setReplyingToReview(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Reply to Review</DialogTitle>
+          </DialogHeader>
+          
+          {replyingToReview && (
+            <div className="space-y-4">
+              <div className="p-3 bg-muted rounded-lg">
+                <div className="flex items-center gap-2 mb-2">
+                  <div className="flex">
+                    {Array.from({ length: 5 }, (_, i) => (
+                      <Star
+                        key={i}
+                        className={`h-3 w-3 ${
+                          i < replyingToReview.rating ? "fill-yellow-400 text-yellow-400" : "text-gray-300"
+                        }`}
+                      />
+                    ))}
+                  </div>
+                  <span className="text-sm font-medium">
+                    {replyingToReview.author?.fullName || replyingToReview.author?.username || "Customer"}
+                  </span>
+                </div>
+                <p className="text-sm text-muted-foreground line-clamp-3">
+                  {replyingToReview.comment || "No comment"}
+                </p>
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="reply">Your Response</Label>
+                <Textarea
+                  id="reply"
+                  placeholder="Write your response to this review..."
+                  value={replyText}
+                  onChange={(e) => setReplyText(e.target.value)}
+                  rows={4}
+                />
+              </div>
+            </div>
+          )}
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setReplyingToReview(null)}>
+              Cancel
+            </Button>
+            <Button 
+              onClick={() => {
+                if (replyingToReview && replyText.trim()) {
+                  replyToReviewMutation.mutate({
+                    reviewId: replyingToReview.id,
+                    response: replyText.trim()
+                  });
+                }
+              }}
+              disabled={!replyText.trim() || replyToReviewMutation.isPending}
+            >
+              {replyToReviewMutation.isPending ? (
+                "Posting..."
+              ) : (
+                <>
+                  <Send className="h-4 w-4 mr-2" />
+                  Post Response
+                </>
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </Card>
   );
 }

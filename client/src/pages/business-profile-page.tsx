@@ -170,6 +170,7 @@ export default function BusinessProfilePage() {
             businessId={business.id}
             businessType={businessType}
             currentUserId={user?.id}
+            isBusinessOwner={true}
           />
         </div>
       )}

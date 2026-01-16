@@ -364,6 +364,8 @@ export const reviews = pgTable("reviews", {
   comment: text("comment"),
   hasPhotos: boolean("has_photos").default(false),
   hasVideo: boolean("has_video").default(false),
+  ownerResponse: text("owner_response"),
+  ownerResponseAt: timestamp("owner_response_at"),
   updatedAt: timestamp("updated_at"),
   createdAt: timestamp("created_at").defaultNow(),
 });

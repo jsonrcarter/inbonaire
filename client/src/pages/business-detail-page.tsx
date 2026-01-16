@@ -390,6 +390,7 @@ export default function BusinessDetailPage() {
             businessId={business.id}
             businessType={business.businessType}
             currentUserId={user?.id}
+            isBusinessOwner={isOwner}
           />
         </div>
       )}
