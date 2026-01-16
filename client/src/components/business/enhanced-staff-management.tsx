@@ -140,8 +140,8 @@ export function EnhancedStaffManagement() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   
-  // Tab state
-  const [activeTab, setActiveTab] = useState<"staff" | "scheduling" | "clock">("staff");
+  // Tab state - Clock-In/Out is now the first tab
+  const [activeTab, setActiveTab] = useState<"clock" | "staff" | "scheduling">("clock");
   
   // Edit mode state
   const [isEditMode, setIsEditMode] = useState(false);
@@ -166,12 +166,7 @@ export function EnhancedStaffManagement() {
   const [selectedShiftEmployee, setSelectedShiftEmployee] = useState<number | null>(null);
   const [selectedShiftTemplate, setSelectedShiftTemplate] = useState<string>("");
   
-  // Clock mode state
-  const [clockMode, setClockMode] = useState(false);
-  const [showClockPasscode, setShowClockPasscode] = useState(false);
-  const [showClockConfirm, setShowClockConfirm] = useState(false);
-  const [selectedClockEmployee, setSelectedClockEmployee] = useState<Employee | null>(null);
-  const [selectedClockAction, setSelectedClockAction] = useState<string>("");
+  // Clock state (simplified - no password protection)
   const [lastClockAction, setLastClockAction] = useState<{ employee: Employee; action: string; timestamp: Date } | null>(null);
   const [undoTimeout, setUndoTimeout] = useState<NodeJS.Timeout | null>(null);
   
@@ -521,6 +516,10 @@ export function EnhancedStaffManagement() {
       {/* Main Tabs */}
       <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as any)}>
         <TabsList className="grid w-full grid-cols-3">
+          <TabsTrigger value="clock" className="gap-2">
+            <Clock className="h-4 w-4" />
+            Clock-In/Out
+          </TabsTrigger>
           <TabsTrigger value="staff" className="gap-2">
             <Users className="h-4 w-4" />
             Staff
@@ -528,10 +527,6 @@ export function EnhancedStaffManagement() {
           <TabsTrigger value="scheduling" className="gap-2">
             <Calendar className="h-4 w-4" />
             Scheduling
-          </TabsTrigger>
-          <TabsTrigger value="clock" className="gap-2">
-            <Clock className="h-4 w-4" />
-            Clock-In/Out
           </TabsTrigger>
         </TabsList>
 
@@ -726,149 +721,113 @@ export function EnhancedStaffManagement() {
             <div>
               <h3 className="text-lg font-semibold">Clock-In/Out Management</h3>
               <p className="text-sm text-muted-foreground">
-                {clockMode ? "Tap an employee to clock them in or out" : "View employee clock status"}
+                Display QR codes for employees to scan when clocking in or out
               </p>
             </div>
-            <div className="flex items-center gap-2">
-              {lastClockAction && (
-                <Button variant="outline" onClick={handleUndoClockAction}>
-                  <Undo2 className="h-4 w-4 mr-2" />
-                  Undo Last Action
-                </Button>
-              )}
-              <Button
-                variant={clockMode ? "default" : "outline"}
-                onClick={() => {
-                  if (clockMode) {
-                    setClockMode(false);
-                    toast({ title: "Clock Mode Disabled", description: "Returned to normal view mode" });
-                  } else {
-                    setShowClockPasscode(true);
-                  }
-                }}
-              >
-                {clockMode ? (
-                  <>
-                    <X className="h-4 w-4 mr-2" />
-                    Exit Clock Mode
-                  </>
-                ) : (
-                  <>
-                    <Clock className="h-4 w-4 mr-2" />
-                    Enter Clock Mode
-                  </>
-                )}
+            {lastClockAction && (
+              <Button variant="outline" onClick={handleUndoClockAction}>
+                <Undo2 className="h-4 w-4 mr-2" />
+                Undo Last Action
               </Button>
-            </div>
+            )}
           </div>
 
-          {/* QR Codes Section */}
-          {!clockMode && clockQr && (
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <QrCode className="h-5 w-5" />
-                  Clock QR Codes
-                </CardTitle>
-                <CardDescription>
-                  Display these for employees to scan. Codes rotate every {clockQr.rotationCycle} days.
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                  <div className="flex flex-col items-center gap-3 p-4 border-2 border-green-500 rounded-xl bg-green-50 dark:bg-green-950/20">
-                    <div className="flex items-center gap-2">
-                      <LogIn className="h-5 w-5 text-green-600" />
-                      <span className="font-bold text-green-700 dark:text-green-400">CLOCK IN</span>
-                    </div>
-                    <div className="bg-white p-3 rounded-lg">
-                      <QRCodeSVG value={clockQr.clockIn?.token || ""} size={180} fgColor="#16a34a" />
-                    </div>
-                  </div>
-                  <div className="flex flex-col items-center gap-3 p-4 border-2 border-red-500 rounded-xl bg-red-50 dark:bg-red-950/20">
-                    <div className="flex items-center gap-2">
-                      <LogOut className="h-5 w-5 text-red-600" />
-                      <span className="font-bold text-red-700 dark:text-red-400">CLOCK OUT</span>
-                    </div>
-                    <div className="bg-white p-3 rounded-lg">
-                      <QRCodeSVG value={clockQr.clockOut?.token || ""} size={180} fgColor="#dc2626" />
-                    </div>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          )}
-
-          {/* Employee Status Grid */}
-          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-            {activeEmployees.map((employee) => {
-              const status = getEmployeeStatus(employee.id);
-              const statusColors = {
-                active: { border: "border-green-500", bg: "bg-green-50 dark:bg-green-950/20", text: "Clocked In" },
-                inactive: { border: "border-gray-300", bg: "bg-gray-50 dark:bg-gray-900/20", text: "Clocked Out" },
-                break: { border: "border-yellow-500", bg: "bg-yellow-50 dark:bg-yellow-950/20", text: "On Break" },
-                lunch: { border: "border-orange-500", bg: "bg-orange-50 dark:bg-orange-950/20", text: "On Lunch" }
-              };
-              const colors = statusColors[status.status];
-
-              return (
-                <Card
-                  key={employee.id}
-                  className={`${colors.border} border-2 ${colors.bg} ${clockMode ? 'cursor-pointer hover:shadow-lg transition-shadow' : ''}`}
-                  onClick={() => {
-                    if (clockMode) {
-                      setSelectedClockEmployee(employee);
-                      setShowClockConfirm(true);
-                    }
-                  }}
-                >
-                  <CardContent className="p-4">
-                    <div className="flex items-center gap-3">
-                      <div className="w-12 h-12 rounded-full bg-white flex items-center justify-center overflow-hidden border-2" style={{ borderColor: colors.border.replace('border-', '') }}>
-                        {employee.user?.profilePicture ? (
-                          <img src={employee.user.profilePicture} alt="" className="w-full h-full object-cover" />
-                        ) : (
-                          <UserIcon className="h-6 w-6" />
-                        )}
-                      </div>
-                      <div className="flex-1">
-                        <p className="font-medium">{employee.user?.fullName || employee.user?.username}</p>
-                        <p className="text-sm text-muted-foreground">{employee.position}</p>
-                      </div>
-                      <Badge variant={status.status === 'active' ? 'default' : 'secondary'}>
-                        {colors.text}
-                      </Badge>
-                    </div>
-                  </CardContent>
-                </Card>
-              );
-            })}
-          </div>
-
-          {/* Recent Clock History */}
+          {/* QR Codes Section - Always visible with demo fallback */}
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">Recent Activity</CardTitle>
+              <CardTitle className="flex items-center gap-2">
+                <QrCode className="h-5 w-5" />
+                Clock QR Codes
+              </CardTitle>
+              <CardDescription>
+                Display these for employees to scan. {clockQr?.rotationCycle ? `Codes rotate every ${clockQr.rotationCycle} days.` : 'Employees scan to clock in or out.'}
+              </CardDescription>
             </CardHeader>
             <CardContent>
-              <ScrollArea className="h-[200px]">
-                <div className="space-y-2">
-                  {timeRecords.slice(0, 10).map((record) => (
-                    <div key={record.id} className="flex items-center justify-between p-2 border rounded">
-                      <div className="flex items-center gap-2">
-                        {record.recordType === "CLOCK_IN" ? (
-                          <LogIn className="h-4 w-4 text-green-600" />
-                        ) : (
-                          <LogOut className="h-4 w-4 text-red-600" />
-                        )}
-                        <span className="font-medium text-sm">{record.employee?.userName || "Unknown"}</span>
-                        <Badge variant="outline" className="text-xs">{record.recordType === "CLOCK_IN" ? "In" : "Out"}</Badge>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div className="flex flex-col items-center gap-3 p-4 border-2 border-green-500 rounded-xl bg-green-50 dark:bg-green-950/20">
+                  <div className="flex items-center gap-2">
+                    <LogIn className="h-5 w-5 text-green-600" />
+                    <span className="font-bold text-green-700 dark:text-green-400">CLOCK IN</span>
+                  </div>
+                  <div className="bg-white p-3 rounded-lg">
+                    <QRCodeSVG value={clockQr?.clockIn?.token || "DEMO-CLOCK-IN-TOKEN-2024"} size={180} fgColor="#16a34a" />
+                  </div>
+                </div>
+                <div className="flex flex-col items-center gap-3 p-4 border-2 border-red-500 rounded-xl bg-red-50 dark:bg-red-950/20">
+                  <div className="flex items-center gap-2">
+                    <LogOut className="h-5 w-5 text-red-600" />
+                    <span className="font-bold text-red-700 dark:text-red-400">CLOCK OUT</span>
+                  </div>
+                  <div className="bg-white p-3 rounded-lg">
+                    <QRCodeSVG value={clockQr?.clockOut?.token || "DEMO-CLOCK-OUT-TOKEN-2024"} size={180} fgColor="#dc2626" />
+                  </div>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Recent Activity Section - Enhanced with photos and positions */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base flex items-center gap-2">
+                <Clock className="h-5 w-5" />
+                Recent Activity
+              </CardTitle>
+              <CardDescription>Latest employee clock-in and clock-out events</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <ScrollArea className="h-[300px]">
+                <div className="space-y-3">
+                  {timeRecords.slice(0, 15).map((record) => {
+                    const emp = employees.find(e => e.id === record.employeeId);
+                    return (
+                      <div key={record.id} className="flex items-center gap-3 p-3 border rounded-lg hover:bg-muted/50 transition-colors">
+                        <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center overflow-hidden flex-shrink-0">
+                          {emp?.user?.profilePicture ? (
+                            <img src={emp.user.profilePicture} alt="" className="w-full h-full object-cover" />
+                          ) : (
+                            <UserIcon className="h-5 w-5 text-primary" />
+                          )}
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center gap-2">
+                            <span className="font-medium text-sm truncate">{record.employee?.userName || emp?.user?.fullName || "Unknown"}</span>
+                            <Badge variant="outline" className="text-xs flex-shrink-0">
+                              {record.employee?.position || emp?.position || "Staff"}
+                            </Badge>
+                          </div>
+                          <div className="flex items-center gap-2 mt-0.5">
+                            {record.recordType === "CLOCK_IN" ? (
+                              <Badge className="bg-green-100 text-green-700 hover:bg-green-100 text-xs">
+                                <LogIn className="h-3 w-3 mr-1" />
+                                Clocked In
+                              </Badge>
+                            ) : record.recordType === "BREAK_START" ? (
+                              <Badge className="bg-yellow-100 text-yellow-700 hover:bg-yellow-100 text-xs">
+                                <Coffee className="h-3 w-3 mr-1" />
+                                On Break
+                              </Badge>
+                            ) : (
+                              <Badge className="bg-red-100 text-red-700 hover:bg-red-100 text-xs">
+                                <LogOut className="h-3 w-3 mr-1" />
+                                Clocked Out
+                              </Badge>
+                            )}
+                          </div>
+                        </div>
+                        <span className="text-xs text-muted-foreground flex-shrink-0">
+                          {formatDistanceToNow(new Date(record.timestamp), { addSuffix: true })}
+                        </span>
                       </div>
-                      <span className="text-xs text-muted-foreground">
-                        {formatDistanceToNow(new Date(record.timestamp), { addSuffix: true })}
-                      </span>
+                    );
+                  })}
+                  {timeRecords.length === 0 && (
+                    <div className="text-center py-8 text-muted-foreground">
+                      <Clock className="h-8 w-8 mx-auto mb-2 opacity-50" />
+                      <p>No recent activity</p>
                     </div>
-                  ))}
+                  )}
                 </div>
               </ScrollArea>
             </CardContent>
@@ -1069,73 +1028,7 @@ export function EnhancedStaffManagement() {
         </DialogContent>
       </Dialog>
 
-      {/* Clock Mode Passcode Dialog */}
-      <Dialog open={showClockPasscode} onOpenChange={setShowClockPasscode}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Enter Clock Mode Passcode</DialogTitle>
-            <DialogDescription>Enter passcode to enable clock-in/out mode</DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4">
-            <Input type="password" placeholder="Enter passcode" onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                setClockMode(true);
-                setShowClockPasscode(false);
-                toast({ title: "Clock Mode Enabled", description: "Tap employees to clock them in or out" });
-              }
-            }} />
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setShowClockPasscode(false)}>Cancel</Button>
-            <Button onClick={() => { setClockMode(true); setShowClockPasscode(false); toast({ title: "Clock Mode Enabled" }); }}>
-              Enable
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* Clock Action Confirm Dialog */}
-      <Dialog open={showClockConfirm} onOpenChange={setShowClockConfirm}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Clock Action</DialogTitle>
-            <DialogDescription>
-              {selectedClockEmployee?.user?.fullName || selectedClockEmployee?.user?.username}
-            </DialogDescription>
-          </DialogHeader>
-          <div className="grid gap-3">
-            {getEmployeeStatus(selectedClockEmployee?.id || 0).status === 'inactive' ? (
-              <Button className="h-16 text-lg bg-green-600 hover:bg-green-700" onClick={() => selectedClockEmployee && handleClockAction(selectedClockEmployee, 'clockIn')}>
-                <LogIn className="h-6 w-6 mr-2" />
-                Clock In
-              </Button>
-            ) : (
-              <>
-                <Button className="h-14 bg-red-600 hover:bg-red-700" onClick={() => selectedClockEmployee && handleClockAction(selectedClockEmployee, 'clockOut')}>
-                  <LogOut className="h-5 w-5 mr-2" />
-                  Clock Out
-                </Button>
-                {getEmployeeStatus(selectedClockEmployee?.id || 0).status === 'active' && (
-                  <>
-                    <Button variant="outline" className="h-14 border-orange-500 text-orange-600" onClick={() => selectedClockEmployee && handleClockAction(selectedClockEmployee, 'lunchBreak')}>
-                      <Coffee className="h-5 w-5 mr-2" />
-                      Lunch Break
-                    </Button>
-                    <Button variant="outline" className="h-14 border-yellow-500 text-yellow-600" onClick={() => selectedClockEmployee && handleClockAction(selectedClockEmployee, 'regularBreak')}>
-                      <Clock className="h-5 w-5 mr-2" />
-                      Short Break
-                    </Button>
-                  </>
-                )}
-              </>
-            )}
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setShowClockConfirm(false)}>Cancel</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
+      
       {/* Add Shift Dialog */}
       <Dialog open={showShiftDialog} onOpenChange={setShowShiftDialog}>
         <DialogContent>
