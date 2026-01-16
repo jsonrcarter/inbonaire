@@ -1011,18 +1011,35 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
         </DialogContent>
       </Dialog>
 
-      {/* Menu Item Detail Dialog */}
+      {/* Menu Item Detail Dialog - Enhanced with full item details */}
       <Dialog open={showItemDetailDialog} onOpenChange={setShowItemDetailDialog}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>{selectedMenuItem?.name}</DialogTitle>
+        <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto">
+          <DialogHeader className="pb-2">
+            <div className="flex items-start justify-between gap-4">
+              <div className="flex-1">
+                <DialogTitle className="text-xl">{selectedMenuItem?.name}</DialogTitle>
+                {selectedMenuItem?.category && (
+                  <Badge variant="outline" className="mt-1 text-xs">
+                    {selectedMenuItem.category}
+                  </Badge>
+                )}
+              </div>
+              <div className="text-right">
+                <span className="text-2xl font-bold text-primary">
+                  ${selectedMenuItem ? parseFloat(selectedMenuItem.price).toFixed(2) : '0.00'}
+                </span>
+                <p className="text-xs text-muted-foreground">Regular price</p>
+              </div>
+            </div>
             {selectedMenuItem?.description && (
-              <DialogDescription>{selectedMenuItem.description}</DialogDescription>
+              <DialogDescription className="mt-2 text-sm">
+                {selectedMenuItem.description}
+              </DialogDescription>
             )}
           </DialogHeader>
           
           {selectedMenuItem && (
-            <div className="space-y-6">
+            <div className="space-y-5">
               {/* Item Image */}
               {selectedMenuItem.imageUrl && (
                 <div className="aspect-video rounded-lg overflow-hidden bg-muted">
@@ -1034,72 +1051,17 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
                 </div>
               )}
 
-              {/* Size Selection */}
-              {(selectedMenuItem.sizeSmallAvailable || selectedMenuItem.sizeLargeAvailable || selectedMenuItem.sizeKidsAvailable) && (
-                <div className="space-y-3">
-                  <Label className="text-sm font-medium">Select Size (Optional)</Label>
-                  <RadioGroup 
-                    value={selectedSize} 
-                    onValueChange={(v) => setSelectedSize(v as SizeOption)}
-                    className="grid gap-2"
-                  >
-                    <div className="flex items-center justify-between p-3 border rounded-lg hover:bg-accent transition-colors">
-                      <div className="flex items-center space-x-3">
-                        <RadioGroupItem value="regular" id="size-regular" />
-                        <Label htmlFor="size-regular" className="font-normal cursor-pointer">Regular</Label>
-                      </div>
-                      <span className="font-semibold text-primary">
-                        ${parseFloat(selectedMenuItem.price).toFixed(2)}
-                      </span>
-                    </div>
-                    
-                    {selectedMenuItem.sizeKidsAvailable && selectedMenuItem.priceKids && (
-                      <div className="flex items-center justify-between p-3 border rounded-lg hover:bg-accent transition-colors">
-                        <div className="flex items-center space-x-3">
-                          <RadioGroupItem value="kids" id="size-kids" />
-                          <Label htmlFor="size-kids" className="font-normal cursor-pointer">Kids</Label>
-                        </div>
-                        <span className="font-semibold text-primary">
-                          ${parseFloat(selectedMenuItem.priceKids).toFixed(2)}
-                        </span>
-                      </div>
-                    )}
-                    
-                    {selectedMenuItem.sizeSmallAvailable && selectedMenuItem.priceSmall && (
-                      <div className="flex items-center justify-between p-3 border rounded-lg hover:bg-accent transition-colors">
-                        <div className="flex items-center space-x-3">
-                          <RadioGroupItem value="small" id="size-small" />
-                          <Label htmlFor="size-small" className="font-normal cursor-pointer">Small</Label>
-                        </div>
-                        <span className="font-semibold text-primary">
-                          ${parseFloat(selectedMenuItem.priceSmall).toFixed(2)}
-                        </span>
-                      </div>
-                    )}
-                    
-                    {selectedMenuItem.sizeLargeAvailable && selectedMenuItem.priceLarge && (
-                      <div className="flex items-center justify-between p-3 border rounded-lg hover:bg-accent transition-colors">
-                        <div className="flex items-center space-x-3">
-                          <RadioGroupItem value="large" id="size-large" />
-                          <Label htmlFor="size-large" className="font-normal cursor-pointer">Large</Label>
-                        </div>
-                        <span className="font-semibold text-primary">
-                          ${parseFloat(selectedMenuItem.priceLarge).toFixed(2)}
-                        </span>
-                      </div>
-                    )}
-                  </RadioGroup>
-                </div>
-              )}
-
-              {/* Ingredients Section */}
+              {/* Ingredients Section - Displayed prominently */}
               {selectedMenuItem.ingredients && (
                 <div className="space-y-2">
-                  <Label className="text-sm font-medium">Ingredients</Label>
-                  <div className="p-3 bg-muted/50 rounded-lg">
+                  <div className="flex items-center gap-2">
+                    <UtensilsCrossed className="h-4 w-4 text-muted-foreground" />
+                    <Label className="text-sm font-semibold">Ingredients</Label>
+                  </div>
+                  <div className="p-3 bg-muted/50 rounded-lg border">
                     <div className="flex flex-wrap gap-2">
                       {selectedMenuItem.ingredients.split(',').map((ingredient, index) => (
-                        <Badge key={index} variant="secondary" className="text-xs">
+                        <Badge key={index} variant="secondary" className="text-xs py-1 px-2">
                           {ingredient.trim()}
                         </Badge>
                       ))}
@@ -1108,29 +1070,150 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
                 </div>
               )}
 
+              {/* Size Options with Price Comparison Table */}
+              <div className="space-y-3">
+                <Label className="text-sm font-semibold flex items-center gap-2">
+                  <Grid3X3 className="h-4 w-4 text-muted-foreground" />
+                  Size Options & Pricing
+                </Label>
+                <div className="border rounded-lg overflow-hidden">
+                  <table className="w-full text-sm">
+                    <thead className="bg-muted/50">
+                      <tr>
+                        <th className="text-left p-2 font-medium">Size</th>
+                        <th className="text-right p-2 font-medium">Price</th>
+                        <th className="text-center p-2 font-medium w-16">Select</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {/* Regular Size - Always available */}
+                      <tr className={`border-t ${selectedSize === 'regular' ? 'bg-primary/10' : 'hover:bg-muted/30'}`}>
+                        <td className="p-2">
+                          <span className="font-medium">Regular</span>
+                          <span className="text-muted-foreground ml-1 text-xs">(Standard)</span>
+                        </td>
+                        <td className="p-2 text-right font-semibold text-primary">
+                          ${parseFloat(selectedMenuItem.price).toFixed(2)}
+                        </td>
+                        <td className="p-2 text-center">
+                          <RadioGroup value={selectedSize} onValueChange={(v) => setSelectedSize(v as SizeOption)}>
+                            <RadioGroupItem value="regular" id="size-regular-tbl" className="mx-auto" />
+                          </RadioGroup>
+                        </td>
+                      </tr>
+                      
+                      {/* Kids Size */}
+                      {selectedMenuItem.sizeKidsAvailable && (
+                        <tr className={`border-t ${selectedSize === 'kids' ? 'bg-primary/10' : 'hover:bg-muted/30'}`}>
+                          <td className="p-2">
+                            <span className="font-medium">Kids</span>
+                            <span className="text-muted-foreground ml-1 text-xs">(Smaller portion)</span>
+                          </td>
+                          <td className="p-2 text-right font-semibold text-primary">
+                            {selectedMenuItem.priceKids ? `$${parseFloat(selectedMenuItem.priceKids).toFixed(2)}` : 'N/A'}
+                          </td>
+                          <td className="p-2 text-center">
+                            {selectedMenuItem.priceKids ? (
+                              <RadioGroup value={selectedSize} onValueChange={(v) => setSelectedSize(v as SizeOption)}>
+                                <RadioGroupItem value="kids" id="size-kids-tbl" className="mx-auto" />
+                              </RadioGroup>
+                            ) : (
+                              <span className="text-muted-foreground text-xs">-</span>
+                            )}
+                          </td>
+                        </tr>
+                      )}
+                      
+                      {/* Small Size */}
+                      {selectedMenuItem.sizeSmallAvailable && (
+                        <tr className={`border-t ${selectedSize === 'small' ? 'bg-primary/10' : 'hover:bg-muted/30'}`}>
+                          <td className="p-2">
+                            <span className="font-medium">Small</span>
+                            <span className="text-muted-foreground ml-1 text-xs">(Appetizer size)</span>
+                          </td>
+                          <td className="p-2 text-right font-semibold text-primary">
+                            {selectedMenuItem.priceSmall ? `$${parseFloat(selectedMenuItem.priceSmall).toFixed(2)}` : 'N/A'}
+                          </td>
+                          <td className="p-2 text-center">
+                            {selectedMenuItem.priceSmall ? (
+                              <RadioGroup value={selectedSize} onValueChange={(v) => setSelectedSize(v as SizeOption)}>
+                                <RadioGroupItem value="small" id="size-small-tbl" className="mx-auto" />
+                              </RadioGroup>
+                            ) : (
+                              <span className="text-muted-foreground text-xs">-</span>
+                            )}
+                          </td>
+                        </tr>
+                      )}
+                      
+                      {/* Large Size */}
+                      {selectedMenuItem.sizeLargeAvailable && (
+                        <tr className={`border-t ${selectedSize === 'large' ? 'bg-primary/10' : 'hover:bg-muted/30'}`}>
+                          <td className="p-2">
+                            <span className="font-medium">Large</span>
+                            <span className="text-muted-foreground ml-1 text-xs">(Family/Sharing)</span>
+                          </td>
+                          <td className="p-2 text-right font-semibold text-primary">
+                            {selectedMenuItem.priceLarge ? `$${parseFloat(selectedMenuItem.priceLarge).toFixed(2)}` : 'N/A'}
+                          </td>
+                          <td className="p-2 text-center">
+                            {selectedMenuItem.priceLarge ? (
+                              <RadioGroup value={selectedSize} onValueChange={(v) => setSelectedSize(v as SizeOption)}>
+                                <RadioGroupItem value="large" id="size-large-tbl" className="mx-auto" />
+                              </RadioGroup>
+                            ) : (
+                              <span className="text-muted-foreground text-xs">-</span>
+                            )}
+                          </td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Selected: <span className="font-medium capitalize">{selectedSize}</span> - 
+                  <span className="font-semibold text-primary ml-1">
+                    ${getItemPriceForSize(selectedMenuItem, selectedSize).toFixed(2)}
+                  </span>
+                </p>
+              </div>
+
               {/* Quantity Selector */}
-              <div className="flex items-center justify-between">
-                <Label className="text-sm font-medium">Quantity</Label>
+              <div className="flex items-center justify-between p-3 bg-muted/30 rounded-lg">
+                <Label className="text-sm font-semibold">Quantity</Label>
                 <div className="flex items-center gap-3">
                   <Button
                     variant="outline"
                     size="icon"
-                    className="h-8 w-8"
+                    className="h-9 w-9"
                     onClick={() => setItemQuantity(prev => Math.max(1, prev - 1))}
                     disabled={itemQuantity <= 1}
                   >
                     <Minus className="h-4 w-4" />
                   </Button>
-                  <span className="w-8 text-center font-semibold">{itemQuantity}</span>
+                  <span className="w-10 text-center font-bold text-lg">{itemQuantity}</span>
                   <Button
                     variant="outline"
                     size="icon"
-                    className="h-8 w-8"
+                    className="h-9 w-9"
                     onClick={() => setItemQuantity(prev => prev + 1)}
                   >
                     <Plus className="h-4 w-4" />
                   </Button>
                 </div>
+              </div>
+
+              {/* Order Summary */}
+              <div className="p-3 bg-primary/5 rounded-lg border border-primary/20">
+                <div className="flex justify-between items-center">
+                  <span className="text-sm font-medium">Order Total:</span>
+                  <span className="text-xl font-bold text-primary">
+                    ${(getItemPriceForSize(selectedMenuItem, selectedSize) * itemQuantity).toFixed(2)}
+                  </span>
+                </div>
+                <p className="text-xs text-muted-foreground mt-1">
+                  {itemQuantity} × {selectedMenuItem.name} ({selectedSize}) @ ${getItemPriceForSize(selectedMenuItem, selectedSize).toFixed(2)} each
+                </p>
               </div>
             </div>
           )}
@@ -1142,9 +1225,10 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
             <Button 
               onClick={() => selectedMenuItem && addToCartWithSize(selectedMenuItem, selectedSize, itemQuantity)}
               className="flex items-center gap-2"
+              size="lg"
             >
               <ShoppingCart className="h-4 w-4" />
-              Add to Order - ${selectedMenuItem ? (getItemPriceForSize(selectedMenuItem, selectedSize) * itemQuantity).toFixed(2) : '0.00'}
+              Add to Order
             </Button>
           </DialogFooter>
         </DialogContent>
