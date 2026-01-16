@@ -4335,6 +4335,63 @@ app.post("/api/business/setup", async (req, res) => {
   });
 
   // Pool Shares routes
+
+  // Rate limiting for account lookups (simple in-memory store)
+  const lookupRateLimits = new Map<number, { count: number; resetAt: number }>();
+  const LOOKUP_LIMIT = 10; // max 10 lookups per minute
+  const LOOKUP_WINDOW = 60000; // 1 minute
+
+  // Lookup consumer by account number for pool sharing
+  app.get("/api/pool-shares/lookup-consumer", authMiddleware, async (req, res) => {
+    try {
+      const userId = req.user!.id;
+      const now = Date.now();
+      
+      // Rate limiting check
+      const userLimit = lookupRateLimits.get(userId);
+      if (userLimit) {
+        if (now < userLimit.resetAt) {
+          if (userLimit.count >= LOOKUP_LIMIT) {
+            return res.status(429).json({ error: "Too many lookup requests. Please wait a minute before trying again." });
+          }
+          userLimit.count++;
+        } else {
+          lookupRateLimits.set(userId, { count: 1, resetAt: now + LOOKUP_WINDOW });
+        }
+      } else {
+        lookupRateLimits.set(userId, { count: 1, resetAt: now + LOOKUP_WINDOW });
+      }
+
+      const { accountNumber } = req.query;
+      
+      if (!accountNumber || typeof accountNumber !== 'string') {
+        return res.status(400).json({ error: "Account number is required" });
+      }
+
+      const consumer = await storage.getUserByAccountNumber(accountNumber.trim());
+      
+      if (!consumer) {
+        return res.status(404).json({ error: "No consumer found with this account number" });
+      }
+
+      // Don't allow looking up yourself
+      if (consumer.id === req.user!.id) {
+        return res.status(400).json({ error: "Cannot add yourself to the pool" });
+      }
+
+      // Only return limited public info for privacy
+      res.json({
+        id: consumer.id,
+        displayName: (consumer as any).displayName || consumer.fullName || consumer.username,
+        accountNumber: consumer.accountNumber,
+        hasWallet: parseFloat(consumer.walletBalance?.toString() || '0') > 0
+      });
+    } catch (error) {
+      console.error("Error looking up consumer:", error);
+      res.status(500).json({ error: "Failed to lookup consumer" });
+    }
+  });
+
   app.get("/api/pool-shares", async (req, res) => {
     if (!req.isAuthenticated()) {
       return res.status(401).json({ message: "You must be logged in to view pool shares" });
@@ -4574,6 +4631,72 @@ app.post("/api/business/setup", async (req, res) => {
     } catch (error) {
       console.error("Error joining pool:", error);
       res.status(500).json({ message: "Failed to join pool" });
+    }
+  });
+
+  // Add participant by account number (auto-connect consumer profile)
+  app.post("/api/pool-shares/:id/add-by-account", authMiddleware, async (req, res) => {
+    try {
+      const poolId = parseInt(req.params.id);
+      const { accountNumber, guestName } = req.body;
+      
+      const pool = await storage.getPoolShare(poolId);
+      if (!pool) {
+        return res.status(404).json({ error: "Pool not found" });
+      }
+
+      // Only pool creator can add members by account
+      if (pool.creatorId !== req.user!.id) {
+        return res.status(403).json({ error: "Only pool creator can add members" });
+      }
+
+      if (pool.status !== 'OPEN' && pool.status !== 'COLLECTING') {
+        return res.status(400).json({ error: "Pool is no longer accepting participants" });
+      }
+
+      // Check max participants
+      const participants = await storage.getPoolParticipants(poolId);
+      if (participants.length >= (pool.maxParticipants || 10)) {
+        return res.status(400).json({ error: "Pool is full" });
+      }
+
+      let userId: number | null = null;
+      let displayName = guestName || 'Guest';
+
+      // If account number provided, look up the consumer
+      if (accountNumber && accountNumber.trim()) {
+        const consumer = await storage.getUserByAccountNumber(accountNumber.trim());
+        if (consumer) {
+          // Check if already a participant
+          const existing = await storage.getPoolParticipant(poolId, consumer.id);
+          if (existing) {
+            return res.status(400).json({ error: "This user is already in the pool" });
+          }
+          userId = consumer.id;
+          displayName = (consumer as any).displayName || consumer.fullName || consumer.username || displayName;
+        }
+      }
+
+      if (!userId) {
+        return res.status(400).json({ error: "No valid consumer found with this account number. Please check the number and try again." });
+      }
+
+      const participant = await storage.addPoolParticipant({
+        poolId,
+        userId,
+        amountContributed: '0',
+        isPaid: false
+      });
+
+      res.status(201).json({
+        ...participant,
+        displayName,
+        isLinked: true,
+        hasWallet: true
+      });
+    } catch (error) {
+      console.error("Error adding participant by account:", error);
+      res.status(500).json({ error: "Failed to add participant" });
     }
   });
 
@@ -6259,7 +6382,7 @@ app.post("/api/business/setup", async (req, res) => {
   // Order processing API routes
   app.post('/api/orders', authMiddleware, async (req, res) => {
     try {
-      const { businessId, items, serviceType, specialInstructions, deliveryAddress, isGroupOrder, maxGroupSize, paymentMethod } = req.body;
+      const { businessId, items, serviceType, specialInstructions, deliveryAddress, isGroupOrder, maxGroupSize, paymentMethod, poolMembers } = req.body;
       
       if (!businessId || !items || !Array.isArray(items) || items.length === 0) {
         return res.status(400).json({ error: 'Business ID and items are required' });
@@ -6329,9 +6452,55 @@ app.post("/api/business/setup", async (req, res) => {
         });
       }
 
+      // If pool payment mode, create pool share and add linked participants
+      let poolShare = null;
+      if (paymentMethod === 'pool' && poolMembers && Array.isArray(poolMembers)) {
+        const poolCode = Math.random().toString(36).substr(2, 8).toUpperCase();
+        const qrCode = `POOL-${order.id}-${poolCode}`;
+        
+        poolShare = await storage.createPoolShare({
+          orderId: order.id,
+          businessId,
+          creatorId: req.user!.id,
+          poolCode,
+          qrCode,
+          status: 'OPEN',
+          totalAmount: totalAmount.toFixed(2),
+          maxParticipants: Math.max(poolMembers.length, 10)
+        });
+
+        const addedUserIds = new Set<number>();
+        
+        // Always add creator as first participant
+        await storage.addPoolParticipant({
+          poolId: poolShare.id,
+          userId: req.user!.id,
+          amountContributed: (poolMembers[0]?.contribution || 0).toString(),
+          isPaid: poolMembers[0]?.paid || false
+        });
+        addedUserIds.add(req.user!.id);
+
+        // Add linked participants (skip first entry as that's the creator)
+        for (let i = 1; i < poolMembers.length; i++) {
+          const member = poolMembers[i];
+          
+          // Only add if linkedUserId exists and not already added
+          if (member.linkedUserId && !addedUserIds.has(member.linkedUserId)) {
+            await storage.addPoolParticipant({
+              poolId: poolShare.id,
+              userId: member.linkedUserId,
+              amountContributed: (member.contribution || 0).toString(),
+              isPaid: member.paid || false
+            });
+            addedUserIds.add(member.linkedUserId);
+          }
+        }
+      }
+
       res.json({ 
         order,
-        groupOrderToken: groupOrderToken
+        groupOrderToken: groupOrderToken,
+        poolShare: poolShare ? { id: poolShare.id, code: poolShare.poolCode } : undefined
       });
     } catch (error) {
       logger.error('Error creating order:', error);

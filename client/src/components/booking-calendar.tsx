@@ -42,10 +42,20 @@ export function BookingCalendar({ businessId, businessName, isOpen, onClose }: B
   const [selectedTime, setSelectedTime] = useState<string>("");
   const [selectedService, setSelectedService] = useState<string>("");
   const [formData, setFormData] = useState({
-    fullName: user?.fullName || "",
-    phone: "",
+    fullName: user?.fullName || user?.username || "",
+    phone: user?.phoneNumber || "",
     notes: "",
   });
+
+  useEffect(() => {
+    if (isOpen && user) {
+      setFormData(prev => ({
+        ...prev,
+        fullName: prev.fullName || user.fullName || user.username || "",
+        phone: prev.phone || user.phoneNumber || ""
+      }));
+    }
+  }, [isOpen, user]);
   const [currentView, setCurrentView] = useState<"month" | "week" | "day">("month");
   const [isBooking, setIsBooking] = useState(false);
   const [bookingComplete, setBookingComplete] = useState(false);

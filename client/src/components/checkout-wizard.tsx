@@ -32,7 +32,7 @@ import {
   CreditCard, Banknote, QrCode, Wallet, Users, Fingerprint,
   Check, Loader2, Plus, Minus, Trash2, X, Share2, Copy,
   Printer, Mail, Download, Receipt, ArrowRight, ArrowLeft,
-  Wrench, Clock
+  Wrench, Clock, Search, UserPlus, Link
 } from "lucide-react";
 
 export interface CheckoutItem {
@@ -49,6 +49,9 @@ export interface PoolMember {
   contribution: number;
   paid: boolean;
   paymentMethod?: string;
+  linkedUserId?: number;
+  accountNumber?: string;
+  hasWallet?: boolean;
 }
 
 export interface BusinessCapabilities {
@@ -164,6 +167,12 @@ export function CheckoutWizard({
   
   const [receiptEmail, setReceiptEmail] = useState('');
   
+  const [showAddMemberDialog, setShowAddMemberDialog] = useState(false);
+  const [memberAccountNumber, setMemberAccountNumber] = useState('');
+  const [memberGuestName, setMemberGuestName] = useState('');
+  const [isLookingUpMember, setIsLookingUpMember] = useState(false);
+  const [lookupResult, setLookupResult] = useState<{id: number; displayName: string; accountNumber: string; hasWallet: boolean} | null>(null);
+  
   const subtotal = useMemo(() => 
     items.reduce((sum, item) => sum + (item.price * item.quantity), 0),
     [items]
@@ -225,22 +234,22 @@ export function CheckoutWizard({
       setSelectedAddressId(null);
       setServiceAddress('');
       setSelectedPaymentMethodId(null);
-      setCustomerName('');
-      setCustomerPhone('');
+      setCustomerName(user?.fullName || user?.username || '');
+      setCustomerPhone(user?.phoneNumber || '');
       setOrderNotes('');
       setRecipientName('');
       setRecipientPhone('');
       setGiftMessage('');
       setPaymentMethod('card');
       setShowPoolMode(false);
-      setPoolMembers([{ id: '1', name: "You", contribution: 0, paid: false }]);
+      setPoolMembers([{ id: '1', name: user?.fullName || user?.username || "You", contribution: 0, paid: false }]);
       setCardLastFour('');
       setCashAmount('');
       setBiometricVerified(false);
       setIsProcessing(false);
-      setReceiptEmail('');
+      setReceiptEmail(user?.email || '');
     }
-  }, [open]);
+  }, [open, user]);
   
   useEffect(() => {
     if (showPoolMode && poolCode) {
@@ -250,6 +259,17 @@ export function CheckoutWizard({
         .catch(console.error);
     }
   }, [showPoolMode, poolCode]);
+
+  useEffect(() => {
+    if (open && savedAddresses.length > 0 && !selectedAddressId) {
+      const defaultAddress = savedAddresses.find(a => a.isDefault) || savedAddresses[0];
+      if (defaultAddress) {
+        setSelectedAddressId(defaultAddress.id);
+        setDeliveryAddress(`${defaultAddress.addressLine1}${defaultAddress.addressLine2 ? ', ' + defaultAddress.addressLine2 : ''}, ${defaultAddress.city}, ${defaultAddress.country}`);
+        setServiceAddress(`${defaultAddress.addressLine1}${defaultAddress.addressLine2 ? ', ' + defaultAddress.addressLine2 : ''}, ${defaultAddress.city}, ${defaultAddress.country}`);
+      }
+    }
+  }, [open, savedAddresses, selectedAddressId]);
   
   const availableOrderTypes = useMemo(() => {
     if (!capabilities.onlineOrderingEnabled && !isBusinessPOS) {
@@ -447,12 +467,55 @@ TOTAL: ${formatCurrency(total)}
   };
   
   const addPoolMember = () => {
-    setPoolMembers([...poolMembers, { 
-      id: String(Date.now()), 
-      name: `Guest ${poolMembers.length}`, 
-      contribution: 0, 
-      paid: false 
-    }]);
+    setShowAddMemberDialog(true);
+    setMemberAccountNumber('');
+    setMemberGuestName('');
+    setLookupResult(null);
+  };
+
+  const lookupMemberByAccount = async () => {
+    if (!memberAccountNumber.trim()) return;
+    
+    setIsLookingUpMember(true);
+    setLookupResult(null);
+    
+    try {
+      const response = await fetch(`/api/pool-shares/lookup-consumer?accountNumber=${encodeURIComponent(memberAccountNumber.trim())}`);
+      const data = await response.json();
+      
+      if (response.ok) {
+        setLookupResult(data);
+        setMemberGuestName(data.displayName);
+      } else {
+        toast({ title: "Not Found", description: data.error || "No consumer found with this account number", variant: "destructive" });
+      }
+    } catch (error) {
+      toast({ title: "Error", description: "Failed to look up account", variant: "destructive" });
+    } finally {
+      setIsLookingUpMember(false);
+    }
+  };
+
+  const confirmAddMember = () => {
+    const newMember: PoolMember = {
+      id: String(Date.now()),
+      name: lookupResult?.displayName || memberGuestName || `Guest ${poolMembers.length}`,
+      contribution: 0,
+      paid: false,
+      linkedUserId: lookupResult?.id,
+      accountNumber: lookupResult?.accountNumber,
+      hasWallet: lookupResult?.hasWallet
+    };
+    
+    setPoolMembers([...poolMembers, newMember]);
+    setShowAddMemberDialog(false);
+    setMemberAccountNumber('');
+    setMemberGuestName('');
+    setLookupResult(null);
+    
+    if (lookupResult) {
+      toast({ title: "Member Connected", description: `${lookupResult.displayName} has been added to the pool with their inWallet connected.` });
+    }
   };
   
   const updatePoolContribution = (id: string, amount: number) => {
@@ -1075,22 +1138,34 @@ TOTAL: ${formatCurrency(total)}
                   
                   <div className="space-y-2">
                     {poolMembers.map((member) => (
-                      <div key={member.id} className="flex items-center gap-2 p-3 border rounded-lg">
-                        <div className="flex-1">
-                          <Input placeholder="Name" value={member.name}
-                            onChange={(e) => {
-                              setPoolMembers(ms => ms.map(m => 
-                                m.id === member.id ? { ...m, name: e.target.value } : m
-                              ));
-                            }}
-                            className="h-8 text-sm" />
+                      <div key={member.id} className={`flex items-center gap-2 p-3 border rounded-lg ${member.linkedUserId ? 'border-green-300 bg-green-50/50 dark:bg-green-950/20 dark:border-green-800' : ''}`}>
+                        <div className="flex-1 space-y-1">
+                          {member.linkedUserId ? (
+                            <div className="flex items-center gap-2">
+                              <span className="text-sm font-medium">{member.name}</span>
+                              <Badge variant="secondary" className="text-xs bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-300">
+                                <Link className="h-3 w-3 mr-1" /> Connected
+                              </Badge>
+                            </div>
+                          ) : (
+                            <Input placeholder="Name" value={member.name}
+                              onChange={(e) => {
+                                setPoolMembers(ms => ms.map(m => 
+                                  m.id === member.id ? { ...m, name: e.target.value } : m
+                                ));
+                              }}
+                              className="h-8 text-sm" />
+                          )}
+                          {member.accountNumber && (
+                            <p className="text-xs text-muted-foreground">{member.accountNumber}</p>
+                          )}
                         </div>
                         <div className="w-24">
                           <Input type="number" placeholder="0.00" value={member.contribution || ''}
                             onChange={(e) => updatePoolContribution(member.id, Number(e.target.value) || 0)}
                             className="h-8 text-sm" />
                         </div>
-                        <Select value={member.paymentMethod || ''} onValueChange={(v) => {
+                        <Select value={member.paymentMethod || (member.hasWallet ? 'wallet' : '')} onValueChange={(v) => {
                           setPoolMembers(ms => ms.map(m => 
                             m.id === member.id ? { ...m, paymentMethod: v } : m
                           ));
@@ -1101,7 +1176,11 @@ TOTAL: ${formatCurrency(total)}
                           <SelectContent>
                             <SelectItem value="card">Card</SelectItem>
                             <SelectItem value="cash">Cash</SelectItem>
-                            <SelectItem value="wallet">Wallet</SelectItem>
+                            <SelectItem value="wallet">
+                              <span className="flex items-center gap-1">
+                                <Wallet className="h-3 w-3" /> Wallet
+                              </span>
+                            </SelectItem>
                           </SelectContent>
                         </Select>
                         {poolMembers.length > 1 && (
@@ -1116,12 +1195,94 @@ TOTAL: ${formatCurrency(total)}
                   
                   <div className="flex gap-2">
                     <Button variant="outline" size="sm" onClick={addPoolMember} data-testid="btn-add-member">
-                      <Plus className="h-4 w-4 mr-1" /> Add Member
+                      <UserPlus className="h-4 w-4 mr-1" /> Add Member
                     </Button>
                     <Button variant="outline" size="sm" onClick={splitEvenly} data-testid="btn-split-evenly">
                       Split Evenly
                     </Button>
                   </div>
+
+                  {showAddMemberDialog && (
+                    <div className="border rounded-lg p-4 mt-4 bg-muted/30 space-y-4">
+                      <div className="flex items-center justify-between">
+                        <h4 className="font-medium flex items-center gap-2">
+                          <UserPlus className="h-4 w-4" /> Add Pool Member
+                        </h4>
+                        <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => setShowAddMemberDialog(false)}>
+                          <X className="h-4 w-4" />
+                        </Button>
+                      </div>
+                      
+                      <div className="space-y-3">
+                        <div className="space-y-2">
+                          <Label className="text-sm">Enter Account Number to Connect</Label>
+                          <div className="flex gap-2">
+                            <Input 
+                              placeholder="e.g., INB-1234567890" 
+                              value={memberAccountNumber}
+                              onChange={(e) => setMemberAccountNumber(e.target.value)}
+                              className="flex-1"
+                            />
+                            <Button 
+                              variant="outline" 
+                              onClick={lookupMemberByAccount}
+                              disabled={isLookingUpMember || !memberAccountNumber.trim()}
+                            >
+                              {isLookingUpMember ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
+                            </Button>
+                          </div>
+                          <p className="text-xs text-muted-foreground">
+                            Enter the member's inBonaire account number to connect their profile and inWallet
+                          </p>
+                        </div>
+
+                        {lookupResult && (
+                          <div className="p-3 bg-green-50 dark:bg-green-950/30 border border-green-200 dark:border-green-800 rounded-lg">
+                            <div className="flex items-center gap-2 text-green-700 dark:text-green-300">
+                              <Check className="h-4 w-4" />
+                              <span className="font-medium">{lookupResult.displayName}</span>
+                              {lookupResult.hasWallet && (
+                                <Badge variant="secondary" className="text-xs">
+                                  <Wallet className="h-3 w-3 mr-1" /> inWallet
+                                </Badge>
+                              )}
+                            </div>
+                            <p className="text-xs text-green-600 dark:text-green-400 mt-1">
+                              Account: {lookupResult.accountNumber}
+                            </p>
+                          </div>
+                        )}
+
+                        {!lookupResult && (
+                          <div className="space-y-2">
+                            <Label className="text-sm text-muted-foreground">Or enter guest name manually</Label>
+                            <Input 
+                              placeholder="Guest name" 
+                              value={memberGuestName}
+                              onChange={(e) => setMemberGuestName(e.target.value)}
+                            />
+                          </div>
+                        )}
+
+                        <div className="flex gap-2 pt-2">
+                          <Button 
+                            className="flex-1"
+                            onClick={confirmAddMember}
+                            disabled={!lookupResult && !memberGuestName.trim()}
+                          >
+                            {lookupResult ? (
+                              <><Link className="h-4 w-4 mr-1" /> Connect & Add</>
+                            ) : (
+                              <><Plus className="h-4 w-4 mr-1" /> Add as Guest</>
+                            )}
+                          </Button>
+                          <Button variant="outline" onClick={() => setShowAddMemberDialog(false)}>
+                            Cancel
+                          </Button>
+                        </div>
+                      </div>
+                    </div>
+                  )}
                   
                   <Separator />
                   

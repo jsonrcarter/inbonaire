@@ -322,6 +322,7 @@ export function RestaurantLayout({
       deliveryAddress: orderData.deliveryAddress,
       tableNumber: orderData.tableNumber,
       orderNotes: orderData.orderNotes,
+      poolMembers: orderData.poolMembers,
       status: 'pending'
     });
   };
