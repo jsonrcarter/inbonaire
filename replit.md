@@ -6,6 +6,9 @@ inBonaire is a comprehensive local marketplace platform designed for Bonaire, ai
 ## User Preferences
 Preferred communication style: Simple, everyday language.
 
+### Speed Commands
+- **c41**: Refresh and restart all servers and databases to make sure updates are running for deployment
+
 ## System Architecture
 The platform is built with a modern web stack. The Frontend uses React 18, TypeScript, Tailwind CSS, shadcn/ui, TanStack Query, Wouter, and Vite. The Backend utilizes Node.js and Express.js in TypeScript, with PostgreSQL (Neon serverless) and Drizzle ORM. Authentication is handled by Passport.js, and WebSockets enable real-time features.
 
