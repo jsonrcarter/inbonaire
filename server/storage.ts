@@ -6114,6 +6114,51 @@ export class DatabaseStorage implements IStorage {
     return [];
   }
 
+  // Menu Category methods
+  async getMenuCategory(id: number): Promise<MenuCategory | undefined> {
+    const [category] = await db.select().from(menuCategories).where(eq(menuCategories.id, id)).limit(1);
+    return category;
+  }
+
+  async getMenuCategoriesByBusiness(businessId: number): Promise<MenuCategory[]> {
+    return await db.select().from(menuCategories)
+      .where(eq(menuCategories.businessId, businessId))
+      .orderBy(menuCategories.displayOrder);
+  }
+
+  async createMenuCategory(category: InsertMenuCategory): Promise<MenuCategory> {
+    const [newCategory] = await db.insert(menuCategories).values({
+      ...category,
+      createdAt: new Date(),
+      updatedAt: new Date()
+    }).returning();
+    return newCategory;
+  }
+
+  async updateMenuCategory(id: number, data: Partial<InsertMenuCategory>): Promise<MenuCategory> {
+    const [updated] = await db.update(menuCategories)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(menuCategories.id, id))
+      .returning();
+    if (!updated) throw new Error(`Menu category not found: ${id}`);
+    return updated;
+  }
+
+  async updateMenuCategoryOrder(categoryIds: number[], businessId: number): Promise<void> {
+    for (let i = 0; i < categoryIds.length; i++) {
+      await db.update(menuCategories)
+        .set({ displayOrder: i, updatedAt: new Date() })
+        .where(and(
+          eq(menuCategories.id, categoryIds[i]),
+          eq(menuCategories.businessId, businessId)
+        ));
+    }
+  }
+
+  async deleteMenuCategory(id: number): Promise<void> {
+    await db.delete(menuCategories).where(eq(menuCategories.id, id));
+  }
+
   // Business account methods
   async getBusinessAccount(businessId: number): Promise<BusinessAccount | undefined> {
     const [account] = await db.select().from(businessAccounts).where(eq(businessAccounts.id, businessId)).limit(1);
