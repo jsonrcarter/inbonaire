@@ -9884,6 +9884,137 @@ app.post("/api/business/setup", async (req, res) => {
     }
   });
 
+  // Demo employee login - creates demo employee and clocks them in for testing
+  app.post("/api/demo/employee-login", async (req, res) => {
+    try {
+      // First, ensure demo restaurant exists (reuse existing demo business setup)
+      let demoBusinessOwner = await storage.getUserByUsername("demo_restaurant_owner");
+      let demoBusiness: any = null;
+      
+      if (!demoBusinessOwner) {
+        // Create demo business owner first
+        const hashedPassword = await hashPassword("Demo123!");
+        demoBusinessOwner = await storage.createUser({
+          username: "demo_restaurant_owner",
+          email: "restaurant@demo.com",
+          password: hashedPassword,
+          fullName: "Demo Restaurant Owner",
+          role: "BUSINESS",
+          emailVerified: true
+        });
+      }
+
+      demoBusiness = await storage.getBusinessByOwnerId(demoBusinessOwner.id);
+      
+      if (!demoBusiness) {
+        // Create demo restaurant with all commonly expected fields
+        demoBusiness = await storage.createBusiness({
+          name: "Demo Ocean Restaurant",
+          description: "A beautiful ocean-view restaurant serving fresh seafood and local cuisine. Perfect for romantic dinners and family gatherings.",
+          address: "Kaya Grandi 15, Kralendijk, Bonaire",
+          phone: "+599 717-5555",
+          website: "https://demo-ocean.com",
+          email: "info@demo-ocean.com",
+          imageUrl: "https://images.unsplash.com/photo-1555396273-367ea4eb4db5",
+          latitude: "12.1490",
+          longitude: "-68.2775",
+          priceRange: "MEDIUM",
+          businessType: "RESTAURANT",
+          isPremium: false,
+          ownerId: demoBusinessOwner.id,
+          hasMenuManagement: true,
+          hasTableReservation: true,
+          hasInventoryManagement: true
+        });
+
+        // Add restaurant categories
+        await storage.createBusinessCategory({
+          businessId: demoBusiness.id,
+          category: "DINING"
+        });
+      }
+
+      // Create or get demo employee user
+      let demoEmployee = await storage.getUserByUsername("demo_employee");
+      
+      if (!demoEmployee) {
+        const hashedPassword = await hashPassword("Demo123!");
+        demoEmployee = await storage.createUser({
+          username: "demo_employee",
+          email: "employee@demo.com",
+          password: hashedPassword,
+          fullName: "Alex Demo (Employee)",
+          role: "CUSTOMER",
+          emailVerified: true
+        });
+      }
+
+      // Check if employee record exists for this business
+      let employeeRecord = await storage.getBusinessEmployeeByUserId(demoBusiness.id, demoEmployee.id);
+      
+      if (!employeeRecord) {
+        employeeRecord = await storage.createBusinessEmployee({
+          businessId: demoBusiness.id,
+          userId: demoEmployee.id,
+          position: "Server",
+          hourlyRate: "15.00",
+          status: "ACTIVE"
+        });
+      }
+
+      // Log in as the employee
+      req.login(demoEmployee, async (err) => {
+        if (err) {
+          return res.status(500).json({ message: "Login failed" });
+        }
+
+        // Check for existing active session
+        const existingSession = await storage.getActiveClockSessionForBusiness(demoEmployee.id, demoBusiness.id);
+        
+        if (existingSession) {
+          // Already clocked in
+          return res.json({ 
+            success: true, 
+            user: demoEmployee,
+            business: demoBusiness,
+            session: existingSession,
+            alreadyClockedIn: true,
+            message: "Demo employee already clocked in! Go to /teams to access the portal." 
+          });
+        }
+
+        // Clock in the employee
+        const session = await storage.createClockSession({
+          userId: demoEmployee.id,
+          businessId: demoBusiness.id,
+          employeeId: employeeRecord.id,
+          clockInTime: new Date()
+        });
+
+        // Create time record
+        await storage.createEmployeeTimeRecord({
+          employeeId: employeeRecord.id,
+          businessId: demoBusiness.id,
+          clockIn: new Date(),
+          date: new Date(),
+          status: 'ACTIVE'
+        });
+        
+        res.json({ 
+          success: true, 
+          user: demoEmployee,
+          business: demoBusiness,
+          session: session,
+          message: "Demo employee clocked in! Go to /teams to access the portal." 
+        });
+      });
+
+    } catch (error) {
+      console.error("Demo employee login error:", error);
+      res.status(500).json({ message: "Failed to create demo employee account" });
+    }
+  });
+
   const wss = new WebSocketServer({ server: httpServer, path: '/ws' });
 
   // Store connected clients for Teams sync
