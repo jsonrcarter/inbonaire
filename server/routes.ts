@@ -14180,5 +14180,387 @@ app.post("/api/business/setup", async (req, res) => {
     }
   });
 
+  // =====================================================
+  // PAYMENT POOLS (Open Tabs)
+  // =====================================================
+
+  // Zod schemas for payment pool validation
+  const createPoolSchema = z.object({
+    businessId: z.number({ required_error: 'Business ID is required' }),
+    tableNumber: z.string().optional().nullable(),
+    name: z.string().optional().nullable(),
+    expiresAt: z.string().optional().nullable()
+  });
+
+  const closePoolSchema = z.object({
+    tipAmount: z.union([z.string(), z.number()]).optional().default(0)
+  });
+
+  const payPoolSchema = z.object({
+    paymentMethod: z.enum(['wallet', 'card', 'cash'], {
+      errorMap: () => ({ message: 'Payment method must be wallet, card, or cash' })
+    })
+  });
+
+  // Create/Open a payment pool (start a tab)
+  app.post('/api/pools', authMiddleware, async (req, res) => {
+    try {
+      const parseResult = createPoolSchema.safeParse(req.body);
+      if (!parseResult.success) {
+        return res.status(400).json({ error: parseResult.error.errors[0].message });
+      }
+      const { businessId, tableNumber, name, expiresAt } = parseResult.data;
+
+      // Check if user already has an active pool at this business
+      const existingPool = await storage.getActivePoolForUser(req.user!.id, businessId);
+      if (existingPool) {
+        return res.json({ ...existingPool, alreadyExists: true, message: 'You already have an active tab at this business' });
+      }
+
+      const pool = await storage.createPaymentPool({
+        businessId,
+        ownerUserId: req.user!.id,
+        tableNumber: tableNumber || null,
+        name: name || null,
+        tipAmount: '0.00',
+        expiresAt: expiresAt ? new Date(expiresAt) : null,
+        metadata: null
+      });
+
+      // Get business info for response
+      const business = await storage.getBusiness(businessId);
+
+      res.status(201).json({
+        ...pool,
+        businessName: business?.name,
+        businessLogo: business?.logo
+      });
+    } catch (error: any) {
+      logger.error('Error creating payment pool:', error);
+      res.status(500).json({ error: 'Failed to create payment pool' });
+    }
+  });
+
+  // Get a specific payment pool
+  app.get('/api/pools/:id', authMiddleware, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ error: 'Invalid pool ID' });
+      }
+
+      const pool = await storage.getPaymentPool(id);
+      if (!pool) {
+        return res.status(404).json({ error: 'Payment pool not found' });
+      }
+
+      // Authorization: pool owner or business owner can view
+      const business = await storage.getBusiness(pool.businessId);
+      const isOwner = pool.ownerUserId === req.user!.id;
+      const isBusinessOwner = business?.ownerId === req.user!.id;
+      
+      if (!isOwner && !isBusinessOwner) {
+        return res.status(403).json({ error: 'Not authorized to view this pool' });
+      }
+
+      // Get orders linked to this pool
+      const poolOrders = await storage.getPoolOrders(id);
+
+      res.json({
+        ...pool,
+        businessName: business?.name,
+        businessLogo: business?.logo,
+        orders: poolOrders
+      });
+    } catch (error: any) {
+      logger.error('Error fetching payment pool:', error);
+      res.status(500).json({ error: 'Failed to fetch payment pool' });
+    }
+  });
+
+  // Get user's active pools (tabs)
+  app.get('/api/pools/active', authMiddleware, async (req, res) => {
+    try {
+      const pools = await storage.getPoolsForUser(req.user!.id);
+      const activePools = pools.filter(p => p.status === 'OPEN');
+
+      // Enrich with business info and orders
+      const enrichedPools = await Promise.all(activePools.map(async (pool) => {
+        const business = await storage.getBusiness(pool.businessId);
+        const poolOrders = await storage.getPoolOrders(pool.id);
+        return {
+          ...pool,
+          businessName: business?.name,
+          businessLogo: business?.logo,
+          orderCount: poolOrders.length,
+          orders: poolOrders
+        };
+      }));
+
+      res.json(enrichedPools);
+    } catch (error: any) {
+      logger.error('Error fetching active pools:', error);
+      res.status(500).json({ error: 'Failed to fetch active pools' });
+    }
+  });
+
+  // Get all pools for user (including closed/paid)
+  app.get('/api/pools/history', authMiddleware, async (req, res) => {
+    try {
+      const pools = await storage.getPoolsForUser(req.user!.id);
+
+      // Enrich with business info
+      const enrichedPools = await Promise.all(pools.map(async (pool) => {
+        const business = await storage.getBusiness(pool.businessId);
+        return {
+          ...pool,
+          businessName: business?.name,
+          businessLogo: business?.logo
+        };
+      }));
+
+      res.json(enrichedPools);
+    } catch (error: any) {
+      logger.error('Error fetching pool history:', error);
+      res.status(500).json({ error: 'Failed to fetch pool history' });
+    }
+  });
+
+  // Add an order to a pool
+  app.post('/api/pools/:id/orders', authMiddleware, async (req, res) => {
+    try {
+      const poolId = parseInt(req.params.id);
+      const { orderId } = req.body;
+
+      if (isNaN(poolId) || !orderId) {
+        return res.status(400).json({ error: 'Pool ID and order ID are required' });
+      }
+
+      const pool = await storage.getPaymentPool(poolId);
+      if (!pool) {
+        return res.status(404).json({ error: 'Payment pool not found' });
+      }
+
+      if (pool.status !== 'OPEN') {
+        return res.status(400).json({ error: 'Cannot add orders to a closed pool' });
+      }
+
+      // Only pool owner can add orders
+      if (pool.ownerUserId !== req.user!.id) {
+        return res.status(403).json({ error: 'Only the pool owner can add orders' });
+      }
+
+      await storage.addOrderToPool(poolId, orderId);
+      const updatedPool = await storage.getPaymentPool(poolId);
+      const poolOrders = await storage.getPoolOrders(poolId);
+
+      res.json({
+        ...updatedPool,
+        orders: poolOrders
+      });
+    } catch (error: any) {
+      logger.error('Error adding order to pool:', error);
+      res.status(500).json({ error: 'Failed to add order to pool' });
+    }
+  });
+
+  // Close a pool (ready for payment)
+  app.post('/api/pools/:id/close', authMiddleware, async (req, res) => {
+    try {
+      const poolId = parseInt(req.params.id);
+      if (isNaN(poolId)) {
+        return res.status(400).json({ error: 'Invalid pool ID' });
+      }
+
+      const pool = await storage.getPaymentPool(poolId);
+      if (!pool) {
+        return res.status(404).json({ error: 'Payment pool not found' });
+      }
+
+      // Authorization: pool owner or business owner can close
+      const business = await storage.getBusiness(pool.businessId);
+      const isOwner = pool.ownerUserId === req.user!.id;
+      const isBusinessOwner = business?.ownerId === req.user!.id;
+      
+      if (!isOwner && !isBusinessOwner) {
+        return res.status(403).json({ error: 'Not authorized to close this pool' });
+      }
+
+      if (pool.status !== 'OPEN') {
+        return res.status(400).json({ error: 'Pool is not open' });
+      }
+
+      // Apply tip if provided
+      const parseResult = closePoolSchema.safeParse(req.body);
+      if (parseResult.success && parseResult.data.tipAmount) {
+        const tipNum = typeof parseResult.data.tipAmount === 'string' 
+          ? parseFloat(parseResult.data.tipAmount) 
+          : parseResult.data.tipAmount;
+        if (!isNaN(tipNum) && tipNum > 0) {
+          await storage.updatePaymentPool(poolId, { tipAmount: tipNum.toFixed(2) });
+        }
+      }
+
+      const closedPool = await storage.closePaymentPool(poolId);
+      const poolOrders = await storage.getPoolOrders(poolId);
+
+      res.json({
+        ...closedPool,
+        orders: poolOrders
+      });
+    } catch (error: any) {
+      logger.error('Error closing payment pool:', error);
+      res.status(500).json({ error: 'Failed to close payment pool' });
+    }
+  });
+
+  // Pay a pool (complete payment)
+  app.post('/api/pools/:id/pay', authMiddleware, async (req, res) => {
+    try {
+      const poolId = parseInt(req.params.id);
+      if (isNaN(poolId)) {
+        return res.status(400).json({ error: 'Invalid pool ID' });
+      }
+
+      const parseResult = payPoolSchema.safeParse(req.body);
+      if (!parseResult.success) {
+        return res.status(400).json({ error: parseResult.error.errors[0].message });
+      }
+      const { paymentMethod } = parseResult.data;
+
+      const pool = await storage.getPaymentPool(poolId);
+      if (!pool) {
+        return res.status(404).json({ error: 'Payment pool not found' });
+      }
+
+      // Only pool owner can pay
+      if (pool.ownerUserId !== req.user!.id) {
+        return res.status(403).json({ error: 'Only the pool owner can pay' });
+      }
+
+      // Can pay if OPEN or CLOSED
+      if (pool.status === 'PAID') {
+        return res.json({ ...pool, alreadyPaid: true, message: 'Pool already paid' });
+      }
+
+      if (pool.status === 'CANCELLED') {
+        return res.status(400).json({ error: 'Pool has been cancelled' });
+      }
+
+      // Calculate total including tip
+      const totalAmount = parseFloat(pool.totalAmount || '0');
+      const tipAmount = parseFloat(pool.tipAmount || '0');
+      const grandTotal = totalAmount + tipAmount;
+
+      if (grandTotal <= 0) {
+        return res.status(400).json({ error: 'Pool has no orders to pay' });
+      }
+
+      const txId = `POOL-${poolId}-${req.user!.id}-${Date.now()}`;
+
+      if (paymentMethod === 'wallet') {
+        // Atomic wallet debit
+        const debitResult = await storage.atomicWalletDebit(req.user!.id, grandTotal);
+        
+        if (!debitResult.success) {
+          return res.status(400).json({ error: debitResult.error || 'Insufficient wallet balance' });
+        }
+
+        // Create wallet transaction record
+        const business = await storage.getBusiness(pool.businessId);
+        await storage.createWalletTransaction({
+          userId: req.user!.id,
+          type: 'DEBIT',
+          amount: grandTotal.toFixed(2),
+          description: `Tab payment at ${business?.name || 'business'}`,
+          status: 'COMPLETED',
+          transactionId: txId
+        });
+      }
+
+      // Mark pool as paid
+      const paidPool = await storage.completePaymentPool(poolId, paymentMethod, txId);
+      
+      // Update all linked orders to PAID status
+      const poolOrders = await storage.getPoolOrders(poolId);
+      for (const order of poolOrders) {
+        await storage.updateOrder(order.id, { paymentStatus: 'PAID', paymentMethod: 'pool' });
+      }
+
+      res.json({
+        ...paidPool,
+        grandTotal,
+        orders: poolOrders
+      });
+    } catch (error: any) {
+      logger.error('Error paying pool:', error);
+      res.status(500).json({ error: 'Failed to pay pool' });
+    }
+  });
+
+  // Cancel a pool
+  app.post('/api/pools/:id/cancel', authMiddleware, async (req, res) => {
+    try {
+      const poolId = parseInt(req.params.id);
+      if (isNaN(poolId)) {
+        return res.status(400).json({ error: 'Invalid pool ID' });
+      }
+
+      const pool = await storage.getPaymentPool(poolId);
+      if (!pool) {
+        return res.status(404).json({ error: 'Payment pool not found' });
+      }
+
+      // Authorization: pool owner or business owner can cancel
+      const business = await storage.getBusiness(pool.businessId);
+      const isOwner = pool.ownerUserId === req.user!.id;
+      const isBusinessOwner = business?.ownerId === req.user!.id;
+      
+      if (!isOwner && !isBusinessOwner) {
+        return res.status(403).json({ error: 'Not authorized to cancel this pool' });
+      }
+
+      if (pool.status === 'PAID') {
+        return res.status(400).json({ error: 'Cannot cancel a paid pool' });
+      }
+
+      const cancelledPool = await storage.cancelPaymentPool(poolId);
+      res.json(cancelledPool);
+    } catch (error: any) {
+      logger.error('Error cancelling pool:', error);
+      res.status(500).json({ error: 'Failed to cancel pool' });
+    }
+  });
+
+  // Get active pools for business (business owner view)
+  app.get('/api/business/pools', authMiddleware, async (req, res) => {
+    try {
+      const business = await storage.getBusinessByOwner(req.user!.id);
+      if (!business) {
+        return res.status(404).json({ error: 'Business not found' });
+      }
+
+      const activePools = await storage.getActivePoolsForBusiness(business.id);
+
+      // Enrich with user info and orders
+      const enrichedPools = await Promise.all(activePools.map(async (pool) => {
+        const owner = await storage.getUser(pool.ownerUserId);
+        const poolOrders = await storage.getPoolOrders(pool.id);
+        return {
+          ...pool,
+          ownerName: owner?.displayName || owner?.fullName || owner?.username,
+          ownerProfilePicture: owner?.profilePicture,
+          orderCount: poolOrders.length,
+          orders: poolOrders
+        };
+      }));
+
+      res.json(enrichedPools);
+    } catch (error: any) {
+      logger.error('Error fetching business pools:', error);
+      res.status(500).json({ error: 'Failed to fetch business pools' });
+    }
+  });
+
   return httpServer;
 }

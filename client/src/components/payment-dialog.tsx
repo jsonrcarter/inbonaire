@@ -18,8 +18,9 @@ import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { useToast } from "@/hooks/use-toast";
-import { CreditCard, Banknote, QrCode, Wallet, Fingerprint, Mail, Printer, Check, Loader2, Users, Gift, Plus, Minus, Info, MessageCircle, Phone, Copy, RefreshCw, X, ScanLine } from "lucide-react";
-import { useQuery } from "@tanstack/react-query";
+import { CreditCard, Banknote, QrCode, Wallet, Fingerprint, Mail, Printer, Check, Loader2, Users, Gift, Plus, Minus, Info, MessageCircle, Phone, Copy, RefreshCw, X, ScanLine, Clock } from "lucide-react";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { apiRequest, queryClient } from "@/lib/queryClient";
 
 export interface PaymentItem {
   id: string;
@@ -78,6 +79,7 @@ interface PaymentDialogProps {
   businessLogo?: string;
   businessContact?: string;
   businessEmail?: string;
+  businessId?: number;
   orderId?: string;
   tableInfo?: TableInfo;
   orderInfo?: OrderInfo;
@@ -86,6 +88,7 @@ interface PaymentDialogProps {
   isOnlineOrder?: boolean;
   isGiftOrder?: boolean;
   orderType?: 'dine-in' | 'takeout' | 'delivery' | 'retail' | 'rental';
+  onTabOpened?: (poolId: number) => void;
 }
 
 const formatCurrency = (amount: number): string => {
@@ -135,6 +138,7 @@ export function PaymentDialog({
   businessLogo,
   businessContact = "+1 (555) 123-4567",
   businessEmail = "contact@business.com",
+  businessId,
   orderId,
   tableInfo,
   orderInfo,
@@ -143,6 +147,7 @@ export function PaymentDialog({
   isOnlineOrder = false,
   isGiftOrder = false,
   orderType = 'dine-in',
+  onTabOpened,
 }: PaymentDialogProps) {
   const { toast } = useToast();
   
@@ -186,6 +191,10 @@ export function PaymentDialog({
     walletBalance: number;
   } | null>(null);
   const [isLookingUpWallet, setIsLookingUpWallet] = useState(false);
+  
+  const [keepTabOpen, setKeepTabOpen] = useState(false);
+  const [isCreatingTab, setIsCreatingTab] = useState(false);
+  const [activePoolId, setActivePoolId] = useState<number | null>(null);
   
   const { data: walletData } = useQuery<{ totalBalance: number; availableBalance: number }>({
     queryKey: ['/api/wallet/balance'],
@@ -247,6 +256,9 @@ export function PaymentDialog({
       setConsumerProfileId('');
       setConsumerWalletInfo(null);
       setIsLookingUpWallet(false);
+      setKeepTabOpen(false);
+      setIsCreatingTab(false);
+      setActivePoolId(null);
     }
   }, [open, isGiftOrder]);
 
@@ -300,6 +312,70 @@ export function PaymentDialog({
       setPaymentMethod(previousPaymentMethod);
     }
     setPoolPaymentMode(enabled);
+  };
+
+  const handleOpenTab = async () => {
+    if (!businessId) {
+      toast({
+        title: "Error",
+        description: "Business information is required to open a tab",
+        variant: "destructive"
+      });
+      return;
+    }
+
+    setIsCreatingTab(true);
+    try {
+      const response = await apiRequest('POST', '/api/pools', {
+        businessId,
+        tableNumber: tableInfo?.tableNumber || null,
+        name: orderInfo?.customerName || null
+      });
+
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.error || 'Failed to open tab');
+      }
+
+      const pool = await response.json();
+      setActivePoolId(pool.id);
+
+      // If we have an orderId, add it to the pool
+      const currentOrderId = orderId || orderInfo?.orderId;
+      if (currentOrderId) {
+        const orderIdNum = typeof currentOrderId === 'string' ? parseInt(currentOrderId) : currentOrderId;
+        if (!isNaN(orderIdNum)) {
+          await apiRequest('POST', `/api/pools/${pool.id}/orders`, { orderId: orderIdNum });
+        }
+      }
+
+      if (pool.alreadyExists) {
+        toast({
+          title: "Order Added to Tab",
+          description: `Your order has been added to your open tab at ${businessName}.`,
+        });
+      } else {
+        toast({
+          title: "Tab Opened",
+          description: `Your tab at ${businessName} is now open. Keep ordering!`,
+        });
+      }
+
+      if (onTabOpened) {
+        onTabOpened(pool.id);
+      }
+
+      queryClient.invalidateQueries({ queryKey: ['/api/pools/active'] });
+      onClose();
+    } catch (error: any) {
+      toast({
+        title: "Failed to Open Tab",
+        description: error.message || "Could not open a tab at this time",
+        variant: "destructive"
+      });
+    } finally {
+      setIsCreatingTab(false);
+    }
   };
 
   const getDialogSubtitle = (): string => {
@@ -1128,6 +1204,54 @@ export function PaymentDialog({
                     </CardContent>
                   </Card>
                 </div>
+              )}
+
+              {/* Keep Tab Open - for dine-in orders */}
+              {orderType === 'dine-in' && businessId && !isGiftOrder && !poolPaymentMode && (
+                <>
+                  <Separator />
+                  <Card className="border-blue-200 bg-blue-50/50 dark:bg-blue-900/20">
+                    <CardContent className="p-4 space-y-3">
+                      <div className="flex items-center justify-between">
+                        <Label htmlFor="keep-tab-toggle" className="font-medium flex items-center gap-2">
+                          <Clock className="h-4 w-4 text-blue-600" />
+                          Keep Tab Open
+                        </Label>
+                        <Switch
+                          id="keep-tab-toggle"
+                          checked={keepTabOpen}
+                          onCheckedChange={setKeepTabOpen}
+                          data-testid="switch-keep-tab"
+                        />
+                      </div>
+                      {keepTabOpen && (
+                        <div className="space-y-2">
+                          <p className="text-sm text-muted-foreground">
+                            Add this order to your tab and keep ordering. Pay for everything when you're ready to leave.
+                          </p>
+                          <Button
+                            className="w-full"
+                            onClick={handleOpenTab}
+                            disabled={isCreatingTab}
+                            data-testid="button-open-tab"
+                          >
+                            {isCreatingTab ? (
+                              <>
+                                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                                Opening Tab...
+                              </>
+                            ) : (
+                              <>
+                                <Clock className="h-4 w-4 mr-2" />
+                                Add to Tab & Keep Ordering
+                              </>
+                            )}
+                          </Button>
+                        </div>
+                      )}
+                    </CardContent>
+                  </Card>
+                </>
               )}
 
               <Separator />

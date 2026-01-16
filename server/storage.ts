@@ -117,7 +117,9 @@ import {
   // Employee Clock Sessions (inBonaireTeams)
   employeeClockSessions, EmployeeClockSession, InsertEmployeeClockSession,
   // QR Payment Intents
-  qrPaymentIntents, QrPaymentIntent, InsertQrPaymentIntent
+  qrPaymentIntents, QrPaymentIntent, InsertQrPaymentIntent,
+  // Payment Pools (Open Tabs)
+  paymentPools, PaymentPool, InsertPaymentPool
 } from "@shared/schema";
 import expressSession from "express-session";
 import createMemoryStore from "memorystore";
@@ -772,6 +774,22 @@ export interface IStorage {
   setQrPaymentScanSession(intentId: number, userId: number, sessionToken: string): Promise<QrPaymentIntent>;
   validateQrPaymentSession(qrCode: string, sessionToken: string, userId: number): Promise<{ valid: boolean; intent?: QrPaymentIntent; error?: string }>;
   atomicWalletDebit(userId: number, amount: number): Promise<{ success: boolean; newBalance: string; error?: string }>;
+
+  // ============================================================================
+  // PAYMENT POOLS (Open Tabs)
+  // ============================================================================
+  createPaymentPool(pool: InsertPaymentPool): Promise<PaymentPool>;
+  getPaymentPool(id: number): Promise<PaymentPool | undefined>;
+  getActivePoolForUser(userId: number, businessId: number): Promise<PaymentPool | undefined>;
+  getActivePoolsForBusiness(businessId: number): Promise<PaymentPool[]>;
+  getPoolsForUser(userId: number): Promise<PaymentPool[]>;
+  updatePaymentPool(id: number, data: Partial<PaymentPool>): Promise<PaymentPool>;
+  addOrderToPool(poolId: number, orderId: number): Promise<void>;
+  updatePoolTotal(poolId: number): Promise<PaymentPool>;
+  closePaymentPool(id: number): Promise<PaymentPool>;
+  completePaymentPool(id: number, paymentMethod: string, transactionId: string): Promise<PaymentPool>;
+  cancelPaymentPool(id: number): Promise<PaymentPool>;
+  getPoolOrders(poolId: number): Promise<any[]>;
 }
 
 export class MemStorage implements IStorage {
@@ -8917,6 +8935,112 @@ export class DatabaseStorage implements IStorage {
     }
 
     return { success: true, newBalance: result.rows[0].wallet_balance };
+  }
+
+  // ============================================================================
+  // PAYMENT POOLS (Open Tabs)
+  // ============================================================================
+
+  async createPaymentPool(poolData: InsertPaymentPool): Promise<PaymentPool> {
+    const [created] = await db.insert(paymentPools).values({
+      ...poolData,
+      status: 'OPEN',
+      totalAmount: '0.00',
+      createdAt: new Date(),
+      updatedAt: new Date()
+    }).returning();
+    return created;
+  }
+
+  async getPaymentPool(id: number): Promise<PaymentPool | undefined> {
+    const [pool] = await db.select().from(paymentPools)
+      .where(eq(paymentPools.id, id))
+      .limit(1);
+    return pool;
+  }
+
+  async getActivePoolForUser(userId: number, businessId: number): Promise<PaymentPool | undefined> {
+    const [pool] = await db.select().from(paymentPools)
+      .where(and(
+        eq(paymentPools.ownerUserId, userId),
+        eq(paymentPools.businessId, businessId),
+        eq(paymentPools.status, 'OPEN')
+      ))
+      .limit(1);
+    return pool;
+  }
+
+  async getActivePoolsForBusiness(businessId: number): Promise<PaymentPool[]> {
+    return await db.select().from(paymentPools)
+      .where(and(
+        eq(paymentPools.businessId, businessId),
+        eq(paymentPools.status, 'OPEN')
+      ))
+      .orderBy(desc(paymentPools.createdAt));
+  }
+
+  async getPoolsForUser(userId: number): Promise<PaymentPool[]> {
+    return await db.select().from(paymentPools)
+      .where(eq(paymentPools.ownerUserId, userId))
+      .orderBy(desc(paymentPools.createdAt));
+  }
+
+  async updatePaymentPool(id: number, data: Partial<PaymentPool>): Promise<PaymentPool> {
+    const [updated] = await db.update(paymentPools)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(paymentPools.id, id))
+      .returning();
+    if (!updated) throw new Error(`Payment pool not found: ${id}`);
+    return updated;
+  }
+
+  async addOrderToPool(poolId: number, orderId: number): Promise<void> {
+    await db.update(orders)
+      .set({ poolId: poolId })
+      .where(eq(orders.id, orderId));
+    await this.updatePoolTotal(poolId);
+  }
+
+  async updatePoolTotal(poolId: number): Promise<PaymentPool> {
+    // Calculate total from all orders linked to this pool
+    const poolOrders = await db.select().from(orders)
+      .where(eq(orders.poolId, poolId));
+    
+    const total = poolOrders.reduce((sum, order) => {
+      return sum + parseFloat(order.totalAmount || '0');
+    }, 0);
+
+    return await this.updatePaymentPool(poolId, { totalAmount: total.toFixed(2) });
+  }
+
+  async closePaymentPool(id: number): Promise<PaymentPool> {
+    return await this.updatePaymentPool(id, {
+      status: 'CLOSED',
+      closedAt: new Date()
+    });
+  }
+
+  async completePaymentPool(id: number, paymentMethod: string, transactionId: string): Promise<PaymentPool> {
+    return await this.updatePaymentPool(id, {
+      status: 'PAID',
+      paymentMethod,
+      transactionId,
+      paidAt: new Date(),
+      closedAt: new Date()
+    });
+  }
+
+  async cancelPaymentPool(id: number): Promise<PaymentPool> {
+    return await this.updatePaymentPool(id, {
+      status: 'CANCELLED',
+      closedAt: new Date()
+    });
+  }
+
+  async getPoolOrders(poolId: number): Promise<any[]> {
+    return await db.select().from(orders)
+      .where(eq(orders.poolId, poolId))
+      .orderBy(desc(orders.createdAt));
   }
 }
 

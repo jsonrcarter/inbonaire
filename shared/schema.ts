@@ -929,6 +929,7 @@ export const newOrders = pgTable("new_orders", {
   isGroupOrder: boolean("is_group_order").default(false),
   groupOrderToken: text("group_order_token"), // For shareable group orders
   maxGroupSize: integer("max_group_size").default(10),
+  poolId: integer("pool_id"), // Links to payment_pools.id for open tab orders
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
@@ -3159,3 +3160,48 @@ export const insertQrPaymentIntentSchema = createInsertSchema(qrPaymentIntents).
 
 export type QrPaymentIntent = typeof qrPaymentIntents.$inferSelect;
 export type InsertQrPaymentIntent = z.infer<typeof insertQrPaymentIntentSchema>;
+
+// ==================== PAYMENT POOLS (Open Tabs) ====================
+
+// Payment pool status enum - for "open tab" functionality
+export const paymentPoolStatusEnum = pgEnum('payment_pool_status', [
+  'OPEN',      // Tab is open, accepting new orders
+  'CLOSED',    // Tab closed, ready for payment
+  'PAID',      // Payment completed
+  'CANCELLED'  // Tab cancelled without payment
+]);
+
+// Payment Pools - for restaurant open tab / group ordering
+export const paymentPools = pgTable("payment_pools", {
+  id: serial("id").primaryKey(),
+  businessId: integer("business_id").notNull(),
+  ownerUserId: integer("owner_user_id").notNull(), // User who opened the tab
+  status: paymentPoolStatusEnum("status").default('OPEN'),
+  tableNumber: text("table_number"), // Optional table identifier
+  name: text("name"), // Optional name like "Birthday Party" or "Table 5"
+  totalAmount: decimal("total_amount", { precision: 10, scale: 2 }).default('0.00'), // Running total
+  tipAmount: decimal("tip_amount", { precision: 10, scale: 2 }).default('0.00'),
+  paymentMethod: text("payment_method"), // How the pool was paid (wallet, card, etc)
+  transactionId: text("transaction_id"), // Reference to payment transaction
+  paidAt: timestamp("paid_at"), // When payment was completed
+  closedAt: timestamp("closed_at"), // When tab was closed
+  expiresAt: timestamp("expires_at"), // Optional auto-close time
+  metadata: json("metadata"), // Additional data like participants, notes
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertPaymentPoolSchema = createInsertSchema(paymentPools).omit({
+  id: true,
+  status: true,
+  totalAmount: true,
+  paymentMethod: true,
+  transactionId: true,
+  paidAt: true,
+  closedAt: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type PaymentPool = typeof paymentPools.$inferSelect;
+export type InsertPaymentPool = z.infer<typeof insertPaymentPoolSchema>;
