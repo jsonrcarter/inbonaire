@@ -1870,14 +1870,14 @@ async function seedDatabase() {
       { employeeId: emp3.id, dayOfWeek: 4, startTime: "11:00", endTime: "19:00", isOff: false },
       { employeeId: emp3.id, dayOfWeek: 5, startTime: "11:00", endTime: "19:00", isOff: false },
       { employeeId: emp3.id, dayOfWeek: 6, startTime: "11:00", endTime: "19:00", isOff: false },
-      // Miguel - Bartender: Mon-Sat 4pm-12am
+      // Miguel - Bartender: Mon-Sat 4pm-11:59pm
       { employeeId: emp4.id, dayOfWeek: 0, startTime: "00:00", endTime: "00:00", isOff: true },
-      { employeeId: emp4.id, dayOfWeek: 1, startTime: "16:00", endTime: "00:00", isOff: false },
-      { employeeId: emp4.id, dayOfWeek: 2, startTime: "16:00", endTime: "00:00", isOff: false },
-      { employeeId: emp4.id, dayOfWeek: 3, startTime: "16:00", endTime: "00:00", isOff: false },
-      { employeeId: emp4.id, dayOfWeek: 4, startTime: "16:00", endTime: "00:00", isOff: false },
-      { employeeId: emp4.id, dayOfWeek: 5, startTime: "16:00", endTime: "00:00", isOff: false },
-      { employeeId: emp4.id, dayOfWeek: 6, startTime: "16:00", endTime: "00:00", isOff: false },
+      { employeeId: emp4.id, dayOfWeek: 1, startTime: "16:00", endTime: "23:59", isOff: false },
+      { employeeId: emp4.id, dayOfWeek: 2, startTime: "16:00", endTime: "23:59", isOff: false },
+      { employeeId: emp4.id, dayOfWeek: 3, startTime: "16:00", endTime: "23:59", isOff: false },
+      { employeeId: emp4.id, dayOfWeek: 4, startTime: "16:00", endTime: "23:59", isOff: false },
+      { employeeId: emp4.id, dayOfWeek: 5, startTime: "16:00", endTime: "23:59", isOff: false },
+      { employeeId: emp4.id, dayOfWeek: 6, startTime: "16:00", endTime: "23:59", isOff: false },
       // Sophie - Host: Daily 11am-7pm except Tue
       { employeeId: emp5.id, dayOfWeek: 0, startTime: "11:00", endTime: "19:00", isOff: false },
       { employeeId: emp5.id, dayOfWeek: 1, startTime: "11:00", endTime: "19:00", isOff: false },
