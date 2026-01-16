@@ -18,7 +18,7 @@ import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { useToast } from "@/hooks/use-toast";
-import { CreditCard, Banknote, QrCode, Wallet, Fingerprint, Mail, Printer, Check, Loader2, Users, Gift, Plus, Minus, Info, MessageCircle, Phone, Copy, RefreshCw, Smartphone, X } from "lucide-react";
+import { CreditCard, Banknote, QrCode, Wallet, Fingerprint, Mail, Printer, Check, Loader2, Users, Gift, Plus, Minus, Info, MessageCircle, Phone, Copy, RefreshCw, X, ScanLine } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 
 export interface PaymentItem {
@@ -177,6 +177,16 @@ export function PaymentDialog({
     { name: "Guest 1", contribution: 0, paid: false }
   ]);
   
+  const [walletLookupMode, setWalletLookupMode] = useState<'scan' | 'id'>('scan');
+  const [consumerProfileId, setConsumerProfileId] = useState('');
+  const [consumerWalletInfo, setConsumerWalletInfo] = useState<{ 
+    userId: number; 
+    displayName: string; 
+    accountNumber: string;
+    walletBalance: number;
+  } | null>(null);
+  const [isLookingUpWallet, setIsLookingUpWallet] = useState(false);
+  
   const { data: walletData } = useQuery<{ totalBalance: number; availableBalance: number }>({
     queryKey: ['/api/wallet/balance'],
     enabled: open,
@@ -233,8 +243,52 @@ export function PaymentDialog({
       setWalletTransactionId(generateWalletTransactionId());
       setPoolMembers([{ name: "Guest 1", contribution: 0, paid: false }]);
       setShowTopUpPrompt(false);
+      setWalletLookupMode('scan');
+      setConsumerProfileId('');
+      setConsumerWalletInfo(null);
+      setIsLookingUpWallet(false);
     }
   }, [open, isGiftOrder]);
+
+  const lookupConsumerWallet = async () => {
+    if (!consumerProfileId.trim()) {
+      toast({
+        title: "Missing Profile ID",
+        description: "Please enter a consumer profile ID or account number",
+        variant: "destructive"
+      });
+      return;
+    }
+    
+    setIsLookingUpWallet(true);
+    try {
+      const response = await fetch(`/api/pool-shares/lookup-consumer?accountNumber=${encodeURIComponent(consumerProfileId.trim())}`);
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.message || 'Consumer not found');
+      }
+      const data = await response.json();
+      setConsumerWalletInfo({
+        userId: data.id,
+        displayName: data.displayName || data.username,
+        accountNumber: data.accountNumber,
+        walletBalance: data.walletBalance || 0
+      });
+      toast({
+        title: "Consumer Found",
+        description: `${data.displayName || data.username} - Balance: ${formatCurrency(data.walletBalance || 0)}`,
+      });
+    } catch (error: any) {
+      toast({
+        title: "Lookup Failed",
+        description: error.message || "Could not find consumer with that ID",
+        variant: "destructive"
+      });
+      setConsumerWalletInfo(null);
+    } finally {
+      setIsLookingUpWallet(false);
+    }
+  };
 
   const handlePoolToggle = (enabled: boolean) => {
     if (enabled) {
@@ -281,14 +335,7 @@ export function PaymentDialog({
         return false;
       }
     } else if (paymentMethod === 'card') {
-      if (cardLastFour.length !== 4) {
-        toast({
-          title: "Invalid Card",
-          description: "Please enter the last 4 digits of your card.",
-          variant: "destructive"
-        });
-        return false;
-      }
+      // Card payment is handled via POS machine - last 4 digits are optional for receipt
     } else if (paymentMethod === 'cash') {
       if (cashReceived < total) {
         toast({
@@ -299,15 +346,18 @@ export function PaymentDialog({
         return false;
       }
     } else if (paymentMethod === 'wallet') {
-      if (!biometricVerified) {
-        setShowBiometricModal(true);
+      if (!consumerWalletInfo) {
+        toast({
+          title: "No Consumer Selected",
+          description: "Please scan a QR code or enter a consumer profile ID",
+          variant: "destructive"
+        });
         return false;
       }
-      if (walletBalance < total) {
-        setShowTopUpPrompt(true);
+      if (consumerWalletInfo.walletBalance < total) {
         toast({
           title: "Insufficient Balance",
-          description: "Your wallet balance is " + formatCurrency(walletBalance),
+          description: `Consumer wallet balance is ${formatCurrency(consumerWalletInfo.walletBalance)}`,
           variant: "destructive"
         });
         return false;
@@ -364,7 +414,7 @@ export function PaymentDialog({
     } else if (paymentMethod === 'wallet') {
       toast({
         title: "Payment Successful",
-        description: `${formatCurrency(total)} paid via inWallet. New balance: ${formatCurrency(walletBalance - total)}`,
+        description: `${formatCurrency(total)} charged to ${consumerWalletInfo?.displayName}'s inWallet`,
       });
     } else {
       toast({
@@ -664,7 +714,10 @@ export function PaymentDialog({
                   >
                     <div className="flex items-center gap-3">
                       <CreditCard className="h-5 w-5 text-primary" />
-                      <span className="font-medium">Card</span>
+                      <div>
+                        <span className="font-medium">Card</span>
+                        <p className="text-xs text-muted-foreground">Swipe/Tap on POS device</p>
+                      </div>
                     </div>
                     <RadioGroupItem value="card" id="method-card" disabled={isGiftOrder} />
                   </Label>
@@ -706,7 +759,10 @@ export function PaymentDialog({
                   >
                     <div className="flex items-center gap-3">
                       <Wallet className="h-5 w-5 text-primary" />
-                      <span className="font-medium">inWallet</span>
+                      <div>
+                        <span className="font-medium">inWallet</span>
+                        <p className="text-xs text-muted-foreground">Scan QR or enter profile ID</p>
+                      </div>
                     </div>
                     <RadioGroupItem value="wallet" id="method-wallet" />
                   </Label>
@@ -714,17 +770,31 @@ export function PaymentDialog({
               </div>
 
               {paymentMethod === 'card' && (
-                <div className="space-y-2">
-                  <Label htmlFor="card-last-four">Card Last 4 Digits</Label>
-                  <Input
-                    id="card-last-four"
-                    placeholder="1234"
-                    value={cardLastFour}
-                    onChange={(e) => setCardLastFour(e.target.value.replace(/\D/g, '').slice(0, 4))}
-                    maxLength={4}
-                    data-testid="input-card-last-four"
-                  />
-                </div>
+                <Card className="bg-blue-50 dark:bg-blue-900/20 border-blue-200">
+                  <CardContent className="p-4 space-y-3">
+                    <div className="flex items-center gap-3">
+                      <div className="w-12 h-12 rounded-lg bg-blue-100 dark:bg-blue-800 flex items-center justify-center">
+                        <CreditCard className="h-6 w-6 text-blue-600 dark:text-blue-300" />
+                      </div>
+                      <div>
+                        <p className="font-medium">Ready for Card Payment</p>
+                        <p className="text-sm text-muted-foreground">Customer can swipe or tap card on POS device</p>
+                      </div>
+                    </div>
+                    <Separator />
+                    <div className="space-y-2">
+                      <Label htmlFor="card-last-four" className="text-sm">Card Last 4 Digits (for receipt)</Label>
+                      <Input
+                        id="card-last-four"
+                        placeholder="1234"
+                        value={cardLastFour}
+                        onChange={(e) => setCardLastFour(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                        maxLength={4}
+                        data-testid="input-card-last-four"
+                      />
+                    </div>
+                  </CardContent>
+                </Card>
               )}
 
               {paymentMethod === 'cash' && (
@@ -777,56 +847,100 @@ export function PaymentDialog({
 
               {paymentMethod === 'wallet' && (
                 <Card>
-                  <CardContent className="p-4 space-y-3">
-                    <div className="flex justify-between items-center">
-                      <span className="text-sm text-muted-foreground">Available Balance</span>
-                      <span className="font-medium">{formatCurrency(walletBalance)}</span>
-                    </div>
-                    <Separator />
-                    <div className="flex items-center gap-2">
-                      <Fingerprint className="h-5 w-5 text-primary" />
-                      <span className="text-sm">
-                        {biometricVerified ? (
-                          <span className="text-green-600 flex items-center gap-1">
-                            <Check className="h-4 w-4" /> Verified with FaceID
-                          </span>
-                        ) : (
-                          "Biometric verification required"
-                        )}
-                      </span>
+                  <CardContent className="p-4 space-y-4">
+                    <div className="flex gap-2">
+                      <Button
+                        variant={walletLookupMode === 'scan' ? 'default' : 'outline'}
+                        size="sm"
+                        className="flex-1"
+                        onClick={() => setWalletLookupMode('scan')}
+                      >
+                        <ScanLine className="h-4 w-4 mr-1" /> Scan QR
+                      </Button>
+                      <Button
+                        variant={walletLookupMode === 'id' ? 'default' : 'outline'}
+                        size="sm"
+                        className="flex-1"
+                        onClick={() => setWalletLookupMode('id')}
+                      >
+                        <Wallet className="h-4 w-4 mr-1" /> Profile ID
+                      </Button>
                     </div>
                     
-                    {biometricVerified && (
+                    {walletLookupMode === 'scan' && (
+                      <div className="text-center space-y-3">
+                        <div className="w-40 h-40 mx-auto bg-gray-100 dark:bg-gray-800 rounded-lg flex items-center justify-center border-2 border-dashed border-gray-300">
+                          <div className="text-center">
+                            <ScanLine className="h-12 w-12 mx-auto text-muted-foreground mb-2" />
+                            <p className="text-sm text-muted-foreground">Scan customer's</p>
+                            <p className="text-sm text-muted-foreground">inWallet QR code</p>
+                          </div>
+                        </div>
+                        <p className="text-xs text-muted-foreground">
+                          Customer shows their inWallet QR code for you to scan
+                        </p>
+                      </div>
+                    )}
+                    
+                    {walletLookupMode === 'id' && (
+                      <div className="space-y-3">
+                        <div className="space-y-2">
+                          <Label htmlFor="consumer-profile-id">Consumer Profile ID / Account Number</Label>
+                          <div className="flex gap-2">
+                            <Input
+                              id="consumer-profile-id"
+                              placeholder="Enter account number..."
+                              value={consumerProfileId}
+                              onChange={(e) => setConsumerProfileId(e.target.value)}
+                              data-testid="input-consumer-profile-id"
+                            />
+                            <Button 
+                              onClick={lookupConsumerWallet}
+                              disabled={isLookingUpWallet}
+                              data-testid="button-lookup-wallet"
+                            >
+                              {isLookingUpWallet ? (
+                                <Loader2 className="h-4 w-4 animate-spin" />
+                              ) : (
+                                'Look Up'
+                              )}
+                            </Button>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                    
+                    {consumerWalletInfo && (
                       <Card className="bg-green-50 dark:bg-green-900/20 border-green-200">
-                        <CardContent className="p-3 space-y-1">
+                        <CardContent className="p-3 space-y-2">
+                          <div className="flex items-center gap-2">
+                            <Check className="h-4 w-4 text-green-600" />
+                            <span className="font-medium text-green-700 dark:text-green-300">Consumer Connected</span>
+                          </div>
+                          <Separator />
                           <div className="flex justify-between text-sm">
-                            <span>Transaction ID</span>
-                            <span className="font-mono">{walletTransactionId}</span>
+                            <span>Name</span>
+                            <span className="font-medium">{consumerWalletInfo.displayName}</span>
                           </div>
                           <div className="flex justify-between text-sm">
-                            <span>New Balance</span>
-                            <span className="font-medium">{formatCurrency(walletBalance - total)}</span>
+                            <span>Account</span>
+                            <span className="font-mono text-xs">{consumerWalletInfo.accountNumber}</span>
+                          </div>
+                          <div className="flex justify-between text-sm">
+                            <span>Wallet Balance</span>
+                            <span className={`font-medium ${consumerWalletInfo.walletBalance >= total ? 'text-green-600' : 'text-red-600'}`}>
+                              {formatCurrency(consumerWalletInfo.walletBalance)}
+                            </span>
+                          </div>
+                          {consumerWalletInfo.walletBalance < total && (
+                            <p className="text-xs text-red-600">Insufficient balance for this payment</p>
+                          )}
+                          <div className="flex justify-between text-sm pt-1 border-t">
+                            <span>Payment Amount</span>
+                            <span className="font-bold">{formatCurrency(total)}</span>
                           </div>
                         </CardContent>
                       </Card>
-                    )}
-                    
-                    {showTopUpPrompt && walletBalance < total && (
-                      <div className="space-y-2">
-                        <p className="text-sm text-muted-foreground">Add funds to continue:</p>
-                        <div className="grid grid-cols-2 gap-2">
-                          {[20, 50, 100, 200].map((amount) => (
-                            <Button
-                              key={amount}
-                              variant="outline"
-                              onClick={() => handleTopUp(amount)}
-                              data-testid={`button-topup-${amount}`}
-                            >
-                              +${amount}
-                            </Button>
-                          ))}
-                        </div>
-                      </div>
                     )}
                   </CardContent>
                 </Card>
@@ -895,7 +1009,7 @@ export function PaymentDialog({
                           </div>
                           
                           {!member.paid && member.contribution > 0 && (
-                            <div className="grid grid-cols-4 gap-1">
+                            <div className="grid grid-cols-3 gap-1">
                               <Button
                                 variant="outline"
                                 size="sm"
@@ -904,15 +1018,6 @@ export function PaymentDialog({
                                 data-testid={`button-pay-card-${index}`}
                               >
                                 <CreditCard className="h-3 w-3 mr-1" /> Card
-                              </Button>
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                className="text-xs"
-                                onClick={() => markMemberPaid(index, 'app')}
-                                data-testid={`button-pay-app-${index}`}
-                              >
-                                <Smartphone className="h-3 w-3 mr-1" /> App
                               </Button>
                               <Button
                                 variant="outline"

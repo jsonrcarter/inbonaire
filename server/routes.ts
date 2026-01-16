@@ -13799,5 +13799,333 @@ app.post("/api/business/setup", async (req, res) => {
     }
   });
 
+  // =====================================================
+  // QR PAYMENT INTENTS (Scan-to-Pay)
+  // =====================================================
+
+  // Zod schemas for QR payment validation
+  const createQrPaymentSchema = z.object({
+    amount: z.union([z.string(), z.number()]).refine(val => {
+      const num = typeof val === 'string' ? parseFloat(val) : val;
+      return !isNaN(num) && num > 0;
+    }, { message: 'Amount must be a positive number' }),
+    tipAmount: z.union([z.string(), z.number()]).optional().default(0),
+    orderId: z.number().optional().nullable(),
+    metadata: z.record(z.any()).optional().nullable()
+  });
+
+  const payQrPaymentSchema = z.object({
+    qrCode: z.string().min(1, 'QR code is required'),
+    paymentMethod: z.enum(['wallet', 'card'], { 
+      errorMap: () => ({ message: 'Payment method must be wallet or card' })
+    })
+  });
+
+  const chargeWalletSchema = z.object({
+    consumerId: z.number({ required_error: 'Consumer ID is required' }),
+    amount: z.union([z.string(), z.number()]).refine(val => {
+      const num = typeof val === 'string' ? parseFloat(val) : val;
+      return !isNaN(num) && num > 0;
+    }, { message: 'Amount must be a positive number' }),
+    description: z.string().optional()
+  });
+
+  // Create a QR payment intent (business generates QR for customer to scan)
+  app.post('/api/qr-payments', authMiddleware, async (req, res) => {
+    try {
+      // Validate request body
+      const parseResult = createQrPaymentSchema.safeParse(req.body);
+      if (!parseResult.success) {
+        return res.status(400).json({ error: parseResult.error.errors[0].message });
+      }
+      const { amount, tipAmount, orderId, metadata } = parseResult.data;
+
+      const business = await storage.getBusinessByOwner(req.user!.id);
+      if (!business) {
+        return res.status(404).json({ error: 'Business not found' });
+      }
+
+      const amountNum = typeof amount === 'string' ? parseFloat(amount) : amount;
+      const tipNum = typeof tipAmount === 'string' ? parseFloat(tipAmount) : (tipAmount || 0);
+      const total = amountNum + tipNum;
+      const qrCode = `QRP-${business.id}-${Date.now()}-${randomUUID().substring(0, 8).toUpperCase()}`;
+      const expiresAt = new Date(Date.now() + 15 * 60 * 1000); // 15 minutes expiration
+
+      const intent = await storage.createQrPaymentIntent({
+        businessId: business.id,
+        orderId: orderId || null,
+        amount: amountNum.toFixed(2),
+        tipAmount: tipNum.toFixed(2),
+        total: total.toFixed(2),
+        qrCode,
+        expiresAt,
+        metadata: metadata || null
+      });
+
+      res.status(201).json(intent);
+    } catch (error: any) {
+      logger.error('Error creating QR payment intent:', error);
+      res.status(500).json({ error: 'Failed to create QR payment intent' });
+    }
+  });
+
+  // Get QR payment intent by code (customer scans and fetches details)
+  app.get('/api/qr-payments/code/:qrCode', async (req, res) => {
+    try {
+      const { qrCode } = req.params;
+      const intent = await storage.getQrPaymentIntentByCode(qrCode);
+
+      if (!intent) {
+        return res.status(404).json({ error: 'QR payment not found' });
+      }
+
+      // Check if expired
+      if (new Date(intent.expiresAt) < new Date()) {
+        if (intent.status === 'PENDING') {
+          await storage.expireQrPaymentIntent(intent.id);
+        }
+        return res.status(410).json({ error: 'QR payment has expired' });
+      }
+
+      if (intent.status !== 'PENDING') {
+        return res.status(400).json({ error: `QR payment is ${intent.status.toLowerCase()}` });
+      }
+
+      // Get business info
+      const business = await storage.getBusiness(intent.businessId);
+
+      res.json({
+        ...intent,
+        businessName: business?.name,
+        businessLogo: business?.logo
+      });
+    } catch (error: any) {
+      logger.error('Error fetching QR payment:', error);
+      res.status(500).json({ error: 'Failed to fetch QR payment' });
+    }
+  });
+
+  // Complete QR payment (customer pays) - requires qrCode for authorization
+  app.post('/api/qr-payments/pay', authMiddleware, async (req, res) => {
+    try {
+      // Validate with Zod schema
+      const parseResult = payQrPaymentSchema.safeParse(req.body);
+      if (!parseResult.success) {
+        return res.status(400).json({ error: parseResult.error.errors[0].message });
+      }
+      const { qrCode, paymentMethod } = parseResult.data;
+
+      // Get intent by QR code - this ensures authorization (knowledge of QR code = authorization)
+      const intent = await storage.getQrPaymentIntentByCode(qrCode);
+      if (!intent) {
+        return res.status(404).json({ error: 'QR payment not found' });
+      }
+
+      // Idempotency check - if already paid, return success with existing data
+      if (intent.status === 'PAID') {
+        return res.json({ ...intent, alreadyPaid: true, message: 'Payment already completed' });
+      }
+
+      // Check if expired
+      if (new Date(intent.expiresAt) < new Date()) {
+        await storage.expireQrPaymentIntent(intent.id);
+        return res.status(410).json({ error: 'QR payment has expired' });
+      }
+
+      if (intent.status !== 'PENDING') {
+        return res.status(400).json({ error: `QR payment is ${intent.status.toLowerCase()}` });
+      }
+
+      const total = parseFloat(intent.total);
+      if (isNaN(total) || total <= 0) {
+        return res.status(400).json({ error: 'Invalid payment amount' });
+      }
+
+      // Generate unique transaction ID upfront for idempotency
+      const txId = `QRP-${intent.id}-${req.user!.id}-${Date.now()}`;
+
+      // If paying with wallet, use atomic debit to prevent double-spend
+      if (paymentMethod === 'wallet') {
+        // Atomic wallet debit - prevents race conditions and double-spend
+        const debitResult = await storage.atomicWalletDebit(req.user!.id, total);
+        
+        if (!debitResult.success) {
+          return res.status(400).json({ error: debitResult.error || 'Insufficient wallet balance' });
+        }
+
+        try {
+          // Create wallet transaction record
+          const business = await storage.getBusiness(intent.businessId);
+          await storage.createWalletTransaction({
+            userId: req.user!.id,
+            type: 'DEBIT',
+            amount: intent.total,
+            description: `QR Payment to ${business?.name || 'business'}`,
+            status: 'COMPLETED',
+            transactionId: txId
+          });
+
+          // Mark payment as PAID (wallet already debited atomically)
+          const completed = await storage.completeQrPayment(intent.id, req.user!.id, paymentMethod, txId);
+          res.json(completed);
+        } catch (recordError: any) {
+          // Wallet was debited but transaction/payment record failed
+          // Log for reconciliation - the atomic debit already happened
+          logger.error('Payment record failed after wallet debit:', recordError);
+          // Still return success since money was debited - transaction record is secondary
+          return res.json({ 
+            success: true, 
+            message: 'Payment processed, receipt may be delayed',
+            transactionId: txId,
+            newBalance: debitResult.newBalance
+          });
+        }
+      } else {
+        // Card payment - mark as completed with external transaction
+        const cardTxId = `QRP-CARD-${intent.id}-${Date.now()}`;
+        const completed = await storage.completeQrPayment(intent.id, req.user!.id, paymentMethod, cardTxId);
+        res.json(completed);
+      }
+    } catch (error: any) {
+      logger.error('Error completing QR payment:', error);
+      res.status(500).json({ error: 'Failed to complete QR payment' });
+    }
+  });
+
+  // Cancel QR payment intent
+  app.post('/api/qr-payments/:id/cancel', authMiddleware, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const intent = await storage.getQrPaymentIntent(id);
+
+      if (!intent) {
+        return res.status(404).json({ error: 'QR payment not found' });
+      }
+
+      // Only business owner can cancel
+      const business = await storage.getBusinessByOwner(req.user!.id);
+      if (!business || business.id !== intent.businessId) {
+        return res.status(403).json({ error: 'Not authorized to cancel this payment' });
+      }
+
+      if (intent.status !== 'PENDING') {
+        return res.status(400).json({ error: `Cannot cancel ${intent.status.toLowerCase()} payment` });
+      }
+
+      const cancelled = await storage.cancelQrPaymentIntent(id);
+      res.json(cancelled);
+    } catch (error: any) {
+      logger.error('Error cancelling QR payment:', error);
+      res.status(500).json({ error: 'Failed to cancel QR payment' });
+    }
+  });
+
+  // Get QR payment intents for business
+  app.get('/api/business/qr-payments', authMiddleware, async (req, res) => {
+    try {
+      const business = await storage.getBusinessByOwner(req.user!.id);
+      if (!business) {
+        return res.status(404).json({ error: 'Business not found' });
+      }
+
+      const limit = parseInt(req.query.limit as string) || 50;
+      const intents = await storage.getQrPaymentIntentsByBusiness(business.id, limit);
+
+      res.json(intents);
+    } catch (error: any) {
+      logger.error('Error fetching business QR payments:', error);
+      res.status(500).json({ error: 'Failed to fetch QR payments' });
+    }
+  });
+
+  // Lookup consumer for inWallet payment by account number or profile ID
+  app.get('/api/wallet/lookup', authMiddleware, async (req, res) => {
+    try {
+      const { accountNumber, profileId } = req.query;
+
+      if (!accountNumber && !profileId) {
+        return res.status(400).json({ error: 'Account number or profile ID required' });
+      }
+
+      let user;
+      if (accountNumber) {
+        user = await storage.getUserByAccountNumber(accountNumber as string);
+      } else if (profileId) {
+        const id = parseInt(profileId as string);
+        if (isNaN(id)) {
+          return res.status(400).json({ error: 'Invalid profile ID' });
+        }
+        user = await storage.getUser(id);
+      }
+
+      if (!user) {
+        return res.status(404).json({ error: 'Consumer not found' });
+      }
+
+      res.json({
+        id: user.id,
+        displayName: user.displayName || user.fullName || user.username,
+        profilePicture: user.profilePicture,
+        accountNumber: user.accountNumber,
+        walletBalance: user.walletBalance
+      });
+    } catch (error: any) {
+      logger.error('Error looking up consumer:', error);
+      res.status(500).json({ error: 'Failed to lookup consumer' });
+    }
+  });
+
+  // Charge a consumer's wallet (business initiates payment) - uses atomic debit
+  app.post('/api/wallet/charge', authMiddleware, async (req, res) => {
+    try {
+      // Validate with Zod schema
+      const parseResult = chargeWalletSchema.safeParse(req.body);
+      if (!parseResult.success) {
+        return res.status(400).json({ error: parseResult.error.errors[0].message });
+      }
+      const { consumerId, amount, description } = parseResult.data;
+
+      const business = await storage.getBusinessByOwner(req.user!.id);
+      if (!business) {
+        return res.status(404).json({ error: 'Business not found' });
+      }
+
+      const chargeAmount = typeof amount === 'string' ? parseFloat(amount) : amount;
+      if (isNaN(chargeAmount) || chargeAmount <= 0) {
+        return res.status(400).json({ error: 'Invalid charge amount' });
+      }
+
+      // Generate unique transaction ID
+      const txId = `WC-${business.id}-${consumerId}-${Date.now()}`;
+
+      // Atomic wallet debit - prevents race conditions and double-spend
+      const debitResult = await storage.atomicWalletDebit(consumerId, chargeAmount);
+      
+      if (!debitResult.success) {
+        return res.status(400).json({ error: debitResult.error || 'Insufficient wallet balance' });
+      }
+
+      // Create wallet transaction record
+      const transaction = await storage.createWalletTransaction({
+        userId: consumerId,
+        type: 'DEBIT',
+        amount: chargeAmount.toFixed(2),
+        description: description || `Payment to ${business.name}`,
+        status: 'COMPLETED',
+        transactionId: txId
+      });
+
+      res.json({
+        success: true,
+        transactionId: transaction.transactionId,
+        amount: chargeAmount,
+        newBalance: debitResult.newBalance
+      });
+    } catch (error: any) {
+      logger.error('Error charging wallet:', error);
+      res.status(500).json({ error: 'Failed to charge wallet' });
+    }
+  });
+
   return httpServer;
 }

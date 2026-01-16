@@ -115,7 +115,9 @@ import {
   // Delivery Tracking
   orderDeliveries, OrderDelivery, InsertOrderDelivery,
   // Employee Clock Sessions (inBonaireTeams)
-  employeeClockSessions, EmployeeClockSession, InsertEmployeeClockSession
+  employeeClockSessions, EmployeeClockSession, InsertEmployeeClockSession,
+  // QR Payment Intents
+  qrPaymentIntents, QrPaymentIntent, InsertQrPaymentIntent
 } from "@shared/schema";
 import expressSession from "express-session";
 import createMemoryStore from "memorystore";
@@ -755,6 +757,19 @@ export interface IStorage {
   updateDeliveryStatus(orderId: number, status: string, timestamp?: Date): Promise<OrderDelivery>;
   setDeliveryPickupQr(orderId: number, qrTokenId: number): Promise<OrderDelivery>;
   setDeliveryDropoffQr(orderId: number, qrTokenId: number): Promise<OrderDelivery>;
+
+  // ============================================================================
+  // QR PAYMENT INTENTS (Scan-to-Pay)
+  // ============================================================================
+  createQrPaymentIntent(intent: InsertQrPaymentIntent): Promise<QrPaymentIntent>;
+  getQrPaymentIntent(id: number): Promise<QrPaymentIntent | undefined>;
+  getQrPaymentIntentByCode(qrCode: string): Promise<QrPaymentIntent | undefined>;
+  getQrPaymentIntentsByBusiness(businessId: number, limit?: number): Promise<QrPaymentIntent[]>;
+  updateQrPaymentIntent(id: number, data: Partial<QrPaymentIntent>): Promise<QrPaymentIntent>;
+  completeQrPayment(id: number, payerId: number, paymentMethod: string, transactionId: string): Promise<QrPaymentIntent>;
+  expireQrPaymentIntent(id: number): Promise<QrPaymentIntent>;
+  cancelQrPaymentIntent(id: number): Promise<QrPaymentIntent>;
+  atomicWalletDebit(userId: number, amount: number): Promise<{ success: boolean; newBalance: string; error?: string }>;
 }
 
 export class MemStorage implements IStorage {
@@ -8759,6 +8774,107 @@ export class DatabaseStorage implements IStorage {
   async getEmployeesByUserId(userId: number): Promise<BusinessEmployee[]> {
     return await db.select().from(businessEmployees)
       .where(eq(businessEmployees.userId, userId));
+  }
+
+  // ============================================================================
+  // QR PAYMENT INTENTS (Scan-to-Pay)
+  // ============================================================================
+
+  async createQrPaymentIntent(intent: InsertQrPaymentIntent): Promise<QrPaymentIntent> {
+    const [created] = await db.insert(qrPaymentIntents).values({
+      ...intent,
+      status: 'PENDING',
+      createdAt: new Date(),
+      updatedAt: new Date()
+    }).returning();
+    return created;
+  }
+
+  async getQrPaymentIntent(id: number): Promise<QrPaymentIntent | undefined> {
+    const [intent] = await db.select().from(qrPaymentIntents)
+      .where(eq(qrPaymentIntents.id, id))
+      .limit(1);
+    return intent;
+  }
+
+  async getQrPaymentIntentByCode(qrCode: string): Promise<QrPaymentIntent | undefined> {
+    const [intent] = await db.select().from(qrPaymentIntents)
+      .where(eq(qrPaymentIntents.qrCode, qrCode))
+      .limit(1);
+    return intent;
+  }
+
+  async getQrPaymentIntentsByBusiness(businessId: number, limit: number = 50): Promise<QrPaymentIntent[]> {
+    return await db.select().from(qrPaymentIntents)
+      .where(eq(qrPaymentIntents.businessId, businessId))
+      .orderBy(desc(qrPaymentIntents.createdAt))
+      .limit(limit);
+  }
+
+  async updateQrPaymentIntent(id: number, data: Partial<QrPaymentIntent>): Promise<QrPaymentIntent> {
+    const [updated] = await db.update(qrPaymentIntents)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(qrPaymentIntents.id, id))
+      .returning();
+    if (!updated) throw new Error(`QR payment intent not found: ${id}`);
+    return updated;
+  }
+
+  async completeQrPayment(id: number, payerId: number, paymentMethod: string, transactionId: string): Promise<QrPaymentIntent> {
+    const [updated] = await db.update(qrPaymentIntents)
+      .set({
+        status: 'PAID',
+        payerId,
+        paymentMethod,
+        transactionId,
+        paidAt: new Date(),
+        updatedAt: new Date()
+      })
+      .where(eq(qrPaymentIntents.id, id))
+      .returning();
+    if (!updated) throw new Error(`QR payment intent not found: ${id}`);
+    return updated;
+  }
+
+  async expireQrPaymentIntent(id: number): Promise<QrPaymentIntent> {
+    const [updated] = await db.update(qrPaymentIntents)
+      .set({ status: 'EXPIRED', updatedAt: new Date() })
+      .where(eq(qrPaymentIntents.id, id))
+      .returning();
+    if (!updated) throw new Error(`QR payment intent not found: ${id}`);
+    return updated;
+  }
+
+  async cancelQrPaymentIntent(id: number): Promise<QrPaymentIntent> {
+    const [updated] = await db.update(qrPaymentIntents)
+      .set({ status: 'CANCELLED', updatedAt: new Date() })
+      .where(eq(qrPaymentIntents.id, id))
+      .returning();
+    if (!updated) throw new Error(`QR payment intent not found: ${id}`);
+    return updated;
+  }
+
+  // Atomic wallet debit - uses conditional update to prevent race conditions
+  async atomicWalletDebit(userId: number, amount: number): Promise<{ success: boolean; newBalance: string; error?: string }> {
+    // Use raw SQL for atomic conditional update
+    const result = await pool.query(
+      `UPDATE users 
+       SET wallet_balance = wallet_balance - $1 
+       WHERE id = $2 AND wallet_balance >= $1 
+       RETURNING wallet_balance`,
+      [amount.toFixed(2), userId]
+    );
+
+    if (result.rowCount === 0) {
+      // Either user not found or insufficient balance
+      const userCheck = await pool.query('SELECT wallet_balance FROM users WHERE id = $1', [userId]);
+      if (userCheck.rowCount === 0) {
+        return { success: false, newBalance: '0', error: 'User not found' };
+      }
+      return { success: false, newBalance: userCheck.rows[0].wallet_balance, error: 'Insufficient balance' };
+    }
+
+    return { success: true, newBalance: result.rows[0].wallet_balance };
   }
 }
 

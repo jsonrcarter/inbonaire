@@ -3110,3 +3110,45 @@ export const insertEmployeeClockSessionSchema = createInsertSchema(employeeClock
 
 export type EmployeeClockSession = typeof employeeClockSessions.$inferSelect;
 export type InsertEmployeeClockSession = z.infer<typeof insertEmployeeClockSessionSchema>;
+// ==================== QR PAYMENT INTENTS ====================
+
+// QR Payment status enum
+export const qrPaymentStatusEnum = pgEnum('qr_payment_status', [
+  'PENDING',    // QR generated, waiting for payment
+  'PAID',       // Payment completed
+  'EXPIRED',    // QR expired before payment
+  'CANCELLED'   // Payment cancelled
+]);
+
+// QR Payment Intents - for scan-to-pay functionality
+export const qrPaymentIntents = pgTable("qr_payment_intents", {
+  id: serial("id").primaryKey(),
+  businessId: integer("business_id").notNull(),
+  orderId: integer("order_id"), // Links to newOrders.id if associated with order
+  amount: decimal("amount", { precision: 10, scale: 2 }).notNull(),
+  tipAmount: decimal("tip_amount", { precision: 10, scale: 2 }).default('0.00'),
+  total: decimal("total", { precision: 10, scale: 2 }).notNull(),
+  qrCode: text("qr_code").notNull().unique(), // Unique code for QR scanning
+  status: qrPaymentStatusEnum("status").default('PENDING'),
+  payerId: integer("payer_id"), // User who paid (set on completion)
+  paymentMethod: text("payment_method"), // How the QR was paid (wallet, card, etc)
+  transactionId: text("transaction_id"), // Reference to external transaction
+  expiresAt: timestamp("expires_at").notNull(), // When QR becomes invalid
+  paidAt: timestamp("paid_at"), // When payment was completed
+  metadata: json("metadata"), // Additional data like items, table number, etc
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertQrPaymentIntentSchema = createInsertSchema(qrPaymentIntents).omit({
+  id: true,
+  payerId: true,
+  paymentMethod: true,
+  transactionId: true,
+  paidAt: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type QrPaymentIntent = typeof qrPaymentIntents.$inferSelect;
+export type InsertQrPaymentIntent = z.infer<typeof insertQrPaymentIntentSchema>;
