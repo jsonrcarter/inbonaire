@@ -739,7 +739,7 @@ export function RestaurantDashboard({ businessAccount, business, initialTab = "o
         </TabsContent>
 
         <TabsContent value="floorplan">
-          <EnhancedFloorPlan />
+          <EnhancedFloorPlan businessId={business?.id} />
         </TabsContent>
       </Tabs>
 

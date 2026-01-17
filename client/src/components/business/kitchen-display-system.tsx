@@ -53,6 +53,7 @@ interface OrderItem {
 
 interface KitchenOrder {
   id: string;
+  apiId?: number; // Real database ID for API calls
   orderNumber: string;
   tableNumber?: string;
   customerName?: string;
@@ -110,6 +111,7 @@ export function KitchenDisplaySystem({ businessId }: KitchenDisplaySystemProps) 
         
         return {
           id: `order-${order.id}`,
+          apiId: order.id, // Store real ID for API calls
           orderNumber: `#ORD-${order.id}`,
           tableNumber: order.tableNumber || undefined,
           customerName: order.customerName,
@@ -210,7 +212,10 @@ export function KitchenDisplaySystem({ businessId }: KitchenDisplaySystemProps) 
     
     // If all items completed, update order status to READY in database
     if (orderBecameReady) {
-      updateOrderStatusMutation.mutate({ orderId, status: 'READY' });
+      const order = orders.find(o => o.id === orderId);
+      if (order?.apiId) {
+        updateOrderStatusMutation.mutate({ orderId: order.apiId.toString(), status: 'READY' });
+      }
     }
     
     toast({ title: "Item completed", description: "Item marked as ready" });
@@ -245,17 +250,22 @@ export function KitchenDisplaySystem({ businessId }: KitchenDisplaySystemProps) 
   });
 
   const handleChangeOrderStatus = (orderId: string, newStatus: KitchenOrder['status']) => {
+    // Find the order to get its API ID
+    const order = orders.find(o => o.id === orderId);
+    
     // Update local state immediately for responsive UI
-    setOrders(prev => prev.map(order => {
-      if (order.id !== orderId) return order;
-      return { ...order, status: newStatus };
+    setOrders(prev => prev.map(o => {
+      if (o.id !== orderId) return o;
+      return { ...o, status: newStatus };
     }));
     
-    // Persist to database
-    updateOrderStatusMutation.mutate({ 
-      orderId, 
-      status: mapKdsStatusToApi(newStatus) 
-    });
+    // Persist to database if we have a real API ID
+    if (order?.apiId) {
+      updateOrderStatusMutation.mutate({ 
+        orderId: order.apiId.toString(), 
+        status: mapKdsStatusToApi(newStatus) 
+      });
+    }
     
     toast({ title: "Order status updated", description: `Order is now ${newStatus}` });
   };

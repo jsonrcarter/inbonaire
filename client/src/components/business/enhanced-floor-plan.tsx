@@ -1,5 +1,6 @@
 import * as React from "react";
-import { useState, useRef, useCallback } from "react";
+import { useState, useRef, useCallback, useEffect } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -164,6 +165,7 @@ const initialWalls: WallSegment[] = demoWalls.map(w => ({
 interface EnhancedFloorPlanProps {
   tables?: Table[];
   reservations?: Reservation[];
+  businessId?: number;
   onTableSelect?: (table: Table) => void;
   onTableUpdate?: (table: Table) => void;
   editMode?: boolean;
@@ -172,6 +174,7 @@ interface EnhancedFloorPlanProps {
 export function EnhancedFloorPlan({
   tables = mockTables,
   reservations = mockReservations,
+  businessId,
   onTableSelect,
   onTableUpdate,
   editMode = false
@@ -179,9 +182,82 @@ export function EnhancedFloorPlan({
   const { toast } = useToast();
   const canvasRef = useRef<HTMLDivElement>(null);
   
+  // Fetch real orders to update table status
+  const { data: apiOrders = [] } = useQuery<any[]>({
+    queryKey: [`/api/business/orders/${businessId}`],
+    enabled: !!businessId,
+    refetchInterval: 15000, // Refresh every 15 seconds
+  });
+  
+  // Fetch real bookings/reservations for today
+  const { data: apiBookings = [] } = useQuery<any[]>({
+    queryKey: [`/api/business/${businessId}/bookings`],
+    enabled: !!businessId,
+    refetchInterval: 30000, // Refresh every 30 seconds
+  });
+  
+  // Map API bookings to local reservation format
+  const apiReservations: Reservation[] = React.useMemo(() => {
+    if (!businessId || apiBookings.length === 0) return [];
+    
+    return apiBookings
+      .filter((booking: any) => booking.status !== 'CANCELLED')
+      .map((booking: any, idx: number) => ({
+        id: booking.id || idx + 1000,
+        name: booking.fullName || booking.customerName || 'Guest',
+        time: booking.startTime ? format(new Date(booking.startTime), 'HH:mm') : '12:00',
+        date: booking.startTime ? format(new Date(booking.startTime), 'yyyy-MM-dd') : format(new Date(), 'yyyy-MM-dd'),
+        guests: booking.partySize || booking.guests || 2,
+        tableId: booking.tableId || null,
+        phone: booking.phone || '',
+        status: booking.status === 'CONFIRMED' ? 'confirmed' as const : 
+                booking.status === 'PENDING' ? 'pending' as const : 'confirmed' as const,
+        notes: booking.notes || undefined
+      }));
+  }, [apiBookings, businessId]);
+  
+  // Map active orders to table status
+  const getTableStatusFromOrders = useCallback((tableNumber: string): Table['status'] | null => {
+    const activeOrder = apiOrders.find(order => 
+      order.tableNumber === tableNumber && 
+      ['PENDING', 'PREPARING', 'READY'].includes(order.status)
+    );
+    if (activeOrder) return 'active';
+    return null;
+  }, [apiOrders]);
+  
+  // Merge real order data with demo tables
+  const tablesWithOrderStatus = React.useMemo(() => {
+    if (!businessId || apiOrders.length === 0) return tables;
+    
+    return tables.map(table => {
+      const orderStatus = getTableStatusFromOrders(table.number);
+      if (orderStatus) {
+        return { ...table, status: orderStatus };
+      }
+      return table;
+    });
+  }, [tables, apiOrders, businessId, getTableStatusFromOrders]);
+  
+  // Combine API and prop reservations (API takes priority)
+  const combinedReservations = React.useMemo(() => {
+    if (apiReservations.length > 0) return apiReservations;
+    return reservations;
+  }, [apiReservations, reservations]);
+  
   // State
-  const [localTables, setLocalTables] = useState<Table[]>(tables);
-  const [localReservations, setLocalReservations] = useState<Reservation[]>(reservations);
+  const [localTables, setLocalTables] = useState<Table[]>(tablesWithOrderStatus);
+  const [localReservations, setLocalReservations] = useState<Reservation[]>(combinedReservations);
+  
+  // Update local tables when order data changes
+  useEffect(() => {
+    setLocalTables(tablesWithOrderStatus);
+  }, [tablesWithOrderStatus]);
+  
+  // Update local reservations when API data changes
+  useEffect(() => {
+    setLocalReservations(combinedReservations);
+  }, [combinedReservations]);
   const [walls, setWalls] = useState<WallSegment[]>(initialWalls);
   const [zones, setZones] = useState<Zone[]>(initialZones);
   const [colorTheme, setColorTheme] = useState<TableColorTheme>(DEFAULT_COLORS);
