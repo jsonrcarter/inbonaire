@@ -190,26 +190,73 @@ export function KitchenDisplaySystem({ businessId }: KitchenDisplaySystemProps) 
   };
 
   const handleMarkItemComplete = (orderId: string, itemId: string) => {
+    let orderBecameReady = false;
+    
     setOrders(prev => prev.map(order => {
       if (order.id !== orderId) return order;
       const newItems = order.items.map(item => 
         item.id === itemId ? { ...item, status: 'completed' as const } : item
       );
       const allCompleted = newItems.every(i => i.status === 'completed');
+      if (allCompleted && order.status !== 'ready') {
+        orderBecameReady = true;
+      }
       return {
         ...order,
         items: newItems,
         status: allCompleted ? 'ready' : order.status
       };
     }));
+    
+    // If all items completed, update order status to READY in database
+    if (orderBecameReady) {
+      updateOrderStatusMutation.mutate({ orderId, status: 'READY' });
+    }
+    
     toast({ title: "Item completed", description: "Item marked as ready" });
   };
 
+  // Map KDS status to API status
+  const mapKdsStatusToApi = (kdsStatus: KitchenOrder['status']): string => {
+    switch (kdsStatus) {
+      case 'new': return 'PENDING';
+      case 'preparing': return 'PREPARING';
+      case 'ready': return 'READY';
+      case 'completed': return 'COMPLETED';
+      default: return 'PENDING';
+    }
+  };
+
+  // Mutation to update order status in database
+  const updateOrderStatusMutation = useMutation({
+    mutationFn: async ({ orderId, status }: { orderId: string; status: string }) => {
+      return await apiRequest('PATCH', `/api/orders/${orderId}/status`, { status });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [`/api/business/orders/${businessId}`] });
+    },
+    onError: (error: any) => {
+      toast({ 
+        title: "Failed to update status", 
+        description: "Changes saved locally only",
+        variant: "destructive"
+      });
+    }
+  });
+
   const handleChangeOrderStatus = (orderId: string, newStatus: KitchenOrder['status']) => {
+    // Update local state immediately for responsive UI
     setOrders(prev => prev.map(order => {
       if (order.id !== orderId) return order;
       return { ...order, status: newStatus };
     }));
+    
+    // Persist to database
+    updateOrderStatusMutation.mutate({ 
+      orderId, 
+      status: mapKdsStatusToApi(newStatus) 
+    });
+    
     toast({ title: "Order status updated", description: `Order is now ${newStatus}` });
   };
 
