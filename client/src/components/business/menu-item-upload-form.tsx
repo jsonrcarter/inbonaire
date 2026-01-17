@@ -42,6 +42,10 @@ const menuItemSchema = z.object({
   calories: z.coerce.number().int().min(0, "Calories must be positive").optional(),
   spiceLevel: z.enum(["NONE", "MILD", "MEDIUM", "HOT", "VERY_HOT"]).optional(),
   allergens: z.array(z.string()).default([]),
+  ingredients: z.string().optional(),
+  sizeKidsAvailable: z.boolean().default(false),
+  sizeSmallAvailable: z.boolean().default(true),
+  sizeLargeAvailable: z.boolean().default(true),
 });
 
 const DIETARY_TAGS = [
@@ -87,6 +91,10 @@ export function MenuItemUploadForm({ businessId }: MenuItemUploadFormProps) {
       calories: undefined,
       spiceLevel: undefined,
       allergens: [],
+      ingredients: "",
+      sizeKidsAvailable: false,
+      sizeSmallAvailable: true,
+      sizeLargeAvailable: true,
     },
   });
 
@@ -374,6 +382,87 @@ export function MenuItemUploadForm({ businessId }: MenuItemUploadFormProps) {
               </FormItem>
             )}
           />
+        </div>
+
+        {/* Ingredients */}
+        <FormField
+          control={form.control}
+          name="ingredients"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Ingredients</FormLabel>
+              <FormControl>
+                <Textarea 
+                  placeholder="List ingredients separated by commas (e.g., chicken, rice, vegetables, spices)"
+                  className="min-h-[80px]"
+                  {...field}
+                />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
+        {/* Size Options */}
+        <div className="space-y-3">
+          <FormLabel>Size Options</FormLabel>
+          <p className="text-xs text-muted-foreground">Select which sizes to offer. Prices auto-calculate from base price.</p>
+          <div className="grid grid-cols-3 gap-4">
+            <FormField
+              control={form.control}
+              name="sizeKidsAvailable"
+              render={({ field }) => (
+                <FormItem className="flex items-center gap-2 space-y-0 border rounded-lg p-3">
+                  <FormControl>
+                    <Switch
+                      checked={field.value}
+                      onCheckedChange={field.onChange}
+                    />
+                  </FormControl>
+                  <div>
+                    <FormLabel className="text-sm font-medium">Kids</FormLabel>
+                    <p className="text-xs text-muted-foreground">65% of price</p>
+                  </div>
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="sizeSmallAvailable"
+              render={({ field }) => (
+                <FormItem className="flex items-center gap-2 space-y-0 border rounded-lg p-3">
+                  <FormControl>
+                    <Switch
+                      checked={field.value}
+                      onCheckedChange={field.onChange}
+                    />
+                  </FormControl>
+                  <div>
+                    <FormLabel className="text-sm font-medium">Small</FormLabel>
+                    <p className="text-xs text-muted-foreground">75% of price</p>
+                  </div>
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="sizeLargeAvailable"
+              render={({ field }) => (
+                <FormItem className="flex items-center gap-2 space-y-0 border rounded-lg p-3">
+                  <FormControl>
+                    <Switch
+                      checked={field.value}
+                      onCheckedChange={field.onChange}
+                    />
+                  </FormControl>
+                  <div>
+                    <FormLabel className="text-sm font-medium">Large</FormLabel>
+                    <p className="text-xs text-muted-foreground">150% of price</p>
+                  </div>
+                </FormItem>
+              )}
+            />
+          </div>
         </div>
 
         {/* Image URL - this is now handled by the file upload above */}
