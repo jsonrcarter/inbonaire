@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { useLanguage } from "@/hooks/use-language";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/use-auth";
+import { useOpenTabsStore } from "@/lib/open-tabs-store";
 import {
   Dialog,
   DialogContent,
@@ -100,8 +101,8 @@ const calculateTransactionFee = (amount: number): number => {
   return Math.round((amount * 0.019 + 0.10) * 100) / 100;
 };
 
-type OrderType = 'dine-in' | 'takeout' | 'delivery' | 'pickup' | 'online-booking' | 'mobile-service' | 'gift';
-type PaymentMethod = 'card' | 'cash' | 'qr' | 'wallet' | 'pool';
+type OrderType = 'dine-in' | 'takeout' | 'delivery' | 'pickup' | 'online-booking' | 'mobile-service' | 'gift' | 'pool-sharing' | 'open-tab';
+type PaymentMethod = 'card' | 'cash' | 'qr' | 'wallet' | 'pool' | 'tab';
 
 export function CheckoutWizard({
   open,
@@ -155,7 +156,7 @@ export function CheckoutWizard({
   
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('card');
   const [showPoolMode, setShowPoolMode] = useState(false);
-  const [poolCode] = useState(generatePoolCode());
+  const [poolCode, setPoolCode] = useState('');
   const [poolMembers, setPoolMembers] = useState<PoolMember[]>([
     { id: '1', name: "You", contribution: 0, paid: false }
   ]);
@@ -251,15 +252,8 @@ export function CheckoutWizard({
     }
   }, [open, user]);
   
-  useEffect(() => {
-    if (showPoolMode && poolCode) {
-      const poolUrl = `${window.location.origin}/pool/${poolCode}`;
-      QRCode.toDataURL(poolUrl, { width: 200, margin: 2 })
-        .then(setPoolQRCode)
-        .catch(console.error);
-    }
-  }, [showPoolMode, poolCode]);
-
+  // Note: QR code generation consolidated in effects below (lines 373-379)
+  
   useEffect(() => {
     if (open && savedAddresses.length > 0 && !selectedAddressId) {
       const defaultAddress = savedAddresses.find(a => a.isDefault) || savedAddresses[0];
@@ -283,18 +277,23 @@ export function CheckoutWizard({
         { value: 'dine-in', label: 'Dine-In', icon: Store, available: !!capabilities.enableDineIn },
         { value: 'takeout', label: 'Take Out', icon: ShoppingBag, available: !!capabilities.enableTakeout },
         { value: 'delivery', label: 'Delivery', icon: Truck, available: !!capabilities.enableDelivery },
+        { value: 'pool-sharing', label: 'Pool Sharing', icon: Users, available: true },
+        { value: 'open-tab', label: 'Open Tab', icon: Clock, available: true },
         { value: 'gift', label: 'Send Gift', icon: Gift, available: !!capabilities.enableGifts }
       );
     } else if (capabilities.businessType === 'SERVICE') {
       types.push(
         { value: 'online-booking', label: 'Online Booking', icon: CalendarIcon, available: !!capabilities.enableOnlineBooking },
         { value: 'mobile-service', label: 'Mobile Service', icon: Wrench, available: !!capabilities.enableMobileService },
+        { value: 'pool-sharing', label: 'Pool Sharing', icon: Users, available: true },
         { value: 'gift', label: 'Send Gift', icon: Gift, available: !!capabilities.enableGifts }
       );
     } else if (capabilities.businessType === 'SHOP') {
       types.push(
         { value: 'pickup', label: 'Pick Up', icon: Store, available: !!capabilities.enablePickup },
         { value: 'delivery', label: 'Delivery', icon: Truck, available: !!capabilities.enableDelivery },
+        { value: 'pool-sharing', label: 'Pool Sharing', icon: Users, available: true },
+        { value: 'open-tab', label: 'Open Tab', icon: Clock, available: true },
         { value: 'gift', label: 'Send Gift', icon: Gift, available: !!capabilities.enableGifts }
       );
     }
@@ -321,10 +320,65 @@ export function CheckoutWizard({
     if (orderType === 'gift' && (!recipientName.trim() || !recipientPhone.trim())) {
       return false;
     }
+    // Pool sharing and open tab are always valid once selected
+    if (orderType === 'pool-sharing' || orderType === 'open-tab') {
+      return true;
+    }
     return true;
   }
   
+  // Reset pool state when wizard opens
+  useEffect(() => {
+    if (open) {
+      // Reset pool state for fresh start
+      setPoolCode('');
+      setPoolQRCode('');
+      setShowPoolMode(false);
+      setPoolMembers([{ id: '1', name: "You", contribution: 0, paid: false }]);
+    }
+  }, [open]);
+  
+  // Auto-enable pool mode when pool-sharing order type is selected
+  useEffect(() => {
+    if (orderType === 'pool-sharing') {
+      // Enable pool mode and reset for fresh pool session
+      setShowPoolMode(true);
+      setPaymentMethod('pool');
+      // Clear any stale pool data to trigger fresh generation
+      setPoolCode('');
+      setPoolQRCode('');
+    } else if (orderType !== 'pool-sharing' && showPoolMode) {
+      // Reset pool state when switching away from pool-sharing
+      setShowPoolMode(false);
+      setPoolCode('');
+      setPoolQRCode('');
+      setPoolMembers([{ id: '1', name: "You", contribution: 0, paid: false }]);
+    }
+  }, [orderType]);
+  
+  // Generate pool code when pool mode is enabled
+  useEffect(() => {
+    if (showPoolMode && !poolCode) {
+      const code = `POOL-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
+      setPoolCode(code);
+    }
+  }, [showPoolMode, poolCode]);
+  
+  // Generate QR code when pool code is set
+  useEffect(() => {
+    if (poolCode && !poolQRCode) {
+      QRCode.toDataURL(`https://inbonaire.com/join-pool/${poolCode}`, { width: 200 })
+        .then(url => setPoolQRCode(url))
+        .catch(console.error);
+    }
+  }, [poolCode, poolQRCode]);
+  
   function validatePayment(): boolean {
+    // Open tab doesn't require immediate payment
+    if (orderType === 'open-tab') {
+      return true; // Tab can be opened without payment
+    }
+    
     if (showPoolMode) {
       return poolRemaining < 0.01;
     }
@@ -362,6 +416,9 @@ export function CheckoutWizard({
       }
       if (orderType === 'gift') {
         setPaymentMethod('wallet');
+      }
+      if (orderType === 'open-tab') {
+        setPaymentMethod('tab');
       }
       setCurrentTab('payment');
     }
@@ -417,7 +474,68 @@ export function CheckoutWizard({
     setIsProcessing(false);
     setCurrentTab('receipt');
     
-    toast({ title: t('checkout.orderPlaced'), description: `${t('checkout.orderNumber')}: ${transactionId}` });
+    if (orderType === 'open-tab') {
+      // Create tab via API for persistence
+      try {
+        const response = await fetch('/api/user/open-tabs', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify({
+            businessId: businessId as number,
+            businessName,
+            items: items.map(item => ({
+              name: item.name,
+              quantity: item.quantity,
+              price: item.price
+            })),
+            total,
+            customerName,
+            customerPhone
+          })
+        });
+        
+        if (response.ok) {
+          toast({ title: "Tab Opened", description: `Your tab has been started. Tab ID: ${transactionId}` });
+        } else {
+          // Fallback to local store if API fails
+          const addTab = useOpenTabsStore.getState().addTab;
+          addTab({
+            businessId: businessId as number,
+            businessName,
+            items: items.map(item => ({
+              name: item.name,
+              quantity: item.quantity,
+              price: item.price
+            })),
+            total,
+            customerName,
+            customerPhone
+          });
+          toast({ title: "Tab Opened (Offline)", description: `Your tab has been started locally. Tab ID: ${transactionId}` });
+        }
+      } catch (error) {
+        // Fallback to local store on network error
+        const addTab = useOpenTabsStore.getState().addTab;
+        addTab({
+          businessId: businessId as number,
+          businessName,
+          items: items.map(item => ({
+            name: item.name,
+            quantity: item.quantity,
+            price: item.price
+          })),
+          total,
+          customerName,
+          customerPhone
+        });
+        toast({ title: "Tab Opened (Offline)", description: `Your tab has been started locally. Tab ID: ${transactionId}` });
+      }
+    } else if (orderType === 'pool-sharing') {
+      toast({ title: "Pool Order Created", description: `Share code ${poolCode} with friends to split the bill` });
+    } else {
+      toast({ title: t('checkout.orderPlaced'), description: `${t('checkout.orderNumber')}: ${transactionId}` });
+    }
   };
   
   const handleFinish = () => {
@@ -875,6 +993,70 @@ TOTAL: ${formatCurrency(total)}
                     </Card>
                   )}
                   
+                  {orderType === 'pool-sharing' && (
+                    <Card className="mt-4 border-primary/50">
+                      <CardContent className="p-4 space-y-3">
+                        <div className="flex items-center gap-2 text-primary">
+                          <Users className="h-4 w-4" />
+                          <span className="font-medium">Pool Sharing</span>
+                        </div>
+                        <p className="text-sm text-muted-foreground">
+                          Split the bill with friends! Share the code or QR below to invite others to contribute.
+                        </p>
+                        <div className="flex items-center justify-center gap-4 py-2">
+                          <Badge variant="outline" className="text-lg px-4 py-2 font-mono">{poolCode}</Badge>
+                          <Button variant="outline" size="sm" onClick={copyPoolCode}>
+                            <Copy className="h-4 w-4 mr-1" />
+                            Copy
+                          </Button>
+                          <Button variant="outline" size="sm" onClick={sharePool}>
+                            <Share2 className="h-4 w-4 mr-1" />
+                            Share
+                          </Button>
+                        </div>
+                        {poolQRCode && (
+                          <div className="flex justify-center">
+                            <img src={poolQRCode} alt="Pool QR Code" className="w-32 h-32" />
+                          </div>
+                        )}
+                        <p className="text-xs text-muted-foreground text-center">
+                          Pool members can join and set their contribution on the payment step
+                        </p>
+                      </CardContent>
+                    </Card>
+                  )}
+                  
+                  {orderType === 'open-tab' && (
+                    <Card className="mt-4 border-blue-500/50">
+                      <CardContent className="p-4 space-y-3">
+                        <div className="flex items-center gap-2 text-blue-600">
+                          <Clock className="h-4 w-4" />
+                          <span className="font-medium">Open Tab</span>
+                        </div>
+                        <p className="text-sm text-muted-foreground">
+                          Start a tab and add more items throughout your visit. Pay when you're ready to leave.
+                        </p>
+                        <div className="bg-blue-50 dark:bg-blue-950/20 p-3 rounded-lg border border-blue-200 dark:border-blue-800">
+                          <p className="text-sm font-medium text-blue-800 dark:text-blue-200">How it works:</p>
+                          <ul className="text-sm text-blue-700 dark:text-blue-300 mt-2 space-y-1">
+                            <li className="flex items-center gap-2">
+                              <Check className="h-4 w-4" /> Add items to your tab anytime
+                            </li>
+                            <li className="flex items-center gap-2">
+                              <Check className="h-4 w-4" /> Invite friends to join your tab
+                            </li>
+                            <li className="flex items-center gap-2">
+                              <Check className="h-4 w-4" /> Settle up when ready
+                            </li>
+                          </ul>
+                        </div>
+                        <p className="text-xs text-muted-foreground text-center">
+                          Your tab will be saved and accessible from your Orders page
+                        </p>
+                      </CardContent>
+                    </Card>
+                  )}
+                  
                   <Separator className="my-4" />
                   
                   <div className="grid grid-cols-2 gap-3">
@@ -1067,6 +1249,33 @@ TOTAL: ${formatCurrency(total)}
                         </div>
                         <p className="mt-4 font-medium">{formatCurrency(total)}</p>
                         <p className="text-xs text-muted-foreground">Scan to pay</p>
+                      </CardContent>
+                    </Card>
+                  )}
+                  
+                  {paymentMethod === 'tab' && orderType === 'open-tab' && (
+                    <Card className="mt-4 border-blue-500/50">
+                      <CardContent className="p-4 space-y-3">
+                        <div className="flex items-center gap-2 text-blue-600">
+                          <Clock className="h-5 w-5" />
+                          <span className="font-semibold">Open Tab Payment</span>
+                        </div>
+                        <p className="text-sm text-muted-foreground">
+                          Your tab will be opened with the current items. You can add more items throughout your visit and pay when you're ready to leave.
+                        </p>
+                        <div className="bg-blue-50 dark:bg-blue-950/20 p-3 rounded-lg">
+                          <div className="flex justify-between mb-2">
+                            <span className="text-sm">Starting Balance</span>
+                            <span className="font-semibold text-blue-700 dark:text-blue-300">{formatCurrency(total)}</span>
+                          </div>
+                          <p className="text-xs text-blue-600 dark:text-blue-400">
+                            No payment required now - settle when closing tab
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                          <Check className="h-4 w-4 text-green-500" />
+                          Tab will be visible in your Orders page
+                        </div>
                       </CardContent>
                     </Card>
                   )}

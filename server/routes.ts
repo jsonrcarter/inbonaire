@@ -14701,6 +14701,121 @@ app.post("/api/business/setup", async (req, res) => {
     }
   });
 
+  // Get user's open tabs (customer view)
+  app.get('/api/user/open-tabs', authMiddleware, async (req, res) => {
+    try {
+      const userPools = await storage.getPoolsForUser(req.user!.id);
+      
+      // Filter to only active (OPEN) pools and enrich with business info
+      const activeTabs = await Promise.all(
+        userPools
+          .filter(pool => pool.status === 'OPEN')
+          .map(async (pool) => {
+            const business = await storage.getBusiness(pool.businessId);
+            const poolOrders = await storage.getPoolOrders(pool.id);
+            
+            // Flatten order items from all orders in the pool
+            const items = poolOrders.flatMap(order => {
+              const orderItems = order.orderItems as Array<{ name: string; quantity: number; price: number }> || [];
+              return orderItems.map(item => ({
+                name: item.name,
+                quantity: item.quantity,
+                price: typeof item.price === 'string' ? parseFloat(item.price) : item.price
+              }));
+            });
+            
+            return {
+              id: pool.id,
+              businessId: pool.businessId,
+              businessName: business?.name || 'Unknown Business',
+              openedAt: pool.createdAt,
+              items,
+              total: parseFloat(pool.totalAmount || '0'),
+              status: 'active'
+            };
+          })
+      );
+      
+      res.json(activeTabs);
+    } catch (error: any) {
+      logger.error('Error fetching user open tabs:', error);
+      res.status(500).json({ error: 'Failed to fetch open tabs' });
+    }
+  });
+
+  // Create a new open tab
+  app.post('/api/user/open-tabs', authMiddleware, async (req, res) => {
+    try {
+      const { businessId, businessName, items, total, customerName, customerPhone } = req.body;
+      
+      if (!businessId) {
+        return res.status(400).json({ error: 'Business ID is required' });
+      }
+      
+      // Create a new payment pool as an open tab
+      const newPool = await storage.createPaymentPool({
+        businessId: typeof businessId === 'string' ? parseInt(businessId) : businessId,
+        ownerUserId: req.user!.id,
+        name: customerName || 'Open Tab',
+        metadata: {
+          items,
+          customerPhone,
+          isOpenTab: true
+        },
+        tipAmount: '0.00',
+        expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000) // 24 hour expiry
+      });
+      
+      // Update total if provided
+      if (total) {
+        await storage.updatePaymentPool(newPool.id, { 
+          totalAmount: total.toString() 
+        });
+      }
+      
+      // Get business name for response
+      const business = await storage.getBusiness(newPool.businessId);
+      
+      res.status(201).json({
+        id: newPool.id,
+        businessId: newPool.businessId,
+        businessName: business?.name || businessName,
+        openedAt: newPool.createdAt,
+        items: items || [],
+        total: parseFloat(total?.toString() || '0'),
+        status: 'active'
+      });
+    } catch (error: any) {
+      logger.error('Error creating open tab:', error);
+      res.status(500).json({ error: 'Failed to create open tab' });
+    }
+  });
+
+  // Close an open tab
+  app.post('/api/user/open-tabs/:id/close', authMiddleware, async (req, res) => {
+    try {
+      const tabId = parseInt(req.params.id);
+      if (isNaN(tabId)) {
+        return res.status(400).json({ error: 'Invalid tab ID' });
+      }
+      
+      const pool = await storage.getPaymentPool(tabId);
+      if (!pool) {
+        return res.status(404).json({ error: 'Tab not found' });
+      }
+      
+      if (pool.ownerUserId !== req.user!.id) {
+        return res.status(403).json({ error: 'Not authorized to close this tab' });
+      }
+      
+      const closedPool = await storage.closePaymentPool(tabId);
+      res.json({ success: true, pool: closedPool });
+    } catch (error: any) {
+      logger.error('Error closing open tab:', error);
+      res.status(500).json({ error: 'Failed to close tab' });
+    }
+  });
+
   // Get active pools for business (business owner view)
   app.get('/api/business/pools', authMiddleware, async (req, res) => {
     try {

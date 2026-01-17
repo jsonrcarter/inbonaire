@@ -3,13 +3,14 @@ import { useQuery } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { useAuth } from "@/hooks/use-auth";
 import { useBusinessAccount } from "@/hooks/use-business-account";
+import { useOpenTabsStore } from "@/lib/open-tabs-store";
 import { AppHeader } from "@/components/app-header";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Store, Clock, CheckCircle, XCircle, Package, ShoppingCart, Receipt, ClipboardList, UtensilsCrossed, Briefcase, Car, Ticket } from "lucide-react";
+import { Store, Clock, CheckCircle, XCircle, Package, ShoppingCart, Receipt, ClipboardList, UtensilsCrossed, Briefcase, Car, Ticket, CreditCard, Users, Plus, X } from "lucide-react";
 import { formatCurrency } from "@/lib/utils/formatting";
 import { useLanguage } from "@/hooks/use-language";
 import { RestaurantPOS } from "@/components/business/pos/restaurant-pos-new";
@@ -296,16 +297,182 @@ export default function OrdersPage() {
     );
   }
 
+  // Fetch open tabs from API
+  const { data: apiOpenTabs = [], isLoading: loadingTabs, refetch: refetchTabs } = useQuery<any[]>({
+    queryKey: ['/api/user/open-tabs'],
+    enabled: !!user,
+  });
+  
+  // Fallback to local store if API returns empty
+  const localOpenTabs = useOpenTabsStore((state) => state.getActiveTabs());
+  const localCloseTab = useOpenTabsStore((state) => state.closeTab);
+  
+  const realOpenTabs = apiOpenTabs.length > 0 ? apiOpenTabs : localOpenTabs;
+  
+  // Demo open tabs for preview when no real tabs exist
+  const demoOpenTabs = [
+    {
+      id: 'tab-001',
+      businessName: 'Beach Bar & Grill',
+      openedAt: new Date(Date.now() - 1000 * 60 * 45), // 45 min ago
+      items: [
+        { name: 'Margarita', quantity: 2, price: 12.50 },
+        { name: 'Fish Tacos', quantity: 1, price: 15.00 },
+      ],
+      total: 40.00,
+      status: 'active'
+    },
+    {
+      id: 'tab-002',
+      businessName: 'Sunset Lounge',
+      openedAt: new Date(Date.now() - 1000 * 60 * 120), // 2 hours ago
+      items: [
+        { name: 'Mojito', quantity: 3, price: 10.00 },
+        { name: 'Nachos', quantity: 1, price: 12.00 },
+      ],
+      total: 42.00,
+      status: 'active'
+    }
+  ];
+
+  const allTabs = realOpenTabs.length > 0 ? realOpenTabs : demoOpenTabs;
+  const hasRealTabs = realOpenTabs.length > 0;
+  
+  const TabManagement = () => (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between">
+        <h3 className="font-semibold flex items-center gap-2">
+          <CreditCard className="h-5 w-5" />
+          Active Tabs
+        </h3>
+        <Badge variant="secondary">{allTabs.length} Open</Badge>
+      </div>
+      
+      {!hasRealTabs && (
+        <div className="text-xs text-muted-foreground mb-2 p-2 bg-muted/50 rounded-lg">
+          <div className="flex items-center gap-1 mb-1">
+            <Badge variant="outline" className="text-xs">Preview Mode</Badge>
+          </div>
+          <span>Demo tabs shown for preview. Create a real tab via checkout to see it here.</span>
+        </div>
+      )}
+      
+      {allTabs.length === 0 ? (
+        <Card>
+          <CardContent className="text-center py-8">
+            <CreditCard className="h-12 w-12 mx-auto mb-3 opacity-20" />
+            <p className="text-muted-foreground">No active tabs</p>
+            <p className="text-sm text-muted-foreground mt-1">
+              Start a tab at any participating restaurant or bar
+            </p>
+          </CardContent>
+        </Card>
+      ) : (
+        <div className="space-y-3">
+          {allTabs.map((tab) => (
+            <Card key={tab.id} className={`border-blue-200 dark:border-blue-800 ${!hasRealTabs ? 'opacity-75' : ''}`}>
+              <CardContent className="p-4">
+                <div className="flex items-start justify-between mb-3">
+                  <div>
+                    <h4 className="font-semibold">{tab.businessName}</h4>
+                    <p className="text-sm text-muted-foreground">
+                      Opened {Math.round((Date.now() - new Date(tab.openedAt).getTime()) / (1000 * 60))} min ago
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    {!hasRealTabs && <Badge variant="outline" className="text-xs">Demo</Badge>}
+                    <Badge className="bg-blue-500">Active</Badge>
+                  </div>
+                </div>
+                
+                <div className="space-y-1 mb-3">
+                  {tab.items.map((item, idx) => (
+                    <div key={idx} className="flex justify-between text-sm">
+                      <span>{item.quantity}x {item.name}</span>
+                      <span>{formatCurrency(item.price * item.quantity)}</span>
+                    </div>
+                  ))}
+                </div>
+                
+                <div className="flex items-center justify-between pt-3 border-t">
+                  <span className="font-semibold">Running Total</span>
+                  <span className="text-lg font-bold text-primary">{formatCurrency(tab.total)}</span>
+                </div>
+                
+                <div className="flex gap-2 mt-3">
+                  <Button size="sm" variant="outline" className="flex-1" disabled={!hasRealTabs}>
+                    <Plus className="h-4 w-4 mr-1" />
+                    Add Items
+                  </Button>
+                  <Button 
+                    size="sm" 
+                    className="flex-1" 
+                    disabled={!hasRealTabs}
+                    onClick={async () => {
+                      if (hasRealTabs) {
+                        // Try API first, fallback to local
+                        try {
+                          const response = await fetch(`/api/user/open-tabs/${tab.id}/close`, {
+                            method: 'POST',
+                            credentials: 'include'
+                          });
+                          if (response.ok) {
+                            refetchTabs();
+                          } else {
+                            localCloseTab(tab.id);
+                          }
+                        } catch {
+                          localCloseTab(tab.id);
+                        }
+                      }
+                    }}
+                  >
+                    <CreditCard className="h-4 w-4 mr-1" />
+                    Close Tab
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+
   return (
     <div className="min-h-screen bg-background pb-nav-safe overflow-x-hidden">
       <AppHeader title={t('orders.myOrders')} showBackButton={false} />
       
       <div className="container mx-auto px-4 py-6">
-        <OrdersList 
-          orders={myPurchases} 
-          loading={loadingPurchases}
-          emptyMessage={t('orders.noOrdersExplore')}
-        />
+        <Tabs defaultValue="orders" className="w-full">
+          <TabsList className="grid w-full grid-cols-2 h-auto p-1 mb-4">
+            <TabsTrigger value="orders" className="flex items-center gap-2 py-3">
+              <ClipboardList className="h-4 w-4" />
+              <span>My Orders</span>
+            </TabsTrigger>
+            <TabsTrigger value="tabs" className="flex items-center gap-2 py-3">
+              <CreditCard className="h-4 w-4" />
+              <span>Open Tabs</span>
+              {allTabs.length > 0 && (
+                <Badge variant="secondary" className="ml-1 h-5 w-5 p-0 flex items-center justify-center text-xs">
+                  {allTabs.length}
+                </Badge>
+              )}
+            </TabsTrigger>
+          </TabsList>
+          
+          <TabsContent value="orders">
+            <OrdersList 
+              orders={myPurchases} 
+              loading={loadingPurchases}
+              emptyMessage={t('orders.noOrdersExplore')}
+            />
+          </TabsContent>
+          
+          <TabsContent value="tabs">
+            <TabManagement />
+          </TabsContent>
+        </Tabs>
       </div>
     </div>
   );

@@ -700,6 +700,70 @@ export function EnhancedStaffManagement() {
             </CardContent>
           </Card>
 
+          {/* Employee Status Grid - Who's Currently Working */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base flex items-center gap-2">
+                <Users className="h-5 w-5" />
+                Currently Working
+              </CardTitle>
+              <CardDescription>Real-time view of employee clock status</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+                {activeEmployees.map((employee) => {
+                  const timeRecord = timeRecords.find(r => r.employeeId === employee.id);
+                  const isWorking = timeRecord?.recordType === "CLOCK_IN" || (timeRecord && !timeRecord.recordType?.includes("OUT"));
+                  const isOnBreak = timeRecord?.recordType === "BREAK_START";
+                  
+                  const statusConfig = isOnBreak 
+                    ? { border: "border-yellow-500", bg: "bg-yellow-50 dark:bg-yellow-950/20", text: "On Break", icon: Coffee }
+                    : isWorking
+                    ? { border: "border-green-500", bg: "bg-green-50 dark:bg-green-950/20", text: "Clocked In", icon: LogIn }
+                    : { border: "border-gray-300", bg: "bg-gray-50 dark:bg-gray-900/20", text: "Clocked Out", icon: LogOut };
+                  
+                  const StatusIcon = statusConfig.icon;
+                  
+                  return (
+                    <div
+                      key={employee.id}
+                      className={`${statusConfig.border} border-2 ${statusConfig.bg} rounded-lg p-3`}
+                    >
+                      <div className="flex items-center gap-3">
+                        <div className="w-10 h-10 rounded-full bg-white flex items-center justify-center overflow-hidden border flex-shrink-0">
+                          {employee.user?.profilePicture ? (
+                            <img src={employee.user.profilePicture} alt="" className="w-full h-full object-cover" />
+                          ) : (
+                            <UserIcon className="h-5 w-5" />
+                          )}
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <p className="font-medium text-sm truncate">{employee.user?.fullName || employee.user?.username}</p>
+                          <p className="text-xs text-muted-foreground">{employee.position}</p>
+                        </div>
+                        <Badge variant={isWorking ? "default" : "secondary"} className="flex items-center gap-1 flex-shrink-0">
+                          <StatusIcon className="h-3 w-3" />
+                          {statusConfig.text}
+                        </Badge>
+                      </div>
+                      {isWorking && timeRecord?.timestamp && (
+                        <p className="text-xs text-muted-foreground mt-2 pl-13">
+                          Since {formatDistanceToNow(new Date(timeRecord.timestamp), { addSuffix: false })} ago
+                        </p>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+              {activeEmployees.length === 0 && (
+                <div className="text-center py-6 text-muted-foreground">
+                  <Users className="h-8 w-8 mx-auto mb-2 opacity-50" />
+                  <p>No employees found</p>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
           {/* Recent Activity Section - Enhanced with photos and positions */}
           <Card>
             <CardHeader>

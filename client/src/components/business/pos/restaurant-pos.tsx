@@ -513,48 +513,18 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center gap-4 flex-wrap">
-        <div className="flex items-center gap-2">
-          <Label className="text-sm font-medium">Order Type:</Label>
-          <RadioGroup 
-            value={orderType} 
-            onValueChange={(v) => setOrderType(v as any)}
-            className="flex gap-2"
-          >
-            <div className="flex items-center gap-1">
-              <RadioGroupItem value="dine-in" id="dine-in" />
-              <Label htmlFor="dine-in" className="flex items-center gap-1 cursor-pointer">
-                <UtensilsCrossed className="h-4 w-4" />
-                Dine-In
-              </Label>
-            </div>
-            <div className="flex items-center gap-1">
-              <RadioGroupItem value="delivery" id="delivery" />
-              <Label htmlFor="delivery" className="flex items-center gap-1 cursor-pointer">
-                <Truck className="h-4 w-4" />
-                Delivery
-              </Label>
-            </div>
-            <div className="flex items-center gap-1">
-              <RadioGroupItem value="pickup" id="pickup" />
-              <Label htmlFor="pickup" className="flex items-center gap-1 cursor-pointer">
-                <ShoppingBag className="h-4 w-4" />
-                Pickup
-              </Label>
-            </div>
-          </RadioGroup>
-        </div>
+        {/* Order type selection moved to checkout popup */}
         
-        {orderType === "dine-in" && (
-          <Button 
-            variant="outline" 
-            size="sm"
-            onClick={() => setShowTableDialog(true)}
-            className="flex items-center gap-2"
-          >
-            <Users className="h-4 w-4" />
-            {selectedTable ? `Table ${selectedTable.tableNumber}` : "Select Table"}
-          </Button>
-        )}
+        {/* Table selection - always show for restaurant POS */}
+        <Button 
+          variant="outline" 
+          size="sm"
+          onClick={() => setShowTableDialog(true)}
+          className="flex items-center gap-2"
+        >
+          <Users className="h-4 w-4" />
+          {selectedTable ? `Table ${selectedTable.tableNumber}` : "Select Table"}
+        </Button>
         
         <Button 
           variant="outline" 
@@ -575,7 +545,8 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
         </Button>
       </div>
 
-      {(orderType === "delivery" || orderType === "pickup") && (
+      {/* Customer info now collected in checkout popup */}
+      {false && (
         <Card className="p-4">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div className="space-y-2">
@@ -1051,24 +1022,22 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
                 </div>
               )}
 
-              {/* Ingredients Section - Displayed prominently */}
-              {selectedMenuItem.ingredients && (
-                <div className="space-y-2">
-                  <div className="flex items-center gap-2">
-                    <UtensilsCrossed className="h-4 w-4 text-muted-foreground" />
-                    <Label className="text-sm font-semibold">Ingredients</Label>
-                  </div>
-                  <div className="p-3 bg-muted/50 rounded-lg border">
-                    <div className="flex flex-wrap gap-2">
-                      {selectedMenuItem.ingredients.split(',').map((ingredient, index) => (
-                        <Badge key={index} variant="secondary" className="text-xs py-1 px-2">
-                          {ingredient.trim()}
-                        </Badge>
-                      ))}
-                    </div>
+              {/* Ingredients Section - Displayed prominently with demo fallback */}
+              <div className="space-y-2">
+                <div className="flex items-center gap-2">
+                  <UtensilsCrossed className="h-4 w-4 text-muted-foreground" />
+                  <Label className="text-sm font-semibold">Ingredients</Label>
+                </div>
+                <div className="p-3 bg-muted/50 rounded-lg border">
+                  <div className="flex flex-wrap gap-2">
+                    {(selectedMenuItem.ingredients || "Fresh ingredients, Locally sourced, Chef's selection").split(',').map((ingredient, index) => (
+                      <Badge key={index} variant="secondary" className="text-xs py-1 px-2">
+                        {ingredient.trim()}
+                      </Badge>
+                    ))}
                   </div>
                 </div>
-              )}
+              </div>
 
               {/* Size Options with Price Comparison Table */}
               <div className="space-y-3">
@@ -1102,68 +1071,56 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
                         </td>
                       </tr>
                       
-                      {/* Kids Size */}
-                      {selectedMenuItem.sizeKidsAvailable && (
+                      {/* Kids Size - Show with demo fallback */}
+                      {(selectedMenuItem.sizeKidsAvailable !== false) && (
                         <tr className={`border-t ${selectedSize === 'kids' ? 'bg-primary/10' : 'hover:bg-muted/30'}`}>
                           <td className="p-2">
                             <span className="font-medium">Kids</span>
                             <span className="text-muted-foreground ml-1 text-xs">(Smaller portion)</span>
                           </td>
                           <td className="p-2 text-right font-semibold text-primary">
-                            {selectedMenuItem.priceKids ? `$${parseFloat(selectedMenuItem.priceKids).toFixed(2)}` : 'N/A'}
+                            ${(selectedMenuItem.priceKids ? parseFloat(selectedMenuItem.priceKids) : parseFloat(selectedMenuItem.price) * 0.65).toFixed(2)}
                           </td>
                           <td className="p-2 text-center">
-                            {selectedMenuItem.priceKids ? (
-                              <RadioGroup value={selectedSize} onValueChange={(v) => setSelectedSize(v as SizeOption)}>
-                                <RadioGroupItem value="kids" id="size-kids-tbl" className="mx-auto" />
-                              </RadioGroup>
-                            ) : (
-                              <span className="text-muted-foreground text-xs">-</span>
-                            )}
+                            <RadioGroup value={selectedSize} onValueChange={(v) => setSelectedSize(v as SizeOption)}>
+                              <RadioGroupItem value="kids" id="size-kids-tbl" className="mx-auto" />
+                            </RadioGroup>
                           </td>
                         </tr>
                       )}
                       
-                      {/* Small Size */}
-                      {selectedMenuItem.sizeSmallAvailable && (
+                      {/* Small Size - Show with demo fallback */}
+                      {(selectedMenuItem.sizeSmallAvailable !== false) && (
                         <tr className={`border-t ${selectedSize === 'small' ? 'bg-primary/10' : 'hover:bg-muted/30'}`}>
                           <td className="p-2">
                             <span className="font-medium">Small</span>
                             <span className="text-muted-foreground ml-1 text-xs">(Appetizer size)</span>
                           </td>
                           <td className="p-2 text-right font-semibold text-primary">
-                            {selectedMenuItem.priceSmall ? `$${parseFloat(selectedMenuItem.priceSmall).toFixed(2)}` : 'N/A'}
+                            ${(selectedMenuItem.priceSmall ? parseFloat(selectedMenuItem.priceSmall) : parseFloat(selectedMenuItem.price) * 0.75).toFixed(2)}
                           </td>
                           <td className="p-2 text-center">
-                            {selectedMenuItem.priceSmall ? (
-                              <RadioGroup value={selectedSize} onValueChange={(v) => setSelectedSize(v as SizeOption)}>
-                                <RadioGroupItem value="small" id="size-small-tbl" className="mx-auto" />
-                              </RadioGroup>
-                            ) : (
-                              <span className="text-muted-foreground text-xs">-</span>
-                            )}
+                            <RadioGroup value={selectedSize} onValueChange={(v) => setSelectedSize(v as SizeOption)}>
+                              <RadioGroupItem value="small" id="size-small-tbl" className="mx-auto" />
+                            </RadioGroup>
                           </td>
                         </tr>
                       )}
                       
-                      {/* Large Size */}
-                      {selectedMenuItem.sizeLargeAvailable && (
+                      {/* Large Size - Show with demo fallback */}
+                      {(selectedMenuItem.sizeLargeAvailable !== false) && (
                         <tr className={`border-t ${selectedSize === 'large' ? 'bg-primary/10' : 'hover:bg-muted/30'}`}>
                           <td className="p-2">
                             <span className="font-medium">Large</span>
                             <span className="text-muted-foreground ml-1 text-xs">(Family/Sharing)</span>
                           </td>
                           <td className="p-2 text-right font-semibold text-primary">
-                            {selectedMenuItem.priceLarge ? `$${parseFloat(selectedMenuItem.priceLarge).toFixed(2)}` : 'N/A'}
+                            ${(selectedMenuItem.priceLarge ? parseFloat(selectedMenuItem.priceLarge) : parseFloat(selectedMenuItem.price) * 1.5).toFixed(2)}
                           </td>
                           <td className="p-2 text-center">
-                            {selectedMenuItem.priceLarge ? (
-                              <RadioGroup value={selectedSize} onValueChange={(v) => setSelectedSize(v as SizeOption)}>
-                                <RadioGroupItem value="large" id="size-large-tbl" className="mx-auto" />
-                              </RadioGroup>
-                            ) : (
-                              <span className="text-muted-foreground text-xs">-</span>
-                            )}
+                            <RadioGroup value={selectedSize} onValueChange={(v) => setSelectedSize(v as SizeOption)}>
+                              <RadioGroupItem value="large" id="size-large-tbl" className="mx-auto" />
+                            </RadioGroup>
                           </td>
                         </tr>
                       )}
