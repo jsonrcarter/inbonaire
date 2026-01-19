@@ -10078,10 +10078,10 @@ app.post("/api/business/setup", async (req, res) => {
         modificationNote: modificationNote || null
       };
 
-      // Update totals if provided
+      // Update totals if provided (map to schema field names)
       if (subtotal !== undefined) updateData.subtotal = subtotal;
-      if (tax !== undefined) updateData.tax = tax;
-      if (total !== undefined) updateData.total = total;
+      if (tax !== undefined) updateData.taxAmount = tax;
+      if (total !== undefined) updateData.totalAmount = total;
 
       const updatedOrder = await storage.updateOrder(orderId, updateData);
 

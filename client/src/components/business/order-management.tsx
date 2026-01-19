@@ -142,15 +142,12 @@ export function OrderManagement({ businessId, businessType }: OrderManagementPro
       const tax = subtotal * 0.06; // 6% tax
       const total = subtotal + tax;
       
-      return apiRequest(`/api/orders/${orderId}/items`, {
-        method: 'PATCH',
-        body: JSON.stringify({
-          items,
-          subtotal: subtotal.toFixed(2),
-          tax: tax.toFixed(2),
-          total: total.toFixed(2),
-          modificationNote: 'Order modified by staff'
-        })
+      return apiRequest('PATCH', `/api/orders/${orderId}/items`, {
+        items,
+        subtotal: subtotal.toFixed(2),
+        tax: tax.toFixed(2),
+        total: total.toFixed(2),
+        modificationNote: 'Order modified by staff'
       });
     },
     onSuccess: () => {
