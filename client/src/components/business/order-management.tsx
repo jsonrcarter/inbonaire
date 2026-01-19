@@ -32,7 +32,12 @@ import {
   Scissors,
   Briefcase,
   Hash,
-  ShoppingCart
+  ShoppingCart,
+  Pencil,
+  Plus,
+  Minus,
+  Trash2,
+  Save
 } from "lucide-react";
 import { format, formatDistanceToNow } from "date-fns";
 
@@ -127,6 +132,81 @@ export function OrderManagement({ businessId, businessType }: OrderManagementPro
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
   const [detailsOpen, setDetailsOpen] = useState(false);
+  const [isEditing, setIsEditing] = useState(false);
+  const [editedItems, setEditedItems] = useState<OrderItem[]>([]);
+
+  // Order modification mutation (Feature 50)
+  const modifyOrderMutation = useMutation({
+    mutationFn: async ({ orderId, items }: { orderId: number; items: OrderItem[] }) => {
+      const subtotal = items.reduce((sum, item) => sum + (item.price * item.quantity), 0);
+      const tax = subtotal * 0.06; // 6% tax
+      const total = subtotal + tax;
+      
+      return apiRequest(`/api/orders/${orderId}/items`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          items,
+          subtotal: subtotal.toFixed(2),
+          tax: tax.toFixed(2),
+          total: total.toFixed(2),
+          modificationNote: 'Order modified by staff'
+        })
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/business/orders', businessId] });
+      setIsEditing(false);
+      toast({
+        title: 'Order Modified',
+        description: 'The order items have been updated successfully.',
+      });
+    },
+    onError: (error: any) => {
+      toast({
+        title: 'Modification Failed',
+        description: error.message || 'Failed to modify order items',
+        variant: 'destructive',
+      });
+    }
+  });
+
+  const handleStartEdit = () => {
+    if (selectedOrder?.items) {
+      setEditedItems([...selectedOrder.items]);
+      setIsEditing(true);
+    }
+  };
+
+  const handleCancelEdit = () => {
+    setEditedItems([]);
+    setIsEditing(false);
+  };
+
+  const handleSaveEdit = () => {
+    if (selectedOrder && editedItems.length > 0) {
+      modifyOrderMutation.mutate({ orderId: selectedOrder.id, items: editedItems });
+    }
+  };
+
+  const handleQuantityChange = (itemId: number, delta: number) => {
+    setEditedItems(items =>
+      items.map(item => {
+        if (item.id === itemId) {
+          const newQty = Math.max(1, item.quantity + delta);
+          return { ...item, quantity: newQty };
+        }
+        return item;
+      })
+    );
+  };
+
+  const handleRemoveItem = (itemId: number) => {
+    setEditedItems(items => items.filter(item => item.id !== itemId));
+  };
+
+  const canModifyOrder = (status: string) => {
+    return ['PENDING', 'CONFIRMED', 'PREPARING'].includes(status);
+  };
 
   const { data: serverOrders = [], isLoading, refetch } = useQuery<Order[]>({
     queryKey: ['/api/business/orders', businessId],
@@ -896,17 +976,58 @@ export function OrderManagement({ businessId, businessType }: OrderManagementPro
                     <div className="flex items-center gap-2 mb-3">
                       <ShoppingCart className="h-4 w-4 text-muted-foreground" />
                       <h4 className="font-medium">Order Items</h4>
-                      <Badge variant="outline" className="ml-auto">
-                        {selectedOrder.items.length} {selectedOrder.items.length === 1 ? 'item' : 'items'}
-                      </Badge>
+                      {canModifyOrder(selectedOrder.status) && !isEditing && (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="ml-auto h-7 text-xs"
+                          onClick={handleStartEdit}
+                        >
+                          <Pencil className="h-3 w-3 mr-1" />
+                          Edit Items
+                        </Button>
+                      )}
+                      {!isEditing && (
+                        <Badge variant="outline" className={canModifyOrder(selectedOrder.status) ? "" : "ml-auto"}>
+                          {selectedOrder.items.length} {selectedOrder.items.length === 1 ? 'item' : 'items'}
+                        </Badge>
+                      )}
+                      {isEditing && (
+                        <Badge variant="secondary" className="ml-auto bg-amber-100 text-amber-800">
+                          Editing Mode
+                        </Badge>
+                      )}
                     </div>
                     <div className="space-y-3">
-                      {selectedOrder.items.map((item) => (
-                        <div key={item.id} className="bg-muted/50 rounded-lg p-3">
+                      {(isEditing ? editedItems : selectedOrder.items).map((item) => (
+                        <div key={item.id} className={`bg-muted/50 rounded-lg p-3 ${isEditing ? 'border-2 border-dashed border-amber-300' : ''}`}>
                           <div className="flex justify-between items-start">
                             <div className="flex-1">
                               <div className="flex items-center gap-2">
-                                <span className="font-medium">{item.quantity}x</span>
+                                {isEditing ? (
+                                  <div className="flex items-center gap-1 bg-background rounded-md border">
+                                    <Button
+                                      variant="ghost"
+                                      size="sm"
+                                      className="h-6 w-6 p-0"
+                                      onClick={() => handleQuantityChange(item.id, -1)}
+                                      disabled={item.quantity <= 1}
+                                    >
+                                      <Minus className="h-3 w-3" />
+                                    </Button>
+                                    <span className="w-6 text-center font-medium text-sm">{item.quantity}</span>
+                                    <Button
+                                      variant="ghost"
+                                      size="sm"
+                                      className="h-6 w-6 p-0"
+                                      onClick={() => handleQuantityChange(item.id, 1)}
+                                    >
+                                      <Plus className="h-3 w-3" />
+                                    </Button>
+                                  </div>
+                                ) : (
+                                  <span className="font-medium">{item.quantity}x</span>
+                                )}
                                 <span className="font-medium">{item.name}</span>
                               </div>
                               {item.notes && (
@@ -924,13 +1045,46 @@ export function OrderManagement({ businessId, businessType }: OrderManagementPro
                                 </div>
                               )}
                             </div>
-                            <span className="font-medium text-sm">
-                              {formatCurrency(item.price * item.quantity)}
-                            </span>
+                            <div className="flex items-center gap-2">
+                              <span className="font-medium text-sm">
+                                {formatCurrency(item.price * item.quantity)}
+                              </span>
+                              {isEditing && editedItems.length > 1 && (
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  className="h-6 w-6 p-0 text-red-500 hover:text-red-700 hover:bg-red-50"
+                                  onClick={() => handleRemoveItem(item.id)}
+                                >
+                                  <Trash2 className="h-3 w-3" />
+                                </Button>
+                              )}
+                            </div>
                           </div>
                         </div>
                       ))}
                     </div>
+                    {isEditing && (
+                      <div className="flex gap-2 mt-4 pt-3 border-t">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="flex-1"
+                          onClick={handleCancelEdit}
+                        >
+                          Cancel
+                        </Button>
+                        <Button
+                          size="sm"
+                          className="flex-1"
+                          onClick={handleSaveEdit}
+                          disabled={modifyOrderMutation.isPending || editedItems.length === 0}
+                        >
+                          <Save className="h-3 w-3 mr-1" />
+                          {modifyOrderMutation.isPending ? 'Saving...' : 'Save Changes'}
+                        </Button>
+                      </div>
+                    )}
                   </div>
                 )}
 

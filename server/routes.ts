@@ -10042,6 +10042,66 @@ app.post("/api/business/setup", async (req, res) => {
     }
   });
 
+  // Order Items Modification API (Feature 50)
+  app.patch('/api/orders/:orderId/items', authMiddleware, async (req, res) => {
+    try {
+      const orderId = parseInt(req.params.orderId);
+      const { items, subtotal, tax, total, modificationNote } = req.body;
+
+      if (isNaN(orderId)) {
+        return res.status(400).json({ error: 'Invalid order ID' });
+      }
+
+      if (!items || !Array.isArray(items)) {
+        return res.status(400).json({ error: 'Items array is required' });
+      }
+
+      // Get the existing order first
+      const existingOrder = await storage.getOrder(orderId);
+      if (!existingOrder) {
+        return res.status(404).json({ error: 'Order not found' });
+      }
+
+      // Only allow modification of orders in certain statuses
+      const modifiableStatuses = ['PENDING', 'CONFIRMED', 'PREPARING'];
+      if (!modifiableStatuses.includes(existingOrder.status)) {
+        return res.status(400).json({ 
+          error: 'Order cannot be modified in current status',
+          currentStatus: existingOrder.status
+        });
+      }
+
+      // Update order with new items and totals
+      const updateData: any = {
+        items,
+        modifiedAt: new Date(),
+        modificationNote: modificationNote || null
+      };
+
+      // Update totals if provided
+      if (subtotal !== undefined) updateData.subtotal = subtotal;
+      if (tax !== undefined) updateData.tax = tax;
+      if (total !== undefined) updateData.total = total;
+
+      const updatedOrder = await storage.updateOrder(orderId, updateData);
+
+      // Broadcast modification via WebSocket
+      wss.clients.forEach(client => {
+        if (client.readyState === WebSocket.OPEN) {
+          client.send(JSON.stringify({
+            type: 'ORDER_MODIFIED',
+            data: updatedOrder
+          }));
+        }
+      });
+
+      res.json(updatedOrder);
+    } catch (error: any) {
+      console.error('Failed to modify order items:', error);
+      res.status(500).json({ error: error.message || 'Failed to modify order items' });
+    }
+  });
+
   // Group Order Join API
   app.post('/api/orders/join-group', authMiddleware, async (req, res) => {
     try {
