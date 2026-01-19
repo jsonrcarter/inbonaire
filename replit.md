@@ -64,16 +64,16 @@ The platform is built with a modern web stack. The Frontend uses React 18, TypeS
 26. Prep station routing - Orders don't route to specific stations (grill, fry, salad)
 
 ### Floor Plan
-27. Table click opens order - Clicking occupied table doesn't show current order details
+27. Table click opens order - Clicking occupied table should show open tab(s) like pool payment; every open tab is automatically an open pool payment tab
 28. Merge tables - No functionality to combine tables for large parties
 29. Table capacity enforcement - Capacity not checked during reservation
-30. Section assignment - No server section assignment for tables
+30. Section assignment - No server section assignment for tables (OPTIONAL)
 31. Wait time display - No estimated wait time for available tables
 32. Table turn tracking - No tracking of table turnover times
 
 ### Staff Management
 33. Break time tracking - No break clock-in/out functionality
-34. Overtime calculation - Hours over 40 not flagged or calculated differently
+34. Overtime calculation - Create settings to input regular work hours in My Business tab (under Staff Management section) for overtime flagging
 35. Payroll export - No CSV/PDF export of time records for payroll
 36. Tips tracking - No tip pool or individual tip tracking
 37. Role-based POS permissions - All staff see same POS view regardless of role
