@@ -37,7 +37,10 @@ import {
   ShoppingCart, 
   Clipboard, 
   LineChart, 
-  BarChart2
+  BarChart2,
+  Link2,
+  Building2,
+  X
 } from 'lucide-react';
 
 // Mock inventory items
@@ -146,6 +149,8 @@ const itemSchema = z.object({
   quantity: z.coerce.number().min(0, "Quantity can't be negative"),
   unit: z.string().min(1, "Unit is required"),
   supplier: z.string().optional(),
+  linkedBusinessId: z.number().optional(),
+  linkedBusinessName: z.string().optional(),
   barcode: z.string().optional(),
   reorderPoint: z.coerce.number().min(0).optional(),
   price: z.coerce.number().min(0).optional(),
@@ -181,6 +186,8 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
       quantity: 0,
       unit: '',
       supplier: '',
+      linkedBusinessId: undefined,
+      linkedBusinessName: '',
       barcode: '',
       reorderPoint: 0,
       price: 0,
@@ -908,9 +915,36 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
                   render={({ field }) => (
                     <FormItem>
                       <FormLabel>Supplier (Optional)</FormLabel>
-                      <FormControl>
-                        <Input placeholder="Supplier name" {...field} />
-                      </FormControl>
+                      <div className="space-y-2">
+                        <FormControl>
+                          <Input placeholder="Supplier name or search inBonaire business..." {...field} />
+                        </FormControl>
+                        {addItemForm.watch('linkedBusinessId') ? (
+                          <div className="flex items-center gap-2 p-2 bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 rounded-md">
+                            <Building2 className="h-4 w-4 text-green-600" />
+                            <span className="text-sm text-green-700 dark:text-green-400 flex-1">
+                              Linked to: {addItemForm.watch('linkedBusinessName')}
+                            </span>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              className="h-6 w-6 p-0"
+                              onClick={() => {
+                                addItemForm.setValue('linkedBusinessId', undefined);
+                                addItemForm.setValue('linkedBusinessName', '');
+                              }}
+                            >
+                              <X className="h-3 w-3" />
+                            </Button>
+                          </div>
+                        ) : (
+                          <div className="flex items-center gap-1 text-xs text-muted-foreground">
+                            <Link2 className="h-3 w-3" />
+                            <span>Tip: Enter an inBonaire business name to link as supplier</span>
+                          </div>
+                        )}
+                      </div>
                       <FormMessage />
                     </FormItem>
                   )}

@@ -312,6 +312,58 @@ export default function ProfilePage() {
     enabled: !!user
   });
 
+  // Fetch user's bookings (confirmations for dashboard)
+  const { data: myBookings = [], isLoading: loadingBookings } = useQuery<any[]>({
+    queryKey: ["/api/bookings/customer", user?.id],
+    enabled: !!user?.id
+  });
+
+  // Filter confirmed and upcoming bookings
+  const upcomingBookings = React.useMemo(() => {
+    const now = new Date();
+    return myBookings
+      .filter((b: any) => 
+        (b.status === 'CONFIRMED' || b.status === 'PENDING') && 
+        new Date(b.startTime || b.bookingDate) > now
+      )
+      .sort((a: any, b: any) => 
+        new Date(a.startTime || a.bookingDate).getTime() - new Date(b.startTime || b.bookingDate).getTime()
+      );
+  }, [myBookings]);
+
+  // Booking reminder state and effect - 12 hours before notification
+  const [showBookingReminder, setShowBookingReminder] = React.useState(false);
+  const [reminderBooking, setReminderBooking] = React.useState<any>(null);
+  const [dismissedReminders, setDismissedReminders] = React.useState<Set<number>>(new Set());
+
+  React.useEffect(() => {
+    if (!upcomingBookings.length) return;
+    
+    const now = new Date();
+    const twelveHoursFromNow = new Date(now.getTime() + 12 * 60 * 60 * 1000);
+    
+    // Find booking within 12 hours that hasn't been dismissed
+    const upcomingSoon = upcomingBookings.find((booking: any) => {
+      const bookingTime = new Date(booking.startTime || booking.bookingDate);
+      return bookingTime <= twelveHoursFromNow && 
+             bookingTime > now && 
+             !dismissedReminders.has(booking.id);
+    });
+    
+    if (upcomingSoon && !showBookingReminder) {
+      setReminderBooking(upcomingSoon);
+      setShowBookingReminder(true);
+    }
+  }, [upcomingBookings, dismissedReminders, showBookingReminder]);
+
+  const dismissBookingReminder = () => {
+    if (reminderBooking) {
+      setDismissedReminders(prev => new Set([...prev, reminderBooking.id]));
+    }
+    setShowBookingReminder(false);
+    setReminderBooking(null);
+  };
+
   // Friend requests from the useFriends hook (real data)
   // The useFriends hook already provides friend request data
 
@@ -1310,6 +1362,78 @@ export default function ProfilePage() {
                         )}
                       </div>
                     ))}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+
+            {/* Booking Confirmations */}
+            <Card data-testid="bookings-card">
+              <CardHeader className="pb-3">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-3">
+                    <div className="relative">
+                      <Calendar className="h-6 w-6 text-teal-500" />
+                      {upcomingBookings.length > 0 && (
+                        <Badge className="absolute -top-2 -right-2 h-5 w-5 flex items-center justify-center p-0 text-xs bg-teal-500">
+                          {upcomingBookings.length}
+                        </Badge>
+                      )}
+                    </div>
+                    <div>
+                      <CardTitle className="text-lg">Booking Confirmations</CardTitle>
+                      <CardDescription>{upcomingBookings.length} upcoming</CardDescription>
+                    </div>
+                  </div>
+                </div>
+              </CardHeader>
+              <CardContent>
+                {loadingBookings ? (
+                  <div className="space-y-2">
+                    {[1, 2].map((i) => (
+                      <Skeleton key={i} className="h-16 w-full" />
+                    ))}
+                  </div>
+                ) : upcomingBookings.length === 0 ? (
+                  <div className="text-center py-4 text-muted-foreground">
+                    <p className="text-sm">No upcoming bookings</p>
+                    <p className="text-xs mt-1">Book appointments and reservations from business pages</p>
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {upcomingBookings.slice(0, 3).map((booking: any, idx: number) => {
+                      const bookingDate = new Date(booking.startTime || booking.bookingDate);
+                      const isWithin12Hours = bookingDate.getTime() - Date.now() <= 12 * 60 * 60 * 1000;
+                      return (
+                        <div 
+                          key={booking.id || idx} 
+                          className={`p-3 rounded-lg border ${isWithin12Hours ? 'bg-teal-50 dark:bg-teal-900/20 border-teal-200 dark:border-teal-800' : 'bg-muted/50 border-transparent'}`}
+                          data-testid={`booking-item-${idx}`}
+                        >
+                          <div className="flex items-center justify-between">
+                            <div>
+                              <p className="font-medium text-sm">{booking.businessName || booking.serviceName || 'Booking'}</p>
+                              <p className="text-xs text-muted-foreground">
+                                {booking.serviceName && `${booking.serviceName} • `}
+                                {format(bookingDate, 'MMM d, yyyy h:mm a')}
+                              </p>
+                            </div>
+                            <Badge 
+                              variant={booking.status === 'CONFIRMED' ? 'default' : 'secondary'}
+                              className={booking.status === 'CONFIRMED' ? 'bg-teal-500' : ''}
+                            >
+                              {booking.status}
+                            </Badge>
+                          </div>
+                          {isWithin12Hours && (
+                            <div className="mt-2 flex items-center gap-1 text-xs text-teal-600 dark:text-teal-400">
+                              <Clock className="h-3 w-3" />
+                              <span>Coming up soon!</span>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
                   </div>
                 )}
               </CardContent>
@@ -3139,6 +3263,61 @@ export default function ProfilePage() {
                   </DialogFooter>
                 </>
               )}
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Booking Reminder Popup - Persists until tapped */}
+      <Dialog open={showBookingReminder} onOpenChange={(open) => {
+        if (!open) dismissBookingReminder();
+      }}>
+        <DialogContent className="max-w-sm">
+          {reminderBooking && (
+            <>
+              <DialogHeader>
+                <DialogTitle className="flex items-center gap-2">
+                  <Bell className="h-5 w-5 text-teal-500 animate-pulse" />
+                  Booking Reminder
+                </DialogTitle>
+                <DialogDescription>
+                  Your upcoming booking is in less than 12 hours!
+                </DialogDescription>
+              </DialogHeader>
+              
+              <div className="space-y-4 py-4">
+                <div className="p-4 bg-teal-50 dark:bg-teal-900/20 border border-teal-200 dark:border-teal-800 rounded-lg">
+                  <h3 className="font-medium text-lg">{reminderBooking.businessName || reminderBooking.serviceName || 'Your Booking'}</h3>
+                  {reminderBooking.serviceName && reminderBooking.businessName && (
+                    <p className="text-sm text-muted-foreground">{reminderBooking.serviceName}</p>
+                  )}
+                  <div className="flex items-center gap-2 mt-3 text-sm">
+                    <Calendar className="h-4 w-4 text-teal-600" />
+                    <span className="font-medium">
+                      {format(new Date(reminderBooking.startTime || reminderBooking.bookingDate), 'EEEE, MMMM d, yyyy')}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2 mt-1 text-sm">
+                    <Clock className="h-4 w-4 text-teal-600" />
+                    <span className="font-medium">
+                      {format(new Date(reminderBooking.startTime || reminderBooking.bookingDate), 'h:mm a')}
+                    </span>
+                  </div>
+                </div>
+                
+                <p className="text-xs text-center text-muted-foreground">
+                  Tap below to dismiss this reminder
+                </p>
+              </div>
+
+              <DialogFooter>
+                <Button 
+                  className="w-full bg-teal-500 hover:bg-teal-600"
+                  onClick={dismissBookingReminder}
+                >
+                  Got it, thanks!
+                </Button>
+              </DialogFooter>
             </>
           )}
         </DialogContent>

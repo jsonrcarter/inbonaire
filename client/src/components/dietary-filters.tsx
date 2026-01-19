@@ -1,6 +1,6 @@
 import React from 'react';
 import { Button } from '@/components/ui/button';
-import { Leaf, Wheat, Heart, Phone, MapPin, Fish, DollarSign } from 'lucide-react';
+import { Leaf, Wheat, Heart, Phone, MapPin, Fish, DollarSign, CalendarDays, ChefHat } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 interface DietaryFiltersProps {
@@ -10,11 +10,15 @@ interface DietaryFiltersProps {
   pescatarianActive?: boolean;
   budgetActive?: boolean;
   budgetLimit?: number;
+  seasonalActive?: boolean;
+  specialActive?: boolean;
   onToggleVegan: () => void;
   onToggleGlutenFree: () => void;
   onToggleHealthyChoice: () => void;
   onTogglePescatarian?: () => void;
   onToggleBudget?: () => void;
+  onToggleSeasonal?: () => void;
+  onToggleSpecial?: () => void;
 }
 
 interface BusinessContactProps {
@@ -76,11 +80,15 @@ export function DietaryFilters({
   pescatarianActive,
   budgetActive,
   budgetLimit,
+  seasonalActive,
+  specialActive,
   onToggleVegan,
   onToggleGlutenFree,
   onToggleHealthyChoice,
   onTogglePescatarian,
-  onToggleBudget
+  onToggleBudget,
+  onToggleSeasonal,
+  onToggleSpecial
 }: DietaryFiltersProps) {
   return (
     <div className="flex flex-wrap gap-2 mb-4">
@@ -165,6 +173,42 @@ export function DietaryFilters({
         >
           <Fish className="h-4 w-4" />
           <span className="font-medium">Pescatarian</span>
+        </Button>
+      )}
+
+      {/* Seasonal Filter - Orange */}
+      {onToggleSeasonal && (
+        <Button
+          variant={seasonalActive ? "default" : "outline"}
+          size="sm"
+          onClick={onToggleSeasonal}
+          className={cn(
+            "flex items-center gap-2 transition-all duration-200 whitespace-nowrap",
+            seasonalActive
+              ? "bg-orange-500 hover:bg-orange-600 text-white border-orange-500"
+              : "text-orange-600 border-orange-500 hover:bg-orange-50 bg-transparent"
+          )}
+        >
+          <CalendarDays className="h-4 w-4" />
+          <span className="font-medium">Seasonal</span>
+        </Button>
+      )}
+
+      {/* Chef's Special Filter - Amber */}
+      {onToggleSpecial && (
+        <Button
+          variant={specialActive ? "default" : "outline"}
+          size="sm"
+          onClick={onToggleSpecial}
+          className={cn(
+            "flex items-center gap-2 transition-all duration-200 whitespace-nowrap",
+            specialActive
+              ? "bg-amber-500 hover:bg-amber-600 text-white border-amber-500"
+              : "text-amber-600 border-amber-500 hover:bg-amber-50 bg-transparent"
+          )}
+        >
+          <ChefHat className="h-4 w-4" />
+          <span className="font-medium">Chef's Special</span>
         </Button>
       )}
     </div>

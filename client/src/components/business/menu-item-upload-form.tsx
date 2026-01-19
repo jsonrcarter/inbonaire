@@ -22,7 +22,8 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
-import { Camera, Loader2, Plus, X, Image as ImageIcon } from "lucide-react";
+import { Camera, Loader2, Plus, X, Image as ImageIcon, Video, Play } from "lucide-react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
@@ -48,6 +49,8 @@ const menuItemSchema = z.object({
   sizeLargeAvailable: z.boolean().default(true),
   isSeasonal: z.boolean().default(false),
   isSpecial: z.boolean().default(false),
+  hasVideo: z.boolean().default(false),
+  videoUrl: z.string().url("Must be a valid URL").optional().or(z.literal("")),
 });
 
 const DIETARY_TAGS = [
@@ -99,8 +102,12 @@ export function MenuItemUploadForm({ businessId }: MenuItemUploadFormProps) {
       sizeLargeAvailable: true,
       isSeasonal: false,
       isSpecial: false,
+      hasVideo: false,
+      videoUrl: "",
     },
   });
+
+  const [showVideoPreview, setShowVideoPreview] = useState(false);
 
   const createMenuItemMutation = useMutation({
     mutationFn: async (data: z.infer<typeof menuItemSchema>) => {
@@ -511,6 +518,93 @@ export function MenuItemUploadForm({ businessId }: MenuItemUploadFormProps) {
               )}
             />
           </div>
+        </div>
+
+        {/* Video Upload Toggle */}
+        <div className="space-y-3">
+          <FormLabel>Video Content</FormLabel>
+          <p className="text-xs text-muted-foreground">Add a video to showcase your menu item preparation or presentation.</p>
+          <FormField
+            control={form.control}
+            name="hasVideo"
+            render={({ field }) => (
+              <FormItem className="flex items-center gap-2 space-y-0 border rounded-lg p-3 border-purple-200 bg-purple-50/50">
+                <FormControl>
+                  <Switch
+                    checked={field.value}
+                    onCheckedChange={field.onChange}
+                  />
+                </FormControl>
+                <div className="flex-1">
+                  <FormLabel className="text-sm font-medium flex items-center gap-2">
+                    <Video className="h-4 w-4 text-purple-600" />
+                    Enable Video
+                  </FormLabel>
+                  <p className="text-xs text-muted-foreground">Show a video popup when customers tap on this item</p>
+                </div>
+              </FormItem>
+            )}
+          />
+          
+          {form.watch("hasVideo") && (
+            <div className="space-y-3">
+              <FormField
+                control={form.control}
+                name="videoUrl"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Video URL</FormLabel>
+                    <div className="flex gap-2">
+                      <FormControl>
+                        <Input
+                          placeholder="https://youtube.com/watch?v=... or https://vimeo.com/..."
+                          {...field}
+                        />
+                      </FormControl>
+                      {field.value && (
+                        <Dialog open={showVideoPreview} onOpenChange={setShowVideoPreview}>
+                          <DialogTrigger asChild>
+                            <Button type="button" variant="outline" size="icon">
+                              <Play className="h-4 w-4" />
+                            </Button>
+                          </DialogTrigger>
+                          <DialogContent className="max-w-4xl">
+                            <DialogHeader>
+                              <DialogTitle>Video Preview</DialogTitle>
+                            </DialogHeader>
+                            <div className="aspect-video w-full">
+                              {field.value.includes('youtube.com') || field.value.includes('youtu.be') ? (
+                                <iframe
+                                  className="w-full h-full rounded-lg"
+                                  src={field.value.replace('watch?v=', 'embed/').replace('youtu.be/', 'youtube.com/embed/')}
+                                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                                  allowFullScreen
+                                />
+                              ) : field.value.includes('vimeo.com') ? (
+                                <iframe
+                                  className="w-full h-full rounded-lg"
+                                  src={`https://player.vimeo.com/video/${field.value.split('/').pop()}`}
+                                  allow="autoplay; fullscreen; picture-in-picture"
+                                  allowFullScreen
+                                />
+                              ) : (
+                                <video 
+                                  className="w-full h-full rounded-lg" 
+                                  controls 
+                                  src={field.value}
+                                />
+                              )}
+                            </div>
+                          </DialogContent>
+                        </Dialog>
+                      )}
+                    </div>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </div>
+          )}
         </div>
 
         {/* Image URL - this is now handled by the file upload above */}

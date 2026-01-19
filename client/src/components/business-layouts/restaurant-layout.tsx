@@ -207,6 +207,8 @@ export function RestaurantLayout({
   const [glutenFreeFilterActive, setGlutenFreeFilterActive] = useState(false);
   const [healthyChoiceFilterActive, setHealthyChoiceFilterActive] = useState(false);
   const [pescatarianFilterActive, setPescatarianFilterActive] = useState(false);
+  const [seasonalFilterActive, setSeasonalFilterActive] = useState(false);
+  const [specialFilterActive, setSpecialFilterActive] = useState(false);
   const [isOrderPopupOpen, setIsOrderPopupOpen] = useState(false);
   const [selectedMenuItem, setSelectedMenuItem] = useState<MenuItem | null>(null);
   const [showMenuItemDetails, setShowMenuItemDetails] = useState(false);
@@ -336,7 +338,7 @@ export function RestaurantLayout({
     return dietary.some(d => d.toLowerCase() === lowerTag || d.toLowerCase().replace(/_/g, '-') === lowerTag);
   };
 
-  // Filter menu items based on dietary preferences
+  // Filter menu items based on dietary preferences and special/seasonal filters
   const filteredMenuItems = displayMenuItems.filter(item => {
     if (veganFilterActive && !hasDietaryTag(item.dietary, 'vegan')) {
       return false;
@@ -350,6 +352,12 @@ export function RestaurantLayout({
     if (pescatarianFilterActive && !hasDietaryTag(item.dietary, 'pescatarian')) {
       return false;
     }
+    if (seasonalFilterActive && !item.isSeasonal) {
+      return false;
+    }
+    if (specialFilterActive && !item.isSpecial) {
+      return false;
+    }
     return true;
   });
 
@@ -360,6 +368,8 @@ export function RestaurantLayout({
   const hasGlutenFreeItems = displayMenuItems.some(item => hasDietaryTag(item.dietary, 'gluten-free') || hasDietaryTag(item.dietary, 'gluten_free'));
   const hasHealthyItems = displayMenuItems.some(item => hasDietaryTag(item.dietary, 'healthy'));
   const hasPescatarianItems = displayMenuItems.some(item => hasDietaryTag(item.dietary, 'pescatarian'));
+  const hasSeasonalItems = displayMenuItems.some(item => item.isSeasonal);
+  const hasSpecialItems = displayMenuItems.some(item => item.isSpecial);
 
   const ownerVerified = isOwner || Boolean(user && user.id === business.id);
 
@@ -836,10 +846,14 @@ export function RestaurantLayout({
                   glutenFreeActive={glutenFreeFilterActive}
                   healthyChoiceActive={healthyChoiceFilterActive}
                   pescatarianActive={pescatarianFilterActive}
+                  seasonalActive={seasonalFilterActive}
+                  specialActive={specialFilterActive}
                   onToggleVegan={() => setVeganFilterActive(!veganFilterActive)}
                   onToggleGlutenFree={() => setGlutenFreeFilterActive(!glutenFreeFilterActive)}
                   onToggleHealthyChoice={() => setHealthyChoiceFilterActive(!healthyChoiceFilterActive)}
                   onTogglePescatarian={() => setPescatarianFilterActive(!pescatarianFilterActive)}
+                  onToggleSeasonal={hasSeasonalItems ? () => setSeasonalFilterActive(!seasonalFilterActive) : undefined}
+                  onToggleSpecial={hasSpecialItems ? () => setSpecialFilterActive(!specialFilterActive) : undefined}
                 />
               </div>
             )}

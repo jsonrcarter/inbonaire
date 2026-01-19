@@ -187,10 +187,33 @@ export function EnhancedFloorPlan({
   const activeTabs = openTabsStore.getActiveTabs();
   
   const getTableOpenTab = (tableNumber: string) => {
-    return activeTabs.find(tab => 
-      tab.customerName?.includes(`Table ${tableNumber}`) || 
-      tab.id.includes(`T${tableNumber}`)
-    );
+    return openTabsStore.getTabByTable(tableNumber, businessId || 0) ||
+      activeTabs.find(tab => 
+        tab.customerName?.includes(`Table ${tableNumber}`) || 
+        tab.tableNumber === tableNumber
+      );
+  };
+
+  const createPoolPaymentTab = (table: Table) => {
+    if (!businessId) return;
+    const existingTab = getTableOpenTab(table.number);
+    if (existingTab) return existingTab.id;
+    
+    const tabId = openTabsStore.addTab({
+      businessId,
+      businessName: 'Restaurant',
+      items: [],
+      total: 0,
+      customerName: `Table ${table.number}`,
+      tableNumber: table.number,
+    });
+    
+    toast({
+      title: "Pool Payment Tab Opened",
+      description: `Table ${table.number} now has an open pool payment tab`,
+    });
+    
+    return tabId;
   };
   
   // Fetch real orders to update table status
@@ -443,9 +466,21 @@ export function EnhancedFloorPlan({
   };
 
   const handleChangeTableStatus = (tableId: number, newStatus: Table['status']) => {
+    const table = localTables.find(t => t.id === tableId);
+    
     setLocalTables(prev => prev.map(t => 
       t.id === tableId ? { ...t, status: newStatus, reservation: newStatus === 'available' ? undefined : t.reservation } : t
     ));
+    
+    if (newStatus === 'active' && table) {
+      createPoolPaymentTab(table);
+    } else if (newStatus === 'available' && table) {
+      const existingTab = getTableOpenTab(table.number);
+      if (existingTab && existingTab.items.length === 0) {
+        openTabsStore.closeTab(existingTab.id);
+      }
+    }
+    
     setShowTableDetails(false);
     toast({ title: "Status Updated" });
   };
@@ -619,38 +654,51 @@ export function EnhancedFloorPlan({
                 </svg>
 
                 {/* Tables */}
-                {localTables.map(table => (
-                  <div
-                    key={table.id}
-                    className={`absolute flex flex-col items-center justify-center text-white font-bold shadow-lg transition-transform ${isEditMode ? 'cursor-move hover:scale-105' : 'cursor-pointer hover:scale-102'}`}
-                    style={{
-                      left: table.position.x,
-                      top: table.position.y,
-                      width: table.width || 60,
-                      height: table.height || 60,
-                      backgroundColor: getStatusColor(table.status),
-                      borderRadius: table.shape === 'circle' ? '50%' : table.shape === 'rectangle' ? '8px' : '4px',
-                      border: selectedTable?.id === table.id ? '3px solid white' : 'none',
-                      boxShadow: selectedTable?.id === table.id ? '0 0 0 2px black' : undefined
-                    }}
-                    onClick={(e) => handleTableClick(table, e)}
-                    onMouseDown={(e) => handleTableDragStart(table, e)}
-                  >
-                    <span className="text-sm">{table.number}</span>
-                    <span className="text-xs opacity-80">Cap: {table.capacity}</span>
-                    {table.reservation && (
-                      <Badge className="absolute -top-2 -right-2 text-xs bg-white text-black">
-                        {table.reservation.time}
-                      </Badge>
-                    )}
-                    {table.occupancy !== undefined && table.status === 'active' && (
-                      <Badge className="absolute -bottom-2 -right-2 text-xs bg-white text-black">
-                        <Users className="h-3 w-3 mr-1" />
-                        {table.occupancy}
-                      </Badge>
-                    )}
-                  </div>
-                ))}
+                {localTables.map(table => {
+                  const tableTab = getTableOpenTab(table.number);
+                  return (
+                    <div
+                      key={table.id}
+                      className={`absolute flex flex-col items-center justify-center text-white font-bold shadow-lg transition-transform ${isEditMode ? 'cursor-move hover:scale-105' : 'cursor-pointer hover:scale-102'}`}
+                      style={{
+                        left: table.position.x,
+                        top: table.position.y,
+                        width: table.width || 60,
+                        height: table.height || 60,
+                        backgroundColor: getStatusColor(table.status),
+                        borderRadius: table.shape === 'circle' ? '50%' : table.shape === 'rectangle' ? '8px' : '4px',
+                        border: selectedTable?.id === table.id ? '3px solid white' : 'none',
+                        boxShadow: selectedTable?.id === table.id ? '0 0 0 2px black' : undefined
+                      }}
+                      onClick={(e) => handleTableClick(table, e)}
+                      onMouseDown={(e) => handleTableDragStart(table, e)}
+                    >
+                      <span className="text-sm">{table.number}</span>
+                      <span className="text-xs opacity-80">Cap: {table.capacity}</span>
+                      {table.reservation && (
+                        <Badge className="absolute -top-2 -right-2 text-xs bg-white text-black">
+                          {table.reservation.time}
+                        </Badge>
+                      )}
+                      {tableTab && tableTab.isPoolPayment && (
+                        <Badge className="absolute -top-2 -left-2 text-xs bg-green-500 text-white border-0">
+                          Pool
+                        </Badge>
+                      )}
+                      {table.occupancy !== undefined && table.status === 'active' && (
+                        <Badge className="absolute -bottom-2 -right-2 text-xs bg-white text-black">
+                          <Users className="h-3 w-3 mr-1" />
+                          {table.occupancy}
+                        </Badge>
+                      )}
+                      {tableTab && tableTab.total > 0 && (
+                        <Badge className="absolute -bottom-2 -left-2 text-xs bg-yellow-500 text-black border-0">
+                          {formatCurrency(tableTab.total)}
+                        </Badge>
+                      )}
+                    </div>
+                  );
+                })}
 
                 {/* Legend */}
                 <div className="absolute bottom-2 left-2 flex gap-3 bg-white/90 dark:bg-gray-800/90 p-2 rounded-lg text-xs">
@@ -794,9 +842,15 @@ export function EnhancedFloorPlan({
                   <div className="flex items-center justify-between mb-2">
                     <Label className="text-green-700 dark:text-green-300 font-medium">Open Tab / Pool Payment</Label>
                     <Badge variant="outline" className="bg-green-100 text-green-700 border-green-300">
-                      {tableTab ? 'Active Tab' : 'Occupied'}
+                      {tableTab?.isPoolPayment ? 'Pool Payment' : tableTab ? 'Active Tab' : 'Occupied'}
                     </Badge>
                   </div>
+                  {tableTab?.poolCode && (
+                    <div className="flex items-center justify-between text-sm mb-2 p-2 bg-white dark:bg-gray-800 rounded border">
+                      <span className="text-muted-foreground">Pool Code:</span>
+                      <span className="font-mono font-bold text-green-600">{tableTab.poolCode}</span>
+                    </div>
+                  )}
                   <div className="space-y-2">
                     <div className="flex justify-between text-sm">
                       <span className="text-muted-foreground">Table #{selectedTable.number}</span>
