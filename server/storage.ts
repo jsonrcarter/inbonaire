@@ -554,6 +554,12 @@ export interface IStorage {
   getBookingsByBusiness(businessId: number): Promise<Booking[]>;
   getBookingsByCustomer(customerId: number): Promise<Booking[]>;
   updateBookingStatus(id: number, status: string): Promise<Booking>;
+  
+  // Dine-in waitlist methods
+  getDineInWaitlist(businessId: number): Promise<any[]>;
+  addToWaitlist(entry: any): Promise<any>;
+  updateWaitlistEntry(id: number, data: any): Promise<any>;
+  removeFromWaitlist(id: number): Promise<void>;
   createBusinessService(service: InsertBusinessService): Promise<BusinessService>;
   getBusinessServices(businessId: number): Promise<BusinessService[]>;
   getBusinessService(id: number): Promise<BusinessService | undefined>;
@@ -5943,6 +5949,45 @@ export class DatabaseStorage implements IStorage {
     return updatedBooking;
   }
 
+  // Dine-in waitlist methods (stub for MemStorage)
+  private waitlistData: Map<number, any> = new Map();
+  private waitlistCurrentId = 1;
+  
+  async getDineInWaitlist(businessId: number): Promise<any[]> {
+    return Array.from(this.waitlistData.values())
+      .filter(w => w.businessId === businessId)
+      .sort((a, b) => (a.position || 0) - (b.position || 0));
+  }
+
+  async addToWaitlist(entry: any): Promise<any> {
+    const id = this.waitlistCurrentId++;
+    const existingEntries = Array.from(this.waitlistData.values())
+      .filter(w => w.businessId === entry.businessId && w.status === 'WAITING');
+    const nextPosition = existingEntries.length + 1;
+    
+    const newEntry = {
+      id,
+      ...entry,
+      position: nextPosition,
+      status: 'WAITING',
+      createdAt: new Date()
+    };
+    this.waitlistData.set(id, newEntry);
+    return newEntry;
+  }
+
+  async updateWaitlistEntry(id: number, data: any): Promise<any> {
+    const entry = this.waitlistData.get(id);
+    if (!entry) throw new Error("Waitlist entry not found");
+    const updated = { ...entry, ...data };
+    this.waitlistData.set(id, updated);
+    return updated;
+  }
+
+  async removeFromWaitlist(id: number): Promise<void> {
+    this.waitlistData.delete(id);
+  }
+
   // Business Service methods
   async getBusinessServices(businessId: number): Promise<BusinessService[]> {
     return Array.from(this.businessServices.values()).filter(s => s.businessId === businessId);
@@ -7437,6 +7482,52 @@ export class DatabaseStorage implements IStorage {
     await db.delete(bookings).where(eq(bookings.id, id));
   }
 
+  // Dine-in waitlist methods - Real database implementation
+  async getDineInWaitlist(businessId: number): Promise<any[]> {
+    const result = await db.execute(sql`
+      SELECT * FROM dine_in_waitlist 
+      WHERE business_id = ${businessId} 
+      ORDER BY position ASC, created_at ASC
+    `);
+    return result.rows || [];
+  }
+
+  async addToWaitlist(entry: any): Promise<any> {
+    const positionResult = await db.execute(sql`
+      SELECT COALESCE(MAX(position), 0) + 1 as next_position 
+      FROM dine_in_waitlist 
+      WHERE business_id = ${entry.businessId} AND status = 'WAITING'
+    `);
+    const nextPosition = (positionResult.rows?.[0] as any)?.next_position || 1;
+    
+    const result = await db.execute(sql`
+      INSERT INTO dine_in_waitlist (business_id, user_id, customer_name, customer_phone, customer_email, party_size, preferred_date, preferred_time_slot, notes, status, position, created_at)
+      VALUES (${entry.businessId}, ${entry.userId || null}, ${entry.customerName}, ${entry.customerPhone}, ${entry.customerEmail || null}, ${entry.partySize || 2}, ${entry.preferredDate}, ${entry.preferredTimeSlot || null}, ${entry.notes || null}, 'WAITING', ${nextPosition}, NOW())
+      RETURNING *
+    `);
+    return result.rows?.[0];
+  }
+
+  async updateWaitlistEntry(id: number, data: any): Promise<any> {
+    const updates: string[] = [];
+    if (data.status) updates.push(`status = '${data.status}'`);
+    if (data.position !== undefined) updates.push(`position = ${data.position}`);
+    if (data.notifiedAt) updates.push(`notified_at = NOW()`);
+    if (data.seatedAt) updates.push(`seated_at = NOW()`);
+    
+    const result = await db.execute(sql`
+      UPDATE dine_in_waitlist 
+      SET ${sql.raw(updates.join(', '))}
+      WHERE id = ${id}
+      RETURNING *
+    `);
+    return result.rows?.[0];
+  }
+
+  async removeFromWaitlist(id: number): Promise<void> {
+    await db.execute(sql`DELETE FROM dine_in_waitlist WHERE id = ${id}`);
+  }
+
   // Business Services methods - Real database implementation
   async getBusinessServices(businessId: number): Promise<BusinessService[]> {
     return await db.select().from(businessServices)
@@ -8607,6 +8698,67 @@ export class DatabaseStorage implements IStorage {
       }).returning();
       return created;
     }
+  }
+
+  async updateBusinessStaffWorkHoursSettings(businessId: number, data: { regularHoursPerWeek: number; overtimeMultiplier: string }): Promise<BusinessStaffSettings> {
+    const existing = await this.getBusinessStaffSettings(businessId);
+    
+    if (existing) {
+      const [updated] = await db.update(businessStaffSettings)
+        .set({ 
+          regularHoursPerWeek: data.regularHoursPerWeek,
+          overtimeMultiplier: data.overtimeMultiplier,
+          updatedAt: new Date() 
+        })
+        .where(eq(businessStaffSettings.businessId, businessId))
+        .returning();
+      return updated;
+    } else {
+      const [created] = await db.insert(businessStaffSettings).values({
+        businessId,
+        regularHoursPerWeek: data.regularHoursPerWeek,
+        overtimeMultiplier: data.overtimeMultiplier,
+        createdAt: new Date(),
+        updatedAt: new Date()
+      }).returning();
+      return created;
+    }
+  }
+
+  async getBusinessTipsSummary(businessId: number): Promise<{ today: string; thisWeek: string; thisMonth: string }> {
+    const now = new Date();
+    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const startOfWeek = new Date(now.getFullYear(), now.getMonth(), now.getDate() - now.getDay());
+    const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+
+    const orders = await db.select({
+      tipAmount: newOrders.tipAmount,
+      createdAt: newOrders.createdAt
+    }).from(newOrders).where(
+      and(
+        eq(newOrders.businessId, businessId),
+        gte(newOrders.createdAt, startOfMonth)
+      )
+    );
+
+    let todayTips = 0;
+    let weekTips = 0;
+    let monthTips = 0;
+
+    for (const order of orders) {
+      const tip = parseFloat(order.tipAmount || '0');
+      const orderDate = order.createdAt ? new Date(order.createdAt) : new Date();
+      
+      if (orderDate >= startOfToday) todayTips += tip;
+      if (orderDate >= startOfWeek) weekTips += tip;
+      monthTips += tip;
+    }
+
+    return {
+      today: todayTips.toFixed(2),
+      thisWeek: weekTips.toFixed(2),
+      thisMonth: monthTips.toFixed(2)
+    };
   }
 
   // ============================================================================

@@ -35,6 +35,8 @@ import {
   MapPin
 } from "lucide-react";
 import { demoTables, demoReservations, demoFloorZones, demoWalls } from "@/lib/demo-data";
+import { useOpenTabsStore } from "@/lib/open-tabs-store";
+import { formatCurrency } from "@/lib/utils/formatting";
 
 interface Reservation {
   id: number;
@@ -181,6 +183,15 @@ export function EnhancedFloorPlan({
 }: EnhancedFloorPlanProps) {
   const { toast } = useToast();
   const canvasRef = useRef<HTMLDivElement>(null);
+  const openTabsStore = useOpenTabsStore();
+  const activeTabs = openTabsStore.getActiveTabs();
+  
+  const getTableOpenTab = (tableNumber: string) => {
+    return activeTabs.find(tab => 
+      tab.customerName?.includes(`Table ${tableNumber}`) || 
+      tab.id.includes(`T${tableNumber}`)
+    );
+  };
   
   // Fetch real orders to update table status
   const { data: apiOrders = [] } = useQuery<any[]>({
@@ -775,6 +786,76 @@ export function EnhancedFloorPlan({
                 <p className="text-sm text-muted-foreground">{selectedTable.reservation.time} • {selectedTable.reservation.guests} guests</p>
               </div>
             )}
+
+            {selectedTable?.status === 'active' && (() => {
+              const tableTab = getTableOpenTab(selectedTable.number);
+              return (
+                <div className="p-3 bg-green-50 dark:bg-green-950/20 rounded-lg border border-green-200 dark:border-green-800">
+                  <div className="flex items-center justify-between mb-2">
+                    <Label className="text-green-700 dark:text-green-300 font-medium">Open Tab / Pool Payment</Label>
+                    <Badge variant="outline" className="bg-green-100 text-green-700 border-green-300">
+                      {tableTab ? 'Active Tab' : 'Occupied'}
+                    </Badge>
+                  </div>
+                  <div className="space-y-2">
+                    <div className="flex justify-between text-sm">
+                      <span className="text-muted-foreground">Table #{selectedTable.number}</span>
+                      <span className="font-medium">{selectedTable.occupancy || 2} guests</span>
+                    </div>
+                    {tableTab ? (
+                      <>
+                        <div className="flex justify-between text-sm">
+                          <span className="text-muted-foreground">Items</span>
+                          <span className="font-medium">{tableTab.items.length} items</span>
+                        </div>
+                        <div className="flex justify-between text-sm">
+                          <span className="text-muted-foreground">Running Total</span>
+                          <span className="font-bold text-green-600">{formatCurrency(tableTab.total)}</span>
+                        </div>
+                        {tableTab.items.length > 0 && (
+                          <div className="border-t pt-2 mt-2 max-h-20 overflow-y-auto">
+                            {tableTab.items.slice(0, 3).map((item, idx) => (
+                              <div key={idx} className="flex justify-between text-xs text-muted-foreground">
+                                <span>{item.quantity}x {item.name}</span>
+                                <span>{formatCurrency(item.price * item.quantity)}</span>
+                              </div>
+                            ))}
+                            {tableTab.items.length > 3 && (
+                              <p className="text-xs text-muted-foreground">+{tableTab.items.length - 3} more items...</p>
+                            )}
+                          </div>
+                        )}
+                      </>
+                    ) : (
+                      <div className="flex justify-between text-sm">
+                        <span className="text-muted-foreground">Running Total</span>
+                        <span className="font-bold text-green-600">$0.00</span>
+                      </div>
+                    )}
+                    <div className="flex gap-2 mt-3">
+                      <Button size="sm" variant="outline" className="flex-1" onClick={() => {
+                        toast({ title: "Add Items", description: "Navigate to POS to add items to this table's tab" });
+                      }}>
+                        Add Items
+                      </Button>
+                      <Button size="sm" className="flex-1 bg-green-600 hover:bg-green-700" onClick={() => {
+                        if (tableTab) {
+                          openTabsStore.closeTab(tableTab.id);
+                          toast({ title: "Tab Closed", description: `Tab for Table ${selectedTable.number} has been closed` });
+                        } else {
+                          toast({ title: "Close Tab", description: "Ready to process payment for this table" });
+                        }
+                      }}>
+                        Close Tab
+                      </Button>
+                    </div>
+                    <p className="text-xs text-muted-foreground text-center mt-2">
+                      Click "Close Tab" to process payment or split bill
+                    </p>
+                  </div>
+                </div>
+              );
+            })()}
 
             <Separator />
 

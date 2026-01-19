@@ -54,6 +54,8 @@ interface MenuItem {
   dietary?: string[];
   popular?: boolean;
   isPopular?: boolean;
+  isSeasonal?: boolean;
+  isSpecial?: boolean;
   sizeKidsAvailable?: boolean;
   sizeSmallAvailable?: boolean;
   sizeLargeAvailable?: boolean;
@@ -890,6 +892,16 @@ export function RestaurantLayout({
                                         Popular
                                       </Badge>
                                     )}
+                                    {item.isSeasonal && (
+                                      <Badge className="text-xs bg-orange-500 hover:bg-orange-600 text-white">
+                                        Seasonal
+                                      </Badge>
+                                    )}
+                                    {item.isSpecial && (
+                                      <Badge className="text-xs bg-gradient-to-r from-amber-500 to-yellow-400 hover:from-amber-600 hover:to-yellow-500 text-white">
+                                        Chef's Special
+                                      </Badge>
+                                    )}
                                     {isManualMode(item.quantityMode) && item.availableQuantity !== null && item.availableQuantity !== undefined && item.availableQuantity <= 5 && item.availableQuantity > 0 && (
                                       <Badge variant="outline" className="text-xs text-orange-600 border-orange-600">
                                         Only {item.availableQuantity} left
@@ -1241,13 +1253,23 @@ export function RestaurantLayout({
                   />
                   {/* Fade-out gradient on right edge (only on md+ screens) */}
                   <div className="hidden md:block absolute inset-y-0 right-0 w-16 bg-gradient-to-l from-background to-transparent pointer-events-none"></div>
-                  {selectedMenuItem.popular && (
-                    <div className="absolute top-3 left-3">
+                  <div className="absolute top-3 left-3 flex flex-wrap gap-1">
+                    {selectedMenuItem.popular && (
                       <Badge className="text-sm px-3 py-1">
                         Popular
                       </Badge>
-                    </div>
-                  )}
+                    )}
+                    {selectedMenuItem.isSeasonal && (
+                      <Badge className="text-sm px-3 py-1 bg-orange-500 hover:bg-orange-600 text-white">
+                        Seasonal
+                      </Badge>
+                    )}
+                    {selectedMenuItem.isSpecial && (
+                      <Badge className="text-sm px-3 py-1 bg-gradient-to-r from-amber-500 to-yellow-400 text-white">
+                        Chef's Special
+                      </Badge>
+                    )}
+                  </div>
                 </div>
 
                 {/* Right Side - All Details */}

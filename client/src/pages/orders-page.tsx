@@ -10,7 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Store, Clock, CheckCircle, XCircle, Package, ShoppingCart, Receipt, ClipboardList, UtensilsCrossed, Briefcase, Car, Ticket, CreditCard, Users, Plus, X } from "lucide-react";
+import { Store, Clock, CheckCircle, XCircle, Package, ShoppingCart, Receipt, ClipboardList, UtensilsCrossed, Briefcase, Car, Ticket, CreditCard, Users, Plus, X, CalendarCheck } from "lucide-react";
 import { formatCurrency } from "@/lib/utils/formatting";
 import { useLanguage } from "@/hooks/use-language";
 import { RestaurantPOS } from "@/components/business/pos/restaurant-pos-new";
@@ -31,6 +31,11 @@ export default function OrdersPage() {
 
   const { data: myPurchases = [], isLoading: loadingPurchases } = useQuery<any[]>({
     queryKey: ['/api/orders'],
+    enabled: !!user,
+  });
+
+  const { data: myBookings = [], isLoading: loadingBookings } = useQuery<any[]>({
+    queryKey: ['/api/bookings'],
     enabled: !!user,
   });
 
@@ -445,10 +450,19 @@ export default function OrdersPage() {
       
       <div className="container mx-auto px-4 py-6">
         <Tabs defaultValue="orders" className="w-full">
-          <TabsList className="grid w-full grid-cols-2 h-auto p-1 mb-4">
+          <TabsList className="grid w-full grid-cols-3 h-auto p-1 mb-4">
             <TabsTrigger value="orders" className="flex items-center gap-2 py-3">
               <ClipboardList className="h-4 w-4" />
               <span>My Orders</span>
+            </TabsTrigger>
+            <TabsTrigger value="bookings" className="flex items-center gap-2 py-3">
+              <CalendarCheck className="h-4 w-4" />
+              <span>Bookings</span>
+              {myBookings.length > 0 && (
+                <Badge variant="secondary" className="ml-1 h-5 w-5 p-0 flex items-center justify-center text-xs">
+                  {myBookings.length}
+                </Badge>
+              )}
             </TabsTrigger>
             <TabsTrigger value="tabs" className="flex items-center gap-2 py-3">
               <CreditCard className="h-4 w-4" />
@@ -467,6 +481,81 @@ export default function OrdersPage() {
               loading={loadingPurchases}
               emptyMessage={t('orders.noOrdersExplore')}
             />
+          </TabsContent>
+          
+          <TabsContent value="bookings">
+            {loadingBookings ? (
+              <div className="space-y-4">
+                {[1, 2].map((i) => (
+                  <Card key={i} className="animate-pulse">
+                    <CardContent className="p-4">
+                      <div className="h-4 bg-muted rounded w-3/4 mb-3"></div>
+                      <div className="h-3 bg-muted rounded w-1/2"></div>
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            ) : myBookings.length === 0 ? (
+              <Card>
+                <CardContent className="text-center py-12">
+                  <CalendarCheck className="h-16 w-16 mx-auto mb-4 opacity-20" />
+                  <p className="text-muted-foreground">No bookings yet</p>
+                  <p className="text-sm text-muted-foreground mt-1">
+                    Make a reservation at a restaurant or book a service
+                  </p>
+                </CardContent>
+              </Card>
+            ) : (
+              <div className="space-y-4">
+                {myBookings.map((booking: any) => (
+                  <Card key={booking.id} className="overflow-hidden border-l-4 border-l-primary">
+                    <CardContent className="p-4">
+                      <div className="flex items-start justify-between mb-3">
+                        <div>
+                          <h3 className="font-semibold">Booking #{booking.id}</h3>
+                          <p className="text-sm text-muted-foreground">
+                            {booking.startTime ? new Date(booking.startTime).toLocaleDateString() : 'Date pending'}
+                          </p>
+                          <p className="text-sm text-muted-foreground">
+                            {booking.startTime ? new Date(booking.startTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''}
+                          </p>
+                        </div>
+                        <Badge 
+                          variant={booking.status === 'CONFIRMED' ? 'default' : 
+                                   booking.status === 'COMPLETED' ? 'secondary' : 
+                                   booking.status === 'CANCELLED' ? 'destructive' : 'outline'}
+                        >
+                          {booking.status}
+                        </Badge>
+                      </div>
+                      
+                      {booking.notes && (
+                        <p className="text-sm text-muted-foreground border-t pt-2 mt-2">
+                          {booking.notes}
+                        </p>
+                      )}
+                      
+                      {booking.status === 'PENDING' && (
+                        <div className="bg-yellow-50 dark:bg-yellow-900/20 p-2 rounded mt-2">
+                          <p className="text-sm text-yellow-700 dark:text-yellow-400">
+                            Awaiting confirmation from the business
+                          </p>
+                        </div>
+                      )}
+                      
+                      {booking.status === 'CONFIRMED' && (
+                        <div className="bg-green-50 dark:bg-green-900/20 p-2 rounded mt-2">
+                          <p className="text-sm text-green-700 dark:text-green-400 flex items-center gap-2">
+                            <CheckCircle className="h-4 w-4" />
+                            Your booking is confirmed!
+                          </p>
+                        </div>
+                      )}
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            )}
           </TabsContent>
           
           <TabsContent value="tabs">

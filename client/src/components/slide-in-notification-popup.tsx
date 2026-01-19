@@ -314,3 +314,59 @@ export function useMockNotificationTrigger(userId?: number, userRole?: string) {
 export function MockNotificationTrigger() {
   return null;
 }
+
+export function useBookingReminderNotifications(userId?: number) {
+  const context = useContext(NotificationContext);
+  const checkedBookingsRef = useRef<Set<number>>(new Set());
+  
+  useEffect(() => {
+    if (!context || !userId) return;
+    
+    const checkBookingReminders = async () => {
+      try {
+        const response = await fetch('/api/bookings', { credentials: 'include' });
+        if (!response.ok) return;
+        
+        const bookings = await response.json();
+        const now = new Date();
+        const twelveHoursFromNow = new Date(now.getTime() + 12 * 60 * 60 * 1000);
+        
+        bookings.forEach((booking: any) => {
+          if (checkedBookingsRef.current.has(booking.id)) return;
+          if (booking.status !== 'CONFIRMED' && booking.status !== 'PENDING') return;
+          
+          const bookingTime = new Date(booking.startTime);
+          const timeDiff = bookingTime.getTime() - now.getTime();
+          const hoursUntilBooking = timeDiff / (1000 * 60 * 60);
+          
+          if (hoursUntilBooking > 0 && hoursUntilBooking <= 12) {
+            checkedBookingsRef.current.add(booking.id);
+            
+            const timeDisplay = hoursUntilBooking < 1 
+              ? `${Math.round(hoursUntilBooking * 60)} minutes`
+              : hoursUntilBooking < 2 
+                ? 'about 1 hour'
+                : `about ${Math.round(hoursUntilBooking)} hours`;
+            
+            context.enqueue({
+              sender: {
+                displayName: 'Booking Reminder',
+              },
+              type: 'Booking Reminder',
+              details: `Your booking #${booking.id} is coming up in ${timeDisplay}!`,
+              icon: 'event',
+              deepLink: '/orders',
+            });
+          }
+        });
+      } catch (error) {
+        console.error('Failed to check booking reminders:', error);
+      }
+    };
+    
+    checkBookingReminders();
+    const interval = setInterval(checkBookingReminders, 30 * 60 * 1000);
+    
+    return () => clearInterval(interval);
+  }, [userId, context]);
+}

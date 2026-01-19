@@ -16,7 +16,7 @@ import { NotificationProvider } from '@/hooks/use-notifications';
 import { LocationProvider } from '@/hooks/use-location';
 import { TourProvider } from '@/hooks/use-user-tour';
 import { SwipeNavigationProvider } from '@/contexts/swipe-navigation-context';
-import { NotificationProvider as SlideInNotificationProvider, useMockNotificationTrigger } from '@/components/slide-in-notification-popup';
+import { NotificationProvider as SlideInNotificationProvider, useMockNotificationTrigger, useBookingReminderNotifications } from '@/components/slide-in-notification-popup';
 
 // Import pages
 import HomePage from '@/pages/home-page';
@@ -91,6 +91,7 @@ function DashboardRedirect() {
 function MockNotificationTriggerWrapper() {
   const { user } = useAuth();
   useMockNotificationTrigger(user?.id, user?.role);
+  useBookingReminderNotifications(user?.id);
   return null;
 }
 

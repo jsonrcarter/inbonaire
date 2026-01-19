@@ -198,6 +198,10 @@ export const businesses = pgTable("businesses", {
   // Layout preferences
   layoutStyle: text("layout_style"), // "restaurant", "retail", "service"
   displayMode: text("display_mode").default("grid"), // "grid", "list", "card"
+  
+  // Video support
+  videoEnabled: boolean("video_enabled").default(false), // Toggle for video upload functionality
+  videoUrl: text("video_url"), // URL to business intro/promo video
 
   // Subscription & Billing
   subscriptionType: subscriptionTypeEnum("subscription_type").default('NONE'),
@@ -812,6 +816,38 @@ export const insertBusinessBookingSettingsSchema = createInsertSchema(businessBo
   createdAt: true,
   updatedAt: true,
 });
+
+// Dine-in waitlist for when fully booked
+export const dineInWaitlistStatusEnum = pgEnum('dine_in_waitlist_status', ['WAITING', 'NOTIFIED', 'SEATED', 'CANCELLED', 'NO_SHOW']);
+
+export const dineInWaitlist = pgTable("dine_in_waitlist", {
+  id: serial("id").primaryKey(),
+  businessId: integer("business_id").notNull(),
+  userId: integer("user_id"),
+  customerName: text("customer_name").notNull(),
+  customerPhone: text("customer_phone").notNull(),
+  customerEmail: text("customer_email"),
+  partySize: integer("party_size").notNull().default(2),
+  preferredDate: timestamp("preferred_date").notNull(),
+  preferredTimeSlot: text("preferred_time_slot"), // "lunch", "dinner", "12:00-14:00"
+  notes: text("notes"),
+  status: dineInWaitlistStatusEnum("status").default('WAITING'),
+  position: integer("position"), // Queue position
+  notifiedAt: timestamp("notified_at"),
+  seatedAt: timestamp("seated_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertDineInWaitlistSchema = createInsertSchema(dineInWaitlist).omit({
+  id: true,
+  position: true,
+  notifiedAt: true,
+  seatedAt: true,
+  createdAt: true,
+});
+
+export type DineInWaitlist = typeof dineInWaitlist.$inferSelect;
+export type InsertDineInWaitlist = z.infer<typeof insertDineInWaitlistSchema>;
 
 // Type exports for booking system
 export type Booking = typeof bookings.$inferSelect;
@@ -1436,6 +1472,8 @@ export const menuItems = pgTable("menu_items", {
   imageUrl: text("image_url"),
   isAvailable: boolean("is_available").default(true),
   isPopular: boolean("is_popular").default(false),
+  isSeasonal: boolean("is_seasonal").default(false),
+  isSpecial: boolean("is_special").default(false),
   sizeKidsAvailable: boolean("size_kids_available").default(false),
   sizeSmallAvailable: boolean("size_small_available").default(true),
   sizeLargeAvailable: boolean("size_large_available").default(true),
@@ -2591,11 +2629,13 @@ export const insertSupportCannedResponseSchema = createInsertSchema(supportCanne
 export type SupportCannedResponse = typeof supportCannedResponses.$inferSelect;
 export type InsertSupportCannedResponse = z.infer<typeof insertSupportCannedResponseSchema>;
 
-// Inventory suppliers table
+// Inventory suppliers table - supports linking to inBonaire businesses
 export const inventorySuppliers = pgTable("inventory_suppliers", {
   id: serial("id").primaryKey(),
   businessId: integer("business_id").notNull(),
   name: text("name").notNull(),
+  linkedBusinessId: integer("linked_business_id"), // Link to another inBonaire business as supplier
+  linkedBusinessAccountNumber: text("linked_business_account_number"), // Business account number for reference
   contactName: text("contact_name"),
   email: text("email"),
   phone: text("phone"),
@@ -3014,11 +3054,13 @@ export const insertEmployeeScheduleSchema = createInsertSchema(employeeSchedules
 export type EmployeeSchedule = typeof employeeSchedules.$inferSelect;
 export type InsertEmployeeSchedule = z.infer<typeof insertEmployeeScheduleSchema>;
 
-// Business Staff Settings - password for editing schedules
+// Business Staff Settings - password for editing schedules and work hour configuration
 export const businessStaffSettings = pgTable("business_staff_settings", {
   id: serial("id").primaryKey(),
   businessId: integer("business_id").notNull().unique(),
   staffEditPassword: text("staff_edit_password"), // Hashed password for schedule editing
+  regularHoursPerWeek: integer("regular_hours_per_week").default(40), // Regular work hours for overtime tracking
+  overtimeMultiplier: decimal("overtime_multiplier", { precision: 3, scale: 2 }).default('1.50'), // Overtime pay multiplier
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });

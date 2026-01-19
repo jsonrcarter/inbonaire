@@ -136,6 +136,56 @@ const PERMISSIONS = [
 
 const EDIT_MODE_DURATION = 30 * 60; // 30 minutes in seconds
 
+// Tips Summary Card Component
+function TipsSummaryCard() {
+  interface TipsData {
+    today: string;
+    thisWeek: string;
+    thisMonth: string;
+  }
+  const { data: tipsData, isLoading } = useQuery<TipsData>({
+    queryKey: ["/api/business/tips-summary"],
+  });
+
+  const displayData = tipsData || { today: '0.00', thisWeek: '0.00', thisMonth: '0.00' };
+
+  return (
+    <Card className="border-green-200 bg-green-50/30">
+      <CardHeader className="pb-3">
+        <CardTitle className="text-base flex items-center gap-2">
+          <Star className="h-4 w-4 text-green-600" />
+          Tips Summary
+        </CardTitle>
+        <CardDescription>Track tips collected from customer orders</CardDescription>
+      </CardHeader>
+      <CardContent>
+        {isLoading ? (
+          <div className="flex gap-8 animate-pulse">
+            <div className="h-10 w-20 bg-muted rounded"></div>
+            <div className="h-10 w-20 bg-muted rounded"></div>
+            <div className="h-10 w-20 bg-muted rounded"></div>
+          </div>
+        ) : (
+          <div className="flex flex-wrap gap-8">
+            <div>
+              <p className="text-sm text-muted-foreground">Today</p>
+              <p className="text-2xl font-bold text-green-600">${displayData.today}</p>
+            </div>
+            <div>
+              <p className="text-sm text-muted-foreground">This Week</p>
+              <p className="text-2xl font-bold text-green-600">${displayData.thisWeek}</p>
+            </div>
+            <div>
+              <p className="text-sm text-muted-foreground">This Month</p>
+              <p className="text-2xl font-bold text-green-600">${displayData.thisMonth}</p>
+            </div>
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
 export function EnhancedStaffManagement() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -230,6 +280,18 @@ export function EnhancedStaffManagement() {
   const { data: apiSchedules = [] } = useQuery<Schedule[]>({
     queryKey: ["/api/business/staff/schedules"],
   });
+
+  // Staff settings for work hours configuration
+  interface StaffSettings {
+    regularHoursPerWeek: number;
+    overtimeMultiplier: string;
+  }
+  const { data: staffSettings } = useQuery<StaffSettings>({
+    queryKey: ["/api/business/staff/settings"],
+  });
+  const [editingWorkHours, setEditingWorkHours] = useState(false);
+  const [workHoursInput, setWorkHoursInput] = useState(40);
+  const [overtimeMultiplierInput, setOvertimeMultiplierInput] = useState("1.50");
 
   // Use API data if available and no errors, otherwise use demo data
   const employees = (!employeesError && apiEmployees.length > 0) ? apiEmployees : mockEmployees;
@@ -334,6 +396,21 @@ export function EnhancedStaffManagement() {
       queryClient.invalidateQueries({ queryKey: ["/api/business/staff/schedules"] });
       setShowShiftDialog(false);
       toast({ title: "Schedule updated" });
+    },
+  });
+
+  const updateStaffSettingsMutation = useMutation({
+    mutationFn: async (data: { regularHoursPerWeek: number; overtimeMultiplier: string }) => {
+      const res = await apiRequest("POST", "/api/business/staff/settings", data);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/business/staff/settings"] });
+      setEditingWorkHours(false);
+      toast({ title: "Work hours settings updated" });
+    },
+    onError: () => {
+      toast({ title: "Failed to update settings", variant: "destructive" });
     },
   });
 
@@ -473,6 +550,90 @@ export function EnhancedStaffManagement() {
 
         {/* Staff Tab */}
         <TabsContent value="staff" className="space-y-6 mt-6">
+          {/* Work Hours Settings Card */}
+          <Card className="border-blue-200 bg-blue-50/30">
+            <CardHeader className="pb-3">
+              <div className="flex items-center justify-between">
+                <div>
+                  <CardTitle className="text-base flex items-center gap-2">
+                    <Timer className="h-4 w-4" />
+                    Work Hours Settings
+                  </CardTitle>
+                  <CardDescription>Configure regular work hours for overtime tracking</CardDescription>
+                </div>
+                {isEditMode && !editingWorkHours && (
+                  <Button variant="outline" size="sm" onClick={() => {
+                    setWorkHoursInput(staffSettings?.regularHoursPerWeek || 40);
+                    setOvertimeMultiplierInput(staffSettings?.overtimeMultiplier || "1.50");
+                    setEditingWorkHours(true);
+                  }}>
+                    <Edit className="h-3 w-3 mr-1" />
+                    Edit
+                  </Button>
+                )}
+              </div>
+            </CardHeader>
+            <CardContent>
+              {editingWorkHours ? (
+                <div className="flex flex-wrap gap-4 items-end">
+                  <div className="space-y-1">
+                    <Label className="text-sm">Regular Hours/Week</Label>
+                    <Input
+                      type="number"
+                      value={workHoursInput}
+                      onChange={(e) => setWorkHoursInput(Number(e.target.value))}
+                      className="w-28"
+                      min={1}
+                      max={168}
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-sm">Overtime Multiplier</Label>
+                    <Input
+                      type="number"
+                      step="0.25"
+                      value={overtimeMultiplierInput}
+                      onChange={(e) => setOvertimeMultiplierInput(e.target.value)}
+                      className="w-28"
+                      min={1}
+                      max={5}
+                    />
+                  </div>
+                  <div className="flex gap-2">
+                    <Button
+                      size="sm"
+                      onClick={() => updateStaffSettingsMutation.mutate({
+                        regularHoursPerWeek: workHoursInput,
+                        overtimeMultiplier: overtimeMultiplierInput
+                      })}
+                      disabled={updateStaffSettingsMutation.isPending}
+                    >
+                      <Check className="h-3 w-3 mr-1" />
+                      Save
+                    </Button>
+                    <Button variant="outline" size="sm" onClick={() => setEditingWorkHours(false)}>
+                      <X className="h-3 w-3" />
+                    </Button>
+                  </div>
+                </div>
+              ) : (
+                <div className="flex gap-8">
+                  <div>
+                    <p className="text-sm text-muted-foreground">Regular Hours/Week</p>
+                    <p className="text-2xl font-bold text-blue-600">{staffSettings?.regularHoursPerWeek || 40}h</p>
+                  </div>
+                  <div>
+                    <p className="text-sm text-muted-foreground">Overtime Rate</p>
+                    <p className="text-2xl font-bold text-orange-600">{staffSettings?.overtimeMultiplier || "1.50"}x</p>
+                  </div>
+                  <div className="text-xs text-muted-foreground mt-auto">
+                    Hours exceeding {staffSettings?.regularHoursPerWeek || 40}/week are flagged as overtime
+                  </div>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
           <div className="flex items-center justify-between">
             <h3 className="text-lg font-semibold">Staff Directory</h3>
             {isEditMode && (
@@ -664,6 +825,9 @@ export function EnhancedStaffManagement() {
               Display QR codes for employees to scan when clocking in or out
             </p>
           </div>
+
+          {/* Tips Summary Card */}
+          <TipsSummaryCard />
 
           {/* QR Codes Section - Always visible with demo fallback */}
           <Card>

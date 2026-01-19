@@ -46,6 +46,8 @@ const menuItemSchema = z.object({
   sizeKidsAvailable: z.boolean().default(false),
   sizeSmallAvailable: z.boolean().default(true),
   sizeLargeAvailable: z.boolean().default(true),
+  isSeasonal: z.boolean().default(false),
+  isSpecial: z.boolean().default(false),
 });
 
 const DIETARY_TAGS = [
@@ -95,6 +97,8 @@ export function MenuItemUploadForm({ businessId }: MenuItemUploadFormProps) {
       sizeKidsAvailable: false,
       sizeSmallAvailable: true,
       sizeLargeAvailable: true,
+      isSeasonal: false,
+      isSpecial: false,
     },
   });
 
@@ -458,6 +462,50 @@ export function MenuItemUploadForm({ businessId }: MenuItemUploadFormProps) {
                   <div>
                     <FormLabel className="text-sm font-medium">Large</FormLabel>
                     <p className="text-xs text-muted-foreground">150% of price</p>
+                  </div>
+                </FormItem>
+              )}
+            />
+          </div>
+        </div>
+
+        {/* Seasonal & Special Flags */}
+        <div className="space-y-3">
+          <FormLabel>Menu Item Flags</FormLabel>
+          <p className="text-xs text-muted-foreground">Mark items as seasonal or chef's special to highlight them to customers.</p>
+          <div className="grid grid-cols-2 gap-4">
+            <FormField
+              control={form.control}
+              name="isSeasonal"
+              render={({ field }) => (
+                <FormItem className="flex items-center gap-2 space-y-0 border rounded-lg p-3 border-orange-200 bg-orange-50/50">
+                  <FormControl>
+                    <Switch
+                      checked={field.value}
+                      onCheckedChange={field.onChange}
+                    />
+                  </FormControl>
+                  <div>
+                    <FormLabel className="text-sm font-medium">Seasonal</FormLabel>
+                    <p className="text-xs text-muted-foreground">Limited time item</p>
+                  </div>
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="isSpecial"
+              render={({ field }) => (
+                <FormItem className="flex items-center gap-2 space-y-0 border rounded-lg p-3 border-amber-200 bg-amber-50/50">
+                  <FormControl>
+                    <Switch
+                      checked={field.value}
+                      onCheckedChange={field.onChange}
+                    />
+                  </FormControl>
+                  <div>
+                    <FormLabel className="text-sm font-medium">Chef's Special</FormLabel>
+                    <p className="text-xs text-muted-foreground">Featured dish</p>
                   </div>
                 </FormItem>
               )}

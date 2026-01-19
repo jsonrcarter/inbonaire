@@ -5915,6 +5915,66 @@ app.post("/api/business/setup", async (req, res) => {
   });
 
   // =====================================================
+  // DINE-IN WAITLIST API ROUTES
+  // =====================================================
+
+  // Get waitlist for a business
+  app.get("/api/business/:businessId/waitlist", async (req, res) => {
+    try {
+      const businessId = parseInt(req.params.businessId);
+      const waitlist = await storage.getDineInWaitlist(businessId);
+      res.json(waitlist);
+    } catch (error) {
+      logger.error("Error fetching waitlist:", error);
+      res.status(500).json({ message: "Failed to fetch waitlist" });
+    }
+  });
+
+  // Add to waitlist
+  app.post("/api/business/:businessId/waitlist", async (req, res) => {
+    try {
+      const businessId = parseInt(req.params.businessId);
+      const userId = req.isAuthenticated() ? req.user.id : null;
+      
+      const entryData = {
+        ...req.body,
+        businessId,
+        userId
+      };
+      
+      const entry = await storage.addToWaitlist(entryData);
+      res.status(201).json(entry);
+    } catch (error) {
+      logger.error("Error adding to waitlist:", error);
+      res.status(500).json({ message: "Failed to add to waitlist" });
+    }
+  });
+
+  // Update waitlist entry (mark as notified, seated, etc.)
+  app.patch("/api/business/:businessId/waitlist/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const updated = await storage.updateWaitlistEntry(id, req.body);
+      res.json(updated);
+    } catch (error) {
+      logger.error("Error updating waitlist entry:", error);
+      res.status(500).json({ message: "Failed to update waitlist entry" });
+    }
+  });
+
+  // Remove from waitlist
+  app.delete("/api/business/:businessId/waitlist/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      await storage.removeFromWaitlist(id);
+      res.status(204).send();
+    } catch (error) {
+      logger.error("Error removing from waitlist:", error);
+      res.status(500).json({ message: "Failed to remove from waitlist" });
+    }
+  });
+
+  // =====================================================
   // BUSINESS SERVICES API ROUTES
   // =====================================================
 
@@ -12969,6 +13029,62 @@ app.post("/api/business/setup", async (req, res) => {
     } catch (error: any) {
       logger.error('Error checking password status:', error);
       res.status(500).json({ error: 'Failed to check password status' });
+    }
+  });
+
+  // Get staff work hours settings
+  app.get('/api/business/staff/settings', authMiddleware, async (req, res) => {
+    try {
+      const business = await storage.getBusinessByOwner(req.user!.id);
+      if (!business) {
+        return res.status(404).json({ error: 'Business not found' });
+      }
+
+      const settings = await storage.getBusinessStaffSettings(business.id);
+      res.json({
+        regularHoursPerWeek: settings?.regularHoursPerWeek ?? 40,
+        overtimeMultiplier: settings?.overtimeMultiplier ?? '1.50'
+      });
+    } catch (error: any) {
+      logger.error('Error fetching staff settings:', error);
+      res.status(500).json({ error: 'Failed to fetch staff settings' });
+    }
+  });
+
+  // Update staff work hours settings
+  app.post('/api/business/staff/settings', authMiddleware, async (req, res) => {
+    try {
+      const business = await storage.getBusinessByOwner(req.user!.id);
+      if (!business) {
+        return res.status(404).json({ error: 'Business not found' });
+      }
+
+      const { regularHoursPerWeek, overtimeMultiplier } = req.body;
+      await storage.updateBusinessStaffWorkHoursSettings(business.id, {
+        regularHoursPerWeek: regularHoursPerWeek ?? 40,
+        overtimeMultiplier: overtimeMultiplier ?? '1.50'
+      });
+      
+      res.json({ success: true });
+    } catch (error: any) {
+      logger.error('Error updating staff settings:', error);
+      res.status(500).json({ error: 'Failed to update staff settings' });
+    }
+  });
+
+  // Get tips summary for business
+  app.get('/api/business/tips-summary', authMiddleware, async (req, res) => {
+    try {
+      const business = await storage.getBusinessByOwner(req.user!.id);
+      if (!business) {
+        return res.status(404).json({ error: 'Business not found' });
+      }
+
+      const tipsSummary = await storage.getBusinessTipsSummary(business.id);
+      res.json(tipsSummary);
+    } catch (error: any) {
+      logger.error('Error fetching tips summary:', error);
+      res.status(500).json({ error: 'Failed to fetch tips summary' });
     }
   });
 
