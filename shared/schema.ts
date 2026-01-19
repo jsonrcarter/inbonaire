@@ -865,6 +865,36 @@ export type InsertBusinessAvailability = z.infer<typeof insertBusinessAvailabili
 export type BusinessBookingSettings = typeof businessBookingSettings.$inferSelect;
 export type InsertBusinessBookingSettings = z.infer<typeof insertBusinessBookingSettingsSchema>;
 
+// Floor Plan Tables for restaurant seating
+export const floorPlanTableStatusEnum = pgEnum('floor_plan_table_status', ['available', 'occupied', 'reserved', 'needs_cleaning']);
+export const floorPlanTableShapeEnum = pgEnum('floor_plan_table_shape', ['square', 'circle', 'rectangle']);
+
+export const floorPlanTables = pgTable("floor_plan_tables", {
+  id: serial("id").primaryKey(),
+  businessId: integer("business_id").notNull(),
+  tableNumber: text("table_number").notNull(),
+  capacity: integer("capacity").notNull().default(2),
+  status: floorPlanTableStatusEnum("status").default('available'),
+  x: integer("x").notNull().default(0),
+  y: integer("y").notNull().default(0),
+  width: integer("width").notNull().default(80),
+  height: integer("height").notNull().default(80),
+  shape: floorPlanTableShapeEnum("shape").default('square'),
+  section: text("section"), // "Window", "Patio", "Bar", etc.
+  rotation: integer("rotation").default(0),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertFloorPlanTableSchema = createInsertSchema(floorPlanTables).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type FloorPlanTable = typeof floorPlanTables.$inferSelect;
+export type InsertFloorPlanTable = z.infer<typeof insertFloorPlanTableSchema>;
+
 // Trading/Marketplace Items schema
 export const tradingItemStatusEnum = pgEnum('trading_item_status', ['PENDING', 'ACCEPTED', 'SOLD', 'EXPIRED', 'CANCELLED']);
 
@@ -3247,3 +3277,115 @@ export const insertPaymentPoolSchema = createInsertSchema(paymentPools).omit({
 
 export type PaymentPool = typeof paymentPools.$inferSelect;
 export type InsertPaymentPool = z.infer<typeof insertPaymentPoolSchema>;
+
+// ==================== MENU ITEM MODIFIERS ====================
+
+// Modifier selection type enum
+export const modifierSelectionTypeEnum = pgEnum('modifier_selection_type', [
+  'SINGLE',    // Radio buttons - select one
+  'MULTIPLE'   // Checkboxes - select multiple
+]);
+
+// Modifier Groups - groups like "Choose your sauce", "Add extras"
+export const modifierGroups = pgTable("modifier_groups", {
+  id: serial("id").primaryKey(),
+  businessId: integer("business_id").notNull(),
+  name: text("name").notNull(), // "Choose Your Sauce", "Add Extras", etc.
+  description: text("description"),
+  selectionType: modifierSelectionTypeEnum("selection_type").default('SINGLE'),
+  isRequired: boolean("is_required").default(false),
+  minSelections: integer("min_selections").default(0),
+  maxSelections: integer("max_selections").default(1),
+  sortOrder: integer("sort_order").default(0),
+  isActive: boolean("is_active").default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertModifierGroupSchema = createInsertSchema(modifierGroups).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type ModifierGroup = typeof modifierGroups.$inferSelect;
+export type InsertModifierGroup = z.infer<typeof insertModifierGroupSchema>;
+
+// Modifiers - individual options within a group
+export const modifiers = pgTable("modifiers", {
+  id: serial("id").primaryKey(),
+  groupId: integer("group_id").notNull(),
+  businessId: integer("business_id").notNull(),
+  name: text("name").notNull(), // "Extra Cheese", "No Onions", etc.
+  price: decimal("price", { precision: 10, scale: 2 }).default('0.00'), // Price adjustment
+  isDefault: boolean("is_default").default(false),
+  sortOrder: integer("sort_order").default(0),
+  isActive: boolean("is_active").default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertModifierSchema = createInsertSchema(modifiers).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type Modifier = typeof modifiers.$inferSelect;
+export type InsertModifier = z.infer<typeof insertModifierSchema>;
+
+// Menu Item to Modifier Group linking table
+export const menuItemModifierGroups = pgTable("menu_item_modifier_groups", {
+  id: serial("id").primaryKey(),
+  menuItemId: integer("menu_item_id").notNull(),
+  modifierGroupId: integer("modifier_group_id").notNull(),
+  sortOrder: integer("sort_order").default(0),
+});
+
+export const insertMenuItemModifierGroupSchema = createInsertSchema(menuItemModifierGroups).omit({
+  id: true,
+});
+
+export type MenuItemModifierGroup = typeof menuItemModifierGroups.$inferSelect;
+export type InsertMenuItemModifierGroup = z.infer<typeof insertMenuItemModifierGroupSchema>;
+
+// ==================== HELD/PARKED ORDERS ====================
+
+// Held order status enum
+export const heldOrderStatusEnum = pgEnum('held_order_status', [
+  'PARKED',    // Order is on hold
+  'RESUMED',   // Order was resumed and completed
+  'CANCELLED'  // Order was cancelled
+]);
+
+// Held Orders - for POS park/hold functionality
+export const heldOrders = pgTable("held_orders", {
+  id: serial("id").primaryKey(),
+  businessId: integer("business_id").notNull(),
+  staffUserId: integer("staff_user_id"), // Staff who parked the order
+  orderName: text("order_name"), // Optional name like "Customer waiting" or "Table 3"
+  customerName: text("customer_name"),
+  customerPhone: text("customer_phone"),
+  tableNumber: text("table_number"),
+  orderType: text("order_type"), // 'dine-in', 'pickup', 'delivery'
+  items: json("items").notNull(), // Cart items with modifiers
+  subtotal: decimal("subtotal", { precision: 10, scale: 2 }),
+  notes: text("notes"),
+  status: heldOrderStatusEnum("status").default('PARKED'),
+  resumedAt: timestamp("resumed_at"),
+  cancelledAt: timestamp("cancelled_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertHeldOrderSchema = createInsertSchema(heldOrders).omit({
+  id: true,
+  status: true,
+  resumedAt: true,
+  cancelledAt: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type HeldOrder = typeof heldOrders.$inferSelect;
+export type InsertHeldOrder = z.infer<typeof insertHeldOrderSchema>;

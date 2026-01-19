@@ -287,8 +287,15 @@ export function TeamsPortal({ isOpen, onClose }: TeamsPortalProps) {
                 <CardContent>
                   <div className="text-center py-12">
                     <ShoppingCart className="h-16 w-16 mx-auto text-muted-foreground mb-4" />
-                    <p className="text-muted-foreground">POS functionality coming soon</p>
-                    <p className="text-sm text-muted-foreground">Use the main POS system for now</p>
+                    <p className="text-lg font-semibold mb-2">Quick Order Access</p>
+                    <p className="text-muted-foreground mb-4">Access the full POS system from your business dashboard</p>
+                    <Button 
+                      onClick={() => window.location.href = '/my-business'}
+                      className="mx-auto"
+                    >
+                      <ShoppingCart className="h-4 w-4 mr-2" />
+                      Open Business Dashboard
+                    </Button>
                   </div>
                 </CardContent>
               </Card>

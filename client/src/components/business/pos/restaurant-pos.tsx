@@ -59,7 +59,11 @@ import {
   User,
   Calendar,
   Clock,
-  QrCode
+  QrCode,
+  Edit2,
+  Pause,
+  Play,
+  X
 } from "lucide-react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -68,6 +72,14 @@ import { useLanguage } from "@/hooks/use-language";
 interface RestaurantPOSProps {
   businessAccount: any;
   business: any;
+}
+
+interface SelectedModifier {
+  id: number;
+  name: string;
+  price: number;
+  groupId: number;
+  groupName: string;
 }
 
 interface CartItem {
@@ -79,6 +91,8 @@ interface CartItem {
   imageUrl?: string;
   size?: SizeOption;
   sizeLabel?: string;
+  modifiers?: SelectedModifier[];
+  cartItemKey?: string; // Unique key for identifying cart items with different modifiers
 }
 
 interface MenuItem {
@@ -139,7 +153,8 @@ interface FloorPlanTable extends Table {
   height: number;
 }
 
-const mockTables: Table[] = [
+// Fallback mock tables - only used if API returns no data
+const fallbackMockTables: Table[] = [
   { id: 1, tableNumber: "1", capacity: 2, status: "available" },
   { id: 2, tableNumber: "2", capacity: 4, status: "occupied" },
   { id: 3, tableNumber: "3", capacity: 6, status: "reserved" },
@@ -148,7 +163,8 @@ const mockTables: Table[] = [
   { id: 6, tableNumber: "6", capacity: 8, status: "available" },
 ];
 
-const floorPlanTables: FloorPlanTable[] = [
+// Fallback floor plan tables - only used if API returns no data
+const fallbackFloorPlanTables: FloorPlanTable[] = [
   { id: 1, tableNumber: "1", capacity: 2, status: "available", x: 10, y: 10, shape: "round", width: 60, height: 60 },
   { id: 2, tableNumber: "2", capacity: 4, status: "occupied", x: 90, y: 10, shape: "square", width: 70, height: 70 },
   { id: 3, tableNumber: "3", capacity: 6, status: "reserved", x: 180, y: 10, shape: "rectangle", width: 100, height: 60 },
@@ -305,6 +321,11 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
   const [showItemDetailDialog, setShowItemDetailDialog] = useState(false);
   const [selectedSize, setSelectedSize] = useState<SizeOption>('regular');
   const [itemQuantity, setItemQuantity] = useState(1);
+  const [selectedModifiers, setSelectedModifiers] = useState<SelectedModifier[]>([]);
+  const [editingCartItem, setEditingCartItem] = useState<CartItem | null>(null);
+  const [showEditCartDialog, setShowEditCartDialog] = useState(false);
+  const [showHeldOrdersDialog, setShowHeldOrdersDialog] = useState(false);
+  const [itemNotes, setItemNotes] = useState("");
 
   const [tableViewMode, setTableViewMode] = useState<"floor" | "list">("floor");
   
@@ -329,6 +350,59 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
     enabled: !!business?.id
   });
 
+  // Fetch real floor plan tables from API
+  const { data: apiFloorPlanTables = [] } = useQuery<any[]>({
+    queryKey: ['/api/business', business?.id, 'floorplan'],
+    queryFn: async () => {
+      const res = await fetch(`/api/business/${business?.id}/floorplan`, { credentials: 'include' });
+      if (!res.ok) return [];
+      return res.json();
+    },
+    enabled: !!business?.id,
+    refetchInterval: 15000 // Refresh every 15 seconds
+  });
+
+  // Convert API tables to component format, fallback to mock if empty
+  const tables: Table[] = useMemo(() => {
+    if (apiFloorPlanTables.length > 0) {
+      return apiFloorPlanTables.map((t: any) => ({
+        id: t.id,
+        tableNumber: t.tableNumber,
+        capacity: t.capacity,
+        status: t.status as 'available' | 'occupied' | 'reserved'
+      }));
+    }
+    return fallbackMockTables;
+  }, [apiFloorPlanTables]);
+
+  const floorPlanTablesData: FloorPlanTable[] = useMemo(() => {
+    if (apiFloorPlanTables.length > 0) {
+      return apiFloorPlanTables.map((t: any) => ({
+        id: t.id,
+        tableNumber: t.tableNumber,
+        capacity: t.capacity,
+        status: t.status as 'available' | 'occupied' | 'reserved',
+        x: Math.floor(t.x / 5), // Scale coordinates for floor plan view
+        y: Math.floor(t.y / 2),
+        width: Math.floor(t.width / 1.2),
+        height: Math.floor(t.height / 1.2),
+        shape: t.shape === 'circle' ? 'round' as const : t.shape as 'square' | 'rectangle'
+      }));
+    }
+    return fallbackFloorPlanTables;
+  }, [apiFloorPlanTables]);
+
+  // Fetch held orders
+  const { data: heldOrders = [] } = useQuery<any[]>({
+    queryKey: ['/api/business', business?.id, 'held-orders'],
+    queryFn: async () => {
+      const res = await fetch(`/api/business/${business?.id}/held-orders`, { credentials: 'include' });
+      if (!res.ok) return [];
+      return res.json();
+    },
+    enabled: !!business?.id
+  });
+
   const createOrderMutation = useMutation({
     mutationFn: async (orderData: any) => {
       return apiRequest("POST", "/api/orders", orderData);
@@ -349,6 +423,35 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
     },
     onError: () => {
       toast({ title: "Failed to process order", variant: "destructive" });
+    }
+  });
+
+  // Park/hold order mutation
+  const parkOrderMutation = useMutation({
+    mutationFn: async (orderData: any) => {
+      return apiRequest("POST", `/api/business/${business?.id}/held-orders`, orderData);
+    },
+    onSuccess: async () => {
+      setCart([]);
+      setSelectedTable(null);
+      setCustomerName("");
+      setCustomerPhone("");
+      setCustomerAddress("");
+      queryClient.invalidateQueries({ queryKey: ['/api/business', business?.id, 'held-orders'] });
+      toast({ title: "Order parked successfully!" });
+    },
+    onError: () => {
+      toast({ title: "Failed to park order", variant: "destructive" });
+    }
+  });
+
+  // Resume held order mutation
+  const resumeOrderMutation = useMutation({
+    mutationFn: async (orderId: number) => {
+      return apiRequest("POST", `/api/held-orders/${orderId}/resume`, {});
+    },
+    onSuccess: async () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/business', business?.id, 'held-orders'] });
     }
   });
 
@@ -387,44 +490,172 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
     setSelectedMenuItem(item);
     setSelectedSize('regular');
     setItemQuantity(1);
+    setSelectedModifiers([]);
+    setItemNotes("");
+    setEditingCartItem(null);
     setShowItemDetailDialog(true);
   };
 
-  const addToCartWithSize = (item: MenuItem, size: SizeOption, quantity: number) => {
-    const price = getItemPriceForSize(item, size);
+  // Generate unique cart item key that includes modifiers
+  const generateCartItemKey = (itemId: number, size: SizeOption, modifiers: SelectedModifier[]): string => {
+    const modifierKey = modifiers.map(m => m.id).sort().join('-');
+    return `${itemId}-${size}-${modifierKey}`;
+  };
+
+  const addToCartWithSize = (item: MenuItem, size: SizeOption, quantity: number, modifiers: SelectedModifier[] = [], notes?: string) => {
+    const basePrice = getItemPriceForSize(item, size);
+    const modifiersPrice = modifiers.reduce((sum, m) => sum + m.price, 0);
+    const totalPrice = basePrice + modifiersPrice;
     const sizeLabel = getSizeLabel(size);
-    const cartItemKey = `${item.id}-${size}`;
+    const cartItemKey = generateCartItemKey(item.id, size, modifiers);
     
     setCart(prev => {
-      const existing = prev.find(i => i.id === item.id && i.size === size);
+      const existing = prev.find(i => i.cartItemKey === cartItemKey);
       if (existing) {
         return prev.map(i => 
-          (i.id === item.id && i.size === size) ? { ...i, quantity: i.quantity + quantity } : i
+          (i.cartItemKey === cartItemKey) ? { ...i, quantity: i.quantity + quantity } : i
         );
       }
       return [...prev, {
         id: item.id,
         name: size === 'regular' ? item.name : `${item.name} (${sizeLabel})`,
-        price: price,
+        price: totalPrice,
         quantity: quantity,
         imageUrl: item.imageUrl,
         size: size,
-        sizeLabel: sizeLabel
+        sizeLabel: sizeLabel,
+        modifiers: modifiers,
+        notes: notes,
+        cartItemKey: cartItemKey
       }];
     });
     
     setShowItemDetailDialog(false);
     setSelectedMenuItem(null);
+    setSelectedModifiers([]);
+    setItemNotes("");
   };
 
   const addToCart = (item: MenuItem) => {
-    addToCartWithSize(item, 'regular', 1);
+    addToCartWithSize(item, 'regular', 1, []);
   };
 
-  const updateQuantity = (itemId: number, delta: number) => {
+  // Edit cart item - opens dialog with item details
+  const handleEditCartItem = (cartItem: CartItem) => {
+    const menuItem = menuItems.find(m => m.id === cartItem.id);
+    if (!menuItem) return;
+    
+    setSelectedMenuItem(menuItem);
+    setEditingCartItem(cartItem);
+    setSelectedSize(cartItem.size || 'regular');
+    setItemQuantity(cartItem.quantity);
+    setSelectedModifiers(cartItem.modifiers || []);
+    setItemNotes(cartItem.notes || "");
+    setShowEditCartDialog(true);
+  };
+
+  // Update cart item after editing
+  const updateCartItem = (item: MenuItem, size: SizeOption, quantity: number, modifiers: SelectedModifier[], notes: string) => {
+    if (!editingCartItem) return;
+    
+    const basePrice = getItemPriceForSize(item, size);
+    const modifiersPrice = modifiers.reduce((sum, m) => sum + m.price, 0);
+    const totalPrice = basePrice + modifiersPrice;
+    const sizeLabel = getSizeLabel(size);
+    const newCartItemKey = generateCartItemKey(item.id, size, modifiers);
+    
+    setCart(prev => prev.map(cartItem => {
+      if (cartItem.cartItemKey === editingCartItem.cartItemKey) {
+        return {
+          ...cartItem,
+          name: size === 'regular' ? item.name : `${item.name} (${sizeLabel})`,
+          price: totalPrice,
+          quantity: quantity,
+          size: size,
+          sizeLabel: sizeLabel,
+          modifiers: modifiers,
+          notes: notes,
+          cartItemKey: newCartItemKey
+        };
+      }
+      return cartItem;
+    }));
+    
+    setShowEditCartDialog(false);
+    setEditingCartItem(null);
+    setSelectedMenuItem(null);
+    setSelectedModifiers([]);
+    setItemNotes("");
+    toast({ title: "Item updated" });
+  };
+
+  // Park/hold current order
+  const handleParkOrder = () => {
+    if (cart.length === 0) {
+      toast({ title: "No items in cart to park", variant: "destructive" });
+      return;
+    }
+    
+    const orderData = {
+      orderName: customerName || `Table ${selectedTable?.tableNumber || 'TBD'}`,
+      customerName,
+      customerPhone,
+      tableNumber: selectedTable?.tableNumber,
+      orderType,
+      items: cart.map(item => ({
+        id: item.id,
+        name: item.name,
+        price: item.price,
+        quantity: item.quantity,
+        size: item.size,
+        modifiers: item.modifiers,
+        notes: item.notes
+      })),
+      subtotal: subtotal.toFixed(2),
+      notes: ""
+    };
+    
+    parkOrderMutation.mutate(orderData);
+  };
+
+  // Resume a held order
+  const handleResumeOrder = (heldOrder: any) => {
+    // Load the held order items into the cart
+    const resumedItems: CartItem[] = heldOrder.items.map((item: any) => ({
+      id: item.id,
+      name: item.name,
+      price: item.price,
+      quantity: item.quantity,
+      size: item.size,
+      modifiers: item.modifiers,
+      notes: item.notes,
+      cartItemKey: generateCartItemKey(item.id, item.size || 'regular', item.modifiers || [])
+    }));
+    
+    setCart(resumedItems);
+    setCustomerName(heldOrder.customerName || "");
+    setCustomerPhone(heldOrder.customerPhone || "");
+    
+    // Find and select the table if specified
+    if (heldOrder.tableNumber) {
+      const table = tables.find(t => t.tableNumber === heldOrder.tableNumber);
+      if (table) setSelectedTable(table);
+    }
+    
+    if (heldOrder.orderType) {
+      setOrderType(heldOrder.orderType as "dine-in" | "delivery" | "pickup");
+    }
+    
+    // Mark the held order as resumed
+    resumeOrderMutation.mutate(heldOrder.id);
+    setShowHeldOrdersDialog(false);
+    toast({ title: "Order resumed!" });
+  };
+
+  const updateQuantity = (cartItemKey: string, delta: number) => {
     setCart(prev => {
       return prev.map(item => {
-        if (item.id === itemId) {
+        if (item.cartItemKey === cartItemKey) {
           const newQty = item.quantity + delta;
           return newQty > 0 ? { ...item, quantity: newQty } : item;
         }
@@ -433,8 +664,8 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
     });
   };
 
-  const removeFromCart = (itemId: number) => {
-    setCart(prev => prev.filter(item => item.id !== itemId));
+  const removeFromCart = (cartItemKey: string) => {
+    setCart(prev => prev.filter(item => item.cartItemKey !== cartItemKey));
   };
 
   const clearCart = () => setCart([]);
@@ -482,7 +713,16 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
         name: item.name,
         price: item.price.toString(),
         quantity: item.quantity,
-        notes: item.notes
+        notes: item.notes,
+        size: item.size,
+        sizeLabel: item.sizeLabel,
+        modifiers: item.modifiers?.map(m => ({
+          id: m.id,
+          name: m.name,
+          price: m.price.toString(),
+          groupId: m.groupId,
+          groupName: m.groupName
+        })) || []
       })),
       subtotal: subtotal.toFixed(2),
       tax: tax.toFixed(2),
@@ -542,6 +782,31 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
         >
           <QrCode className="h-4 w-4 mr-2" />
           Generate Invite Code
+        </Button>
+
+        <Button 
+          variant="outline" 
+          size="sm"
+          onClick={handleParkOrder}
+          disabled={cart.length === 0 || parkOrderMutation.isPending}
+        >
+          <Clock className="h-4 w-4 mr-2" />
+          Park Order
+        </Button>
+
+        <Button 
+          variant="outline" 
+          size="sm"
+          onClick={() => setShowHeldOrdersDialog(true)}
+          className="relative"
+        >
+          <List className="h-4 w-4 mr-2" />
+          Held Orders
+          {heldOrders.length > 0 && (
+            <span className="absolute -top-1 -right-1 bg-primary text-primary-foreground text-xs rounded-full h-5 w-5 flex items-center justify-center">
+              {heldOrders.length}
+            </span>
+          )}
         </Button>
       </div>
 
@@ -729,41 +994,60 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
               ) : (
                 <div className="space-y-3">
                   {cart.map(item => (
-                    <div key={item.id} className="flex items-center gap-2 p-2 border rounded-lg">
-                      <div className="flex-1 min-w-0">
-                        <p className="font-medium truncate">{item.name}</p>
-                        <p className="text-sm text-muted-foreground">${item.price.toFixed(2)} each</p>
+                    <div key={item.cartItemKey || item.id} className="flex flex-col gap-1 p-2 border rounded-lg">
+                      <div className="flex items-center gap-2">
+                        <div className="flex-1 min-w-0">
+                          <p className="font-medium truncate">{item.name}</p>
+                          <p className="text-sm text-muted-foreground">${item.price.toFixed(2)} each</p>
+                          {item.modifiers && item.modifiers.length > 0 && (
+                            <p className="text-xs text-primary">
+                              + {item.modifiers.map(m => m.name).join(', ')}
+                            </p>
+                          )}
+                          {item.notes && (
+                            <p className="text-xs text-muted-foreground italic">Note: {item.notes}</p>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-1">
+                          <Button
+                            variant="outline"
+                            size="icon"
+                            className="h-7 w-7"
+                            onClick={() => updateQuantity(item.cartItemKey || `${item.id}-${item.size || 'regular'}-`, -1)}
+                          >
+                            <Minus className="h-3 w-3" />
+                          </Button>
+                          <span className="w-8 text-center font-medium">{item.quantity}</span>
+                          <Button
+                            variant="outline"
+                            size="icon"
+                            className="h-7 w-7"
+                            onClick={() => updateQuantity(item.cartItemKey || `${item.id}-${item.size || 'regular'}-`, 1)}
+                          >
+                            <Plus className="h-3 w-3" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-7 w-7"
+                            onClick={() => handleEditCartItem(item)}
+                            title="Edit item"
+                          >
+                            <Edit2 className="h-3 w-3" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-7 w-7 text-destructive"
+                            onClick={() => removeFromCart(item.cartItemKey || `${item.id}-${item.size || 'regular'}-`)}
+                          >
+                            <Trash2 className="h-3 w-3" />
+                          </Button>
+                        </div>
+                        <p className="font-semibold w-16 text-right">
+                          ${(item.price * item.quantity).toFixed(2)}
+                        </p>
                       </div>
-                      <div className="flex items-center gap-1">
-                        <Button
-                          variant="outline"
-                          size="icon"
-                          className="h-7 w-7"
-                          onClick={() => updateQuantity(item.id, -1)}
-                        >
-                          <Minus className="h-3 w-3" />
-                        </Button>
-                        <span className="w-8 text-center font-medium">{item.quantity}</span>
-                        <Button
-                          variant="outline"
-                          size="icon"
-                          className="h-7 w-7"
-                          onClick={() => updateQuantity(item.id, 1)}
-                        >
-                          <Plus className="h-3 w-3" />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="h-7 w-7 text-destructive"
-                          onClick={() => removeFromCart(item.id)}
-                        >
-                          <Trash2 className="h-3 w-3" />
-                        </Button>
-                      </div>
-                      <p className="font-semibold w-16 text-right">
-                        ${(item.price * item.quantity).toFixed(2)}
-                      </p>
                     </div>
                   ))}
                 </div>
@@ -838,7 +1122,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
           {tableViewMode === "floor" ? (
             <div className="py-4">
               <FloorPlanView 
-                tables={floorPlanTables} 
+                tables={floorPlanTablesData} 
                 selectedTable={selectedTable}
                 onSelectTable={(table) => {
                   setSelectedTable(table);
@@ -848,7 +1132,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
             </div>
           ) : (
             <div className="grid grid-cols-3 gap-3 py-4">
-              {mockTables.map(table => (
+              {tables.map(table => (
                 <button
                   key={table.id}
                   onClick={() => {
@@ -1378,6 +1662,175 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
             </Button>
             <Button onClick={() => setShowInviteCodeDialog(false)}>
               Done
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Held Orders Dialog */}
+      <Dialog open={showHeldOrdersDialog} onOpenChange={setShowHeldOrdersDialog}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Pause className="h-5 w-5" />
+              Held Orders
+            </DialogTitle>
+            <DialogDescription>
+              Resume or cancel parked orders
+            </DialogDescription>
+          </DialogHeader>
+          <ScrollArea className="max-h-96">
+            {heldOrders.length === 0 ? (
+              <div className="flex flex-col items-center justify-center h-32 text-muted-foreground">
+                <Pause className="h-8 w-8 mb-2" />
+                <p>No held orders</p>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {heldOrders.map((order: any) => (
+                  <div key={order.id} className="p-3 border rounded-lg">
+                    <div className="flex items-center justify-between mb-2">
+                      <div>
+                        <p className="font-medium">{order.orderName || `Order #${order.id}`}</p>
+                        <p className="text-sm text-muted-foreground">
+                          {order.customerName && `${order.customerName} • `}
+                          {order.tableNumber && `Table ${order.tableNumber} • `}
+                          ${parseFloat(order.subtotal || 0).toFixed(2)}
+                        </p>
+                      </div>
+                      <div className="flex gap-2">
+                        <Button 
+                          size="sm"
+                          onClick={() => handleResumeOrder(order)}
+                        >
+                          <Play className="h-4 w-4 mr-1" />
+                          Resume
+                        </Button>
+                      </div>
+                    </div>
+                    <div className="text-xs text-muted-foreground">
+                      {order.items?.slice(0, 3).map((item: any, i: number) => (
+                        <span key={i}>{item.quantity}x {item.name}{i < Math.min(order.items.length, 3) - 1 ? ', ' : ''}</span>
+                      ))}
+                      {order.items?.length > 3 && ` +${order.items.length - 3} more`}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </ScrollArea>
+        </DialogContent>
+      </Dialog>
+
+      {/* Edit Cart Item Dialog */}
+      <Dialog open={showEditCartDialog} onOpenChange={setShowEditCartDialog}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Edit Item</DialogTitle>
+            <DialogDescription>
+              Update quantity, size, or add notes
+            </DialogDescription>
+          </DialogHeader>
+          {selectedMenuItem && (
+            <div className="space-y-4">
+              <div className="flex items-center gap-3">
+                {selectedMenuItem.imageUrl && (
+                  <img 
+                    src={selectedMenuItem.imageUrl} 
+                    alt={selectedMenuItem.name}
+                    className="w-16 h-16 object-cover rounded-lg"
+                  />
+                )}
+                <div>
+                  <p className="font-semibold">{selectedMenuItem.name}</p>
+                  <p className="text-sm text-muted-foreground">
+                    ${getItemPriceForSize(selectedMenuItem, selectedSize).toFixed(2)}
+                  </p>
+                </div>
+              </div>
+
+              {/* Quantity */}
+              <div className="flex items-center justify-between">
+                <Label>Quantity</Label>
+                <div className="flex items-center gap-2">
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    onClick={() => setItemQuantity(prev => Math.max(1, prev - 1))}
+                  >
+                    <Minus className="h-4 w-4" />
+                  </Button>
+                  <span className="w-8 text-center font-bold">{itemQuantity}</span>
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    onClick={() => setItemQuantity(prev => prev + 1)}
+                  >
+                    <Plus className="h-4 w-4" />
+                  </Button>
+                </div>
+              </div>
+
+              {/* Size Selection */}
+              <div className="space-y-2">
+                <Label>Size</Label>
+                <RadioGroup 
+                  value={selectedSize} 
+                  onValueChange={(v) => setSelectedSize(v as SizeOption)}
+                  className="flex gap-2"
+                >
+                  <div className="flex items-center space-x-2">
+                    <RadioGroupItem value="regular" id="edit-regular" />
+                    <Label htmlFor="edit-regular">Regular</Label>
+                  </div>
+                  {selectedMenuItem.sizeSmallAvailable !== false && (
+                    <div className="flex items-center space-x-2">
+                      <RadioGroupItem value="small" id="edit-small" />
+                      <Label htmlFor="edit-small">Small</Label>
+                    </div>
+                  )}
+                  {selectedMenuItem.sizeLargeAvailable !== false && (
+                    <div className="flex items-center space-x-2">
+                      <RadioGroupItem value="large" id="edit-large" />
+                      <Label htmlFor="edit-large">Large</Label>
+                    </div>
+                  )}
+                </RadioGroup>
+              </div>
+
+              {/* Notes */}
+              <div className="space-y-2">
+                <Label>Special Instructions</Label>
+                <Input
+                  value={itemNotes}
+                  onChange={(e) => setItemNotes(e.target.value)}
+                  placeholder="e.g., no onions, extra sauce"
+                />
+              </div>
+
+              {/* Total */}
+              <div className="p-3 bg-muted rounded-lg">
+                <div className="flex justify-between font-semibold">
+                  <span>Total</span>
+                  <span>${(getItemPriceForSize(selectedMenuItem, selectedSize) * itemQuantity).toFixed(2)}</span>
+                </div>
+              </div>
+            </div>
+          )}
+          <DialogFooter className="gap-2">
+            <Button variant="outline" onClick={() => {
+              setShowEditCartDialog(false);
+              setEditingCartItem(null);
+              setSelectedMenuItem(null);
+            }}>
+              Cancel
+            </Button>
+            <Button onClick={() => {
+              if (selectedMenuItem) {
+                updateCartItem(selectedMenuItem, selectedSize, itemQuantity, selectedModifiers, itemNotes);
+              }
+            }}>
+              Update Item
             </Button>
           </DialogFooter>
         </DialogContent>

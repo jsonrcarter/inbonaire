@@ -541,9 +541,14 @@ export function ServiceLayout({
           <CardContent className="p-8 text-center">
             <CheckCircle className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
             <h3 className="text-lg font-medium mb-2">Services Coming Soon</h3>
-            <p className="text-muted-foreground">
+            <p className="text-muted-foreground mb-4">
               This business is still setting up their service offerings
             </p>
+            {isOwner && (
+              <p className="text-sm text-primary">
+                Add services from the My Business dashboard to start accepting bookings
+              </p>
+            )}
           </CardContent>
         </Card>
       )}

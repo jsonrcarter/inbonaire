@@ -29,6 +29,8 @@ import {
   businessStaff, BusinessStaff, InsertBusinessStaff,
   businessAvailability, BusinessAvailability, InsertBusinessAvailability,
   businessBookingSettings, BusinessBookingSettings, InsertBusinessBookingSettings,
+  // Floor plan tables
+  floorPlanTables, FloorPlanTable, InsertFloorPlanTable,
   // inBonairePro types
   businessAccounts, BusinessAccount, InsertBusinessAccount,
   orders, Order, InsertOrder,
@@ -119,7 +121,13 @@ import {
   // QR Payment Intents
   qrPaymentIntents, QrPaymentIntent, InsertQrPaymentIntent,
   // Payment Pools (Open Tabs)
-  paymentPools, PaymentPool, InsertPaymentPool
+  paymentPools, PaymentPool, InsertPaymentPool,
+  // Modifier Groups and Modifiers
+  modifierGroups, ModifierGroup, InsertModifierGroup,
+  modifiers, Modifier, InsertModifier,
+  menuItemModifierGroups, MenuItemModifierGroup, InsertMenuItemModifierGroup,
+  // Held/Parked Orders
+  heldOrders, HeldOrder, InsertHeldOrder
 } from "@shared/schema";
 import expressSession from "express-session";
 import createMemoryStore from "memorystore";
@@ -560,6 +568,15 @@ export interface IStorage {
   addToWaitlist(entry: any): Promise<any>;
   updateWaitlistEntry(id: number, data: any): Promise<any>;
   removeFromWaitlist(id: number): Promise<void>;
+  
+  // Floor plan table methods
+  getFloorPlanTables(businessId: number): Promise<FloorPlanTable[]>;
+  getFloorPlanTable(id: number): Promise<FloorPlanTable | undefined>;
+  createFloorPlanTable(table: InsertFloorPlanTable): Promise<FloorPlanTable>;
+  updateFloorPlanTable(id: number, data: Partial<InsertFloorPlanTable>): Promise<FloorPlanTable>;
+  deleteFloorPlanTable(id: number): Promise<void>;
+  updateFloorPlanTableStatus(id: number, status: string): Promise<FloorPlanTable>;
+  
   createBusinessService(service: InsertBusinessService): Promise<BusinessService>;
   getBusinessServices(businessId: number): Promise<BusinessService[]>;
   getBusinessService(id: number): Promise<BusinessService | undefined>;
@@ -5988,6 +6005,63 @@ export class DatabaseStorage implements IStorage {
     this.waitlistData.delete(id);
   }
 
+  // Floor plan table methods (stub for MemStorage)
+  private floorPlanTableData: Map<number, FloorPlanTable> = new Map();
+  private floorPlanTableCurrentId = 1;
+
+  async getFloorPlanTables(businessId: number): Promise<FloorPlanTable[]> {
+    return Array.from(this.floorPlanTableData.values())
+      .filter(t => t.businessId === businessId)
+      .sort((a, b) => a.tableNumber.localeCompare(b.tableNumber));
+  }
+
+  async getFloorPlanTable(id: number): Promise<FloorPlanTable | undefined> {
+    return this.floorPlanTableData.get(id);
+  }
+
+  async createFloorPlanTable(table: InsertFloorPlanTable): Promise<FloorPlanTable> {
+    const id = this.floorPlanTableCurrentId++;
+    const now = new Date();
+    const newTable: FloorPlanTable = {
+      id,
+      businessId: table.businessId,
+      tableNumber: table.tableNumber,
+      capacity: table.capacity ?? 2,
+      status: table.status ?? 'available',
+      x: table.x ?? 0,
+      y: table.y ?? 0,
+      width: table.width ?? 80,
+      height: table.height ?? 80,
+      shape: table.shape ?? 'square',
+      section: table.section ?? null,
+      rotation: table.rotation ?? 0,
+      createdAt: now,
+      updatedAt: now
+    };
+    this.floorPlanTableData.set(id, newTable);
+    return newTable;
+  }
+
+  async updateFloorPlanTable(id: number, data: Partial<InsertFloorPlanTable>): Promise<FloorPlanTable> {
+    const existing = this.floorPlanTableData.get(id);
+    if (!existing) throw new Error("Floor plan table not found");
+    const updated = { ...existing, ...data, updatedAt: new Date() } as FloorPlanTable;
+    this.floorPlanTableData.set(id, updated);
+    return updated;
+  }
+
+  async deleteFloorPlanTable(id: number): Promise<void> {
+    this.floorPlanTableData.delete(id);
+  }
+
+  async updateFloorPlanTableStatus(id: number, status: string): Promise<FloorPlanTable> {
+    const existing = this.floorPlanTableData.get(id);
+    if (!existing) throw new Error("Floor plan table not found");
+    const updated = { ...existing, status: status as any, updatedAt: new Date() } as FloorPlanTable;
+    this.floorPlanTableData.set(id, updated);
+    return updated;
+  }
+
   // Business Service methods
   async getBusinessServices(businessId: number): Promise<BusinessService[]> {
     return Array.from(this.businessServices.values()).filter(s => s.businessId === businessId);
@@ -7526,6 +7600,47 @@ export class DatabaseStorage implements IStorage {
 
   async removeFromWaitlist(id: number): Promise<void> {
     await db.execute(sql`DELETE FROM dine_in_waitlist WHERE id = ${id}`);
+  }
+
+  // Floor plan table methods - Real database implementation
+  async getFloorPlanTables(businessId: number): Promise<FloorPlanTable[]> {
+    return await db.select().from(floorPlanTables)
+      .where(eq(floorPlanTables.businessId, businessId))
+      .orderBy(floorPlanTables.tableNumber);
+  }
+
+  async getFloorPlanTable(id: number): Promise<FloorPlanTable | undefined> {
+    const [table] = await db.select().from(floorPlanTables).where(eq(floorPlanTables.id, id));
+    return table || undefined;
+  }
+
+  async createFloorPlanTable(table: InsertFloorPlanTable): Promise<FloorPlanTable> {
+    const [newTable] = await db.insert(floorPlanTables).values({
+      ...table,
+      createdAt: new Date(),
+      updatedAt: new Date()
+    }).returning();
+    return newTable;
+  }
+
+  async updateFloorPlanTable(id: number, data: Partial<InsertFloorPlanTable>): Promise<FloorPlanTable> {
+    const [updated] = await db.update(floorPlanTables)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(floorPlanTables.id, id))
+      .returning();
+    return updated;
+  }
+
+  async deleteFloorPlanTable(id: number): Promise<void> {
+    await db.delete(floorPlanTables).where(eq(floorPlanTables.id, id));
+  }
+
+  async updateFloorPlanTableStatus(id: number, status: string): Promise<FloorPlanTable> {
+    const [updated] = await db.update(floorPlanTables)
+      .set({ status: status as any, updatedAt: new Date() })
+      .where(eq(floorPlanTables.id, id))
+      .returning();
+    return updated;
   }
 
   // Business Services methods - Real database implementation
@@ -9193,6 +9308,151 @@ export class DatabaseStorage implements IStorage {
     return await db.select().from(orders)
       .where(eq(orders.poolId, poolId))
       .orderBy(desc(orders.createdAt));
+  }
+
+  // ==================== MODIFIER GROUPS AND MODIFIERS ====================
+
+  async getModifierGroups(businessId: number): Promise<ModifierGroup[]> {
+    return await db.select().from(modifierGroups)
+      .where(and(
+        eq(modifierGroups.businessId, businessId),
+        eq(modifierGroups.isActive, true)
+      ))
+      .orderBy(modifierGroups.sortOrder);
+  }
+
+  async createModifierGroup(data: InsertModifierGroup): Promise<ModifierGroup> {
+    const [group] = await db.insert(modifierGroups).values({
+      ...data,
+      createdAt: new Date(),
+      updatedAt: new Date()
+    }).returning();
+    return group;
+  }
+
+  async updateModifierGroup(id: number, data: Partial<InsertModifierGroup>): Promise<ModifierGroup> {
+    const [updated] = await db.update(modifierGroups)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(modifierGroups.id, id))
+      .returning();
+    if (!updated) throw new Error(`Modifier group not found: ${id}`);
+    return updated;
+  }
+
+  async deleteModifierGroup(id: number): Promise<void> {
+    await db.update(modifierGroups)
+      .set({ isActive: false, updatedAt: new Date() })
+      .where(eq(modifierGroups.id, id));
+  }
+
+  async getModifiers(groupId: number): Promise<Modifier[]> {
+    return await db.select().from(modifiers)
+      .where(and(
+        eq(modifiers.groupId, groupId),
+        eq(modifiers.isActive, true)
+      ))
+      .orderBy(modifiers.sortOrder);
+  }
+
+  async createModifier(data: InsertModifier): Promise<Modifier> {
+    const [modifier] = await db.insert(modifiers).values({
+      ...data,
+      createdAt: new Date(),
+      updatedAt: new Date()
+    }).returning();
+    return modifier;
+  }
+
+  async updateModifier(id: number, data: Partial<InsertModifier>): Promise<Modifier> {
+    const [updated] = await db.update(modifiers)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(modifiers.id, id))
+      .returning();
+    if (!updated) throw new Error(`Modifier not found: ${id}`);
+    return updated;
+  }
+
+  async deleteModifier(id: number): Promise<void> {
+    await db.update(modifiers)
+      .set({ isActive: false, updatedAt: new Date() })
+      .where(eq(modifiers.id, id));
+  }
+
+  async linkModifierGroupToMenuItem(menuItemId: number, modifierGroupId: number, sortOrder: number = 0): Promise<MenuItemModifierGroup> {
+    const [link] = await db.insert(menuItemModifierGroups).values({
+      menuItemId,
+      modifierGroupId,
+      sortOrder
+    }).returning();
+    return link;
+  }
+
+  async getMenuItemModifierGroups(menuItemId: number): Promise<any[]> {
+    const links = await db.select().from(menuItemModifierGroups)
+      .where(eq(menuItemModifierGroups.menuItemId, menuItemId))
+      .orderBy(menuItemModifierGroups.sortOrder);
+    
+    const result = [];
+    for (const link of links) {
+      const [group] = await db.select().from(modifierGroups)
+        .where(eq(modifierGroups.id, link.modifierGroupId));
+      if (group && group.isActive) {
+        const groupModifiers = await this.getModifiers(group.id);
+        result.push({ ...group, modifiers: groupModifiers });
+      }
+    }
+    return result;
+  }
+
+  async unlinkModifierGroupFromMenuItem(menuItemId: number, groupId: number): Promise<void> {
+    await db.delete(menuItemModifierGroups)
+      .where(and(
+        eq(menuItemModifierGroups.menuItemId, menuItemId),
+        eq(menuItemModifierGroups.modifierGroupId, groupId)
+      ));
+  }
+
+  // ==================== HELD/PARKED ORDERS ====================
+
+  async getHeldOrders(businessId: number): Promise<HeldOrder[]> {
+    return await db.select().from(heldOrders)
+      .where(and(
+        eq(heldOrders.businessId, businessId),
+        eq(heldOrders.status, 'PARKED')
+      ))
+      .orderBy(desc(heldOrders.createdAt));
+  }
+
+  async createHeldOrder(data: InsertHeldOrder): Promise<HeldOrder> {
+    const [order] = await db.insert(heldOrders).values({
+      ...data,
+      createdAt: new Date(),
+      updatedAt: new Date()
+    }).returning();
+    return order;
+  }
+
+  async resumeHeldOrder(id: number): Promise<HeldOrder> {
+    const [updated] = await db.update(heldOrders)
+      .set({ 
+        status: 'RESUMED',
+        resumedAt: new Date(),
+        updatedAt: new Date()
+      })
+      .where(eq(heldOrders.id, id))
+      .returning();
+    if (!updated) throw new Error(`Held order not found: ${id}`);
+    return updated;
+  }
+
+  async cancelHeldOrder(id: number): Promise<void> {
+    await db.update(heldOrders)
+      .set({ 
+        status: 'CANCELLED',
+        cancelledAt: new Date(),
+        updatedAt: new Date()
+      })
+      .where(eq(heldOrders.id, id));
   }
 }
 

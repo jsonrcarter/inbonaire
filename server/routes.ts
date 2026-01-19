@@ -5975,6 +5975,315 @@ app.post("/api/business/setup", async (req, res) => {
   });
 
   // =====================================================
+  // FLOOR PLAN TABLES API ROUTES
+  // =====================================================
+
+  // Get floor plan tables for a business
+  app.get("/api/business/:businessId/floorplan", async (req, res) => {
+    try {
+      const businessId = parseInt(req.params.businessId);
+      const tables = await storage.getFloorPlanTables(businessId);
+      res.json(tables);
+    } catch (error) {
+      logger.error("Error fetching floor plan tables:", error);
+      res.status(500).json({ message: "Failed to fetch floor plan tables" });
+    }
+  });
+
+  // Create a floor plan table
+  app.post("/api/business/:businessId/floorplan", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "Authentication required" });
+    }
+
+    try {
+      const businessId = parseInt(req.params.businessId);
+      const tableData = {
+        ...req.body,
+        businessId
+      };
+      
+      const table = await storage.createFloorPlanTable(tableData);
+      res.status(201).json(table);
+    } catch (error) {
+      logger.error("Error creating floor plan table:", error);
+      res.status(500).json({ message: "Failed to create floor plan table" });
+    }
+  });
+
+  // Update a floor plan table
+  app.patch("/api/floorplan/:id", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "Authentication required" });
+    }
+
+    try {
+      const id = parseInt(req.params.id);
+      const updated = await storage.updateFloorPlanTable(id, req.body);
+      res.json(updated);
+    } catch (error) {
+      logger.error("Error updating floor plan table:", error);
+      res.status(500).json({ message: "Failed to update floor plan table" });
+    }
+  });
+
+  // Update floor plan table status
+  app.patch("/api/floorplan/:id/status", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const { status } = req.body;
+      const updated = await storage.updateFloorPlanTableStatus(id, status);
+      res.json(updated);
+    } catch (error) {
+      logger.error("Error updating floor plan table status:", error);
+      res.status(500).json({ message: "Failed to update table status" });
+    }
+  });
+
+  // Delete a floor plan table
+  app.delete("/api/floorplan/:id", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "Authentication required" });
+    }
+
+    try {
+      const id = parseInt(req.params.id);
+      await storage.deleteFloorPlanTable(id);
+      res.status(204).send();
+    } catch (error) {
+      logger.error("Error deleting floor plan table:", error);
+      res.status(500).json({ message: "Failed to delete floor plan table" });
+    }
+  });
+
+  // =====================================================
+  // MODIFIER GROUPS AND MODIFIERS API ROUTES
+  // =====================================================
+
+  // Get all modifier groups for a business
+  app.get("/api/business/:businessId/modifier-groups", async (req, res) => {
+    try {
+      const businessId = parseInt(req.params.businessId);
+      const groups = await storage.getModifierGroups(businessId);
+      res.json(groups);
+    } catch (error) {
+      logger.error("Error fetching modifier groups:", error);
+      res.status(500).json({ message: "Failed to fetch modifier groups" });
+    }
+  });
+
+  // Create a modifier group
+  app.post("/api/business/:businessId/modifier-groups", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "Authentication required" });
+    }
+    try {
+      const businessId = parseInt(req.params.businessId);
+      const group = await storage.createModifierGroup({ ...req.body, businessId });
+      res.status(201).json(group);
+    } catch (error) {
+      logger.error("Error creating modifier group:", error);
+      res.status(500).json({ message: "Failed to create modifier group" });
+    }
+  });
+
+  // Update a modifier group
+  app.patch("/api/modifier-groups/:id", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "Authentication required" });
+    }
+    try {
+      const id = parseInt(req.params.id);
+      const updated = await storage.updateModifierGroup(id, req.body);
+      res.json(updated);
+    } catch (error) {
+      logger.error("Error updating modifier group:", error);
+      res.status(500).json({ message: "Failed to update modifier group" });
+    }
+  });
+
+  // Delete a modifier group
+  app.delete("/api/modifier-groups/:id", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "Authentication required" });
+    }
+    try {
+      const id = parseInt(req.params.id);
+      await storage.deleteModifierGroup(id);
+      res.status(204).send();
+    } catch (error) {
+      logger.error("Error deleting modifier group:", error);
+      res.status(500).json({ message: "Failed to delete modifier group" });
+    }
+  });
+
+  // Get modifiers for a group
+  app.get("/api/modifier-groups/:groupId/modifiers", async (req, res) => {
+    try {
+      const groupId = parseInt(req.params.groupId);
+      const modifiers = await storage.getModifiers(groupId);
+      res.json(modifiers);
+    } catch (error) {
+      logger.error("Error fetching modifiers:", error);
+      res.status(500).json({ message: "Failed to fetch modifiers" });
+    }
+  });
+
+  // Create a modifier
+  app.post("/api/modifier-groups/:groupId/modifiers", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "Authentication required" });
+    }
+    try {
+      const groupId = parseInt(req.params.groupId);
+      const modifier = await storage.createModifier({ ...req.body, groupId });
+      res.status(201).json(modifier);
+    } catch (error) {
+      logger.error("Error creating modifier:", error);
+      res.status(500).json({ message: "Failed to create modifier" });
+    }
+  });
+
+  // Update a modifier
+  app.patch("/api/modifiers/:id", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "Authentication required" });
+    }
+    try {
+      const id = parseInt(req.params.id);
+      const updated = await storage.updateModifier(id, req.body);
+      res.json(updated);
+    } catch (error) {
+      logger.error("Error updating modifier:", error);
+      res.status(500).json({ message: "Failed to update modifier" });
+    }
+  });
+
+  // Delete a modifier
+  app.delete("/api/modifiers/:id", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "Authentication required" });
+    }
+    try {
+      const id = parseInt(req.params.id);
+      await storage.deleteModifier(id);
+      res.status(204).send();
+    } catch (error) {
+      logger.error("Error deleting modifier:", error);
+      res.status(500).json({ message: "Failed to delete modifier" });
+    }
+  });
+
+  // Link modifier group to menu item
+  app.post("/api/menu-items/:menuItemId/modifier-groups", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "Authentication required" });
+    }
+    try {
+      const menuItemId = parseInt(req.params.menuItemId);
+      const { modifierGroupId, sortOrder } = req.body;
+      const link = await storage.linkModifierGroupToMenuItem(menuItemId, modifierGroupId, sortOrder || 0);
+      res.status(201).json(link);
+    } catch (error) {
+      logger.error("Error linking modifier group:", error);
+      res.status(500).json({ message: "Failed to link modifier group" });
+    }
+  });
+
+  // Get modifier groups for a menu item
+  app.get("/api/menu-items/:menuItemId/modifier-groups", async (req, res) => {
+    try {
+      const menuItemId = parseInt(req.params.menuItemId);
+      const groups = await storage.getMenuItemModifierGroups(menuItemId);
+      res.json(groups);
+    } catch (error) {
+      logger.error("Error fetching menu item modifier groups:", error);
+      res.status(500).json({ message: "Failed to fetch modifier groups" });
+    }
+  });
+
+  // Unlink modifier group from menu item
+  app.delete("/api/menu-items/:menuItemId/modifier-groups/:groupId", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "Authentication required" });
+    }
+    try {
+      const menuItemId = parseInt(req.params.menuItemId);
+      const groupId = parseInt(req.params.groupId);
+      await storage.unlinkModifierGroupFromMenuItem(menuItemId, groupId);
+      res.status(204).send();
+    } catch (error) {
+      logger.error("Error unlinking modifier group:", error);
+      res.status(500).json({ message: "Failed to unlink modifier group" });
+    }
+  });
+
+  // =====================================================
+  // HELD/PARKED ORDERS API ROUTES
+  // =====================================================
+
+  // Get held orders for a business
+  app.get("/api/business/:businessId/held-orders", async (req, res) => {
+    try {
+      const businessId = parseInt(req.params.businessId);
+      const orders = await storage.getHeldOrders(businessId);
+      res.json(orders);
+    } catch (error) {
+      logger.error("Error fetching held orders:", error);
+      res.status(500).json({ message: "Failed to fetch held orders" });
+    }
+  });
+
+  // Park/hold an order
+  app.post("/api/business/:businessId/held-orders", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "Authentication required" });
+    }
+    try {
+      const businessId = parseInt(req.params.businessId);
+      const order = await storage.createHeldOrder({
+        ...req.body,
+        businessId,
+        staffUserId: req.user.id
+      });
+      res.status(201).json(order);
+    } catch (error) {
+      logger.error("Error parking order:", error);
+      res.status(500).json({ message: "Failed to park order" });
+    }
+  });
+
+  // Resume a held order
+  app.post("/api/held-orders/:id/resume", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "Authentication required" });
+    }
+    try {
+      const id = parseInt(req.params.id);
+      const order = await storage.resumeHeldOrder(id);
+      res.json(order);
+    } catch (error) {
+      logger.error("Error resuming held order:", error);
+      res.status(500).json({ message: "Failed to resume order" });
+    }
+  });
+
+  // Cancel a held order
+  app.delete("/api/held-orders/:id", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "Authentication required" });
+    }
+    try {
+      const id = parseInt(req.params.id);
+      await storage.cancelHeldOrder(id);
+      res.status(204).send();
+    } catch (error) {
+      logger.error("Error cancelling held order:", error);
+      res.status(500).json({ message: "Failed to cancel order" });
+    }
+  });
+
+  // =====================================================
   // BUSINESS SERVICES API ROUTES
   // =====================================================
 

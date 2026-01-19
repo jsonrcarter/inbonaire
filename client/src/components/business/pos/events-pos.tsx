@@ -707,10 +707,40 @@ export function EventsPOS({ businessAccount, business }: EventsPOSProps) {
                   <div className="flex items-start justify-between">
                     <Badge className={getStatusColor(event.status)}>{event.status}</Badge>
                     <div className="flex gap-1">
-                      <Button variant="ghost" size="icon" className="h-7 w-7">
+                      <Button 
+                        variant="ghost" 
+                        size="icon" 
+                        className="h-7 w-7"
+                        onClick={() => {
+                          setSelectedEvent(event);
+                          setShowEventDialog(true);
+                        }}
+                        title="View event details"
+                      >
                         <Eye className="h-4 w-4" />
                       </Button>
-                      <Button variant="ghost" size="icon" className="h-7 w-7">
+                      <Button 
+                        variant="ghost" 
+                        size="icon" 
+                        className="h-7 w-7"
+                        onClick={() => {
+                          setEventForm({
+                            name: event.name,
+                            description: event.description,
+                            date: event.date,
+                            startTime: event.startTime,
+                            endTime: event.endTime,
+                            location: event.location,
+                            capacity: String(event.capacity),
+                            ticketPrice: String(event.ticketPrice),
+                            vipPrice: event.vipPrice ? String(event.vipPrice) : "",
+                            category: event.category
+                          });
+                          setSelectedEvent(event);
+                          setShowCreateEventDialog(true);
+                        }}
+                        title="Edit event"
+                      >
                         <Edit className="h-4 w-4" />
                       </Button>
                     </div>
