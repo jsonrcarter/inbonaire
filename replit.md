@@ -27,6 +27,135 @@ The platform is built with a modern web stack. The Frontend uses React 18, TypeS
 -   **Secure QR Token System**: Implemented backend-validated QR codes for various transaction types (event tickets, orders, gifts) with cryptographic token generation, status tracking, and expiration. Security features include server-side validation and token revocation.
 -   **Staff Management System**: Comprehensive system for business owners including employee CRUD, time tracking with QR code validation, weekly scheduling, and password-protected schedule editing.
 
+## Restaurant List A - Feature Audit (93 Items)
+
+### Consumer-Facing (Food Page & Business Detail)
+1. Menu item popup - No "Add to Cart" button for logged-out users
+2. Restaurant hours display - Shows "Hours not available" when business has no hours data
+3. Address display - Falls back to "Address not available" when missing
+4. Menu item quick add - Cannot add items to cart directly from food page listing
+5. Restaurant rating/reviews - No consumer review submission UI
+
+### Business Dashboard
+6. Staff gallery images - Only accepts account numbers, no photo upload for employees
+7. Chef profile photo - Editor exists but image may not persist to database
+8. Business logo upload - No dedicated logo upload in settings
+9. Cover/Hero image - Editor exists but upload may not work consistently
+10. Social media links - No section to add Instagram, Facebook, etc.
+
+### POS System
+11. Mock tables hardcoded - POS uses mockTables array instead of fetching real floor plan tables
+12. Edit cart item - No handler to edit quantity/modifiers after adding to cart
+13. Modifiers not saved - Modifiers selected in popup not persisted with order
+14. Split bill tracking - Button exists but individual splits not tracked per person
+15. Void order - No void/cancel order functionality in POS
+16. Reprint receipt - No option to reprint customer receipt
+17. Discount/promo codes - Input field exists but no backend validation
+18. Quick cash buttons - No preset cash amount buttons ($10, $20, $50)
+19. Drawer open trigger - No cash drawer kick function
+20. Order hold/park - Cannot park an order to serve another customer
+
+### Kitchen Display System (KDS)
+21. Cooking steps - Steps are hardcoded demo data, not pulled from actual order items
+22. Sound alerts - No audio notification when new order arrives
+23. Kitchen ticket printing - No print-to-kitchen functionality
+24. Rush order flag - No ability to mark orders as rush/priority from POS
+25. Course timing - No course sequencing (appetizers before mains)
+26. Prep station routing - Orders don't route to specific stations (grill, fry, salad)
+
+### Floor Plan
+27. Table click opens order - Clicking occupied table doesn't show current order details
+28. Merge tables - No functionality to combine tables for large parties
+29. Table capacity enforcement - Capacity not checked during reservation
+30. Section assignment - No server section assignment for tables
+31. Wait time display - No estimated wait time for available tables
+32. Table turn tracking - No tracking of table turnover times
+
+### Staff Management
+33. Break time tracking - No break clock-in/out functionality
+34. Overtime calculation - Hours over 40 not flagged or calculated differently
+35. Payroll export - No CSV/PDF export of time records for payroll
+36. Tips tracking - No tip pool or individual tip tracking
+37. Role-based POS permissions - All staff see same POS view regardless of role
+38. Performance metrics - No individual employee performance dashboard
+
+### Checkout & Payment
+39. Tip selection UI - No tip percentage buttons (15%, 18%, 20%, custom)
+40. Promo code validation - Field exists but backend doesn't validate codes
+41. Save payment method - Payment methods may not persist to user profile
+42. Gift card balance check - No way to check gift card balance before applying
+43. Partial payment - Cannot split payment across multiple methods
+44. Email receipt - No option to email receipt to customer
+45. SMS confirmation - No text confirmation for pickup/delivery orders
+
+### Orders Page (Consumer)
+46. Reorder button - May not properly populate cart with previous order items
+47. Cancel order - No cancel within grace period functionality
+48. Rate order - No rating/review UI after order delivery
+49. Track delivery - Delivery tracking map not implemented
+50. Modify order - Cannot modify order after submission within time window
+
+### Menu Item Management
+51. Modifiers/Add-ons - No UI to create modifiers (extra cheese, no onions, sides)
+52. Combo/Meal deals - No bundling functionality for meal combos
+53. Scheduled availability - No "only available at lunch" time-based restrictions
+54. Stock linking enforcement - Inventory link exists but doesn't auto-disable when out of stock
+55. Bulk menu upload - Shows "Coming Soon" - not implemented
+56. Menu item duplicate - No quick duplicate button for similar items
+57. Seasonal/special flags - No way to mark items as seasonal or chef's special
+58. Preparation notes - No internal kitchen notes field
+
+### Inventory Management
+59. Bulk inventory upload - Shows "Coming Soon" - not implemented
+60. Supplier management - No supplier contacts or ordering integration
+61. Auto-reorder alerts - Low stock alerts exist but no auto-reorder trigger
+62. Waste tracking - No spoilage/waste logging
+63. Recipe costing - No ingredient cost rollup for menu items
+64. Inventory count scheduling - No scheduled inventory count reminders
+
+### Business Media & Content
+65. Image Gallery - Shows "Image Gallery Coming Soon" - not implemented
+66. Video upload - No video support for business profile
+67. PDF menu upload - Exists but may not display properly
+68. Menu translation - No automatic translation of menu items
+
+### Bookings & Reservations
+69. Booking confirmation email - May not send confirmation to customer
+70. Booking reminder - No reminder SMS/email before reservation
+71. Deposit/prepayment - No deposit requirement for large parties
+72. Waitlist - No waitlist functionality when fully booked
+73. Special occasion notes - No field for birthday/anniversary flags
+
+### Analytics & Reporting
+74. Sales by item report - No breakdown of sales per menu item
+75. Peak hours analysis - No heatmap of busy periods
+76. Customer demographics - No customer data insights
+77. Comparison reports - No week-over-week or month-over-month comparisons
+78. Export reports - No PDF/CSV export of analytics
+
+### Dead-End Buttons (No Handlers)
+79. Eye button on event cards (events-pos.tsx line 710) - No onClick handler
+80. Edit button on event cards (events-pos.tsx line 713) - No onClick handler
+81. Services section in service layout - Shows "Services Coming Soon"
+82. Teams Portal POS - Shows "POS functionality coming soon"
+83. "No categories - create one first" option - Disabled, no inline create
+
+### Data & API Gaps
+84. POS doesn't fetch floor plan tables - Uses mock array instead of API
+85. Order modifiers not in database - Schema exists but not populated
+86. Cooking steps not in order data - KDS generates fake steps
+87. Table-order linkage - Orders don't reference actual table IDs
+88. Prep time not enforced - Menu prep time not used in KDS timing
+
+### Integration Gaps
+89. Kitchen printer integration - No printer support
+90. POS hardware - No barcode scanner support
+91. Loyalty points - No points earning/redemption system
+92. Third-party delivery - No DoorDash/UberEats integration
+93. Accounting export - No QuickBooks/Xero sync
+
+---
+
 ## External Dependencies
 -   **Stripe**: Payment processing, subscriptions, and contactless payments.
 -   **Firebase**: User authentication and push notifications.
