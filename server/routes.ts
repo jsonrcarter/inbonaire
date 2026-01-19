@@ -6065,7 +6065,13 @@ app.post("/api/business/setup", async (req, res) => {
     try {
       const businessId = parseInt(req.params.businessId);
       const groups = await storage.getModifierGroups(businessId);
-      res.json(groups);
+      const groupsWithModifiers = await Promise.all(
+        groups.map(async (group) => {
+          const modifiers = await storage.getModifiers(group.id);
+          return { ...group, modifiers };
+        })
+      );
+      res.json(groupsWithModifiers);
     } catch (error) {
       logger.error("Error fetching modifier groups:", error);
       res.status(500).json({ message: "Failed to fetch modifier groups" });

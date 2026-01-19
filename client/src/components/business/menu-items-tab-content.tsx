@@ -38,6 +38,7 @@ import {
   Link2
 } from 'lucide-react';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
+import { ModifierGroupsManager } from './modifier-groups-manager';
 
 const DIETARY_TAGS = [
   { value: 'VEGAN', label: 'Vegan' },
@@ -1121,6 +1122,10 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
           </CollapsibleContent>
         </Collapsible>
       </Card>
+
+      {businessAccount?.id && (
+        <ModifierGroupsManager businessId={businessAccount.id} />
+      )}
 
       <Card>
         <CardHeader className="flex flex-row items-center justify-between">
