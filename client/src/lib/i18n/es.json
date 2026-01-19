@@ -333,7 +333,7 @@
         "analytics": "Analíticas",
         "profile": "Perfil",
         "settings": "Configuración",
-        "qredits": "Qredits"
+        "qredits": "Advertisement Credits"
       },
       "recentOrders": "Pedidos Recientes",
       "recentOrdersDescription": "Gestione sus pedidos de clientes más recientes",
@@ -364,7 +364,7 @@
         "staffMembers": "Miembros del Personal",
         "lowStockAlerts": "Alertas de Stock Bajo",
         "adCredits": "Créditos de Publicidad",
-        "qredits": "Qredits",
+        "qredits": "Advertisement Credits",
         "viewAll": "Ver Todo"
       },
       "staff": {
@@ -475,12 +475,12 @@
         "saleFailed": "La venta falló. Por favor, inténtelo de nuevo."
       },
       "qredits": {
-        "title": "Gestión de Qredits",
+        "title": "Gestión de Advertisement Credits",
         "description": "Gestione sus créditos de publicidad",
         "balance": "Saldo Actual",
-        "purchase": "Comprar Qredits",
-        "purchaseDesc": "Seleccione un paquete de Qredits para aumentar la visibilidad de su negocio",
-        "purchaseSuccess": "Qredits Comprados",
+        "purchase": "Comprar Advertisement Credits",
+        "purchaseDesc": "Seleccione un paquete de Advertisement Credits para aumentar la visibilidad de su negocio",
+        "purchaseSuccess": "Advertisement Credits Comprados",
         "confirmPurchase": "Comprar Ahora",
         "history": "Historial de Transacciones",
         "allTransactions": "Historial completo de todas las transacciones de créditos",
@@ -509,7 +509,7 @@
         "active": "Activo",
         "paused": "Pausado",
         "ended": "Finalizado",
-        "noCredits": "No hay Qredits disponibles",
+        "noCredits": "No hay Advertisement Credits disponibles",
         "purchaseCredits": "Compre créditos para empezar a anunciar",
         "noCampaigns": "Sin Campañas",
         "noCampaignsDesc": "Cree su primera campaña para empezar a promocionar su negocio",

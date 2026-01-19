@@ -1,12 +1,14 @@
 import React, { useState, useEffect, useReducer } from 'react';
 import { useParams, useLocation } from 'wouter';
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import { AppHeader } from "@/components/app-header";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { useWebSocket } from "@/hooks/use-websocket";
 import { useAuth } from "@/hooks/use-auth";
-import { queryClient } from "@/lib/queryClient";
+import { queryClient, apiRequest } from "@/lib/queryClient";
+import { Heart } from "lucide-react";
 import { BookingCalendar } from "@/components/booking-calendar";
 import { RestaurantLayout } from "@/components/business-layouts/restaurant-layout";
 import { RetailLayout } from "@/components/business-layouts/retail-layout";
@@ -184,6 +186,54 @@ export default function BusinessDetailPage() {
       queryClient.invalidateQueries({ queryKey: ['/api/menu-items', id] });
     }
   }, [lastMessage, id]);
+
+  // Fetch user's favorites to check if this business is favorited
+  const { data: favorites = [] } = useQuery<any[]>({
+    queryKey: ['/api/favorites'],
+    enabled: !!user
+  });
+
+  const isFavorited = favorites.some((fav: any) => fav.businessId === parseInt(id || '0'));
+
+  // Add/remove favorite mutations
+  const addFavoriteMutation = useMutation({
+    mutationFn: () => apiRequest('POST', '/api/favorites', { businessId: parseInt(id || '0') }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/favorites'] });
+      toast({ title: "Added to Favorites", description: "This business has been added to your favorites" });
+    },
+    onError: (error: any) => {
+      const message = error?.message || '';
+      if (message.includes('already')) {
+        toast({ title: "Already Favorited", description: "This business is already in your favorites" });
+      } else {
+        toast({ title: "Error", description: "Failed to add favorite. Please try again.", variant: "destructive" });
+      }
+    }
+  });
+
+  const removeFavoriteMutation = useMutation({
+    mutationFn: () => apiRequest('DELETE', `/api/favorites/${id}`),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/favorites'] });
+      toast({ title: "Removed from Favorites", description: "This business has been removed from your favorites" });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to remove favorite. Please try again.", variant: "destructive" });
+    }
+  });
+
+  const handleToggleFavorite = () => {
+    if (!user) {
+      toast({ title: "Sign in Required", description: "Please sign in to add favorites", variant: "destructive" });
+      return;
+    }
+    if (isFavorited) {
+      removeFavoriteMutation.mutate();
+    } else {
+      addFavoriteMutation.mutate();
+    }
+  };
 
   // Check if current user is the owner of this business
   // Normalize types for comparison (user.businessId may be string, business.id is number)
@@ -389,6 +439,21 @@ export default function BusinessDetailPage() {
   return (
     <div className="min-h-screen bg-background pb-nav-safe overflow-x-hidden">
       <AppHeader showBackButton={true} />
+
+      {/* Floating Favorite Button */}
+      {business && !isOwner && (
+        <div className="fixed top-16 right-4 z-50">
+          <Button
+            variant={isFavorited ? "default" : "outline"}
+            size="icon"
+            className={`rounded-full shadow-lg ${isFavorited ? 'bg-red-500 hover:bg-red-600' : 'bg-white dark:bg-gray-800'}`}
+            onClick={handleToggleFavorite}
+            disabled={addFavoriteMutation.isPending || removeFavoriteMutation.isPending}
+          >
+            <Heart className={`h-5 w-5 ${isFavorited ? 'fill-white text-white' : 'text-red-500'}`} />
+          </Button>
+        </div>
+      )}
 
       {/* Render business type-specific layout */}
       {renderBusinessLayout()}

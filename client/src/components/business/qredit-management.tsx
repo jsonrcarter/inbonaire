@@ -153,8 +153,8 @@ export function QreditManagement({ businessId, businessAccount }: QreditManageme
     if (!selectedPackage) return;
     
     toast({
-      title: t("business.dashboard.qredits.purchaseSuccess"),
-      description: `${selectedPackage.amount + selectedPackage.bonus} Qredits added to your account`,
+      title: t("business.dashboard.advertisementCredits.purchaseSuccess"),
+      description: `${selectedPackage.amount + selectedPackage.bonus} Advertisement Credits added to your account`,
     });
     setPurchaseDialogOpen(false);
     setSelectedPackage(null);
@@ -163,7 +163,7 @@ export function QreditManagement({ businessId, businessAccount }: QreditManageme
 
   const handleCreateCampaign = () => {
     toast({
-      title: t("business.dashboard.qredits.campaignCreated"),
+      title: t("business.dashboard.advertisementCredits.campaignCreated"),
       description: `Campaign "${campaignForm.name}" has been created`,
     });
     setCampaignDialogOpen(false);
@@ -176,12 +176,12 @@ export function QreditManagement({ businessId, businessAccount }: QreditManageme
 
   const formatOrigin = (origin: string) => {
     const origins: Record<string, string> = {
-      'SIGNUP_BONUS': t("business.dashboard.qredits.origins.signupBonus"),
-      'PROMOTION': t("business.dashboard.qredits.origins.promotion"),
-      'REFUND': t("business.dashboard.qredits.origins.refund"),
-      'MANUAL': t("business.dashboard.qredits.origins.manual"),
-      'PURCHASE': t("business.dashboard.qredits.origins.purchase"),
-      'AD_SPEND': t("business.dashboard.qredits.origins.adSpend")
+      'SIGNUP_BONUS': t("business.dashboard.advertisementCredits.origins.signupBonus"),
+      'PROMOTION': t("business.dashboard.advertisementCredits.origins.promotion"),
+      'REFUND': t("business.dashboard.advertisementCredits.origins.refund"),
+      'MANUAL': t("business.dashboard.advertisementCredits.origins.manual"),
+      'PURCHASE': t("business.dashboard.advertisementCredits.origins.purchase"),
+      'AD_SPEND': t("business.dashboard.advertisementCredits.origins.adSpend")
     };
     return origins[origin] || origin;
   };
@@ -207,21 +207,21 @@ export function QreditManagement({ businessId, businessAccount }: QreditManageme
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row gap-4 items-start sm:items-center justify-between">
         <div>
-          <h2 className="text-2xl font-bold">{t("business.dashboard.qredits.title")}</h2>
-          <p className="text-muted-foreground">{t("business.dashboard.qredits.description")}</p>
+          <h2 className="text-2xl font-bold">{t("business.dashboard.advertisementCredits.title")}</h2>
+          <p className="text-muted-foreground">{t("business.dashboard.advertisementCredits.description")}</p>
         </div>
         <Dialog open={purchaseDialogOpen} onOpenChange={setPurchaseDialogOpen}>
           <DialogTrigger asChild>
             <Button className="flex items-center gap-2">
               <Plus className="h-4 w-4" />
-              {t("business.dashboard.qredits.purchase")}
+              {t("business.dashboard.advertisementCredits.purchase")}
             </Button>
           </DialogTrigger>
           <DialogContent className="max-w-lg">
             <DialogHeader>
-              <DialogTitle>{t("business.dashboard.qredits.purchase")}</DialogTitle>
+              <DialogTitle>{t("business.dashboard.advertisementCredits.purchase")}</DialogTitle>
               <DialogDescription>
-                {t("business.dashboard.qredits.purchaseDesc")}
+                {t("business.dashboard.advertisementCredits.purchaseDesc")}
               </DialogDescription>
             </DialogHeader>
             <div className="grid gap-3 py-4">
@@ -241,7 +241,7 @@ export function QreditManagement({ businessId, businessAccount }: QreditManageme
                         <Coins className="h-5 w-5 text-yellow-600" />
                       </div>
                       <div>
-                        <p className="font-medium">{pkg.amount} Qredits</p>
+                        <p className="font-medium">{pkg.amount} Advertisement Credits</p>
                         {pkg.bonus > 0 && (
                           <p className="text-sm text-green-600">+{pkg.bonus} bonus!</p>
                         )}
@@ -265,7 +265,7 @@ export function QreditManagement({ businessId, businessAccount }: QreditManageme
               </Button>
               <Button onClick={handlePurchase} disabled={!selectedPackage}>
                 <CreditCard className="h-4 w-4 mr-2" />
-                {t("business.dashboard.qredits.confirmPurchase")}
+                {t("business.dashboard.advertisementCredits.confirmPurchase")}
               </Button>
             </DialogFooter>
           </DialogContent>
@@ -277,7 +277,7 @@ export function QreditManagement({ businessId, businessAccount }: QreditManageme
           <CardContent className="p-6">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm font-medium text-muted-foreground">{t("business.dashboard.qredits.balance")}</p>
+                <p className="text-sm font-medium text-muted-foreground">{t("business.dashboard.advertisementCredits.balance")}</p>
                 <p className="text-3xl font-bold text-yellow-600">${balance.toFixed(2)}</p>
               </div>
               <div className="p-3 rounded-full bg-yellow-100 dark:bg-yellow-900">
@@ -291,7 +291,7 @@ export function QreditManagement({ businessId, businessAccount }: QreditManageme
           <CardContent className="p-6">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm font-medium text-muted-foreground">{t("business.dashboard.qredits.activeCampaigns")}</p>
+                <p className="text-sm font-medium text-muted-foreground">{t("business.dashboard.advertisementCredits.activeCampaigns")}</p>
                 <p className="text-2xl font-bold">{campaigns.filter(c => c.status === 'ACTIVE').length}</p>
               </div>
               <Sparkles className="h-8 w-8 text-blue-600" />
@@ -303,7 +303,7 @@ export function QreditManagement({ businessId, businessAccount }: QreditManageme
           <CardContent className="p-6">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm font-medium text-muted-foreground">{t("business.dashboard.qredits.impressions")}</p>
+                <p className="text-sm font-medium text-muted-foreground">{t("business.dashboard.advertisementCredits.impressions")}</p>
                 <p className="text-2xl font-bold">{campaigns.reduce((sum, c) => sum + c.impressions, 0).toLocaleString()}</p>
               </div>
               <Eye className="h-8 w-8 text-purple-600" />
@@ -315,7 +315,7 @@ export function QreditManagement({ businessId, businessAccount }: QreditManageme
           <CardContent className="p-6">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm font-medium text-muted-foreground">{t("business.dashboard.qredits.conversions")}</p>
+                <p className="text-sm font-medium text-muted-foreground">{t("business.dashboard.advertisementCredits.conversions")}</p>
                 <p className="text-2xl font-bold">{campaigns.reduce((sum, c) => sum + c.conversions, 0)}</p>
               </div>
               <ShoppingCart className="h-8 w-8 text-green-600" />
@@ -328,15 +328,15 @@ export function QreditManagement({ businessId, businessAccount }: QreditManageme
         <TabsList>
           <TabsTrigger value="overview" className="flex items-center gap-2">
             <TrendingUp className="h-4 w-4" />
-            {t("business.dashboard.qredits.analytics")}
+            {t("business.dashboard.advertisementCredits.analytics")}
           </TabsTrigger>
           <TabsTrigger value="campaigns" className="flex items-center gap-2">
             <Target className="h-4 w-4" />
-            {t("business.dashboard.qredits.campaigns")}
+            {t("business.dashboard.advertisementCredits.campaigns")}
           </TabsTrigger>
           <TabsTrigger value="history" className="flex items-center gap-2">
             <History className="h-4 w-4" />
-            {t("business.dashboard.qredits.history")}
+            {t("business.dashboard.advertisementCredits.history")}
           </TabsTrigger>
         </TabsList>
 
@@ -344,28 +344,28 @@ export function QreditManagement({ businessId, businessAccount }: QreditManageme
           <div className="grid gap-6 md:grid-cols-2">
             <Card>
               <CardHeader>
-                <CardTitle>{t("business.dashboard.qredits.performanceOverview")}</CardTitle>
-                <CardDescription>{t("business.dashboard.qredits.last30Days")}</CardDescription>
+                <CardTitle>{t("business.dashboard.advertisementCredits.performanceOverview")}</CardTitle>
+                <CardDescription>{t("business.dashboard.advertisementCredits.last30Days")}</CardDescription>
               </CardHeader>
               <CardContent>
                 <div className="space-y-4">
                   <div>
                     <div className="flex justify-between text-sm mb-1">
-                      <span>{t("business.dashboard.qredits.impressions")}</span>
+                      <span>{t("business.dashboard.advertisementCredits.impressions")}</span>
                       <span className="font-medium">2,140</span>
                     </div>
                     <Progress value={75} className="h-2" />
                   </div>
                   <div>
                     <div className="flex justify-between text-sm mb-1">
-                      <span>{t("business.dashboard.qredits.clicks")}</span>
+                      <span>{t("business.dashboard.advertisementCredits.clicks")}</span>
                       <span className="font-medium">147</span>
                     </div>
                     <Progress value={45} className="h-2" />
                   </div>
                   <div>
                     <div className="flex justify-between text-sm mb-1">
-                      <span>{t("business.dashboard.qredits.conversions")}</span>
+                      <span>{t("business.dashboard.advertisementCredits.conversions")}</span>
                       <span className="font-medium">20</span>
                     </div>
                     <Progress value={25} className="h-2" />
@@ -375,11 +375,11 @@ export function QreditManagement({ businessId, businessAccount }: QreditManageme
                 <div className="mt-6 pt-4 border-t grid grid-cols-2 gap-4 text-center">
                   <div>
                     <p className="text-2xl font-bold text-green-600">6.9%</p>
-                    <p className="text-xs text-muted-foreground">{t("business.dashboard.qredits.clickRate")}</p>
+                    <p className="text-xs text-muted-foreground">{t("business.dashboard.advertisementCredits.clickRate")}</p>
                   </div>
                   <div>
                     <p className="text-2xl font-bold text-blue-600">13.6%</p>
-                    <p className="text-xs text-muted-foreground">{t("business.dashboard.qredits.conversionRate")}</p>
+                    <p className="text-xs text-muted-foreground">{t("business.dashboard.advertisementCredits.conversionRate")}</p>
                   </div>
                 </div>
               </CardContent>
@@ -387,14 +387,14 @@ export function QreditManagement({ businessId, businessAccount }: QreditManageme
 
             <Card>
               <CardHeader>
-                <CardTitle>{t("business.dashboard.qredits.recentActivity")}</CardTitle>
-                <CardDescription>{t("business.dashboard.qredits.latestTransactions")}</CardDescription>
+                <CardTitle>{t("business.dashboard.advertisementCredits.recentActivity")}</CardTitle>
+                <CardDescription>{t("business.dashboard.advertisementCredits.latestTransactions")}</CardDescription>
               </CardHeader>
               <CardContent>
                 {transactions.length === 0 ? (
                   <div className="text-center py-8">
                     <History className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
-                    <p className="text-muted-foreground">{t("business.dashboard.qredits.noTransactions")}</p>
+                    <p className="text-muted-foreground">{t("business.dashboard.advertisementCredits.noTransactions")}</p>
                   </div>
                 ) : (
                   <div className="space-y-3">
@@ -437,26 +437,26 @@ export function QreditManagement({ businessId, businessAccount }: QreditManageme
           <Card>
             <CardHeader className="flex flex-row items-center justify-between">
               <div>
-                <CardTitle>{t("business.dashboard.qredits.campaigns")}</CardTitle>
-                <CardDescription>{t("business.dashboard.qredits.manageCampaigns")}</CardDescription>
+                <CardTitle>{t("business.dashboard.advertisementCredits.campaigns")}</CardTitle>
+                <CardDescription>{t("business.dashboard.advertisementCredits.manageCampaigns")}</CardDescription>
               </div>
               <Dialog open={campaignDialogOpen} onOpenChange={setCampaignDialogOpen}>
                 <DialogTrigger asChild>
                   <Button>
                     <Plus className="h-4 w-4 mr-2" />
-                    {t("business.dashboard.qredits.createCampaign")}
+                    {t("business.dashboard.advertisementCredits.createCampaign")}
                   </Button>
                 </DialogTrigger>
                 <DialogContent>
                   <DialogHeader>
-                    <DialogTitle>{t("business.dashboard.qredits.createCampaign")}</DialogTitle>
+                    <DialogTitle>{t("business.dashboard.advertisementCredits.createCampaign")}</DialogTitle>
                     <DialogDescription>
-                      {t("business.dashboard.qredits.createCampaignDesc")}
+                      {t("business.dashboard.advertisementCredits.createCampaignDesc")}
                     </DialogDescription>
                   </DialogHeader>
                   <div className="space-y-4 py-4">
                     <div className="space-y-2">
-                      <Label htmlFor="campaignName">{t("business.dashboard.qredits.campaignName")}</Label>
+                      <Label htmlFor="campaignName">{t("business.dashboard.advertisementCredits.campaignName")}</Label>
                       <Input
                         id="campaignName"
                         value={campaignForm.name}
@@ -465,7 +465,7 @@ export function QreditManagement({ businessId, businessAccount }: QreditManageme
                       />
                     </div>
                     <div className="space-y-2">
-                      <Label htmlFor="budget">{t("business.dashboard.qredits.budget")}</Label>
+                      <Label htmlFor="budget">{t("business.dashboard.advertisementCredits.budget")}</Label>
                       <Input
                         id="budget"
                         type="number"
@@ -476,7 +476,7 @@ export function QreditManagement({ businessId, businessAccount }: QreditManageme
                     </div>
                     <div className="grid grid-cols-2 gap-4">
                       <div className="space-y-2">
-                        <Label htmlFor="startDate">{t("business.dashboard.qredits.startDate")}</Label>
+                        <Label htmlFor="startDate">{t("business.dashboard.advertisementCredits.startDate")}</Label>
                         <Input
                           id="startDate"
                           type="date"
@@ -485,7 +485,7 @@ export function QreditManagement({ businessId, businessAccount }: QreditManageme
                         />
                       </div>
                       <div className="space-y-2">
-                        <Label htmlFor="endDate">{t("business.dashboard.qredits.endDate")}</Label>
+                        <Label htmlFor="endDate">{t("business.dashboard.advertisementCredits.endDate")}</Label>
                         <Input
                           id="endDate"
                           type="date"
@@ -495,7 +495,7 @@ export function QreditManagement({ businessId, businessAccount }: QreditManageme
                       </div>
                     </div>
                     <div className="space-y-2">
-                      <Label htmlFor="targetAudience">{t("business.dashboard.qredits.targetAudience")}</Label>
+                      <Label htmlFor="targetAudience">{t("business.dashboard.advertisementCredits.targetAudience")}</Label>
                       <Select
                         value={campaignForm.targetAudience}
                         onValueChange={(value) => setCampaignForm({ ...campaignForm, targetAudience: value })}
@@ -504,9 +504,9 @@ export function QreditManagement({ businessId, businessAccount }: QreditManageme
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
-                          <SelectItem value="all">{t("business.dashboard.qredits.allUsers")}</SelectItem>
-                          <SelectItem value="locals">{t("business.dashboard.qredits.locals")}</SelectItem>
-                          <SelectItem value="tourists">{t("business.dashboard.qredits.tourists")}</SelectItem>
+                          <SelectItem value="all">{t("business.dashboard.advertisementCredits.allUsers")}</SelectItem>
+                          <SelectItem value="locals">{t("business.dashboard.advertisementCredits.locals")}</SelectItem>
+                          <SelectItem value="tourists">{t("business.dashboard.advertisementCredits.tourists")}</SelectItem>
                         </SelectContent>
                       </Select>
                     </div>
@@ -516,7 +516,7 @@ export function QreditManagement({ businessId, businessAccount }: QreditManageme
                       {t("common.cancel")}
                     </Button>
                     <Button onClick={handleCreateCampaign} disabled={!campaignForm.name || !campaignForm.budget}>
-                      {t("business.dashboard.qredits.createCampaign")}
+                      {t("business.dashboard.advertisementCredits.createCampaign")}
                     </Button>
                   </DialogFooter>
                 </DialogContent>
@@ -526,8 +526,8 @@ export function QreditManagement({ businessId, businessAccount }: QreditManageme
               {campaigns.length === 0 ? (
                 <div className="text-center py-12">
                   <Target className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
-                  <h3 className="font-medium mb-2">{t("business.dashboard.qredits.noCampaigns")}</h3>
-                  <p className="text-muted-foreground mb-4">{t("business.dashboard.qredits.noCampaignsDesc")}</p>
+                  <h3 className="font-medium mb-2">{t("business.dashboard.advertisementCredits.noCampaigns")}</h3>
+                  <p className="text-muted-foreground mb-4">{t("business.dashboard.advertisementCredits.noCampaignsDesc")}</p>
                 </div>
               ) : (
                 <div className="space-y-4">
@@ -538,7 +538,7 @@ export function QreditManagement({ businessId, businessAccount }: QreditManageme
                           <div className="flex items-center gap-2 mb-1">
                             <h4 className="font-medium">{campaign.name}</h4>
                             <Badge className={`${getCampaignStatusColor(campaign.status)} text-white text-xs`}>
-                              {t(`business.dashboard.qredits.${campaign.status.toLowerCase()}`)}
+                              {t(`business.dashboard.advertisementCredits.${campaign.status.toLowerCase()}`)}
                             </Badge>
                           </div>
                           <p className="text-sm text-muted-foreground">
@@ -561,7 +561,7 @@ export function QreditManagement({ businessId, businessAccount }: QreditManageme
 
                       <div className="mb-4">
                         <div className="flex justify-between text-sm mb-1">
-                          <span>{t("business.dashboard.qredits.budgetSpent")}</span>
+                          <span>{t("business.dashboard.advertisementCredits.budgetSpent")}</span>
                           <span className="font-medium">${campaign.spent} / ${campaign.budget}</span>
                         </div>
                         <Progress value={(campaign.spent / campaign.budget) * 100} className="h-2" />
@@ -570,15 +570,15 @@ export function QreditManagement({ businessId, businessAccount }: QreditManageme
                       <div className="grid grid-cols-3 gap-4 text-center">
                         <div>
                           <p className="text-lg font-bold">{campaign.impressions.toLocaleString()}</p>
-                          <p className="text-xs text-muted-foreground">{t("business.dashboard.qredits.impressions")}</p>
+                          <p className="text-xs text-muted-foreground">{t("business.dashboard.advertisementCredits.impressions")}</p>
                         </div>
                         <div>
                           <p className="text-lg font-bold">{campaign.clicks}</p>
-                          <p className="text-xs text-muted-foreground">{t("business.dashboard.qredits.clicks")}</p>
+                          <p className="text-xs text-muted-foreground">{t("business.dashboard.advertisementCredits.clicks")}</p>
                         </div>
                         <div>
                           <p className="text-lg font-bold">{campaign.conversions}</p>
-                          <p className="text-xs text-muted-foreground">{t("business.dashboard.qredits.conversions")}</p>
+                          <p className="text-xs text-muted-foreground">{t("business.dashboard.advertisementCredits.conversions")}</p>
                         </div>
                       </div>
                     </div>
@@ -592,15 +592,15 @@ export function QreditManagement({ businessId, businessAccount }: QreditManageme
         <TabsContent value="history" className="mt-4">
           <Card>
             <CardHeader>
-              <CardTitle>{t("business.dashboard.qredits.history")}</CardTitle>
-              <CardDescription>{t("business.dashboard.qredits.allTransactions")}</CardDescription>
+              <CardTitle>{t("business.dashboard.advertisementCredits.history")}</CardTitle>
+              <CardDescription>{t("business.dashboard.advertisementCredits.allTransactions")}</CardDescription>
             </CardHeader>
             <CardContent>
               {transactions.length === 0 ? (
                 <div className="text-center py-12">
                   <History className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
-                  <h3 className="font-medium mb-2">{t("business.dashboard.qredits.noTransactions")}</h3>
-                  <p className="text-muted-foreground">{t("business.dashboard.qredits.noTransactionsDesc")}</p>
+                  <h3 className="font-medium mb-2">{t("business.dashboard.advertisementCredits.noTransactions")}</h3>
+                  <p className="text-muted-foreground">{t("business.dashboard.advertisementCredits.noTransactionsDesc")}</p>
                 </div>
               ) : (
                 <div className="space-y-2">

@@ -38,7 +38,8 @@ import {
   DollarSign,
   PlusCircle,
   ChevronDown,
-  Lock
+  Lock,
+  Heart
 } from "lucide-react";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { PasswordVerificationModal } from "@/components/profile-editors";
@@ -201,6 +202,21 @@ export function RestaurantLayout({
 }: RestaurantLayoutProps) {
   const { user } = useAuth();
   const { toast } = useToast();
+  
+  // Wishlist mutation
+  const addToWishlistMutation = useMutation({
+    mutationFn: (item: { 
+      itemType: string; 
+      itemId: number; 
+      itemName: string;
+      itemPrice?: string;
+      itemImageUrl?: string;
+      businessId: number 
+    }) => apiRequest('POST', '/api/wishlists', item),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/wishlists'] });
+    }
+  });
 
   const [cart, setCart] = useState<{[key: number]: number}>({});
   const [veganFilterActive, setVeganFilterActive] = useState(false);
@@ -1393,6 +1409,71 @@ export function RestaurantLayout({
                     >
                       <ShoppingCart className="h-4 w-4 mr-2" />
                       {cart[selectedMenuItem.id] > 0 ? 'Update Cart' : 'Add to Cart'}
+                    </Button>
+                  </div>
+
+                  {/* Wishlist and Gift Actions */}
+                  <div className="flex items-center gap-2 pt-3 border-t mt-3">
+                    <Button 
+                      variant="outline"
+                      className="flex-1"
+                      onClick={() => {
+                        if (!user) {
+                          toast({
+                            title: "Sign in Required",
+                            description: "Please sign in to add items to your wishlist",
+                            variant: "destructive"
+                          });
+                          return;
+                        }
+                        addToWishlistMutation.mutate({
+                          itemType: 'menu_item',
+                          itemId: selectedMenuItem.id,
+                          itemName: selectedMenuItem.name,
+                          itemPrice: selectedMenuItem.price,
+                          itemImageUrl: selectedMenuItem.image,
+                          businessId: business.id
+                        }, {
+                          onSuccess: () => {
+                            toast({
+                              title: "Added to Wishlist",
+                              description: `${selectedMenuItem.name} has been added to your wishlist`
+                            });
+                          },
+                          onError: (error: any) => {
+                            const message = error?.message || '';
+                            if (message.includes('already') || message.includes('duplicate')) {
+                              toast({
+                                title: "Already in Wishlist",
+                                description: `${selectedMenuItem.name} is already in your wishlist`
+                              });
+                            } else {
+                              toast({
+                                title: "Error",
+                                description: "Failed to add item to wishlist. Please try again.",
+                                variant: "destructive"
+                              });
+                            }
+                          }
+                        });
+                      }}
+                      disabled={addToWishlistMutation.isPending}
+                    >
+                      <Heart className="h-4 w-4 mr-2" />
+                      Add to Wishlist
+                    </Button>
+                    <Button 
+                      variant="outline"
+                      className="flex-1"
+                      onClick={() => {
+                        toast({
+                          title: "Send as Gift",
+                          description: `You can send ${selectedMenuItem.name} as a gift to someone`
+                        });
+                      }}
+                    >
+                      <Gift className="h-4 w-4 mr-2" />
+                      Send as Gift
                     </Button>
                   </div>
                 </div>

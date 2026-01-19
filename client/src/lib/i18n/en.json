@@ -341,7 +341,7 @@
         "analytics": "Analytics",
         "profile": "Profile",
         "settings": "Settings",
-        "qredits": "Qredits",
+        "qredits": "Advertisement Credits",
         "myPeople": "My People",
         "myBusiness": "My Business"
       },
@@ -374,7 +374,7 @@
         "staffMembers": "Staff Members",
         "lowStockAlerts": "Low Stock Alerts",
         "adCredits": "Ad Credits",
-        "qredits": "Qredits",
+        "qredits": "Advertisement Credits",
         "viewAll": "View All",
         "businessCredits": "Business Credits"
       },
@@ -486,12 +486,12 @@
         "saleFailed": "Sale failed. Please try again."
       },
       "qredits": {
-        "title": "Qredit Management",
+        "title": "Advertisement Credit Management",
         "description": "Manage your advertising credits",
         "balance": "Current Balance",
-        "purchase": "Purchase Qredits",
-        "purchaseDesc": "Select a Qredit package to boost your business visibility",
-        "purchaseSuccess": "Qredits Purchased",
+        "purchase": "Purchase Advertisement Credits",
+        "purchaseDesc": "Select a Advertisement Credit package to boost your business visibility",
+        "purchaseSuccess": "Advertisement Credits Purchased",
         "confirmPurchase": "Purchase Now",
         "history": "Transaction History",
         "allTransactions": "Complete history of all credit transactions",
@@ -520,7 +520,7 @@
         "active": "Active",
         "paused": "Paused",
         "ended": "Ended",
-        "noCredits": "No Qredits available",
+        "noCredits": "No Advertisement Credits available",
         "purchaseCredits": "Purchase credits to start advertising",
         "noCampaigns": "No Campaigns",
         "noCampaignsDesc": "Create your first campaign to start promoting your business",

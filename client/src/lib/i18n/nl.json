@@ -333,7 +333,7 @@
         "analytics": "Analyses",
         "profile": "Profiel",
         "settings": "Instellingen",
-        "qredits": "Qredits"
+        "qredits": "Advertisement Credits"
       },
       "recentOrders": "Recente Bestellingen",
       "recentOrdersDescription": "Beheer uw meest recente klantbestellingen",
@@ -364,7 +364,7 @@
         "staffMembers": "Personeelsleden",
         "lowStockAlerts": "Lage Voorraad Meldingen",
         "adCredits": "Advertentie Tegoeden",
-        "qredits": "Qredits",
+        "qredits": "Advertisement Credits",
         "viewAll": "Alles Bekijken"
       },
       "staff": {
@@ -475,12 +475,12 @@
         "saleFailed": "Verkoop mislukt. Probeer opnieuw."
       },
       "qredits": {
-        "title": "Qredit Beheer",
+        "title": "Advertisement Credit Beheer",
         "description": "Beheer uw advertentietegoeden",
         "balance": "Huidig Saldo",
-        "purchase": "Qredits Kopen",
-        "purchaseDesc": "Selecteer een Qredit-pakket om uw bedrijfszichtbaarheid te verhogen",
-        "purchaseSuccess": "Qredits Gekocht",
+        "purchase": "Advertisement Credits Kopen",
+        "purchaseDesc": "Selecteer een Advertisement Credit-pakket om uw bedrijfszichtbaarheid te verhogen",
+        "purchaseSuccess": "Advertisement Credits Gekocht",
         "confirmPurchase": "Nu Kopen",
         "history": "Transactiegeschiedenis",
         "allTransactions": "Volledige geschiedenis van alle tegoedtransacties",
@@ -509,7 +509,7 @@
         "active": "Actief",
         "paused": "Gepauzeerd",
         "ended": "Beëindigd",
-        "noCredits": "Geen Qredits beschikbaar",
+        "noCredits": "Geen Advertisement Credits beschikbaar",
         "purchaseCredits": "Koop tegoeden om te beginnen met adverteren",
         "noCampaigns": "Geen Campagnes",
         "noCampaignsDesc": "Maak uw eerste campagne om uw bedrijf te promoten",

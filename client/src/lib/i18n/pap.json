@@ -333,7 +333,7 @@
         "analytics": "Análisis",
         "profile": "Perfil",
         "settings": "Konfigurashon",
-        "qredits": "Qredits"
+        "qredits": "Advertisement Credits"
       },
       "recentOrders": "Pedidonan Resiente",
       "recentOrdersDescription": "Manehá bo pedidonan di klientenan mas resiente",
@@ -364,7 +364,7 @@
         "staffMembers": "Miembronan di Personal",
         "lowStockAlerts": "Alertanan di Inventario Bou",
         "adCredits": "Kréditonan di Anunsia",
-        "qredits": "Qredits",
+        "qredits": "Advertisement Credits",
         "viewAll": "Mira Tur"
       },
       "staff": {
@@ -475,12 +475,12 @@
         "saleFailed": "Benta a faya. Por fabor, purba atrobe."
       },
       "qredits": {
-        "title": "Manehá Qredits",
+        "title": "Manehá Advertisement Credits",
         "description": "Manehá bo kréditonan di anunsia",
         "balance": "Balansa Aktual",
-        "purchase": "Kòmprá Qredits",
-        "purchaseDesc": "Selektá un pakete di Qredit pa oumentá bishibilidad di bo negoshi",
-        "purchaseSuccess": "Qredits Kòmprá",
+        "purchase": "Kòmprá Advertisement Credits",
+        "purchaseDesc": "Selektá un pakete di Advertisement Credit pa oumentá bishibilidad di bo negoshi",
+        "purchaseSuccess": "Advertisement Credits Kòmprá",
         "confirmPurchase": "Kòmprá Awor",
         "history": "Historia di Transakshon",
         "allTransactions": "Historia kompleto di tur transakshonnan di krédito",
@@ -509,7 +509,7 @@
         "active": "Aktivo",
         "paused": "Pausá",
         "ended": "Akabá",
-        "noCredits": "No tin Qredits disponibel",
+        "noCredits": "No tin Advertisement Credits disponibel",
         "purchaseCredits": "Kòmprá kréditonan pa kuminsá anunsia",
         "noCampaigns": "No Tin Kampañanan",
         "noCampaignsDesc": "Krea bo promé kampaña pa kuminsá promové bo negoshi",
