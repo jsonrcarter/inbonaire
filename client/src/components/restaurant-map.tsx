@@ -236,7 +236,7 @@ export function RestaurantMap({ restaurants, userLocation, className }: Restaura
                   <div className="flex-1">
                     <h4 className="font-semibold text-sm">{restaurant.name}</h4>
                     <p className="text-xs text-muted-foreground line-clamp-1">
-                      {restaurant.address || 'Address not available'}
+                      {restaurant.address || 'Contact for address'}
                     </p>
                     <div className="flex items-center gap-2 mt-1">
                       <div className="flex items-center gap-1">

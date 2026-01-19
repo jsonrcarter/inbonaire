@@ -27,6 +27,9 @@ import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { Search } from "lucide-react";
 import { useLanguage } from "@/hooks/use-language";
+import { useCartStore } from "@/lib/cart-store";
+import { ShoppingCart, Plus } from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
 
 export default function FoodPage() {
   const { user } = useAuth();
@@ -34,6 +37,8 @@ export default function FoodPage() {
   const { currentLocation } = useUserLocation();
   const { shouldShowTourForTab, completeTour, skipTour, currentTab } = useUserTour();
   const { t } = useLanguage();
+  const { toast } = useToast();
+  const cartStore = useCartStore();
   const [selectedCategory, setSelectedCategory] = useState("ALL");
   const [searchQuery, setSearchQuery] = useState("");
   const [veganFilterActive, setVeganFilterActive] = useState(false);
@@ -90,6 +95,29 @@ export default function FoodPage() {
   const handleMenuItemClick = (item: any) => {
     setSelectedMenuItem(item);
     setShowMenuItemPopup(true);
+  };
+
+  // Add item to cart (works for both logged-in and guest users)
+  const handleAddToCart = (item: any, business: any, quantity: number = 1) => {
+    cartStore.addItem({
+      menuItemId: item.id,
+      name: item.name,
+      price: parseFloat(item.price || '0'),
+      quantity,
+      businessId: business?.id || item.business?.id || 0,
+      businessName: business?.name || item.business?.name || 'Restaurant',
+      imageUrl: item.imageUrl,
+    });
+    toast({
+      title: "Added to Cart",
+      description: `${item.name} has been added to your cart`,
+    });
+  };
+
+  // Quick add to cart from listing
+  const handleQuickAdd = (e: React.MouseEvent, item: any, business: any) => {
+    e.stopPropagation();
+    handleAddToCart(item, business, 1);
   };
 
   // Handle view menu functionality - shows menu in popup
@@ -456,7 +484,7 @@ export default function FoodPage() {
                     {budgetMenuItems.map((item: any) => (
                       <div
                         key={item.id}
-                        className="border rounded-lg p-4 hover:shadow-md transition-shadow bg-card cursor-pointer"
+                        className="border rounded-lg p-4 hover:shadow-md transition-shadow bg-card cursor-pointer relative group"
                         onClick={() => handleMenuItemClick(item)}
                       >
                         <div className="flex gap-3">
@@ -473,6 +501,14 @@ export default function FoodPage() {
                             <p className="font-bold text-green-600 mt-1">${parseFloat(item.price).toFixed(2)}</p>
                           </div>
                         </div>
+                        <Button
+                          size="icon"
+                          variant="secondary"
+                          className="absolute bottom-2 right-2 h-8 w-8 opacity-0 group-hover:opacity-100 transition-opacity shadow-md"
+                          onClick={(e) => handleQuickAdd(e, item, item.business)}
+                        >
+                          <Plus className="h-4 w-4" />
+                        </Button>
                       </div>
                     ))}
                   </div>
@@ -607,10 +643,20 @@ export default function FoodPage() {
                       </div>
                     </div>
 
-                    <div className="flex-shrink-0 text-right">
+                    <div className="flex-shrink-0 text-right flex flex-col items-end gap-2">
                       <span className="font-bold text-xl text-primary">
                         ${item.price.toFixed(2)}
                       </span>
+                      <Button
+                        size="sm"
+                        onClick={() => handleAddToCart(
+                          { id: item.id, name: item.name, price: item.price.toString() },
+                          selectedRestaurant
+                        )}
+                      >
+                        <Plus className="h-4 w-4 mr-1" />
+                        Add
+                      </Button>
                     </div>
                   </div>
                 </div>
@@ -618,6 +664,12 @@ export default function FoodPage() {
             </div>
 
             <div className="pt-4 border-t mt-auto">
+              {cartStore.getItemCount() > 0 && (
+                <div className="flex justify-between items-center mb-3 p-2 bg-primary/10 rounded-lg">
+                  <span className="text-sm font-medium">Cart: {cartStore.getItemCount()} items</span>
+                  <span className="font-bold">${cartStore.getTotal().toFixed(2)}</span>
+                </div>
+              )}
               <div className="flex gap-3">
                 <Button 
                   variant="outline"
@@ -626,15 +678,28 @@ export default function FoodPage() {
                 >
                   Close
                 </Button>
-                <Button 
-                  className="flex-1" 
-                  onClick={() => {
-                    setShowMenuPopup(false);
-                    navigate(`/business/${selectedRestaurant?.id}`);
-                  }}
-                >
-                  Visit Restaurant Page
-                </Button>
+                {cartStore.getItemCount() > 0 ? (
+                  <Button 
+                    className="flex-1" 
+                    onClick={() => {
+                      setShowMenuPopup(false);
+                      navigate(`/business/${selectedRestaurant?.id}?checkout=true`);
+                    }}
+                  >
+                    <ShoppingCart className="h-4 w-4 mr-2" />
+                    View Cart
+                  </Button>
+                ) : (
+                  <Button 
+                    className="flex-1" 
+                    onClick={() => {
+                      setShowMenuPopup(false);
+                      navigate(`/business/${selectedRestaurant?.id}`);
+                    }}
+                  >
+                    Visit Restaurant Page
+                  </Button>
+                )}
               </div>
             </div>
           </DialogContent>
@@ -661,6 +726,20 @@ export default function FoodPage() {
           </DialogContent>
         </Dialog>
 
+
+        {/* Floating Cart Button */}
+        {cartStore.getItemCount() > 0 && (
+          <div className="fixed bottom-20 right-4 z-50">
+            <Button
+              className="h-14 px-4 shadow-lg rounded-full"
+              onClick={() => navigate('/checkout')}
+            >
+              <ShoppingCart className="h-5 w-5 mr-2" />
+              <span className="font-medium">{cartStore.getItemCount()} items</span>
+              <span className="ml-2 font-bold">${cartStore.getTotal().toFixed(2)}</span>
+            </Button>
+          </div>
+        )}
 
         {/* Wallet Integration */}
         <WalletIntegration
@@ -723,15 +802,19 @@ export default function FoodPage() {
                 <Button 
                   className="flex-1"
                   onClick={() => {
-                    setShowMenuItemPopup(false);
-                    if (selectedMenuItem?.business?.id) {
-                      navigate(`/business/${selectedMenuItem.business.id}`);
+                    if (selectedMenuItem) {
+                      handleAddToCart(selectedMenuItem, selectedMenuItem.business);
+                      setShowMenuItemPopup(false);
                     }
                   }}
                 >
-                  Order Now
+                  <ShoppingCart className="w-4 h-4 mr-2" />
+                  Add to Cart
                 </Button>
               </div>
+              <p className="text-xs text-muted-foreground text-center mt-2">
+                {cartStore.getItemCount() > 0 && `${cartStore.getItemCount()} items in cart`}
+              </p>
             </div>
           </DialogContent>
         </Dialog>

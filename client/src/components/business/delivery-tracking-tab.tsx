@@ -522,7 +522,7 @@ function DeliveryCard({
               <span className="text-sm">
                 {typeof delivery.deliveryAddress === 'string' 
                   ? delivery.deliveryAddress 
-                  : delivery.deliveryAddress?.addressLine1 || 'Address not available'}
+                  : delivery.deliveryAddress?.addressLine1 || 'Contact for address'}
               </span>
             </div>
           </div>

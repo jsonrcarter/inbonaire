@@ -28,7 +28,7 @@ export function BusinessHours({ hours, showAll = false }: BusinessHoursProps) {
     const todayHours = hours.find(h => h.dayOfWeek === today);
     
     if (!todayHours) {
-      return <p className="text-sm font-medium">Hours not available</p>;
+      return <p className="text-sm font-medium text-muted-foreground">Call for hours</p>;
     }
     
     if (todayHours.isClosed) {
