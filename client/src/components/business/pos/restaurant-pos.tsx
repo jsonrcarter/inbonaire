@@ -318,8 +318,11 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
     date: "",
     time: "",
     partySize: "2",
-    notes: ""
+    notes: "",
+    specialOccasion: ""
   });
+  const [waitlist, setWaitlist] = useState<Array<{id: number; name: string; phone: string; partySize: number; addedAt: Date; estimatedWait: number}>>([]);
+  const [showWaitlistDialog, setShowWaitlistDialog] = useState(false);
   const [generatedInviteCode, setGeneratedInviteCode] = useState<string | null>(null);
   const [showInviteCodeDialog, setShowInviteCodeDialog] = useState(false);
   const [selectedMenuItem, setSelectedMenuItem] = useState<MenuItem | null>(null);
@@ -899,6 +902,21 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
         <Button 
           variant="outline" 
           size="sm"
+          onClick={() => setShowWaitlistDialog(true)}
+          className="relative"
+        >
+          <Clock className="h-4 w-4 mr-2" />
+          Waitlist
+          {waitlist.length > 0 && (
+            <Badge variant="destructive" className="absolute -top-2 -right-2 h-5 w-5 flex items-center justify-center p-0 text-xs">
+              {waitlist.length}
+            </Badge>
+          )}
+        </Button>
+
+        <Button 
+          variant="outline" 
+          size="sm"
           onClick={generateInviteCode}
         >
           <QrCode className="h-4 w-4 mr-2" />
@@ -1392,11 +1410,31 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
               </Select>
             </div>
             <div className="space-y-2">
+              <Label>Special Occasion</Label>
+              <Select 
+                value={reservationForm.specialOccasion} 
+                onValueChange={(v) => setReservationForm(prev => ({ ...prev, specialOccasion: v }))}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Select occasion (optional)" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">None</SelectItem>
+                  <SelectItem value="birthday">🎂 Birthday</SelectItem>
+                  <SelectItem value="anniversary">💍 Anniversary</SelectItem>
+                  <SelectItem value="date-night">❤️ Date Night</SelectItem>
+                  <SelectItem value="business">💼 Business Dinner</SelectItem>
+                  <SelectItem value="celebration">🎉 Celebration</SelectItem>
+                  <SelectItem value="other">Other</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
               <Label>Notes (optional)</Label>
               <Input
                 value={reservationForm.notes}
                 onChange={(e) => setReservationForm(prev => ({ ...prev, notes: e.target.value }))}
-                placeholder="Special requests or notes"
+                placeholder="Special requests, dietary restrictions, etc."
               />
             </div>
           </div>
@@ -1425,13 +1463,117 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
                 }
                 return;
               }
-              toast({ title: "Reservation created successfully!", description: `Table ${availableTable.tableNumber} (${availableTable.capacity} seats) reserved.` });
+              const occasionMessage = reservationForm.specialOccasion && reservationForm.specialOccasion !== 'none' 
+                ? ` Special occasion: ${reservationForm.specialOccasion}` 
+                : '';
+              toast({ title: "Reservation created successfully!", description: `Table ${availableTable.tableNumber} (${availableTable.capacity} seats) reserved.${occasionMessage}` });
               setShowReservationDialog(false);
-              setReservationForm({ name: "", phone: "", email: "", date: "", time: "", partySize: "2", notes: "" });
+              setReservationForm({ name: "", phone: "", email: "", date: "", time: "", partySize: "2", notes: "", specialOccasion: "" });
             }}>
               Create Reservation
             </Button>
           </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Waitlist Dialog */}
+      <Dialog open={showWaitlistDialog} onOpenChange={setShowWaitlistDialog}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Dine-in Waitlist</DialogTitle>
+            <DialogDescription>Manage guests waiting for a table</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            {waitlist.length === 0 ? (
+              <div className="text-center py-8 text-muted-foreground">
+                <Users className="h-12 w-12 mx-auto mb-2 opacity-50" />
+                <p>No guests on waitlist</p>
+              </div>
+            ) : (
+              <div className="space-y-2">
+                {waitlist.map((entry, idx) => (
+                  <div key={entry.id} className="flex items-center justify-between p-3 border rounded-lg">
+                    <div>
+                      <p className="font-medium">{entry.name}</p>
+                      <p className="text-sm text-muted-foreground">
+                        {entry.partySize} guests • {entry.phone}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        Est. wait: ~{entry.estimatedWait} min
+                      </p>
+                    </div>
+                    <div className="flex gap-2">
+                      <Button 
+                        size="sm" 
+                        variant="outline"
+                        onClick={() => {
+                          const availableTable = tables.find(t => t.status === 'available' && t.capacity >= entry.partySize);
+                          if (availableTable) {
+                            setWaitlist(prev => prev.filter(w => w.id !== entry.id));
+                            toast({ title: "Guest seated", description: `${entry.name} seated at Table ${availableTable.tableNumber}` });
+                          } else {
+                            toast({ title: "No table available", variant: "destructive" });
+                          }
+                        }}
+                      >
+                        Seat
+                      </Button>
+                      <Button 
+                        size="sm" 
+                        variant="ghost"
+                        onClick={() => setWaitlist(prev => prev.filter(w => w.id !== entry.id))}
+                      >
+                        <X className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+            <Separator />
+            <div className="space-y-2">
+              <Label>Add to Waitlist</Label>
+              <div className="grid grid-cols-2 gap-2">
+                <Input placeholder="Guest name" id="waitlist-name" />
+                <Input placeholder="Phone" id="waitlist-phone" />
+              </div>
+              <Select defaultValue="2">
+                <SelectTrigger id="waitlist-party">
+                  <SelectValue placeholder="Party size" />
+                </SelectTrigger>
+                <SelectContent>
+                  {[1, 2, 3, 4, 5, 6, 7, 8].map(n => (
+                    <SelectItem key={n} value={n.toString()}>{n} {n === 1 ? 'guest' : 'guests'}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Button 
+                className="w-full"
+                onClick={() => {
+                  const nameInput = document.getElementById('waitlist-name') as HTMLInputElement;
+                  const phoneInput = document.getElementById('waitlist-phone') as HTMLInputElement;
+                  const partySelect = document.getElementById('waitlist-party');
+                  
+                  if (nameInput?.value) {
+                    setWaitlist(prev => [...prev, {
+                      id: Date.now(),
+                      name: nameInput.value,
+                      phone: phoneInput?.value || '',
+                      partySize: 2,
+                      addedAt: new Date(),
+                      estimatedWait: (waitlist.length + 1) * 15
+                    }]);
+                    nameInput.value = '';
+                    if (phoneInput) phoneInput.value = '';
+                    toast({ title: "Added to waitlist" });
+                  }
+                }}
+              >
+                <Plus className="h-4 w-4 mr-2" />
+                Add Guest
+              </Button>
+            </div>
+          </div>
         </DialogContent>
       </Dialog>
 
