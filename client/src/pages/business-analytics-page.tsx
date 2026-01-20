@@ -7,8 +7,68 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useAuth } from "@/hooks/use-auth";
 import { useBusinessAccount } from "@/hooks/use-business-account";
 import { useLocation } from "wouter";
-import { BarChart3, TrendingUp, Users, DollarSign, Calendar, Star, ArrowUp, ArrowDown, Minus } from "lucide-react";
+import { BarChart3, TrendingUp, Users, DollarSign, Calendar, Star, ArrowUp, ArrowDown, Minus, Download, FileText, FileSpreadsheet, Clock } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { PieChart, Pie, Cell, AreaChart, Area } from "recharts";
 import { LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from "recharts";
+
+const COLORS = ['#8884d8', '#82ca9d', '#ffc658', '#ff8042', '#0088FE', '#00C49F', '#FFBB28', '#FF8042'];
+
+const generateSalesByItem = (orders: any[] = []) => {
+  const itemSales: Record<string, { name: string; quantity: number; revenue: number }> = {};
+  
+  orders.forEach(order => {
+    if (order.items && Array.isArray(order.items)) {
+      order.items.forEach((item: any) => {
+        const itemName = item.name || 'Unknown Item';
+        if (!itemSales[itemName]) {
+          itemSales[itemName] = { name: itemName, quantity: 0, revenue: 0 };
+        }
+        itemSales[itemName].quantity += item.quantity || 1;
+        itemSales[itemName].revenue += parseFloat(item.price || 0) * (item.quantity || 1);
+      });
+    }
+  });
+  
+  return Object.values(itemSales).sort((a, b) => b.revenue - a.revenue).slice(0, 10);
+};
+
+const generatePeakHoursData = (orders: any[] = []) => {
+  const hourCounts: number[] = new Array(24).fill(0);
+  
+  orders.forEach(order => {
+    const date = new Date(order.createdAt);
+    const hour = date.getHours();
+    hourCounts[hour]++;
+  });
+  
+  return hourCounts.map((count, hour) => ({
+    hour: hour.toString().padStart(2, '0') + ':00',
+    orders: count,
+    isPeak: count === Math.max(...hourCounts) && count > 0
+  }));
+};
+
+const generateCustomerDemographics = (orders: any[] = []) => {
+  const newVsReturning = { new: 0, returning: 0 };
+  const customerOrderCounts: Record<number, number> = {};
+  
+  orders.forEach(order => {
+    if (order.userId) {
+      customerOrderCounts[order.userId] = (customerOrderCounts[order.userId] || 0) + 1;
+    }
+  });
+  
+  Object.values(customerOrderCounts).forEach(count => {
+    if (count === 1) newVsReturning.new++;
+    else newVsReturning.returning++;
+  });
+  
+  return [
+    { name: 'New Customers', value: newVsReturning.new },
+    { name: 'Returning Customers', value: newVsReturning.returning }
+  ];
+};
 
 const generateComparisonData = (orders: any[] = []) => {
   const now = new Date();
@@ -91,6 +151,40 @@ export default function BusinessAnalyticsPage() {
   });
 
   const { weeklyData, monthlyData } = generateComparisonData(orders);
+  const salesByItem = generateSalesByItem(orders);
+  const peakHoursData = generatePeakHoursData(orders);
+  const customerDemographics = generateCustomerDemographics(orders);
+  
+  const escapeCSV = (value: any): string => {
+    const str = String(value ?? '');
+    if (str.includes(',') || str.includes('"') || str.includes('\n')) {
+      return `"${str.replace(/"/g, '""')}"`;
+    }
+    return str;
+  };
+  
+  const exportToCSV = () => {
+    const headers = ['Date', 'Order ID', 'Total Amount', 'Items'];
+    const rows = orders.map(order => [
+      escapeCSV(new Date(order.createdAt).toLocaleDateString()),
+      escapeCSV(order.id),
+      escapeCSV(order.totalAmount || 0),
+      escapeCSV(order.items?.map((i: any) => i.name).join('; ') || '')
+    ]);
+    const csvContent = [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `analytics-${new Date().toISOString().split('T')[0]}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+  
+  const exportToPDF = () => {
+    // Simple PDF export using browser print
+    window.print();
+  };
   
   const thisWeekTotal = weeklyData.reduce((sum, d) => sum + d.thisWeek, 0);
   const lastWeekTotal = weeklyData.reduce((sum, d) => sum + d.lastWeek, 0);
@@ -286,6 +380,180 @@ export default function BusinessAnalyticsPage() {
             )}
           </CardContent>
         </Card>
+
+        {/* Sales by Item */}
+        <Card className="mb-6">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <BarChart3 className="h-5 w-5" />
+              Sales by Item
+            </CardTitle>
+            <CardDescription>
+              Breakdown of sales per menu item
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            {salesByItem.length === 0 ? (
+              <div className="text-center py-8 text-muted-foreground">
+                <p>No item sales data available yet</p>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                <div className="h-64">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={salesByItem} layout="vertical">
+                      <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
+                      <XAxis type="number" />
+                      <YAxis dataKey="name" type="category" width={120} className="text-xs" />
+                      <Tooltip 
+                        formatter={(value: any) => [`$${value.toFixed(2)}`, 'Revenue']}
+                        contentStyle={{ 
+                          backgroundColor: 'hsl(var(--background))', 
+                          borderColor: 'hsl(var(--border))',
+                          borderRadius: '8px'
+                        }} 
+                      />
+                      <Bar dataKey="revenue" fill="hsl(var(--primary))" radius={[0, 4, 4, 0]} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+                <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-2">
+                  {salesByItem.slice(0, 5).map((item, idx) => (
+                    <div key={item.name} className="p-2 rounded-lg bg-muted/30 text-center">
+                      <p className="text-xs text-muted-foreground truncate">{item.name}</p>
+                      <p className="font-bold">{item.quantity}</p>
+                      <p className="text-xs text-muted-foreground">sold</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* Peak Hours Heatmap */}
+        <Card className="mb-6">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Clock className="h-5 w-5" />
+              Peak Hours Analysis
+            </CardTitle>
+            <CardDescription>
+              Identify your busiest times of day
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="h-48">
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart data={peakHoursData}>
+                  <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
+                  <XAxis dataKey="hour" interval={3} className="text-xs" />
+                  <YAxis className="text-xs" />
+                  <Tooltip 
+                    contentStyle={{ 
+                      backgroundColor: 'hsl(var(--background))', 
+                      borderColor: 'hsl(var(--border))',
+                      borderRadius: '8px'
+                    }} 
+                  />
+                  <Area 
+                    type="monotone" 
+                    dataKey="orders" 
+                    stroke="hsl(var(--primary))" 
+                    fill="hsl(var(--primary))" 
+                    fillOpacity={0.3}
+                  />
+                </AreaChart>
+              </ResponsiveContainer>
+            </div>
+            <div className="mt-4 flex flex-wrap gap-2">
+              {peakHoursData.filter(h => h.isPeak).map(peak => (
+                <span key={peak.hour} className="px-3 py-1 bg-primary/10 text-primary rounded-full text-sm font-medium">
+                  Peak: {peak.hour} ({peak.orders} orders)
+                </span>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Customer Demographics */}
+        <div className="grid md:grid-cols-2 gap-6 mb-6">
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Users className="h-5 w-5" />
+                Customer Demographics
+              </CardTitle>
+              <CardDescription>
+                New vs returning customer breakdown
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              {customerDemographics.every(d => d.value === 0) ? (
+                <div className="text-center py-8 text-muted-foreground">
+                  <p>No customer data available yet</p>
+                </div>
+              ) : (
+                <div className="h-48 flex items-center justify-center">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <PieChart>
+                      <Pie
+                        data={customerDemographics}
+                        cx="50%"
+                        cy="50%"
+                        labelLine={false}
+                        outerRadius={60}
+                        fill="#8884d8"
+                        dataKey="value"
+                        label={({ name, percent }) => `${name}: ${(percent * 100).toFixed(0)}%`}
+                      >
+                        {customerDemographics.map((entry, index) => (
+                          <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                        ))}
+                      </Pie>
+                      <Tooltip />
+                    </PieChart>
+                  </ResponsiveContainer>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* Export Options */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Download className="h-5 w-5" />
+                Export Reports
+              </CardTitle>
+              <CardDescription>
+                Download your analytics data
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <Button 
+                variant="outline" 
+                className="w-full justify-start gap-2" 
+                onClick={exportToCSV}
+                disabled={orders.length === 0}
+              >
+                <FileSpreadsheet className="h-4 w-4" />
+                Export as CSV
+              </Button>
+              <Button 
+                variant="outline" 
+                className="w-full justify-start gap-2" 
+                onClick={exportToPDF}
+              >
+                <FileText className="h-4 w-4" />
+                Print / Export as PDF
+              </Button>
+              <p className="text-xs text-muted-foreground">
+                CSV export includes all order data. PDF uses your browser's print function.
+              </p>
+            </CardContent>
+          </Card>
+        </div>
 
         <Card>
           <CardHeader>

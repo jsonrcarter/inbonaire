@@ -1534,6 +1534,27 @@ export const menuItemDietaryTags = pgTable("menu_item_dietary_tags", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
+// Recipe Ingredients - links menu items to inventory items for cost tracking
+export const recipeIngredients = pgTable("recipe_ingredients", {
+  id: serial("id").primaryKey(),
+  menuItemId: integer("menu_item_id").notNull(),
+  inventoryItemId: integer("inventory_item_id").notNull(),
+  quantity: decimal("quantity", { precision: 10, scale: 3 }).notNull(),
+  unit: text("unit").notNull(),
+  costPerUnit: decimal("cost_per_unit", { precision: 10, scale: 4 }),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertRecipeIngredientSchema = createInsertSchema(recipeIngredients).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type RecipeIngredient = typeof recipeIngredients.$inferSelect;
+export type InsertRecipeIngredient = z.infer<typeof insertRecipeIngredientSchema>;
+
 export const insertMenuItemDietaryTagSchema = createInsertSchema(menuItemDietaryTags).omit({
   id: true,
   createdAt: true,

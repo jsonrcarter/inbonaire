@@ -285,17 +285,48 @@ export function TeamsPortal({ isOpen, onClose }: TeamsPortalProps) {
                   <CardDescription>Take and process new orders</CardDescription>
                 </CardHeader>
                 <CardContent>
-                  <div className="text-center py-12">
-                    <ShoppingCart className="h-16 w-16 mx-auto text-muted-foreground mb-4" />
-                    <p className="text-lg font-semibold mb-2">Quick Order Access</p>
-                    <p className="text-muted-foreground mb-4">Access the full POS system from your business dashboard</p>
-                    <Button 
-                      onClick={() => window.location.href = '/my-business'}
-                      className="mx-auto"
-                    >
-                      <ShoppingCart className="h-4 w-4 mr-2" />
-                      Open Business Dashboard
-                    </Button>
+                  <div className="grid gap-4">
+                    <div className="grid grid-cols-2 gap-3">
+                      <Button 
+                        variant="outline" 
+                        className="h-20 flex flex-col items-center justify-center gap-2"
+                        onClick={() => window.location.href = '/my-business?tab=pos'}
+                      >
+                        <ShoppingCart className="h-6 w-6" />
+                        <span>New Order</span>
+                      </Button>
+                      <Button 
+                        variant="outline" 
+                        className="h-20 flex flex-col items-center justify-center gap-2"
+                        onClick={() => window.location.href = '/my-business?tab=kds'}
+                      >
+                        <ClipboardList className="h-6 w-6" />
+                        <span>Kitchen Display</span>
+                      </Button>
+                      <Button 
+                        variant="outline" 
+                        className="h-20 flex flex-col items-center justify-center gap-2"
+                        onClick={() => window.location.href = '/my-business?tab=floor-plan'}
+                      >
+                        <Users className="h-6 w-6" />
+                        <span>Floor Plan</span>
+                      </Button>
+                      <Button 
+                        variant="outline" 
+                        className="h-20 flex flex-col items-center justify-center gap-2"
+                        onClick={() => {
+                          toast({ title: "Cash drawer opened", description: "Ready for cash transactions" });
+                        }}
+                      >
+                        <Package className="h-6 w-6" />
+                        <span>Open Drawer</span>
+                      </Button>
+                    </div>
+                    <div className="border-t pt-4">
+                      <p className="text-sm text-muted-foreground text-center">
+                        For full POS functionality, access the business dashboard
+                      </p>
+                    </div>
                   </div>
                 </CardContent>
               </Card>

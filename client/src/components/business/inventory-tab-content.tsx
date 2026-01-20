@@ -40,7 +40,10 @@ import {
   BarChart2,
   Link2,
   Building2,
-  X
+  X,
+  Clock,
+  Calendar,
+  Bell
 } from 'lucide-react';
 
 // Mock inventory items
@@ -474,6 +477,10 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
             <AlertTriangle className="h-4 w-4 mr-2" />
             Low Stock
           </TabsTrigger>
+          <TabsTrigger value="schedule">
+            <Clock className="h-4 w-4 mr-2" />
+            Count Schedule
+          </TabsTrigger>
           <TabsTrigger value="scan">
             <ScanLine className="h-4 w-4 mr-2" />
             Scan History
@@ -686,14 +693,133 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
                           </Badge>
                         )}
                       </div>
-                      <Button size="sm">
-                        <ShoppingCart className="h-4 w-4 mr-2" />
-                        Order
-                      </Button>
+                      <div className="flex gap-2">
+                        <Button 
+                          size="sm" 
+                          onClick={() => {
+                            toast({
+                              title: "Reorder Triggered",
+                              description: `Purchase order for ${item.name} (${item.reorderPoint * 2} ${item.unit}) has been created.`,
+                            });
+                          }}
+                        >
+                          <ShoppingCart className="h-4 w-4 mr-2" />
+                          Order
+                        </Button>
+                        <Button 
+                          size="sm" 
+                          variant="outline"
+                          onClick={() => {
+                            toast({
+                              title: "Auto-Reorder Enabled",
+                              description: `${item.name} will be automatically reordered when stock falls below ${item.reorderPoint} ${item.unit}.`,
+                            });
+                          }}
+                        >
+                          Auto
+                        </Button>
+                      </div>
                     </div>
                   ))}
                 </div>
               )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="schedule">
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Calendar className="h-5 w-5" />
+                Inventory Count Schedule
+              </CardTitle>
+              <CardDescription>
+                Set up regular inventory count reminders
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="grid gap-4 md:grid-cols-2">
+                <Card className="bg-muted/30">
+                  <CardContent className="p-4">
+                    <div className="flex items-center justify-between mb-3">
+                      <div className="flex items-center gap-2">
+                        <Bell className="h-4 w-4 text-primary" />
+                        <span className="font-medium">Weekly Count</span>
+                      </div>
+                      <Badge variant="outline">Recommended</Badge>
+                    </div>
+                    <p className="text-sm text-muted-foreground mb-3">
+                      Count all inventory items weekly for accurate stock levels
+                    </p>
+                    <Button 
+                      size="sm" 
+                      variant="outline" 
+                      className="w-full"
+                      onClick={() => {
+                        toast({
+                          title: "Weekly Count Scheduled",
+                          description: "You'll receive a reminder every Monday at 9:00 AM",
+                        });
+                      }}
+                    >
+                      <Clock className="h-4 w-4 mr-2" />
+                      Enable Weekly
+                    </Button>
+                  </CardContent>
+                </Card>
+                
+                <Card className="bg-muted/30">
+                  <CardContent className="p-4">
+                    <div className="flex items-center justify-between mb-3">
+                      <div className="flex items-center gap-2">
+                        <Bell className="h-4 w-4 text-amber-500" />
+                        <span className="font-medium">Daily Quick Check</span>
+                      </div>
+                      <Badge variant="secondary">Optional</Badge>
+                    </div>
+                    <p className="text-sm text-muted-foreground mb-3">
+                      Quick check of high-turnover items daily
+                    </p>
+                    <Button 
+                      size="sm" 
+                      variant="outline" 
+                      className="w-full"
+                      onClick={() => {
+                        toast({
+                          title: "Daily Check Scheduled",
+                          description: "You'll receive a reminder every day at 6:00 PM",
+                        });
+                      }}
+                    >
+                      <Clock className="h-4 w-4 mr-2" />
+                      Enable Daily
+                    </Button>
+                  </CardContent>
+                </Card>
+              </div>
+              
+              <Separator />
+              
+              <div>
+                <h4 className="font-medium mb-3">Upcoming Counts</h4>
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between p-3 border rounded-lg">
+                    <div>
+                      <p className="font-medium">Full Inventory Count</p>
+                      <p className="text-sm text-muted-foreground">Next: Monday at 9:00 AM</p>
+                    </div>
+                    <Button size="sm" variant="ghost">Start Now</Button>
+                  </div>
+                  <div className="flex items-center justify-between p-3 border rounded-lg">
+                    <div>
+                      <p className="font-medium">Low Stock Items Check</p>
+                      <p className="text-sm text-muted-foreground">{lowStockItems.length} items need attention</p>
+                    </div>
+                    <Button size="sm" variant="ghost" onClick={() => setActiveTab('lowstock')}>View</Button>
+                  </div>
+                </div>
+              </div>
             </CardContent>
           </Card>
         </TabsContent>
