@@ -25,6 +25,8 @@ import {
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useFriends } from "@/hooks/use-friends";
+import { useAuth } from "@/hooks/use-auth";
+import { useLocation } from "wouter";
 
 interface ProductSize {
   name: string;
@@ -78,8 +80,12 @@ export function ProductDetailsPopup({
   const [giftMessage, setGiftMessage] = useState("");
   const { toast } = useToast();
   const { friends, isLoadingFriends: friendsLoading } = useFriends();
+  const { user } = useAuth();
+  const [, navigate] = useLocation();
 
   if (!product) return null;
+  
+  const isLoggedIn = !!user;
 
   const currentPrice = selectedSize 
     ? (product.sizes?.find(s => s.name === selectedSize)?.price ?? product.basePrice ?? 0)
@@ -351,14 +357,25 @@ export function ProductDetailsPopup({
                 <span>${totalPrice.toFixed(2)}</span>
               </div>
 
-              <Button 
-                onClick={handleAddToCart}
-                disabled={!isInStock || (product.sizes && product.sizes.length > 0 && !selectedSize)}
-                className="w-full h-12 text-lg"
-              >
-                <ShoppingCart className="h-5 w-5 mr-2" />
-                {isGift ? "Add Gift to Cart" : "Add to Cart"}
-              </Button>
+              {isLoggedIn ? (
+                <Button 
+                  onClick={handleAddToCart}
+                  disabled={!isInStock || (product.sizes && product.sizes.length > 0 && !selectedSize)}
+                  className="w-full h-12 text-lg"
+                >
+                  <ShoppingCart className="h-5 w-5 mr-2" />
+                  {isGift ? "Add Gift to Cart" : "Add to Cart"}
+                </Button>
+              ) : (
+                <Button 
+                  onClick={() => navigate('/auth')}
+                  className="w-full h-12 text-lg"
+                  variant="outline"
+                >
+                  <ShoppingCart className="h-5 w-5 mr-2" />
+                  Log in to Add to Cart
+                </Button>
+              )}
             </div>
 
             {/* Product Information */}

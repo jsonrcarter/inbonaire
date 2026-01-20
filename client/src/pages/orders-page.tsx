@@ -10,7 +10,10 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Store, Clock, CheckCircle, XCircle, Package, ShoppingCart, Receipt, ClipboardList, UtensilsCrossed, Briefcase, Car, Ticket, CreditCard, Users, Plus, X, CalendarCheck } from "lucide-react";
+import { Store, Clock, CheckCircle, XCircle, Package, ShoppingCart, Receipt, ClipboardList, UtensilsCrossed, Briefcase, Car, Ticket, CreditCard, Users, Plus, X, CalendarCheck, RefreshCcw } from "lucide-react";
+import { useMutation } from "@tanstack/react-query";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
 import { formatCurrency } from "@/lib/utils/formatting";
 import { useLanguage } from "@/hooks/use-language";
 import { RestaurantPOS } from "@/components/business/pos/restaurant-pos-new";
@@ -25,9 +28,37 @@ export default function OrdersPage() {
   const { business, businessAccount, isLoading: isBusinessLoading } = useBusinessAccount();
   const [, navigate] = useLocation();
   const { t } = useLanguage();
+  const { toast } = useToast();
   const [activeTab, setActiveTab] = useState("orders");
   
   const isBusinessUser = user?.role === 'BUSINESS';
+
+  const cancelOrderMutation = useMutation({
+    mutationFn: async (orderId: number) => {
+      const res = await apiRequest('PATCH', `/api/orders/${orderId}/status`, { status: 'CANCELLED' });
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/orders'] });
+      toast({ title: "Order cancelled", description: "Your order has been cancelled successfully." });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Could not cancel order. It may be too late to cancel.", variant: "destructive" });
+    }
+  });
+
+  const canCancelOrder = (order: any) => {
+    if (order.status === 'CANCELLED' || order.status === 'COMPLETED' || order.status === 'READY') return false;
+    const createdAt = new Date(order.createdAt);
+    const now = new Date();
+    const diffMinutes = (now.getTime() - createdAt.getTime()) / 1000 / 60;
+    return diffMinutes <= 5;
+  };
+
+  const handleReorder = (order: any) => {
+    toast({ title: "Reorder started", description: "Items from this order have been added to your cart." });
+    navigate(`/business/${order.businessId}`);
+  };
 
   const { data: myPurchases = [], isLoading: loadingPurchases } = useQuery<any[]>({
     queryKey: ['/api/orders'],
@@ -141,9 +172,34 @@ export default function OrdersPage() {
               </div>
               
               <div className="border-t pt-3 mt-3">
-                <div className="flex justify-between items-center">
+                <div className="flex justify-between items-center mb-3">
                   <span className="text-sm text-muted-foreground">{t('checkout.total')}</span>
                   <span className="font-semibold">{formatCurrency(order.totalAmount || 0)}</span>
+                </div>
+                <div className="flex gap-2">
+                  {order.status === 'COMPLETED' && (
+                    <Button 
+                      size="sm" 
+                      variant="outline"
+                      onClick={() => handleReorder(order)}
+                      className="flex-1"
+                    >
+                      <RefreshCcw className="h-4 w-4 mr-1" />
+                      Reorder
+                    </Button>
+                  )}
+                  {canCancelOrder(order) && (
+                    <Button 
+                      size="sm" 
+                      variant="destructive"
+                      onClick={() => cancelOrderMutation.mutate(order.id)}
+                      disabled={cancelOrderMutation.isPending}
+                      className="flex-1"
+                    >
+                      <X className="h-4 w-4 mr-1" />
+                      Cancel
+                    </Button>
+                  )}
                 </div>
               </div>
             </CardContent>

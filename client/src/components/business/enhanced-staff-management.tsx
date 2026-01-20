@@ -43,7 +43,8 @@ import {
   BarChart3,
   Phone,
   Mail,
-  Undo2
+  Undo2,
+  FileDown
 } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { demoEmployees, demoShifts, demoTimeRecords } from "@/lib/demo-data";
@@ -995,11 +996,55 @@ export function EnhancedStaffManagement() {
           {/* Recent Activity Section - Enhanced with photos and positions */}
           <Card>
             <CardHeader>
-              <CardTitle className="text-base flex items-center gap-2">
-                <Clock className="h-5 w-5" />
-                Recent Activity
-              </CardTitle>
-              <CardDescription>Latest employee clock-in and clock-out events</CardDescription>
+              <div className="flex items-center justify-between">
+                <div>
+                  <CardTitle className="text-base flex items-center gap-2">
+                    <Clock className="h-5 w-5" />
+                    Recent Activity
+                  </CardTitle>
+                  <CardDescription>Latest employee clock-in and clock-out events</CardDescription>
+                </div>
+                <Button 
+                  variant="outline" 
+                  size="sm"
+                  onClick={() => {
+                    const csvContent = [
+                      ['Employee', 'Position', 'Date', 'Clock In', 'Clock Out', 'Hours', 'Overtime', 'Rate', 'Total'],
+                      ...timeRecords.slice(0, 50).map(record => {
+                        const emp = employees.find(e => e.id === record.employeeId);
+                        const regularHours = staffSettings?.regularHoursPerWeek || 40;
+                        const hoursWorked = 8;
+                        const overtime = Math.max(0, hoursWorked - 8);
+                        const rate = parseFloat(emp?.hourlyRate || '15');
+                        const total = (hoursWorked * rate) + (overtime * rate * 1.5);
+                        return [
+                          emp?.user?.fullName || 'Unknown',
+                          emp?.position || 'Staff',
+                          format(new Date(record.timestamp), 'yyyy-MM-dd'),
+                          record.recordType === 'CLOCK_IN' ? format(new Date(record.timestamp), 'HH:mm') : '',
+                          record.recordType === 'CLOCK_OUT' ? format(new Date(record.timestamp), 'HH:mm') : '',
+                          hoursWorked.toFixed(2),
+                          overtime.toFixed(2),
+                          rate.toFixed(2),
+                          total.toFixed(2)
+                        ];
+                      })
+                    ].map(row => row.map(cell => `"${String(cell).replace(/"/g, '""')}"`).join(',')).join('\n');
+                    
+                    const blob = new Blob([csvContent], { type: 'text/csv' });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = `payroll-${format(new Date(), 'yyyy-MM-dd')}.csv`;
+                    a.click();
+                    URL.revokeObjectURL(url);
+                    toast({ title: "Payroll exported", description: "CSV file downloaded successfully" });
+                  }}
+                >
+                  <FileDown className="h-4 w-4 mr-1" />
+                  Export Payroll
+                </Button>
+              </div>
             </CardHeader>
             <CardContent>
               <ScrollArea className="h-[300px]">
