@@ -67,6 +67,26 @@ interface KitchenOrder {
 
 const CATEGORIES = ["All", "Starters", "Mains", "Sides", "Desserts", "Drinks"];
 
+// Course order for proper sequencing (appetizers before mains)
+const COURSE_ORDER: Record<string, number> = {
+  'starters': 1,
+  'appetizers': 1,
+  'salads': 1,
+  'soups': 1,
+  'mains': 2,
+  'entrees': 2,
+  'entree': 2,
+  'sides': 2,
+  'desserts': 3,
+  'dessert': 3,
+  'drinks': 0, // Drinks can go out anytime
+  'beverages': 0
+};
+
+const getCourseSequence = (category: string): number => {
+  return COURSE_ORDER[category.toLowerCase()] ?? 2;
+};
+
 const getCategoryIcon = (category: string) => {
   switch (category.toLowerCase()) {
     case 'starters': return Leaf;
@@ -356,7 +376,7 @@ export function KitchenDisplaySystem({ businessId }: KitchenDisplaySystemProps) 
         {!compactView && (
           <CardContent className="pb-2">
             <div className="space-y-1">
-              {order.items.slice(0, 3).map((item) => (
+              {[...order.items].sort((a, b) => getCourseSequence(a.category) - getCourseSequence(b.category)).slice(0, 3).map((item) => (
                 <div key={item.id} className="flex items-center justify-between text-sm">
                   <div className="flex items-center gap-2">
                     <span className="font-medium">{item.quantity}×</span>

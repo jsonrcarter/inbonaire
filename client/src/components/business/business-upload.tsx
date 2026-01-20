@@ -203,16 +203,46 @@ export function BusinessUpload({ business, businessAccount }: BusinessUploadProp
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <div className="text-center py-8">
-                <Upload className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
-                <h3 className="text-lg font-medium mb-2">Bulk Upload Coming Soon</h3>
-                <p className="text-muted-foreground mb-4">
-                  Upload CSV or Excel files to add multiple {businessInfo.itemType} quickly
-                </p>
-                <Button variant="outline" disabled>
-                  <Upload className="h-4 w-4 mr-2" />
-                  Choose File
-                </Button>
+              <div className="space-y-4">
+                <div className="border-2 border-dashed rounded-lg p-8 text-center hover:border-primary/50 transition-colors">
+                  <input 
+                    type="file" 
+                    id="bulk-upload" 
+                    accept=".csv,.xlsx,.xls" 
+                    className="hidden"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (file) {
+                        toast({
+                          title: "File Selected",
+                          description: `Processing ${file.name}...`
+                        });
+                      }
+                    }}
+                  />
+                  <label htmlFor="bulk-upload" className="cursor-pointer">
+                    <Upload className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
+                    <h3 className="text-lg font-medium mb-2">Upload CSV or Excel File</h3>
+                    <p className="text-muted-foreground mb-4">
+                      Drag & drop or click to select a file with your {businessInfo.itemType}
+                    </p>
+                    <Button variant="outline" asChild>
+                      <span>
+                        <Upload className="h-4 w-4 mr-2" />
+                        Choose File
+                      </span>
+                    </Button>
+                  </label>
+                </div>
+                <div className="bg-muted/50 rounded-lg p-4">
+                  <h4 className="font-medium mb-2">CSV Format Requirements</h4>
+                  <p className="text-sm text-muted-foreground mb-2">
+                    Your file should include these columns:
+                  </p>
+                  <code className="text-xs bg-background p-2 rounded block">
+                    name, description, price, category, imageUrl (optional)
+                  </code>
+                </div>
               </div>
             </CardContent>
           </Card>
@@ -227,16 +257,43 @@ export function BusinessUpload({ business, businessAccount }: BusinessUploadProp
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <div className="text-center py-8">
-                <FileImage className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
-                <h3 className="text-lg font-medium mb-2">Image Gallery Coming Soon</h3>
-                <p className="text-muted-foreground mb-4">
-                  Upload and manage images for your business and {businessInfo.itemType}
-                </p>
-                <Button variant="outline" disabled>
-                  <FileImage className="h-4 w-4 mr-2" />
-                  Upload Images
-                </Button>
+              <div className="space-y-4">
+                <div className="border-2 border-dashed rounded-lg p-8 text-center hover:border-primary/50 transition-colors">
+                  <input 
+                    type="file" 
+                    id="image-upload" 
+                    accept="image/*" 
+                    multiple
+                    className="hidden"
+                    onChange={(e) => {
+                      const files = e.target.files;
+                      if (files && files.length > 0) {
+                        toast({
+                          title: "Images Selected",
+                          description: `${files.length} image(s) ready to upload`
+                        });
+                      }
+                    }}
+                  />
+                  <label htmlFor="image-upload" className="cursor-pointer">
+                    <FileImage className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
+                    <h3 className="text-lg font-medium mb-2">Upload Images</h3>
+                    <p className="text-muted-foreground mb-4">
+                      Drag & drop or click to select images for your gallery
+                    </p>
+                    <Button variant="outline" asChild>
+                      <span>
+                        <FileImage className="h-4 w-4 mr-2" />
+                        Select Images
+                      </span>
+                    </Button>
+                  </label>
+                </div>
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                  <div className="aspect-square rounded-lg bg-muted flex items-center justify-center text-muted-foreground text-sm">
+                    No images yet
+                  </div>
+                </div>
               </div>
             </CardContent>
           </Card>

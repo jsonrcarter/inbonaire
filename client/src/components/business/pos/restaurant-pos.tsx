@@ -63,8 +63,10 @@ import {
   Edit2,
   Pause,
   Play,
-  X
+  X,
+  Flame
 } from "lucide-react";
+import { Switch } from "@/components/ui/switch";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { useLanguage } from "@/hooks/use-language";
@@ -329,6 +331,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
   const [showEditCartDialog, setShowEditCartDialog] = useState(false);
   const [showHeldOrdersDialog, setShowHeldOrdersDialog] = useState(false);
   const [itemNotes, setItemNotes] = useState("");
+  const [isRushOrder, setIsRushOrder] = useState(false);
 
   const [tableViewMode, setTableViewMode] = useState<"floor" | "list">("floor");
   
@@ -851,10 +854,12 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
       customerPhone,
       customerAddress: orderType === "delivery" ? customerAddress : null,
       partySize: orderType === "dine-in" ? parseInt(partySize) : null,
-      status: 'COMPLETED'
+      status: 'COMPLETED',
+      priority: isRushOrder ? 'RUSH' : 'NORMAL'
     };
 
     createOrderMutation.mutate(orderData);
+    setIsRushOrder(false);
   };
 
   const getTableStatusColor = (status: string) => {
@@ -1724,6 +1729,23 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
               </p>
             </TabsContent>
           </Tabs>
+          
+          {/* Rush Order Toggle */}
+          <div className="flex items-center justify-between p-3 bg-orange-50 dark:bg-orange-900/20 rounded-lg border border-orange-200 dark:border-orange-800">
+            <div className="flex items-center gap-2">
+              <Flame className={`h-5 w-5 ${isRushOrder ? 'text-orange-500' : 'text-muted-foreground'}`} />
+              <div>
+                <p className="font-medium text-sm">Rush Order</p>
+                <p className="text-xs text-muted-foreground">Priority kitchen preparation</p>
+              </div>
+            </div>
+            <Switch 
+              checked={isRushOrder} 
+              onCheckedChange={setIsRushOrder}
+              className={isRushOrder ? 'bg-orange-500' : ''}
+            />
+          </div>
+          
           <DialogFooter>
             <Button variant="outline" onClick={() => setShowCheckout(false)}>
               Cancel
@@ -1731,8 +1753,9 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
             <Button 
               onClick={processPayment}
               disabled={createOrderMutation.isPending}
+              className={isRushOrder ? 'bg-orange-500 hover:bg-orange-600' : ''}
             >
-              {createOrderMutation.isPending ? "Processing..." : `Pay $${total.toFixed(2)}`}
+              {createOrderMutation.isPending ? "Processing..." : `${isRushOrder ? '🔥 ' : ''}Pay $${total.toFixed(2)}`}
             </Button>
           </DialogFooter>
         </DialogContent>
