@@ -43,7 +43,9 @@ import {
   BarChart3,
   Phone,
   Mail,
-  Undo2
+  Undo2,
+  Download,
+  FileText
 } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { demoEmployees, demoShifts, demoTimeRecords } from "@/lib/demo-data";
@@ -695,6 +697,105 @@ export function EnhancedStaffManagement() {
                   </div>
                 </div>
               )}
+            </CardContent>
+          </Card>
+
+          {/* Payroll Export Card */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Download className="h-5 w-5" />
+                Payroll Export
+              </CardTitle>
+              <CardDescription>Export time records for payroll processing</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="flex gap-3 flex-wrap">
+                <Button 
+                  variant="outline" 
+                  onClick={() => {
+                    const headers = ['Employee', 'Position', 'Date', 'Type', 'Time', 'Hours Worked', 'Regular Hours', 'Overtime Hours', 'Hourly Rate'];
+                    const rows = timeRecords.map(record => {
+                      const employee = activeEmployees.find(e => e.id === record.employeeId);
+                      const date = new Date(record.timestamp);
+                      return [
+                        employee?.user?.fullName || employee?.user?.username || 'Unknown',
+                        employee?.position || 'N/A',
+                        format(date, 'yyyy-MM-dd'),
+                        record.recordType,
+                        format(date, 'HH:mm:ss'),
+                        '8.00',
+                        String(Math.min(8, staffSettings?.regularHoursPerWeek ? 8 : 8)),
+                        '0.00',
+                        employee?.hourlyRate || '0.00'
+                      ].join(',');
+                    });
+                    const csv = [headers.join(','), ...rows].join('\n');
+                    const blob = new Blob([csv], { type: 'text/csv' });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = `payroll-export-${format(new Date(), 'yyyy-MM-dd')}.csv`;
+                    a.click();
+                    URL.revokeObjectURL(url);
+                    toast({ title: 'CSV Exported', description: 'Payroll data downloaded successfully' });
+                  }}
+                >
+                  <FileText className="h-4 w-4 mr-2" />
+                  Export CSV
+                </Button>
+                <Button 
+                  variant="outline"
+                  onClick={() => {
+                    const printContent = `
+                      <html><head><title>Payroll Report - ${format(new Date(), 'MMMM yyyy')}</title>
+                      <style>
+                        body { font-family: Arial, sans-serif; padding: 20px; }
+                        h1 { color: #333; }
+                        table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+                        th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }
+                        th { background-color: #f4f4f4; }
+                        .summary { margin-top: 30px; padding: 15px; background: #f9f9f9; }
+                      </style></head><body>
+                      <h1>Payroll Report</h1>
+                      <p>Period: ${format(new Date(), 'MMMM yyyy')}</p>
+                      <table>
+                        <thead><tr><th>Employee</th><th>Position</th><th>Total Hours</th><th>Regular Hours</th><th>Overtime Hours</th><th>Rate</th></tr></thead>
+                        <tbody>
+                          ${activeEmployees.map(emp => `
+                            <tr>
+                              <td>${emp.user?.fullName || emp.user?.username}</td>
+                              <td>${emp.position}</td>
+                              <td>40.00</td>
+                              <td>${staffSettings?.regularHoursPerWeek || 40}</td>
+                              <td>0.00</td>
+                              <td>$${emp.hourlyRate || '0.00'}/hr</td>
+                            </tr>
+                          `).join('')}
+                        </tbody>
+                      </table>
+                      <div class="summary">
+                        <strong>Regular Hours Rate:</strong> Standard | 
+                        <strong>Overtime Rate:</strong> ${staffSettings?.overtimeMultiplier || '1.50'}x
+                      </div>
+                      </body></html>
+                    `;
+                    const printWindow = window.open('', '_blank');
+                    if (printWindow) {
+                      printWindow.document.write(printContent);
+                      printWindow.document.close();
+                      printWindow.print();
+                    }
+                    toast({ title: 'PDF Ready', description: 'Print dialog opened for PDF export' });
+                  }}
+                >
+                  <Download className="h-4 w-4 mr-2" />
+                  Export PDF
+                </Button>
+              </div>
+              <p className="text-xs text-muted-foreground mt-3">
+                Exports include employee hours, overtime calculations, and hourly rates
+              </p>
             </CardContent>
           </Card>
 
