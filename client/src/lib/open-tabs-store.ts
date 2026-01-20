@@ -36,7 +36,7 @@ interface OpenTabsStore {
   tabs: OpenTab[];
   addTab: (tab: Omit<OpenTab, 'id' | 'openedAt' | 'status' | 'isPoolPayment' | 'poolCode'>) => string;
   updateTab: (id: string, items: OpenTabItem[], total: number) => void;
-  addItemToTab: (tabId: string, item: Omit<OpenTabItem, 'id' | 'addedAt'>) => void;
+  addItemToTab: (tabId: string, item: Omit<OpenTabItem, 'id' | 'addedAt'>) => string;
   removeItemFromTab: (tabId: string, itemId: string) => void;
   updateItemQuantity: (tabId: string, itemId: string, quantity: number) => void;
   closeTab: (id: string) => void;
@@ -87,12 +87,13 @@ export const useOpenTabsStore = create<OpenTabsStore>((set, get) => ({
   },
 
   addItemToTab: (tabId, item) => {
+    const itemId = `ITEM-${Date.now()}-${Math.random().toString(36).substring(2, 4)}`;
     set((state) => ({
       tabs: state.tabs.map((tab) => {
         if (tab.id !== tabId) return tab;
         const newItem: OpenTabItem = {
           ...item,
-          id: `ITEM-${Date.now()}-${Math.random().toString(36).substring(2, 4)}`,
+          id: itemId,
           addedAt: new Date(),
         };
         const newItems = [...tab.items, newItem];
@@ -100,6 +101,7 @@ export const useOpenTabsStore = create<OpenTabsStore>((set, get) => ({
         return { ...tab, items: newItems, total: newTotal };
       }),
     }));
+    return itemId;
   },
 
   removeItemFromTab: (tabId, itemId) => {

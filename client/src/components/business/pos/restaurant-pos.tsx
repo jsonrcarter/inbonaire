@@ -68,6 +68,7 @@ import {
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { useLanguage } from "@/hooks/use-language";
+import { useOpenTabsStore } from "@/lib/open-tabs-store";
 
 interface RestaurantPOSProps {
   businessAccount: any;
@@ -93,6 +94,7 @@ interface CartItem {
   sizeLabel?: string;
   modifiers?: SelectedModifier[];
   cartItemKey?: string; // Unique key for identifying cart items with different modifiers
+  tabItemId?: string; // ID in pool payment tab for sync
 }
 
 interface MenuItem {
@@ -214,12 +216,13 @@ function FloorPlanView({
         {tables.map((table) => {
           const isSelected = selectedTable?.id === table.id;
           const colorClass = getTableColor(table.status, isSelected);
+          const isSelectable = table.status === 'available' || table.status === 'occupied';
           
           return (
             <g 
               key={table.id}
-              className={`cursor-pointer transition-all ${table.status !== 'available' ? 'opacity-60' : ''}`}
-              onClick={() => table.status === 'available' && onSelectTable(table)}
+              className={`cursor-pointer transition-all ${table.status === 'reserved' ? 'opacity-60 cursor-not-allowed' : 'hover:opacity-80'}`}
+              onClick={() => isSelectable && onSelectTable(table)}
             >
               {table.shape === 'round' ? (
                 <circle
@@ -328,6 +331,53 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
   const [itemNotes, setItemNotes] = useState("");
 
   const [tableViewMode, setTableViewMode] = useState<"floor" | "list">("floor");
+  
+  // Pool payment tab integration
+  const openTabsStore = useOpenTabsStore();
+  
+  // Get or create pool payment tab for a table
+  const getOrCreateTableTab = (table: Table) => {
+    if (!business?.id) return null;
+    const existingTab = openTabsStore.getTabByTable(table.tableNumber, business.id);
+    if (existingTab) return existingTab;
+    
+    // Create new pool payment tab
+    const tabId = openTabsStore.addTab({
+      businessId: business.id,
+      businessName: business.name || 'Restaurant',
+      items: [],
+      total: 0,
+      customerName: `Table ${table.tableNumber}`,
+      tableNumber: table.tableNumber,
+    });
+    return openTabsStore.getTabById(tabId);
+  };
+  
+  // Handle table selection for dine-in
+  const handleTableSelect = (table: Table) => {
+    setSelectedTable(table);
+    setShowTableDialog(false);
+    
+    // Create or get pool payment tab for dine-in orders
+    const tab = getOrCreateTableTab(table);
+    if (tab) {
+      // Load existing items from tab into cart if any
+      if (tab.items.length > 0 && cart.length === 0) {
+        setCart(tab.items.map((item, index) => ({
+          id: Date.now() + index,
+          name: item.name,
+          price: item.price,
+          quantity: item.quantity,
+          cartItemKey: `loaded-${item.id}`,
+          tabItemId: item.id // Store the tab item ID for sync
+        })));
+      }
+      toast({ 
+        title: "Pool Payment Tab Active",
+        description: `Table ${table.tableNumber} has an open pool payment tab (Code: ${tab.poolCode})`
+      });
+    }
+  };
   
   const generateInviteCode = () => {
     const code = generateInviteCodeFormatted();
@@ -509,6 +559,35 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
     const sizeLabel = getSizeLabel(size);
     const cartItemKey = generateCartItemKey(item.id, size, modifiers);
     
+    const itemName = size === 'regular' ? item.name : `${item.name} (${sizeLabel})`;
+    
+    // Add to pool payment tab first to get the tab item ID
+    let tabItemId: string | undefined;
+    if (orderType === 'dine-in' && selectedTable && business?.id) {
+      const tab = openTabsStore.getTabByTable(selectedTable.tableNumber, business.id);
+      if (tab) {
+        // Check if existing item in tab
+        const existingCartItem = cart.find(i => i.cartItemKey === cartItemKey);
+        if (existingCartItem?.tabItemId) {
+          // Update quantity in tab
+          const tabItem = tab.items.find(i => i.id === existingCartItem.tabItemId);
+          if (tabItem) {
+            openTabsStore.updateItemQuantity(tab.id, tabItem.id, tabItem.quantity + quantity);
+            tabItemId = existingCartItem.tabItemId;
+          }
+        } else {
+          // Add new item to tab and capture the generated ID
+          tabItemId = openTabsStore.addItemToTab(tab.id, {
+            name: itemName,
+            quantity: quantity,
+            price: totalPrice,
+            modifiers: modifiers.map(m => m.name),
+            addedBy: 'POS'
+          });
+        }
+      }
+    }
+    
     setCart(prev => {
       const existing = prev.find(i => i.cartItemKey === cartItemKey);
       if (existing) {
@@ -518,7 +597,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
       }
       return [...prev, {
         id: item.id,
-        name: size === 'regular' ? item.name : `${item.name} (${sizeLabel})`,
+        name: itemName,
         price: totalPrice,
         quantity: quantity,
         imageUrl: item.imageUrl,
@@ -526,7 +605,8 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
         sizeLabel: sizeLabel,
         modifiers: modifiers,
         notes: notes,
-        cartItemKey: cartItemKey
+        cartItemKey: cartItemKey,
+        tabItemId: tabItemId
       }];
     });
     
@@ -653,10 +733,24 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
   };
 
   const updateQuantity = (cartItemKey: string, delta: number) => {
+    const cartItem = cart.find(i => i.cartItemKey === cartItemKey);
+    const newQty = cartItem ? cartItem.quantity + delta : 0;
+    
+    // Sync with pool payment tab using stored tabItemId
+    if (orderType === 'dine-in' && selectedTable && business?.id && cartItem?.tabItemId) {
+      const tab = openTabsStore.getTabByTable(selectedTable.tableNumber, business.id);
+      if (tab) {
+        if (newQty <= 0) {
+          openTabsStore.removeItemFromTab(tab.id, cartItem.tabItemId);
+        } else {
+          openTabsStore.updateItemQuantity(tab.id, cartItem.tabItemId, newQty);
+        }
+      }
+    }
+    
     setCart(prev => {
       return prev.map(item => {
         if (item.cartItemKey === cartItemKey) {
-          const newQty = item.quantity + delta;
           return newQty > 0 ? { ...item, quantity: newQty } : item;
         }
         return item;
@@ -665,10 +759,32 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
   };
 
   const removeFromCart = (cartItemKey: string) => {
+    const cartItem = cart.find(i => i.cartItemKey === cartItemKey);
+    
+    // Sync with pool payment tab using stored tabItemId
+    if (orderType === 'dine-in' && selectedTable && business?.id && cartItem?.tabItemId) {
+      const tab = openTabsStore.getTabByTable(selectedTable.tableNumber, business.id);
+      if (tab) {
+        openTabsStore.removeItemFromTab(tab.id, cartItem.tabItemId);
+      }
+    }
     setCart(prev => prev.filter(item => item.cartItemKey !== cartItemKey));
   };
 
-  const clearCart = () => setCart([]);
+  const clearCart = () => {
+    // Clear all items from pool payment tab if dine-in
+    if (orderType === 'dine-in' && selectedTable && business?.id) {
+      const tab = openTabsStore.getTabByTable(selectedTable.tableNumber, business.id);
+      if (tab) {
+        cart.forEach(item => {
+          if (item.tabItemId) {
+            openTabsStore.removeItemFromTab(tab.id, item.tabItemId);
+          }
+        });
+      }
+    }
+    setCart([]);
+  };
 
   const subtotal = cart.reduce((sum, item) => sum + (item.price * item.quantity), 0);
   const taxRate = 0.06;
@@ -973,7 +1089,17 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
                 <ShoppingCart className="h-5 w-5" />
                 Current Order
                 {orderType === "dine-in" && selectedTable && (
-                  <Badge variant="outline">Table {selectedTable.tableNumber}</Badge>
+                  <>
+                    <Badge variant="outline">Table {selectedTable.tableNumber}</Badge>
+                    {(() => {
+                      const tab = business?.id ? openTabsStore.getTabByTable(selectedTable.tableNumber, business.id) : null;
+                      return tab?.poolCode ? (
+                        <Badge variant="secondary" className="bg-green-100 text-green-700 border-green-300">
+                          Pool: {tab.poolCode}
+                        </Badge>
+                      ) : null;
+                    })()}
+                  </>
                 )}
               </CardTitle>
               {cart.length > 0 && (
@@ -1125,8 +1251,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
                 tables={floorPlanTablesData} 
                 selectedTable={selectedTable}
                 onSelectTable={(table) => {
-                  setSelectedTable(table);
-                  setShowTableDialog(false);
+                  handleTableSelect(table);
                 }}
               />
             </div>
@@ -1136,12 +1261,11 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
                 <button
                   key={table.id}
                   onClick={() => {
-                    if (table.status === 'available') {
-                      setSelectedTable(table);
-                      setShowTableDialog(false);
+                    if (table.status === 'available' || table.status === 'occupied') {
+                      handleTableSelect(table);
                     }
                   }}
-                  disabled={table.status !== 'available'}
+                  disabled={table.status === 'reserved'}
                   className={`p-4 border-2 rounded-lg text-center transition-colors ${
                     selectedTable?.id === table.id 
                       ? 'border-primary bg-primary/10' 

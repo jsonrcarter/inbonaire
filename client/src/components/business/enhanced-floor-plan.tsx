@@ -60,6 +60,7 @@ interface Table {
   width?: number;
   height?: number;
   occupancy?: number;
+  section?: string; // Zone/section this table belongs to
   reservation?: {
     name: string;
     time: string;
@@ -85,6 +86,8 @@ interface Zone {
   width: number;
   height: number;
   color: string;
+  assignedServer?: string; // Server name assigned to this zone/section
+  assignedServerId?: number; // Server employee ID
 }
 
 interface TableColorTheme {
@@ -304,6 +307,7 @@ export function EnhancedFloorPlan({
   const [showColorPicker, setShowColorPicker] = useState(false);
   const [showZoneDialog, setShowZoneDialog] = useState(false);
   const [pendingZoneName, setPendingZoneName] = useState("");
+  const [pendingZoneServer, setPendingZoneServer] = useState("");
   
   // Wall drawing state
   const [isDrawingWall, setIsDrawingWall] = useState(false);
@@ -495,13 +499,18 @@ export function EnhancedFloorPlan({
       y: pendingZone.y,
       width: pendingZone.width,
       height: pendingZone.height,
-      color: colorTheme.zones
+      color: colorTheme.zones,
+      assignedServer: pendingZoneServer || undefined
     };
     setZones([...zones, newZone]);
     setPendingZone(null);
     setPendingZoneName("");
+    setPendingZoneServer("");
     setShowZoneDialog(false);
-    toast({ title: "Zone Added", description: `Zone "${newZone.name}" has been added` });
+    toast({ 
+      title: "Zone Added", 
+      description: `Zone "${newZone.name}"${newZone.assignedServer ? ` (Server: ${newZone.assignedServer})` : ''} has been added` 
+    });
   };
 
   const unassignedReservations = localReservations.filter(r => r.tableId === null && r.status !== 'canceled');
@@ -621,7 +630,7 @@ export function EnhancedFloorPlan({
                 {zones.map(zone => (
                   <div
                     key={zone.id}
-                    className="absolute border-2 border-dashed border-blue-300 rounded-lg flex items-center justify-center"
+                    className="absolute border-2 border-dashed border-blue-300 rounded-lg flex flex-col items-center justify-center"
                     style={{
                       left: zone.x,
                       top: zone.y,
@@ -631,6 +640,11 @@ export function EnhancedFloorPlan({
                     }}
                   >
                     <span className="text-xs text-muted-foreground font-medium">{zone.name}</span>
+                    {zone.assignedServer && (
+                      <span className="text-xs text-blue-600 font-medium mt-0.5">
+                        Server: {zone.assignedServer}
+                      </span>
+                    )}
                   </div>
                 ))}
 
@@ -970,7 +984,7 @@ export function EnhancedFloorPlan({
       <Dialog open={showZoneDialog} onOpenChange={setShowZoneDialog}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Name Your Zone</DialogTitle>
+            <DialogTitle>Create Section/Zone</DialogTitle>
           </DialogHeader>
           <div className="space-y-4">
             <div className="space-y-2">
@@ -981,9 +995,18 @@ export function EnhancedFloorPlan({
                 onChange={(e) => setPendingZoneName(e.target.value)}
               />
             </div>
+            <div className="space-y-2">
+              <Label>Assigned Server (Optional)</Label>
+              <Input
+                placeholder="e.g., John, Server 1"
+                value={pendingZoneServer}
+                onChange={(e) => setPendingZoneServer(e.target.value)}
+              />
+              <p className="text-xs text-muted-foreground">Assign a server to be responsible for this section</p>
+            </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => { setShowZoneDialog(false); setPendingZone(null); }}>Cancel</Button>
+            <Button variant="outline" onClick={() => { setShowZoneDialog(false); setPendingZone(null); setPendingZoneServer(""); }}>Cancel</Button>
             <Button onClick={handleCreateZone} disabled={!pendingZoneName}>Create Zone</Button>
           </DialogFooter>
         </DialogContent>
