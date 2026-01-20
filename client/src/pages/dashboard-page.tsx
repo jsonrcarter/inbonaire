@@ -95,6 +95,8 @@ export default function DashboardPage() {
   const [selectedTicket, setSelectedTicket] = useState<any>(null);
   const [selectedChallenge, setSelectedChallenge] = useState<any>(null);
   const [selectedEvent, setSelectedEvent] = useState<any>(null);
+  const [showBookingReminder, setShowBookingReminder] = useState(false);
+  const [upcomingBooking, setUpcomingBooking] = useState<any>(null);
 
   // Fetch user's favorites
   const { data: favorites = [], isLoading: loadingFavorites } = useQuery<any[]>({
@@ -155,6 +157,50 @@ export default function DashboardPage() {
     queryKey: ['/api/pool-shares'],
     enabled: !!user
   });
+
+  // Fetch user's bookings/reservations
+  const { data: bookings = [], isLoading: loadingBookings } = useQuery<any[]>({
+    queryKey: ['/api/bookings'],
+    enabled: !!user
+  });
+
+  // Check for upcoming bookings within 12 hours and show reminder
+  useEffect(() => {
+    if (!bookings || bookings.length === 0) return;
+    
+    const now = new Date();
+    const twelveHoursFromNow = new Date(now.getTime() + 12 * 60 * 60 * 1000);
+    
+    // Find bookings that are within the next 12 hours
+    const upcomingWithin12Hours = bookings.filter((booking: any) => {
+      if (booking.status === 'CANCELLED') return false;
+      
+      const bookingDateStr = booking.bookingDate || booking.dateTime;
+      if (!bookingDateStr) return false;
+      
+      // Create full datetime by combining date and time
+      const bookingDate = new Date(bookingDateStr);
+      if (booking.startTime) {
+        const [hours, minutes] = booking.startTime.split(':').map(Number);
+        bookingDate.setHours(hours, minutes, 0, 0);
+      }
+      
+      return bookingDate > now && bookingDate <= twelveHoursFromNow;
+    });
+    
+    // Check if we've already shown reminder for this booking (using localStorage)
+    if (upcomingWithin12Hours.length > 0) {
+      const closestBooking = upcomingWithin12Hours[0];
+      const reminderKey = `booking_reminder_shown_${closestBooking.id}`;
+      const alreadyShown = localStorage.getItem(reminderKey);
+      
+      if (!alreadyShown) {
+        setUpcomingBooking(closestBooking);
+        setShowBookingReminder(true);
+        localStorage.setItem(reminderKey, 'true');
+      }
+    }
+  }, [bookings]);
 
   const handleLogout = () => {
     logoutMutation.mutate(undefined, {
@@ -423,6 +469,92 @@ export default function DashboardPage() {
                       </Card>
                     </Collapsible>
                   </div>
+                </div>
+
+                {/* MY RESERVATIONS SECTION */}
+                <div className="space-y-4">
+                  <h2 className="text-xl font-semibold flex items-center gap-2">
+                    <Calendar className="h-5 w-5 text-primary" />
+                    My Reservations
+                  </h2>
+                  <Card className="hover:shadow-lg transition-shadow">
+                    <CardContent className="pt-6">
+                      {loadingBookings ? (
+                        <div className="space-y-3">
+                          {[1, 2, 3].map((i) => (
+                            <div key={i} className="flex items-center gap-3 p-3 bg-muted/50 rounded-lg animate-pulse">
+                              <div className="w-12 h-12 bg-muted rounded"></div>
+                              <div className="flex-1 space-y-2">
+                                <div className="h-4 bg-muted rounded w-3/4"></div>
+                                <div className="h-3 bg-muted rounded w-1/2"></div>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      ) : bookings.length === 0 ? (
+                        <div className="text-center py-8 text-muted-foreground">
+                          <Calendar className="h-12 w-12 mx-auto mb-3 opacity-20" />
+                          <p className="text-sm">No upcoming reservations</p>
+                          <p className="text-xs mt-1">Book a table at your favorite restaurant!</p>
+                        </div>
+                      ) : (
+                        <div className="space-y-3 max-h-80 overflow-y-auto">
+                          {bookings.map((booking: any) => {
+                            const bookingDate = booking.bookingDate || booking.dateTime;
+                            const formattedDate = bookingDate ? format(new Date(bookingDate), 'EEEE, MMM d, yyyy') : 'Date TBD';
+                            const formattedTime = booking.startTime || 'Time TBD';
+                            const statusColor = booking.status === 'CONFIRMED' ? 'default' : 
+                                               booking.status === 'PENDING' ? 'secondary' : 
+                                               booking.status === 'CANCELLED' ? 'destructive' : 'outline';
+                            
+                            return (
+                              <div 
+                                key={booking.id} 
+                                className="flex items-center justify-between p-4 bg-muted/50 rounded-lg hover:bg-muted transition-colors"
+                                data-testid={`booking-item-${booking.id}`}
+                              >
+                                <div className="flex items-center gap-4 flex-1">
+                                  <div className="w-12 h-12 rounded-lg bg-primary/10 flex items-center justify-center">
+                                    <Calendar className="h-6 w-6 text-primary" />
+                                  </div>
+                                  <div>
+                                    <p className="font-medium text-sm">{booking.businessName || 'Restaurant Reservation'}</p>
+                                    <div className="flex items-center gap-2 mt-1">
+                                      <Clock className="h-3 w-3 text-muted-foreground" />
+                                      <span className="text-xs text-muted-foreground">
+                                        {formattedDate} at {formattedTime}
+                                      </span>
+                                    </div>
+                                    {booking.partySize && (
+                                      <div className="flex items-center gap-2 mt-1">
+                                        <Users className="h-3 w-3 text-muted-foreground" />
+                                        <span className="text-xs text-muted-foreground">
+                                          {booking.partySize} {booking.partySize === 1 ? 'guest' : 'guests'}
+                                        </span>
+                                      </div>
+                                    )}
+                                  </div>
+                                </div>
+                                <div className="flex items-center gap-2">
+                                  <Badge variant={statusColor}>
+                                    {booking.status === 'CONFIRMED' && <CheckCircle2 className="h-3 w-3 mr-1" />}
+                                    {booking.status}
+                                  </Badge>
+                                  <Button 
+                                    size="sm" 
+                                    variant="outline"
+                                    onClick={() => navigate(`/businesses/${booking.businessId}`)}
+                                  >
+                                    View
+                                  </Button>
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </CardContent>
+                  </Card>
                 </div>
 
                 {/* SECTION 2: QUICK ACTIONS */}
@@ -1211,6 +1343,68 @@ export default function DashboardPage() {
               )}
             </div>
           </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Booking Reminder Popup */}
+      <Dialog open={showBookingReminder} onOpenChange={setShowBookingReminder}>
+        <DialogContent className="max-w-md" data-testid="booking-reminder-popup">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Bell className="h-5 w-5 text-primary" />
+              Upcoming Reservation Reminder
+            </DialogTitle>
+          </DialogHeader>
+          {upcomingBooking && (
+            <div className="space-y-4">
+              <div className="p-4 bg-primary/10 rounded-lg space-y-3">
+                <div className="flex items-center gap-3">
+                  <Calendar className="h-8 w-8 text-primary" />
+                  <div>
+                    <p className="font-medium">{upcomingBooking.businessName || 'Restaurant Reservation'}</p>
+                    <p className="text-sm text-muted-foreground">
+                      {upcomingBooking.bookingDate || upcomingBooking.dateTime 
+                        ? format(new Date(upcomingBooking.bookingDate || upcomingBooking.dateTime), 'EEEE, MMM d, yyyy') 
+                        : 'Date TBD'}
+                    </p>
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-4 text-sm">
+                  <div className="flex items-center gap-2">
+                    <Clock className="h-4 w-4 text-muted-foreground" />
+                    <span>{upcomingBooking.startTime || 'Time TBD'}</span>
+                  </div>
+                  {upcomingBooking.partySize && (
+                    <div className="flex items-center gap-2">
+                      <Users className="h-4 w-4 text-muted-foreground" />
+                      <span>{upcomingBooking.partySize} guests</span>
+                    </div>
+                  )}
+                </div>
+              </div>
+              <p className="text-sm text-muted-foreground text-center">
+                Your reservation is coming up soon! Don't forget to arrive on time.
+              </p>
+              <div className="flex gap-3">
+                <Button 
+                  variant="outline" 
+                  className="flex-1"
+                  onClick={() => setShowBookingReminder(false)}
+                >
+                  Dismiss
+                </Button>
+                <Button 
+                  className="flex-1"
+                  onClick={() => {
+                    setShowBookingReminder(false);
+                    navigate(`/businesses/${upcomingBooking.businessId}`);
+                  }}
+                >
+                  View Restaurant
+                </Button>
+              </div>
+            </div>
+          )}
         </DialogContent>
       </Dialog>
 

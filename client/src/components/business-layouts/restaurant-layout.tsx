@@ -39,7 +39,8 @@ import {
   PlusCircle,
   ChevronDown,
   Lock,
-  Heart
+  Heart,
+  Play
 } from "lucide-react";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { PasswordVerificationModal } from "@/components/profile-editors";
@@ -105,6 +106,8 @@ interface RestaurantLayoutProps {
     cuisineCategories?: string[];
     operatingHours?: Record<string, {open: string, close: string, closed: boolean}>;
     galleryImages?: string[];
+    videoEnabled?: boolean;
+    videoUrl?: string;
   };
   menuItems?: MenuItem[];
   galleryPhotos?: GalleryPhoto[];
@@ -235,6 +238,7 @@ export function RestaurantLayout({
   const [reviewText, setReviewText] = useState("");
   const [selectedMenuItemSize, setSelectedMenuItemSize] = useState<string>("");
   const [showPasswordVerification, setShowPasswordVerification] = useState(false);
+  const [showVideoPopup, setShowVideoPopup] = useState(false);
   
   const handlePasswordVerified = () => {
     setShowPasswordVerification(false);
@@ -414,6 +418,20 @@ export function RestaurantLayout({
           alt={business.name}
           className="w-full h-full object-cover"
         />
+        
+        {/* Video Play Button - When video is enabled */}
+        {business.videoEnabled && business.videoUrl && (
+          <Button 
+            variant="secondary" 
+            size="lg" 
+            className="absolute bottom-3 left-3 bg-black/80 hover:bg-black text-white border-0 shadow-lg"
+            onClick={() => setShowVideoPopup(true)}
+            data-testid="button-play-video"
+          >
+            <Play className="h-5 w-5 mr-2" />
+            Watch Video
+          </Button>
+        )}
         
         {/* Edit Hero Button - Owner Only */}
         {ownerVerified && onEditHero && (
@@ -1491,6 +1509,35 @@ export function RestaurantLayout({
             selectedIndex={selectedPhotoIndex}
             isOpen={showPhotoGallery}
           />
+        </DialogContent>
+      </Dialog>
+
+      {/* Video Popup Dialog */}
+      <Dialog open={showVideoPopup} onOpenChange={setShowVideoPopup}>
+        <DialogContent className="max-w-4xl max-h-[90vh] overflow-hidden bg-background text-foreground border p-0">
+          <DialogHeader className="px-6 pt-6 pb-4">
+            <DialogTitle className="text-xl font-bold">
+              {business.name} - Video
+            </DialogTitle>
+          </DialogHeader>
+          <div className="px-6 pb-6">
+            {business.videoUrl ? (
+              <div className="aspect-video w-full rounded-lg overflow-hidden bg-black">
+                <video 
+                  src={business.videoUrl} 
+                  controls 
+                  autoPlay
+                  className="w-full h-full object-contain"
+                >
+                  Your browser does not support video playback.
+                </video>
+              </div>
+            ) : (
+              <div className="aspect-video w-full rounded-lg bg-muted flex items-center justify-center">
+                <p className="text-muted-foreground">No video available</p>
+              </div>
+            )}
+          </div>
         </DialogContent>
       </Dialog>
 

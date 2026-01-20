@@ -11,6 +11,7 @@ import {
   CardTitle
 } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -51,7 +52,8 @@ import {
   Wallet,
   Lock,
   Building2,
-  CreditCard
+  CreditCard,
+  Video
 } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { LanguageSelector } from "@/components/language-selector";
@@ -117,6 +119,8 @@ export function RestaurantDashboard({ businessAccount, business, initialTab = "o
   const [staffForm, setStaffForm] = useState({ name: "", email: "", phone: "" });
 
   const [isSettingsUnlocked, setIsSettingsUnlocked] = useState(false);
+  const [videoEnabled, setVideoEnabled] = useState(business?.videoEnabled || false);
+  const [videoUrl, setVideoUrl] = useState(business?.videoUrl || "");
   const [isPasswordDialogOpen, setIsPasswordDialogOpen] = useState(false);
   const [passwordInput, setPasswordInput] = useState("");
 
@@ -236,6 +240,28 @@ export function RestaurantDashboard({ businessAccount, business, initialTab = "o
       toast({ title: "Incorrect password", variant: "destructive" });
     }
   });
+
+  const updateVideoSettingsMutation = useMutation({
+    mutationFn: async (data: { videoEnabled: boolean; videoUrl: string }) => {
+      return apiRequest("PATCH", `/api/business/${business?.id}`, data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [`/api/business/${business?.id}`] });
+      toast({ title: "Video settings updated successfully" });
+    },
+    onError: () => {
+      toast({ title: "Failed to update video settings", variant: "destructive" });
+    }
+  });
+
+  const handleVideoToggle = (enabled: boolean) => {
+    setVideoEnabled(enabled);
+    updateVideoSettingsMutation.mutate({ videoEnabled: enabled, videoUrl });
+  };
+
+  const handleVideoUrlSave = () => {
+    updateVideoSettingsMutation.mutate({ videoEnabled, videoUrl });
+  };
 
   const handleTabChange = (value: string) => {
     if (value === "settings" && !isSettingsUnlocked) {
@@ -674,6 +700,52 @@ export function RestaurantDashboard({ businessAccount, business, initialTab = "o
               </CardHeader>
               <CardContent>
                 <LanguageSelector variant="buttons" />
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <div className="flex items-center gap-2">
+                  <Video className="h-5 w-5 text-primary" />
+                  <CardTitle>Video Promo</CardTitle>
+                </div>
+                <CardDescription>Add a promotional video to your business profile</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <div className="space-y-0.5">
+                    <Label htmlFor="video-toggle">Enable Video</Label>
+                    <p className="text-sm text-muted-foreground">Show a play button on your business page</p>
+                  </div>
+                  <Switch 
+                    id="video-toggle"
+                    checked={videoEnabled}
+                    onCheckedChange={handleVideoToggle}
+                  />
+                </div>
+                {videoEnabled && (
+                  <div className="space-y-2">
+                    <Label htmlFor="video-url">Video URL</Label>
+                    <div className="flex gap-2">
+                      <Input
+                        id="video-url"
+                        value={videoUrl}
+                        onChange={(e) => setVideoUrl(e.target.value)}
+                        placeholder="https://example.com/video.mp4"
+                        className="flex-1"
+                      />
+                      <Button 
+                        onClick={handleVideoUrlSave}
+                        disabled={updateVideoSettingsMutation.isPending}
+                      >
+                        {updateVideoSettingsMutation.isPending ? "Saving..." : "Save"}
+                      </Button>
+                    </div>
+                    <p className="text-xs text-muted-foreground">
+                      Enter a direct link to your video file (MP4 format recommended)
+                    </p>
+                  </div>
+                )}
               </CardContent>
             </Card>
 
