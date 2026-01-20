@@ -3527,6 +3527,56 @@ app.post("/api/business/setup", async (req, res) => {
     }
   });
 
+  // Promo code validation API
+  app.post("/api/promo/validate", async (req, res) => {
+    try {
+      const { code, businessId, subtotal } = req.body;
+      
+      if (!code || !businessId) {
+        return res.status(400).json({ valid: false, message: "Promo code and business ID are required" });
+      }
+
+      // Look up deals for this business that match the promo code
+      const deals = await storage.getDealsByBusiness(parseInt(businessId));
+      const matchingDeal = deals.find(d => 
+        d.isActive !== false && 
+        d.discount && 
+        (d.title?.toUpperCase().includes(code.toUpperCase()) || 
+         d.discount.toUpperCase().includes(code.toUpperCase()))
+      );
+
+      if (!matchingDeal) {
+        return res.json({ valid: false, message: "Invalid or expired promo code" });
+      }
+
+      // Calculate discount
+      let discountAmount = 0;
+      let discountType = 'fixed';
+      const discountStr = matchingDeal.discount || '';
+      
+      if (discountStr.includes('%')) {
+        const percent = parseFloat(discountStr.replace(/[^0-9.]/g, ''));
+        discountAmount = subtotal * (percent / 100);
+        discountType = 'percent';
+      } else {
+        discountAmount = parseFloat(discountStr.replace(/[^0-9.]/g, '')) || 0;
+      }
+
+      res.json({
+        valid: true,
+        dealId: matchingDeal.id,
+        dealTitle: matchingDeal.title,
+        discount: discountStr,
+        discountAmount: Math.round(discountAmount * 100) / 100,
+        discountType,
+        message: `Promo applied: ${matchingDeal.title}`
+      });
+    } catch (error) {
+      console.error("Error validating promo code:", error);
+      res.status(500).json({ valid: false, message: "Failed to validate promo code" });
+    }
+  });
+
   // Events routes
   app.get("/api/events", async (req, res) => {
     try {
@@ -13241,6 +13291,52 @@ app.post("/api/business/setup", async (req, res) => {
       res.status(201).json({
         ...timeRecord,
         message: recordType === 'CLOCK_IN' ? 'Clocked in successfully' : 'Clocked out successfully'
+      });
+    } catch (error: any) {
+      logger.error('Error clocking in/out:', error);
+      res.status(500).json({ error: 'Failed to clock in/out' });
+    }
+  });
+
+  // Break time tracking endpoint
+  app.post('/api/business/staff/break', authMiddleware, async (req, res) => {
+    try {
+      const { businessId } = req.body;
+      const userId = req.user!.id;
+
+      // Verify this user is an employee of the business
+      const employee = await storage.getBusinessEmployeeByUserId(businessId, userId);
+      if (!employee) {
+        return res.status(403).json({ error: 'You are not an employee of this business' });
+      }
+
+      if (employee.status !== 'ACTIVE') {
+        return res.status(403).json({ error: 'Your employee status is not active' });
+      }
+
+      // Determine if starting or ending break based on last record
+      const lastRecord = await storage.getLatestTimeRecord(employee.id);
+      
+      // Must be clocked in to take a break
+      if (!lastRecord || lastRecord.recordType === 'CLOCK_OUT') {
+        return res.status(400).json({ error: 'You must be clocked in to start a break' });
+      }
+
+      const recordType = lastRecord.recordType === 'BREAK_START' ? 'BREAK_END' : 'BREAK_START';
+
+      const timeRecord = await storage.createEmployeeTimeRecord({
+        employeeId: employee.id,
+        businessId,
+        userId,
+        recordType,
+        timestamp: new Date(),
+        qrTokenId: null,
+        notes: null
+      });
+
+      res.status(201).json({
+        ...timeRecord,
+        message: recordType === 'BREAK_START' ? 'Break started' : 'Break ended'
       });
     } catch (error: any) {
       logger.error('Error clocking in/out:', error);

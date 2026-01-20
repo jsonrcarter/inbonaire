@@ -221,6 +221,29 @@ export function RestaurantLayout({
     }
   });
 
+  // Review submission mutation
+  const submitReviewMutation = useMutation({
+    mutationFn: (review: { businessId: number; rating: number; comment: string }) => 
+      apiRequest('POST', '/api/reviews', review),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/reviews', business.id] });
+      toast({
+        title: "Review Submitted!",
+        description: "Thank you for sharing your experience.",
+      });
+      setShowReviewForm(false);
+      setReviewRating(5);
+      setReviewText("");
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to submit review. Please try again.",
+        variant: "destructive"
+      });
+    }
+  });
+
   const [cart, setCart] = useState<{[key: number]: number}>({});
   const [veganFilterActive, setVeganFilterActive] = useState(false);
   const [glutenFreeFilterActive, setGlutenFreeFilterActive] = useState(false);
@@ -1025,9 +1048,20 @@ export function RestaurantLayout({
                                     ) : (
                                       <Button
                                         size="sm"
-                                        onClick={(e) => { e.stopPropagation(); updateCart(item.id, 1); }}
+                                        onClick={(e) => { 
+                                          e.stopPropagation(); 
+                                          if (!user) {
+                                            toast({
+                                              title: "Sign In Required",
+                                              description: "Please sign in to add items to your cart",
+                                              variant: "destructive"
+                                            });
+                                            return;
+                                          }
+                                          updateCart(item.id, 1); 
+                                        }}
                                       >
-                                        Add
+                                        {user ? 'Add' : 'Sign In'}
                                       </Button>
                                     )}
                                   </div>
@@ -1405,6 +1439,14 @@ export function RestaurantLayout({
                     <Button 
                       className="flex-1"
                       onClick={() => {
+                        if (!user) {
+                          toast({
+                            title: "Sign In Required",
+                            description: "Please sign in to add items to your cart",
+                            variant: "destructive"
+                          });
+                          return;
+                        }
                         if (!selectedMenuItemSize) {
                           toast({
                             title: "Size Required",
@@ -1426,7 +1468,7 @@ export function RestaurantLayout({
                       data-testid="button-add-menu-item-to-cart"
                     >
                       <ShoppingCart className="h-4 w-4 mr-2" />
-                      {cart[selectedMenuItem.id] > 0 ? 'Update Cart' : 'Add to Cart'}
+                      {!user ? 'Sign In to Order' : cart[selectedMenuItem.id] > 0 ? 'Update Cart' : 'Add to Cart'}
                     </Button>
                   </div>
 
@@ -1605,14 +1647,20 @@ export function RestaurantLayout({
               <Button
                 className="flex-1"
                 onClick={() => {
-                  if (reviewText.trim()) {
+                  if (!user) {
                     toast({
-                      title: "Review Submitted!",
-                      description: "Thank you for sharing your experience.",
+                      title: "Sign In Required",
+                      description: "Please sign in to submit a review",
+                      variant: "destructive"
                     });
-                    setShowReviewForm(false);
-                    setReviewRating(5);
-                    setReviewText("");
+                    return;
+                  }
+                  if (reviewText.trim()) {
+                    submitReviewMutation.mutate({
+                      businessId: business.id,
+                      rating: reviewRating,
+                      comment: reviewText.trim()
+                    });
                   } else {
                     toast({
                       title: "Please write a review",
@@ -1621,10 +1669,10 @@ export function RestaurantLayout({
                     });
                   }
                 }}
-                disabled={!reviewText.trim()}
+                disabled={!reviewText.trim() || submitReviewMutation.isPending}
                 data-testid="button-submit-review"
               >
-                Submit Review
+                {submitReviewMutation.isPending ? 'Submitting...' : 'Submit Review'}
               </Button>
             </div>
           </div>

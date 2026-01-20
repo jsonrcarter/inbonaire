@@ -924,6 +924,26 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
             </span>
           )}
         </Button>
+
+        <Button 
+          variant="destructive" 
+          size="sm"
+          onClick={() => {
+            if (cart.length === 0) {
+              toast({ title: "No items to void", variant: "destructive" });
+              return;
+            }
+            setCart([]);
+            setSelectedTable(null);
+            setCustomerName("");
+            setCustomerPhone("");
+            toast({ title: "Order Voided", description: "All items removed from cart" });
+          }}
+          disabled={cart.length === 0}
+        >
+          <X className="h-4 w-4 mr-2" />
+          Void Order
+        </Button>
       </div>
 
       {/* Customer info now collected in checkout popup */}
@@ -1380,7 +1400,27 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
               Cancel
             </Button>
             <Button onClick={() => {
-              toast({ title: "Reservation created successfully!" });
+              // Validate party size against available tables
+              const requestedPartySize = parseInt(reservationForm.partySize);
+              const availableTable = tables.find(t => t.status === 'available' && t.capacity >= requestedPartySize);
+              if (!availableTable) {
+                const maxCapacity = Math.max(...tables.filter(t => t.status === 'available').map(t => t.capacity), 0);
+                if (maxCapacity === 0) {
+                  toast({ 
+                    title: "No tables available", 
+                    description: "All tables are currently occupied or reserved.",
+                    variant: "destructive" 
+                  });
+                } else {
+                  toast({ 
+                    title: "Party size too large", 
+                    description: `Maximum available table capacity is ${maxCapacity} people.`,
+                    variant: "destructive" 
+                  });
+                }
+                return;
+              }
+              toast({ title: "Reservation created successfully!", description: `Table ${availableTable.tableNumber} (${availableTable.capacity} seats) reserved.` });
               setShowReservationDialog(false);
               setReservationForm({ name: "", phone: "", email: "", date: "", time: "", partySize: "2", notes: "" });
             }}>
@@ -1634,6 +1674,28 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
                   placeholder="0.00"
                 />
               </div>
+              {/* Quick Cash Buttons */}
+              <div className="grid grid-cols-4 gap-2">
+                {[10, 20, 50, 100].map((amount) => (
+                  <Button
+                    key={amount}
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setAmountReceived(amount.toFixed(2))}
+                    className="font-medium"
+                  >
+                    ${amount}
+                  </Button>
+                ))}
+              </div>
+              <Button 
+                variant="outline" 
+                size="sm" 
+                onClick={() => setAmountReceived(Math.ceil(total).toFixed(2))}
+                className="w-full"
+              >
+                Exact: ${Math.ceil(total).toFixed(2)}
+              </Button>
               {parseFloat(amountReceived) >= total && (
                 <div className="p-3 bg-green-50 dark:bg-green-900/20 rounded-lg">
                   <p className="text-sm text-green-600 dark:text-green-400">
@@ -1641,6 +1703,15 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
                   </p>
                 </div>
               )}
+              {/* Cash Drawer Trigger */}
+              <Button 
+                variant="ghost" 
+                size="sm" 
+                onClick={() => toast({ title: "Cash Drawer", description: "Cash drawer opened" })}
+                className="w-full text-muted-foreground"
+              >
+                Open Cash Drawer
+              </Button>
             </TabsContent>
             <TabsContent value="card" className="mt-4">
               <p className="text-sm text-muted-foreground text-center py-4">

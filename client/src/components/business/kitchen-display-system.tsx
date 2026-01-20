@@ -29,7 +29,8 @@ import {
   Leaf,
   Minimize2,
   Maximize2,
-  RefreshCw
+  RefreshCw,
+  Volume2
 } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
 import { demoKitchenOrders } from "@/lib/demo-data";
@@ -143,6 +144,30 @@ export function KitchenDisplaySystem({ businessId }: KitchenDisplaySystemProps) 
   const [compactView, setCompactView] = useState(false);
   const [selectedOrder, setSelectedOrder] = useState<KitchenOrder | null>(null);
   const [showOrderDetails, setShowOrderDetails] = useState(false);
+  const [soundEnabled, setSoundEnabled] = useState(true);
+  const [prevOrderCount, setPrevOrderCount] = useState(0);
+
+  // Sound alert for new orders
+  React.useEffect(() => {
+    if (soundEnabled && orders.length > prevOrderCount && prevOrderCount > 0) {
+      const newOrders = orders.filter(o => o.status === 'new');
+      if (newOrders.length > 0) {
+        // Play notification sound
+        try {
+          const audio = new Audio('data:audio/wav;base64,UklGRnoGAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQoGAACBhYqFbF1fdJivrJBhNjVgodDbq2EcBj+a2telehtQhNTdq2g5EGK43/+ujGQ4GHm44f+SX0ocRIXV2I1XJR1FgcnXhFQjH0mGz9mHWS4fTYjT3Y5gOB5Ug9bdkWY/H1yG1tySZz8fXYfW3ZJnPx9dh9bdjWc/H12H1t2NZz8fXYfW3Y1nPx9dh9bdjWc/H12H1t2NZz8fXYfW3Y1nPx9dh9bdjWc/AA==');
+          audio.volume = 0.5;
+          audio.play().catch(() => {}); // Ignore errors if audio can't play
+        } catch (e) {
+          // Audio not supported
+        }
+        toast({ 
+          title: "New Order!", 
+          description: `${newOrders.length} new order(s) received`
+        });
+      }
+    }
+    setPrevOrderCount(orders.length);
+  }, [orders.length, soundEnabled]);
 
   React.useEffect(() => {
     if (businessId) {
@@ -420,6 +445,12 @@ export function KitchenDisplaySystem({ businessId }: KitchenDisplaySystemProps) 
             <Switch id="compact-view" checked={compactView} onCheckedChange={setCompactView} />
             <Label htmlFor="compact-view" className="text-sm">
               {compactView ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
+            </Label>
+          </div>
+          <div className="flex items-center gap-2">
+            <Switch id="sound-alerts" checked={soundEnabled} onCheckedChange={setSoundEnabled} />
+            <Label htmlFor="sound-alerts" className="text-sm flex items-center gap-1">
+              <Volume2 className={`h-4 w-4 ${soundEnabled ? 'text-green-600' : 'text-muted-foreground'}`} />
             </Label>
           </div>
           <Button variant="outline" size="icon">
