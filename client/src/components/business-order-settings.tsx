@@ -18,7 +18,11 @@ import {
   Save,
   AlertCircle,
   Gift,
-  Calendar
+  Calendar,
+  Instagram,
+  Facebook,
+  Globe,
+  Link2
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -38,6 +42,10 @@ interface OrderSettings {
   minimumOrderAmount?: string;
   maxOrdersPerHour?: number;
   autoAcceptOrders: boolean;
+  instagramUrl?: string;
+  facebookUrl?: string;
+  websiteUrl?: string;
+  twitterUrl?: string;
 }
 
 export function BusinessOrderSettings({ businessId }: BusinessOrderSettingsProps) {
@@ -52,7 +60,11 @@ export function BusinessOrderSettings({ businessId }: BusinessOrderSettingsProps
     estimatedDeliveryTime: 30,
     minimumOrderAmount: '0.00',
     maxOrdersPerHour: 20,
-    autoAcceptOrders: false
+    autoAcceptOrders: false,
+    instagramUrl: '',
+    facebookUrl: '',
+    websiteUrl: '',
+    twitterUrl: ''
   });
 
   const { toast } = useToast();
@@ -363,6 +375,73 @@ export function BusinessOrderSettings({ businessId }: BusinessOrderSettingsProps
               </div>
             </div>
           )}
+        </CardContent>
+      </Card>
+
+      {/* Social Media Links */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Link2 className="h-5 w-5" />
+            Social Media Links
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="grid gap-4 md:grid-cols-2">
+            <div className="space-y-2">
+              <Label className="flex items-center gap-2">
+                <Instagram className="h-4 w-4 text-pink-600" />
+                Instagram
+              </Label>
+              <Input
+                type="url"
+                placeholder="https://instagram.com/yourbusiness"
+                value={settings.instagramUrl || ''}
+                onChange={(e) => handleInputChange('instagramUrl', e.target.value)}
+              />
+            </div>
+            
+            <div className="space-y-2">
+              <Label className="flex items-center gap-2">
+                <Facebook className="h-4 w-4 text-blue-600" />
+                Facebook
+              </Label>
+              <Input
+                type="url"
+                placeholder="https://facebook.com/yourbusiness"
+                value={settings.facebookUrl || ''}
+                onChange={(e) => handleInputChange('facebookUrl', e.target.value)}
+              />
+            </div>
+            
+            <div className="space-y-2">
+              <Label className="flex items-center gap-2">
+                <Globe className="h-4 w-4 text-gray-600" />
+                Website
+              </Label>
+              <Input
+                type="url"
+                placeholder="https://yourbusiness.com"
+                value={settings.websiteUrl || ''}
+                onChange={(e) => handleInputChange('websiteUrl', e.target.value)}
+              />
+            </div>
+            
+            <div className="space-y-2">
+              <Label className="flex items-center gap-2">
+                <svg className="h-4 w-4" viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/>
+                </svg>
+                X (Twitter)
+              </Label>
+              <Input
+                type="url"
+                placeholder="https://x.com/yourbusiness"
+                value={settings.twitterUrl || ''}
+                onChange={(e) => handleInputChange('twitterUrl', e.target.value)}
+              />
+            </div>
+          </div>
         </CardContent>
       </Card>
 
