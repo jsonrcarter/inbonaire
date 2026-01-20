@@ -235,6 +235,24 @@ export default function BusinessDetailPage() {
     }
   };
 
+  // Add to wishlist mutation for retail products
+  const addToWishlistMutation = useMutation({
+    mutationFn: (item: { itemType: string; itemId: number; itemName: string; itemPrice?: string; itemImageUrl?: string; businessId: number }) => 
+      apiRequest('POST', '/api/wishlists', item),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/wishlists'] });
+      toast({ title: "Added to Wishlist", description: "Item has been added to your wishlist" });
+    },
+    onError: (error: any) => {
+      const message = error?.message || '';
+      if (message.includes('already') || message.includes('duplicate')) {
+        toast({ title: "Already in Wishlist", description: "This item is already in your wishlist" });
+      } else {
+        toast({ title: "Error", description: "Failed to add item to wishlist. Please try again.", variant: "destructive" });
+      }
+    }
+  });
+
   // Check if current user is the owner of this business
   // Normalize types for comparison (user.businessId may be string, business.id is number)
   const isOwner = user && business && (
@@ -374,11 +392,24 @@ export default function BusinessDetailPage() {
             }))}
             onAddToCart={handleAddToCart}
             onAddToWishlist={(product) => {
-              toast({
-                title: "Added to Wishlist",
-                description: `${product.name} has been added to your wishlist`,
+              if (!user) {
+                toast({
+                  title: "Sign in Required",
+                  description: "Please sign in to add items to your wishlist",
+                  variant: "destructive"
+                });
+                return;
+              }
+              addToWishlistMutation.mutate({
+                itemType: 'product',
+                itemId: product.id,
+                itemName: product.name,
+                itemPrice: product.basePrice?.toString() || product.price?.toString(),
+                itemImageUrl: product.images?.[0] || product.image,
+                businessId: parseInt(id || '0')
               });
             }}
+            isWishlistPending={addToWishlistMutation.isPending}
             isOwner={!!isOwner}
             onEditAbout={() => setIsAboutEditorOpen(true)}
             onEditContact={() => setIsContactEditorOpen(true)}

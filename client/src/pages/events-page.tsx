@@ -600,6 +600,35 @@ export default function EventsPage() {
     joinEventMutation.mutate(event.id);
   };
 
+  // Add event to wishlist mutation
+  const addEventToWishlistMutation = useMutation({
+    mutationFn: async (item: { itemType: string; itemId: number; itemName: string; itemPrice?: string; itemImageUrl?: string; businessId?: number }) => {
+      return apiRequest('POST', '/api/wishlists', item);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/wishlists'] });
+      toast({
+        title: "Added to Wishlist",
+        description: "Event has been added to your wishlist"
+      });
+    },
+    onError: (error: any) => {
+      const message = error?.message || '';
+      if (message.includes('already') || message.includes('duplicate')) {
+        toast({
+          title: "Already in Wishlist",
+          description: "This event is already in your wishlist"
+        });
+      } else {
+        toast({
+          title: "Error",
+          description: "Failed to add event to wishlist. Please try again.",
+          variant: "destructive"
+        });
+      }
+    }
+  });
+
   const handleSendInvites = () => {
     toast({
       title: "Invites Sent!",
@@ -1735,6 +1764,31 @@ export default function EventsPage() {
                     >
                       <UserPlus className="h-4 w-4 mr-2" />
                       Invite Friends
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="icon"
+                      onClick={() => {
+                        if (!user) {
+                          toast({
+                            title: "Sign in Required",
+                            description: "Please sign in to add events to your wishlist",
+                            variant: "destructive"
+                          });
+                          return;
+                        }
+                        addEventToWishlistMutation.mutate({
+                          itemType: 'event',
+                          itemId: selectedEvent.id,
+                          itemName: selectedEvent.title,
+                          itemPrice: selectedEvent.price?.toString(),
+                          itemImageUrl: selectedEvent.imageUrl,
+                          businessId: selectedEvent.businessId
+                        });
+                      }}
+                      disabled={addEventToWishlistMutation?.isPending}
+                    >
+                      <Heart className="h-4 w-4" />
                     </Button>
                   </div>
                 </div>

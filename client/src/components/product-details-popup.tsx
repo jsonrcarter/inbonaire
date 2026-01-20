@@ -59,6 +59,7 @@ interface ProductDetailsPopupProps {
   product: Product | null;
   onAddToCart?: (productId: number, size?: string, quantity?: number, giftRecipient?: number) => void;
   onAddToWishlist?: (product: Product) => void;
+  isWishlistPending?: boolean;
 }
 
 export function ProductDetailsPopup({ 
@@ -66,7 +67,8 @@ export function ProductDetailsPopup({
   onClose, 
   product,
   onAddToCart,
-  onAddToWishlist 
+  onAddToWishlist,
+  isWishlistPending = false
 }: ProductDetailsPopupProps) {
   const [selectedSize, setSelectedSize] = useState<string>("");
   const [quantity, setQuantity] = useState(1);
@@ -125,10 +127,6 @@ export function ProductDetailsPopup({
 
   const handleWishlist = () => {
     onAddToWishlist?.(product);
-    toast({
-      title: "Added to Wishlist",
-      description: `${product.name} saved to your wishlist`,
-    });
   };
 
   return (
@@ -183,7 +181,7 @@ export function ProductDetailsPopup({
             <div>
               <div className="flex items-start justify-between mb-2">
                 <h1 className="text-2xl font-bold">{product.name}</h1>
-                <Button variant="outline" size="sm" onClick={handleWishlist}>
+                <Button variant="outline" size="sm" onClick={handleWishlist} disabled={isWishlistPending}>
                   <Heart className="h-4 w-4" />
                 </Button>
               </div>

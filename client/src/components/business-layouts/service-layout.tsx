@@ -1,4 +1,6 @@
 import React, { useState } from "react";
+import { useMutation } from "@tanstack/react-query";
+import { apiRequest, queryClient } from "@/lib/queryClient";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -6,6 +8,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { PremiumTag } from "@/components/premium-tag";
 import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/hooks/use-auth";
 import { SpecialOfferSection } from "@/components/special-offer-section";
 import { 
   Calendar, 
@@ -118,10 +121,21 @@ export function ServiceLayout({
   onEditLogo
 }: ServiceLayoutProps) {
   const { toast } = useToast();
+  const { user } = useAuth();
   
   const [showServiceDetails, setShowServiceDetails] = useState(false);
+  const [selectedService, setSelectedService] = useState<ServiceItem | null>(null);
   const [selectedProduct, setSelectedProduct] = useState<NewProduct | null>(null);
   const [showProductDetails, setShowProductDetails] = useState(false);
+  
+  // Wishlist mutation
+  const addToWishlistMutation = useMutation({
+    mutationFn: (item: { itemType: string; itemId: number; itemName: string; itemPrice?: string; itemImageUrl?: string; businessId: number }) => 
+      apiRequest('POST', '/api/wishlists', item),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/wishlists'] });
+    }
+  });
   
   // Rename categories
   const getCategoryDisplayName = (category: string) => {
@@ -145,10 +159,44 @@ export function ServiceLayout({
     setShowServiceDetails(true);
   };
 
-  const handleWishlistAdd = (itemName: string) => {
-    toast({
-      title: "Added to Wishlist",
-      description: `${itemName} has been added to your wishlist`,
+  const handleWishlistAdd = (service: ServiceItem) => {
+    if (!user) {
+      toast({
+        title: "Sign in Required",
+        description: "Please sign in to add items to your wishlist",
+        variant: "destructive"
+      });
+      return;
+    }
+    addToWishlistMutation.mutate({
+      itemType: 'service',
+      itemId: service.id,
+      itemName: service.name,
+      itemPrice: service.price,
+      itemImageUrl: service.imageUrl,
+      businessId: business.id
+    }, {
+      onSuccess: () => {
+        toast({
+          title: "Added to Wishlist",
+          description: `${service.name} has been added to your wishlist`
+        });
+      },
+      onError: (error: any) => {
+        const message = error?.message || '';
+        if (message.includes('already') || message.includes('duplicate')) {
+          toast({
+            title: "Already in Wishlist",
+            description: `${service.name} is already in your wishlist`
+          });
+        } else {
+          toast({
+            title: "Error",
+            description: "Failed to add item to wishlist. Please try again.",
+            variant: "destructive"
+          });
+        }
+      }
     });
   };
 
@@ -694,8 +742,9 @@ export function ServiceLayout({
                       size="icon"
                       className="h-10 w-10"
                       onClick={() => {
-                        handleWishlistAdd(selectedService.name);
+                        handleWishlistAdd(selectedService);
                       }}
+                      disabled={addToWishlistMutation.isPending}
                       data-testid="button-add-service-to-wishlist"
                     >
                       <Heart className="h-4 w-4" />
@@ -778,8 +827,46 @@ export function ServiceLayout({
                       size="icon"
                       className="h-10 w-10"
                       onClick={() => {
-                        handleWishlistAdd(selectedProduct.name);
+                        if (!user) {
+                          toast({
+                            title: "Sign in Required",
+                            description: "Please sign in to add items to your wishlist",
+                            variant: "destructive"
+                          });
+                          return;
+                        }
+                        addToWishlistMutation.mutate({
+                          itemType: 'product',
+                          itemId: selectedProduct.id,
+                          itemName: selectedProduct.name,
+                          itemPrice: selectedProduct.price,
+                          itemImageUrl: selectedProduct.imageUrl,
+                          businessId: business.id
+                        }, {
+                          onSuccess: () => {
+                            toast({
+                              title: "Added to Wishlist",
+                              description: `${selectedProduct.name} has been added to your wishlist`
+                            });
+                          },
+                          onError: (error: any) => {
+                            const message = error?.message || '';
+                            if (message.includes('already') || message.includes('duplicate')) {
+                              toast({
+                                title: "Already in Wishlist",
+                                description: `${selectedProduct.name} is already in your wishlist`
+                              });
+                            } else {
+                              toast({
+                                title: "Error",
+                                description: "Failed to add item to wishlist. Please try again.",
+                                variant: "destructive"
+                              });
+                            }
+                          }
+                        });
                       }}
+                      disabled={addToWishlistMutation.isPending}
                       data-testid="button-add-product-to-wishlist"
                     >
                       <Heart className="h-4 w-4" />

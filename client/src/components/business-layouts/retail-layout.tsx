@@ -89,6 +89,7 @@ interface RetailLayoutProps {
   newProducts?: NewProduct[];
   onAddToCart?: (product: Product) => void;
   onAddToWishlist?: (product: Product) => void;
+  isWishlistPending?: boolean;
   isOwner?: boolean;
   onEditAbout?: () => void;
   onEditContact?: () => void;
@@ -110,6 +111,7 @@ export function RetailLayout({
   newProducts = [],
   onAddToCart,
   onAddToWishlist,
+  isWishlistPending = false,
   isOwner = false,
   onEditAbout,
   onEditContact,
@@ -756,6 +758,7 @@ export function RetailLayout({
         product={selectedProduct}
         onAddToCart={handleAddToCart}
         onAddToWishlist={onAddToWishlist}
+        isWishlistPending={isWishlistPending}
       />
     </div>
   );
