@@ -985,6 +985,7 @@ export const newOrders = pgTable("new_orders", {
   deliveryFee: decimal("delivery_fee", { precision: 10, scale: 2 }).default('0'),
   transactionFee: decimal("transaction_fee", { precision: 10, scale: 2 }).default('0'),
   tipAmount: decimal("tip_amount", { precision: 10, scale: 2 }).default('0'),
+  serverId: integer("server_id"), // Employee who served/processed this order (for tip attribution)
   paymentStatus: newPaymentStatusEnum("payment_status").default('PENDING'),
   paymentMethodId: integer("payment_method_id"),
   paymentMethod: text("payment_method"), // 'cash', 'card', 'inwallet', 'pool'
@@ -3389,3 +3390,36 @@ export const insertHeldOrderSchema = createInsertSchema(heldOrders).omit({
 
 export type HeldOrder = typeof heldOrders.$inferSelect;
 export type InsertHeldOrder = z.infer<typeof insertHeldOrderSchema>;
+
+// ==================== TIP ALLOCATIONS ====================
+
+// Tip allocation method enum
+export const tipAllocationMethodEnum = pgEnum('tip_allocation_method', [
+  'INDIVIDUAL',  // Direct tip from order attributed to specific server
+  'POOL_EQUAL',  // Equal split from tip pool
+  'POOL_HOURS',  // Split based on hours worked
+  'POOL_MANUAL'  // Manually assigned by manager
+]);
+
+// Tip Allocations - track tips earned by each employee
+export const tipAllocations = pgTable("tip_allocations", {
+  id: serial("id").primaryKey(),
+  businessId: integer("business_id").notNull(),
+  employeeId: integer("employee_id").notNull(), // References business_employees
+  orderId: integer("order_id"), // Source order (null for pool allocations)
+  amount: decimal("amount", { precision: 10, scale: 2 }).notNull(),
+  method: tipAllocationMethodEnum("method").notNull(),
+  periodStart: timestamp("period_start").notNull(), // Start of tip period (for pool allocations)
+  periodEnd: timestamp("period_end").notNull(), // End of tip period
+  notes: text("notes"),
+  allocatedBy: integer("allocated_by"), // Manager who allocated (for manual)
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertTipAllocationSchema = createInsertSchema(tipAllocations).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type TipAllocation = typeof tipAllocations.$inferSelect;
+export type InsertTipAllocation = z.infer<typeof insertTipAllocationSchema>;

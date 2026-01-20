@@ -127,7 +127,9 @@ import {
   modifiers, Modifier, InsertModifier,
   menuItemModifierGroups, MenuItemModifierGroup, InsertMenuItemModifierGroup,
   // Held/Parked Orders
-  heldOrders, HeldOrder, InsertHeldOrder
+  heldOrders, HeldOrder, InsertHeldOrder,
+  // Tip Allocations
+  tipAllocations, TipAllocation, InsertTipAllocation
 } from "@shared/schema";
 import expressSession from "express-session";
 import createMemoryStore from "memorystore";
@@ -813,6 +815,21 @@ export interface IStorage {
   completePaymentPool(id: number, paymentMethod: string, transactionId: string): Promise<PaymentPool>;
   cancelPaymentPool(id: number): Promise<PaymentPool>;
   getPoolOrders(poolId: number): Promise<any[]>;
+
+  // ============================================================================
+  // TIP ALLOCATIONS
+  // ============================================================================
+  getBusinessTipsSummary(businessId: number): Promise<{ today: string; thisWeek: string; thisMonth: string }>;
+  getEmployeeTipsSummary(businessId: number): Promise<Array<{
+    employeeId: number;
+    employeeName: string;
+    position: string;
+    today: string;
+    thisWeek: string;
+    thisMonth: string;
+  }>>;
+  createTipAllocation(data: InsertTipAllocation): Promise<TipAllocation>;
+  getTipAllocations(businessId: number): Promise<TipAllocation[]>;
 }
 
 export class MemStorage implements IStorage {
@@ -8874,6 +8891,65 @@ export class DatabaseStorage implements IStorage {
       thisWeek: weekTips.toFixed(2),
       thisMonth: monthTips.toFixed(2)
     };
+  }
+
+  async getEmployeeTipsSummary(businessId: number): Promise<Array<{
+    employeeId: number;
+    employeeName: string;
+    position: string;
+    today: string;
+    thisWeek: string;
+    thisMonth: string;
+  }>> {
+    const now = new Date();
+    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const startOfWeek = new Date(now.getFullYear(), now.getMonth(), now.getDate() - now.getDay());
+    const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+
+    const employees = await db.select().from(businessEmployees)
+      .leftJoin(users, eq(businessEmployees.userId, users.id))
+      .where(eq(businessEmployees.businessId, businessId));
+
+    const allocations = await db.select().from(tipAllocations)
+      .where(
+        and(
+          eq(tipAllocations.businessId, businessId),
+          gte(tipAllocations.periodStart, startOfMonth)
+        )
+      );
+
+    const employeeTips: Record<number, { today: number; thisWeek: number; thisMonth: number }> = {};
+
+    for (const alloc of allocations) {
+      const empId = alloc.employeeId;
+      if (!employeeTips[empId]) {
+        employeeTips[empId] = { today: 0, thisWeek: 0, thisMonth: 0 };
+      }
+      const amount = parseFloat(alloc.amount || '0');
+      const allocDate = alloc.createdAt ? new Date(alloc.createdAt) : new Date();
+      
+      if (allocDate >= startOfToday) employeeTips[empId].today += amount;
+      if (allocDate >= startOfWeek) employeeTips[empId].thisWeek += amount;
+      employeeTips[empId].thisMonth += amount;
+    }
+
+    return employees.map(e => ({
+      employeeId: e.business_employees.id,
+      employeeName: e.users?.fullName || e.users?.username || 'Unknown',
+      position: e.business_employees.position,
+      today: (employeeTips[e.business_employees.id]?.today || 0).toFixed(2),
+      thisWeek: (employeeTips[e.business_employees.id]?.thisWeek || 0).toFixed(2),
+      thisMonth: (employeeTips[e.business_employees.id]?.thisMonth || 0).toFixed(2)
+    }));
+  }
+
+  async createTipAllocation(data: InsertTipAllocation): Promise<TipAllocation> {
+    const [allocation] = await db.insert(tipAllocations).values(data).returning();
+    return allocation;
+  }
+
+  async getTipAllocations(businessId: number): Promise<TipAllocation[]> {
+    return db.select().from(tipAllocations).where(eq(tipAllocations.businessId, businessId));
   }
 
   // ============================================================================

@@ -13463,6 +13463,74 @@ app.post("/api/business/setup", async (req, res) => {
     }
   });
 
+  // Get employee tips breakdown
+  app.get('/api/business/employee-tips', authMiddleware, async (req, res) => {
+    try {
+      const business = await storage.getBusinessByOwner(req.user!.id);
+      if (!business) {
+        return res.status(404).json({ error: 'Business not found' });
+      }
+
+      const employeeTips = await storage.getEmployeeTipsSummary(business.id);
+      res.json(employeeTips);
+    } catch (error: any) {
+      logger.error('Error fetching employee tips:', error);
+      res.status(500).json({ error: 'Failed to fetch employee tips' });
+    }
+  });
+
+  // Create tip allocation (manual tip distribution)
+  app.post('/api/business/tip-allocations', authMiddleware, async (req, res) => {
+    try {
+      const business = await storage.getBusinessByOwner(req.user!.id);
+      if (!business) {
+        return res.status(404).json({ error: 'Business not found' });
+      }
+
+      const { employeeId, amount, method, notes, periodStart, periodEnd } = req.body;
+      
+      // Validate required fields
+      if (!employeeId || !amount) {
+        return res.status(400).json({ error: 'employeeId and amount are required' });
+      }
+      
+      const validMethods = ['INDIVIDUAL', 'POOL_EQUAL', 'POOL_HOURS', 'POOL_MANUAL'];
+      const allocationMethod = method && validMethods.includes(method) ? method : 'POOL_MANUAL';
+      
+      const allocation = await storage.createTipAllocation({
+        businessId: business.id,
+        employeeId: parseInt(employeeId),
+        amount: String(amount),
+        method: allocationMethod,
+        notes: notes || null,
+        periodStart: periodStart ? new Date(periodStart) : new Date(),
+        periodEnd: periodEnd ? new Date(periodEnd) : new Date(),
+        allocatedBy: req.user!.id
+      });
+      
+      res.json(allocation);
+    } catch (error: any) {
+      logger.error('Error creating tip allocation:', error);
+      res.status(500).json({ error: 'Failed to create tip allocation' });
+    }
+  });
+
+  // Get tip allocations for business
+  app.get('/api/business/tip-allocations', authMiddleware, async (req, res) => {
+    try {
+      const business = await storage.getBusinessByOwner(req.user!.id);
+      if (!business) {
+        return res.status(404).json({ error: 'Business not found' });
+      }
+
+      const allocations = await storage.getTipAllocations(business.id);
+      res.json(allocations);
+    } catch (error: any) {
+      logger.error('Error fetching tip allocations:', error);
+      res.status(500).json({ error: 'Failed to fetch tip allocations' });
+    }
+  });
+
   // ============================================================================
   // DELIVERY TRACKING SYSTEM ENDPOINTS
   // ============================================================================

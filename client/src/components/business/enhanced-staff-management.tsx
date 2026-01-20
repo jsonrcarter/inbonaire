@@ -143,8 +143,23 @@ function TipsSummaryCard() {
     thisWeek: string;
     thisMonth: string;
   }
+  interface EmployeeTipsData {
+    employeeId: number;
+    employeeName: string;
+    position: string;
+    today: string;
+    thisWeek: string;
+    thisMonth: string;
+  }
+  const [showEmployeeTips, setShowEmployeeTips] = useState(false);
+  
   const { data: tipsData, isLoading } = useQuery<TipsData>({
     queryKey: ["/api/business/tips-summary"],
+  });
+  
+  const { data: employeeTips, isLoading: loadingEmployeeTips } = useQuery<EmployeeTipsData[]>({
+    queryKey: ["/api/business/employee-tips"],
+    enabled: showEmployeeTips,
   });
 
   const displayData = tipsData || { today: '0.00', thisWeek: '0.00', thisMonth: '0.00' };
@@ -152,11 +167,22 @@ function TipsSummaryCard() {
   return (
     <Card className="border-green-200 bg-green-50/30">
       <CardHeader className="pb-3">
-        <CardTitle className="text-base flex items-center gap-2">
-          <Star className="h-4 w-4 text-green-600" />
-          Tips Summary
-        </CardTitle>
-        <CardDescription>Track tips collected from customer orders</CardDescription>
+        <div className="flex items-center justify-between">
+          <div>
+            <CardTitle className="text-base flex items-center gap-2">
+              <Star className="h-4 w-4 text-green-600" />
+              Tips Summary
+            </CardTitle>
+            <CardDescription>Track tips collected from customer orders</CardDescription>
+          </div>
+          <Button 
+            variant="ghost" 
+            size="sm"
+            onClick={() => setShowEmployeeTips(!showEmployeeTips)}
+          >
+            {showEmployeeTips ? 'Hide' : 'Show'} By Employee
+          </Button>
+        </div>
       </CardHeader>
       <CardContent>
         {isLoading ? (
@@ -166,20 +192,58 @@ function TipsSummaryCard() {
             <div className="h-10 w-20 bg-muted rounded"></div>
           </div>
         ) : (
-          <div className="flex flex-wrap gap-8">
-            <div>
-              <p className="text-sm text-muted-foreground">Today</p>
-              <p className="text-2xl font-bold text-green-600">${displayData.today}</p>
+          <>
+            <div className="flex flex-wrap gap-8 mb-4">
+              <div>
+                <p className="text-sm text-muted-foreground">Today</p>
+                <p className="text-2xl font-bold text-green-600">${displayData.today}</p>
+              </div>
+              <div>
+                <p className="text-sm text-muted-foreground">This Week</p>
+                <p className="text-2xl font-bold text-green-600">${displayData.thisWeek}</p>
+              </div>
+              <div>
+                <p className="text-sm text-muted-foreground">This Month</p>
+                <p className="text-2xl font-bold text-green-600">${displayData.thisMonth}</p>
+              </div>
             </div>
-            <div>
-              <p className="text-sm text-muted-foreground">This Week</p>
-              <p className="text-2xl font-bold text-green-600">${displayData.thisWeek}</p>
-            </div>
-            <div>
-              <p className="text-sm text-muted-foreground">This Month</p>
-              <p className="text-2xl font-bold text-green-600">${displayData.thisMonth}</p>
-            </div>
-          </div>
+            
+            {showEmployeeTips && (
+              <div className="border-t pt-4 mt-4">
+                <p className="text-sm font-medium mb-3">Tips by Employee</p>
+                {loadingEmployeeTips ? (
+                  <div className="text-sm text-muted-foreground">Loading...</div>
+                ) : employeeTips && employeeTips.length > 0 ? (
+                  <div className="space-y-2">
+                    {employeeTips.map(emp => (
+                      <div key={emp.employeeId} className="flex items-center justify-between bg-white rounded-lg p-2 border">
+                        <div>
+                          <p className="font-medium text-sm">{emp.employeeName}</p>
+                          <p className="text-xs text-muted-foreground">{emp.position}</p>
+                        </div>
+                        <div className="flex gap-4 text-right">
+                          <div>
+                            <p className="text-xs text-muted-foreground">Today</p>
+                            <p className="text-sm font-medium text-green-600">${emp.today}</p>
+                          </div>
+                          <div>
+                            <p className="text-xs text-muted-foreground">Week</p>
+                            <p className="text-sm font-medium text-green-600">${emp.thisWeek}</p>
+                          </div>
+                          <div>
+                            <p className="text-xs text-muted-foreground">Month</p>
+                            <p className="text-sm font-medium text-green-600">${emp.thisMonth}</p>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-sm text-muted-foreground">No employee tips data available. Tips will appear here as they are allocated to staff.</p>
+                )}
+              </div>
+            )}
+          </>
         )}
       </CardContent>
     </Card>
