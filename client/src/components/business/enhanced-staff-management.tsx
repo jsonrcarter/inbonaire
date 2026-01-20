@@ -1008,27 +1008,125 @@ export function EnhancedStaffManagement() {
                   variant="outline" 
                   size="sm"
                   onClick={() => {
-                    const csvContent = [
-                      ['Employee', 'Position', 'Date', 'Clock In', 'Clock Out', 'Hours', 'Overtime', 'Rate', 'Total'],
-                      ...timeRecords.slice(0, 50).map(record => {
-                        const emp = employees.find(e => e.id === record.employeeId);
-                        const regularHours = staffSettings?.regularHoursPerWeek || 40;
-                        const hoursWorked = 8;
-                        const overtime = Math.max(0, hoursWorked - 8);
-                        const rate = parseFloat(emp?.hourlyRate || '15');
-                        const total = (hoursWorked * rate) + (overtime * rate * 1.5);
-                        return [
+                    const dailyHoursLimit = (staffSettings?.regularHoursPerWeek || 40) / 5;
+                    const weeklyHoursLimit = staffSettings?.regularHoursPerWeek || 40;
+                    const overtimeMultiplier = parseFloat(staffSettings?.overtimeMultiplier || '1.5');
+                    
+                    const sortedRecords = [...timeRecords].sort((a, b) => 
+                      new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime()
+                    );
+                    
+                    interface ShiftEntry { date: string; clockIn: Date; clockOut: Date; hours: number; }
+                    const employeeShifts = new Map<number, ShiftEntry[]>();
+                    const clockInMap = new Map<number, Date>();
+                    const breakStartMap = new Map<number, Date>();
+                    const breakMinutes = new Map<number, number>();
+                    let warnings: string[] = [];
+                    
+                    sortedRecords.forEach(record => {
+                      const emp = employees.find(e => e.id === record.employeeId);
+                      const empName = emp?.user?.fullName || 'Unknown';
+                      const ts = new Date(record.timestamp);
+                      
+                      if (record.recordType === 'CLOCK_IN') {
+                        if (clockInMap.has(record.employeeId)) {
+                          warnings.push(`${empName}: Consecutive clock-in (missed clock-out)`);
+                        }
+                        clockInMap.set(record.employeeId, ts);
+                        breakMinutes.set(record.employeeId, 0);
+                      } else if (record.recordType === 'BREAK_START') {
+                        breakStartMap.set(record.employeeId, ts);
+                      } else if (record.recordType === 'BREAK_END') {
+                        const breakStart = breakStartMap.get(record.employeeId);
+                        if (breakStart) {
+                          const mins = (ts.getTime() - breakStart.getTime()) / 60000;
+                          breakMinutes.set(record.employeeId, (breakMinutes.get(record.employeeId) || 0) + mins);
+                          breakStartMap.delete(record.employeeId);
+                        }
+                      } else if (record.recordType === 'CLOCK_OUT') {
+                        const clockIn = clockInMap.get(record.employeeId);
+                        if (clockIn) {
+                          const totalMins = (ts.getTime() - clockIn.getTime()) / 60000;
+                          const breakMins = breakMinutes.get(record.employeeId) || 0;
+                          const workedHours = Math.max(0, (totalMins - breakMins) / 60);
+                          
+                          if (!employeeShifts.has(record.employeeId)) employeeShifts.set(record.employeeId, []);
+                          employeeShifts.get(record.employeeId)!.push({
+                            date: format(clockIn, 'yyyy-MM-dd'),
+                            clockIn,
+                            clockOut: ts,
+                            hours: workedHours
+                          });
+                          clockInMap.delete(record.employeeId);
+                          breakMinutes.delete(record.employeeId);
+                        } else {
+                          warnings.push(`${empName}: Clock-out without clock-in`);
+                        }
+                      }
+                    });
+                    
+                    clockInMap.forEach((_, empId) => {
+                      const emp = employees.find(e => e.id === empId);
+                      warnings.push(`${emp?.user?.fullName || 'Unknown'}: Still clocked in`);
+                    });
+                    
+                    const payrollRows: string[][] = [];
+                    const summaryRows: string[][] = [];
+                    
+                    employeeShifts.forEach((shifts, empId) => {
+                      const emp = employees.find(e => e.id === empId);
+                      const rate = parseFloat(emp?.hourlyRate || '15');
+                      let weeklyAccum = 0;
+                      let totalRegular = 0, totalOvertime = 0, totalPay = 0;
+                      
+                      shifts.forEach(shift => {
+                        const dailyOT = Math.max(0, shift.hours - dailyHoursLimit);
+                        const prevWeeklyAccum = weeklyAccum;
+                        weeklyAccum += shift.hours;
+                        const weeklyOT = weeklyAccum > weeklyHoursLimit 
+                          ? Math.min(shift.hours, weeklyAccum - weeklyHoursLimit) 
+                          : 0;
+                        const overtime = Math.max(dailyOT, weeklyOT);
+                        const regular = shift.hours - overtime;
+                        const pay = (regular * rate) + (overtime * rate * overtimeMultiplier);
+                        
+                        totalRegular += regular;
+                        totalOvertime += overtime;
+                        totalPay += pay;
+                        
+                        payrollRows.push([
                           emp?.user?.fullName || 'Unknown',
                           emp?.position || 'Staff',
-                          format(new Date(record.timestamp), 'yyyy-MM-dd'),
-                          record.recordType === 'CLOCK_IN' ? format(new Date(record.timestamp), 'HH:mm') : '',
-                          record.recordType === 'CLOCK_OUT' ? format(new Date(record.timestamp), 'HH:mm') : '',
-                          hoursWorked.toFixed(2),
+                          shift.date,
+                          format(shift.clockIn, 'HH:mm'),
+                          format(shift.clockOut, 'HH:mm'),
+                          shift.hours.toFixed(2),
                           overtime.toFixed(2),
                           rate.toFixed(2),
-                          total.toFixed(2)
-                        ];
-                      })
+                          pay.toFixed(2)
+                        ]);
+                      });
+                      
+                      summaryRows.push([
+                        emp?.user?.fullName || 'Unknown',
+                        emp?.position || 'Staff',
+                        'TOTAL',
+                        '',
+                        '',
+                        (totalRegular + totalOvertime).toFixed(2),
+                        totalOvertime.toFixed(2),
+                        rate.toFixed(2),
+                        totalPay.toFixed(2)
+                      ]);
+                    });
+                    
+                    const csvContent = [
+                      ['Employee', 'Position', 'Date', 'Clock In', 'Clock Out', 'Hours', 'Overtime', 'Rate', 'Pay'],
+                      ...payrollRows,
+                      [''],
+                      ['--- EMPLOYEE TOTALS ---'],
+                      ...summaryRows,
+                      ...(warnings.length > 0 ? [[''], ['--- WARNINGS ---'], ...warnings.map(w => [w])] : [])
                     ].map(row => row.map(cell => `"${String(cell).replace(/"/g, '""')}"`).join(',')).join('\n');
                     
                     const blob = new Blob([csvContent], { type: 'text/csv' });
@@ -1038,7 +1136,10 @@ export function EnhancedStaffManagement() {
                     a.download = `payroll-${format(new Date(), 'yyyy-MM-dd')}.csv`;
                     a.click();
                     URL.revokeObjectURL(url);
-                    toast({ title: "Payroll exported", description: "CSV file downloaded successfully" });
+                    toast({ 
+                      title: "Payroll exported", 
+                      description: `${payrollRows.length} shifts, ${summaryRows.length} employees${warnings.length > 0 ? `, ${warnings.length} warnings` : ''}` 
+                    });
                   }}
                 >
                   <FileDown className="h-4 w-4 mr-1" />
