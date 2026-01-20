@@ -10,14 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Store, Clock, CheckCircle, XCircle, Package, ShoppingCart, Receipt, ClipboardList, UtensilsCrossed, Briefcase, Car, Ticket, CreditCard, Users, Plus, X, CalendarCheck, RefreshCw, Star, Edit } from "lucide-react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { apiRequest } from "@/lib/queryClient";
-import { useToast } from "@/hooks/use-toast";
-import { useCartStore } from "@/lib/cart-store";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
-import { Textarea } from "@/components/ui/textarea";
-import { Label } from "@/components/ui/label";
+import { Store, Clock, CheckCircle, XCircle, Package, ShoppingCart, Receipt, ClipboardList, UtensilsCrossed, Briefcase, Car, Ticket, CreditCard, Users, Plus, X, CalendarCheck } from "lucide-react";
 import { formatCurrency } from "@/lib/utils/formatting";
 import { useLanguage } from "@/hooks/use-language";
 import { RestaurantPOS } from "@/components/business/pos/restaurant-pos-new";
@@ -33,16 +26,6 @@ export default function OrdersPage() {
   const [, navigate] = useLocation();
   const { t } = useLanguage();
   const [activeTab, setActiveTab] = useState("orders");
-  const { toast } = useToast();
-  const { addItem, clearCart } = useCartStore();
-  const queryClient = useQueryClient();
-  
-  const [showRatingDialog, setShowRatingDialog] = useState(false);
-  const [ratingOrder, setRatingOrder] = useState<any>(null);
-  const [rating, setRating] = useState(5);
-  const [reviewText, setReviewText] = useState("");
-  const [showModifyDialog, setShowModifyDialog] = useState(false);
-  const [modifyOrder, setModifyOrder] = useState<any>(null);
   
   const isBusinessUser = user?.role === 'BUSINESS';
 
@@ -55,67 +38,6 @@ export default function OrdersPage() {
     queryKey: ['/api/bookings'],
     enabled: !!user,
   });
-  
-  const cancelOrderMutation = useMutation({
-    mutationFn: async (orderId: number) => {
-      return apiRequest("PATCH", `/api/orders/${orderId}/status`, { status: "CANCELLED" });
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['/api/orders'] });
-      toast({ title: "Order Cancelled", description: "Your order has been cancelled successfully" });
-    },
-    onError: () => {
-      toast({ title: "Cannot Cancel", description: "Order is too far along to cancel", variant: "destructive" });
-    }
-  });
-  
-  const submitReviewMutation = useMutation({
-    mutationFn: async ({ orderId, rating, review }: { orderId: number; rating: number; review: string }) => {
-      return apiRequest("POST", `/api/orders/${orderId}/review`, { rating, review });
-    },
-    onSuccess: () => {
-      setShowRatingDialog(false);
-      setRatingOrder(null);
-      setRating(5);
-      setReviewText("");
-      toast({ title: "Review Submitted", description: "Thank you for your feedback!" });
-    }
-  });
-  
-  const handleReorder = (order: any) => {
-    clearCart();
-    if (order.items && Array.isArray(order.items)) {
-      order.items.forEach((item: any) => {
-        addItem({
-          menuItemId: item.menuItemId || item.id,
-          name: item.name,
-          price: item.price || item.unitPrice,
-          quantity: item.quantity || 1,
-          businessId: order.businessId,
-          businessName: order.businessName || 'Business',
-          imageUrl: item.imageUrl
-        });
-      });
-      toast({ title: "Items Added to Cart", description: `${order.items.length} items from your previous order` });
-      navigate('/cart');
-    } else {
-      toast({ title: "Reorder Failed", description: "Order items not available", variant: "destructive" });
-    }
-  };
-  
-  const canCancelOrder = (order: any) => {
-    const gracePeriodMs = 5 * 60 * 1000;
-    const orderDate = new Date(order.createdAt);
-    const now = new Date();
-    return order.status === 'PENDING' && (now.getTime() - orderDate.getTime()) < gracePeriodMs;
-  };
-  
-  const canModifyOrder = (order: any) => {
-    const modifyWindowMs = 10 * 60 * 1000;
-    const orderDate = new Date(order.createdAt);
-    const now = new Date();
-    return order.status === 'PENDING' && (now.getTime() - orderDate.getTime()) < modifyWindowMs;
-  };
 
   const getStatusIcon = (status: string) => {
     switch (status) {
@@ -223,59 +145,6 @@ export default function OrdersPage() {
                   <span className="text-sm text-muted-foreground">{t('checkout.total')}</span>
                   <span className="font-semibold">{formatCurrency(order.totalAmount || 0)}</span>
                 </div>
-              </div>
-              
-              <div className="flex flex-wrap gap-2 mt-3 pt-3 border-t">
-                <Button 
-                  size="sm" 
-                  variant="outline"
-                  onClick={() => handleReorder(order)}
-                >
-                  <RefreshCw className="h-4 w-4 mr-1" />
-                  Reorder
-                </Button>
-                
-                {canCancelOrder(order) && (
-                  <Button 
-                    size="sm" 
-                    variant="outline"
-                    className="text-red-600 hover:text-red-700"
-                    onClick={() => cancelOrderMutation.mutate(order.id)}
-                    disabled={cancelOrderMutation.isPending}
-                  >
-                    <XCircle className="h-4 w-4 mr-1" />
-                    Cancel
-                  </Button>
-                )}
-                
-                {canModifyOrder(order) && (
-                  <Button 
-                    size="sm" 
-                    variant="outline"
-                    onClick={() => {
-                      setModifyOrder(order);
-                      setShowModifyDialog(true);
-                    }}
-                  >
-                    <Edit className="h-4 w-4 mr-1" />
-                    Modify
-                  </Button>
-                )}
-                
-                {order.status === 'COMPLETED' && !order.hasReview && (
-                  <Button 
-                    size="sm" 
-                    variant="outline"
-                    className="text-amber-600 hover:text-amber-700"
-                    onClick={() => {
-                      setRatingOrder(order);
-                      setShowRatingDialog(true);
-                    }}
-                  >
-                    <Star className="h-4 w-4 mr-1" />
-                    Rate Order
-                  </Button>
-                )}
               </div>
             </CardContent>
           </Card>
@@ -694,107 +563,6 @@ export default function OrdersPage() {
           </TabsContent>
         </Tabs>
       </div>
-      
-      <Dialog open={showRatingDialog} onOpenChange={setShowRatingDialog}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Rate Your Order</DialogTitle>
-            <DialogDescription>
-              How was your experience with Order #{ratingOrder?.id}?
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4 py-4">
-            <div>
-              <Label>Rating</Label>
-              <div className="flex gap-1 mt-2">
-                {[1, 2, 3, 4, 5].map((star) => (
-                  <button
-                    key={star}
-                    type="button"
-                    onClick={() => setRating(star)}
-                    className="focus:outline-none"
-                  >
-                    <Star 
-                      className={`h-8 w-8 ${star <= rating ? 'fill-amber-400 text-amber-400' : 'text-muted-foreground'}`}
-                    />
-                  </button>
-                ))}
-              </div>
-            </div>
-            <div>
-              <Label htmlFor="review">Review (optional)</Label>
-              <Textarea
-                id="review"
-                placeholder="Tell us about your experience..."
-                value={reviewText}
-                onChange={(e) => setReviewText(e.target.value)}
-                className="mt-2"
-              />
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setShowRatingDialog(false)}>
-              Cancel
-            </Button>
-            <Button 
-              onClick={() => {
-                if (ratingOrder) {
-                  submitReviewMutation.mutate({ 
-                    orderId: ratingOrder.id, 
-                    rating, 
-                    review: reviewText 
-                  });
-                }
-              }}
-              disabled={submitReviewMutation.isPending}
-            >
-              {submitReviewMutation.isPending ? "Submitting..." : "Submit Review"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-      
-      <Dialog open={showModifyDialog} onOpenChange={setShowModifyDialog}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Modify Order</DialogTitle>
-            <DialogDescription>
-              You can modify your order within 10 minutes of placement.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="py-4">
-            {modifyOrder?.items && (
-              <div className="space-y-2">
-                {modifyOrder.items.map((item: any, idx: number) => (
-                  <div key={idx} className="flex justify-between items-center p-2 border rounded">
-                    <span>{item.name} x{item.quantity}</span>
-                    <span>{formatCurrency(item.price * item.quantity)}</span>
-                  </div>
-                ))}
-              </div>
-            )}
-            <p className="text-sm text-muted-foreground mt-4">
-              To modify items, please cancel this order and place a new one.
-            </p>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setShowModifyDialog(false)}>
-              Close
-            </Button>
-            <Button 
-              variant="destructive"
-              onClick={() => {
-                if (modifyOrder) {
-                  cancelOrderMutation.mutate(modifyOrder.id);
-                  setShowModifyDialog(false);
-                }
-              }}
-            >
-              Cancel & Reorder
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </div>
   );
 }

@@ -43,8 +43,7 @@ import {
   X,
   Clock,
   Calendar,
-  Bell,
-  Trash2
+  Bell
 } from 'lucide-react';
 
 // Mock inventory items
@@ -180,11 +179,6 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
   const [pendingAction, setPendingAction] = useState<'manual' | 'scan' | null>(null);
   const [addItemMethod, setAddItemMethod] = useState<'manual' | 'scan'>('manual');
   const [activeTab, setActiveTab] = useState('overview');
-  const [showWasteDialog, setShowWasteDialog] = useState(false);
-  const [wasteItem, setWasteItem] = useState<any>(null);
-  const [wasteQuantity, setWasteQuantity] = useState(1);
-  const [wasteReason, setWasteReason] = useState('');
-  const [wasteHistory, setWasteHistory] = useState<Array<{id: number; itemName: string; quantity: number; reason: string; date: Date}>>([]);
 
   // Forms for adding items
   const addItemForm = useForm<ItemFormValues>({
@@ -317,29 +311,6 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
     });
     setShowAddItemDialog(false);
     addItemForm.reset();
-  };
-
-  // Log waste/spoilage
-  const handleLogWaste = () => {
-    if (!wasteItem || wasteQuantity <= 0) return;
-    
-    const wasteEntry = {
-      id: Date.now(),
-      itemName: wasteItem.name,
-      quantity: wasteQuantity,
-      reason: wasteReason || 'Spoilage',
-      date: new Date()
-    };
-    
-    setWasteHistory(prev => [wasteEntry, ...prev]);
-    toast({
-      title: "Waste Logged",
-      description: `${wasteQuantity} ${wasteItem.unit} of ${wasteItem.name} logged as waste`,
-    });
-    setShowWasteDialog(false);
-    setWasteItem(null);
-    setWasteQuantity(1);
-    setWasteReason('');
   };
 
   // Handle showing passcode dialog before add item dialog
@@ -509,10 +480,6 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
           <TabsTrigger value="schedule">
             <Clock className="h-4 w-4 mr-2" />
             Count Schedule
-          </TabsTrigger>
-          <TabsTrigger value="waste">
-            <Trash2 className="h-4 w-4 mr-2" />
-            Waste Log
           </TabsTrigger>
           <TabsTrigger value="scan">
             <ScanLine className="h-4 w-4 mr-2" />
@@ -857,60 +824,6 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
           </Card>
         </TabsContent>
 
-        {/* Waste Tracking Tab */}
-        <TabsContent value="waste">
-          <Card>
-            <CardHeader>
-              <div className="flex items-center justify-between">
-                <div>
-                  <CardTitle className="flex items-center gap-2">
-                    <Trash2 className="h-5 w-5" />
-                    Waste & Spoilage Log
-                  </CardTitle>
-                  <CardDescription>
-                    Track inventory waste, spoilage, and losses
-                  </CardDescription>
-                </div>
-                <Button onClick={() => setShowWasteDialog(true)}>
-                  <Plus className="h-4 w-4 mr-2" />
-                  Log Waste
-                </Button>
-              </div>
-            </CardHeader>
-            <CardContent>
-              {wasteHistory.length > 0 ? (
-                <div className="space-y-3">
-                  {wasteHistory.map((entry) => (
-                    <div key={entry.id} className="flex items-center justify-between p-3 border rounded-lg bg-red-50/50 dark:bg-red-950/20">
-                      <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-full bg-red-100 dark:bg-red-900/30 flex items-center justify-center">
-                          <Trash2 className="h-5 w-5 text-red-600" />
-                        </div>
-                        <div>
-                          <p className="font-medium">{entry.itemName}</p>
-                          <p className="text-sm text-muted-foreground">{entry.reason}</p>
-                        </div>
-                      </div>
-                      <div className="text-right">
-                        <p className="font-medium text-red-600">-{entry.quantity}</p>
-                        <p className="text-xs text-muted-foreground">
-                          {formatTimestamp(entry.date)}
-                        </p>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <div className="text-center py-12 text-muted-foreground">
-                  <Trash2 className="h-12 w-12 mx-auto mb-4 opacity-20" />
-                  <p className="text-lg font-medium">No Waste Logged</p>
-                  <p className="text-sm">Click "Log Waste" to record spoilage or inventory loss</p>
-                </div>
-              )}
-            </CardContent>
-          </Card>
-        </TabsContent>
-
         <TabsContent value="scan">
           <Card>
             <CardHeader>
@@ -1223,78 +1136,6 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
         title="Enter Admin Passcode"
         description="Please enter the passcode to add or modify inventory items"
       />
-
-      {/* Waste Logging Dialog */}
-      <Dialog open={showWasteDialog} onOpenChange={setShowWasteDialog}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <Trash2 className="h-5 w-5 text-red-600" />
-              Log Waste / Spoilage
-            </DialogTitle>
-            <DialogDescription>
-              Record inventory items that were wasted, spoiled, or lost
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4 py-4">
-            <div className="space-y-2">
-              <label className="text-sm font-medium">Select Item</label>
-              <Select onValueChange={(val) => setWasteItem(inventoryItems.find(i => i.id === parseInt(val)))}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Choose inventory item..." />
-                </SelectTrigger>
-                <SelectContent>
-                  {inventoryItems.map((item) => (
-                    <SelectItem key={item.id} value={item.id.toString()}>
-                      {item.name} ({item.quantity} {item.unit} in stock)
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-2">
-              <label className="text-sm font-medium">Quantity Wasted</label>
-              <Input 
-                type="number" 
-                min="1" 
-                max={wasteItem?.quantity || 999}
-                value={wasteQuantity}
-                onChange={(e) => setWasteQuantity(parseInt(e.target.value) || 1)}
-              />
-            </div>
-            <div className="space-y-2">
-              <label className="text-sm font-medium">Reason</label>
-              <Select value={wasteReason} onValueChange={setWasteReason}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Select reason..." />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="Spoilage">Spoilage / Expired</SelectItem>
-                  <SelectItem value="Damaged">Damaged / Broken</SelectItem>
-                  <SelectItem value="Contamination">Contamination</SelectItem>
-                  <SelectItem value="Overproduction">Overproduction</SelectItem>
-                  <SelectItem value="Theft">Theft / Missing</SelectItem>
-                  <SelectItem value="Quality">Quality Issues</SelectItem>
-                  <SelectItem value="Other">Other</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setShowWasteDialog(false)}>
-              Cancel
-            </Button>
-            <Button 
-              variant="destructive"
-              onClick={handleLogWaste}
-              disabled={!wasteItem || wasteQuantity <= 0}
-            >
-              <Trash2 className="h-4 w-4 mr-2" />
-              Log Waste
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </div>
   );
 }

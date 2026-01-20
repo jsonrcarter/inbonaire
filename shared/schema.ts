@@ -1509,7 +1509,6 @@ export const menuItems = pgTable("menu_items", {
   sizeSmallAvailable: boolean("size_small_available").default(true),
   sizeLargeAvailable: boolean("size_large_available").default(true),
   ingredients: text("ingredients"), // Comma-separated list of ingredients
-  kitchenNotes: text("kitchen_notes"), // Internal preparation notes for kitchen staff
   availableQuantity: integer("available_quantity"),
   quantityMode: quantityModeEnum("quantity_mode").default('NEUTRAL'),
   inventoryItemId: integer("inventory_item_id"), // Link to inventory item for auto-sync

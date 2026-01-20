@@ -10092,45 +10092,6 @@ app.post("/api/business/setup", async (req, res) => {
     }
   });
 
-  // Order Review API (Feature 48)
-  app.post('/api/orders/:orderId/review', authMiddleware, async (req, res) => {
-    try {
-      const orderId = parseInt(req.params.orderId);
-      const { rating, review } = req.body;
-      const userId = (req.user as any)?.id;
-
-      if (isNaN(orderId)) {
-        return res.status(400).json({ error: 'Invalid order ID' });
-      }
-
-      if (!rating || rating < 1 || rating > 5) {
-        return res.status(400).json({ error: 'Rating must be between 1 and 5' });
-      }
-
-      const order = await storage.getOrder(orderId);
-      if (!order) {
-        return res.status(404).json({ error: 'Order not found' });
-      }
-
-      if (order.status !== 'COMPLETED') {
-        return res.status(400).json({ error: 'Can only review completed orders' });
-      }
-
-      const reviewData = {
-        orderId,
-        userId,
-        rating,
-        review: review || '',
-        createdAt: new Date()
-      };
-
-      res.json({ success: true, ...reviewData });
-    } catch (error: any) {
-      console.error('Failed to submit order review:', error);
-      res.status(500).json({ error: error.message || 'Failed to submit review' });
-    }
-  });
-
   // Order Items Modification API (Feature 50)
   app.patch('/api/orders/:orderId/items', authMiddleware, async (req, res) => {
     try {

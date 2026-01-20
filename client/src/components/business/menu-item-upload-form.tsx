@@ -44,7 +44,6 @@ const menuItemSchema = z.object({
   spiceLevel: z.enum(["NONE", "MILD", "MEDIUM", "HOT", "VERY_HOT"]).optional(),
   allergens: z.array(z.string()).default([]),
   ingredients: z.string().optional(),
-  kitchenNotes: z.string().optional(),
   sizeKidsAvailable: z.boolean().default(false),
   sizeSmallAvailable: z.boolean().default(true),
   sizeLargeAvailable: z.boolean().default(true),
@@ -98,7 +97,6 @@ export function MenuItemUploadForm({ businessId }: MenuItemUploadFormProps) {
       spiceLevel: undefined,
       allergens: [],
       ingredients: "",
-      kitchenNotes: "",
       sizeKidsAvailable: false,
       sizeSmallAvailable: true,
       sizeLargeAvailable: true,
@@ -411,31 +409,6 @@ export function MenuItemUploadForm({ businessId }: MenuItemUploadFormProps) {
                   {...field}
                 />
               </FormControl>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-
-        {/* Kitchen Preparation Notes */}
-        <FormField
-          control={form.control}
-          name="kitchenNotes"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel className="flex items-center gap-2">
-                Kitchen Notes
-                <Badge variant="outline" className="text-xs">Internal</Badge>
-              </FormLabel>
-              <FormControl>
-                <Textarea 
-                  placeholder="Internal notes for kitchen staff (e.g., 'Grill on high heat for 3 min each side', 'Garnish with fresh herbs')"
-                  className="min-h-[80px] bg-amber-50/50 border-amber-200"
-                  {...field}
-                />
-              </FormControl>
-              <p className="text-xs text-muted-foreground">
-                These notes are visible only to kitchen staff and will appear on KDS tickets
-              </p>
               <FormMessage />
             </FormItem>
           )}
