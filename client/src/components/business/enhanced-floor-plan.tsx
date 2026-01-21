@@ -32,7 +32,11 @@ import {
   X,
   Phone,
   AlertCircle,
-  MapPin
+  MapPin,
+  Merge,
+  Unlink,
+  Timer,
+  TrendingUp
 } from "lucide-react";
 import { demoTables, demoReservations, demoFloorZones, demoWalls } from "@/lib/demo-data";
 import { useOpenTabsStore } from "@/lib/open-tabs-store";
@@ -61,6 +65,11 @@ interface Table {
   height?: number;
   occupancy?: number;
   section?: string; // Zone/section this table belongs to
+  mergedWith?: number[]; // IDs of tables this table is merged with
+  isMergedTable?: boolean; // True if this is a merged super-table
+  originalTables?: number[]; // Original table IDs before merge
+  originalTableData?: Table[]; // Full original table objects for unmerge
+  seatedAt?: Date; // When table was occupied
   reservation?: {
     name: string;
     time: string;
@@ -68,6 +77,15 @@ interface Table {
     guests: number;
     notes?: string;
   };
+}
+
+interface TableTurn {
+  tableId: number;
+  tableNumber: string;
+  seatedAt: Date;
+  clearedAt: Date;
+  durationMinutes: number;
+  guests?: number;
 }
 
 interface WallSegment {
@@ -326,6 +344,14 @@ export function EnhancedFloorPlan({
   // Dragging state
   const [draggedTable, setDraggedTable] = useState<number | null>(null);
   const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 });
+  
+  // Table merge state
+  const [selectedTablesForMerge, setSelectedTablesForMerge] = useState<number[]>([]);
+  const [mergeMode, setMergeMode] = useState(false);
+  
+  // Table turn tracking
+  const [tableTurns, setTableTurns] = useState<TableTurn[]>([]);
+  const [showTurnMetrics, setShowTurnMetrics] = useState(false);
 
   const getStatusColor = (status: Table['status']): string => {
     return colorTheme[status];
@@ -404,9 +430,117 @@ export function EnhancedFloorPlan({
 
   const handleTableClick = (table: Table, e: React.MouseEvent) => {
     e.stopPropagation();
+    
+    // If in merge mode, handle multi-select
+    if (mergeMode) {
+      setSelectedTablesForMerge(prev => {
+        if (prev.includes(table.id)) {
+          return prev.filter(id => id !== table.id);
+        }
+        return [...prev, table.id];
+      });
+      return;
+    }
+    
     setSelectedTable(table);
     setShowTableDetails(true);
     onTableSelect?.(table);
+  };
+
+  const handleMergeTables = () => {
+    if (selectedTablesForMerge.length < 2) {
+      toast({ title: "Select at least 2 tables", description: "Click tables to select them for merging", variant: "destructive" });
+      return;
+    }
+
+    const tablesToMerge = localTables.filter(t => selectedTablesForMerge.includes(t.id));
+    
+    // Calculate merged table properties
+    const minX = Math.min(...tablesToMerge.map(t => t.position.x));
+    const minY = Math.min(...tablesToMerge.map(t => t.position.y));
+    const maxX = Math.max(...tablesToMerge.map(t => t.position.x + (t.width || 80)));
+    const maxY = Math.max(...tablesToMerge.map(t => t.position.y + (t.height || 80)));
+    const totalCapacity = tablesToMerge.reduce((sum, t) => sum + t.capacity, 0);
+    const mergedNumber = tablesToMerge.map(t => t.number).join('+');
+    
+    // Create new merged table with original table data stored
+    const mergedTable: Table = {
+      id: Date.now(),
+      number: mergedNumber,
+      status: 'available',
+      capacity: totalCapacity,
+      shape: 'rectangle',
+      position: { x: minX, y: minY },
+      width: maxX - minX,
+      height: maxY - minY,
+      isMergedTable: true,
+      originalTables: selectedTablesForMerge,
+      originalTableData: tablesToMerge.map(t => ({ ...t })) // Store full table data for unmerge
+    };
+    
+    // Remove original tables and add merged table
+    setLocalTables(prev => [
+      ...prev.filter(t => !selectedTablesForMerge.includes(t.id)),
+      mergedTable
+    ]);
+    
+    setSelectedTablesForMerge([]);
+    setMergeMode(false);
+    
+    toast({ 
+      title: "Tables Merged", 
+      description: `Combined ${tablesToMerge.length} tables into Table ${mergedNumber} (capacity: ${totalCapacity})` 
+    });
+  };
+
+  const handleUnmergeTables = (mergedTable: Table) => {
+    if (!mergedTable.isMergedTable || !mergedTable.originalTables) {
+      toast({ title: "Cannot unmerge", description: "This is not a merged table", variant: "destructive" });
+      return;
+    }
+
+    const originalTableIds = mergedTable.originalTables;
+    
+    // Use stored original table data if available (preferred)
+    if (mergedTable.originalTableData && mergedTable.originalTableData.length > 0) {
+      const restoredTables = mergedTable.originalTableData.map(t => ({
+        ...t,
+        status: 'available' as const, // Reset status on unmerge
+        isMergedTable: undefined,
+        originalTables: undefined,
+        originalTableData: undefined
+      }));
+      
+      setLocalTables(prev => [
+        ...prev.filter(t => t.id !== mergedTable.id),
+        ...restoredTables
+      ]);
+    } else {
+      // Fallback: recreate tables based on the merged table geometry
+      const numTables = originalTableIds.length;
+      const tableWidth = (mergedTable.width || 160) / numTables;
+      const restoredFromMerge: Table[] = originalTableIds.map((id, idx) => ({
+        id,
+        number: mergedTable.number.split('+')[idx] || `T${id}`,
+        status: 'available' as const,
+        capacity: Math.ceil(mergedTable.capacity / numTables),
+        shape: 'square' as const,
+        position: { 
+          x: mergedTable.position.x + (idx * tableWidth), 
+          y: mergedTable.position.y 
+        },
+        width: tableWidth - 10,
+        height: mergedTable.height || 80
+      }));
+      
+      setLocalTables(prev => [
+        ...prev.filter(t => t.id !== mergedTable.id),
+        ...restoredFromMerge
+      ]);
+    }
+    
+    setShowTableDetails(false);
+    toast({ title: "Tables Unmerged", description: `Restored ${originalTableIds.length} individual tables` });
   };
 
   const handleTableDragStart = (table: Table, e: React.MouseEvent) => {
@@ -471,23 +605,93 @@ export function EnhancedFloorPlan({
 
   const handleChangeTableStatus = (tableId: number, newStatus: Table['status']) => {
     const table = localTables.find(t => t.id === tableId);
+    const now = new Date();
     
-    setLocalTables(prev => prev.map(t => 
-      t.id === tableId ? { ...t, status: newStatus, reservation: newStatus === 'available' ? undefined : t.reservation } : t
-    ));
-    
-    if (newStatus === 'active' && table) {
-      createPoolPaymentTab(table);
-    } else if (newStatus === 'available' && table) {
+    // Track table turns
+    if (newStatus === 'active' && table?.status !== 'active') {
+      // Table is being seated - record seatedAt timestamp
+      setLocalTables(prev => prev.map(t => 
+        t.id === tableId ? { ...t, status: newStatus, seatedAt: now, reservation: newStatus === 'available' ? undefined : t.reservation } : t
+      ));
+      if (table) createPoolPaymentTab(table);
+    } else if ((newStatus === 'available' || newStatus === 'needs_cleaning') && table?.status === 'active' && table?.seatedAt) {
+      // Table is being cleared - record the turn
+      const durationMinutes = Math.round((now.getTime() - table.seatedAt.getTime()) / 60000);
+      const turn: TableTurn = {
+        tableId: table.id,
+        tableNumber: table.number,
+        seatedAt: table.seatedAt,
+        clearedAt: now,
+        durationMinutes,
+        guests: table.occupancy
+      };
+      setTableTurns(prev => [...prev, turn]);
+      
+      setLocalTables(prev => prev.map(t => 
+        t.id === tableId ? { ...t, status: newStatus, seatedAt: undefined, reservation: undefined } : t
+      ));
+      
       const existingTab = getTableOpenTab(table.number);
       if (existingTab && existingTab.items.length === 0) {
         openTabsStore.closeTab(existingTab.id);
+      }
+      
+      toast({ 
+        title: "Table Cleared", 
+        description: `Turn time: ${durationMinutes} minutes` 
+      });
+    } else {
+      setLocalTables(prev => prev.map(t => 
+        t.id === tableId ? { ...t, status: newStatus, reservation: newStatus === 'available' ? undefined : t.reservation } : t
+      ));
+      
+      if (newStatus === 'active' && table) {
+        createPoolPaymentTab(table);
+      } else if (newStatus === 'available' && table) {
+        const existingTab = getTableOpenTab(table.number);
+        if (existingTab && existingTab.items.length === 0) {
+          openTabsStore.closeTab(existingTab.id);
+        }
       }
     }
     
     setShowTableDetails(false);
     toast({ title: "Status Updated" });
   };
+  
+  // Calculate turn metrics
+  const turnMetrics = React.useMemo(() => {
+    const today = new Date();
+    const todayTurns = tableTurns.filter(t => 
+      t.clearedAt.toDateString() === today.toDateString()
+    );
+    
+    const avgDuration = todayTurns.length > 0 
+      ? Math.round(todayTurns.reduce((sum, t) => sum + t.durationMinutes, 0) / todayTurns.length)
+      : 0;
+    
+    const tableStats: Record<string, { turns: number; avgDuration: number }> = {};
+    todayTurns.forEach(turn => {
+      if (!tableStats[turn.tableNumber]) {
+        tableStats[turn.tableNumber] = { turns: 0, avgDuration: 0 };
+      }
+      tableStats[turn.tableNumber].turns++;
+    });
+    
+    // Calculate per-table averages
+    Object.keys(tableStats).forEach(tableNum => {
+      const tableTurnsData = todayTurns.filter(t => t.tableNumber === tableNum);
+      tableStats[tableNum].avgDuration = Math.round(
+        tableTurnsData.reduce((sum, t) => sum + t.durationMinutes, 0) / tableTurnsData.length
+      );
+    });
+    
+    return {
+      totalTurns: todayTurns.length,
+      avgDuration,
+      tableStats
+    };
+  }, [tableTurns]);
 
   const handleCreateZone = () => {
     if (!pendingZone || !pendingZoneName) return;
@@ -555,6 +759,32 @@ export function EnhancedFloorPlan({
 
         {/* Edit Mode Controls */}
         <div className="flex items-center gap-2">
+          <Button
+            variant={mergeMode ? "secondary" : "outline"}
+            onClick={() => {
+              setMergeMode(!mergeMode);
+              setSelectedTablesForMerge([]);
+            }}
+          >
+            <Merge className="h-4 w-4 mr-2" />
+            {mergeMode ? "Cancel Merge" : "Merge Tables"}
+          </Button>
+          
+          {mergeMode && selectedTablesForMerge.length >= 2 && (
+            <Button onClick={handleMergeTables}>
+              <Check className="h-4 w-4 mr-2" />
+              Merge {selectedTablesForMerge.length} Tables
+            </Button>
+          )}
+          
+          <Button
+            variant="outline"
+            onClick={() => setShowTurnMetrics(true)}
+          >
+            <Timer className="h-4 w-4 mr-2" />
+            Turn Metrics
+          </Button>
+          
           <Button
             variant={isEditMode ? "default" : "outline"}
             onClick={() => setIsEditMode(!isEditMode)}
@@ -681,12 +911,31 @@ export function EnhancedFloorPlan({
                         height: table.height || 60,
                         backgroundColor: getStatusColor(table.status),
                         borderRadius: table.shape === 'circle' ? '50%' : table.shape === 'rectangle' ? '8px' : '4px',
-                        border: selectedTable?.id === table.id ? '3px solid white' : 'none',
-                        boxShadow: selectedTable?.id === table.id ? '0 0 0 2px black' : undefined
+                        border: selectedTablesForMerge.includes(table.id) 
+                          ? '3px solid #f59e0b' 
+                          : selectedTable?.id === table.id 
+                            ? '3px solid white' 
+                            : 'none',
+                        boxShadow: selectedTablesForMerge.includes(table.id)
+                          ? '0 0 0 3px rgba(245, 158, 11, 0.5)'
+                          : selectedTable?.id === table.id 
+                            ? '0 0 0 2px black' 
+                            : undefined,
+                        cursor: mergeMode ? 'pointer' : 'default'
                       }}
                       onClick={(e) => handleTableClick(table, e)}
                       onMouseDown={(e) => handleTableDragStart(table, e)}
                     >
+                      {mergeMode && selectedTablesForMerge.includes(table.id) && (
+                        <Badge className="absolute -top-2 -left-2 text-xs bg-amber-500 text-white">
+                          {selectedTablesForMerge.indexOf(table.id) + 1}
+                        </Badge>
+                      )}
+                      {table.isMergedTable && (
+                        <Badge className="absolute -top-2 -left-2 text-xs bg-purple-500 text-white">
+                          <Merge className="h-3 w-3" />
+                        </Badge>
+                      )}
                       <span className="text-sm">{table.number}</span>
                       <span className="text-xs opacity-80">Cap: {table.capacity}</span>
                       {table.reservation && (
@@ -943,6 +1192,15 @@ export function EnhancedFloorPlan({
             </div>
           </div>
           <DialogFooter>
+            {selectedTable?.isMergedTable && (
+              <Button 
+                variant="destructive" 
+                onClick={() => selectedTable && handleUnmergeTables(selectedTable)}
+              >
+                <Unlink className="h-4 w-4 mr-2" />
+                Unmerge Tables
+              </Button>
+            )}
             <Button variant="outline" onClick={() => setShowTableDetails(false)}>Close</Button>
           </DialogFooter>
         </DialogContent>
@@ -1034,6 +1292,84 @@ export function EnhancedFloorPlan({
           <DialogFooter>
             <Button variant="outline" onClick={() => { setColorTheme(DEFAULT_COLORS); toast({ title: "Colors Reset" }); }}>Reset</Button>
             <Button onClick={() => setShowColorPicker(false)}>Done</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Turn Metrics Dialog */}
+      <Dialog open={showTurnMetrics} onOpenChange={setShowTurnMetrics}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <TrendingUp className="h-5 w-5" />
+              Table Turn Metrics
+            </DialogTitle>
+            <DialogDescription>
+              Today's table turnover statistics
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="grid grid-cols-2 gap-4">
+              <Card>
+                <CardContent className="p-4">
+                  <div className="text-2xl font-bold text-center">{turnMetrics.totalTurns}</div>
+                  <div className="text-xs text-muted-foreground text-center">Total Turns Today</div>
+                </CardContent>
+              </Card>
+              <Card>
+                <CardContent className="p-4">
+                  <div className="text-2xl font-bold text-center">
+                    {turnMetrics.avgDuration > 0 ? `${turnMetrics.avgDuration} min` : '-'}
+                  </div>
+                  <div className="text-xs text-muted-foreground text-center">Avg Turn Time</div>
+                </CardContent>
+              </Card>
+            </div>
+            
+            {Object.keys(turnMetrics.tableStats).length > 0 ? (
+              <div className="space-y-2">
+                <Label>Per-Table Statistics</Label>
+                <div className="max-h-48 overflow-y-auto space-y-2">
+                  {Object.entries(turnMetrics.tableStats).map(([tableNum, stats]) => (
+                    <div key={tableNum} className="flex items-center justify-between p-2 bg-muted rounded-lg">
+                      <span className="font-medium">Table {tableNum}</span>
+                      <div className="flex gap-4 text-sm">
+                        <span>{stats.turns} turns</span>
+                        <span className="text-muted-foreground">{stats.avgDuration} min avg</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <div className="text-center text-muted-foreground py-4">
+                <Timer className="h-8 w-8 mx-auto mb-2 opacity-50" />
+                <p>No table turns recorded today</p>
+                <p className="text-xs">Turn tracking starts when tables are seated and cleared</p>
+              </div>
+            )}
+            
+            {tableTurns.length > 0 && (
+              <div className="space-y-2">
+                <Label>Recent Turns</Label>
+                <ScrollArea className="h-32">
+                  <div className="space-y-2">
+                    {tableTurns.slice(-5).reverse().map((turn, idx) => (
+                      <div key={idx} className="flex items-center justify-between text-sm p-2 border rounded">
+                        <span>Table {turn.tableNumber}</span>
+                        <div className="flex gap-2 text-muted-foreground">
+                          <span>{turn.guests || '?'} guests</span>
+                          <span className="font-medium text-foreground">{turn.durationMinutes} min</span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </ScrollArea>
+              </div>
+            )}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowTurnMetrics(false)}>Close</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

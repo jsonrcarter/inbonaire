@@ -43,8 +43,17 @@ import {
   X,
   Clock,
   Calendar,
-  Bell
+  Bell,
+  Upload,
+  Download,
+  FileSpreadsheet,
+  CheckCircle2,
+  AlertCircle,
+  Loader2
 } from 'lucide-react';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Progress } from "@/components/ui/progress";
+import { apiRequest, queryClient } from "@/lib/queryClient";
 
 // Mock inventory items
 const mockInventoryItems = [
@@ -179,6 +188,20 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
   const [pendingAction, setPendingAction] = useState<'manual' | 'scan' | null>(null);
   const [addItemMethod, setAddItemMethod] = useState<'manual' | 'scan'>('manual');
   const [activeTab, setActiveTab] = useState('overview');
+  const [showBulkUploadDialog, setShowBulkUploadDialog] = useState(false);
+  const [parsedInventoryItems, setParsedInventoryItems] = useState<Array<{
+    name: string;
+    category: string;
+    currentStock: number;
+    minStockThreshold: number;
+    supplier: string;
+    sku: string;
+    price: number;
+    valid: boolean;
+    error?: string;
+  }>>([]);
+  const [isProcessingBulk, setIsProcessingBulk] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(0);
 
   // Forms for adding items
   const addItemForm = useForm<ItemFormValues>({
@@ -336,6 +359,143 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
     }
   };
 
+  const INVENTORY_CATEGORIES = ['COFFEE', 'BEVERAGES', 'FOOD', 'MERCHANDISE', 'CLEANING', 'ALCOHOL', 'EQUIPMENT', 'OTHER'];
+
+  const downloadInventoryTemplate = () => {
+    const csvTemplate = `name,category,currentStock,minStockThreshold,supplier,sku,price
+"Espresso Beans",COFFEE,25,10,"BeanCo","ESP-001",9.99
+"Oat Milk",BEVERAGES,20,10,"DairyFree Inc.","OAT-002",3.99
+"Red Wine - Cabernet",ALCOHOL,12,5,"Wine Valley","WIN-003",18.99`;
+    const blob = new Blob([csvTemplate], { type: 'text/csv' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'inventory-items-template.csv';
+    a.click();
+    URL.revokeObjectURL(url);
+    toast({ title: "Template downloaded", description: "Fill in the CSV and upload it" });
+  };
+
+  const parseInventoryCSV = (csvText: string) => {
+    const lines = csvText.split('\n').filter(line => line.trim());
+    if (lines.length < 2) {
+      toast({ title: "Invalid CSV", description: "File must have a header row and at least one data row", variant: "destructive" });
+      return;
+    }
+
+    const header = lines[0].toLowerCase();
+    if (!header.includes('name') || !header.includes('currentstock')) {
+      toast({ title: "Invalid CSV format", description: "CSV must have 'name' and 'currentStock' columns", variant: "destructive" });
+      return;
+    }
+
+    const parsed: typeof parsedInventoryItems = [];
+    for (let i = 1; i < lines.length; i++) {
+      const line = lines[i];
+      const values: string[] = [];
+      let current = '';
+      let inQuotes = false;
+      
+      for (const char of line) {
+        if (char === '"') {
+          inQuotes = !inQuotes;
+        } else if (char === ',' && !inQuotes) {
+          values.push(current.trim());
+          current = '';
+        } else {
+          current += char;
+        }
+      }
+      values.push(current.trim());
+
+      const [name, category, currentStock, minStockThreshold, supplier, sku, price] = values;
+      
+      const item = {
+        name: name?.replace(/^"|"$/g, '') || '',
+        category: (category?.toUpperCase() || 'OTHER'),
+        currentStock: parseInt(currentStock) || 0,
+        minStockThreshold: parseInt(minStockThreshold) || 5,
+        supplier: supplier?.replace(/^"|"$/g, '') || '',
+        sku: sku?.replace(/^"|"$/g, '') || '',
+        price: parseFloat(price) || 0,
+        valid: true,
+        error: undefined as string | undefined
+      };
+
+      if (!item.name) {
+        item.valid = false;
+        item.error = 'Name is required';
+      } else if (!INVENTORY_CATEGORIES.includes(item.category)) {
+        item.valid = false;
+        item.error = `Invalid category. Use: ${INVENTORY_CATEGORIES.join(', ')}`;
+      } else if (item.currentStock < 0) {
+        item.valid = false;
+        item.error = 'Stock must be >= 0';
+      }
+
+      parsed.push(item);
+    }
+
+    setParsedInventoryItems(parsed);
+    toast({ 
+      title: "CSV parsed", 
+      description: `Found ${parsed.length} items (${parsed.filter(i => i.valid).length} valid)` 
+    });
+  };
+
+  const handleInventoryFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      const text = event.target?.result as string;
+      parseInventoryCSV(text);
+    };
+    reader.readAsText(file);
+  };
+
+  const submitBulkInventory = async () => {
+    const validItems = parsedInventoryItems.filter(item => item.valid);
+    if (validItems.length === 0) {
+      toast({ title: "No valid items", description: "Please fix errors before uploading", variant: "destructive" });
+      return;
+    }
+
+    setIsProcessingBulk(true);
+    setUploadProgress(0);
+
+    try {
+      for (let i = 0; i < validItems.length; i++) {
+        const item = validItems[i];
+        await apiRequest('/api/business/inventory', {
+          method: 'POST',
+          body: JSON.stringify({
+            businessId: businessId,
+            name: item.name,
+            category: item.category,
+            currentStock: item.currentStock,
+            minStockThreshold: item.minStockThreshold,
+            supplier: item.supplier,
+            sku: item.sku,
+            price: item.price.toString()
+          })
+        });
+        setUploadProgress(Math.round(((i + 1) / validItems.length) * 100));
+      }
+
+      toast({ title: "Success", description: `Uploaded ${validItems.length} inventory items` });
+      queryClient.invalidateQueries({ queryKey: ['/api/business', businessId, 'inventory'] });
+      setShowBulkUploadDialog(false);
+      setParsedInventoryItems([]);
+    } catch (error) {
+      toast({ title: "Upload failed", description: "Failed to upload some items", variant: "destructive" });
+    } finally {
+      setIsProcessingBulk(false);
+      setUploadProgress(0);
+    }
+  };
+
   // Filter and sort inventory items
   const filteredItems = inventoryItems
     ? inventoryItems.filter(item => {
@@ -415,6 +575,10 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
           <Button variant="outline" onClick={() => setOpenScanner(true)}>
             <ScanLine className="h-4 w-4 mr-2" />
             Scan
+          </Button>
+          <Button variant="outline" onClick={() => setShowBulkUploadDialog(true)}>
+            <Upload className="h-4 w-4 mr-2" />
+            Import
           </Button>
           <Button onClick={() => handleShowAddItemDialog('manual')}>
             <Plus className="h-4 w-4 mr-2" />
@@ -1136,6 +1300,122 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
         title="Enter Admin Passcode"
         description="Please enter the passcode to add or modify inventory items"
       />
+
+      {/* Bulk Upload Dialog */}
+      <Dialog open={showBulkUploadDialog} onOpenChange={setShowBulkUploadDialog}>
+        <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <FileSpreadsheet className="h-5 w-5" />
+              Bulk Inventory Import
+            </DialogTitle>
+            <DialogDescription>
+              Upload a CSV file to add multiple inventory items at once
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4">
+            <div className="flex gap-2">
+              <Button variant="outline" onClick={downloadInventoryTemplate}>
+                <Download className="h-4 w-4 mr-2" />
+                Download Template
+              </Button>
+              <div className="flex-1">
+                <Input
+                  type="file"
+                  accept=".csv"
+                  onChange={handleInventoryFileUpload}
+                  className="cursor-pointer"
+                />
+              </div>
+            </div>
+
+            {parsedInventoryItems.length > 0 && (
+              <>
+                <div className="flex items-center gap-4 p-3 bg-muted rounded-lg">
+                  <div className="flex items-center gap-2">
+                    <CheckCircle2 className="h-4 w-4 text-green-600" />
+                    <span className="text-sm">{parsedInventoryItems.filter(i => i.valid).length} valid</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <AlertCircle className="h-4 w-4 text-red-600" />
+                    <span className="text-sm">{parsedInventoryItems.filter(i => !i.valid).length} errors</span>
+                  </div>
+                </div>
+
+                <div className="border rounded-lg max-h-64 overflow-y-auto">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead className="w-8">Status</TableHead>
+                        <TableHead>Name</TableHead>
+                        <TableHead>Category</TableHead>
+                        <TableHead>Stock</TableHead>
+                        <TableHead>Threshold</TableHead>
+                        <TableHead>Price</TableHead>
+                        <TableHead>Supplier</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {parsedInventoryItems.map((item, index) => (
+                        <TableRow key={index} className={!item.valid ? 'bg-red-50' : ''}>
+                          <TableCell>
+                            {item.valid ? (
+                              <CheckCircle2 className="h-4 w-4 text-green-600" />
+                            ) : (
+                              <AlertCircle className="h-4 w-4 text-red-600" title={item.error} />
+                            )}
+                          </TableCell>
+                          <TableCell className="font-medium">{item.name || '-'}</TableCell>
+                          <TableCell>{item.category}</TableCell>
+                          <TableCell>{item.currentStock}</TableCell>
+                          <TableCell>{item.minStockThreshold}</TableCell>
+                          <TableCell>${item.price.toFixed(2)}</TableCell>
+                          <TableCell>{item.supplier || '-'}</TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+
+                {isProcessingBulk && (
+                  <div className="space-y-2">
+                    <Progress value={uploadProgress} />
+                    <p className="text-sm text-center text-muted-foreground">
+                      Uploading... {uploadProgress}%
+                    </p>
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => {
+              setShowBulkUploadDialog(false);
+              setParsedInventoryItems([]);
+            }}>
+              Cancel
+            </Button>
+            <Button 
+              onClick={submitBulkInventory} 
+              disabled={parsedInventoryItems.filter(i => i.valid).length === 0 || isProcessingBulk}
+            >
+              {isProcessingBulk ? (
+                <>
+                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                  Uploading...
+                </>
+              ) : (
+                <>
+                  <Upload className="h-4 w-4 mr-2" />
+                  Import {parsedInventoryItems.filter(i => i.valid).length} Items
+                </>
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
