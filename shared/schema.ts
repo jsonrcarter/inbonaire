@@ -1516,6 +1516,8 @@ export const menuItems = pgTable("menu_items", {
   displayOrder: integer("display_order").default(999),
   itemType: menuItemTypeEnum("item_type").default('MEAL'),
   budgetEligible: boolean("budget_eligible").default(true),
+  prepStation: text("prep_station"), // Kitchen station: grill, fry, salad, dessert, drinks, etc.
+  prepTimeMinutes: integer("prep_time_minutes").default(10),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });

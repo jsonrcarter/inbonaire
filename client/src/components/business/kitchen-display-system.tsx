@@ -50,6 +50,7 @@ interface OrderItem {
   modifiers?: string[];
   prepTime: number;
   cookingSteps?: CookingStep[];
+  prepStation?: string;
 }
 
 interface KitchenOrder {
@@ -66,6 +67,20 @@ interface KitchenOrder {
 }
 
 const CATEGORIES = ["All", "Starters", "Mains", "Sides", "Desserts", "Drinks"];
+
+const PREP_STATIONS = ["All Stations", "Grill", "Fry", "Salad", "Dessert", "Drinks", "Expo"];
+
+const getStationColor = (station?: string): string => {
+  switch (station?.toLowerCase()) {
+    case 'grill': return 'bg-orange-500';
+    case 'fry': return 'bg-amber-500';
+    case 'salad': return 'bg-green-500';
+    case 'dessert': return 'bg-pink-500';
+    case 'drinks': return 'bg-blue-500';
+    case 'expo': return 'bg-purple-500';
+    default: return 'bg-gray-500';
+  }
+};
 
 // Course order for proper sequencing (appetizers before mains)
 const COURSE_ORDER: Record<string, number> = {
@@ -148,8 +163,9 @@ export function KitchenDisplaySystem({ businessId }: KitchenDisplaySystemProps) 
             category: item.category || 'Mains',
             specialInstructions: item.specialInstructions,
             modifiers: item.modifiers || [],
-            prepTime: item.prepTime || 10,
-            cookingSteps: item.cookingSteps || []
+            prepTime: item.prepTimeMinutes || item.prepTime || 10,
+            cookingSteps: item.cookingSteps || [],
+            prepStation: item.prepStation || null
           }))
         };
       });
@@ -160,6 +176,7 @@ export function KitchenDisplaySystem({ businessId }: KitchenDisplaySystemProps) 
   const kitchenOrders = (businessId && !ordersError && mappedRealOrders.length > 0) ? mappedRealOrders : mockOrders;
   const [orders, setOrders] = useState<KitchenOrder[]>(kitchenOrders);
   const [activeCategory, setActiveCategory] = useState("All");
+  const [activeStation, setActiveStation] = useState("All Stations");
   const [hideCompleted, setHideCompleted] = useState(true);
   const [compactView, setCompactView] = useState(false);
   const [selectedOrder, setSelectedOrder] = useState<KitchenOrder | null>(null);
@@ -320,6 +337,11 @@ export function KitchenDisplaySystem({ businessId }: KitchenDisplaySystemProps) 
     if (activeCategory !== "All") {
       filtered = filtered.filter(o => o.items.some(i => i.category === activeCategory));
     }
+    if (activeStation !== "All Stations") {
+      filtered = filtered.filter(o => o.items.some(i => 
+        i.prepStation?.toLowerCase() === activeStation.toLowerCase()
+      ));
+    }
     return filtered;
   };
 
@@ -381,6 +403,9 @@ export function KitchenDisplaySystem({ businessId }: KitchenDisplaySystemProps) 
                   <div className="flex items-center gap-2">
                     <span className="font-medium">{item.quantity}×</span>
                     <span>{item.name}</span>
+                    {item.prepStation && (
+                      <span className={`w-2 h-2 rounded-full ${getStationColor(item.prepStation)}`} title={item.prepStation} />
+                    )}
                     {item.modifiers && item.modifiers.length > 0 && (
                       <Badge variant="outline" className="text-xs">{item.modifiers.length} mod</Badge>
                     )}
@@ -494,6 +519,25 @@ export function KitchenDisplaySystem({ businessId }: KitchenDisplaySystemProps) 
         </TabsList>
       </Tabs>
 
+      {/* Prep Station Filters */}
+      <div className="flex items-center gap-2 flex-wrap">
+        <Label className="text-sm font-medium">Station:</Label>
+        {PREP_STATIONS.map(station => (
+          <Button
+            key={station}
+            variant={activeStation === station ? 'default' : 'outline'}
+            size="sm"
+            onClick={() => setActiveStation(station)}
+            className="gap-1"
+          >
+            {station !== 'All Stations' && (
+              <span className={`w-2 h-2 rounded-full ${getStationColor(station)}`} />
+            )}
+            {station}
+          </Button>
+        ))}
+      </div>
+
       {/* Kanban Board */}
       <div className="grid gap-4 md:grid-cols-3">
         {/* New Orders Column */}
@@ -592,7 +636,13 @@ export function KitchenDisplaySystem({ businessId }: KitchenDisplaySystemProps) 
                         <span className="text-lg font-bold">{item.quantity}×</span>
                         <div>
                           <span className="font-medium">{item.name}</span>
-                          <div className="flex gap-1 mt-1">
+                          <div className="flex gap-1 mt-1 flex-wrap">
+                            {item.prepStation && (
+                              <Badge variant="outline" className="text-xs gap-1">
+                                <span className={`w-2 h-2 rounded-full ${getStationColor(item.prepStation)}`} />
+                                {item.prepStation}
+                              </Badge>
+                            )}
                             {item.modifiers?.map((mod, idx) => (
                               <Badge key={idx} variant="outline" className="text-xs">{mod}</Badge>
                             ))}

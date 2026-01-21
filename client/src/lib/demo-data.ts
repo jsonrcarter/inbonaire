@@ -385,6 +385,7 @@ export interface DemoKitchenOrder {
     specialInstructions?: string;
     modifiers: string[];
     prepTime: number;
+    prepStation?: string;
     cookingSteps: { step: string; completed: boolean }[];
   }[];
 }
@@ -599,8 +600,8 @@ export const demoKitchenOrders: DemoKitchenOrder[] = [
     status: "new",
     priority: "normal",
     items: [
-      { id: "item-1-1", name: "Grilled Caribbean Lobster", quantity: 2, status: "pending", category: "Seafood", specialInstructions: "Extra butter sauce", modifiers: ["Extra Butter", "Lemon wedges"], prepTime: 18, cookingSteps: [{ step: "Prep lobster", completed: false }, { step: "Season and marinate", completed: false }, { step: "Grill 8 min per side", completed: false }, { step: "Plate with garnish", completed: false }] },
-      { id: "item-1-2", name: "Tropical Salad", quantity: 2, status: "pending", category: "Salads", modifiers: ["Dressing on side"], prepTime: 5, cookingSteps: [{ step: "Prep greens", completed: false }, { step: "Add toppings", completed: false }, { step: "Plate presentation", completed: false }] }
+      { id: "item-1-1", name: "Grilled Caribbean Lobster", quantity: 2, status: "pending", category: "Seafood", specialInstructions: "Extra butter sauce", modifiers: ["Extra Butter", "Lemon wedges"], prepTime: 18, prepStation: "Grill", cookingSteps: [{ step: "Prep lobster", completed: false }, { step: "Season and marinate", completed: false }, { step: "Grill 8 min per side", completed: false }, { step: "Plate with garnish", completed: false }] },
+      { id: "item-1-2", name: "Tropical Salad", quantity: 2, status: "pending", category: "Salads", modifiers: ["Dressing on side"], prepTime: 5, prepStation: "Salad", cookingSteps: [{ step: "Prep greens", completed: false }, { step: "Add toppings", completed: false }, { step: "Plate presentation", completed: false }] }
     ]
   },
   {
@@ -613,9 +614,9 @@ export const demoKitchenOrders: DemoKitchenOrder[] = [
     status: "new",
     priority: "rush",
     items: [
-      { id: "item-2-1", name: "Bonaire BBQ Ribs", quantity: 4, status: "pending", category: "Mains", specialInstructions: "2 mild, 2 spicy", modifiers: ["2x Mild sauce", "2x Spicy sauce"], prepTime: 25, cookingSteps: [{ step: "Season ribs", completed: false }, { step: "Slow cook 20 min", completed: false }, { step: "Apply glaze", completed: false }, { step: "Final grill", completed: false }] },
-      { id: "item-2-2", name: "Garlic Fries", quantity: 4, status: "pending", category: "Sides", modifiers: [], prepTime: 8, cookingSteps: [{ step: "Fry potatoes", completed: false }, { step: "Toss with garlic", completed: false }] },
-      { id: "item-2-3", name: "Coleslaw", quantity: 4, status: "pending", category: "Sides", modifiers: [], prepTime: 3, cookingSteps: [] }
+      { id: "item-2-1", name: "Bonaire BBQ Ribs", quantity: 4, status: "pending", category: "Mains", specialInstructions: "2 mild, 2 spicy", modifiers: ["2x Mild sauce", "2x Spicy sauce"], prepTime: 25, prepStation: "Grill", cookingSteps: [{ step: "Season ribs", completed: false }, { step: "Slow cook 20 min", completed: false }, { step: "Apply glaze", completed: false }, { step: "Final grill", completed: false }] },
+      { id: "item-2-2", name: "Garlic Fries", quantity: 4, status: "pending", category: "Sides", modifiers: [], prepTime: 8, prepStation: "Fry", cookingSteps: [{ step: "Fry potatoes", completed: false }, { step: "Toss with garlic", completed: false }] },
+      { id: "item-2-3", name: "Coleslaw", quantity: 4, status: "pending", category: "Sides", modifiers: [], prepTime: 3, prepStation: "Salad", cookingSteps: [] }
     ]
   },
   {
@@ -628,8 +629,8 @@ export const demoKitchenOrders: DemoKitchenOrder[] = [
     status: "preparing",
     priority: "normal",
     items: [
-      { id: "item-3-1", name: "Fish Tacos", quantity: 1, status: "in_progress", category: "Mains", specialInstructions: "No cilantro", modifiers: ["No cilantro", "Extra lime"], prepTime: 12, cookingSteps: [{ step: "Batter fish", completed: true }, { step: "Fry until golden", completed: true }, { step: "Prep toppings", completed: false }, { step: "Assemble tacos", completed: false }] },
-      { id: "item-3-2", name: "Chips & Guacamole", quantity: 1, status: "completed", category: "Appetizers", modifiers: [], prepTime: 5, cookingSteps: [] }
+      { id: "item-3-1", name: "Fish Tacos", quantity: 1, status: "in_progress", category: "Mains", specialInstructions: "No cilantro", modifiers: ["No cilantro", "Extra lime"], prepTime: 12, prepStation: "Fry", cookingSteps: [{ step: "Batter fish", completed: true }, { step: "Fry until golden", completed: true }, { step: "Prep toppings", completed: false }, { step: "Assemble tacos", completed: false }] },
+      { id: "item-3-2", name: "Chips & Guacamole", quantity: 1, status: "completed", category: "Appetizers", modifiers: [], prepTime: 5, prepStation: "Salad", cookingSteps: [] }
     ]
   },
   {
@@ -642,8 +643,8 @@ export const demoKitchenOrders: DemoKitchenOrder[] = [
     status: "preparing",
     priority: "urgent",
     items: [
-      { id: "item-4-1", name: "Surf & Turf Special", quantity: 2, status: "in_progress", category: "Specials", specialInstructions: "1 medium rare, 1 medium", modifiers: ["1x Medium Rare", "1x Medium"], prepTime: 22, cookingSteps: [{ step: "Prep steak", completed: true }, { step: "Season and rest", completed: true }, { step: "Grill steak", completed: false }, { step: "Prep shrimp", completed: true }, { step: "Sauté shrimp", completed: false }, { step: "Plate presentation", completed: false }] },
-      { id: "item-4-2", name: "Champagne Risotto", quantity: 2, status: "in_progress", category: "Sides", modifiers: [], prepTime: 18, cookingSteps: [{ step: "Toast rice", completed: true }, { step: "Add stock gradually", completed: true }, { step: "Finish with champagne", completed: false }, { step: "Add parmesan", completed: false }] }
+      { id: "item-4-1", name: "Surf & Turf Special", quantity: 2, status: "in_progress", category: "Specials", specialInstructions: "1 medium rare, 1 medium", modifiers: ["1x Medium Rare", "1x Medium"], prepTime: 22, prepStation: "Grill", cookingSteps: [{ step: "Prep steak", completed: true }, { step: "Season and rest", completed: true }, { step: "Grill steak", completed: false }, { step: "Prep shrimp", completed: true }, { step: "Sauté shrimp", completed: false }, { step: "Plate presentation", completed: false }] },
+      { id: "item-4-2", name: "Champagne Risotto", quantity: 2, status: "in_progress", category: "Sides", modifiers: [], prepTime: 18, prepStation: "Grill", cookingSteps: [{ step: "Toast rice", completed: true }, { step: "Add stock gradually", completed: true }, { step: "Finish with champagne", completed: false }, { step: "Add parmesan", completed: false }] }
     ]
   },
   {
@@ -656,7 +657,7 @@ export const demoKitchenOrders: DemoKitchenOrder[] = [
     status: "preparing",
     priority: "normal",
     items: [
-      { id: "item-5-1", name: "Coconut Shrimp", quantity: 3, status: "in_progress", category: "Appetizers", modifiers: [], prepTime: 10, cookingSteps: [{ step: "Bread shrimp", completed: true }, { step: "Fry until golden", completed: true }, { step: "Prep dipping sauce", completed: false }] }
+      { id: "item-5-1", name: "Coconut Shrimp", quantity: 3, status: "in_progress", category: "Appetizers", modifiers: [], prepTime: 10, prepStation: "Fry", cookingSteps: [{ step: "Bread shrimp", completed: true }, { step: "Fry until golden", completed: true }, { step: "Prep dipping sauce", completed: false }] }
     ]
   },
   {
@@ -669,8 +670,8 @@ export const demoKitchenOrders: DemoKitchenOrder[] = [
     status: "ready",
     priority: "normal",
     items: [
-      { id: "item-6-1", name: "Caesar Salad", quantity: 3, status: "completed", category: "Salads", modifiers: ["Grilled Chicken"], prepTime: 8, cookingSteps: [] },
-      { id: "item-6-2", name: "Iced Tea", quantity: 3, status: "completed", category: "Beverages", modifiers: [], prepTime: 2, cookingSteps: [] }
+      { id: "item-6-1", name: "Caesar Salad", quantity: 3, status: "completed", category: "Salads", modifiers: ["Grilled Chicken"], prepTime: 8, prepStation: "Salad", cookingSteps: [] },
+      { id: "item-6-2", name: "Iced Tea", quantity: 3, status: "completed", category: "Beverages", modifiers: [], prepTime: 2, prepStation: "Drinks", cookingSteps: [] }
     ]
   },
   {
@@ -683,8 +684,8 @@ export const demoKitchenOrders: DemoKitchenOrder[] = [
     status: "ready",
     priority: "rush",
     items: [
-      { id: "item-7-1", name: "Kids Chicken Fingers", quantity: 2, status: "completed", category: "Kids Menu", modifiers: ["Extra crispy"], prepTime: 10, cookingSteps: [] },
-      { id: "item-7-2", name: "Burger Deluxe", quantity: 2, status: "completed", category: "Mains", specialInstructions: "1 no onions", modifiers: ["1x No onions"], prepTime: 15, cookingSteps: [] }
+      { id: "item-7-1", name: "Kids Chicken Fingers", quantity: 2, status: "completed", category: "Kids Menu", modifiers: ["Extra crispy"], prepTime: 10, prepStation: "Fry", cookingSteps: [] },
+      { id: "item-7-2", name: "Burger Deluxe", quantity: 2, status: "completed", category: "Mains", specialInstructions: "1 no onions", modifiers: ["1x No onions"], prepTime: 15, prepStation: "Grill", cookingSteps: [] }
     ]
   }
 ];

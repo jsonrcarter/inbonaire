@@ -156,6 +156,10 @@ export function CheckoutWizard({
   
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('card');
   const [showPoolMode, setShowPoolMode] = useState(false);
+  const [showSplitPayment, setShowSplitPayment] = useState(false);
+  const [splitPayments, setSplitPayments] = useState<Array<{method: PaymentMethod; amount: number; cardLast4?: string}>>([]);
+  const [splitCurrentMethod, setSplitCurrentMethod] = useState<PaymentMethod>('card');
+  const [splitAmount, setSplitAmount] = useState('');
   const [poolCode, setPoolCode] = useState('');
   const [poolMembers, setPoolMembers] = useState<PoolMember[]>([
     { id: '1', name: "You", contribution: 0, paid: false }
@@ -220,6 +224,34 @@ export function CheckoutWizard({
     [total, totalPoolContributions]
   );
   
+  const splitTotalPaid = useMemo(() => 
+    splitPayments.reduce((sum, p) => sum + p.amount, 0),
+    [splitPayments]
+  );
+  
+  const splitRemaining = useMemo(() => 
+    Math.max(0, Math.round((total - splitTotalPaid) * 100) / 100),
+    [total, splitTotalPaid]
+  );
+  
+  const addSplitPayment = () => {
+    const amount = Number(splitAmount) || 0;
+    if (amount <= 0 || amount > splitRemaining) {
+      toast({ title: "Invalid amount", description: "Enter a valid amount up to the remaining balance", variant: "destructive" });
+      return;
+    }
+    setSplitPayments(prev => [...prev, { method: splitCurrentMethod, amount, cardLast4: splitCurrentMethod === 'card' ? cardLastFour : undefined }]);
+    setSplitAmount('');
+    setCardLastFour('');
+    if (splitRemaining - amount < 0.01) {
+      toast({ title: "Payment complete", description: "All payment methods added" });
+    }
+  };
+  
+  const removeSplitPayment = (index: number) => {
+    setSplitPayments(prev => prev.filter((_, i) => i !== index));
+  };
+  
   useEffect(() => {
     if (open) {
       setCurrentTab('summary');
@@ -243,6 +275,9 @@ export function CheckoutWizard({
       setGiftMessage('');
       setPaymentMethod('card');
       setShowPoolMode(false);
+      setShowSplitPayment(false);
+      setSplitPayments([]);
+      setSplitAmount('');
       setPoolMembers([{ id: '1', name: user?.fullName || user?.username || "You", contribution: 0, paid: false }]);
       setCardLastFour('');
       setCashAmount('');
@@ -383,6 +418,11 @@ export function CheckoutWizard({
       return poolRemaining < 0.01;
     }
     
+    // Split payment validation
+    if (showSplitPayment) {
+      return splitRemaining < 0.01;
+    }
+    
     if (orderType === 'gift' && paymentMethod !== 'wallet') {
       return false;
     }
@@ -452,8 +492,9 @@ export function CheckoutWizard({
       transactionFee: isBusinessPOS ? 0 : transactionFee,
       total,
       orderType,
-      paymentMethod: showPoolMode ? 'pool' : paymentMethod,
+      paymentMethod: showPoolMode ? 'pool' : showSplitPayment ? 'split' : paymentMethod,
       poolMembers: showPoolMode ? poolMembers : undefined,
+      splitPayments: showSplitPayment ? splitPayments : undefined,
       bookingDate,
       bookingTime,
       partySize: orderType === 'dine-in' ? partySize : undefined,
@@ -1085,7 +1126,102 @@ TOTAL: ${formatCurrency(total)}
             </TabsContent>
             
             <TabsContent value="payment" className="mt-4 space-y-4 pb-4">
-              {!showPoolMode ? (
+              {showSplitPayment ? (
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between">
+                    <h3 className="font-semibold flex items-center gap-2">
+                      <CreditCard className="h-5 w-5" />
+                      Split Payment
+                    </h3>
+                    <Button variant="ghost" size="sm" onClick={() => { setShowSplitPayment(false); setSplitPayments([]); }}>
+                      <X className="h-4 w-4" />
+                    </Button>
+                  </div>
+                  
+                  <div className="p-4 bg-muted/50 rounded-lg space-y-2">
+                    <div className="flex justify-between text-sm">
+                      <span>Order Total:</span>
+                      <span className="font-semibold">{formatCurrency(total)}</span>
+                    </div>
+                    <div className="flex justify-between text-sm">
+                      <span>Amount Paid:</span>
+                      <span className="text-green-600 font-semibold">{formatCurrency(splitTotalPaid)}</span>
+                    </div>
+                    <Separator />
+                    <div className="flex justify-between">
+                      <span className="font-medium">Remaining:</span>
+                      <span className={`font-bold ${splitRemaining < 0.01 ? 'text-green-600' : 'text-primary'}`}>
+                        {formatCurrency(splitRemaining)}
+                      </span>
+                    </div>
+                    <Progress value={(splitTotalPaid / total) * 100} className="h-2" />
+                  </div>
+                  
+                  {splitPayments.length > 0 && (
+                    <div className="space-y-2">
+                      <Label className="text-xs text-muted-foreground">Applied Payments</Label>
+                      {splitPayments.map((payment, idx) => (
+                        <div key={idx} className="flex items-center justify-between p-3 border rounded-lg">
+                          <div className="flex items-center gap-2">
+                            {payment.method === 'card' && <CreditCard className="h-4 w-4" />}
+                            {payment.method === 'cash' && <Banknote className="h-4 w-4" />}
+                            {payment.method === 'wallet' && <Wallet className="h-4 w-4" />}
+                            <span className="text-sm capitalize">{payment.method}{payment.cardLast4 ? ` ****${payment.cardLast4}` : ''}</span>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <span className="font-medium">{formatCurrency(payment.amount)}</span>
+                            <Button variant="ghost" size="sm" onClick={() => removeSplitPayment(idx)}>
+                              <X className="h-3 w-3" />
+                            </Button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  
+                  {splitRemaining >= 0.01 && (
+                    <div className="space-y-3 p-4 border rounded-lg">
+                      <Label>Add Payment Method</Label>
+                      <div className="grid grid-cols-3 gap-2">
+                        {['card', 'cash', 'wallet'].map((method) => (
+                          <Button
+                            key={method}
+                            variant={splitCurrentMethod === method ? 'default' : 'outline'}
+                            size="sm"
+                            onClick={() => setSplitCurrentMethod(method as PaymentMethod)}
+                            className="capitalize"
+                          >
+                            {method === 'card' && <CreditCard className="h-3 w-3 mr-1" />}
+                            {method === 'cash' && <Banknote className="h-3 w-3 mr-1" />}
+                            {method === 'wallet' && <Wallet className="h-3 w-3 mr-1" />}
+                            {method}
+                          </Button>
+                        ))}
+                      </div>
+                      {splitCurrentMethod === 'card' && (
+                        <Input
+                          placeholder="Last 4 digits"
+                          maxLength={4}
+                          value={cardLastFour}
+                          onChange={(e) => setCardLastFour(e.target.value.replace(/\D/g, ''))}
+                        />
+                      )}
+                      <div className="flex gap-2">
+                        <Input
+                          type="number"
+                          placeholder={`Amount (max ${formatCurrency(splitRemaining)})`}
+                          value={splitAmount}
+                          onChange={(e) => setSplitAmount(e.target.value)}
+                        />
+                        <Button onClick={addSplitPayment}>Add</Button>
+                      </div>
+                      <Button variant="outline" size="sm" className="w-full" onClick={() => setSplitAmount(splitRemaining.toFixed(2))}>
+                        Pay Remaining {formatCurrency(splitRemaining)}
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              ) : !showPoolMode ? (
                 <>
                   {orderType === 'gift' && (
                     <div className="p-3 bg-primary/10 rounded-lg border border-primary/20 flex items-center gap-2">
@@ -1160,11 +1296,18 @@ TOTAL: ${formatCurrency(total)}
                   </RadioGroup>
                   
                   {orderType !== 'gift' && (
-                    <Button variant="outline" className="w-full" onClick={() => setShowPoolMode(true)}
-                      data-testid="btn-pool-payment">
-                      <Users className="h-4 w-4 mr-2" />
-                      Pool Payment - Split with Friends
-                    </Button>
+                    <div className="flex gap-2">
+                      <Button variant="outline" className="flex-1" onClick={() => setShowPoolMode(true)}
+                        data-testid="btn-pool-payment">
+                        <Users className="h-4 w-4 mr-2" />
+                        Pool Payment
+                      </Button>
+                      <Button variant="outline" className="flex-1" onClick={() => setShowSplitPayment(true)}
+                        data-testid="btn-split-payment">
+                        <CreditCard className="h-4 w-4 mr-2" />
+                        Split Payment
+                      </Button>
+                    </div>
                   )}
                   
                   {paymentMethod === 'card' && (

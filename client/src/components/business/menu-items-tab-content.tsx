@@ -66,6 +66,8 @@ const mockMenuItems = [
   { id: 10, name: 'Spicy Wings', description: 'Crispy chicken wings tossed in our signature spicy sauce', price: 13.99, categoryId: 1, category: mockCategories[0], isPopular: true, isAvailable: true, dietaryTags: ['SPICY', 'GLUTEN_FREE'], imageUrl: null },
 ];
 
+const PREP_STATIONS = ['Grill', 'Fry', 'Salad', 'Dessert', 'Drinks', 'Expo'];
+
 const menuItemSchema = z.object({
   name: z.string().min(2, "Name must be at least 2 characters"),
   description: z.string().optional(),
@@ -82,6 +84,8 @@ const menuItemSchema = z.object({
   inventoryItemId: z.coerce.number().optional().nullable(),
   dietaryTags: z.array(z.string()).default([]),
   budgetEligible: z.boolean().default(false),
+  prepStation: z.string().optional(),
+  prepTimeMinutes: z.coerce.number().optional().default(10),
 });
 
 type MenuItemFormValues = z.infer<typeof menuItemSchema>;
@@ -139,6 +143,8 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
       inventoryItemId: null,
       dietaryTags: [],
       budgetEligible: false,
+      prepStation: '',
+      prepTimeMinutes: 10,
     },
   });
 
@@ -352,6 +358,8 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
       inventoryItemId: null,
       dietaryTags: [],
       budgetEligible: false,
+      prepStation: '',
+      prepTimeMinutes: 10,
     });
     setImageFile(null);
     setImagePreview(null);
@@ -376,6 +384,8 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
       inventoryItemId: item.inventoryItemId || null,
       dietaryTags: item.dietaryTags || [],
       budgetEligible: item.budgetEligible || false,
+      prepStation: item.prepStation || '',
+      prepTimeMinutes: item.prepTimeMinutes || 10,
     });
     setImageFile(null);
     setImagePreview(item.imageUrl || null);
@@ -673,6 +683,46 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
               </Badge>
             ))}
           </div>
+        </div>
+
+        {/* Prep Station & Prep Time */}
+        <div className="grid grid-cols-2 gap-4">
+          <FormField
+            control={form.control}
+            name="prepStation"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Prep Station</FormLabel>
+                <Select value={field.value || ''} onValueChange={field.onChange}>
+                  <FormControl>
+                    <SelectTrigger>
+                      <SelectValue placeholder="Select station" />
+                    </SelectTrigger>
+                  </FormControl>
+                  <SelectContent>
+                    <SelectItem value="">None</SelectItem>
+                    {PREP_STATIONS.map((station) => (
+                      <SelectItem key={station} value={station}>{station}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <FormDescription className="text-xs">Kitchen station for routing</FormDescription>
+              </FormItem>
+            )}
+          />
+          <FormField
+            control={form.control}
+            name="prepTimeMinutes"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Prep Time (min)</FormLabel>
+                <FormControl>
+                  <Input type="number" placeholder="10" {...field} value={field.value ?? ''} data-testid="input-preptime" />
+                </FormControl>
+                <FormDescription className="text-xs">Estimated cooking time</FormDescription>
+              </FormItem>
+            )}
+          />
         </div>
 
         {/* Popular & Available toggles */}
