@@ -38,7 +38,7 @@ import {
   Timer,
   TrendingUp
 } from "lucide-react";
-import { demoTables, demoReservations, demoFloorZones, demoWalls } from "@/lib/demo-data";
+// Demo data imports removed - using real API data only
 import { useOpenTabsStore } from "@/lib/open-tabs-store";
 import { formatCurrency } from "@/lib/utils/formatting";
 
@@ -126,64 +126,9 @@ const DEFAULT_COLORS: TableColorTheme = {
   zones: "rgba(219, 234, 254, 0.3)"
 };
 
-// Transform shared demo data to local format
-const mapDemoTableStatus = (status: string): Table['status'] => {
-  const statusMap: Record<string, Table['status']> = {
-    'available': 'available',
-    'occupied': 'active',
-    'reserved': 'reserved',
-    'cleaning': 'needs_cleaning'
-  };
-  return statusMap[status] || 'available';
-};
-
-const mockTables: Table[] = demoTables.map((t, idx) => ({
-  id: idx + 1,
-  number: t.number,
-  status: mapDemoTableStatus(t.status),
-  capacity: t.capacity,
-  shape: t.shape === 'square' ? 'square' : t.shape === 'circle' ? 'circle' : 'rectangle',
-  position: { x: t.x, y: t.y },
-  width: t.width,
-  height: t.height,
-  occupancy: t.status === 'occupied' ? Math.min(t.capacity, Math.ceil(t.capacity * 0.75)) : undefined,
-  reservation: t.reservation ? {
-    name: t.reservation.name,
-    time: t.reservation.time,
-    date: new Date().toISOString().split('T')[0],
-    guests: t.reservation.partySize
-  } : undefined
-}));
-
-const mockReservations: Reservation[] = demoReservations.map((r, idx) => ({
-  id: idx + 1,
-  name: r.customerName,
-  time: r.time,
-  date: r.date,
-  guests: r.partySize,
-  tableId: r.tableId ? mockTables.findIndex(t => demoTables.find(dt => dt.id === r.tableId)?.number === t.number) + 1 : null,
-  phone: r.phone,
-  status: r.status === 'pending' ? 'pending' : r.status === 'confirmed' ? 'confirmed' : 'canceled',
-  notes: r.notes
-}));
-
-const initialZones: Zone[] = demoFloorZones.map(z => ({
-  id: z.id,
-  name: z.name,
-  x: z.x,
-  y: z.y,
-  width: z.width,
-  height: z.height,
-  color: z.color
-}));
-
-const initialWalls: WallSegment[] = demoWalls.map(w => ({
-  id: w.id,
-  startX: w.x1,
-  startY: w.y1,
-  endX: w.x2,
-  endY: w.y2
-}));
+// Empty defaults - real data loaded from API
+const initialZones: Zone[] = [];
+const initialWalls: WallSegment[] = [];
 
 interface EnhancedFloorPlanProps {
   tables?: Table[];
@@ -195,8 +140,8 @@ interface EnhancedFloorPlanProps {
 }
 
 export function EnhancedFloorPlan({
-  tables = mockTables,
-  reservations = mockReservations,
+  tables: propTables,
+  reservations: propReservations,
   businessId,
   onTableSelect,
   onTableUpdate,
@@ -206,6 +151,36 @@ export function EnhancedFloorPlan({
   const canvasRef = useRef<HTMLDivElement>(null);
   const openTabsStore = useOpenTabsStore();
   const activeTabs = openTabsStore.getActiveTabs();
+
+  // Fetch real tables from API when businessId is provided
+  const { data: apiTables } = useQuery<any[]>({
+    queryKey: ['/api/floor-plan/tables', businessId],
+    queryFn: async () => {
+      if (!businessId) return [];
+      const res = await fetch(`/api/floor-plan/tables/${businessId}`, { credentials: 'include' });
+      if (!res.ok) return [];
+      return res.json();
+    },
+    enabled: !!businessId
+  });
+
+  // Transform API tables to component format, or use prop tables if provided
+  const tables: Table[] = propTables || (apiTables && apiTables.length > 0 
+    ? apiTables.map(t => ({
+        id: t.id,
+        number: t.tableNumber,
+        status: t.status as Table['status'],
+        capacity: t.capacity,
+        shape: t.shape as Table['shape'],
+        position: { x: t.x, y: t.y },
+        width: t.width,
+        height: t.height,
+        section: t.section
+      }))
+    : []
+  );
+
+  const reservations = propReservations || [];
   
   const getTableOpenTab = (tableNumber: string) => {
     return openTabsStore.getTabByTable(tableNumber, businessId || 0) ||
@@ -246,7 +221,13 @@ export function EnhancedFloorPlan({
   
   // Fetch real bookings/reservations for today
   const { data: apiBookings = [] } = useQuery<any[]>({
-    queryKey: [`/api/business/${businessId}/bookings`],
+    queryKey: ['/api/bookings/business', businessId],
+    queryFn: async () => {
+      if (!businessId) return [];
+      const res = await fetch(`/api/bookings/business/${businessId}`, { credentials: 'include' });
+      if (!res.ok) return [];
+      return res.json();
+    },
     enabled: !!businessId,
     refetchInterval: 30000, // Refresh every 30 seconds
   });
@@ -1088,6 +1069,12 @@ export function EnhancedFloorPlan({
                   <p className="font-medium">{selectedTable.occupancy} guests</p>
                 </div>
               )}
+              {selectedTable?.section && (
+                <div>
+                  <Label className="text-muted-foreground">Section</Label>
+                  <p className="font-medium">{selectedTable.section}</p>
+                </div>
+              )}
             </div>
 
             {selectedTable?.reservation && (
@@ -1187,6 +1174,53 @@ export function EnhancedFloorPlan({
                   <SelectItem value="reserved">Reserved</SelectItem>
                   <SelectItem value="active">Occupied</SelectItem>
                   <SelectItem value="needs_cleaning">Needs Cleaning</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-2">
+              <Label>Server Section (Optional)</Label>
+              <Select 
+                value={selectedTable?.section || "none"} 
+                onValueChange={async (v) => {
+                  if (selectedTable) {
+                    const newSection = v === "none" ? undefined : v;
+                    setLocalTables(prev => prev.map(t => 
+                      t.id === selectedTable.id ? { ...t, section: newSection } : t
+                    ));
+                    setSelectedTable(prev => prev ? { ...prev, section: newSection } : null);
+                    
+                    // Persist section to backend if table has a real ID
+                    if (selectedTable.id && businessId) {
+                      try {
+                        await fetch(`/api/floor-plan/tables/${selectedTable.id}/section`, {
+                          method: 'PATCH',
+                          headers: { 'Content-Type': 'application/json' },
+                          credentials: 'include',
+                          body: JSON.stringify({ section: newSection || null })
+                        });
+                      } catch (error) {
+                        console.error('Failed to save section:', error);
+                      }
+                    }
+                    
+                    toast({ title: "Section Updated", description: v === "none" ? "Table unassigned from section" : `Table assigned to ${v}` });
+                  }
+                }}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Not assigned" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">Not Assigned</SelectItem>
+                  {zones.map(zone => (
+                    <SelectItem key={zone.id} value={zone.name}>{zone.name}</SelectItem>
+                  ))}
+                  <SelectItem value="Section A">Section A</SelectItem>
+                  <SelectItem value="Section B">Section B</SelectItem>
+                  <SelectItem value="Section C">Section C</SelectItem>
+                  <SelectItem value="Bar Area">Bar Area</SelectItem>
+                  <SelectItem value="Patio">Patio</SelectItem>
                 </SelectContent>
               </Select>
             </div>

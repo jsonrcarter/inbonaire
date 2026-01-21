@@ -4,7 +4,9 @@ import { storage } from "./storage";
 import { setupAuth, hashPassword } from "./auth";
 import { format, addDays, subDays, addHours } from "date-fns";
 import { z } from "zod";
-import { BusinessCategory, InsertReview, insertUserFeedbackSchema, insertSupportTicketSchema, insertDealSchema, insertCommunityChallengeSchema } from "@shared/schema";
+import { BusinessCategory, InsertReview, insertUserFeedbackSchema, insertSupportTicketSchema, insertDealSchema, insertCommunityChallengeSchema, floorPlanTables } from "@shared/schema";
+import { db } from "./db";
+import { eq } from "drizzle-orm";
 import { getVapidPublicKey, sendNewDealNotification, sendNewEventNotification } from "./push-notifications";
 import { initializePermissions, authMiddleware, rbacMiddleware } from "./rbac";
 import { initializeFirebase, verifyFirebaseToken } from "./firebase";
@@ -10181,6 +10183,118 @@ app.post("/api/business/setup", async (req, res) => {
     } catch (error: any) {
       console.error('Failed to modify order items:', error);
       res.status(500).json({ error: error.message || 'Failed to modify order items' });
+    }
+  });
+
+  // Floor Plan Tables API - Get tables for a business (Feature 30)
+  app.get('/api/floor-plan/tables/:businessId', authMiddleware, async (req, res) => {
+    try {
+      const businessId = parseInt(req.params.businessId);
+      if (isNaN(businessId)) {
+        return res.status(400).json({ error: 'Invalid business ID' });
+      }
+      
+      const tables = await db
+        .select()
+        .from(floorPlanTables)
+        .where(eq(floorPlanTables.businessId, businessId))
+        .orderBy(floorPlanTables.tableNumber);
+      
+      res.json(tables);
+    } catch (error: any) {
+      console.error('Failed to fetch floor plan tables:', error);
+      res.status(500).json({ error: error.message || 'Failed to fetch tables' });
+    }
+  });
+
+  // Floor Plan Tables - Update table section (Feature 30)
+  app.patch('/api/floor-plan/tables/:tableId/section', authMiddleware, async (req, res) => {
+    try {
+      const tableId = parseInt(req.params.tableId);
+      const { section } = req.body;
+      
+      if (isNaN(tableId)) {
+        return res.status(400).json({ error: 'Invalid table ID' });
+      }
+      
+      const [updatedTable] = await db
+        .update(floorPlanTables)
+        .set({ section: section || null, updatedAt: new Date() })
+        .where(eq(floorPlanTables.id, tableId))
+        .returning();
+      
+      if (!updatedTable) {
+        return res.status(404).json({ error: 'Table not found' });
+      }
+      
+      res.json(updatedTable);
+    } catch (error: any) {
+      console.error('Failed to update table section:', error);
+      res.status(500).json({ error: error.message || 'Failed to update table section' });
+    }
+  });
+
+  // Floor Plan Tables - Bulk create/update tables
+  app.post('/api/floor-plan/tables/:businessId', authMiddleware, async (req, res) => {
+    try {
+      const businessId = parseInt(req.params.businessId);
+      const { tables } = req.body;
+      
+      if (isNaN(businessId)) {
+        return res.status(400).json({ error: 'Invalid business ID' });
+      }
+      
+      if (!tables || !Array.isArray(tables)) {
+        return res.status(400).json({ error: 'Tables array required' });
+      }
+      
+      // Upsert tables
+      const results = [];
+      for (const table of tables) {
+        if (table.id) {
+          // Update existing
+          const [updated] = await db
+            .update(floorPlanTables)
+            .set({
+              tableNumber: table.number || table.tableNumber,
+              capacity: table.capacity,
+              status: table.status,
+              x: table.position?.x ?? table.x,
+              y: table.position?.y ?? table.y,
+              width: table.width,
+              height: table.height,
+              shape: table.shape,
+              section: table.section,
+              updatedAt: new Date()
+            })
+            .where(eq(floorPlanTables.id, table.id))
+            .returning();
+          if (updated) results.push(updated);
+        } else {
+          // Insert new
+          const [inserted] = await db
+            .insert(floorPlanTables)
+            .values({
+              businessId,
+              tableNumber: table.number || table.tableNumber || `T${Date.now()}`,
+              capacity: table.capacity || 2,
+              status: table.status || 'available',
+              x: table.position?.x ?? table.x ?? 0,
+              y: table.position?.y ?? table.y ?? 0,
+              width: table.width || 80,
+              height: table.height || 80,
+              shape: table.shape || 'square',
+              section: table.section
+            })
+            .returning();
+          results.push(inserted);
+        }
+      }
+      
+      res.json(results);
+    } catch (error: any) {
+      console.error('Failed to save floor plan tables:', error);
+      res.status(500).json({ error: error.message || 'Failed to save tables' });
     }
   });
 
