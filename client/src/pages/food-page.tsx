@@ -45,6 +45,8 @@ export default function FoodPage() {
   const [glutenFreeFilterActive, setGlutenFreeFilterActive] = useState(false);
   const [healthyChoiceFilterActive, setHealthyChoiceFilterActive] = useState(false);
   const [budgetFilterActive, setBudgetFilterActive] = useState(false);
+  const [seasonalFilterActive, setSeasonalFilterActive] = useState(false);
+  const [specialFilterActive, setSpecialFilterActive] = useState(false);
   const BUDGET_LIMIT = 14.00;
   const [emblaRef, emblaApi] = useEmblaCarousel({ loop: true });
   const [showSponsoredPopup, setShowSponsoredPopup] = useState(false);
@@ -136,6 +138,8 @@ export default function FoodPage() {
   const toggleGlutenFreeFilter = () => setGlutenFreeFilterActive(!glutenFreeFilterActive);
   const toggleHealthyChoiceFilter = () => setHealthyChoiceFilterActive(!healthyChoiceFilterActive);
   const toggleBudgetFilter = () => setBudgetFilterActive(!budgetFilterActive);
+  const toggleSeasonalFilter = () => setSeasonalFilterActive(!seasonalFilterActive);
+  const toggleSpecialFilter = () => setSpecialFilterActive(!specialFilterActive);
 
   // Auto-scroll for sponsored slideshow
   useEffect(() => {
@@ -369,10 +373,14 @@ export default function FoodPage() {
             healthyChoiceActive={healthyChoiceFilterActive}
             budgetActive={budgetFilterActive}
             budgetLimit={BUDGET_LIMIT}
+            seasonalActive={seasonalFilterActive}
+            specialActive={specialFilterActive}
             onToggleVegan={toggleVeganFilter}
             onToggleGlutenFree={toggleGlutenFreeFilter}
             onToggleHealthyChoice={toggleHealthyChoiceFilter}
             onToggleBudget={toggleBudgetFilter}
+            onToggleSeasonal={toggleSeasonalFilter}
+            onToggleSpecial={toggleSpecialFilter}
           />
 
           {/* Category Filters - 1x1 Grid Style matching Shopping page */}
@@ -496,7 +504,19 @@ export default function FoodPage() {
                             />
                           )}
                           <div className="flex-1 min-w-0">
-                            <h3 className="font-semibold text-sm truncate">{item.name}</h3>
+                            <div className="flex items-center gap-1 mb-1">
+                              <h3 className="font-semibold text-sm truncate">{item.name}</h3>
+                              {item.isSeasonal && (
+                                <Badge variant="outline" className="text-[10px] px-1 py-0 bg-orange-50 text-orange-700 border-orange-200">
+                                  🍂
+                                </Badge>
+                              )}
+                              {item.isSpecial && (
+                                <Badge variant="outline" className="text-[10px] px-1 py-0 bg-amber-50 text-amber-700 border-amber-200">
+                                  ⭐
+                                </Badge>
+                              )}
+                            </div>
                             <p className="text-xs text-muted-foreground truncate">{item.business?.name}</p>
                             <p className="font-bold text-green-600 mt-1">${parseFloat(item.price).toFixed(2)}</p>
                           </div>
@@ -556,6 +576,8 @@ export default function FoodPage() {
                       setGlutenFreeFilterActive(false);
                       setHealthyChoiceFilterActive(false);
                       setBudgetFilterActive(false);
+                      setSeasonalFilterActive(false);
+                      setSpecialFilterActive(false);
                     }}
                   >
                     {t('food.clearFilters')}
@@ -625,6 +647,16 @@ export default function FoodPage() {
                       </p>
 
                       <div className="flex flex-wrap gap-2">
+                        {item.isSeasonal && (
+                          <Badge variant="outline" className="bg-orange-50 text-orange-700 border-orange-200">
+                            🍂 Seasonal
+                          </Badge>
+                        )}
+                        {item.isSpecial && (
+                          <Badge variant="outline" className="bg-amber-50 text-amber-700 border-amber-200">
+                            ⭐ Chef's Special
+                          </Badge>
+                        )}
                         {item.isVegan && (
                           <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200">
                             🌱 Vegan
@@ -778,13 +810,21 @@ export default function FoodPage() {
                 )}
               </div>
 
-              {selectedMenuItem?.dietaryTags?.length > 0 && (
-                <div className="flex flex-wrap gap-2">
-                  {selectedMenuItem.dietaryTags.map((tag: string, idx: number) => (
-                    <Badge key={idx} variant="outline">{tag}</Badge>
-                  ))}
-                </div>
-              )}
+              <div className="flex flex-wrap gap-2">
+                {selectedMenuItem?.isSeasonal && (
+                  <Badge variant="outline" className="bg-orange-50 text-orange-700 border-orange-200">
+                    🍂 Seasonal
+                  </Badge>
+                )}
+                {selectedMenuItem?.isSpecial && (
+                  <Badge variant="outline" className="bg-amber-50 text-amber-700 border-amber-200">
+                    ⭐ Chef's Special
+                  </Badge>
+                )}
+                {selectedMenuItem?.dietaryTags?.map((tag: string, idx: number) => (
+                  <Badge key={idx} variant="outline">{tag}</Badge>
+                ))}
+              </div>
 
               <div className="flex gap-3 pt-2">
                 <Button 
