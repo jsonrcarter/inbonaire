@@ -1,0 +1,403 @@
+import { useState } from "react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Separator } from "@/components/ui/separator";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { 
+  Users, 
+  Clock, 
+  DollarSign, 
+  CreditCard, 
+  Plus, 
+  Minus, 
+  Trash2, 
+  QrCode,
+  Receipt,
+  Percent,
+  UserPlus,
+  CheckCircle,
+  AlertCircle
+} from "lucide-react";
+import { OpenTab, useOpenTabsStore } from "@/lib/open-tabs-store";
+import { formatCurrency } from "@/lib/utils/formatting";
+import { useToast } from "@/hooks/use-toast";
+
+interface PoolWindowProps {
+  open: boolean;
+  onClose: () => void;
+  tableNumber: string;
+  tableCapacity: number;
+  tableStatus?: 'available' | 'reserved' | 'active' | 'needs_cleaning';
+  occupancy?: number;
+  tab: OpenTab | null;
+  onAddItems?: () => void;
+  onCloseTab?: () => void;
+  onStatusChange?: (status: 'available' | 'reserved' | 'active' | 'needs_cleaning') => void;
+}
+
+export function PoolWindow({
+  open,
+  onClose,
+  tableNumber,
+  tableCapacity,
+  tableStatus = 'available',
+  occupancy,
+  tab,
+  onAddItems,
+  onCloseTab,
+  onStatusChange
+}: PoolWindowProps) {
+  const { toast } = useToast();
+  const openTabsStore = useOpenTabsStore();
+  const [tipPercent, setTipPercent] = useState<number>(() => {
+    // Initialize from tab's tip amount if available
+    if (tab?.tipAmount && tab.total > 0) {
+      return Math.round((tab.tipAmount / tab.total) * 100);
+    }
+    return 18;
+  });
+  const [customTip, setCustomTip] = useState<string>("");
+  const [newParticipantName, setNewParticipantName] = useState("");
+
+  const subtotal = tab?.total || 0;
+  const tipAmount = customTip ? parseFloat(customTip) || 0 : (subtotal * tipPercent / 100);
+  const grandTotal = subtotal + tipAmount;
+
+  const handleUpdateQuantity = (itemId: string, delta: number) => {
+    if (!tab) return;
+    const item = tab.items.find(i => i.id === itemId);
+    if (!item) return;
+    const newQty = item.quantity + delta;
+    if (newQty <= 0) {
+      openTabsStore.removeItemFromTab(tab.id, itemId);
+    } else {
+      openTabsStore.updateItemQuantity(tab.id, itemId, newQty);
+    }
+  };
+
+  const handleRemoveItem = (itemId: string) => {
+    if (!tab) return;
+    openTabsStore.removeItemFromTab(tab.id, itemId);
+    toast({ title: "Item removed from tab" });
+  };
+
+  const handleAddParticipant = () => {
+    if (!tab || !newParticipantName.trim()) return;
+    openTabsStore.addParticipant(tab.id, {
+      id: `P-${Date.now()}`,
+      name: newParticipantName.trim()
+    });
+    setNewParticipantName("");
+    toast({ title: "Participant added", description: `${newParticipantName} joined the pool` });
+  };
+
+  const handleSetTip = (percent: number) => {
+    setTipPercent(percent);
+    setCustomTip("");
+    if (tab) {
+      openTabsStore.setTip(tab.id, subtotal * percent / 100);
+    }
+  };
+
+  const handleCloseAndPay = () => {
+    if (tab) {
+      openTabsStore.closeTab(tab.id);
+    }
+    toast({ 
+      title: "Tab Closed", 
+      description: `Payment of ${formatCurrency(grandTotal)} processed for Table ${tableNumber}` 
+    });
+    onCloseTab?.();
+    onClose();
+  };
+
+  const getPaymentStatus = () => {
+    if (!tab) return { status: 'no_tab', label: 'No Active Tab', color: 'bg-gray-100 text-gray-700' };
+    if (tab.status === 'closed') return { status: 'paid', label: 'Paid', color: 'bg-green-100 text-green-700' };
+    if (tab.total > 0) return { status: 'pending', label: 'Payment Pending', color: 'bg-yellow-100 text-yellow-700' };
+    return { status: 'active', label: 'Tab Open', color: 'bg-blue-100 text-blue-700' };
+  };
+
+  const paymentStatus = getPaymentStatus();
+
+  return (
+    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-w-2xl max-h-[90vh] overflow-hidden flex flex-col">
+        <DialogHeader className="flex-shrink-0">
+          <div className="flex items-center justify-between">
+            <DialogTitle className="text-xl flex items-center gap-2">
+              <Users className="h-5 w-5" />
+              Pool Window - Table {tableNumber}
+            </DialogTitle>
+            <Badge className={paymentStatus.color}>
+              {paymentStatus.status === 'pending' && <AlertCircle className="h-3 w-3 mr-1" />}
+              {paymentStatus.status === 'paid' && <CheckCircle className="h-3 w-3 mr-1" />}
+              {paymentStatus.label}
+            </Badge>
+          </div>
+        </DialogHeader>
+
+        <ScrollArea className="flex-1 -mx-6 px-6">
+          <div className="space-y-4 pb-4">
+            {/* Pool Code & Table Info */}
+            <div className="grid grid-cols-2 gap-4">
+              <div className="p-4 bg-gradient-to-br from-green-50 to-emerald-50 dark:from-green-950/30 dark:to-emerald-950/30 rounded-lg border border-green-200 dark:border-green-800">
+                <Label className="text-green-700 dark:text-green-300 flex items-center gap-1 mb-2">
+                  <QrCode className="h-4 w-4" />
+                  Pool Code
+                </Label>
+                <p className="text-2xl font-mono font-bold text-green-600 dark:text-green-400 tracking-wider">
+                  {tab?.poolCode || 'N/A'}
+                </p>
+                <p className="text-xs text-muted-foreground mt-1">
+                  Share this code with guests to join the pool
+                </p>
+              </div>
+
+              <div className="p-4 bg-gray-50 dark:bg-gray-900 rounded-lg border space-y-2">
+                <div className="flex justify-between text-sm">
+                  <span className="text-muted-foreground flex items-center gap-1">
+                    <Users className="h-3 w-3" /> Capacity
+                  </span>
+                  <span className="font-medium">{tableCapacity} guests</span>
+                </div>
+                <div className="flex justify-between text-sm">
+                  <span className="text-muted-foreground flex items-center gap-1">
+                    <Users className="h-3 w-3" /> Seated
+                  </span>
+                  <span className="font-medium">{occupancy || 0} guests</span>
+                </div>
+                <div className="flex justify-between text-sm">
+                  <span className="text-muted-foreground flex items-center gap-1">
+                    <Clock className="h-3 w-3" /> Opened
+                  </span>
+                  <span className="font-medium">
+                    {tab?.openedAt ? new Date(tab.openedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '--:--'}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {/* Table Status Control */}
+            <div className="p-3 bg-gray-50 dark:bg-gray-900 rounded-lg border">
+              <Label className="text-sm text-muted-foreground mb-2 block">Table Status</Label>
+              <div className="flex gap-2">
+                {(['available', 'reserved', 'active', 'needs_cleaning'] as const).map((status) => (
+                  <Button
+                    key={status}
+                    size="sm"
+                    variant={tableStatus === status ? "default" : "outline"}
+                    className={`flex-1 text-xs ${
+                      status === 'available' ? 'data-[active=true]:bg-green-600' :
+                      status === 'reserved' ? 'data-[active=true]:bg-blue-600' :
+                      status === 'active' ? 'data-[active=true]:bg-orange-600' :
+                      'data-[active=true]:bg-yellow-600'
+                    }`}
+                    data-active={tableStatus === status}
+                    onClick={() => onStatusChange?.(status)}
+                  >
+                    {status === 'needs_cleaning' ? 'Cleaning' : status.charAt(0).toUpperCase() + status.slice(1)}
+                  </Button>
+                ))}
+              </div>
+            </div>
+
+            {/* Participants */}
+            {tab?.isPoolPayment && (
+              <div className="p-4 bg-blue-50 dark:bg-blue-950/20 rounded-lg border border-blue-200 dark:border-blue-800">
+                <Label className="text-blue-700 dark:text-blue-300 flex items-center gap-1 mb-3">
+                  <UserPlus className="h-4 w-4" />
+                  Pool Participants ({tab.participants?.length || 0})
+                </Label>
+                <div className="flex flex-wrap gap-2 mb-3">
+                  {tab.participants?.map((p) => (
+                    <Badge key={p.id} variant="secondary" className="px-3 py-1">
+                      {p.name}
+                      {p.contributedAmount > 0 && (
+                        <span className="ml-1 text-green-600">({formatCurrency(p.contributedAmount)})</span>
+                      )}
+                    </Badge>
+                  ))}
+                  {(!tab.participants || tab.participants.length === 0) && (
+                    <span className="text-sm text-muted-foreground">No participants added yet</span>
+                  )}
+                </div>
+                <div className="flex gap-2">
+                  <Input 
+                    placeholder="Add participant name..."
+                    value={newParticipantName}
+                    onChange={(e) => setNewParticipantName(e.target.value)}
+                    onKeyDown={(e) => e.key === 'Enter' && handleAddParticipant()}
+                    className="flex-1"
+                  />
+                  <Button size="sm" onClick={handleAddParticipant} disabled={!newParticipantName.trim()}>
+                    <Plus className="h-4 w-4" />
+                  </Button>
+                </div>
+              </div>
+            )}
+
+            <Separator />
+
+            {/* Order Items */}
+            <div>
+              <div className="flex items-center justify-between mb-3">
+                <Label className="text-lg flex items-center gap-2">
+                  <Receipt className="h-4 w-4" />
+                  Order Items ({tab?.items?.length || 0})
+                </Label>
+                <Button size="sm" variant="outline" onClick={onAddItems}>
+                  <Plus className="h-4 w-4 mr-1" /> Add Items
+                </Button>
+              </div>
+
+              {tab?.items && tab.items.length > 0 ? (
+                <div className="space-y-2 max-h-48 overflow-y-auto">
+                  {tab.items.map((item) => (
+                    <div 
+                      key={item.id} 
+                      className="flex items-center justify-between p-3 bg-gray-50 dark:bg-gray-900 rounded-lg border"
+                    >
+                      <div className="flex-1">
+                        <p className="font-medium">{item.name}</p>
+                        {item.modifiers && item.modifiers.length > 0 && (
+                          <p className="text-xs text-muted-foreground">
+                            {item.modifiers.join(', ')}
+                          </p>
+                        )}
+                        <p className="text-sm text-muted-foreground">
+                          {formatCurrency(item.price)} each
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-3">
+                        <div className="flex items-center gap-1">
+                          <Button 
+                            size="icon" 
+                            variant="outline" 
+                            className="h-7 w-7"
+                            onClick={() => handleUpdateQuantity(item.id, -1)}
+                          >
+                            <Minus className="h-3 w-3" />
+                          </Button>
+                          <span className="w-8 text-center font-medium">{item.quantity}</span>
+                          <Button 
+                            size="icon" 
+                            variant="outline" 
+                            className="h-7 w-7"
+                            onClick={() => handleUpdateQuantity(item.id, 1)}
+                          >
+                            <Plus className="h-3 w-3" />
+                          </Button>
+                        </div>
+                        <p className="font-bold w-20 text-right">
+                          {formatCurrency(item.price * item.quantity)}
+                        </p>
+                        <Button 
+                          size="icon" 
+                          variant="ghost" 
+                          className="h-7 w-7 text-red-500 hover:text-red-700"
+                          onClick={() => handleRemoveItem(item.id)}
+                        >
+                          <Trash2 className="h-3 w-3" />
+                        </Button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="p-8 text-center text-muted-foreground bg-gray-50 dark:bg-gray-900 rounded-lg border border-dashed">
+                  <Receipt className="h-8 w-8 mx-auto mb-2 opacity-50" />
+                  <p>No items ordered yet</p>
+                  <Button size="sm" variant="link" onClick={onAddItems}>
+                    Add items from the menu
+                  </Button>
+                </div>
+              )}
+            </div>
+
+            <Separator />
+
+            {/* Tip Selection */}
+            <div className="p-4 bg-amber-50 dark:bg-amber-950/20 rounded-lg border border-amber-200 dark:border-amber-800">
+              <Label className="text-amber-700 dark:text-amber-300 flex items-center gap-1 mb-3">
+                <Percent className="h-4 w-4" />
+                Tip
+              </Label>
+              <div className="flex gap-2 mb-3">
+                {[15, 18, 20, 25].map((pct) => (
+                  <Button 
+                    key={pct}
+                    size="sm"
+                    variant={tipPercent === pct && !customTip ? "default" : "outline"}
+                    onClick={() => handleSetTip(pct)}
+                    className="flex-1"
+                  >
+                    {pct}%
+                  </Button>
+                ))}
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="text-sm text-muted-foreground">Custom:</span>
+                <div className="relative flex-1">
+                  <DollarSign className="absolute left-2 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                  <Input 
+                    type="number"
+                    placeholder="0.00"
+                    value={customTip}
+                    onChange={(e) => {
+                      setCustomTip(e.target.value);
+                      if (tab && e.target.value) {
+                        openTabsStore.setTip(tab.id, parseFloat(e.target.value) || 0);
+                      }
+                    }}
+                    className="pl-7"
+                  />
+                </div>
+                <span className="text-sm font-medium w-24 text-right">
+                  = {formatCurrency(tipAmount)}
+                </span>
+              </div>
+            </div>
+
+            {/* Payment Summary */}
+            <div className="p-4 bg-gradient-to-br from-gray-100 to-gray-50 dark:from-gray-800 dark:to-gray-900 rounded-lg border-2 space-y-2">
+              <div className="flex justify-between text-sm">
+                <span className="text-muted-foreground">Subtotal</span>
+                <span className="font-medium">{formatCurrency(subtotal)}</span>
+              </div>
+              <div className="flex justify-between text-sm">
+                <span className="text-muted-foreground">Tip</span>
+                <span className="font-medium">{formatCurrency(tipAmount)}</span>
+              </div>
+              <Separator />
+              <div className="flex justify-between text-lg">
+                <span className="font-bold">Grand Total</span>
+                <span className="font-bold text-green-600">{formatCurrency(grandTotal)}</span>
+              </div>
+            </div>
+          </div>
+        </ScrollArea>
+
+        {/* Actions */}
+        <div className="flex-shrink-0 pt-4 border-t">
+          <div className="grid grid-cols-2 gap-2">
+            <Button variant="secondary" className="w-full" onClick={onClose}>
+              Close Window
+            </Button>
+            <Button 
+              className="w-full bg-green-600 hover:bg-green-700" 
+              onClick={handleCloseAndPay}
+              disabled={!tab || subtotal === 0}
+            >
+              <CreditCard className="h-4 w-4 mr-2" />
+              Close & Pay {formatCurrency(grandTotal)}
+            </Button>
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}

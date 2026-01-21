@@ -41,6 +41,7 @@ import {
 // Demo data imports removed - using real API data only
 import { useOpenTabsStore } from "@/lib/open-tabs-store";
 import { formatCurrency } from "@/lib/utils/formatting";
+import { PoolWindow } from "./pool-window";
 
 interface Reservation {
   id: number;
@@ -307,6 +308,7 @@ export function EnhancedFloorPlan({
   const [showZoneDialog, setShowZoneDialog] = useState(false);
   const [pendingZoneName, setPendingZoneName] = useState("");
   const [pendingZoneServer, setPendingZoneServer] = useState("");
+  const [showPoolWindow, setShowPoolWindow] = useState(false);
   
   // Wall drawing state
   const [isDrawingWall, setIsDrawingWall] = useState(false);
@@ -424,7 +426,8 @@ export function EnhancedFloorPlan({
     }
     
     setSelectedTable(table);
-    setShowTableDetails(true);
+    // Open Pool Window for all table clicks
+    setShowPoolWindow(true);
     onTableSelect?.(table);
   };
 
@@ -1137,24 +1140,18 @@ export function EnhancedFloorPlan({
                       </div>
                     )}
                     <div className="flex gap-2 mt-3">
-                      <Button size="sm" variant="outline" className="flex-1" onClick={() => {
-                        toast({ title: "Add Items", description: "Navigate to POS to add items to this table's tab" });
-                      }}>
-                        Add Items
-                      </Button>
-                      <Button size="sm" className="flex-1 bg-green-600 hover:bg-green-700" onClick={() => {
-                        if (tableTab) {
-                          openTabsStore.closeTab(tableTab.id);
-                          toast({ title: "Tab Closed", description: `Tab for Table ${selectedTable.number} has been closed` });
-                        } else {
-                          toast({ title: "Close Tab", description: "Ready to process payment for this table" });
-                        }
-                      }}>
-                        Close Tab
+                      <Button 
+                        size="sm" 
+                        className="flex-1 bg-blue-600 hover:bg-blue-700" 
+                        onClick={() => {
+                          setShowPoolWindow(true);
+                        }}
+                      >
+                        View Pool Details
                       </Button>
                     </div>
                     <p className="text-xs text-muted-foreground text-center mt-2">
-                      Click "Close Tab" to process payment or split bill
+                      Click to view full pool window with all order items and payment options
                     </p>
                   </div>
                 </div>
@@ -1407,6 +1404,28 @@ export function EnhancedFloorPlan({
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Pool Window */}
+      {selectedTable && (
+        <PoolWindow
+          open={showPoolWindow}
+          onClose={() => setShowPoolWindow(false)}
+          tableNumber={selectedTable.number}
+          tableCapacity={selectedTable.capacity}
+          tableStatus={selectedTable.status}
+          occupancy={selectedTable.occupancy}
+          tab={getTableOpenTab(selectedTable.number) || null}
+          onAddItems={() => {
+            toast({ title: "Add Items", description: "Navigate to POS to add items to this table's tab" });
+          }}
+          onCloseTab={() => {
+            handleChangeTableStatus(selectedTable.id, 'needs_cleaning');
+          }}
+          onStatusChange={(newStatus) => {
+            handleChangeTableStatus(selectedTable.id, newStatus);
+          }}
+        />
+      )}
     </div>
   );
 }
