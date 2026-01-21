@@ -3139,6 +3139,38 @@ app.post("/api/business/setup", async (req, res) => {
     }
   });
 
+  // Search inBonaire businesses for supplier linking (authenticated users only)
+  app.get("/api/businesses/search/suppliers", authMiddleware, async (req, res) => {
+    try {
+      const query = (req.query.q as string || '').toLowerCase().trim();
+      
+      if (query.length < 2) {
+        return res.json([]);
+      }
+      
+      // Get all businesses and filter by name/accountNumber
+      const allBusinesses = await storage.getBusinesses();
+      const results = allBusinesses
+        .filter(b => 
+          b.name.toLowerCase().includes(query) ||
+          (b.accountNumber && b.accountNumber.toLowerCase().includes(query))
+        )
+        .slice(0, 10) // Limit to 10 results
+        .map(b => ({
+          id: b.id,
+          name: b.name,
+          accountNumber: b.accountNumber,
+          type: b.type,
+          logoUrl: b.logoUrl
+        }));
+      
+      res.json(results);
+    } catch (error: any) {
+      logger.error('Error searching businesses for suppliers:', error);
+      res.status(500).json({ message: "Failed to search businesses" });
+    }
+  });
+
   app.get("/api/businesses/:id", async (req, res) => {
     try {
       const id = parseInt(req.params.id);

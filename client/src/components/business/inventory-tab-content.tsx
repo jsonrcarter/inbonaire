@@ -55,104 +55,6 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Progress } from "@/components/ui/progress";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 
-// Mock inventory items
-const mockInventoryItems = [
-  { 
-    id: 1, 
-    name: 'Espresso Beans', 
-    barcode: '8410005011010', 
-    quantity: 3, 
-    unit: 'bags', 
-    category: 'Coffee',
-    supplier: 'BeanCo',
-    reorderPoint: 10,
-    imageUrl: null,
-    lastRestocked: new Date('2023-04-10'),
-    consumptionRate: 15, // units per week 
-    trend: 'up',
-    price: 9.99,
-    daysToStockout: 2, // days until stockout at current consumption rate
-  },
-  { 
-    id: 2, 
-    name: 'Oat Milk', 
-    barcode: '8076809523738', 
-    quantity: 6, 
-    unit: 'cartons', 
-    category: 'Beverages',
-    supplier: 'DairyFree Inc.',
-    reorderPoint: 10,
-    imageUrl: null,
-    lastRestocked: new Date('2023-04-15'),
-    consumptionRate: 12,
-    trend: 'down',
-    price: 3.99,
-    daysToStockout: 4
-  },
-  { 
-    id: 3, 
-    name: 'Red Wine - Cabernet', 
-    barcode: '3760204540098', 
-    quantity: 5, 
-    unit: 'bottles', 
-    category: 'Alcohol',
-    supplier: 'Wine Valley',
-    reorderPoint: 12,
-    imageUrl: null,
-    lastRestocked: new Date('2023-04-05'),
-    consumptionRate: 7,
-    trend: 'stable',
-    price: 18.99,
-    daysToStockout: 5
-  },
-  { 
-    id: 4, 
-    name: 'Vanilla Syrup', 
-    barcode: '8076800195057', 
-    quantity: 4, 
-    unit: 'bottles', 
-    category: 'Syrups',
-    supplier: 'SweetCo',
-    reorderPoint: 10,
-    imageUrl: null,
-    lastRestocked: new Date('2023-04-01'),
-    consumptionRate: 5,
-    trend: 'up',
-    price: 7.99,
-    daysToStockout: 6
-  },
-  { 
-    id: 5, 
-    name: 'Bread Flour', 
-    barcode: '0016000275836', 
-    quantity: 2, 
-    unit: 'bags', 
-    category: 'Baking',
-    supplier: 'Flour Mills',
-    reorderPoint: 8,
-    imageUrl: null,
-    lastRestocked: new Date('2023-04-12'),
-    consumptionRate: 6,
-    trend: 'down',
-    price: 4.99,
-    daysToStockout: 2
-  },
-  { 
-    id: 6, 
-    name: 'Coffee Beans - Decaf', 
-    barcode: '0311646126333', 
-    quantity: 20, 
-    unit: 'bags', 
-    category: 'Coffee',
-    supplier: 'BeanCo',
-    reorderPoint: 10,
-    imageUrl: null,
-    lastRestocked: new Date('2023-04-08'),
-    consumptionRate: 3,
-    trend: 'stable',
-    price: 10.99
-  },
-];
 
 // Item form schema
 const itemSchema = z.object({
@@ -202,6 +104,46 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
   }>>([]);
   const [isProcessingBulk, setIsProcessingBulk] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
+  
+  // Supplier search state
+  const [supplierSearchQuery, setSupplierSearchQuery] = useState('');
+  const [showSupplierDropdown, setShowSupplierDropdown] = useState(false);
+  const [supplierSearchResults, setSupplierSearchResults] = useState<Array<{
+    id: number;
+    name: string;
+    accountNumber?: string;
+    type: string;
+    logoUrl?: string;
+  }>>([]);
+  const [isSearchingSuppliers, setIsSearchingSuppliers] = useState(false);
+  
+  // Debounced supplier search
+  React.useEffect(() => {
+    const searchTimer = setTimeout(async () => {
+      if (supplierSearchQuery.length >= 2) {
+        setIsSearchingSuppliers(true);
+        try {
+          const response = await fetch(`/api/businesses/search/suppliers?q=${encodeURIComponent(supplierSearchQuery)}`, {
+            credentials: 'include'
+          });
+          if (response.ok) {
+            const results = await response.json();
+            setSupplierSearchResults(results);
+            setShowSupplierDropdown(results.length > 0);
+          }
+        } catch (error) {
+          console.error('Error searching suppliers:', error);
+        } finally {
+          setIsSearchingSuppliers(false);
+        }
+      } else {
+        setSupplierSearchResults([]);
+        setShowSupplierDropdown(false);
+      }
+    }, 300);
+    
+    return () => clearTimeout(searchTimer);
+  }, [supplierSearchQuery]);
 
   // Forms for adding items
   const addItemForm = useForm<ItemFormValues>({
@@ -247,8 +189,8 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
         price: parseFloat(item.price) || 0
       }));
     }
-    // Use mock data for demonstration when no real inventory exists
-    return mockInventoryItems;
+    // Return empty array when no real inventory exists
+    return [];
   }, [rawInventoryItems]);
 
   const handleScan = (data: BarcodeData) => {
@@ -1205,10 +1147,64 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
                   render={({ field }) => (
                     <FormItem>
                       <FormLabel>Supplier (Optional)</FormLabel>
-                      <div className="space-y-2">
+                      <div className="space-y-2 relative">
                         <FormControl>
-                          <Input placeholder="Supplier name or search inBonaire business..." {...field} />
+                          <div className="relative">
+                            <Input 
+                              placeholder="Search inBonaire businesses or enter supplier name..." 
+                              {...field}
+                              value={addItemForm.watch('linkedBusinessId') ? addItemForm.watch('linkedBusinessName') : supplierSearchQuery || field.value}
+                              onChange={(e) => {
+                                const value = e.target.value;
+                                setSupplierSearchQuery(value);
+                                field.onChange(value);
+                                if (addItemForm.watch('linkedBusinessId')) {
+                                  addItemForm.setValue('linkedBusinessId', undefined);
+                                  addItemForm.setValue('linkedBusinessName', '');
+                                }
+                              }}
+                              onFocus={() => {
+                                if (supplierSearchResults.length > 0) {
+                                  setShowSupplierDropdown(true);
+                                }
+                              }}
+                              disabled={!!addItemForm.watch('linkedBusinessId')}
+                            />
+                            {isSearchingSuppliers && (
+                              <Loader2 className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 animate-spin text-muted-foreground" />
+                            )}
+                          </div>
                         </FormControl>
+                        
+                        {/* Supplier search dropdown */}
+                        {showSupplierDropdown && supplierSearchResults.length > 0 && !addItemForm.watch('linkedBusinessId') && (
+                          <div className="absolute z-50 w-full bg-popover border rounded-md shadow-lg mt-1 max-h-48 overflow-y-auto">
+                            {supplierSearchResults.map((business) => (
+                              <button
+                                key={business.id}
+                                type="button"
+                                className="w-full px-3 py-2 text-left hover:bg-accent flex items-center gap-2 text-sm"
+                                onClick={() => {
+                                  addItemForm.setValue('linkedBusinessId', business.id);
+                                  addItemForm.setValue('linkedBusinessName', business.name);
+                                  addItemForm.setValue('supplier', business.name);
+                                  setShowSupplierDropdown(false);
+                                  setSupplierSearchQuery('');
+                                }}
+                              >
+                                <Building2 className="h-4 w-4 text-muted-foreground flex-shrink-0" />
+                                <div className="flex-1 min-w-0">
+                                  <p className="font-medium truncate">{business.name}</p>
+                                  {business.accountNumber && (
+                                    <p className="text-xs text-muted-foreground">#{business.accountNumber}</p>
+                                  )}
+                                </div>
+                                <Badge variant="outline" className="text-xs flex-shrink-0">{business.type}</Badge>
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                        
                         {addItemForm.watch('linkedBusinessId') ? (
                           <div className="flex items-center gap-2 p-2 bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 rounded-md">
                             <Building2 className="h-4 w-4 text-green-600" />
@@ -1223,6 +1219,8 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
                               onClick={() => {
                                 addItemForm.setValue('linkedBusinessId', undefined);
                                 addItemForm.setValue('linkedBusinessName', '');
+                                addItemForm.setValue('supplier', '');
+                                setSupplierSearchQuery('');
                               }}
                             >
                               <X className="h-3 w-3" />
@@ -1231,7 +1229,7 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
                         ) : (
                           <div className="flex items-center gap-1 text-xs text-muted-foreground">
                             <Link2 className="h-3 w-3" />
-                            <span>Tip: Enter an inBonaire business name to link as supplier</span>
+                            <span>Search inBonaire businesses to link as supplier (min 2 characters)</span>
                           </div>
                         )}
                       </div>

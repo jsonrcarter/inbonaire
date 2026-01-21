@@ -56,6 +56,18 @@ export default function FoodPage() {
   const [selectedMenuItem, setSelectedMenuItem] = useState<any>(null);
   const [showMenuItemPopup, setShowMenuItemPopup] = useState(false);
 
+  // Fetch menu items for selected restaurant
+  const { data: menuItems = [], isLoading: menuItemsLoading } = useQuery({
+    queryKey: ["/api/menu-items", selectedRestaurant?.id],
+    queryFn: async () => {
+      if (!selectedRestaurant?.id) return [];
+      const res = await fetch(`/api/menu-items/${selectedRestaurant.id}`);
+      if (!res.ok) return [];
+      return res.json();
+    },
+    enabled: !!selectedRestaurant?.id
+  });
+
   // Fetch restaurants
   const { data: restaurants = [], isLoading: restaurantsLoading } = useQuery({
     queryKey: ["/api/businesses", { type: "RESTAURANT" }], 
@@ -171,69 +183,6 @@ export default function FoodPage() {
     { id: "BAKERY", label: t('food.categories.bakery', 'Bakery'), icon: Cake }
   ];
 
-  // Sample menu items for popup (fallback if no real menu available)
-  const sampleMenuItems = [
-    {
-      id: 1,
-      name: "Grilled Fish Special",
-      description: "Fresh local fish grilled to perfection with island spices",
-      price: 28.00,
-      category: "Main Course",
-      isVegan: false,
-      isGlutenFree: true,
-      isHealthy: true
-    },
-    {
-      id: 2,
-      name: "Caribbean Lobster",
-      description: "Lobster tail with garlic butter and coconut rice",
-      price: 45.00,
-      category: "Seafood",
-      isVegan: false,
-      isGlutenFree: false,
-      isHealthy: false
-    },
-    {
-      id: 3,
-      name: "Vegan Paradise Bowl",
-      description: "Fresh vegetables, quinoa, and tropical fruits",
-      price: 22.00,
-      category: "Vegan",
-      isVegan: true,
-      isGlutenFree: true,
-      isHealthy: true
-    },
-    {
-      id: 4,
-      name: "Island BBQ Ribs",
-      description: "Slow-cooked ribs with house-made BBQ sauce",
-      price: 32.00,
-      category: "Main Course",
-      isVegan: false,
-      isGlutenFree: false,
-      isHealthy: false
-    },
-    {
-      id: 5,
-      name: "Tropical Fruit Salad",
-      description: "Fresh seasonal fruits with mint and lime",
-      price: 12.00,
-      category: "Dessert",
-      isVegan: true,
-      isGlutenFree: true,
-      isHealthy: true
-    },
-    {
-      id: 6,
-      name: "Coconut Shrimp",
-      description: "Crispy coconut-crusted shrimp with mango sauce",
-      price: 24.00,
-      category: "Appetizer",
-      isVegan: false,
-      isGlutenFree: false,
-      isHealthy: false
-    }
-  ];
 
   // Filter restaurants based on category, search query, and dietary preferences
   const filteredRestaurants = restaurants.filter((restaurant: any) => {
@@ -632,7 +581,20 @@ export default function FoodPage() {
             </DialogHeader>
 
             <div className="flex-1 overflow-y-auto py-4 space-y-3">
-              {sampleMenuItems.map((item) => (
+              {menuItemsLoading ? (
+                <div className="flex items-center justify-center py-12">
+                  <div className="animate-spin w-8 h-8 border-4 border-primary border-t-transparent rounded-full" />
+                </div>
+              ) : menuItems.length === 0 ? (
+                <div className="flex flex-col items-center justify-center py-12 text-center">
+                  <div className="text-4xl mb-4">🍽️</div>
+                  <h3 className="text-lg font-semibold text-muted-foreground">No Menu Available</h3>
+                  <p className="text-sm text-muted-foreground mt-2">
+                    This restaurant hasn't added their menu items yet.
+                  </p>
+                </div>
+              ) : (
+                menuItems.map((item: any) => (
                 <div key={item.id} className="border rounded-lg p-4 hover:shadow-md transition-shadow bg-card">
                   <div className="flex justify-between items-start gap-4">
                     <div className="flex-1">
@@ -677,12 +639,12 @@ export default function FoodPage() {
 
                     <div className="flex-shrink-0 text-right flex flex-col items-end gap-2">
                       <span className="font-bold text-xl text-primary">
-                        ${item.price.toFixed(2)}
+                        ${parseFloat(item.price || 0).toFixed(2)}
                       </span>
                       <Button
                         size="sm"
                         onClick={() => handleAddToCart(
-                          { id: item.id, name: item.name, price: item.price.toString() },
+                          { id: item.id, name: item.name, price: (item.price || 0).toString() },
                           selectedRestaurant
                         )}
                       >
@@ -692,7 +654,8 @@ export default function FoodPage() {
                     </div>
                   </div>
                 </div>
-              ))}
+              ))
+              )}
             </div>
 
             <div className="pt-4 border-t mt-auto">

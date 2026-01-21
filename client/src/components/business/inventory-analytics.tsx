@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { 
   Card, 
   CardContent, 
@@ -61,10 +61,8 @@ const processConsumptionData = (items: InventoryItemAnalytics[], transactions: a
         t.transactionType === 'CONSUMPTION'
       );
       
-      // Calculate weekly usage from transactions or estimate from current stock
-      const weeklyUsage = itemTransactions.length > 0 
-        ? itemTransactions.reduce((sum, t) => sum + t.quantity, 0)
-        : Math.floor(item.currentStock * 0.2); // Fallback estimate based on current stock
+      // Calculate weekly usage strictly from real transactions (no fallback estimates)
+      const weeklyUsage = itemTransactions.reduce((sum, t) => sum + t.quantity, 0);
       
       // Calculate percent change (if we have enough data)
       const lastWeekUsage = itemTransactions
@@ -124,9 +122,128 @@ export const InventoryAnalytics = ({
 }: InventoryAnalyticsProps) => {
   const [timeframe, setTimeframe] = useState("week");
   const [activeTab, setActiveTab] = useState("consumption");
+  const [comparisonMode, setComparisonMode] = useState<"week" | "month">("week");
+  const [showComparison, setShowComparison] = useState(true);
+  const [hoveredData, setHoveredData] = useState<any>(null);
   
   // Generate analytics data from real transactions when available
   const topConsumedItems = processConsumptionData(inventoryItems, transactions);
+  
+  // Check if we have real transaction data for comparison reports
+  const hasComparisonData = transactions && transactions.length > 0 && 
+    transactions.some(t => t.transactionType === 'CONSUMPTION');
+
+  // Generate comparison data from real transactions only (memoized to prevent re-render changes)
+  const comparisonData = useMemo(() => {
+    // If no real transaction data, return empty array - UI will show empty state
+    if (!hasComparisonData) {
+      return [];
+    }
+    
+    const now = new Date();
+    
+    if (comparisonMode === "week") {
+      // Week-over-week: Compare each day of this week vs same day last week
+      const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+      
+      // Get start of current week (Sunday)
+      const currentWeekStart = new Date(now);
+      currentWeekStart.setDate(now.getDate() - now.getDay());
+      currentWeekStart.setHours(0, 0, 0, 0);
+      
+      // Get start of previous week
+      const previousWeekStart = new Date(currentWeekStart);
+      previousWeekStart.setDate(currentWeekStart.getDate() - 7);
+      
+      return dayNames.map((dayName, dayIndex) => {
+        // Calculate exact dates for current and previous week
+        const currentPeriodDate = new Date(currentWeekStart);
+        currentPeriodDate.setDate(currentWeekStart.getDate() + dayIndex);
+        
+        const previousPeriodDate = new Date(previousWeekStart);
+        previousPeriodDate.setDate(previousWeekStart.getDate() + dayIndex);
+        
+        // Calculate consumption for each period from transactions
+        let currentValue = 0;
+        let previousValue = 0;
+        
+        transactions.forEach(t => {
+          if (t.transactionType !== 'CONSUMPTION') return;
+          const transDate = new Date(t.transactionDate);
+          const transDateStr = transDate.toDateString();
+          
+          if (transDateStr === currentPeriodDate.toDateString()) {
+            currentValue += t.quantity;
+          } else if (transDateStr === previousPeriodDate.toDateString()) {
+            previousValue += t.quantity;
+          }
+        });
+        
+        const percentChange = previousValue > 0 
+          ? Math.round(((currentValue - previousValue) / previousValue) * 100) 
+          : currentValue > 0 ? 100 : 0;
+        
+        return {
+          name: dayName,
+          current: currentValue,
+          previous: previousValue,
+          percentChange
+        };
+      });
+    } else {
+      // Month-over-month: Compare each week of this month vs same week last month
+      const weeks = ['Week 1', 'Week 2', 'Week 3', 'Week 4'];
+      
+      // Get start of current month
+      const currentMonthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+      currentMonthStart.setHours(0, 0, 0, 0);
+      
+      // Get start of previous month
+      const previousMonthStart = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+      previousMonthStart.setHours(0, 0, 0, 0);
+      
+      return weeks.map((weekName, weekIndex) => {
+        // Calculate date ranges for current and previous month's weeks
+        const currentWeekStart = new Date(currentMonthStart);
+        currentWeekStart.setDate(currentMonthStart.getDate() + weekIndex * 7);
+        const currentWeekEnd = new Date(currentWeekStart);
+        currentWeekEnd.setDate(currentWeekStart.getDate() + 6);
+        currentWeekEnd.setHours(23, 59, 59, 999);
+        
+        const previousWeekStart = new Date(previousMonthStart);
+        previousWeekStart.setDate(previousMonthStart.getDate() + weekIndex * 7);
+        const previousWeekEnd = new Date(previousWeekStart);
+        previousWeekEnd.setDate(previousWeekStart.getDate() + 6);
+        previousWeekEnd.setHours(23, 59, 59, 999);
+        
+        // Calculate consumption for each period from transactions
+        let currentValue = 0;
+        let previousValue = 0;
+        
+        transactions.forEach(t => {
+          if (t.transactionType !== 'CONSUMPTION') return;
+          const transDate = new Date(t.transactionDate);
+          
+          if (transDate >= currentWeekStart && transDate <= currentWeekEnd) {
+            currentValue += t.quantity;
+          } else if (transDate >= previousWeekStart && transDate <= previousWeekEnd) {
+            previousValue += t.quantity;
+          }
+        });
+        
+        const percentChange = previousValue > 0 
+          ? Math.round(((currentValue - previousValue) / previousValue) * 100) 
+          : currentValue > 0 ? 100 : 0;
+        
+        return {
+          name: weekName,
+          current: currentValue,
+          previous: previousValue,
+          percentChange
+        };
+      });
+    }
+  }, [comparisonMode, transactions, hasComparisonData]);
   
   // Create data for pie chart (inventory health)
   const inventoryHealthData = [
@@ -147,48 +264,39 @@ export const InventoryAnalytics = ({
     }
   ];
   
-  // Generate consumption rate data over time from real transactions when available
+  // Check if consumption transaction data exists
+  const hasConsumptionTransactions = transactions && transactions.length > 0 && 
+    transactions.some(t => t.transactionType === 'CONSUMPTION');
+
+  // Generate consumption rate data strictly from real transactions (no fallback estimates)
   const generateConsumptionRateData = () => {
     const days = timeframe === 'week' 
       ? ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
       : Array.from({ length: 30 }, (_, i) => `Day ${i+1}`);
     
-    // If we have transactions, try to use them for more accurate data
-    if (transactions && transactions.length > 0) {
-      return days.map(day => {
-        const data: any = { name: day };
-        topConsumedItems.forEach(item => {
-          // Filter transactions for this item and day
-          const dayIndex = days.indexOf(day);
-          const now = new Date();
-          const targetDate = new Date();
-          targetDate.setDate(now.getDate() - (timeframe === 'week' ? 6 - dayIndex : 29 - dayIndex));
-          
-          // Get transactions for this date
-          const dayTransactions = transactions.filter(t => {
-            if (t.itemId !== item.id || t.transactionType !== 'CONSUMPTION') return false;
-            const transDate = new Date(t.transactionDate);
-            return transDate.toDateString() === targetDate.toDateString();
-          });
-          
-          // Calculate consumption for this day
-          const dayConsumption = dayTransactions.reduce((sum, t) => sum + t.quantity, 0);
-          data[item.name] = dayConsumption || 0;
+    // Only generate data from real transactions
+    return days.map(day => {
+      const data: any = { name: day };
+      topConsumedItems.forEach(item => {
+        // Filter transactions for this item and day
+        const dayIndex = days.indexOf(day);
+        const now = new Date();
+        const targetDate = new Date();
+        targetDate.setDate(now.getDate() - (timeframe === 'week' ? 6 - dayIndex : 29 - dayIndex));
+        
+        // Get transactions for this date
+        const dayTransactions = (transactions || []).filter(t => {
+          if (t.itemId !== item.id || t.transactionType !== 'CONSUMPTION') return false;
+          const transDate = new Date(t.transactionDate);
+          return transDate.toDateString() === targetDate.toDateString();
         });
-        return data;
+        
+        // Calculate consumption for this day (0 if no transactions)
+        const dayConsumption = dayTransactions.reduce((sum, t) => sum + t.quantity, 0);
+        data[item.name] = dayConsumption;
       });
-    } else {
-      // Fallback to mock data if no transactions available
-      return days.map(day => {
-        const data: any = { name: day };
-        topConsumedItems.forEach(item => {
-          const base = item.weeklyUsage / (timeframe === 'week' ? 7 : 30);
-          // Add some random variance
-          data[item.name] = Math.max(0, base + (Math.random() - 0.5) * base);
-        });
-        return data;
-      });
-    }
+      return data;
+    });
   };
   
   const consumptionRateData = generateConsumptionRateData();
@@ -235,6 +343,7 @@ export const InventoryAnalytics = ({
               <TabsTrigger value="consumption">Consumption</TabsTrigger>
               <TabsTrigger value="health">Stock Health</TabsTrigger>
               <TabsTrigger value="alerts">Restock Alerts</TabsTrigger>
+              <TabsTrigger value="comparison">Comparison</TabsTrigger>
             </TabsList>
             
             <Select value={timeframe} onValueChange={setTimeframe}>
@@ -249,6 +358,20 @@ export const InventoryAnalytics = ({
           </div>
           
           <TabsContent value="consumption" className="space-y-6">
+            {!hasConsumptionTransactions ? (
+              <div className="w-full py-12 flex flex-col items-center justify-center bg-muted/30 rounded-lg border-2 border-dashed">
+                <PieChartIcon className="h-16 w-16 text-muted-foreground/50 mb-4" />
+                <h4 className="text-lg font-medium text-muted-foreground">No Consumption Data Available</h4>
+                <p className="text-sm text-muted-foreground mt-2 max-w-md text-center">
+                  Start recording inventory consumption transactions to see usage analytics, 
+                  top consumed items, and consumption trends over time.
+                </p>
+                <p className="text-xs text-muted-foreground mt-4">
+                  Add transactions in the Overview tab to begin tracking consumption patterns.
+                </p>
+              </div>
+            ) : (
+              <>
             {/* Top Consumed Items */}
             <div>
               <h3 className="text-lg font-medium mb-4">Top Consumed Items</h3>
@@ -311,18 +434,25 @@ export const InventoryAnalytics = ({
                 </ResponsiveContainer>
               </div>
               <p className="text-sm text-muted-foreground mt-2">
-                This chart shows the daily consumption rate for your top {topConsumedItems.length} items.
-                {transactions && transactions.length > 0 ? (
-                  <span className="ml-1 text-green-500 font-medium">
-                    Based on real transaction data.
-                  </span>
+                {hasConsumptionTransactions ? (
+                  <>
+                    This chart shows the daily consumption rate for your top {topConsumedItems.length} items.
+                    <span className="ml-1 text-green-500 font-medium">
+                      Based on real transaction data.
+                    </span>
+                  </>
                 ) : (
-                  <span className="ml-1 italic">
-                    Using estimates based on current stock levels. Add transactions for more accurate data.
-                  </span>
+                  <>
+                    No consumption transaction data available. 
+                    <span className="ml-1 italic">
+                      Add consumption transactions in the Overview tab to see usage trends.
+                    </span>
+                  </>
                 )}
               </p>
             </div>
+              </>
+            )}
           </TabsContent>
           
           <TabsContent value="health" className="space-y-6">
@@ -486,6 +616,225 @@ export const InventoryAnalytics = ({
                 </div>
               )}
             </div>
+          </TabsContent>
+          
+          <TabsContent value="comparison" className="space-y-6">
+            {/* Comparison Controls */}
+            <div className="flex flex-wrap items-center gap-4 p-4 bg-muted/30 rounded-lg">
+              <div className="flex items-center gap-2">
+                <label className="text-sm font-medium">Compare:</label>
+                <Select value={comparisonMode} onValueChange={(v: "week" | "month") => setComparisonMode(v)}>
+                  <SelectTrigger className="w-40">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="week">Week over Week</SelectItem>
+                    <SelectItem value="month">Month over Month</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              
+              <div className="flex items-center gap-2">
+                <label className="text-sm font-medium">Show Previous Period:</label>
+                <Button
+                  variant={showComparison ? "default" : "outline"}
+                  size="sm"
+                  onClick={() => setShowComparison(!showComparison)}
+                >
+                  {showComparison ? "On" : "Off"}
+                </Button>
+              </div>
+            </div>
+            
+            {/* Week-over-Week / Month-over-Month Comparison Chart */}
+            <div>
+              <h3 className="text-lg font-medium mb-4">
+                {comparisonMode === "week" ? "Week-over-Week" : "Month-over-Month"} Consumption Comparison
+              </h3>
+              
+              {!hasComparisonData ? (
+                <div className="w-full h-[350px] flex flex-col items-center justify-center bg-muted/30 rounded-lg border-2 border-dashed">
+                  <BarChart3 className="h-16 w-16 text-muted-foreground/50 mb-4" />
+                  <h4 className="text-lg font-medium text-muted-foreground">No Comparison Data Available</h4>
+                  <p className="text-sm text-muted-foreground mt-2 max-w-md text-center">
+                    Comparison reports require transaction history. Start recording inventory consumption 
+                    transactions to see week-over-week and month-over-month comparisons.
+                  </p>
+                  <p className="text-xs text-muted-foreground mt-4">
+                    Add transactions in the Overview tab to begin tracking consumption patterns.
+                  </p>
+                </div>
+              ) : (
+                <>
+                  <div className="w-full h-[350px]">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <BarChart
+                        data={comparisonData.map(d => ({
+                          ...d,
+                          previous: showComparison ? d.previous : 0
+                        }))}
+                        margin={{ top: 20, right: 30, left: 20, bottom: 5 }}
+                        onMouseMove={(e) => {
+                          if (e?.activePayload?.[0]) {
+                            setHoveredData(e.activePayload[0].payload);
+                          }
+                        }}
+                        onMouseLeave={() => setHoveredData(null)}
+                      >
+                        <CartesianGrid strokeDasharray="3 3" />
+                        <XAxis dataKey="name" />
+                        <YAxis />
+                        <Tooltip 
+                          content={({ active, payload, label }) => {
+                            if (active && payload && payload.length) {
+                              const data = payload[0].payload;
+                              return (
+                                <div className="bg-popover border rounded-lg p-3 shadow-lg">
+                                  <p className="font-medium text-sm">{label}</p>
+                                  <div className="mt-2 space-y-1">
+                                    <p className="text-sm text-primary">
+                                      Current: <span className="font-bold">{data.current} units</span>
+                                    </p>
+                                    {showComparison && (
+                                      <>
+                                        <p className="text-sm text-muted-foreground">
+                                          Previous: <span className="font-bold">{data.previous} units</span>
+                                        </p>
+                                        <p className={`text-sm font-medium ${data.percentChange >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                                          {data.percentChange >= 0 ? '▲' : '▼'} {Math.abs(data.percentChange)}% change
+                                        </p>
+                                      </>
+                                    )}
+                                  </div>
+                                </div>
+                              );
+                            }
+                            return null;
+                          }}
+                        />
+                        <Legend />
+                        <Bar 
+                          dataKey="current" 
+                          name={comparisonMode === "week" ? "This Week" : "This Month"} 
+                          fill="#0088FE" 
+                          radius={[4, 4, 0, 0]}
+                        />
+                        {showComparison && (
+                          <Bar 
+                            dataKey="previous" 
+                            name={comparisonMode === "week" ? "Last Week" : "Last Month"} 
+                            fill="#8884d8" 
+                            radius={[4, 4, 0, 0]}
+                            opacity={0.6}
+                          />
+                        )}
+                      </BarChart>
+                    </ResponsiveContainer>
+                  </div>
+                  
+                  {/* Summary Stats */}
+                  {hoveredData && (
+                    <div className="mt-4 p-4 bg-muted/50 rounded-lg flex items-center justify-center gap-8">
+                      <div className="text-center">
+                        <p className="text-sm text-muted-foreground">Selected Period</p>
+                        <p className="text-xl font-bold">{hoveredData.name}</p>
+                      </div>
+                      <div className="text-center">
+                        <p className="text-sm text-muted-foreground">Current</p>
+                        <p className="text-xl font-bold text-primary">{hoveredData.current} units</p>
+                      </div>
+                      {showComparison && (
+                        <>
+                          <div className="text-center">
+                            <p className="text-sm text-muted-foreground">Previous</p>
+                            <p className="text-xl font-bold text-muted-foreground">{hoveredData.previous} units</p>
+                          </div>
+                          <div className="text-center">
+                            <p className="text-sm text-muted-foreground">Change</p>
+                            <p className={`text-xl font-bold ${hoveredData.percentChange >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                              {hoveredData.percentChange >= 0 ? '+' : ''}{hoveredData.percentChange}%
+                            </p>
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
+            
+            {/* Comparison Insights - Only show when data available */}
+            {hasComparisonData && comparisonData.length > 0 && (
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <Card className="bg-green-50 dark:bg-green-900/20 border-green-200 dark:border-green-800">
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-sm text-green-700 dark:text-green-400 flex items-center gap-2">
+                    <TrendingUp className="h-4 w-4" />
+                    Most Improved Day
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  {(() => {
+                    const bestDay = comparisonData.reduce((best, day) => 
+                      day.percentChange > best.percentChange ? day : best, 
+                      comparisonData[0]
+                    );
+                    return (
+                      <>
+                        <p className="font-medium">{bestDay?.name || 'N/A'}</p>
+                        <p className="text-sm text-muted-foreground">
+                          {bestDay?.percentChange >= 0 ? '+' : ''}{bestDay?.percentChange || 0}% vs previous {comparisonMode}
+                        </p>
+                      </>
+                    );
+                  })()}
+                </CardContent>
+              </Card>
+              
+              <Card className="bg-blue-50 dark:bg-blue-900/20 border-blue-200 dark:border-blue-800">
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-sm text-blue-700 dark:text-blue-400 flex items-center gap-2">
+                    <BarChart3 className="h-4 w-4" />
+                    Total Consumption
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <p className="font-medium">
+                    {comparisonData.reduce((sum, day) => sum + day.current, 0)} units
+                  </p>
+                  <p className="text-sm text-muted-foreground">
+                    Previous: {comparisonData.reduce((sum, day) => sum + day.previous, 0)} units
+                  </p>
+                </CardContent>
+              </Card>
+              
+              <Card className="bg-amber-50 dark:bg-amber-900/20 border-amber-200 dark:border-amber-800">
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-sm text-amber-700 dark:text-amber-400 flex items-center gap-2">
+                    <ArrowRight className="h-4 w-4" />
+                    Average Change
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <p className="font-medium">
+                    {(() => {
+                      const avgChange = comparisonData.length > 0 
+                        ? Math.round(comparisonData.reduce((sum, d) => sum + d.percentChange, 0) / comparisonData.length)
+                        : 0;
+                      return `${avgChange >= 0 ? '+' : ''}${avgChange}%`;
+                    })()}
+                  </p>
+                  <p className="text-sm text-muted-foreground">vs previous {comparisonMode}</p>
+                </CardContent>
+              </Card>
+            </div>
+            )}
+            
+            {hasComparisonData && (
+            <p className="text-sm text-muted-foreground text-center">
+              Hover over the chart bars to see detailed comparison data. Toggle comparison mode to switch between week-over-week and month-over-month analysis.
+            </p>
+            )}
           </TabsContent>
         </Tabs>
       </CardContent>
