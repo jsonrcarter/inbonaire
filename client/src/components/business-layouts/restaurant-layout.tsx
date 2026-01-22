@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -40,7 +40,9 @@ import {
   ChevronDown,
   Lock,
   Heart,
-  Play
+  Play,
+  Check,
+  Settings2
 } from "lucide-react";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { PasswordVerificationModal } from "@/components/profile-editors";
@@ -262,6 +264,19 @@ export function RestaurantLayout({
   const [selectedMenuItemSize, setSelectedMenuItemSize] = useState<string>("");
   const [showPasswordVerification, setShowPasswordVerification] = useState(false);
   const [showVideoPopup, setShowVideoPopup] = useState(false);
+  const [selectedModifiers, setSelectedModifiers] = useState<Array<{id: number; name: string; price: number; groupId: number; groupName: string}>>([]);
+
+  // Fetch modifier groups for selected menu item
+  const { data: menuItemModifierGroups = [] } = useQuery<any[]>({
+    queryKey: ['/api/menu-items', selectedMenuItem?.id, 'modifier-groups'],
+    queryFn: async () => {
+      if (!selectedMenuItem?.id) return [];
+      const res = await fetch(`/api/menu-items/${selectedMenuItem.id}/modifier-groups`, { credentials: 'include' });
+      if (!res.ok) return [];
+      return res.json();
+    },
+    enabled: !!selectedMenuItem?.id && showMenuItemDetails
+  });
   
   const handlePasswordVerified = () => {
     setShowPasswordVerification(false);
@@ -940,6 +955,7 @@ export function RestaurantLayout({
                             setSelectedMenuItem(item);
                             setShowMenuItemDetails(true);
                             setSelectedMenuItemSize("");
+                            setSelectedModifiers([]);
                           }}
                         >
                           <div className="flex gap-4">
@@ -1411,6 +1427,124 @@ export function RestaurantLayout({
                     </p>
                   </div>
 
+                  {/* Modifier Groups Selection */}
+                  {menuItemModifierGroups.length > 0 && (
+                    <div className="space-y-3 pt-4 border-t">
+                      <Label className="text-base font-medium flex items-center gap-2">
+                        <Settings2 className="h-4 w-4 text-muted-foreground" />
+                        Customize Your Order
+                      </Label>
+                      <div className="space-y-4">
+                        {menuItemModifierGroups.map((group: any) => (
+                          <div key={group.id} className="border rounded-lg p-3 bg-muted/20">
+                            <div className="flex items-center justify-between mb-2">
+                              <span className="font-medium text-sm">{group.name}</span>
+                              {group.isRequired && (
+                                <Badge variant="destructive" className="text-xs">Required</Badge>
+                              )}
+                              {!group.isRequired && (
+                                <Badge variant="secondary" className="text-xs">Optional</Badge>
+                              )}
+                            </div>
+                            {group.description && (
+                              <p className="text-xs text-muted-foreground mb-2">{group.description}</p>
+                            )}
+                            <div className="space-y-2">
+                              {(group.modifiers || []).filter((m: any) => m.isActive !== false).map((modifier: any) => {
+                                const isSelected = selectedModifiers.some(m => m.id === modifier.id);
+                                const priceAdjustment = parseFloat(modifier.price || modifier.priceAdjustment || '0');
+                                
+                                const handleModifierToggle = () => {
+                                  if (group.selectionType === 'single') {
+                                    setSelectedModifiers(prev => {
+                                      const withoutGroup = prev.filter(m => m.groupId !== group.id);
+                                      if (isSelected) {
+                                        return withoutGroup;
+                                      }
+                                      return [...withoutGroup, {
+                                        id: modifier.id,
+                                        name: modifier.name,
+                                        price: priceAdjustment,
+                                        groupId: group.id,
+                                        groupName: group.name
+                                      }];
+                                    });
+                                  } else {
+                                    setSelectedModifiers(prev => {
+                                      if (isSelected) {
+                                        return prev.filter(m => m.id !== modifier.id);
+                                      }
+                                      const groupSelections = prev.filter(m => m.groupId === group.id).length;
+                                      if (group.maxSelections && groupSelections >= group.maxSelections) {
+                                        toast({ 
+                                          title: "Maximum selections reached", 
+                                          description: `You can only select ${group.maxSelections} options from ${group.name}`,
+                                          variant: "destructive"
+                                        });
+                                        return prev;
+                                      }
+                                      return [...prev, {
+                                        id: modifier.id,
+                                        name: modifier.name,
+                                        price: priceAdjustment,
+                                        groupId: group.id,
+                                        groupName: group.name
+                                      }];
+                                    });
+                                  }
+                                };
+
+                                return (
+                                  <div 
+                                    key={modifier.id}
+                                    onClick={handleModifierToggle}
+                                    className={`flex items-center justify-between p-2 rounded cursor-pointer transition-colors ${
+                                      isSelected 
+                                        ? 'bg-primary/20 border border-primary' 
+                                        : 'bg-background hover:bg-muted/50 border border-transparent'
+                                    }`}
+                                  >
+                                    <div className="flex items-center gap-2">
+                                      <div className={`w-4 h-4 rounded ${group.selectionType === 'single' ? 'rounded-full' : ''} border-2 flex items-center justify-center ${
+                                        isSelected ? 'border-primary bg-primary' : 'border-muted-foreground'
+                                      }`}>
+                                        {isSelected && (
+                                          <Check className="h-3 w-3 text-white" />
+                                        )}
+                                      </div>
+                                      <span className="text-sm">{modifier.name}</span>
+                                    </div>
+                                    {priceAdjustment > 0 && (
+                                      <span className="text-sm text-primary font-medium">
+                                        +${priceAdjustment.toFixed(2)}
+                                      </span>
+                                    )}
+                                    {priceAdjustment < 0 && (
+                                      <span className="text-sm text-green-600 font-medium">
+                                        -${Math.abs(priceAdjustment).toFixed(2)}
+                                      </span>
+                                    )}
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                      
+                      {/* Show selected modifiers summary */}
+                      {selectedModifiers.length > 0 && (
+                        <div className="flex flex-wrap gap-1 pt-2">
+                          {selectedModifiers.map(m => (
+                            <Badge key={m.id} variant="outline" className="text-xs">
+                              {m.name} {m.price > 0 && `+$${m.price.toFixed(2)}`}
+                            </Badge>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
                   <div className="flex items-center gap-3 pt-4">
                     <div className="flex items-center gap-2">
                       <Button 
@@ -1455,14 +1589,29 @@ export function RestaurantLayout({
                           });
                           return;
                         }
+                        // Validate required modifier groups
+                        const requiredGroups = menuItemModifierGroups.filter((g: any) => g.isRequired);
+                        for (const group of requiredGroups) {
+                          const hasSelection = selectedModifiers.some(m => m.groupId === group.id);
+                          if (!hasSelection) {
+                            toast({
+                              title: "Selection Required",
+                              description: `Please select an option from "${group.name}"`,
+                              variant: "destructive"
+                            });
+                            return;
+                          }
+                        }
                         if (!cart[selectedMenuItem.id] || cart[selectedMenuItem.id] === 0) {
                           updateCart(selectedMenuItem.id, 1);
                         }
+                        const modifierNames = selectedModifiers.map(m => m.name).join(', ');
                         toast({
                           title: "Added to Cart",
-                          description: `${selectedMenuItem.name} (${selectedMenuItemSize}) added to your cart`
+                          description: `${selectedMenuItem.name} (${selectedMenuItemSize})${modifierNames ? ` with ${modifierNames}` : ''} added to your cart`
                         });
                         setShowMenuItemDetails(false);
+                        setSelectedModifiers([]);
                       }}
                       disabled={!selectedMenuItemSize}
                       data-testid="button-add-menu-item-to-cart"

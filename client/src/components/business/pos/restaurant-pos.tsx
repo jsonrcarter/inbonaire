@@ -64,7 +64,9 @@ import {
   Pause,
   Play,
   X,
-  Flame
+  Flame,
+  Check,
+  Settings2
 } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import { apiRequest, queryClient } from "@/lib/queryClient";
@@ -116,6 +118,17 @@ interface MenuItem {
   priceLarge?: string;
   // Ingredients
   ingredients?: string;
+  // Status badges
+  isPopular?: boolean;
+  popular?: boolean;
+  isSeasonal?: boolean;
+  isSpecial?: boolean;
+  // Dietary info
+  dietary?: string[];
+  isVegan?: boolean;
+  isGlutenFree?: boolean;
+  isHealthyChoice?: boolean;
+  isPescatarian?: boolean;
 }
 
 type SizeOption = 'regular' | 'kids' | 'small' | 'large';
@@ -457,6 +470,18 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
       return res.json();
     },
     enabled: !!business?.id
+  });
+
+  // Fetch modifier groups for selected menu item
+  const { data: menuItemModifierGroups = [] } = useQuery<any[]>({
+    queryKey: ['/api/menu-items', selectedMenuItem?.id, 'modifier-groups'],
+    queryFn: async () => {
+      if (!selectedMenuItem?.id) return [];
+      const res = await fetch(`/api/menu-items/${selectedMenuItem.id}/modifier-groups`, { credentials: 'include' });
+      if (!res.ok) return [];
+      return res.json();
+    },
+    enabled: !!selectedMenuItem?.id && showItemDetailDialog
   });
 
   const createOrderMutation = useMutation({
@@ -1584,11 +1609,28 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
             <div className="flex items-start justify-between gap-4">
               <div className="flex-1">
                 <DialogTitle className="text-xl">{selectedMenuItem?.name}</DialogTitle>
-                {selectedMenuItem?.category && (
-                  <Badge variant="outline" className="mt-1 text-xs">
-                    {selectedMenuItem.category}
-                  </Badge>
-                )}
+                <div className="flex flex-wrap gap-1 mt-1">
+                  {selectedMenuItem?.category && (
+                    <Badge variant="outline" className="text-xs">
+                      {selectedMenuItem.category}
+                    </Badge>
+                  )}
+                  {(selectedMenuItem?.isPopular || selectedMenuItem?.popular) && (
+                    <Badge className="text-xs bg-blue-500 hover:bg-blue-600">
+                      Popular
+                    </Badge>
+                  )}
+                  {selectedMenuItem?.isSeasonal && (
+                    <Badge className="text-xs bg-orange-500 hover:bg-orange-600">
+                      Seasonal
+                    </Badge>
+                  )}
+                  {selectedMenuItem?.isSpecial && (
+                    <Badge className="text-xs bg-gradient-to-r from-amber-500 to-yellow-400">
+                      Chef's Special
+                    </Badge>
+                  )}
+                </div>
               </div>
               <div className="text-right">
                 <span className="text-2xl font-bold text-primary">
@@ -1616,6 +1658,29 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
                   />
                 </div>
               )}
+
+              {/* Dietary Info */}
+              {(() => {
+                const dietaryInfo: string[] = [];
+                if (selectedMenuItem.dietary && selectedMenuItem.dietary.length > 0) {
+                  dietaryInfo.push(...selectedMenuItem.dietary);
+                } else {
+                  if (selectedMenuItem.isVegan) dietaryInfo.push('Vegan');
+                  if (selectedMenuItem.isGlutenFree) dietaryInfo.push('Gluten Free');
+                  if (selectedMenuItem.isHealthyChoice) dietaryInfo.push('Healthy Choice');
+                  if (selectedMenuItem.isPescatarian) dietaryInfo.push('Pescatarian');
+                }
+                if (dietaryInfo.length === 0) return null;
+                return (
+                  <div className="flex flex-wrap gap-1">
+                    {dietaryInfo.map(diet => (
+                      <Badge key={diet} variant="outline" className="text-xs capitalize bg-green-50 text-green-700 border-green-200">
+                        {diet}
+                      </Badge>
+                    ))}
+                  </div>
+                );
+              })()}
 
               {/* Ingredients Section - Displayed prominently with demo fallback */}
               <div className="space-y-2">
@@ -1730,6 +1795,116 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
                 </p>
               </div>
 
+              {/* Modifier Groups Selection */}
+              {menuItemModifierGroups.length > 0 && (
+                <div className="space-y-3">
+                  <Label className="text-sm font-semibold flex items-center gap-2">
+                    <Settings2 className="h-4 w-4 text-muted-foreground" />
+                    Customize Your Order
+                  </Label>
+                  <div className="space-y-4">
+                    {menuItemModifierGroups.map((group: any) => (
+                      <div key={group.id} className="border rounded-lg p-3 bg-muted/20">
+                        <div className="flex items-center justify-between mb-2">
+                          <span className="font-medium text-sm">{group.name}</span>
+                          {group.isRequired && (
+                            <Badge variant="destructive" className="text-xs">Required</Badge>
+                          )}
+                          {!group.isRequired && (
+                            <Badge variant="secondary" className="text-xs">Optional</Badge>
+                          )}
+                        </div>
+                        {group.description && (
+                          <p className="text-xs text-muted-foreground mb-2">{group.description}</p>
+                        )}
+                        <div className="space-y-2">
+                          {(group.modifiers || []).filter((m: any) => m.isActive !== false).map((modifier: any) => {
+                            const isSelected = selectedModifiers.some(m => m.id === modifier.id);
+                            const priceAdjustment = parseFloat(modifier.price || modifier.priceAdjustment || '0');
+                            
+                            const handleModifierToggle = () => {
+                              if (group.selectionType === 'single') {
+                                // Single selection - replace any modifier from this group
+                                setSelectedModifiers(prev => {
+                                  const withoutGroup = prev.filter(m => m.groupId !== group.id);
+                                  if (isSelected) {
+                                    return withoutGroup;
+                                  }
+                                  return [...withoutGroup, {
+                                    id: modifier.id,
+                                    name: modifier.name,
+                                    price: priceAdjustment,
+                                    groupId: group.id,
+                                    groupName: group.name
+                                  }];
+                                });
+                              } else {
+                                // Multiple selection - toggle
+                                setSelectedModifiers(prev => {
+                                  if (isSelected) {
+                                    return prev.filter(m => m.id !== modifier.id);
+                                  }
+                                  // Check max selections
+                                  const groupSelections = prev.filter(m => m.groupId === group.id).length;
+                                  if (group.maxSelections && groupSelections >= group.maxSelections) {
+                                    toast({ 
+                                      title: "Maximum selections reached", 
+                                      description: `You can only select ${group.maxSelections} options from ${group.name}`,
+                                      variant: "destructive"
+                                    });
+                                    return prev;
+                                  }
+                                  return [...prev, {
+                                    id: modifier.id,
+                                    name: modifier.name,
+                                    price: priceAdjustment,
+                                    groupId: group.id,
+                                    groupName: group.name
+                                  }];
+                                });
+                              }
+                            };
+
+                            return (
+                              <div 
+                                key={modifier.id}
+                                onClick={handleModifierToggle}
+                                className={`flex items-center justify-between p-2 rounded cursor-pointer transition-colors ${
+                                  isSelected 
+                                    ? 'bg-primary/20 border border-primary' 
+                                    : 'bg-background hover:bg-muted/50 border border-transparent'
+                                }`}
+                              >
+                                <div className="flex items-center gap-2">
+                                  <div className={`w-4 h-4 rounded ${group.selectionType === 'single' ? 'rounded-full' : ''} border-2 flex items-center justify-center ${
+                                    isSelected ? 'border-primary bg-primary' : 'border-muted-foreground'
+                                  }`}>
+                                    {isSelected && (
+                                      <Check className="h-3 w-3 text-white" />
+                                    )}
+                                  </div>
+                                  <span className="text-sm">{modifier.name}</span>
+                                </div>
+                                {priceAdjustment > 0 && (
+                                  <span className="text-sm text-primary font-medium">
+                                    +${priceAdjustment.toFixed(2)}
+                                  </span>
+                                )}
+                                {priceAdjustment < 0 && (
+                                  <span className="text-sm text-green-600 font-medium">
+                                    -${Math.abs(priceAdjustment).toFixed(2)}
+                                  </span>
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               {/* Quantity Selector */}
               <div className="flex items-center justify-between p-3 bg-muted/30 rounded-lg">
                 <Label className="text-sm font-semibold">Quantity</Label>
@@ -1757,15 +1932,35 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
 
               {/* Order Summary */}
               <div className="p-3 bg-primary/5 rounded-lg border border-primary/20">
-                <div className="flex justify-between items-center">
-                  <span className="text-sm font-medium">Order Total:</span>
-                  <span className="text-xl font-bold text-primary">
-                    ${(getItemPriceForSize(selectedMenuItem, selectedSize) * itemQuantity).toFixed(2)}
-                  </span>
-                </div>
-                <p className="text-xs text-muted-foreground mt-1">
-                  {itemQuantity} × {selectedMenuItem.name} ({selectedSize}) @ ${getItemPriceForSize(selectedMenuItem, selectedSize).toFixed(2)} each
-                </p>
+                {(() => {
+                  const basePrice = getItemPriceForSize(selectedMenuItem, selectedSize);
+                  const modifiersTotal = selectedModifiers.reduce((sum, m) => sum + m.price, 0);
+                  const itemTotal = basePrice + modifiersTotal;
+                  const grandTotal = itemTotal * itemQuantity;
+                  return (
+                    <>
+                      <div className="flex justify-between items-center">
+                        <span className="text-sm font-medium">Order Total:</span>
+                        <span className="text-xl font-bold text-primary">
+                          ${grandTotal.toFixed(2)}
+                        </span>
+                      </div>
+                      <p className="text-xs text-muted-foreground mt-1">
+                        {itemQuantity} × {selectedMenuItem.name} ({selectedSize}) @ ${basePrice.toFixed(2)}
+                        {modifiersTotal > 0 && ` + $${modifiersTotal.toFixed(2)} modifiers`}
+                      </p>
+                      {selectedModifiers.length > 0 && (
+                        <div className="mt-2 flex flex-wrap gap-1">
+                          {selectedModifiers.map(m => (
+                            <Badge key={m.id} variant="outline" className="text-xs">
+                              {m.name} {m.price > 0 && `+$${m.price.toFixed(2)}`}
+                            </Badge>
+                          ))}
+                        </div>
+                      )}
+                    </>
+                  );
+                })()}
               </div>
             </div>
           )}
@@ -1775,7 +1970,23 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
               Cancel
             </Button>
             <Button 
-              onClick={() => selectedMenuItem && addToCartWithSize(selectedMenuItem, selectedSize, itemQuantity)}
+              onClick={() => {
+                if (!selectedMenuItem) return;
+                // Validate required modifier groups
+                const requiredGroups = menuItemModifierGroups.filter((g: any) => g.isRequired);
+                for (const group of requiredGroups) {
+                  const hasSelection = selectedModifiers.some(m => m.groupId === group.id);
+                  if (!hasSelection) {
+                    toast({
+                      title: "Selection Required",
+                      description: `Please select an option from "${group.name}"`,
+                      variant: "destructive"
+                    });
+                    return;
+                  }
+                }
+                addToCartWithSize(selectedMenuItem, selectedSize, itemQuantity, selectedModifiers, itemNotes);
+              }}
               className="flex items-center gap-2"
               size="lg"
             >
