@@ -10,7 +10,10 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Store, Clock, CheckCircle, XCircle, Package, ShoppingCart, Receipt, ClipboardList, UtensilsCrossed, Briefcase, Car, Ticket, CreditCard, Users, Plus, X, CalendarCheck, RefreshCcw } from "lucide-react";
+import { Store, Clock, CheckCircle, XCircle, Package, ShoppingCart, Receipt, ClipboardList, UtensilsCrossed, Briefcase, Car, Ticket, CreditCard, Users, Plus, X, CalendarCheck, RefreshCcw, Pencil } from "lucide-react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
+import { Textarea } from "@/components/ui/textarea";
+import { Label } from "@/components/ui/label";
 import { useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -33,6 +36,9 @@ export default function OrdersPage() {
   
   const isBusinessUser = user?.role === 'BUSINESS';
 
+  const [editingOrder, setEditingOrder] = useState<any | null>(null);
+  const [editNotes, setEditNotes] = useState("");
+
   const cancelOrderMutation = useMutation({
     mutationFn: async (orderId: number) => {
       const res = await apiRequest('PATCH', `/api/orders/${orderId}/status`, { status: 'CANCELLED' });
@@ -46,6 +52,27 @@ export default function OrdersPage() {
       toast({ title: "Error", description: "Could not cancel order. It may be too late to cancel.", variant: "destructive" });
     }
   });
+
+  const modifyOrderMutation = useMutation({
+    mutationFn: async ({ orderId, notes }: { orderId: number; notes: string }) => {
+      const res = await apiRequest('PATCH', `/api/orders/${orderId}`, { specialInstructions: notes });
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/orders'] });
+      toast({ title: "Order updated", description: "Your order notes have been updated." });
+      setEditingOrder(null);
+      setEditNotes("");
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Could not modify order. It may be too late to make changes.", variant: "destructive" });
+    }
+  });
+
+  const openEditDialog = (order: any) => {
+    setEditingOrder(order);
+    setEditNotes(order.specialInstructions || "");
+  };
 
   const canCancelOrder = (order: any) => {
     if (order.status === 'CANCELLED' || order.status === 'COMPLETED' || order.status === 'READY') return false;
@@ -189,16 +216,27 @@ export default function OrdersPage() {
                     </Button>
                   )}
                   {canCancelOrder(order) && (
-                    <Button 
-                      size="sm" 
-                      variant="destructive"
-                      onClick={() => cancelOrderMutation.mutate(order.id)}
-                      disabled={cancelOrderMutation.isPending}
-                      className="flex-1"
-                    >
-                      <X className="h-4 w-4 mr-1" />
-                      Cancel
-                    </Button>
+                    <>
+                      <Button 
+                        size="sm" 
+                        variant="outline"
+                        onClick={() => openEditDialog(order)}
+                        className="flex-1"
+                      >
+                        <Pencil className="h-4 w-4 mr-1" />
+                        Modify
+                      </Button>
+                      <Button 
+                        size="sm" 
+                        variant="destructive"
+                        onClick={() => cancelOrderMutation.mutate(order.id)}
+                        disabled={cancelOrderMutation.isPending}
+                        className="flex-1"
+                      >
+                        <X className="h-4 w-4 mr-1" />
+                        Cancel
+                      </Button>
+                    </>
                   )}
                 </div>
               </div>
@@ -619,6 +657,45 @@ export default function OrdersPage() {
           </TabsContent>
         </Tabs>
       </div>
+
+      {/* Order Modification Dialog */}
+      <Dialog open={!!editingOrder} onOpenChange={(open) => !open && setEditingOrder(null)}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Modify Order</DialogTitle>
+            <DialogDescription>
+              Add or update special instructions for your order. You have 5 minutes from order placement to make changes.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <Label>Special Instructions</Label>
+              <Textarea
+                value={editNotes}
+                onChange={(e) => setEditNotes(e.target.value)}
+                placeholder="E.g., no onions, extra sauce, allergies..."
+                rows={4}
+              />
+            </div>
+            {editingOrder && (
+              <div className="text-sm text-muted-foreground">
+                <p>Order #{editingOrder.id} - {editingOrder.items?.length || 0} items</p>
+              </div>
+            )}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setEditingOrder(null)}>
+              Cancel
+            </Button>
+            <Button 
+              onClick={() => editingOrder && modifyOrderMutation.mutate({ orderId: editingOrder.id, notes: editNotes })}
+              disabled={modifyOrderMutation.isPending}
+            >
+              {modifyOrderMutation.isPending ? "Saving..." : "Save Changes"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

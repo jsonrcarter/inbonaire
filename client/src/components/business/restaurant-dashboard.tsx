@@ -74,7 +74,9 @@ import {
   HeroImageEditor,
   KeyFeaturesEditor,
   DeliverySettingsEditor,
-  ChefProfileEditor
+  ChefProfileEditor,
+  LogoEditor,
+  SocialMediaEditor
 } from "@/components/profile-editors";
 import { AddListingModal } from "@/components/add-listing-modal";
 import { apiRequest, queryClient } from "@/lib/queryClient";
@@ -133,6 +135,8 @@ export function RestaurantDashboard({ businessAccount, business, initialTab = "o
   const [isFeaturesEditorOpen, setIsFeaturesEditorOpen] = useState(false);
   const [isOrderTypesEditorOpen, setIsOrderTypesEditorOpen] = useState(false);
   const [isChefEditorOpen, setIsChefEditorOpen] = useState(false);
+  const [isLogoEditorOpen, setIsLogoEditorOpen] = useState(false);
+  const [isSocialMediaEditorOpen, setIsSocialMediaEditorOpen] = useState(false);
 
   const { data: menuItems = [] } = useQuery<any[]>({
     queryKey: [`/api/menu-items/${business?.id}`],
@@ -693,6 +697,49 @@ export function RestaurantDashboard({ businessAccount, business, initialTab = "o
             <Card>
               <CardHeader>
                 <div className="flex items-center gap-2">
+                  <Image className="h-5 w-5 text-primary" />
+                  <CardTitle>Profile & Branding</CardTitle>
+                </div>
+                <CardDescription>Customize your business appearance</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <Button 
+                    variant="outline" 
+                    className="justify-start gap-2"
+                    onClick={() => setIsLogoEditorOpen(true)}
+                  >
+                    <Image className="h-4 w-4" />
+                    Edit Logo
+                  </Button>
+                  <Button 
+                    variant="outline" 
+                    className="justify-start gap-2"
+                    onClick={() => setIsHeroEditorOpen(true)}
+                  >
+                    <Image className="h-4 w-4" />
+                    Edit Cover Image
+                  </Button>
+                  <Button 
+                    variant="outline" 
+                    className="justify-start gap-2 sm:col-span-2"
+                    onClick={() => setIsSocialMediaEditorOpen(true)}
+                  >
+                    <Globe className="h-4 w-4" />
+                    Social Media Links
+                  </Button>
+                </div>
+                <div className="pt-2 border-t">
+                  <p className="text-sm text-muted-foreground">
+                    Add your logo, cover image, and social media links to make your business page stand out.
+                  </p>
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <div className="flex items-center gap-2">
                   <Globe className="h-5 w-5 text-primary" />
                   <CardTitle>Language</CardTitle>
                 </div>
@@ -960,6 +1007,24 @@ export function RestaurantDashboard({ businessAccount, business, initialTab = "o
           isOpen={isAddListingOpen}
           onClose={() => setIsAddListingOpen(false)}
           businessId={business?.id}
+        />
+      )}
+
+      {isLogoEditorOpen && business && (
+        <LogoEditor
+          open={isLogoEditorOpen}
+          onOpenChange={setIsLogoEditorOpen}
+          businessId={business.id}
+          currentLogoUrl={business.logoUrl || ''}
+        />
+      )}
+
+      {isSocialMediaEditorOpen && business && (
+        <SocialMediaEditor
+          open={isSocialMediaEditorOpen}
+          onOpenChange={setIsSocialMediaEditorOpen}
+          businessId={business.id}
+          currentSocialMedia={business.socialMedia || {}}
         />
       )}
     </div>

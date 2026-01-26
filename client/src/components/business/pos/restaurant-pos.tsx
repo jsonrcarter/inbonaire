@@ -348,6 +348,8 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
   const [showHeldOrdersDialog, setShowHeldOrdersDialog] = useState(false);
   const [itemNotes, setItemNotes] = useState("");
   const [isRushOrder, setIsRushOrder] = useState(false);
+  const [tipPercentage, setTipPercentage] = useState<number | null>(null);
+  const [customTip, setCustomTip] = useState("");
 
   const [tableViewMode, setTableViewMode] = useState<"floor" | "list">("floor");
   
@@ -821,7 +823,8 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
   const taxRate = 0.06;
   const tax = subtotal * taxRate;
   const deliveryFee = orderType === "delivery" ? 5.00 : 0;
-  const total = subtotal + tax + deliveryFee;
+  const tipAmount = tipPercentage ? (subtotal * tipPercentage / 100) : (parseFloat(customTip) || 0);
+  const total = subtotal + tax + deliveryFee + tipAmount;
   const change = parseFloat(amountReceived) - total;
 
   const canCheckout = () => {
@@ -874,6 +877,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
       subtotal: subtotal.toFixed(2),
       tax: tax.toFixed(2),
       deliveryFee: deliveryFee.toFixed(2),
+      tipAmount: tipAmount.toFixed(2),
       totalAmount: total.toFixed(2),
       paymentMethod,
       orderType: orderType.toUpperCase(),
@@ -888,6 +892,8 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
 
     createOrderMutation.mutate(orderData);
     setIsRushOrder(false);
+    setTipPercentage(null);
+    setCustomTip("");
   };
 
   const getTableStatusColor = (status: string) => {
@@ -2082,6 +2088,44 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
               </p>
             </TabsContent>
           </Tabs>
+
+          {/* Tip Selection */}
+          <div className="space-y-3 pt-2">
+            <Label className="text-sm font-medium">Add Tip</Label>
+            <div className="grid grid-cols-4 gap-2">
+              {[15, 18, 20, 25].map((percent) => (
+                <Button
+                  key={percent}
+                  variant={tipPercentage === percent ? "default" : "outline"}
+                  size="sm"
+                  onClick={() => {
+                    setTipPercentage(tipPercentage === percent ? null : percent);
+                    setCustomTip("");
+                  }}
+                  className="font-medium"
+                >
+                  {percent}%
+                </Button>
+              ))}
+            </div>
+            <div className="flex gap-2 items-center">
+              <Input
+                type="number"
+                step="0.01"
+                min="0"
+                value={customTip}
+                onChange={(e) => {
+                  setCustomTip(e.target.value);
+                  setTipPercentage(null);
+                }}
+                placeholder="Custom tip amount"
+                className="flex-1"
+              />
+              <span className="text-sm text-muted-foreground whitespace-nowrap">
+                Tip: ${tipAmount.toFixed(2)}
+              </span>
+            </div>
+          </div>
           
           {/* Rush Order Toggle */}
           <div className="flex items-center justify-between p-3 bg-orange-50 dark:bg-orange-900/20 rounded-lg border border-orange-200 dark:border-orange-800">

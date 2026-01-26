@@ -10126,6 +10126,65 @@ app.post("/api/business/setup", async (req, res) => {
     }
   });
 
+  // Order Notes/Special Instructions Update API
+  app.patch('/api/orders/:orderId', authMiddleware, async (req, res) => {
+    try {
+      const orderId = parseInt(req.params.orderId);
+      const { specialInstructions } = req.body;
+      const userId = (req as any).user?.id;
+
+      if (isNaN(orderId)) {
+        return res.status(400).json({ error: 'Invalid order ID' });
+      }
+
+      // Get the existing order first
+      const existingOrder = await storage.getOrder(orderId);
+      if (!existingOrder) {
+        return res.status(404).json({ error: 'Order not found' });
+      }
+
+      // Authorization check: user must own the order or be business staff
+      const isOrderOwner = existingOrder.customerId === userId;
+      let isBusinessStaff = false;
+      
+      if (!isOrderOwner) {
+        // Check if user is staff of the business that received this order
+        const businessAccount = await storage.getBusinessAccountByUserId(userId);
+        if (businessAccount && businessAccount.businessId === existingOrder.businessId) {
+          isBusinessStaff = true;
+        }
+      }
+      
+      if (!isOrderOwner && !isBusinessStaff) {
+        return res.status(403).json({ error: 'Not authorized to modify this order' });
+      }
+
+      // Check grace period (5 minutes)
+      const createdAt = existingOrder.createdAt ? new Date(existingOrder.createdAt) : new Date();
+      const now = new Date();
+      const diffMinutes = (now.getTime() - createdAt.getTime()) / 1000 / 60;
+      
+      if (diffMinutes > 5) {
+        return res.status(400).json({ error: 'Order can only be modified within 5 minutes of placement' });
+      }
+
+      // Only allow modification of orders in pending/preparing status
+      if (!['PENDING', 'CONFIRMED', 'PREPARING'].includes(existingOrder.status || '')) {
+        return res.status(400).json({ error: 'Order cannot be modified in current status' });
+      }
+
+      // Update order with new special instructions
+      const updatedOrder = await storage.updateOrder(orderId, { 
+        specialInstructions: specialInstructions || null 
+      });
+
+      res.json(updatedOrder);
+    } catch (error: any) {
+      console.error('Failed to update order:', error);
+      res.status(500).json({ error: error.message || 'Failed to update order' });
+    }
+  });
+
   // Order Items Modification API (Feature 50)
   app.patch('/api/orders/:orderId/items', authMiddleware, async (req, res) => {
     try {
