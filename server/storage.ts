@@ -830,6 +830,18 @@ export interface IStorage {
   }>>;
   createTipAllocation(data: InsertTipAllocation): Promise<TipAllocation>;
   getTipAllocations(businessId: number): Promise<TipAllocation[]>;
+
+  // Employee Clock Session methods
+  getActiveClockSession(userId: number): Promise<EmployeeClockSession | undefined>;
+  getActiveClockSessionForBusiness(userId: number, businessId: number): Promise<EmployeeClockSession | undefined>;
+  getClockSessionsByBusiness(businessId: number, activeOnly?: boolean): Promise<EmployeeClockSession[]>;
+  createClockSession(session: InsertEmployeeClockSession): Promise<EmployeeClockSession>;
+  endClockSession(sessionId: number): Promise<EmployeeClockSession>;
+  updateClockSession(sessionId: number, updates: Partial<{
+    isOnBreak: boolean;
+    breakStartTime: Date | null;
+    totalBreakMinutes: number;
+  }>): Promise<EmployeeClockSession>;
 }
 
 export class MemStorage implements IStorage {

@@ -7010,7 +7010,7 @@ app.post("/api/business/setup", async (req, res) => {
   // Order processing API routes
   app.post('/api/orders', authMiddleware, async (req, res) => {
     try {
-      const { businessId, items, serviceType, specialInstructions, deliveryAddress, isGroupOrder, maxGroupSize, paymentMethod, poolMembers, priority } = req.body;
+      const { businessId, items, serviceType, specialInstructions, deliveryAddress, isGroupOrder, maxGroupSize, paymentMethod, poolMembers, priority, tableId } = req.body;
       
       if (!businessId || !items || !Array.isArray(items) || items.length === 0) {
         return res.status(400).json({ error: 'Business ID and items are required' });
@@ -7064,6 +7064,7 @@ app.post("/api/business/setup", async (req, res) => {
         groupOrderToken,
         maxGroupSize: maxGroupSize || 10,
         isRush: priority === 'RUSH',
+        tableId: tableId || null,
         status: 'PENDING',
         paymentStatus: 'PENDING'
       };
@@ -9359,6 +9360,7 @@ app.post("/api/business/setup", async (req, res) => {
         specialInstructions,
         deliveryAddress,
         tableNumber,
+        tableId,
         isGroupOrder,
         groupOrderToken,
         priority
@@ -9386,6 +9388,7 @@ app.post("/api/business/setup", async (req, res) => {
         specialInstructions,
         deliveryAddress,
         tableNumber,
+        tableId: tableId || null,
         isGroupOrder,
         groupOrderToken,
         isRush: priority === 'RUSH',
