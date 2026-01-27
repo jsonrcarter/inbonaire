@@ -19,7 +19,10 @@ import {
   Percent,
   UserPlus,
   CheckCircle,
-  AlertCircle
+  AlertCircle,
+  Download,
+  Split,
+  Calculator
 } from "lucide-react";
 import { OpenTab, useOpenTabsStore } from "@/lib/open-tabs-store";
 import { formatCurrency } from "@/lib/utils/formatting";
@@ -53,7 +56,6 @@ export function PoolWindow({
   const { toast } = useToast();
   const openTabsStore = useOpenTabsStore();
   const [tipPercent, setTipPercent] = useState<number>(() => {
-    // Initialize from tab's tip amount if available
     if (tab?.tipAmount && tab.total > 0) {
       return Math.round((tab.tipAmount / tab.total) * 100);
     }
@@ -61,10 +63,17 @@ export function PoolWindow({
   });
   const [customTip, setCustomTip] = useState<string>("");
   const [newParticipantName, setNewParticipantName] = useState("");
+  const [splitMode, setSplitMode] = useState<'none' | 'even' | 'by_item'>('none');
 
   const subtotal = tab?.total || 0;
   const tipAmount = customTip ? parseFloat(customTip) || 0 : (subtotal * tipPercent / 100);
+  const processingFeeRate = 0.029;
+  const processingFeeFixed = 0.30;
+  const processingFee = subtotal > 0 ? (subtotal + tipAmount) * processingFeeRate + processingFeeFixed : 0;
   const grandTotal = subtotal + tipAmount;
+
+  const participantCount = tab?.participants?.length || 1;
+  const evenSplitAmount = grandTotal / participantCount;
 
   const handleUpdateQuantity = (itemId: string, delta: number) => {
     if (!tab) return;
@@ -112,6 +121,60 @@ export function PoolWindow({
     });
     onCloseTab?.();
     onClose();
+  };
+
+  const handleSplitEvenly = () => {
+    setSplitMode('even');
+    toast({ title: "Split Evenly", description: `Each person owes ${formatCurrency(evenSplitAmount)}` });
+  };
+
+  const handleSplitByItem = () => {
+    setSplitMode('by_item');
+    toast({ title: "Split by Item", description: "Tap items to assign to participants" });
+  };
+
+  const handleDownloadReceipt = () => {
+    if (!tab) return;
+    const receiptContent = `
+POOL PAYMENT RECEIPT
+====================
+Table: ${tableNumber}
+Date: ${new Date().toLocaleDateString()}
+Time: ${new Date().toLocaleTimeString()}
+Pool Code: ${tab.poolCode || 'N/A'}
+
+ITEMS
+-----
+${tab.items.map(item => 
+  `${item.quantity}x ${item.name}${item.modifiers?.length ? ` (${item.modifiers.join(', ')})` : ''} - ${formatCurrency(item.price * item.quantity)}`
+).join('\n')}
+
+SUMMARY
+-------
+Subtotal: ${formatCurrency(subtotal)}
+Tip (${tipPercent}%): ${formatCurrency(tipAmount)}
+-----------------------
+TOTAL: ${formatCurrency(grandTotal)}
+
+${tab.participants && tab.participants.length > 0 ? `
+PARTICIPANTS
+------------
+${tab.participants.map(p => `${p.name}: ${formatCurrency(p.contributedAmount || evenSplitAmount)}`).join('\n')}
+` : ''}
+
+Thank you for dining with us!
+    `.trim();
+
+    const blob = new Blob([receiptContent], { type: 'text/plain' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `receipt-table-${tableNumber}-${Date.now()}.txt`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    toast({ title: "Receipt Downloaded" });
   };
 
   const getPaymentStatus = () => {
@@ -237,6 +300,65 @@ export function PoolWindow({
                     <Plus className="h-4 w-4" />
                   </Button>
                 </div>
+
+                {tab.participants && tab.participants.length > 1 && (
+                  <div className="mt-4 pt-3 border-t border-blue-200 dark:border-blue-700">
+                    <Label className="text-sm text-blue-600 dark:text-blue-400 mb-2 block">Split Bill</Label>
+                    <div className="flex gap-2">
+                      <Button 
+                        size="sm" 
+                        variant={splitMode === 'even' ? "default" : "outline"}
+                        onClick={handleSplitEvenly}
+                        className="flex-1"
+                      >
+                        <Calculator className="h-3 w-3 mr-1" />
+                        Split Evenly
+                      </Button>
+                      <Button 
+                        size="sm" 
+                        variant="outline"
+                        disabled
+                        className="flex-1 opacity-50"
+                        title="Coming soon"
+                      >
+                        <Split className="h-3 w-3 mr-1" />
+                        By Item
+                      </Button>
+                    </div>
+                    {splitMode === 'even' && (
+                      <p className="text-xs text-center text-blue-600 mt-2">
+                        {formatCurrency(evenSplitAmount)} per person
+                      </p>
+                    )}
+                  </div>
+                )}
+
+                {splitMode !== 'none' && tab.participants && tab.participants.length > 0 && (
+                  <div className="mt-3 space-y-1">
+                    {tab.participants.map((p) => {
+                      const owes = splitMode === 'even' ? evenSplitAmount : evenSplitAmount;
+                      const paid = p.contributedAmount || 0;
+                      const remaining = Math.max(0, owes - paid);
+                      return (
+                        <div key={p.id} className="flex items-center justify-between text-xs p-2 bg-white dark:bg-gray-800 rounded border">
+                          <span className="font-medium">{p.name}</span>
+                          <div className="flex items-center gap-2">
+                            <span className="text-muted-foreground">Owes: {formatCurrency(owes)}</span>
+                            {remaining > 0 ? (
+                              <Badge variant="outline" className="text-orange-600 border-orange-300">
+                                {formatCurrency(remaining)} left
+                              </Badge>
+                            ) : (
+                              <Badge variant="outline" className="text-green-600 border-green-300">
+                                <CheckCircle className="h-3 w-3 mr-1" /> Paid
+                              </Badge>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
             )}
 
@@ -369,7 +491,7 @@ export function PoolWindow({
                 <span className="font-medium">{formatCurrency(subtotal)}</span>
               </div>
               <div className="flex justify-between text-sm">
-                <span className="text-muted-foreground">Tip</span>
+                <span className="text-muted-foreground">Tip ({tipPercent}%)</span>
                 <span className="font-medium">{formatCurrency(tipAmount)}</span>
               </div>
               <Separator />
@@ -377,23 +499,42 @@ export function PoolWindow({
                 <span className="font-bold">Grand Total</span>
                 <span className="font-bold text-green-600">{formatCurrency(grandTotal)}</span>
               </div>
+              <div className="flex justify-between text-xs text-muted-foreground">
+                <span>Est. processing fee at checkout</span>
+                <span>{formatCurrency(processingFee)}</span>
+              </div>
+              {tab?.participants && tab.participants.length > 1 && splitMode === 'even' && (
+                <div className="flex justify-between text-sm pt-1 border-t border-dashed">
+                  <span className="text-muted-foreground">Per Person ({participantCount})</span>
+                  <span className="font-medium text-blue-600">{formatCurrency(evenSplitAmount)}</span>
+                </div>
+              )}
             </div>
           </div>
         </ScrollArea>
 
         {/* Actions */}
-        <div className="flex-shrink-0 pt-4 border-t">
-          <div className="grid grid-cols-2 gap-2">
+        <div className="flex-shrink-0 pt-4 border-t space-y-2">
+          <div className="grid grid-cols-3 gap-2">
             <Button variant="secondary" className="w-full" onClick={onClose}>
               Close Window
+            </Button>
+            <Button 
+              variant="outline"
+              className="w-full" 
+              onClick={handleDownloadReceipt}
+              disabled={!tab || subtotal === 0}
+            >
+              <Download className="h-4 w-4 mr-1" />
+              Receipt
             </Button>
             <Button 
               className="w-full bg-green-600 hover:bg-green-700" 
               onClick={handleCloseAndPay}
               disabled={!tab || subtotal === 0}
             >
-              <CreditCard className="h-4 w-4 mr-2" />
-              Close & Pay {formatCurrency(grandTotal)}
+              <CreditCard className="h-4 w-4 mr-1" />
+              Pay {formatCurrency(grandTotal)}
             </Button>
           </div>
         </div>

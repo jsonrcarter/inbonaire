@@ -61,6 +61,7 @@ import BusinessProfilePage from '@/pages/business-profile-page';
 // Import Teams components
 import { TeamsWrapper } from '@/components/teams/teams-wrapper';
 import { OrderNotificationBanner } from '@/components/order-notifications';
+import { PoolFloatingButton } from '@/components/business/pool-floating-button';
 
 // Import route protection components
 import { ProtectedRoute } from "@/lib/protected-route";
@@ -164,6 +165,7 @@ export default function App() {
                             <BottomNavigation />
                             <TeamsWrapper />
                             <OrderNotificationBanner />
+                            <PoolFloatingButton />
                             <Toaster />
                             </div>
                           </Router>

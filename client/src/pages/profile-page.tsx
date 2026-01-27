@@ -27,6 +27,7 @@ import { FriendRequests } from "@/components/friend-requests";
 import { AddFriendDialog } from "@/components/add-friend-dialog";
 import InWallet from "@/components/inwallet";
 import { ProfileView } from "@/components/profile-view";
+import { ConsumerPoolWindow } from "@/components/consumer-pool-window";
 import { MyReviewsSection } from "@/components/reviews/MyReviewsSection";
 import { format } from "date-fns";
 import {
@@ -66,7 +67,8 @@ import {
   Lock,
   Search,
   XCircle,
-  CreditCard
+  CreditCard,
+  QrCode
 } from "lucide-react";
 
 export default function ProfilePage() {
@@ -154,6 +156,7 @@ export default function ProfilePage() {
   const [showChallengesPopup, setShowChallengesPopup] = React.useState(false);
   const [showConfirmedEventsPopup, setShowConfirmedEventsPopup] = React.useState(false);
   const [showPoolSharePopup, setShowPoolSharePopup] = React.useState(false);
+  const [showConsumerPoolWindow, setShowConsumerPoolWindow] = React.useState(false);
   const [showPoolDetailPopup, setShowPoolDetailPopup] = React.useState(false);
   const [selectedPool, setSelectedPool] = React.useState<any>(null);
   const [poolContributionAmount, setPoolContributionAmount] = React.useState('');
@@ -2790,6 +2793,17 @@ export default function ProfilePage() {
               Split payments with friends
             </DialogDescription>
           </DialogHeader>
+          <Button 
+            variant="outline" 
+            className="w-full mb-2"
+            onClick={() => {
+              setShowPoolSharePopup(false);
+              setShowConsumerPoolWindow(true);
+            }}
+          >
+            <QrCode className="h-4 w-4 mr-2" />
+            Join Pool by Code
+          </Button>
           <div className="space-y-3 py-4">
             {/* Pending Invites */}
             {poolInvites.length > 0 && (
@@ -3322,6 +3336,12 @@ export default function ProfilePage() {
           )}
         </DialogContent>
       </Dialog>
+
+      {/* Consumer Pool Window for Join by Code */}
+      <ConsumerPoolWindow
+        open={showConsumerPoolWindow}
+        onClose={() => setShowConsumerPoolWindow(false)}
+      />
     </div>
   );
 }

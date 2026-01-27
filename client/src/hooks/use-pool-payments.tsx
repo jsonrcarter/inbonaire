@@ -1,0 +1,129 @@
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { apiRequest } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
+
+interface PoolParticipant {
+  id: number;
+  poolId: number;
+  userId: number;
+  name: string;
+  amountContributed: string;
+  isPaid: boolean;
+}
+
+interface PoolItem {
+  id: number;
+  poolId: number;
+  participantId: number;
+  menuItemId: number | null;
+  itemName: string;
+  quantity: number;
+  price: string;
+}
+
+interface PoolShare {
+  id: number;
+  orderId: number;
+  businessId: number;
+  creatorId: number;
+  poolCode: string;
+  qrCode: string;
+  status: string;
+  totalAmount: string;
+  collectedAmount: string;
+  maxParticipants: number;
+  expiresAt: string | null;
+  business?: { id: number; name: string };
+  participants: PoolParticipant[];
+  items: PoolItem[];
+}
+
+export function usePoolPayments(userId?: number) {
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+
+  const activePools = useQuery<PoolShare[]>({
+    queryKey: ['/api/pool-shares'],
+    enabled: !!userId,
+  });
+
+  const createPool = useMutation({
+    mutationFn: async (data: { businessId: number; maxParticipants?: number }) => {
+      const response = await apiRequest('POST', '/api/pool-shares', data);
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/pool-shares'] });
+      toast({ title: "Pool created", description: "Share the pool code with others" });
+    },
+    onError: (error: Error) => {
+      toast({ title: "Failed to create pool", description: error.message, variant: "destructive" });
+    }
+  });
+
+  const joinPool = useMutation({
+    mutationFn: async (poolId: number) => {
+      const response = await apiRequest('POST', `/api/pool-shares/${poolId}/join`, {});
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/pool-shares'] });
+      toast({ title: "Joined pool!" });
+    },
+    onError: (error: Error) => {
+      toast({ title: "Failed to join pool", description: error.message, variant: "destructive" });
+    }
+  });
+
+  const contribute = useMutation({
+    mutationFn: async ({ poolId, amount }: { poolId: number; amount: number }) => {
+      const response = await apiRequest('POST', `/api/pool-shares/${poolId}/contribute`, { amount });
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/pool-shares'] });
+      toast({ title: "Contribution recorded" });
+    },
+    onError: (error: Error) => {
+      toast({ title: "Failed to contribute", description: error.message, variant: "destructive" });
+    }
+  });
+
+  const addItem = useMutation({
+    mutationFn: async ({ poolId, item }: { poolId: number; item: { menuItemId?: number; itemName: string; quantity: number; price: number } }) => {
+      const response = await apiRequest('POST', `/api/pool-shares/${poolId}/items`, item);
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/pool-shares'] });
+    },
+    onError: (error: Error) => {
+      toast({ title: "Failed to add item", description: error.message, variant: "destructive" });
+    }
+  });
+
+  const lookupByCode = async (code: string): Promise<PoolShare | null> => {
+    try {
+      const response = await fetch(`/api/pool-shares/by-code/${encodeURIComponent(code)}`);
+      if (!response.ok) {
+        if (response.status === 404) return null;
+        throw new Error('Failed to lookup pool');
+      }
+      return response.json();
+    } catch (error) {
+      console.error('Error looking up pool:', error);
+      return null;
+    }
+  };
+
+  return {
+    activePools: activePools.data || [],
+    isLoading: activePools.isLoading,
+    createPool,
+    joinPool,
+    contribute,
+    addItem,
+    lookupByCode,
+    refetch: () => queryClient.invalidateQueries({ queryKey: ['/api/pool-shares'] })
+  };
+}

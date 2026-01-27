@@ -4694,6 +4694,40 @@ app.post("/api/business/setup", async (req, res) => {
     }
   });
 
+  app.get("/api/pool-shares/by-code/:code", async (req, res) => {
+    try {
+      const poolCode = req.params.code;
+      if (!poolCode) {
+        return res.status(400).json({ message: "Pool code is required" });
+      }
+
+      const pool = await storage.getPoolShareByCode(poolCode);
+      if (!pool) {
+        return res.status(404).json({ message: "Pool not found" });
+      }
+
+      const business = await storage.getBusinessById(pool.businessId);
+      const participants = await storage.getPoolParticipants(pool.id);
+      const items = await storage.getPoolItems(pool.id);
+
+      res.json({
+        ...pool,
+        business: business ? { id: business.id, name: business.name } : null,
+        participants: await Promise.all(participants.map(async (p) => {
+          const user = await storage.getUser(p.userId);
+          return {
+            ...p,
+            name: user?.fullName || user?.username || 'Guest'
+          };
+        })),
+        items
+      });
+    } catch (error) {
+      console.error("Error fetching pool by code:", error);
+      res.status(500).json({ message: "Failed to fetch pool" });
+    }
+  });
+
   app.get("/api/pool-shares/:id", async (req, res) => {
     if (!req.isAuthenticated()) {
       return res.status(401).json({ message: "You must be logged in to view pool share" });
