@@ -7010,7 +7010,7 @@ app.post("/api/business/setup", async (req, res) => {
   // Order processing API routes
   app.post('/api/orders', authMiddleware, async (req, res) => {
     try {
-      const { businessId, items, serviceType, specialInstructions, deliveryAddress, isGroupOrder, maxGroupSize, paymentMethod, poolMembers } = req.body;
+      const { businessId, items, serviceType, specialInstructions, deliveryAddress, isGroupOrder, maxGroupSize, paymentMethod, poolMembers, priority } = req.body;
       
       if (!businessId || !items || !Array.isArray(items) || items.length === 0) {
         return res.status(400).json({ error: 'Business ID and items are required' });
@@ -7063,6 +7063,7 @@ app.post("/api/business/setup", async (req, res) => {
         isGroupOrder: !!isGroupOrder,
         groupOrderToken,
         maxGroupSize: maxGroupSize || 10,
+        isRush: priority === 'RUSH',
         status: 'PENDING',
         paymentStatus: 'PENDING'
       };
@@ -9359,7 +9360,8 @@ app.post("/api/business/setup", async (req, res) => {
         deliveryAddress,
         tableNumber,
         isGroupOrder,
-        groupOrderToken
+        groupOrderToken,
+        priority
       } = req.body;
 
       // Generate order number
@@ -9386,6 +9388,8 @@ app.post("/api/business/setup", async (req, res) => {
         tableNumber,
         isGroupOrder,
         groupOrderToken,
+        isRush: priority === 'RUSH',
+        priority: priority || 'NORMAL',
         createdAt: new Date(),
         estimatedReadyTime: new Date(Date.now() + 30 * 60 * 1000) // 30 minutes from now
       };

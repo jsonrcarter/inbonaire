@@ -997,6 +997,7 @@ export const newOrders = pgTable("new_orders", {
   groupOrderToken: text("group_order_token"), // For shareable group orders
   maxGroupSize: integer("max_group_size").default(10),
   poolId: integer("pool_id"), // Links to payment_pools.id for open tab orders
+  isRush: boolean("is_rush").default(false), // Priority/rush order flag for kitchen
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });

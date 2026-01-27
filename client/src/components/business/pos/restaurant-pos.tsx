@@ -64,6 +64,7 @@ import {
   Pause,
   Play,
   X,
+  XCircle,
   Flame,
   Check,
   Settings2
@@ -535,6 +536,22 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
     },
     onSuccess: async () => {
       queryClient.invalidateQueries({ queryKey: ['/api/business', business?.id, 'held-orders'] });
+    }
+  });
+
+  // Void/Cancel order mutation
+  const voidOrderMutation = useMutation({
+    mutationFn: async (orderId: number) => {
+      return apiRequest("PATCH", `/api/orders/${orderId}/status`, { status: 'CANCELLED' });
+    },
+    onSuccess: async () => {
+      setShowReceipt(false);
+      setLastOrder(null);
+      queryClient.invalidateQueries({ queryKey: ['/api/orders/business', business?.id] });
+      toast({ title: "Order voided", description: "The order has been cancelled." });
+    },
+    onError: () => {
+      toast({ title: "Failed to void order", variant: "destructive" });
     }
   });
 
@@ -2189,6 +2206,15 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
             </div>
           </div>
           <DialogFooter className="flex-col sm:flex-row gap-2">
+            <Button 
+              variant="destructive" 
+              onClick={() => lastOrder && voidOrderMutation.mutate(lastOrder.id)}
+              disabled={voidOrderMutation.isPending}
+              className="flex items-center gap-2"
+            >
+              <XCircle className="h-4 w-4" />
+              {voidOrderMutation.isPending ? "Voiding..." : "Void Order"}
+            </Button>
             <Button variant="outline" onClick={() => window.print()} className="flex items-center gap-2">
               <Printer className="h-4 w-4" />
               Print Receipt

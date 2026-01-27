@@ -4,6 +4,7 @@ import { useLocation } from "wouter";
 import { useAuth } from "@/hooks/use-auth";
 import { useBusinessAccount } from "@/hooks/use-business-account";
 import { useOpenTabsStore } from "@/lib/open-tabs-store";
+import { useCartStore } from "@/lib/cart-store";
 import { AppHeader } from "@/components/app-header";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -82,8 +83,37 @@ export default function OrdersPage() {
     return diffMinutes <= 5;
   };
 
+  const { addItem, clearBusinessItems } = useCartStore();
+  
   const handleReorder = (order: any) => {
-    toast({ title: "Reorder started", description: "Items from this order have been added to your cart." });
+    const items = order.items || order.orderItems || [];
+    
+    if (!items || items.length === 0) {
+      toast({ 
+        title: "Unable to reorder", 
+        description: "This order has no items to add to your cart.", 
+        variant: "destructive" 
+      });
+      return;
+    }
+    
+    clearBusinessItems(order.businessId);
+    
+    for (const item of items) {
+      addItem({
+        menuItemId: item.menuItemId || item.id,
+        name: item.name,
+        price: parseFloat(item.price) || 0,
+        quantity: item.quantity || 1,
+        businessId: order.businessId,
+        businessName: order.businessName || 'Restaurant',
+        imageUrl: item.imageUrl,
+        modifiers: item.modifiers || [],
+        notes: item.notes || item.specialInstructions || ''
+      });
+    }
+    
+    toast({ title: "Items added to cart", description: `${items.length} item(s) from your previous order are ready for checkout.` });
     navigate(`/business/${order.businessId}`);
   };
 
