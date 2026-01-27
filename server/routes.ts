@@ -4,7 +4,7 @@ import { storage } from "./storage";
 import { setupAuth, hashPassword } from "./auth";
 import { format, addDays, subDays, addHours } from "date-fns";
 import { z } from "zod";
-import { BusinessCategory, InsertReview, insertUserFeedbackSchema, insertSupportTicketSchema, insertDealSchema, insertCommunityChallengeSchema, floorPlanTables } from "@shared/schema";
+import { BusinessCategory, InsertReview, insertUserFeedbackSchema, insertSupportTicketSchema, insertDealSchema, insertCommunityChallengeSchema, floorPlanTables, menuItems } from "@shared/schema";
 import { db } from "./db";
 import { eq } from "drizzle-orm";
 import { getVapidPublicKey, sendNewDealNotification, sendNewEventNotification } from "./push-notifications";
@@ -400,6 +400,40 @@ async function seedDatabase() {
         isClosed: false
       });
     }
+
+    // --- ADD MOCK MENU ITEMS ---
+    const restaurants = [oceanViewRestaurant, flamingoBistro, bonaireBBQ, veganOasis];
+    const categories = ["Starters", "Main Course", "Desserts", "Beverages"];
+
+    for (const restaurant of restaurants) {
+      for (const catName of categories) {
+        const category = await storage.createMenuCategory({
+          businessId: restaurant.id,
+          name: catName,
+          displayOrder: categories.indexOf(catName)
+        });
+
+        // Add 3 items per category
+        for (let i = 1; i <= 3; i++) {
+          await db.insert(menuItems).values({
+            businessId: restaurant.id,
+            categoryId: category.id,
+            name: `${catName} Item ${i}`,
+            description: `A delicious ${catName.toLowerCase()} served fresh daily at ${restaurant.name}.`,
+            price: (Math.random() * 20 + 5).toFixed(2),
+            imageUrl: "https://images.unsplash.com/photo-1546069901-ba9599a7e63c",
+            isAvailable: true,
+            displayOrder: i,
+            preparationTime: 15,
+            isVegetarian: catName === "Beverages" ? false : Math.random() > 0.7,
+            isGlutenFree: Math.random() > 0.8,
+            createdAt: new Date(),
+            updatedAt: new Date()
+          });
+        }
+      }
+    }
+    // ---------------------------
 
     // Vegan Oasis - Open 11AM-9PM, closed Tuesdays
     for (let i = 0; i < 7; i++) {
@@ -1934,7 +1968,10 @@ async function seedDatabase() {
     ];
 
     for (const schedule of weeklySchedules) {
-      await storage.upsertEmployeeSchedule(schedule);
+      await storage.upsertEmployeeSchedule({
+        ...schedule,
+        businessId: oceanViewRestaurant.id
+      });
     }
 
     console.log("Database seeded successfully with mock employees, time records, and schedules");
