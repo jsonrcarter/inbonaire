@@ -57,6 +57,7 @@ import TeamsDashboardPage from "@/pages/teams-dashboard-page";
 
 import MyPeoplePage from '@/pages/my-people-page';
 import BusinessProfilePage from '@/pages/business-profile-page';
+import StartTabPage from '@/pages/start-tab-page';
 
 // Import Teams components
 import { TeamsWrapper } from '@/components/teams/teams-wrapper';
@@ -144,6 +145,7 @@ export default function App() {
                               <ProtectedRoute path="/my-people" component={MyPeoplePage} />
                               <ProtectedRoute path="/business-profile" component={BusinessProfilePage} />
                               <Route path="/business/:id" component={BusinessDetailPage} />
+                              <Route path="/start-tab/:businessId" component={StartTabPage} />
                               <Route path="/settings/theme" component={ThemeSettingsPage} />
                               <Route path="/settings/language" component={LanguageSettingsPage} />
                               <Route path="/settings/location" component={LocationSettingsPage} />

@@ -6,6 +6,7 @@ import { useUrlTab } from "@/hooks/use-url-tab";
 import { useToast } from "@/hooks/use-toast";
 import { useQuery } from "@tanstack/react-query";
 import jsQR from "jsqr";
+import QRCode from "qrcode";
 import { 
   Card, 
   CardContent, 
@@ -53,7 +54,10 @@ import {
   DollarSign,
   Truck,
   PieChart,
-  Activity
+  Activity,
+  QrCode,
+  Download,
+  Copy
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { AppHeader } from "@/components/app-header";
@@ -107,6 +111,81 @@ interface Challenge {
   imageUrl?: string;
   requirements?: string;
   createdAt: Date;
+}
+
+function CustomerQRCodeSection({ businessId, businessName }: { businessId?: number, businessName?: string }) {
+  const [qrCodeUrl, setQrCodeUrl] = React.useState<string>("");
+  const { toast } = useToast();
+  
+  const tabUrl = businessId ? `${window.location.origin}/start-tab/${businessId}` : "";
+  
+  React.useEffect(() => {
+    if (tabUrl) {
+      QRCode.toDataURL(tabUrl, { 
+        width: 300,
+        margin: 2,
+        color: { dark: '#000000', light: '#ffffff' }
+      }).then(setQrCodeUrl).catch(console.error);
+    }
+  }, [tabUrl]);
+
+  const handleDownloadQR = () => {
+    if (!qrCodeUrl) return;
+    const link = document.createElement('a');
+    link.download = `${businessName || 'business'}-order-qr.png`;
+    link.href = qrCodeUrl;
+    link.click();
+    toast({ title: "QR Code Downloaded" });
+  };
+
+  const handleCopyLink = () => {
+    navigator.clipboard.writeText(tabUrl);
+    toast({ title: "Link Copied", description: "Share this link with customers" });
+  };
+
+  if (!businessId) {
+    return (
+      <div className="text-center py-8 text-muted-foreground">
+        <p>No business selected</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col md:flex-row gap-6 items-center">
+      <div className="bg-white p-4 rounded-lg shadow-sm border">
+        {qrCodeUrl ? (
+          <img src={qrCodeUrl} alt="Customer Order QR Code" className="w-48 h-48" />
+        ) : (
+          <div className="w-48 h-48 bg-muted animate-pulse rounded" />
+        )}
+      </div>
+      <div className="flex-1 space-y-4">
+        <div>
+          <h4 className="font-medium mb-1">How it works:</h4>
+          <ol className="text-sm text-muted-foreground space-y-1 list-decimal list-inside">
+            <li>Customer scans QR code with their phone</li>
+            <li>They log in and start their own tab</li>
+            <li>They can browse menu and add items</li>
+            <li>Friends can join with the pool code to split the bill</li>
+          </ol>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Button onClick={handleDownloadQR} disabled={!qrCodeUrl}>
+            <Download className="h-4 w-4 mr-2" />
+            Download QR
+          </Button>
+          <Button variant="outline" onClick={handleCopyLink}>
+            <Copy className="h-4 w-4 mr-2" />
+            Copy Link
+          </Button>
+        </div>
+        <div className="text-xs text-muted-foreground break-all">
+          <span className="font-medium">Direct Link:</span> {tabUrl}
+        </div>
+      </div>
+    </div>
+  );
 }
 
 export default function BusinessDashboardPage() {
@@ -532,6 +611,24 @@ export default function BusinessDashboardPage() {
                       <p>No recent activity</p>
                       <p className="text-sm mt-1">Activity from orders, reviews, and check-ins will appear here</p>
                     </div>
+                  </CardContent>
+                </Card>
+
+                <Separator className="my-6" />
+
+                {/* Customer QR Code Section */}
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="flex items-center gap-2">
+                      <QrCode className="h-5 w-5 text-primary" />
+                      Customer Order QR Code
+                    </CardTitle>
+                    <CardDescription>
+                      Let customers scan this QR code to start their own tab and place orders
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    <CustomerQRCodeSection businessId={business?.id} businessName={business?.name} />
                   </CardContent>
                 </Card>
 
