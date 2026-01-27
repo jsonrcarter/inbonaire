@@ -27,6 +27,7 @@ import {
 import { OpenTab, useOpenTabsStore } from "@/lib/open-tabs-store";
 import { formatCurrency } from "@/lib/utils/formatting";
 import { useToast } from "@/hooks/use-toast";
+import { jsPDF } from "jspdf";
 
 interface PoolWindowProps {
   open: boolean;
@@ -135,45 +136,93 @@ export function PoolWindow({
 
   const handleDownloadReceipt = () => {
     if (!tab) return;
-    const receiptContent = `
-POOL PAYMENT RECEIPT
-====================
-Table: ${tableNumber}
-Date: ${new Date().toLocaleDateString()}
-Time: ${new Date().toLocaleTimeString()}
-Pool Code: ${tab.poolCode || 'N/A'}
-
-ITEMS
------
-${tab.items.map(item => 
-  `${item.quantity}x ${item.name}${item.modifiers?.length ? ` (${item.modifiers.join(', ')})` : ''} - ${formatCurrency(item.price * item.quantity)}`
-).join('\n')}
-
-SUMMARY
--------
-Subtotal: ${formatCurrency(subtotal)}
-Tip (${tipPercent}%): ${formatCurrency(tipAmount)}
------------------------
-TOTAL: ${formatCurrency(grandTotal)}
-
-${tab.participants && tab.participants.length > 0 ? `
-PARTICIPANTS
-------------
-${tab.participants.map(p => `${p.name}: ${formatCurrency(p.contributedAmount || evenSplitAmount)}`).join('\n')}
-` : ''}
-
-Thank you for dining with us!
-    `.trim();
-
-    const blob = new Blob([receiptContent], { type: 'text/plain' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `receipt-table-${tableNumber}-${Date.now()}.txt`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
+    
+    const doc = new jsPDF();
+    const pageWidth = doc.internal.pageSize.getWidth();
+    let yPos = 20;
+    const lineHeight = 7;
+    const margin = 20;
+    
+    doc.setFontSize(18);
+    doc.setFont('helvetica', 'bold');
+    doc.text('POOL PAYMENT RECEIPT', pageWidth / 2, yPos, { align: 'center' });
+    yPos += lineHeight * 2;
+    
+    doc.setFontSize(10);
+    doc.setFont('helvetica', 'normal');
+    doc.text(`Table: ${tableNumber}`, margin, yPos);
+    yPos += lineHeight;
+    doc.text(`Date: ${new Date().toLocaleDateString()}`, margin, yPos);
+    yPos += lineHeight;
+    doc.text(`Time: ${new Date().toLocaleTimeString()}`, margin, yPos);
+    yPos += lineHeight;
+    doc.text(`Pool Code: ${tab.poolCode || 'N/A'}`, margin, yPos);
+    yPos += lineHeight * 2;
+    
+    doc.setFont('helvetica', 'bold');
+    doc.text('ITEMS', margin, yPos);
+    yPos += lineHeight;
+    doc.setDrawColor(200);
+    doc.line(margin, yPos, pageWidth - margin, yPos);
+    yPos += lineHeight;
+    
+    doc.setFont('helvetica', 'normal');
+    tab.items.forEach(item => {
+      const itemText = `${item.quantity}x ${item.name}${item.modifiers?.length ? ` (${item.modifiers.join(', ')})` : ''}`;
+      const priceText = formatCurrency(item.price * item.quantity);
+      doc.text(itemText, margin, yPos);
+      doc.text(priceText, pageWidth - margin, yPos, { align: 'right' });
+      yPos += lineHeight;
+    });
+    
+    yPos += lineHeight;
+    doc.line(margin, yPos, pageWidth - margin, yPos);
+    yPos += lineHeight;
+    
+    doc.setFont('helvetica', 'bold');
+    doc.text('SUMMARY', margin, yPos);
+    yPos += lineHeight * 1.5;
+    
+    doc.setFont('helvetica', 'normal');
+    doc.text('Subtotal:', margin, yPos);
+    doc.text(formatCurrency(subtotal), pageWidth - margin, yPos, { align: 'right' });
+    yPos += lineHeight;
+    
+    doc.text(`Tip (${tipPercent}%):`, margin, yPos);
+    doc.text(formatCurrency(tipAmount), pageWidth - margin, yPos, { align: 'right' });
+    yPos += lineHeight;
+    
+    doc.line(margin, yPos, pageWidth - margin, yPos);
+    yPos += lineHeight;
+    
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(12);
+    doc.text('TOTAL:', margin, yPos);
+    doc.text(formatCurrency(grandTotal), pageWidth - margin, yPos, { align: 'right' });
+    yPos += lineHeight * 2;
+    
+    if (tab.participants && tab.participants.length > 0) {
+      doc.setFontSize(10);
+      doc.setFont('helvetica', 'bold');
+      doc.text('PARTICIPANTS', margin, yPos);
+      yPos += lineHeight;
+      doc.line(margin, yPos, pageWidth - margin, yPos);
+      yPos += lineHeight;
+      
+      doc.setFont('helvetica', 'normal');
+      tab.participants.forEach(p => {
+        doc.text(p.name, margin, yPos);
+        doc.text(formatCurrency(p.contributedAmount || evenSplitAmount), pageWidth - margin, yPos, { align: 'right' });
+        yPos += lineHeight;
+      });
+      yPos += lineHeight;
+    }
+    
+    doc.setFontSize(10);
+    doc.setFont('helvetica', 'italic');
+    doc.text('Thank you for dining with us!', pageWidth / 2, yPos, { align: 'center' });
+    
+    doc.save(`receipt-table-${tableNumber}-${Date.now()}.pdf`);
     toast({ title: "Receipt Downloaded" });
   };
 
