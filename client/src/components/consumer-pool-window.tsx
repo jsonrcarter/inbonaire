@@ -88,6 +88,15 @@ export function ConsumerPoolWindow({
       });
     }
   }, [lastMessage?.poolId, lastMessage?.eventType, pool?.id]);
+  
+  // Test notification helper
+  const showDemoNotification = () => {
+    toast({
+      title: "Demo Notification",
+      description: "This is how pool updates will appear!",
+    });
+  };
+
   const [isSearching, setIsSearching] = useState(false);
   const [payAmount, setPayAmount] = useState("");
   const [activeTab, setActiveTab] = useState<string>(initialPool ? "details" : "join");
@@ -301,6 +310,17 @@ export function ConsumerPoolWindow({
                 <p className="text-xs text-muted-foreground mt-2">
                   Ask your friend for the pool code to join their payment
                 </p>
+                <div className="mt-4 pt-4 border-t border-green-100 dark:border-green-900">
+                  <Button 
+                    variant="outline" 
+                    size="sm" 
+                    className="w-full text-xs h-8"
+                    onClick={showDemoNotification}
+                  >
+                    <AlertCircle className="h-3 w-3 mr-2" />
+                    Test Popup Animation
+                  </Button>
+                </div>
               </div>
 
               {pool && !isInPool && (
