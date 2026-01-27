@@ -21,7 +21,8 @@ export function PoolFloatingButton({ businessId, onAddItems }: PoolFloatingButto
   const [isHidden, setIsHidden] = useState(false);
   
   const { activePools } = usePoolPayments(user?.id);
-  const activeTabs = useOpenTabsStore((state) => state.getActiveTabs());
+  const tabs = useOpenTabsStore((state) => state.tabs);
+  const activeTabs = tabs.filter((tab) => tab.status === 'active');
   
   const activeBackendPool = activePools.find((p: any) => 
     p.status === 'OPEN' || p.status === 'COLLECTING'

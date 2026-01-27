@@ -433,7 +433,8 @@ export default function OrdersPage() {
   });
   
   // Fallback to local store if API returns empty
-  const localOpenTabs = useOpenTabsStore((state) => state.getActiveTabs());
+  const allLocalTabs = useOpenTabsStore((state) => state.tabs);
+  const localOpenTabs = allLocalTabs.filter((tab) => tab.status === 'active');
   const localCloseTab = useOpenTabsStore((state) => state.closeTab);
   
   const realOpenTabs = apiOpenTabs.length > 0 ? apiOpenTabs : localOpenTabs;
