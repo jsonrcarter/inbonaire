@@ -14269,7 +14269,10 @@ app.post("/api/business/setup", async (req, res) => {
           businessType: business?.businessType,
           employeeId: session.employeeId,
           position: employee?.position,
-          clockInTime: session.clockInTime
+          clockInTime: session.clockInTime,
+          isOnBreak: session.isOnBreak || false,
+          breakStartTime: session.breakStartTime,
+          totalBreakMinutes: session.totalBreakMinutes || 0
         }
       });
     } catch (error: any) {
@@ -14493,6 +14496,77 @@ app.post("/api/business/setup", async (req, res) => {
     }
   });
 
+  // Toggle break status for clocked-in employee
+  app.post('/api/teams/break', authMiddleware, async (req, res) => {
+    try {
+      const userId = req.user!.id;
+      const session = await storage.getActiveClockSession(userId);
+      
+      if (!session) {
+        return res.status(400).json({ error: 'You must be clocked in to manage breaks' });
+      }
+
+      const now = new Date();
+      let updatedSession;
+      let action: 'BREAK_START' | 'BREAK_END';
+
+      if (session.isOnBreak) {
+        // End break - calculate break duration and add to total
+        const breakStart = session.breakStartTime ? new Date(session.breakStartTime) : now;
+        const breakDurationMinutes = Math.floor((now.getTime() - breakStart.getTime()) / (1000 * 60));
+        const newTotalBreak = (session.totalBreakMinutes || 0) + breakDurationMinutes;
+        
+        updatedSession = await storage.updateClockSession(session.id, {
+          isOnBreak: false,
+          breakStartTime: null,
+          totalBreakMinutes: newTotalBreak
+        });
+        action = 'BREAK_END';
+
+        // Create time record for break end
+        await storage.createEmployeeTimeRecord({
+          employeeId: session.employeeId,
+          businessId: session.businessId,
+          userId: userId,
+          recordType: 'BREAK_END',
+          timestamp: now,
+          notes: `Break ended (${breakDurationMinutes} minutes)`
+        });
+      } else {
+        // Start break
+        updatedSession = await storage.updateClockSession(session.id, {
+          isOnBreak: true,
+          breakStartTime: now
+        });
+        action = 'BREAK_START';
+
+        // Create time record for break start
+        await storage.createEmployeeTimeRecord({
+          employeeId: session.employeeId,
+          businessId: session.businessId,
+          userId: userId,
+          recordType: 'BREAK_START',
+          timestamp: now,
+          notes: 'Break started'
+        });
+      }
+
+      res.json({
+        action,
+        message: action === 'BREAK_START' ? 'Break started' : 'Break ended',
+        session: {
+          id: updatedSession.id,
+          isOnBreak: updatedSession.isOnBreak,
+          breakStartTime: updatedSession.breakStartTime,
+          totalBreakMinutes: updatedSession.totalBreakMinutes
+        }
+      });
+    } catch (error: any) {
+      logger.error('Error toggling break:', error);
+      res.status(500).json({ error: 'Failed to toggle break status' });
+    }
+  });
+
   // Get portal data for clocked-in employee
   app.get('/api/teams/portal', authMiddleware, async (req, res) => {
     try {
@@ -14515,7 +14589,10 @@ app.post("/api/business/setup", async (req, res) => {
         session: {
           id: session.id,
           clockInTime: session.clockInTime,
-          businessId: session.businessId
+          businessId: session.businessId,
+          isOnBreak: session.isOnBreak || false,
+          breakStartTime: session.breakStartTime,
+          totalBreakMinutes: session.totalBreakMinutes || 0
         },
         business: {
           id: business.id,

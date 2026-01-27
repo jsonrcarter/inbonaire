@@ -899,6 +899,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
       paymentMethod,
       orderType: orderType.toUpperCase(),
       tableNumber: selectedTable?.tableNumber,
+      tableId: selectedTable?.id,
       customerName,
       customerPhone,
       customerAddress: orderType === "delivery" ? customerAddress : null,

@@ -997,6 +997,7 @@ export const newOrders = pgTable("new_orders", {
   groupOrderToken: text("group_order_token"), // For shareable group orders
   maxGroupSize: integer("max_group_size").default(10),
   poolId: integer("pool_id"), // Links to payment_pools.id for open tab orders
+  tableId: integer("table_id"), // Links to floor_plan_tables.id for dine-in orders
   isRush: boolean("is_rush").default(false), // Priority/rush order flag for kitchen
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
@@ -3191,6 +3192,9 @@ export const employeeClockSessions = pgTable("employee_clock_sessions", {
   clockInQrTokenId: integer("clock_in_qr_token_id"),
   clockOutQrTokenId: integer("clock_out_qr_token_id"),
   isActive: boolean("is_active").default(true), // True = currently clocked in
+  isOnBreak: boolean("is_on_break").default(false), // True = currently on break
+  breakStartTime: timestamp("break_start_time"), // When current break started
+  totalBreakMinutes: integer("total_break_minutes").default(0), // Cumulative break time for this session
   totalMinutes: integer("total_minutes"), // Calculated on clock out
   notes: text("notes"),
   createdAt: timestamp("created_at").defaultNow(),

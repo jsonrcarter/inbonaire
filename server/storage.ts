@@ -9127,6 +9127,22 @@ export class DatabaseStorage implements IStorage {
     return updated;
   }
 
+  async updateClockSession(sessionId: number, updates: Partial<{
+    isOnBreak: boolean;
+    breakStartTime: Date | null;
+    totalBreakMinutes: number;
+  }>): Promise<EmployeeClockSession> {
+    const [updated] = await db.update(employeeClockSessions)
+      .set({ 
+        ...updates,
+        updatedAt: new Date() 
+      })
+      .where(eq(employeeClockSessions.id, sessionId))
+      .returning();
+    if (!updated) throw new Error(`Clock session not found: ${sessionId}`);
+    return updated;
+  }
+
   async getEmployeeByUserId(userId: number): Promise<BusinessEmployee | undefined> {
     const [employee] = await db.select().from(businessEmployees)
       .where(eq(businessEmployees.userId, userId))

@@ -18,7 +18,9 @@ import {
   MessageSquare,
   LogOut,
   Truck,
-  User
+  User,
+  Coffee,
+  Play
 } from "lucide-react";
 
 interface TeamsPortalProps {
@@ -31,6 +33,9 @@ interface PortalData {
     id: number;
     clockInTime: string;
     businessId: number;
+    isOnBreak: boolean;
+    breakStartTime: string | null;
+    totalBreakMinutes: number;
   };
   business: {
     id: number;
@@ -86,10 +91,24 @@ export function TeamsPortal({ isOpen, onClose }: TeamsPortalProps) {
     onSuccess: () => {
       toast({ title: "Clocked out successfully" });
       queryClient.invalidateQueries({ queryKey: ["/api/teams/clock-status"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/teams/portal"] });
       onClose();
     },
     onError: () => {
       toast({ title: "Failed to clock out", variant: "destructive" });
+    }
+  });
+
+  const breakMutation = useMutation({
+    mutationFn: () => apiRequest("POST", "/api/teams/break"),
+    onSuccess: async (response) => {
+      const data = await response.json();
+      toast({ title: data.message });
+      queryClient.invalidateQueries({ queryKey: ["/api/teams/portal"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/teams/clock-status"] });
+    },
+    onError: () => {
+      toast({ title: "Failed to toggle break", variant: "destructive" });
     }
   });
 
@@ -163,16 +182,46 @@ export function TeamsPortal({ isOpen, onClose }: TeamsPortalProps) {
                 </p>
               )}
             </div>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => clockOutMutation.mutate()}
-              disabled={clockOutMutation.isPending}
-              className="text-white hover:bg-green-500/50"
-            >
-              <LogOut className="h-4 w-4 mr-2" />
-              Clock Out
-            </Button>
+            <div className="flex items-center gap-2">
+              {portalData?.session.isOnBreak && (
+                <Badge variant="secondary" className="bg-yellow-500/30 text-white border-0 animate-pulse">
+                  On Break
+                </Badge>
+              )}
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => breakMutation.mutate()}
+                disabled={breakMutation.isPending}
+                className={portalData?.session.isOnBreak 
+                  ? "text-yellow-200 hover:bg-yellow-500/30 border border-yellow-400/50" 
+                  : "text-white hover:bg-green-500/50"
+                }
+              >
+                {portalData?.session.isOnBreak ? (
+                  <>
+                    <Play className="h-4 w-4 mr-2" />
+                    End Break
+                  </>
+                ) : (
+                  <>
+                    <Coffee className="h-4 w-4 mr-2" />
+                    Take Break
+                  </>
+                )}
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => clockOutMutation.mutate()}
+                disabled={clockOutMutation.isPending || portalData?.session.isOnBreak}
+                className="text-white hover:bg-green-500/50"
+                title={portalData?.session.isOnBreak ? "End break before clocking out" : ""}
+              >
+                <LogOut className="h-4 w-4 mr-2" />
+                Clock Out
+              </Button>
+            </div>
           </div>
         </DialogHeader>
 
