@@ -33,8 +33,11 @@ import {
   CreditCard, Banknote, QrCode, Wallet, Users, Fingerprint,
   Check, Loader2, Plus, Minus, Trash2, X, Share2, Copy,
   Printer, Mail, Download, Receipt, ArrowRight, ArrowLeft,
-  Wrench, Clock, Search, UserPlus, Link
+  Wrench, Clock, Search, UserPlus, Link, ExternalLink
 } from "lucide-react";
+import { ConsumerPoolWindow } from "./consumer-pool-window";
+import { useMutation } from "@tanstack/react-query";
+import { apiRequest, queryClient } from "@/lib/queryClient";
 
 export interface CheckoutItem {
   id: string;
@@ -177,6 +180,36 @@ export function CheckoutWizard({
   const [memberGuestName, setMemberGuestName] = useState('');
   const [isLookingUpMember, setIsLookingUpMember] = useState(false);
   const [lookupResult, setLookupResult] = useState<{id: number; displayName: string; accountNumber: string; hasWallet: boolean} | null>(null);
+  const [showConsumerPoolWindow, setShowConsumerPoolWindow] = useState(false);
+  const [activePoolData, setActivePoolData] = useState<any>(null);
+
+  const createPoolMutation = useMutation({
+    mutationFn: async () => {
+      const poolItems = items.map(item => ({
+        itemName: item.name,
+        price: item.price.toString(),
+        quantity: item.quantity
+      }));
+      const res = await apiRequest('POST', '/api/pool-shares', {
+        businessId,
+        maxParticipants: 10,
+        totalAmount: total.toString(),
+        items: poolItems
+      });
+      return res.json();
+    },
+    onSuccess: (pool) => {
+      setActivePoolData(pool);
+      setShowConsumerPoolWindow(true);
+      setShowPoolMode(true);
+      setPoolCode(pool.poolCode || '');
+      queryClient.invalidateQueries({ queryKey: ['/api/pool-shares'] });
+      toast({ title: "Pool Payment Started", description: `Share code ${pool.poolCode} with friends` });
+    },
+    onError: (error: Error) => {
+      toast({ title: "Failed to create pool", description: error.message, variant: "destructive" });
+    }
+  });
   
   const subtotal = useMemo(() => 
     items.reduce((sum, item) => sum + (item.price * item.quantity), 0),
@@ -1297,10 +1330,21 @@ TOTAL: ${formatCurrency(total)}
                   
                   {orderType !== 'gift' && (
                     <div className="flex gap-2">
-                      <Button variant="outline" className="flex-1" onClick={() => setShowPoolMode(true)}
+                      <Button variant="outline" className="flex-1" onClick={() => {
+                          if (activePoolData) {
+                            setShowConsumerPoolWindow(true);
+                          } else {
+                            createPoolMutation.mutate();
+                          }
+                        }}
+                        disabled={createPoolMutation.isPending}
                         data-testid="btn-pool-payment">
-                        <Users className="h-4 w-4 mr-2" />
-                        Pool Payment
+                        {createPoolMutation.isPending ? (
+                          <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                        ) : (
+                          <Users className="h-4 w-4 mr-2" />
+                        )}
+                        {activePoolData ? 'View Pool' : 'Pool Payment'}
                       </Button>
                       <Button variant="outline" className="flex-1" onClick={() => setShowSplitPayment(true)}
                         data-testid="btn-split-payment">
@@ -1813,6 +1857,13 @@ TOTAL: ${formatCurrency(total)}
           </div>
         </Tabs>
       </DialogContent>
+
+      <ConsumerPoolWindow
+        open={showConsumerPoolWindow}
+        onClose={() => setShowConsumerPoolWindow(false)}
+        initialPoolCode={activePoolData?.poolCode}
+        pool={activePoolData}
+      />
     </Dialog>
   );
 }

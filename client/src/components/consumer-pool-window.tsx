@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Progress } from "@/components/ui/progress";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useWebSocket } from "@/hooks/use-websocket";
 import { 
   Users, 
   DollarSign, 
@@ -18,7 +19,8 @@ import {
   AlertCircle,
   Search,
   Wallet,
-  ArrowRight
+  ArrowRight,
+  Download
 } from "lucide-react";
 import { formatCurrency } from "@/lib/utils/formatting";
 import { useToast } from "@/hooks/use-toast";
@@ -26,6 +28,7 @@ import { usePoolPayments } from "@/hooks/use-pool-payments";
 import { useAuth } from "@/hooks/use-auth";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
+import { jsPDF } from "jspdf";
 
 interface ConsumerPoolWindowProps {
   open: boolean;
@@ -44,9 +47,47 @@ export function ConsumerPoolWindow({
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const { lookupByCode, joinPool } = usePoolPayments(user?.id);
+  const { lastMessage } = useWebSocket();
   
   const [poolCode, setPoolCode] = useState(initialPoolCode || "");
   const [pool, setPool] = useState<any>(initialPool || null);
+
+  // Sync state when initialPool prop changes
+  useEffect(() => {
+    if (initialPool) {
+      setPool(initialPool);
+      setPoolCode(initialPool.poolCode || initialPoolCode || "");
+      setActiveTab("details");
+    }
+  }, [initialPool?.id, initialPoolCode]);
+
+  // Listen for pool updates via WebSocket
+  useEffect(() => {
+    if (!lastMessage || lastMessage.type !== 'POOL_UPDATE' || !pool) return;
+    if (lastMessage.poolId !== pool.id) return;
+    
+    const { eventType, data } = lastMessage;
+    
+    if (eventType === 'CONTRIBUTION') {
+      toast({
+        title: `${data.userName} contributed!`,
+        description: `Added ${formatCurrency(data.amount)} to the pool`,
+      });
+      queryClient.invalidateQueries({ queryKey: ['/api/pool-shares'] });
+      lookupByCode(pool.poolCode).then(updatedPool => {
+        if (updatedPool) setPool(updatedPool);
+      });
+    } else if (eventType === 'PARTICIPANT_JOINED') {
+      toast({
+        title: `${data.userName} joined!`,
+        description: `Now ${data.participantCount} people in the pool`,
+      });
+      queryClient.invalidateQueries({ queryKey: ['/api/pool-shares'] });
+      lookupByCode(pool.poolCode).then(updatedPool => {
+        if (updatedPool) setPool(updatedPool);
+      });
+    }
+  }, [lastMessage?.poolId, lastMessage?.eventType, pool?.id]);
   const [isSearching, setIsSearching] = useState(false);
   const [payAmount, setPayAmount] = useState("");
   const [activeTab, setActiveTab] = useState<string>(initialPool ? "details" : "join");
@@ -131,6 +172,93 @@ export function ConsumerPoolWindow({
   const handlePayFullShare = () => {
     if (!pool || myRemaining <= 0) return;
     contributeMutation.mutate({ poolId: pool.id, amount: myRemaining });
+  };
+
+  const downloadReceipt = () => {
+    if (!pool) return;
+    
+    const doc = new jsPDF();
+    const pageWidth = doc.internal.pageSize.getWidth();
+    let yPos = 20;
+    const lineHeight = 7;
+    const margin = 20;
+    
+    doc.setFontSize(18);
+    doc.setFont('helvetica', 'bold');
+    doc.text('POOL PAYMENT RECEIPT', pageWidth / 2, yPos, { align: 'center' });
+    yPos += lineHeight * 2;
+    
+    doc.setFontSize(10);
+    doc.setFont('helvetica', 'normal');
+    doc.text(`Business: ${pool.business?.name || 'Pool Payment'}`, margin, yPos);
+    yPos += lineHeight;
+    doc.text(`Date: ${new Date().toLocaleDateString()}`, margin, yPos);
+    yPos += lineHeight;
+    doc.text(`Time: ${new Date().toLocaleTimeString()}`, margin, yPos);
+    yPos += lineHeight;
+    doc.text(`Pool Code: ${pool.poolCode || 'N/A'}`, margin, yPos);
+    yPos += lineHeight * 2;
+    
+    if (pool.items && pool.items.length > 0) {
+      doc.setFont('helvetica', 'bold');
+      doc.text('ITEMS', margin, yPos);
+      yPos += lineHeight;
+      doc.setDrawColor(200);
+      doc.line(margin, yPos, pageWidth - margin, yPos);
+      yPos += lineHeight;
+      
+      doc.setFont('helvetica', 'normal');
+      pool.items.forEach((item: any) => {
+        const itemTotal = parseFloat(item.price) * item.quantity;
+        doc.text(`${item.quantity}x ${item.itemName}`, margin, yPos);
+        doc.text(formatCurrency(itemTotal), pageWidth - margin, yPos, { align: 'right' });
+        yPos += lineHeight;
+      });
+      yPos += lineHeight;
+    }
+    
+    doc.setFont('helvetica', 'bold');
+    doc.text('PARTICIPANTS', margin, yPos);
+    yPos += lineHeight;
+    doc.setDrawColor(200);
+    doc.line(margin, yPos, pageWidth - margin, yPos);
+    yPos += lineHeight;
+    
+    doc.setFont('helvetica', 'normal');
+    pool.participants?.forEach((p: any) => {
+      const contribution = parseFloat(p.amountContributed || '0');
+      doc.text(p.name || 'Guest', margin, yPos);
+      doc.text(formatCurrency(contribution), pageWidth - margin, yPos, { align: 'right' });
+      yPos += lineHeight;
+    });
+    yPos += lineHeight;
+    
+    doc.setDrawColor(0);
+    doc.line(margin, yPos, pageWidth - margin, yPos);
+    yPos += lineHeight;
+    
+    doc.setFont('helvetica', 'bold');
+    doc.text('Total Amount:', margin, yPos);
+    doc.text(formatCurrency(totalAmount), pageWidth - margin, yPos, { align: 'right' });
+    yPos += lineHeight;
+    doc.text('Collected:', margin, yPos);
+    doc.text(formatCurrency(collectedAmount), pageWidth - margin, yPos, { align: 'right' });
+    yPos += lineHeight;
+    doc.text('Remaining:', margin, yPos);
+    doc.text(formatCurrency(remainingAmount), pageWidth - margin, yPos, { align: 'right' });
+    yPos += lineHeight * 2;
+    
+    const feeEstimate = (totalAmount * 0.029 + 0.30).toFixed(2);
+    doc.setFontSize(8);
+    doc.setFont('helvetica', 'italic');
+    doc.text(`Est. processing fee: $${feeEstimate} (2.9% + $0.30)`, pageWidth / 2, yPos, { align: 'center' });
+    yPos += lineHeight * 2;
+    
+    doc.setFont('helvetica', 'normal');
+    doc.text('Thank you for using Pool Payment!', pageWidth / 2, yPos, { align: 'center' });
+    
+    doc.save(`pool-receipt-${pool.poolCode || 'receipt'}.pdf`);
+    toast({ title: "Receipt downloaded" });
   };
 
   const isInPool = pool?.participants?.some((p: any) => p.userId === user?.id);
@@ -350,8 +478,14 @@ export function ConsumerPoolWindow({
           </ScrollArea>
         </Tabs>
 
-        <div className="flex-shrink-0 pt-4 border-t">
-          <Button variant="secondary" className="w-full" onClick={onClose}>
+        <div className="flex-shrink-0 pt-4 border-t flex gap-2">
+          {pool && (
+            <Button variant="outline" className="flex-1" onClick={downloadReceipt}>
+              <Download className="h-4 w-4 mr-2" />
+              Receipt
+            </Button>
+          )}
+          <Button variant="secondary" className="flex-1" onClick={onClose}>
             Close
           </Button>
         </div>

@@ -8,8 +8,9 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
-import { Clock, CreditCard, Wallet, Banknote, ChevronRight, Loader2, Receipt, X } from "lucide-react";
+import { Clock, CreditCard, Wallet, Banknote, ChevronRight, Loader2, Receipt, X, Users, ExternalLink } from "lucide-react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
+import { ConsumerPoolWindow } from "./consumer-pool-window";
 
 interface PoolOrder {
   id: number;
@@ -53,6 +54,8 @@ export function ActiveTabsCard() {
   const [showPayDialog, setShowPayDialog] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState<'wallet' | 'card' | 'cash'>('wallet');
   const [isPaying, setIsPaying] = useState(false);
+  const [showPoolWindow, setShowPoolWindow] = useState(false);
+  const [poolWindowData, setPoolWindowData] = useState<any>(null);
 
   const { data: activePools, isLoading } = useQuery<ActivePool[]>({
     queryKey: ['/api/pools/active'],
@@ -243,6 +246,19 @@ export function ActiveTabsCard() {
             <Button 
               className="w-full" 
               size="lg"
+              onClick={() => {
+                setPoolWindowData(selectedPool);
+                setShowPoolWindow(true);
+                setSelectedPool(null);
+              }}
+            >
+              <Users className="h-4 w-4 mr-2" />
+              Manage Pool
+            </Button>
+            <Button 
+              variant="secondary"
+              className="w-full" 
+              size="lg"
               onClick={() => setShowPayDialog(true)}
               disabled={grandTotal(selectedPool!) <= 0}
             >
@@ -318,6 +334,16 @@ export function ActiveTabsCard() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <ConsumerPoolWindow
+        open={showPoolWindow}
+        onClose={() => {
+          setShowPoolWindow(false);
+          setPoolWindowData(null);
+        }}
+        pool={poolWindowData}
+        initialPoolCode={poolWindowData?.poolCode}
+      />
     </>
   );
 }

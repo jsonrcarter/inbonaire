@@ -24,6 +24,25 @@ import { TRANSACTION_FEES, PRICING } from '@shared/pricing';
 import firestoreRoutes from './firestore/routes';
 import { registerObjectStorageRoutes } from './replit_integrations/object_storage';
 
+// Module-level WebSocket server reference for broadcasting from route handlers
+let globalWss: WebSocketServer | null = null;
+
+function broadcastPoolUpdate(poolId: number, poolCode: string | null, eventType: string, data: any) {
+  if (!globalWss) return;
+  const message = JSON.stringify({
+    type: 'POOL_UPDATE',
+    poolId,
+    poolCode,
+    eventType,
+    data
+  });
+  globalWss.clients.forEach((client) => {
+    if (client.readyState === WebSocket.OPEN) {
+      client.send(message);
+    }
+  });
+}
+
 // Utility function to check if a business is currently open based on hours
 function isBusinessOpen(hours: any[]): boolean {
   if (!hours || hours.length === 0) return false;
@@ -4871,6 +4890,14 @@ app.post("/api/business/setup", async (req, res) => {
         collectedAmount: newCollected.toFixed(2)
       });
 
+      // Broadcast pool update to connected clients
+      broadcastPoolUpdate(poolId, pool.poolCode, 'CONTRIBUTION', {
+        userId: req.user.id,
+        userName: user?.displayName || 'Someone',
+        amount: contributionAmount,
+        newTotal: newCollected
+      });
+
       res.json({ success: true, message: "Contribution successful" });
     } catch (error) {
       console.error("Error contributing to pool:", error);
@@ -4912,6 +4939,14 @@ app.post("/api/business/setup", async (req, res) => {
         userId: req.user.id,
         amountContributed: '0',
         isPaid: false
+      });
+
+      // Broadcast participant joined to connected clients
+      const joinUser = await storage.getUser(req.user.id);
+      broadcastPoolUpdate(poolId, pool.poolCode, 'PARTICIPANT_JOINED', {
+        userId: req.user.id,
+        userName: joinUser?.displayName || 'Someone',
+        participantCount: participants.length + 1
       });
 
       res.status(201).json(participant);
@@ -11293,6 +11328,7 @@ app.post("/api/business/setup", async (req, res) => {
   });
 
   const wss = new WebSocketServer({ server: httpServer, path: '/ws' });
+  globalWss = wss; // Set module-level reference for pool broadcasts
 
   // Store connected clients for Teams sync
   // NOTE: User-scoped messaging (sendToUser/sendToBusiness) removed due to auth concerns
