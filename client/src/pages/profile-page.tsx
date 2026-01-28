@@ -92,7 +92,7 @@ export default function ProfilePage() {
   // Get tab from URL query params
   const getTabFromUrl = React.useCallback(() => {
     const params = new URLSearchParams(window.location.search);
-    return params.get('tab') || 'settings';
+    return params.get('tab') || 'myprofile';
   }, []);
   
   const [activeTab, setActiveTab] = React.useState(getTabFromUrl);
@@ -1020,12 +1020,28 @@ export default function ProfilePage() {
           )}
         </div>
 
-        {/* Settings Tab Only */}
+        {/* Tab Navigation */}
         <Tabs value={activeTab} onValueChange={handleTabChange} className="space-y-6">
-          <TabsList className="grid w-full grid-cols-1">
-            <TabsTrigger value="settings" data-testid="tab-settings">
-              <Settings className="h-4 w-4 mr-2" />
-              <span className="hidden sm:inline">{t('profile.settings')}</span>
+          <TabsList className="grid w-full grid-cols-5 h-auto">
+            <TabsTrigger value="myprofile" data-testid="tab-myprofile" className="flex flex-col sm:flex-row items-center gap-1 py-2">
+              <User className="h-4 w-4" />
+              <span className="text-xs sm:text-sm">Profile</span>
+            </TabsTrigger>
+            <TabsTrigger value="dashboard" data-testid="tab-dashboard" className="flex flex-col sm:flex-row items-center gap-1 py-2">
+              <LayoutDashboard className="h-4 w-4" />
+              <span className="text-xs sm:text-sm">Dashboard</span>
+            </TabsTrigger>
+            <TabsTrigger value="wallet" data-testid="tab-wallet" className="flex flex-col sm:flex-row items-center gap-1 py-2">
+              <Wallet className="h-4 w-4" />
+              <span className="text-xs sm:text-sm">Wallet</span>
+            </TabsTrigger>
+            <TabsTrigger value="settings" data-testid="tab-settings" className="flex flex-col sm:flex-row items-center gap-1 py-2">
+              <Settings className="h-4 w-4" />
+              <span className="text-xs sm:text-sm">Settings</span>
+            </TabsTrigger>
+            <TabsTrigger value="messages" data-testid="tab-messages" className="flex flex-col sm:flex-row items-center gap-1 py-2">
+              <MessageSquare className="h-4 w-4" />
+              <span className="text-xs sm:text-sm">Messages</span>
             </TabsTrigger>
           </TabsList>
 
@@ -2084,6 +2100,128 @@ export default function ProfilePage() {
                   <Trash2 className="mr-2 h-4 w-4" />
                   Delete Account
                 </Button>
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          {/* WALLET TAB */}
+          <TabsContent value="wallet" className="space-y-6">
+            <InWallet />
+          </TabsContent>
+
+          {/* MESSAGES TAB */}
+          <TabsContent value="messages" className="space-y-6">
+            <Card>
+              <CardHeader>
+                <div className="flex items-center gap-3">
+                  <MessageSquare className="h-5 w-5 text-primary" />
+                  <div>
+                    <CardTitle>Messages</CardTitle>
+                    <CardDescription>Your conversations with businesses and friends</CardDescription>
+                  </div>
+                </div>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-4">
+                  {/* Friend Requests Section */}
+                  {pendingRequests.length > 0 && (
+                    <div className="space-y-3">
+                      <h3 className="font-semibold flex items-center gap-2">
+                        <UserPlus className="h-4 w-4" />
+                        Friend Requests ({pendingRequests.length})
+                      </h3>
+                      <FriendRequests />
+                    </div>
+                  )}
+
+                  {/* Friends List */}
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between">
+                      <h3 className="font-semibold flex items-center gap-2">
+                        <Users className="h-4 w-4" />
+                        Friends ({friends.length})
+                      </h3>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setShowAddFriendDialog(true)}
+                      >
+                        <UserPlus className="h-4 w-4 mr-2" />
+                        Add Friend
+                      </Button>
+                    </div>
+                    {isLoadingFriends ? (
+                      <div className="space-y-2">
+                        {[1, 2, 3].map((i) => (
+                          <Skeleton key={i} className="h-12 w-full" />
+                        ))}
+                      </div>
+                    ) : friends.length === 0 ? (
+                      <div className="text-center py-8 text-muted-foreground">
+                        <Users className="h-12 w-12 mx-auto mb-3 opacity-20" />
+                        <p>No friends yet</p>
+                        <p className="text-sm">Add friends to start chatting!</p>
+                      </div>
+                    ) : (
+                      <FriendList />
+                    )}
+                  </div>
+
+                  {/* Quick User Search */}
+                  <div className="pt-4 border-t">
+                    <h3 className="font-semibold mb-3 flex items-center gap-2">
+                      <Search className="h-4 w-4" />
+                      Find Users
+                    </h3>
+                    <div className="flex gap-2">
+                      <Input
+                        placeholder="Search by username or profile #..."
+                        value={userSearchQuery}
+                        onChange={(e) => setUserSearchQuery(e.target.value)}
+                        onKeyDown={(e) => e.key === 'Enter' && handleUserSearch()}
+                      />
+                      <Button onClick={handleUserSearch} disabled={isSearching}>
+                        {isSearching ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
+                      </Button>
+                    </div>
+                    {hasSearched && searchResults.length === 0 && (
+                      <p className="text-sm text-muted-foreground mt-2">No users found</p>
+                    )}
+                    {searchResults.length > 0 && (
+                      <div className="mt-3 space-y-2">
+                        {searchResults.map((result: any) => (
+                          <div key={result.id} className="flex items-center justify-between p-3 bg-muted/50 rounded-lg">
+                            <div className="flex items-center gap-3">
+                              <Avatar className="h-10 w-10">
+                                <AvatarImage src={result.profilePicture} />
+                                <AvatarFallback>{getSearchUserInitials(result.displayName || result.username)}</AvatarFallback>
+                              </Avatar>
+                              <div>
+                                <p className="font-medium text-sm">{result.displayName || result.username}</p>
+                                <p className="text-xs text-muted-foreground">@{result.username}</p>
+                              </div>
+                            </div>
+                            {getUserStatus(result.id) === 'friend' ? (
+                              <Badge variant="secondary">Friend</Badge>
+                            ) : getUserStatus(result.id) === 'pending' ? (
+                              <Badge variant="outline">Pending</Badge>
+                            ) : (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => handleSendFriendRequest(result.id)}
+                                disabled={isSendingRequest}
+                              >
+                                <UserPlus className="h-4 w-4 mr-1" />
+                                Add
+                              </Button>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
               </CardContent>
             </Card>
           </TabsContent>

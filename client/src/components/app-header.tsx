@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Search, ArrowLeft, Menu, Bell, User, Home, MapPin, Heart, Settings, HelpCircle, LogOut, LayoutDashboard, MessageCircle, Globe, Check } from "lucide-react";
+import { Search, ArrowLeft, Menu, Bell, User, Home, MapPin, Heart, Settings, HelpCircle, LogOut, LayoutDashboard, MessageCircle, Globe, Check, Wallet } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -44,7 +44,7 @@ export function AppHeader({
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const { user, logoutMutation } = useAuth();
   const { theme } = useTheme();
-  const { t, language, setLanguage, availableLanguages } = useLanguage();
+  const { t, language, setLanguage } = useLanguage();
   const [hasNewMessages, setHasNewMessages] = useState(true);
   const [isVibrating, setIsVibrating] = useState(false);
   const [showLocationModal, setShowLocationModal] = useState(false);
@@ -268,8 +268,8 @@ export function AppHeader({
                   <div className="px-3 py-3 border-b">
                     <p className="font-semibold text-sm">{(user as any).fullName || user.username}</p>
                     <p className="text-xs text-muted-foreground">Business Account</p>
-                    {user.accountNumber && (
-                      <p className="text-xs font-mono text-primary mt-1">{user.accountNumber}</p>
+                    {user.profileNumber && (
+                      <p className="text-xs font-mono text-primary mt-1">#{user.profileNumber}</p>
                     )}
                   </div>
                   
@@ -297,19 +297,73 @@ export function AppHeader({
                 </DropdownMenuContent>
               </DropdownMenu>
             ) : (
-              /* Regular user - redirect to profile */
-              <Button
-                variant="ghost"
-                size="sm"
-                className="p-0 h-8 w-8 rounded-full"
-                onClick={() => navigate('/profile')}
-                data-testid="button-profile-avatar"
-              >
-                <Avatar className="h-8 w-8">
-                  <AvatarImage src={user.profilePicture || undefined} alt={(user as any).displayName || user.username} />
-                  <AvatarFallback>{((user as any).displayName || user.username)?.[0]?.toUpperCase() || 'U'}</AvatarFallback>
-                </Avatar>
-              </Button>
+              /* Consumer/SuperAdmin user - dropdown with quick links, click navigates to profile */
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="p-0 h-8 w-8 rounded-full"
+                    data-testid="button-profile-avatar"
+                  >
+                    <Avatar className="h-8 w-8">
+                      <AvatarImage src={user.profilePicture || undefined} alt={(user as any).displayName || user.username} />
+                      <AvatarFallback>{((user as any).displayName || user.username)?.[0]?.toUpperCase() || 'U'}</AvatarFallback>
+                    </Avatar>
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-64">
+                  {/* User Info Header */}
+                  <div 
+                    className="px-3 py-3 border-b cursor-pointer hover:bg-muted/50 transition-colors"
+                    onClick={() => navigate('/profile?tab=myprofile')}
+                  >
+                    <p className="font-semibold text-sm">{(user as any).displayName || user.fullName || user.username}</p>
+                    <p className="text-xs text-muted-foreground">@{user.username}</p>
+                    {user.profileNumber && (
+                      <p className="text-xs font-mono text-primary mt-1">#{user.profileNumber}</p>
+                    )}
+                  </div>
+                  
+                  {/* Quick Navigation */}
+                  <DropdownMenuItem onClick={() => navigate('/profile?tab=myprofile')}>
+                    <User className="h-4 w-4 mr-2" />
+                    My Profile
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => navigate('/profile?tab=dashboard')}>
+                    <LayoutDashboard className="h-4 w-4 mr-2" />
+                    Dashboard
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => navigate('/profile?tab=wallet')}>
+                    <Wallet className="h-4 w-4 mr-2" />
+                    Wallet
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => navigate('/profile?tab=settings')}>
+                    <Settings className="h-4 w-4 mr-2" />
+                    Settings
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => navigate('/profile?tab=messages')}>
+                    <MessageCircle className="h-4 w-4 mr-2" />
+                    Messages
+                  </DropdownMenuItem>
+                  
+                  <DropdownMenuSeparator />
+                  
+                  {/* Log Out */}
+                  <DropdownMenuItem 
+                    className="text-red-600 cursor-pointer"
+                    onClick={() => {
+                      logoutMutation.mutate(undefined, {
+                        onSuccess: () => navigate('/auth')
+                      });
+                    }}
+                    disabled={logoutMutation.isPending}
+                  >
+                    <LogOut className="h-4 w-4 mr-2" />
+                    {logoutMutation.isPending ? 'Signing out...' : t('auth.logout', 'Sign Out')}
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
             )
           ) : (
             <Button
@@ -380,7 +434,7 @@ export function AppHeader({
               <button
                 key={lang.code}
                 onClick={() => {
-                  setLanguage(lang.code);
+                  setLanguage(lang.code as 'en' | 'nl' | 'es' | 'pap');
                   setShowLanguageModal(false);
                 }}
                 className={cn(
