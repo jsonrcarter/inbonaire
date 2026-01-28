@@ -541,12 +541,18 @@ export function setupAuth(app: Express) {
       // Build reset URL
       const resetUrl = `${req.protocol}://${req.get('host')}/reset-password?token=${resetToken}`;
       
-      // Log the reset link (in production, this would be sent via email)
-      logger.info(`Password reset link for ${email}: ${resetUrl}`);
-      console.log(`\n========================================`);
-      console.log(`PASSWORD RESET LINK for ${email}:`);
-      console.log(resetUrl);
-      console.log(`========================================\n`);
+      // In development, log the reset link (in production, this would be sent via email)
+      if (process.env.NODE_ENV !== 'production') {
+        logger.info(`[DEV ONLY] Password reset link for ${email}: ${resetUrl}`);
+        console.log(`\n========================================`);
+        console.log(`[DEV ONLY] PASSWORD RESET LINK for ${email}:`);
+        console.log(resetUrl);
+        console.log(`========================================\n`);
+      } else {
+        // In production, you would send an email here
+        logger.info(`Password reset requested for ${email} - email would be sent in production`);
+        // TODO: Integrate email service (SendGrid, etc.) to send reset link
+      }
 
       res.json({ message: "If an account exists with that email, a reset link has been sent." });
     } catch (error) {
