@@ -53,9 +53,9 @@ export async function getUncachableGmailClient() {
 }
 
 // Helper function to create a proper email message for Gmail API
-function createEmailMessage(to: string, subject: string, htmlBody: string, fromEmail: string): string {
+// Note: Gmail API will automatically set the From header to the authenticated account
+function createEmailMessage(to: string, subject: string, htmlBody: string): string {
   const emailLines = [
-    `From: inBonaire <${fromEmail}>`,
     `To: ${to}`,
     `Subject: ${subject}`,
     'MIME-Version: 1.0',
@@ -79,17 +79,20 @@ export async function sendEmail(to: string, subject: string, htmlBody: string): 
   try {
     const gmail = await getUncachableGmailClient();
     
-    // Use a generic from address - Gmail will use the authenticated account's email
-    const fromEmail = 'noreply@inbonaire.com';
+    // Gmail API will automatically use the authenticated account's email as the sender
+    const rawMessage = createEmailMessage(to, subject, htmlBody);
     
-    const rawMessage = createEmailMessage(to, subject, htmlBody, fromEmail);
-    
-    await gmail.users.messages.send({
+    const response = await gmail.users.messages.send({
       userId: 'me',
       requestBody: {
         raw: rawMessage,
       },
     });
+    
+    // Log the message ID for tracking
+    if (response.data.id) {
+      console.log(`Gmail message sent successfully, ID: ${response.data.id}`);
+    }
     
     return true;
   } catch (error) {
