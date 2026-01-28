@@ -1,0 +1,144 @@
+// Gmail integration using Replit connector
+// Reference: google-mail connector integration
+import { google } from 'googleapis';
+
+let connectionSettings: any;
+
+async function getAccessToken() {
+  if (connectionSettings && connectionSettings.settings.expires_at && new Date(connectionSettings.settings.expires_at).getTime() > Date.now()) {
+    return connectionSettings.settings.access_token;
+  }
+  
+  const hostname = process.env.REPLIT_CONNECTORS_HOSTNAME
+  const xReplitToken = process.env.REPL_IDENTITY 
+    ? 'repl ' + process.env.REPL_IDENTITY 
+    : process.env.WEB_REPL_RENEWAL 
+    ? 'depl ' + process.env.WEB_REPL_RENEWAL 
+    : null;
+
+  if (!xReplitToken) {
+    throw new Error('X_REPLIT_TOKEN not found for repl/depl');
+  }
+
+  connectionSettings = await fetch(
+    'https://' + hostname + '/api/v2/connection?include_secrets=true&connector_names=google-mail',
+    {
+      headers: {
+        'Accept': 'application/json',
+        'X_REPLIT_TOKEN': xReplitToken
+      }
+    }
+  ).then(res => res.json()).then(data => data.items?.[0]);
+
+  const accessToken = connectionSettings?.settings?.access_token || connectionSettings.settings?.oauth?.credentials?.access_token;
+
+  if (!connectionSettings || !accessToken) {
+    throw new Error('Gmail not connected');
+  }
+  return accessToken;
+}
+
+// WARNING: Never cache this client.
+// Access tokens expire, so a new client must be created each time.
+// Always call this function again to get a fresh client.
+export async function getUncachableGmailClient() {
+  const accessToken = await getAccessToken();
+
+  const oauth2Client = new google.auth.OAuth2();
+  oauth2Client.setCredentials({
+    access_token: accessToken
+  });
+
+  return google.gmail({ version: 'v1', auth: oauth2Client });
+}
+
+// Helper function to create a proper email message for Gmail API
+function createEmailMessage(to: string, subject: string, htmlBody: string, fromEmail: string): string {
+  const emailLines = [
+    `From: inBonaire <${fromEmail}>`,
+    `To: ${to}`,
+    `Subject: ${subject}`,
+    'MIME-Version: 1.0',
+    'Content-Type: text/html; charset=utf-8',
+    '',
+    htmlBody,
+  ];
+
+  const email = emailLines.join('\r\n');
+  
+  // Base64url encode the email
+  return Buffer.from(email)
+    .toString('base64')
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/, '');
+}
+
+// Send an email using the Gmail API
+export async function sendEmail(to: string, subject: string, htmlBody: string): Promise<boolean> {
+  try {
+    const gmail = await getUncachableGmailClient();
+    
+    // Get the authenticated user's email address
+    const profile = await gmail.users.getProfile({ userId: 'me' });
+    const fromEmail = profile.data.emailAddress || 'noreply@inbonaire.com';
+    
+    const rawMessage = createEmailMessage(to, subject, htmlBody, fromEmail);
+    
+    await gmail.users.messages.send({
+      userId: 'me',
+      requestBody: {
+        raw: rawMessage,
+      },
+    });
+    
+    return true;
+  } catch (error) {
+    console.error('Failed to send email via Gmail:', error);
+    return false;
+  }
+}
+
+// Send password reset email
+export async function sendPasswordResetEmail(to: string, resetUrl: string, username: string): Promise<boolean> {
+  const subject = 'Reset Your inBonaire Password';
+  
+  const htmlBody = `
+    <!DOCTYPE html>
+    <html>
+    <head>
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    </head>
+    <body style="font-family: Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px;">
+      <div style="text-align: center; margin-bottom: 30px;">
+        <h1 style="color: #f59e0b; margin: 0;">inBonaire</h1>
+        <p style="color: #666; margin: 5px 0;">Your Local Marketplace</p>
+      </div>
+      
+      <div style="background-color: #f9fafb; border-radius: 8px; padding: 30px; margin-bottom: 20px;">
+        <h2 style="color: #1f2937; margin-top: 0;">Password Reset Request</h2>
+        <p>Hi ${username || 'there'},</p>
+        <p>We received a request to reset your password. Click the button below to create a new password:</p>
+        
+        <div style="text-align: center; margin: 30px 0;">
+          <a href="${resetUrl}" style="background-color: #f59e0b; color: white; text-decoration: none; padding: 14px 28px; border-radius: 6px; font-weight: bold; display: inline-block;">Reset Password</a>
+        </div>
+        
+        <p style="color: #666; font-size: 14px;">If the button doesn't work, copy and paste this link into your browser:</p>
+        <p style="word-break: break-all; font-size: 13px; color: #666; background-color: #e5e7eb; padding: 10px; border-radius: 4px;">${resetUrl}</p>
+        
+        <p style="color: #666; font-size: 14px; margin-top: 20px;">This link will expire in <strong>1 hour</strong> for security reasons.</p>
+        <p style="color: #666; font-size: 14px;">If you didn't request a password reset, you can safely ignore this email.</p>
+      </div>
+      
+      <div style="text-align: center; color: #9ca3af; font-size: 12px; border-top: 1px solid #e5e7eb; padding-top: 20px;">
+        <p>This is an automated message from inBonaire.</p>
+        <p>&copy; ${new Date().getFullYear()} inBonaire. All rights reserved.</p>
+      </div>
+    </body>
+    </html>
+  `;
+  
+  return sendEmail(to, subject, htmlBody);
+}

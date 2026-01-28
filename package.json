@@ -90,7 +90,7 @@
     "firebase-admin": "^13.4.0",
     "framer-motion": "^11.13.1",
     "google-auth-library": "^10.5.0",
-    "googleapis": "^167.0.0",
+    "googleapis": "^148.0.0",
     "identity-obj-proxy": "^3.0.0",
     "input-otp": "^1.2.4",
     "jest": "^30.1.3",
