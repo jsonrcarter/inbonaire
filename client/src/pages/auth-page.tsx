@@ -1,6 +1,6 @@
 import { useEffect, useState, useRef } from "react";
 import { useAuth } from "@/hooks/use-auth";
-import { useLocation } from "wouter";
+import { useLocation, Link } from "wouter";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
@@ -303,15 +303,17 @@ export default function AuthPage() {
               </form>
             </Form>
 
-            {/* Password reset dialog */}
+            {/* Forgot password link */}
+            <div className="mt-2 flex justify-end">
+              <Link href="/forgot-password">
+                <Button variant="link" className="text-sm p-0">
+                  Forgot password?
+                </Button>
+              </Link>
+            </div>
+            
+            {/* Legacy Password reset dialog (for Firebase users) */}
             <Dialog open={resetPasswordOpen} onOpenChange={setResetPasswordOpen}>
-              <div className="mt-2 flex justify-end">
-                <DialogTrigger asChild>
-                  <Button variant="link" className="text-sm p-0">
-                    Forgot password?
-                  </Button>
-                </DialogTrigger>
-              </div>
               <DialogContent className="sm:max-w-md">
                 <DialogHeader>
                   <DialogTitle>Reset your password</DialogTitle>

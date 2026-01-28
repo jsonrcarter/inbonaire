@@ -42,6 +42,8 @@ import NotFound from '@/pages/not-found';
 import ChallengesRedesigned from '@/pages/challenges-redesigned';
 import ChallengeBoardPage from '@/pages/challenge-board-page';
 import DemoLoginPage from '@/pages/demo-login-page';
+import ForgotPasswordPage from '@/pages/forgot-password-page';
+import ResetPasswordPage from '@/pages/reset-password-page';
 import SyncDemoPage from '@/pages/sync-demo-page';
 import SubscriptionSuccessPage from '@/pages/subscription-success-page';
 import LoadingScreenTest from '@/pages/LoadingScreenTest';
@@ -135,6 +137,8 @@ export default function App() {
                               <ProtectedRoute path="/chat" component={ChatPage} />
                               <Route path="/events" component={EventsPage} />
                               <Route path="/auth" component={AuthPage} />
+                              <Route path="/forgot-password" component={ForgotPasswordPage} />
+                              <Route path="/reset-password" component={ResetPasswordPage} />
                               <Route path="/profile/:userId" component={PublicProfilePage} />
                               <Route path="/user/:userId" component={PublicProfilePage} />
                               <ProtectedRoute path="/profile" component={ProfilePage} />
