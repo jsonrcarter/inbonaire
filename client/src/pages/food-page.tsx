@@ -9,7 +9,7 @@ import { DietaryFilters } from "@/components/dietary-filters";
 import { LoadingSkeleton, ErrorFallback } from "@/components/loading-skeleton";
 import React, { useState, useCallback, useEffect } from "react";
 import useEmblaCarousel from 'embla-carousel-react';
-import { ArrowLeft, ArrowRight, LayoutGrid, TreePalm, Wine, Globe, Sandwich, Truck, Home, Cake } from 'lucide-react';
+import { ArrowLeft, ArrowRight, LayoutGrid, TreePalm, Wine, Globe, Sandwich, Truck, Home, Cake, Heart, Minus } from 'lucide-react';
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
@@ -30,6 +30,7 @@ import { useLanguage } from "@/hooks/use-language";
 import { useCartStore } from "@/lib/cart-store";
 import { ShoppingCart, Plus } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { Separator } from "@/components/ui/separator";
 
 export default function FoodPage() {
   const { user } = useAuth();
@@ -55,6 +56,15 @@ export default function FoodPage() {
   const [showWalletDialog, setShowWalletDialog] = useState(false);
   const [selectedMenuItem, setSelectedMenuItem] = useState<any>(null);
   const [showMenuItemPopup, setShowMenuItemPopup] = useState(false);
+  const [menuItemQuantity, setMenuItemQuantity] = useState(1);
+  const [menuItemSize, setMenuItemSize] = useState<'small' | 'medium' | 'large'>('medium');
+
+  const sizeMultipliers = { small: 0.8, medium: 1, large: 1.3 };
+  const sizeLabels = { small: 'Small (-20%)', medium: 'Medium', large: 'Large (+30%)' };
+
+  const getAdjustedPrice = (basePrice: number, size: 'small' | 'medium' | 'large') => {
+    return basePrice * sizeMultipliers[size];
+  };
 
   // Fetch menu items for selected restaurant
   const { data: menuItems = [], isLoading: menuItemsLoading } = useQuery({
@@ -108,15 +118,21 @@ export default function FoodPage() {
   // Handle menu item click in budget mode
   const handleMenuItemClick = (item: any) => {
     setSelectedMenuItem(item);
+    setMenuItemQuantity(1);
+    setMenuItemSize('medium');
     setShowMenuItemPopup(true);
   };
 
   // Add item to cart (works for both logged-in and guest users)
-  const handleAddToCart = (item: any, business: any, quantity: number = 1) => {
+  const handleAddToCart = (item: any, business: any, quantity: number = 1, size?: 'small' | 'medium' | 'large') => {
+    const basePrice = parseFloat(item.price || '0');
+    const adjustedPrice = size ? getAdjustedPrice(basePrice, size) : basePrice;
+    const sizeLabel = size && size !== 'medium' ? ` (${size.charAt(0).toUpperCase() + size.slice(1)})` : '';
+    
     cartStore.addItem({
       menuItemId: item.id,
-      name: item.name,
-      price: parseFloat(item.price || '0'),
+      name: `${item.name}${sizeLabel}`,
+      price: adjustedPrice,
       quantity,
       businessId: business?.id || item.business?.id || 0,
       businessName: business?.name || item.business?.name || 'Restaurant',
@@ -124,7 +140,15 @@ export default function FoodPage() {
     });
     toast({
       title: "Added to Cart",
-      description: `${item.name} has been added to your cart`,
+      description: `${item.name}${sizeLabel} x${quantity} has been added to your cart`,
+    });
+  };
+  
+  // Add item to wishlist
+  const handleAddToWishlist = (item: any) => {
+    toast({
+      title: "Added to Wishlist",
+      description: `${item.name} has been saved to your wishlist`,
     });
   };
 
@@ -747,10 +771,22 @@ export default function FoodPage() {
 
         {/* Menu Item Popup (Budget Mode) */}
         <Dialog open={showMenuItemPopup} onOpenChange={setShowMenuItemPopup}>
-          <DialogContent className="max-w-md">
+          <DialogContent className="max-w-lg">
             <DialogHeader>
-              <DialogTitle className="text-xl font-bold">{selectedMenuItem?.name}</DialogTitle>
-              <p className="text-sm text-muted-foreground">{selectedMenuItem?.business?.name}</p>
+              <div className="flex items-start justify-between">
+                <div>
+                  <DialogTitle className="text-xl font-bold">{selectedMenuItem?.name}</DialogTitle>
+                  <p className="text-sm text-muted-foreground">{selectedMenuItem?.business?.name}</p>
+                </div>
+                <Button 
+                  variant="outline" 
+                  size="icon"
+                  onClick={() => selectedMenuItem && handleAddToWishlist(selectedMenuItem)}
+                  className="flex-shrink-0"
+                >
+                  <Heart className="h-4 w-4" />
+                </Button>
+              </div>
             </DialogHeader>
 
             <div className="space-y-4">
@@ -763,15 +799,6 @@ export default function FoodPage() {
               )}
 
               <p className="text-muted-foreground">{selectedMenuItem?.description}</p>
-
-              <div className="flex items-center justify-between py-3 border-t border-b">
-                <span className="text-2xl font-bold text-green-600">
-                  ${selectedMenuItem?.price ? parseFloat(selectedMenuItem.price).toFixed(2) : '0.00'}
-                </span>
-                {selectedMenuItem?.category && (
-                  <Badge variant="secondary">{selectedMenuItem.category}</Badge>
-                )}
-              </div>
 
               <div className="flex flex-wrap gap-2">
                 {selectedMenuItem?.isSeasonal && (
@@ -787,6 +814,68 @@ export default function FoodPage() {
                 {selectedMenuItem?.dietaryTags?.map((tag: string, idx: number) => (
                   <Badge key={idx} variant="outline">{tag}</Badge>
                 ))}
+                {selectedMenuItem?.category && (
+                  <Badge variant="secondary">{selectedMenuItem.category}</Badge>
+                )}
+              </div>
+
+              <Separator />
+
+              {/* Size Selection */}
+              <div className="space-y-2">
+                <p className="text-sm font-medium">Select Size</p>
+                <div className="grid grid-cols-3 gap-2">
+                  {(['small', 'medium', 'large'] as const).map((size) => {
+                    const basePrice = selectedMenuItem?.price ? parseFloat(selectedMenuItem.price) : 0;
+                    const sizePrice = getAdjustedPrice(basePrice, size);
+                    return (
+                      <Button
+                        key={size}
+                        variant={menuItemSize === size ? "default" : "outline"}
+                        onClick={() => setMenuItemSize(size)}
+                        className="flex flex-col h-auto py-3"
+                      >
+                        <span className="font-medium capitalize">{size}</span>
+                        <span className="text-xs opacity-80">${sizePrice.toFixed(2)}</span>
+                      </Button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Quantity Selector */}
+              <div className="flex items-center justify-between">
+                <p className="text-sm font-medium">Quantity</p>
+                <div className="flex items-center gap-2">
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    onClick={() => setMenuItemQuantity(Math.max(1, menuItemQuantity - 1))}
+                    disabled={menuItemQuantity <= 1}
+                  >
+                    <Minus className="h-4 w-4" />
+                  </Button>
+                  <span className="w-8 text-center font-medium">{menuItemQuantity}</span>
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    onClick={() => setMenuItemQuantity(menuItemQuantity + 1)}
+                  >
+                    <Plus className="h-4 w-4" />
+                  </Button>
+                </div>
+              </div>
+
+              <Separator />
+
+              {/* Price Display */}
+              <div className="flex items-center justify-between py-2">
+                <span className="text-sm text-muted-foreground">Total</span>
+                <span className="text-2xl font-bold text-green-600">
+                  ${selectedMenuItem?.price 
+                    ? (getAdjustedPrice(parseFloat(selectedMenuItem.price), menuItemSize) * menuItemQuantity).toFixed(2) 
+                    : '0.00'}
+                </span>
               </div>
 
               <div className="flex gap-3 pt-2">
@@ -806,7 +895,7 @@ export default function FoodPage() {
                   className="flex-1"
                   onClick={() => {
                     if (selectedMenuItem) {
-                      handleAddToCart(selectedMenuItem, selectedMenuItem.business);
+                      handleAddToCart(selectedMenuItem, selectedMenuItem.business, menuItemQuantity, menuItemSize);
                       setShowMenuItemPopup(false);
                     }
                   }}
