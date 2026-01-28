@@ -20,15 +20,18 @@ import {
   Search,
   Wallet,
   ArrowRight,
-  Download
+  Download,
+  Plus,
+  Store
 } from "lucide-react";
 import { formatCurrency } from "@/lib/utils/formatting";
 import { useToast } from "@/hooks/use-toast";
 import { usePoolPayments } from "@/hooks/use-pool-payments";
 import { useAuth } from "@/hooks/use-auth";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient, useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { jsPDF } from "jspdf";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 interface ConsumerPoolWindowProps {
   open: boolean;
@@ -100,6 +103,50 @@ export function ConsumerPoolWindow({
   const [isSearching, setIsSearching] = useState(false);
   const [payAmount, setPayAmount] = useState("");
   const [activeTab, setActiveTab] = useState<string>(initialPool ? "details" : "join");
+  const [selectedBusinessId, setSelectedBusinessId] = useState<string>("");
+  const [showStartTab, setShowStartTab] = useState(false);
+
+  // Fetch restaurants for "Start New Tab" selection (using default fetcher)
+  const { data: restaurants = [], isLoading: restaurantsLoading } = useQuery<any[]>({
+    queryKey: ["/api/businesses?type=RESTAURANT"]
+  });
+
+  // Create new pool/tab mutation
+  const createTabMutation = useMutation({
+    mutationFn: async (businessId: number) => {
+      const response = await apiRequest('POST', '/api/pool-shares', {
+        businessId,
+        maxParticipants: 10
+      });
+      return response.json();
+    },
+    onSuccess: async (newPool) => {
+      setPool(newPool);
+      setActiveTab("details");
+      setShowStartTab(false);
+      setSelectedBusinessId("");
+      queryClient.invalidateQueries({ queryKey: ['/api/pool-shares'] });
+      toast({ 
+        title: "Tab Started!", 
+        description: `Your tab at ${newPool.business?.name || 'the restaurant'} is now open. Share the code with friends!` 
+      });
+    },
+    onError: (error: Error) => {
+      toast({ 
+        title: "Failed to start tab", 
+        description: error.message, 
+        variant: "destructive" 
+      });
+    }
+  });
+
+  const handleStartNewTab = () => {
+    if (!selectedBusinessId) {
+      toast({ title: "Select a restaurant", variant: "destructive" });
+      return;
+    }
+    createTabMutation.mutate(parseInt(selectedBusinessId));
+  };
 
   const myParticipant = pool?.participants?.find((p: any) => p.userId === user?.id);
   const totalAmount = parseFloat(pool?.totalAmount || '0');
@@ -290,6 +337,77 @@ export function ConsumerPoolWindow({
 
           <ScrollArea className="flex-1 mt-4">
             <TabsContent value="join" className="mt-0 space-y-4">
+              {/* Start New Tab Section */}
+              <div className="p-4 bg-gradient-to-br from-blue-50 to-indigo-50 dark:from-blue-950/30 dark:to-indigo-950/30 rounded-lg border border-blue-200 dark:border-blue-800">
+                <Label className="text-blue-700 dark:text-blue-300 flex items-center gap-1 mb-3">
+                  <Plus className="h-4 w-4" />
+                  Open a New Tab
+                </Label>
+                
+                {!showStartTab ? (
+                  <Button 
+                    className="w-full bg-blue-600 hover:bg-blue-700"
+                    onClick={() => setShowStartTab(true)}
+                  >
+                    <Store className="h-4 w-4 mr-2" />
+                    Start New Tab at Restaurant
+                  </Button>
+                ) : (
+                  <div className="space-y-3">
+                    <Select value={selectedBusinessId} onValueChange={setSelectedBusinessId}>
+                      <SelectTrigger>
+                        <SelectValue placeholder={restaurantsLoading ? "Loading restaurants..." : "Select a restaurant..."} />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {restaurantsLoading ? (
+                          <SelectItem value="" disabled>Loading...</SelectItem>
+                        ) : restaurants.length > 0 ? (
+                          restaurants.map((restaurant: any) => (
+                            <SelectItem key={restaurant.id} value={restaurant.id.toString()}>
+                              {restaurant.name}
+                            </SelectItem>
+                          ))
+                        ) : (
+                          <SelectItem value="" disabled>No restaurants available</SelectItem>
+                        )}
+                      </SelectContent>
+                    </Select>
+                    <div className="flex gap-2">
+                      <Button 
+                        variant="outline" 
+                        className="flex-1"
+                        onClick={() => {
+                          setShowStartTab(false);
+                          setSelectedBusinessId("");
+                        }}
+                      >
+                        Cancel
+                      </Button>
+                      <Button 
+                        className="flex-1 bg-blue-600 hover:bg-blue-700"
+                        onClick={handleStartNewTab}
+                        disabled={createTabMutation.isPending || !selectedBusinessId || restaurantsLoading}
+                      >
+                        {createTabMutation.isPending ? "Starting..." : "Open Tab"}
+                      </Button>
+                    </div>
+                  </div>
+                )}
+                <p className="text-xs text-muted-foreground mt-2">
+                  Start your own tab and invite friends to join
+                </p>
+              </div>
+
+              <div className="relative">
+                <div className="absolute inset-0 flex items-center">
+                  <span className="w-full border-t" />
+                </div>
+                <div className="relative flex justify-center text-xs uppercase">
+                  <span className="bg-background px-2 text-muted-foreground">or join existing</span>
+                </div>
+              </div>
+
+              {/* Join Existing Pool Section */}
               <div className="p-4 bg-gradient-to-br from-green-50 to-emerald-50 dark:from-green-950/30 dark:to-emerald-950/30 rounded-lg border border-green-200 dark:border-green-800">
                 <Label className="text-green-700 dark:text-green-300 flex items-center gap-1 mb-3">
                   <QrCode className="h-4 w-4" />
@@ -310,17 +428,6 @@ export function ConsumerPoolWindow({
                 <p className="text-xs text-muted-foreground mt-2">
                   Ask your friend for the pool code to join their payment
                 </p>
-                <div className="mt-4 pt-4 border-t border-green-100 dark:border-green-900">
-                  <Button 
-                    variant="outline" 
-                    size="sm" 
-                    className="w-full text-xs h-8"
-                    onClick={showDemoNotification}
-                  >
-                    <AlertCircle className="h-3 w-3 mr-2" />
-                    Test Popup Animation
-                  </Button>
-                </div>
               </div>
 
               {pool && !isInPool && (
