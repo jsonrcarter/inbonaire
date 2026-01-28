@@ -187,7 +187,7 @@ export function PaymentDialog({
   const [consumerWalletInfo, setConsumerWalletInfo] = useState<{ 
     userId: number; 
     displayName: string; 
-    accountNumber: string;
+    profileNumber: string;
     walletBalance: number;
   } | null>(null);
   const [isLookingUpWallet, setIsLookingUpWallet] = useState(false);
@@ -283,7 +283,7 @@ export function PaymentDialog({
       setConsumerWalletInfo({
         userId: data.id,
         displayName: data.displayName || data.username,
-        accountNumber: data.accountNumber,
+        profileNumber: data.profileNumber,
         walletBalance: data.walletBalance || 0
       });
       toast({
@@ -999,8 +999,8 @@ export function PaymentDialog({
                             <span className="font-medium">{consumerWalletInfo.displayName}</span>
                           </div>
                           <div className="flex justify-between text-sm">
-                            <span>Account</span>
-                            <span className="font-mono text-xs">{consumerWalletInfo.accountNumber}</span>
+                            <span>Profile</span>
+                            <span className="font-mono text-xs">{consumerWalletInfo.profileNumber}</span>
                           </div>
                           <div className="flex justify-between text-sm">
                             <span>Wallet Balance</span>

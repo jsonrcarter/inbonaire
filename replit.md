@@ -13,7 +13,16 @@ Preferred communication style: Simple, everyday language.
 The platform is built with a modern web stack. The Frontend uses React 18, TypeScript, Tailwind CSS, shadcn/ui, TanStack Query, Wouter, and Vite. The Backend utilizes Node.js and Express.js in TypeScript, with PostgreSQL (Neon serverless) and Drizzle ORM. Authentication is handled by Passport.js, and WebSockets enable real-time features.
 
 **Key Architectural Decisions & Features:**
--   **Authentication System**: Supports local and social logins (Firebase Auth), session management, and multi-tier Role-Based Access Control (RBAC). Unique account numbers can be auto-generated or manually entered.
+-   **Authentication System**: Supports local and social logins (Firebase Auth), session management, and multi-tier Role-Based Access Control (RBAC). Unique Profile Numbers (1-8 digits) can be auto-generated or manually entered during registration. Profile Numbers are immutable after account creation. Reserved numbers (1-100, 666, 1134, 11324, 391993) cannot be claimed by users. Login supports username, email, or Profile Number.
+
+**Demo Account Credentials:**
+| Role | Username | Profile # | Password |
+|------|----------|-----------|----------|
+| Super Admin | The.Founder | 1 | Bonaireishome01 |
+| Restaurant | demo_restaurant_owner | 2 | Demo123! |
+| Shopping | demo_shopping_owner | 3 | Demo123! |
+| Services | demo_service_owner | 4 | Demo123! |
+| Customer | demo_user | 101 | Demo123! |
 -   **Business Management**: Accommodates diverse business types with Stripe-integrated subscriptions for promotions, real-time inventory, and analytics dashboards. An admin dashboard manages business credits and communications.
 -   **Payment Integration**: Secure processing via Stripe, supporting multiple methods including digital wallets and QR codes. Includes a gift order system and a persistent wallet balance with transaction logging. Users can manage multiple payment methods and addresses. The checkout process is a unified 4-tab wizard.
 -   **Real-time Capabilities**: WebSockets for live updates and Web Push API for notifications.
@@ -37,7 +46,7 @@ The platform is built with a modern web stack. The Frontend uses React 18, TypeS
 5. Restaurant rating/reviews - No consumer review submission UI
 
 ### Business Dashboard
-6. Staff gallery images - Only accepts account numbers, no photo upload for employees
+6. Staff gallery images - Only accepts profile numbers, no photo upload for employees
 7. Chef profile photo - Editor exists but image may not persist to database
 8. Business logo upload - No dedicated logo upload in settings
 9. Cover/Hero image - Editor exists but upload may not work consistently

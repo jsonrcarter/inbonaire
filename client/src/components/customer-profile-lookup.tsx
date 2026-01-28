@@ -23,7 +23,7 @@ import {
 
 interface CustomerProfile {
   id: number;
-  accountNumber: string;
+  profileNumber: string;
   fullName: string;
   email?: string;
   phone?: string;
@@ -42,22 +42,22 @@ interface CustomerProfileLookupProps {
   placeholder?: string;
 }
 
-const ACCOUNT_NUMBER_PATTERN = /^IB-\d{4}-\d{5}$/;
+const PROFILE_NUMBER_PATTERN = /^\d{1,8}$/;
 
 export function CustomerProfileLookup({
   onCustomerSelect,
   selectedCustomer,
   onClear,
   compact = false,
-  placeholder = "Enter customer account number (e.g., IB-2024-00123)..."
+  placeholder = "Enter customer profile number..."
 }: CustomerProfileLookupProps) {
   const { toast } = useToast();
-  const [accountNumber, setAccountNumber] = useState("");
+  const [profileNumber, setProfileNumber] = useState("");
   const [showQRScanner, setShowQRScanner] = useState(false);
 
   const lookupMutation = useMutation({
-    mutationFn: async (accNum: string) => {
-      const response = await fetch(`/api/customers/lookup?accountNumber=${encodeURIComponent(accNum)}`, {
+    mutationFn: async (profNum: string) => {
+      const response = await fetch(`/api/customers/lookup?profileNumber=${encodeURIComponent(profNum)}`, {
         credentials: 'include'
       });
       if (!response.ok) {
@@ -70,7 +70,7 @@ export function CustomerProfileLookup({
     },
     onSuccess: (customer) => {
       onCustomerSelect(customer);
-      setAccountNumber("");
+      setProfileNumber("");
       toast({
         title: "Customer Found",
         description: `${customer.fullName} has been linked to this order`,
@@ -80,7 +80,7 @@ export function CustomerProfileLookup({
       if (error.message === 'Customer not found') {
         toast({
           title: "Customer Not Found",
-          description: "No customer found with that account number. Please check and try again.",
+          description: "No customer found with that profile number. Please check and try again.",
           variant: "destructive"
         });
       } else {
@@ -93,26 +93,26 @@ export function CustomerProfileLookup({
     }
   });
 
-  const validateAccountNumber = (num: string): boolean => {
-    return ACCOUNT_NUMBER_PATTERN.test(num);
+  const validateProfileNumber = (num: string): boolean => {
+    return PROFILE_NUMBER_PATTERN.test(num);
   };
 
   const handleSearch = () => {
-    const trimmedNumber = accountNumber.trim().toUpperCase();
+    const trimmedNumber = profileNumber.trim();
     
     if (!trimmedNumber) {
       toast({
-        title: "Account Number Required",
-        description: "Please enter a customer account number",
+        title: "Profile Number Required",
+        description: "Please enter a customer profile number",
         variant: "destructive"
       });
       return;
     }
 
-    if (!validateAccountNumber(trimmedNumber)) {
+    if (!validateProfileNumber(trimmedNumber)) {
       toast({
         title: "Invalid Format",
-        description: "Account number must be in format: IB-YYYY-NNNNN (e.g., IB-2024-00123)",
+        description: "Profile number must be 1-8 digits",
         variant: "destructive"
       });
       return;
@@ -127,20 +127,20 @@ export function CustomerProfileLookup({
 
   const handleQRResult = (scannedData: string) => {
     setShowQRScanner(false);
-    const accountMatch = scannedData.match(/IB-\d{4}-\d{5}/);
-    if (accountMatch) {
-      lookupMutation.mutate(accountMatch[0]);
+    const profileMatch = scannedData.match(/\d{1,8}/);
+    if (profileMatch) {
+      lookupMutation.mutate(profileMatch[0]);
     } else {
       toast({
         title: "Invalid QR Code",
-        description: "The scanned QR code doesn't contain a valid account number",
+        description: "The scanned QR code doesn't contain a valid profile number",
         variant: "destructive"
       });
     }
   };
 
   const handleClear = () => {
-    setAccountNumber("");
+    setProfileNumber("");
     if (onClear) onClear();
   };
 
@@ -173,7 +173,7 @@ export function CustomerProfileLookup({
                 </div>
                 <div className="flex items-center gap-2 text-sm text-muted-foreground">
                   <Badge variant="secondary" className="font-mono text-xs">
-                    {selectedCustomer.accountNumber}
+                    #{selectedCustomer.profileNumber}
                   </Badge>
                   {selectedCustomer.totalOrders && (
                     <span>{selectedCustomer.totalOrders} orders</span>
@@ -225,17 +225,17 @@ export function CustomerProfileLookup({
             <div className="relative flex-1">
               <Input
                 placeholder={placeholder}
-                value={accountNumber}
-                onChange={(e) => setAccountNumber(e.target.value.toUpperCase())}
+                value={profileNumber}
+                onChange={(e) => setProfileNumber(e.target.value.replace(/\D/g, '').slice(0, 8))}
                 onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
                 className="font-mono pr-10"
               />
-              {accountNumber && (
+              {profileNumber && (
                 <Button
                   variant="ghost"
                   size="sm"
                   className="absolute right-1 top-1/2 -translate-y-1/2 h-7 w-7 p-0"
-                  onClick={() => setAccountNumber("")}
+                  onClick={() => setProfileNumber("")}
                 >
                   <X className="h-3 w-3" />
                 </Button>

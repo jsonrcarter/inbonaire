@@ -54,7 +54,7 @@ export interface PoolMember {
   paid: boolean;
   paymentMethod?: string;
   linkedUserId?: number;
-  accountNumber?: string;
+  profileNumber?: string;
   hasWallet?: boolean;
 }
 
@@ -179,7 +179,7 @@ export function CheckoutWizard({
   const [memberAccountNumber, setMemberAccountNumber] = useState('');
   const [memberGuestName, setMemberGuestName] = useState('');
   const [isLookingUpMember, setIsLookingUpMember] = useState(false);
-  const [lookupResult, setLookupResult] = useState<{id: number; displayName: string; accountNumber: string; hasWallet: boolean} | null>(null);
+  const [lookupResult, setLookupResult] = useState<{id: number; displayName: string; profileNumber: string; hasWallet: boolean} | null>(null);
   const [showConsumerPoolWindow, setShowConsumerPoolWindow] = useState(false);
   const [activePoolData, setActivePoolData] = useState<any>(null);
 
@@ -695,7 +695,7 @@ TOTAL: ${formatCurrency(total)}
       contribution: 0,
       paid: false,
       linkedUserId: lookupResult?.id,
-      accountNumber: lookupResult?.accountNumber,
+      profileNumber: lookupResult?.profileNumber,
       hasWallet: lookupResult?.hasWallet
     };
     
@@ -1552,8 +1552,8 @@ TOTAL: ${formatCurrency(total)}
                               }}
                               className="h-8 text-sm" />
                           )}
-                          {member.accountNumber && (
-                            <p className="text-xs text-muted-foreground">{member.accountNumber}</p>
+                          {member.profileNumber && (
+                            <p className="text-xs text-muted-foreground">{member.profileNumber}</p>
                           )}
                         </div>
                         <div className="w-24">
@@ -1644,7 +1644,7 @@ TOTAL: ${formatCurrency(total)}
                               )}
                             </div>
                             <p className="text-xs text-green-600 dark:text-green-400 mt-1">
-                              Account: {lookupResult.accountNumber}
+                              Profile: {lookupResult.profileNumber}
                             </p>
                           </div>
                         )}

@@ -45,7 +45,7 @@ interface Employee {
     id: number;
     username: string;
     fullName: string;
-    accountNumber: string;
+    profileNumber: string;
     profilePicture: string | null;
   } | null;
 }
@@ -92,7 +92,7 @@ export function StaffManagementTab() {
   const [scheduleEndTime, setScheduleEndTime] = React.useState("17:00");
   const [isOff, setIsOff] = React.useState(false);
   const [newEmployeeData, setNewEmployeeData] = React.useState({
-    accountNumber: "",
+    profileNumber: "",
     position: "",
     hourlyRate: "",
     notes: ""
@@ -135,7 +135,7 @@ export function StaffManagementTab() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/business/staff"] });
       setShowAddEmployee(false);
-      setNewEmployeeData({ accountNumber: "", position: "", hourlyRate: "", notes: "" });
+      setNewEmployeeData({ profileNumber: "", position: "", hourlyRate: "", notes: "" });
       toast({ title: "Employee added successfully" });
     },
     onError: (error: any) => toast({ title: error.message || "Failed to add employee", variant: "destructive" })
@@ -575,7 +575,7 @@ export function StaffManagementTab() {
                       <div>
                         <p className="font-medium">{emp.user?.fullName || emp.user?.username}</p>
                         <p className="text-sm text-muted-foreground">{emp.position}</p>
-                        <p className="text-xs text-muted-foreground">Account #: {emp.user?.accountNumber}</p>
+                        <p className="text-xs text-muted-foreground">Profile #: {emp.user?.profileNumber}</p>
                       </div>
                     </div>
                     <div className="flex items-center gap-2">
@@ -609,16 +609,16 @@ export function StaffManagementTab() {
           <DialogHeader>
             <DialogTitle>Add New Employee</DialogTitle>
             <DialogDescription>
-              Enter the employee's inBonaire account number to add them to your staff
+              Enter the employee's inBonaire profile number to add them to your staff
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
             <div className="space-y-2">
-              <Label>Account Number *</Label>
+              <Label>Profile Number *</Label>
               <Input
-                placeholder="Enter account number"
-                value={newEmployeeData.accountNumber}
-                onChange={(e) => setNewEmployeeData({ ...newEmployeeData, accountNumber: e.target.value })}
+                placeholder="Enter profile number"
+                value={newEmployeeData.profileNumber}
+                onChange={(e) => setNewEmployeeData({ ...newEmployeeData, profileNumber: e.target.value })}
               />
             </div>
             <div className="space-y-2">
@@ -652,7 +652,7 @@ export function StaffManagementTab() {
             <Button variant="outline" onClick={() => setShowAddEmployee(false)}>Cancel</Button>
             <Button 
               onClick={() => addEmployeeMutation.mutate(newEmployeeData)}
-              disabled={!newEmployeeData.accountNumber || !newEmployeeData.position || addEmployeeMutation.isPending}
+              disabled={!newEmployeeData.profileNumber || !newEmployeeData.position || addEmployeeMutation.isPending}
             >
               Add Employee
             </Button>

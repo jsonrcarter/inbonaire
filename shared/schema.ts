@@ -51,7 +51,7 @@ export const users = pgTable("users", {
   stripeSubscriptionStatus: text("stripe_subscription_status"),
   stripeSubscriptionPlan: text("stripe_subscription_plan"),
   stripeSubscriptionPeriodEnd: timestamp("stripe_subscription_period_end"),
-  accountNumber: text("account_number"),
+  profileNumber: text("profile_number").unique(),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
@@ -76,7 +76,23 @@ export const insertUserSchema = createInsertSchema(users).pick({
   profileVisibility: true,
   shareChallenges: true,
   shareConfirmedEvents: true,
+  profileNumber: true,
 });
+
+export const RESERVED_PROFILE_NUMBERS = [
+  ...Array.from({ length: 100 }, (_, i) => String(i + 1)),
+  '666', '1134', '11324', '391993'
+];
+
+export function isProfileNumberReserved(num: string): boolean {
+  return RESERVED_PROFILE_NUMBERS.includes(num);
+}
+
+export function isValidProfileNumber(num: string): boolean {
+  if (!num || num.length > 8) return false;
+  if (!/^\d+$/.test(num)) return false;
+  return !isProfileNumberReserved(num);
+}
 
 // Type for user profile visibility
 export type ProfileVisibility = 'PUBLIC' | 'FRIENDS_ONLY' | 'PRIVATE';

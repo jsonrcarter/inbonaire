@@ -63,7 +63,7 @@ interface Employee {
     id: number;
     username: string;
     fullName: string;
-    accountNumber: string;
+    profileNumber: string;
     profilePicture: string | null;
     email?: string;
     phone?: string;
@@ -284,7 +284,7 @@ export function EnhancedStaffManagement() {
     
   // New employee form
   const [newEmployeeData, setNewEmployeeData] = useState({
-    accountNumber: "",
+    profileNumber: "",
     position: "",
     hourlyRate: "",
     notes: ""
@@ -305,7 +305,7 @@ export function EnhancedStaffManagement() {
       id: e.id,
       username: e.name.toLowerCase().replace(' ', '.'),
       fullName: e.name,
-      accountNumber: `ACC${1000 + e.id}`,
+      profileNumber: `ACC${1000 + e.id}`,
       profilePicture: null,
       email: e.email,
       phone: e.phone
@@ -401,7 +401,7 @@ export function EnhancedStaffManagement() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/business/staff"] });
       setShowAddEmployee(false);
-      setNewEmployeeData({ accountNumber: "", position: "", hourlyRate: "", notes: "" });
+      setNewEmployeeData({ profileNumber: "", position: "", hourlyRate: "", notes: "" });
       toast({ title: "Employee added successfully" });
     },
     onError: (error: any) => toast({ title: error.message || "Failed to add employee", variant: "destructive" })
@@ -1243,7 +1243,7 @@ export function EnhancedStaffManagement() {
                 )}
                 <div className="flex items-center gap-2">
                   <UserIcon className="h-4 w-4 text-muted-foreground" />
-                  Account: {selectedStaff?.user?.accountNumber}
+                  Profile: {selectedStaff?.user?.profileNumber}
                 </div>
               </div>
             </div>
@@ -1338,12 +1338,12 @@ export function EnhancedStaffManagement() {
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Add New Employee</DialogTitle>
-            <DialogDescription>Enter the employee's inBonaire account number to add them to your staff</DialogDescription>
+            <DialogDescription>Enter the employee's inBonaire profile number to add them to your staff</DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
             <div className="space-y-2">
-              <Label>Account Number *</Label>
-              <Input placeholder="Enter account number" value={newEmployeeData.accountNumber} onChange={(e) => setNewEmployeeData({ ...newEmployeeData, accountNumber: e.target.value })} />
+              <Label>Profile Number *</Label>
+              <Input placeholder="Enter profile number" value={newEmployeeData.profileNumber} onChange={(e) => setNewEmployeeData({ ...newEmployeeData, profileNumber: e.target.value })} />
             </div>
             <div className="space-y-2">
               <Label>Position *</Label>
@@ -1366,7 +1366,7 @@ export function EnhancedStaffManagement() {
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setShowAddEmployee(false)}>Cancel</Button>
-            <Button onClick={() => addEmployeeMutation.mutate(newEmployeeData)} disabled={!newEmployeeData.accountNumber || !newEmployeeData.position || addEmployeeMutation.isPending}>
+            <Button onClick={() => addEmployeeMutation.mutate(newEmployeeData)} disabled={!newEmployeeData.profileNumber || !newEmployeeData.position || addEmployeeMutation.isPending}>
               Add Employee
             </Button>
           </DialogFooter>

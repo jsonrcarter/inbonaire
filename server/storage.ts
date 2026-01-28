@@ -150,11 +150,11 @@ export interface IStorage {
   getUser(id: number): Promise<User | undefined>;
   getUserByUsername(username: string): Promise<User | undefined>;
   getUserByEmail(email: string): Promise<User | undefined>;
-  getUserByAccountNumber(accountNumber: string): Promise<User | undefined>;
+  getUserByProfileNumber(profileNumber: string): Promise<User | undefined>;
   getUserByAuthProviderId(authProviderId: string): Promise<User | undefined>;
   getUsers(role?: string, limit?: number): Promise<User[]>;
   createUser(user: InsertUser): Promise<User>;
-  updateUser(id: number, data: Partial<Omit<InsertUser, 'email' | 'username'>>): Promise<User>;
+  updateUser(id: number, data: Partial<Omit<InsertUser, 'email' | 'username' | 'profileNumber'>>): Promise<User>;
   deleteUser(id: number): Promise<void>;
 
   // Stripe integration methods
@@ -1241,9 +1241,9 @@ export class MemStorage implements IStorage {
     );
   }
 
-  async getUserByAccountNumber(accountNumber: string): Promise<User | undefined> {
+  async getUserByProfileNumber(profileNumber: string): Promise<User | undefined> {
     return Array.from(this.users.values()).find(
-      (user) => user.accountNumber === accountNumber,
+      (user) => user.profileNumber === profileNumber,
     );
   }
 
@@ -1307,13 +1307,14 @@ export class MemStorage implements IStorage {
     return user;
   }
 
-  async updateUser(id: number, data: Partial<Omit<InsertUser, 'email' | 'username'>>): Promise<User> {
+  async updateUser(id: number, data: Partial<Omit<InsertUser, 'email' | 'username' | 'profileNumber'>>): Promise<User> {
     const user = await this.getUser(id);
     if (!user) throw new Error(`User not found: ${id}`);
 
+    const { profileNumber, ...safeData } = data as any;
     const updatedUser: User = {
       ...user,
-      ...data
+      ...safeData
     };
     this.users.set(id, updatedUser);
     return updatedUser;
@@ -5005,8 +5006,8 @@ export class DatabaseStorage implements IStorage {
     return user || undefined;
   }
 
-  async getUserByAccountNumber(accountNumber: string): Promise<User | undefined> {
-    const [user] = await db.select().from(users).where(eq(users.accountNumber, accountNumber));
+  async getUserByProfileNumber(profileNumber: string): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.profileNumber, profileNumber));
     return user || undefined;
   }
 
@@ -5015,8 +5016,9 @@ export class DatabaseStorage implements IStorage {
     return user;
   }
 
-  async updateUser(id: number, data: Partial<Omit<InsertUser, 'username' | 'email'>>): Promise<User> {
-    const [user] = await db.update(users).set(data).where(eq(users.id, id)).returning();
+  async updateUser(id: number, data: Partial<Omit<InsertUser, 'username' | 'email' | 'profileNumber'>>): Promise<User> {
+    const { profileNumber, ...safeData } = data as any;
+    const [user] = await db.update(users).set(safeData).where(eq(users.id, id)).returning();
     return user;
   }
 
