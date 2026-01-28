@@ -79,9 +79,8 @@ export async function sendEmail(to: string, subject: string, htmlBody: string): 
   try {
     const gmail = await getUncachableGmailClient();
     
-    // Get the authenticated user's email address
-    const profile = await gmail.users.getProfile({ userId: 'me' });
-    const fromEmail = profile.data.emailAddress || 'noreply@inbonaire.com';
+    // Use a generic from address - Gmail will use the authenticated account's email
+    const fromEmail = 'noreply@inbonaire.com';
     
     const rawMessage = createEmailMessage(to, subject, htmlBody, fromEmail);
     

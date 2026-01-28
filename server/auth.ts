@@ -8,6 +8,7 @@ import { storage } from "./storage";
 import { User as SelectUser, isProfileNumberReserved, isValidProfileNumber } from "@shared/schema";
 import { verifyFirebaseToken } from "./firebase";
 import { logger } from "./logger";
+import { sendPasswordResetEmail } from "./gmail";
 
 function generateResetToken(): string {
   return randomBytes(32).toString('hex');
@@ -538,20 +539,35 @@ export function setupAuth(app: Express) {
 
       await storage.setResetPasswordToken(user.id, resetToken, resetExpiry);
 
-      // Build reset URL
-      const resetUrl = `${req.protocol}://${req.get('host')}/reset-password?token=${resetToken}`;
+      // Build reset URL - use the host from request for proper URL generation
+      const host = req.get('host') || 'localhost:5000';
+      const protocol = req.protocol || 'https';
+      const resetUrl = `${protocol}://${host}/reset-password?token=${resetToken}`;
       
-      // In development, log the reset link (in production, this would be sent via email)
-      if (process.env.NODE_ENV !== 'production') {
-        logger.info(`[DEV ONLY] Password reset link for ${email}: ${resetUrl}`);
-        console.log(`\n========================================`);
-        console.log(`[DEV ONLY] PASSWORD RESET LINK for ${email}:`);
-        console.log(resetUrl);
-        console.log(`========================================\n`);
-      } else {
-        // In production, you would send an email here
-        logger.info(`Password reset requested for ${email} - email would be sent in production`);
-        // TODO: Integrate email service (SendGrid, etc.) to send reset link
+      // Send password reset email via Gmail
+      try {
+        const emailSent = await sendPasswordResetEmail(email, resetUrl, user.fullName || user.username);
+        if (emailSent) {
+          logger.info(`Password reset email sent successfully to ${email}`);
+        } else {
+          logger.warn(`Failed to send password reset email to ${email}, falling back to console log`);
+          // Fallback: log to console in development
+          if (process.env.NODE_ENV !== 'production') {
+            console.log(`\n========================================`);
+            console.log(`[DEV FALLBACK] PASSWORD RESET LINK for ${email}:`);
+            console.log(resetUrl);
+            console.log(`========================================\n`);
+          }
+        }
+      } catch (emailError) {
+        logger.error(`Error sending password reset email to ${email}:`, emailError);
+        // Fallback: log to console in development
+        if (process.env.NODE_ENV !== 'production') {
+          console.log(`\n========================================`);
+          console.log(`[DEV FALLBACK] PASSWORD RESET LINK for ${email}:`);
+          console.log(resetUrl);
+          console.log(`========================================\n`);
+        }
       }
 
       res.json({ message: "If an account exists with that email, a reset link has been sent." });
