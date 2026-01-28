@@ -1,6 +1,6 @@
 import passport from "passport";
 import { Strategy as LocalStrategy } from "passport-local";
-import { Express } from "express";
+import { Express, Request, Response } from "express";
 import session from "express-session";
 import { scrypt, randomBytes, timingSafeEqual } from "crypto";
 import { promisify } from "util";
@@ -8,6 +8,10 @@ import { storage } from "./storage";
 import { User as SelectUser, isProfileNumberReserved, isValidProfileNumber } from "@shared/schema";
 import { verifyFirebaseToken } from "./firebase";
 import { logger } from "./logger";
+
+function generateResetToken(): string {
+  return randomBytes(32).toString('hex');
+}
 
 async function generateUniqueProfileNumber(): Promise<string> {
   const maxAttempts = 100;
@@ -502,6 +506,116 @@ export function setupAuth(app: Express) {
     } catch (error) {
       logger.error("Business authentication error:", error);
       res.status(500).json({ message: "Authentication failed" });
+    }
+  });
+
+  // Forgot Password - Request reset link
+  app.post("/api/forgot-password", async (req: Request, res: Response) => {
+    try {
+      const { email } = req.body;
+      
+      if (!email) {
+        return res.status(400).json({ message: "Email is required" });
+      }
+
+      const user = await storage.getUserByEmail(email);
+      
+      // Always return success to prevent email enumeration attacks
+      if (!user) {
+        logger.info(`Password reset requested for non-existent email: ${email}`);
+        return res.json({ message: "If an account exists with that email, a reset link has been sent." });
+      }
+
+      // Check if user uses social login (no password to reset)
+      if (user.authProvider !== 'LOCAL') {
+        logger.info(`Password reset requested for social login user: ${email}`);
+        return res.json({ message: "If an account exists with that email, a reset link has been sent." });
+      }
+
+      // Generate reset token and set expiry (1 hour)
+      const resetToken = generateResetToken();
+      const resetExpiry = new Date(Date.now() + 60 * 60 * 1000); // 1 hour from now
+
+      await storage.setResetPasswordToken(user.id, resetToken, resetExpiry);
+
+      // Build reset URL
+      const resetUrl = `${req.protocol}://${req.get('host')}/reset-password?token=${resetToken}`;
+      
+      // Log the reset link (in production, this would be sent via email)
+      logger.info(`Password reset link for ${email}: ${resetUrl}`);
+      console.log(`\n========================================`);
+      console.log(`PASSWORD RESET LINK for ${email}:`);
+      console.log(resetUrl);
+      console.log(`========================================\n`);
+
+      res.json({ message: "If an account exists with that email, a reset link has been sent." });
+    } catch (error) {
+      logger.error("Forgot password error:", error);
+      res.status(500).json({ message: "Failed to process reset request" });
+    }
+  });
+
+  // Reset Password - Validate token and set new password
+  app.post("/api/reset-password", async (req: Request, res: Response) => {
+    try {
+      const { token, password } = req.body;
+
+      if (!token || !password) {
+        return res.status(400).json({ message: "Token and password are required" });
+      }
+
+      if (password.length < 6) {
+        return res.status(400).json({ message: "Password must be at least 6 characters" });
+      }
+
+      const user = await storage.getUserByResetToken(token);
+
+      if (!user) {
+        return res.status(400).json({ message: "Invalid or expired reset link" });
+      }
+
+      // Check if token has expired
+      if (!user.resetPasswordExpiry || new Date() > new Date(user.resetPasswordExpiry)) {
+        await storage.clearResetPasswordToken(user.id);
+        return res.status(400).json({ message: "Reset link has expired. Please request a new one." });
+      }
+
+      // Hash new password and update user
+      const hashedPassword = await hashPassword(password);
+      await storage.updateUser(user.id, { password: hashedPassword });
+      await storage.clearResetPasswordToken(user.id);
+
+      logger.info(`Password reset successful for user: ${user.email}`);
+      res.json({ message: "Password has been reset successfully. You can now log in." });
+    } catch (error) {
+      logger.error("Reset password error:", error);
+      res.status(500).json({ message: "Failed to reset password" });
+    }
+  });
+
+  // Validate reset token (for UI to show form or error)
+  app.get("/api/validate-reset-token", async (req: Request, res: Response) => {
+    try {
+      const { token } = req.query;
+
+      if (!token || typeof token !== 'string') {
+        return res.status(400).json({ valid: false, message: "Token is required" });
+      }
+
+      const user = await storage.getUserByResetToken(token);
+
+      if (!user) {
+        return res.json({ valid: false, message: "Invalid reset link" });
+      }
+
+      if (!user.resetPasswordExpiry || new Date() > new Date(user.resetPasswordExpiry)) {
+        return res.json({ valid: false, message: "Reset link has expired" });
+      }
+
+      res.json({ valid: true, email: user.email });
+    } catch (error) {
+      logger.error("Validate reset token error:", error);
+      res.status(500).json({ valid: false, message: "Failed to validate token" });
     }
   });
 }

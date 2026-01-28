@@ -156,6 +156,11 @@ export interface IStorage {
   createUser(user: InsertUser): Promise<User>;
   updateUser(id: number, data: Partial<Omit<InsertUser, 'email' | 'username' | 'profileNumber'>>): Promise<User>;
   deleteUser(id: number): Promise<void>;
+  
+  // Password reset methods
+  setResetPasswordToken(userId: number, token: string, expiry: Date): Promise<void>;
+  getUserByResetToken(token: string): Promise<User | undefined>;
+  clearResetPasswordToken(userId: number): Promise<void>;
 
   // Stripe integration methods
   updateStripeCustomerId(userId: number, stripeCustomerId: string): Promise<User>;
@@ -1269,6 +1274,31 @@ export class MemStorage implements IStorage {
     }
 
     this.users.delete(id);
+  }
+
+  async setResetPasswordToken(userId: number, token: string, expiry: Date): Promise<void> {
+    const user = this.users.get(userId);
+    if (!user) throw new Error(`User not found: ${userId}`);
+    (user as any).resetPasswordToken = token;
+    (user as any).resetPasswordExpiry = expiry;
+    this.users.set(userId, user);
+  }
+
+  async getUserByResetToken(token: string): Promise<User | undefined> {
+    for (const user of this.users.values()) {
+      if ((user as any).resetPasswordToken === token) {
+        return user;
+      }
+    }
+    return undefined;
+  }
+
+  async clearResetPasswordToken(userId: number): Promise<void> {
+    const user = this.users.get(userId);
+    if (!user) throw new Error(`User not found: ${userId}`);
+    (user as any).resetPasswordToken = null;
+    (user as any).resetPasswordExpiry = null;
+    this.users.set(userId, user);
   }
 
   async createUser(insertUser: InsertUser): Promise<User> {
@@ -5024,6 +5054,25 @@ export class DatabaseStorage implements IStorage {
 
   async deleteUser(id: number): Promise<void> {
     await db.delete(users).where(eq(users.id, id));
+  }
+
+  async setResetPasswordToken(userId: number, token: string, expiry: Date): Promise<void> {
+    await db.update(users).set({
+      resetPasswordToken: token,
+      resetPasswordExpiry: expiry
+    }).where(eq(users.id, userId));
+  }
+
+  async getUserByResetToken(token: string): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.resetPasswordToken, token));
+    return user;
+  }
+
+  async clearResetPasswordToken(userId: number): Promise<void> {
+    await db.update(users).set({
+      resetPasswordToken: null,
+      resetPasswordExpiry: null
+    }).where(eq(users.id, userId));
   }
 
   // Business methods
