@@ -128,8 +128,6 @@ interface MenuItem {
   dietary?: string[];
   isVegan?: boolean;
   isGlutenFree?: boolean;
-  isHealthyChoice?: boolean;
-  isPescatarian?: boolean;
 }
 
 type SizeOption = 'regular' | 'kids' | 'small' | 'large';
@@ -1691,8 +1689,6 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
                 } else {
                   if (selectedMenuItem.isVegan) dietaryInfo.push('Vegan');
                   if (selectedMenuItem.isGlutenFree) dietaryInfo.push('Gluten Free');
-                  if (selectedMenuItem.isHealthyChoice) dietaryInfo.push('Healthy Choice');
-                  if (selectedMenuItem.isPescatarian) dietaryInfo.push('Pescatarian');
                 }
                 if (dietaryInfo.length === 0) return null;
                 return (

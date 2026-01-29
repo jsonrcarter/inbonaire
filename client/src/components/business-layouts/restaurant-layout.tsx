@@ -254,10 +254,10 @@ export function RestaurantLayout({
   const [cart, setCart] = useState<{[key: number]: number}>({});
   const [veganFilterActive, setVeganFilterActive] = useState(false);
   const [glutenFreeFilterActive, setGlutenFreeFilterActive] = useState(false);
-  const [healthyChoiceFilterActive, setHealthyChoiceFilterActive] = useState(false);
-  const [pescatarianFilterActive, setPescatarianFilterActive] = useState(false);
+  const [budgetFilterActive, setBudgetFilterActive] = useState(false);
   const [seasonalFilterActive, setSeasonalFilterActive] = useState(false);
   const [specialFilterActive, setSpecialFilterActive] = useState(false);
+  const BUDGET_LIMIT = 14.00;
   const [isOrderPopupOpen, setIsOrderPopupOpen] = useState(false);
   const [selectedMenuItem, setSelectedMenuItem] = useState<MenuItem | null>(null);
   const [showMenuItemDetails, setShowMenuItemDetails] = useState(false);
@@ -307,12 +307,12 @@ export function RestaurantLayout({
   const displayDeals = deals.length > 0 ? deals : defaultDeals;
   
   const defaultMenuItems: MenuItem[] = [
-    { id: 1, name: "Grilled Caribbean Lobster", description: "Fresh local lobster grilled with garlic butter, served with seasonal vegetables and rice", price: 45.00, category: "Seafood", imageUrl: "https://images.unsplash.com/photo-1559737558-2f5a35f4523b?w=400&h=300&fit=crop", isVegan: false, isGlutenFree: true, isHealthyChoice: false, isPescatarian: true },
-    { id: 2, name: "Coconut Shrimp", description: "Crispy coconut-crusted shrimp with mango dipping sauce and fresh greens", price: 18.50, category: "Appetizers", imageUrl: "https://images.unsplash.com/photo-1565680018093-ebb6b9e6e9b0?w=400&h=300&fit=crop", isVegan: false, isGlutenFree: false, isHealthyChoice: false, isPescatarian: true },
-    { id: 3, name: "Island Garden Salad", description: "Fresh mixed greens with tropical fruits, avocado, and passion fruit vinaigrette", price: 14.00, category: "Salads", imageUrl: "https://images.unsplash.com/photo-1512621776951-a57141f2eefd?w=400&h=300&fit=crop", isVegan: true, isGlutenFree: true, isHealthyChoice: true, isPescatarian: false },
-    { id: 4, name: "Catch of the Day", description: "Fresh local fish prepared your way - grilled, pan-seared, or blackened with Caribbean spices", price: 32.00, category: "Seafood", imageUrl: "https://images.unsplash.com/photo-1519708227418-c8fd9a32b7a2?w=400&h=300&fit=crop", isVegan: false, isGlutenFree: true, isHealthyChoice: true, isPescatarian: true },
-    { id: 5, name: "Jerk Chicken", description: "Traditional Caribbean jerk-spiced chicken with plantains and rice & peas", price: 24.00, category: "Main Course", imageUrl: "https://images.unsplash.com/photo-1598515214211-89d3c73ae83b?w=400&h=300&fit=crop", isVegan: false, isGlutenFree: true, isHealthyChoice: false, isPescatarian: false },
-    { id: 6, name: "Tropical Fruit Plate", description: "Assortment of fresh local fruits with coconut cream and honey drizzle", price: 12.00, category: "Desserts", imageUrl: "https://images.unsplash.com/photo-1490474418585-ba9bad8fd0ea?w=400&h=300&fit=crop", isVegan: true, isGlutenFree: true, isHealthyChoice: true, isPescatarian: false }
+    { id: 1, name: "Grilled Caribbean Lobster", description: "Fresh local lobster grilled with garlic butter, served with seasonal vegetables and rice", price: "45.00", category: "Seafood", image: "https://images.unsplash.com/photo-1559737558-2f5a35f4523b?w=400&h=300&fit=crop", dietary: ["gluten-free"], isSeasonal: true },
+    { id: 2, name: "Coconut Shrimp", description: "Crispy coconut-crusted shrimp with mango dipping sauce and fresh greens", price: "18.50", category: "Appetizers", image: "https://images.unsplash.com/photo-1565680018093-ebb6b9e6e9b0?w=400&h=300&fit=crop", dietary: [], popular: true },
+    { id: 3, name: "Island Garden Salad", description: "Fresh mixed greens with tropical fruits, avocado, and passion fruit vinaigrette", price: "14.00", category: "Salads", image: "https://images.unsplash.com/photo-1512621776951-a57141f2eefd?w=400&h=300&fit=crop", dietary: ["vegan", "gluten-free"] },
+    { id: 4, name: "Catch of the Day", description: "Fresh local fish prepared your way - grilled, pan-seared, or blackened with Caribbean spices", price: "32.00", category: "Seafood", image: "https://images.unsplash.com/photo-1519708227418-c8fd9a32b7a2?w=400&h=300&fit=crop", dietary: ["gluten-free"], isSpecial: true },
+    { id: 5, name: "Jerk Chicken", description: "Traditional Caribbean jerk-spiced chicken with plantains and rice & peas", price: "24.00", category: "Main Course", image: "https://images.unsplash.com/photo-1598515214211-89d3c73ae83b?w=400&h=300&fit=crop", dietary: ["gluten-free"] },
+    { id: 6, name: "Tropical Fruit Plate", description: "Assortment of fresh local fruits with coconut cream and honey drizzle", price: "12.00", category: "Desserts", image: "https://images.unsplash.com/photo-1490474418585-ba9bad8fd0ea?w=400&h=300&fit=crop", dietary: ["vegan", "gluten-free"] }
   ];
   
   const displayMenuItems = menuItems.length > 0 ? menuItems : defaultMenuItems;
@@ -402,6 +402,7 @@ export function RestaurantLayout({
   };
 
   // Filter menu items based on dietary preferences and special/seasonal filters
+  // Restaurant Profile filters: Budget, Vegan, Gluten Free, Chef's Choice, Seasonal
   const filteredMenuItems = displayMenuItems.filter(item => {
     if (veganFilterActive && !hasDietaryTag(item.dietary, 'vegan')) {
       return false;
@@ -409,11 +410,11 @@ export function RestaurantLayout({
     if (glutenFreeFilterActive && !hasDietaryTag(item.dietary, 'gluten-free') && !hasDietaryTag(item.dietary, 'gluten_free')) {
       return false;
     }
-    if (healthyChoiceFilterActive && !hasDietaryTag(item.dietary, 'healthy')) {
-      return false;
-    }
-    if (pescatarianFilterActive && !hasDietaryTag(item.dietary, 'pescatarian')) {
-      return false;
+    if (budgetFilterActive) {
+      const price = parseFloat(item.price || '0');
+      if (price > BUDGET_LIMIT) {
+        return false;
+      }
     }
     if (seasonalFilterActive && !item.isSeasonal) {
       return false;
@@ -426,11 +427,11 @@ export function RestaurantLayout({
 
   const categories = Array.from(new Set(filteredMenuItems.map(item => item.category)));
 
-  // Check if any menu items match the dietary filters
+  // Check if any menu items match the dietary filters (dynamic visibility)
+  // Restaurant Profile filters: Budget, Vegan, Gluten Free, Chef's Choice, Seasonal
   const hasVeganItems = displayMenuItems.some(item => hasDietaryTag(item.dietary, 'vegan'));
   const hasGlutenFreeItems = displayMenuItems.some(item => hasDietaryTag(item.dietary, 'gluten-free') || hasDietaryTag(item.dietary, 'gluten_free'));
-  const hasHealthyItems = displayMenuItems.some(item => hasDietaryTag(item.dietary, 'healthy'));
-  const hasPescatarianItems = displayMenuItems.some(item => hasDietaryTag(item.dietary, 'pescatarian'));
+  const hasBudgetItems = displayMenuItems.some(item => parseFloat(item.price || '0') <= BUDGET_LIMIT);
   const hasSeasonalItems = displayMenuItems.some(item => item.isSeasonal);
   const hasSpecialItems = displayMenuItems.some(item => item.isSpecial);
 
@@ -941,19 +942,20 @@ export function RestaurantLayout({
           </CardHeader>
           <CardContent>
             {/* Dietary Filters - Only show if items exist for each filter */}
-            {(hasVeganItems || hasGlutenFreeItems || hasHealthyItems || hasPescatarianItems) && (
+            {/* Restaurant Profile filters: Budget, Vegan, Gluten Free, Chef's Choice, Seasonal */}
+            {/* Dynamic visibility: filter buttons only appear if menu items have that filter applied */}
+            {(hasBudgetItems || hasVeganItems || hasGlutenFreeItems || hasSeasonalItems || hasSpecialItems) && (
               <div className="mb-6">
                 <DietaryFilters
                   veganActive={veganFilterActive}
                   glutenFreeActive={glutenFreeFilterActive}
-                  healthyChoiceActive={healthyChoiceFilterActive}
-                  pescatarianActive={pescatarianFilterActive}
+                  budgetActive={budgetFilterActive}
+                  budgetLimit={BUDGET_LIMIT}
                   seasonalActive={seasonalFilterActive}
                   specialActive={specialFilterActive}
-                  onToggleVegan={() => setVeganFilterActive(!veganFilterActive)}
-                  onToggleGlutenFree={() => setGlutenFreeFilterActive(!glutenFreeFilterActive)}
-                  onToggleHealthyChoice={() => setHealthyChoiceFilterActive(!healthyChoiceFilterActive)}
-                  onTogglePescatarian={() => setPescatarianFilterActive(!pescatarianFilterActive)}
+                  onToggleBudget={hasBudgetItems ? () => setBudgetFilterActive(!budgetFilterActive) : undefined}
+                  onToggleVegan={hasVeganItems ? () => setVeganFilterActive(!veganFilterActive) : undefined}
+                  onToggleGlutenFree={hasGlutenFreeItems ? () => setGlutenFreeFilterActive(!glutenFreeFilterActive) : undefined}
                   onToggleSeasonal={hasSeasonalItems ? () => setSeasonalFilterActive(!seasonalFilterActive) : undefined}
                   onToggleSpecial={hasSpecialItems ? () => setSpecialFilterActive(!specialFilterActive) : undefined}
                 />

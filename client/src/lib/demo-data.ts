@@ -54,7 +54,7 @@ export const restaurantMenuItems: DemoMenuItem[] = [
     price: "24",
     image: "https://images.unsplash.com/photo-1565958011703-44f9829ba187?w=800&h=600&fit=crop&auto=format&q=85",
     category: "appetizers",
-    dietary: ["pescatarian", "gluten-free"],
+    dietary: ["healthy", "gluten-free"],
     popular: true
   },
   {

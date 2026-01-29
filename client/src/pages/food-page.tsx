@@ -47,8 +47,6 @@ export default function FoodPage() {
   const [glutenFreeFilterActive, setGlutenFreeFilterActive] = useState(false);
   const [healthyChoiceFilterActive, setHealthyChoiceFilterActive] = useState(false);
   const [budgetFilterActive, setBudgetFilterActive] = useState(false);
-  const [seasonalFilterActive, setSeasonalFilterActive] = useState(false);
-  const [specialFilterActive, setSpecialFilterActive] = useState(false);
   const BUDGET_LIMIT = 14.00;
   const [emblaRef, emblaApi] = useEmblaCarousel({ loop: true });
   const [showSponsoredPopup, setShowSponsoredPopup] = useState(false);
@@ -171,13 +169,11 @@ export default function FoodPage() {
     navigate(`/business/${restaurant.id}`);
   };
 
-  // Toggle dietary filters
+  // Toggle dietary filters - Main Food Page: Budget, Vegan, Healthy Choice, Gluten Free
   const toggleVeganFilter = () => setVeganFilterActive(!veganFilterActive);
   const toggleGlutenFreeFilter = () => setGlutenFreeFilterActive(!glutenFreeFilterActive);
   const toggleHealthyChoiceFilter = () => setHealthyChoiceFilterActive(!healthyChoiceFilterActive);
   const toggleBudgetFilter = () => setBudgetFilterActive(!budgetFilterActive);
-  const toggleSeasonalFilter = () => setSeasonalFilterActive(!seasonalFilterActive);
-  const toggleSpecialFilter = () => setSpecialFilterActive(!specialFilterActive);
 
   // Auto-scroll for sponsored slideshow
   useEffect(() => {
@@ -342,20 +338,18 @@ export default function FoodPage() {
           </section>
 
           {/* Dietary Filters - Color coded as requested */}
+          {/* Main Food Page: Budget, Vegan, Healthy Choice, Gluten Free only */}
+          {/* Seasonal and Chef's Choice filters are ONLY on Restaurant Business Profile pages */}
           <DietaryFilters 
             veganActive={veganFilterActive}
             glutenFreeActive={glutenFreeFilterActive}
             healthyChoiceActive={healthyChoiceFilterActive}
             budgetActive={budgetFilterActive}
             budgetLimit={BUDGET_LIMIT}
-            seasonalActive={seasonalFilterActive}
-            specialActive={specialFilterActive}
             onToggleVegan={toggleVeganFilter}
             onToggleGlutenFree={toggleGlutenFreeFilter}
             onToggleHealthyChoice={toggleHealthyChoiceFilter}
             onToggleBudget={toggleBudgetFilter}
-            onToggleSeasonal={toggleSeasonalFilter}
-            onToggleSpecial={toggleSpecialFilter}
           />
 
           {/* Category Filters - 1x1 Grid Style matching Shopping page */}

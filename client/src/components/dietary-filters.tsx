@@ -1,21 +1,19 @@
 import React from 'react';
 import { Button } from '@/components/ui/button';
-import { Leaf, Wheat, Heart, Phone, MapPin, Fish, DollarSign, CalendarDays, ChefHat } from 'lucide-react';
+import { Leaf, Wheat, Heart, Phone, MapPin, DollarSign, CalendarDays, ChefHat } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 interface DietaryFiltersProps {
-  veganActive: boolean;
-  glutenFreeActive: boolean;
-  healthyChoiceActive: boolean;
-  pescatarianActive?: boolean;
+  veganActive?: boolean;
+  glutenFreeActive?: boolean;
+  healthyChoiceActive?: boolean;
   budgetActive?: boolean;
   budgetLimit?: number;
   seasonalActive?: boolean;
   specialActive?: boolean;
-  onToggleVegan: () => void;
-  onToggleGlutenFree: () => void;
-  onToggleHealthyChoice: () => void;
-  onTogglePescatarian?: () => void;
+  onToggleVegan?: () => void;
+  onToggleGlutenFree?: () => void;
+  onToggleHealthyChoice?: () => void;
   onToggleBudget?: () => void;
   onToggleSeasonal?: () => void;
   onToggleSpecial?: () => void;
@@ -77,7 +75,6 @@ export function DietaryFilters({
   veganActive,
   glutenFreeActive,
   healthyChoiceActive,
-  pescatarianActive,
   budgetActive,
   budgetLimit,
   seasonalActive,
@@ -85,7 +82,6 @@ export function DietaryFilters({
   onToggleVegan,
   onToggleGlutenFree,
   onToggleHealthyChoice,
-  onTogglePescatarian,
   onToggleBudget,
   onToggleSeasonal,
   onToggleSpecial
@@ -111,68 +107,56 @@ export function DietaryFilters({
       )}
 
       {/* Vegan Filter - Green */}
-      <Button
-        variant={veganActive ? "default" : "outline"}
-        size="sm"
-        onClick={onToggleVegan}
-        className={cn(
-          "flex items-center gap-2 transition-all duration-200 whitespace-nowrap",
-          veganActive
-            ? "bg-green-500 hover:bg-green-600 text-white border-green-500"
-            : "text-green-600 border-green-500 hover:bg-green-50 bg-transparent"
-        )}
-      >
-        <Leaf className="h-4 w-4" />
-        <span className="font-medium">Vegan</span>
-      </Button>
-
-      {/* Gluten-Free Filter - Yellow */}
-      <Button
-        variant={glutenFreeActive ? "default" : "outline"}
-        size="sm"
-        onClick={onToggleGlutenFree}
-        className={cn(
-          "flex items-center gap-2 transition-all duration-200 whitespace-nowrap",
-          glutenFreeActive
-            ? "bg-yellow-500 hover:bg-yellow-600 text-white border-yellow-500"
-            : "text-yellow-600 border-yellow-500 hover:bg-yellow-50 bg-transparent"
-        )}
-      >
-        <Wheat className="h-4 w-4" />
-        <span className="font-medium">Gluten-Free</span>
-      </Button>
-
-      {/* Healthy Choice Filter - Purple */}
-      <Button
-        variant={healthyChoiceActive ? "default" : "outline"}
-        size="sm"
-        onClick={onToggleHealthyChoice}
-        className={cn(
-          "flex items-center gap-2 transition-all duration-200 whitespace-nowrap",
-          healthyChoiceActive
-            ? "bg-purple-500 hover:bg-purple-600 text-white border-purple-500"
-            : "text-purple-600 border-purple-500 hover:bg-purple-50 bg-transparent"
-        )}
-      >
-        <Heart className="h-4 w-4" />
-        <span className="font-medium">Healthy Choice</span>
-      </Button>
-
-      {/* Pescatarian Filter - Blue */}
-      {onTogglePescatarian && (
+      {onToggleVegan && (
         <Button
-          variant={pescatarianActive ? "default" : "outline"}
+          variant={veganActive ? "default" : "outline"}
           size="sm"
-          onClick={onTogglePescatarian}
+          onClick={onToggleVegan}
           className={cn(
             "flex items-center gap-2 transition-all duration-200 whitespace-nowrap",
-            pescatarianActive
-              ? "bg-blue-500 hover:bg-blue-600 text-white border-blue-500"
-              : "text-blue-600 border-blue-500 hover:bg-blue-50 bg-transparent"
+            veganActive
+              ? "bg-green-500 hover:bg-green-600 text-white border-green-500"
+              : "text-green-600 border-green-500 hover:bg-green-50 bg-transparent"
           )}
         >
-          <Fish className="h-4 w-4" />
-          <span className="font-medium">Pescatarian</span>
+          <Leaf className="h-4 w-4" />
+          <span className="font-medium">Vegan</span>
+        </Button>
+      )}
+
+      {/* Gluten-Free Filter - Yellow */}
+      {onToggleGlutenFree && (
+        <Button
+          variant={glutenFreeActive ? "default" : "outline"}
+          size="sm"
+          onClick={onToggleGlutenFree}
+          className={cn(
+            "flex items-center gap-2 transition-all duration-200 whitespace-nowrap",
+            glutenFreeActive
+              ? "bg-yellow-500 hover:bg-yellow-600 text-white border-yellow-500"
+              : "text-yellow-600 border-yellow-500 hover:bg-yellow-50 bg-transparent"
+          )}
+        >
+          <Wheat className="h-4 w-4" />
+          <span className="font-medium">Gluten-Free</span>
+        </Button>
+      )}
+
+      {/* Healthy Choice Filter - Purple */}
+      {onToggleHealthyChoice && (
+        <Button
+          variant={healthyChoiceActive ? "default" : "outline"}
+          size="sm"
+          onClick={onToggleHealthyChoice}
+          className={cn(
+            "flex items-center gap-2 transition-all duration-200 whitespace-nowrap",
+            healthyChoiceActive
+              ? "bg-purple-500 hover:bg-purple-600 text-white border-purple-500"
+              : "text-purple-600 border-purple-500 hover:bg-purple-50 bg-transparent"
+          )}
+        >
+          <Heart className="h-4 w-4" />
+          <span className="font-medium">Healthy Choice</span>
         </Button>
       )}
 
