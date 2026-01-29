@@ -28,7 +28,9 @@ import {
   ScanLine,
   MapPin,
   Clock,
-  Plus
+  Plus,
+  Trash2,
+  ShoppingBag
 } from "lucide-react";
 import { useLocation } from "wouter";
 import { formatCurrency } from "@/lib/utils/formatting";
@@ -150,11 +152,13 @@ export function ConsumerPoolWindow({
       itemPrice: '45.00',
       price: '45.00',
       quantity: 2,
+      addedByUserId: 1,
       addedByDisplayName: user?.fullName || 'The Founder',
       addedByProfilePhoto: user?.profilePicture || null,
       size: 'Large',
       specialInstructions: 'Extra butter sauce please',
-      itemImageUrl: null
+      itemImageUrl: null,
+      addedAt: new Date(Date.now() - 10 * 60 * 1000).toISOString() // 10 mins ago
     },
     {
       id: 'mock-2',
@@ -162,11 +166,13 @@ export function ConsumerPoolWindow({
       itemPrice: '32.00',
       price: '32.00',
       quantity: 1,
-      addedByDisplayName: 'Maria Santos',
-      addedByProfilePhoto: null,
+      addedByUserId: 101,
+      addedByDisplayName: 'Elena Rodriguez',
+      addedByProfilePhoto: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=100&h=100&fit=crop',
       size: 'Medium',
       specialInstructions: null,
-      itemImageUrl: null
+      itemImageUrl: null,
+      addedAt: new Date(Date.now() - 3 * 60 * 1000).toISOString() // 3 mins ago
     },
     {
       id: 'mock-3',
@@ -174,11 +180,13 @@ export function ConsumerPoolWindow({
       itemPrice: '18.00',
       price: '18.00',
       quantity: 1,
-      addedByDisplayName: 'John Doe',
-      addedByProfilePhoto: null,
+      addedByUserId: 102,
+      addedByDisplayName: 'Marcus Chen',
+      addedByProfilePhoto: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=100&h=100&fit=crop',
       size: null,
       specialInstructions: 'No pineapple',
-      itemImageUrl: null
+      itemImageUrl: null,
+      addedAt: new Date(Date.now() - 1 * 60 * 1000).toISOString() // 1 min ago
     },
     {
       id: 'mock-4',
@@ -186,11 +194,13 @@ export function ConsumerPoolWindow({
       itemPrice: '12.00',
       price: '12.00',
       quantity: 4,
-      addedByDisplayName: user?.fullName || 'The Founder',
-      addedByProfilePhoto: user?.profilePicture || null,
+      addedByUserId: 103,
+      addedByDisplayName: 'Sarah Williams',
+      addedByProfilePhoto: 'https://images.unsplash.com/photo-1438761681033-6461ffad8d80?w=100&h=100&fit=crop',
       size: null,
       specialInstructions: null,
-      itemImageUrl: null
+      itemImageUrl: null,
+      addedAt: new Date(Date.now() - 2 * 60 * 1000).toISOString() // 2 mins ago
     }
   ];
 
@@ -420,9 +430,66 @@ export function ConsumerPoolWindow({
     );
   }
 
-  // Check if user is a business account
+  // Check if user is a business account or employee
   const isBusinessUser = user?.role === 'RESTAURANT_OWNER' || user?.role === 'SHOPPING_OWNER' || 
                          user?.role === 'SERVICES_OWNER' || user?.role === 'SUPERADMIN';
+  const isEmployee = user?.role === 'EMPLOYEE';
+  const isBusinessOrEmployee = isBusinessUser || isEmployee;
+  
+  // Check if user is the pool creator
+  const isPoolCreator = pool?.creatorId === user?.id;
+  
+  // Check if payment is fully completed
+  const isFullyPaid = remainingAmount <= 0 && totalAmount > 0;
+  
+  // Check if user can checkout (pool creator, business users, or employees)
+  const canCheckout = isFullyPaid && (isPoolCreator || isBusinessOrEmployee);
+  
+  // Helper function to check if an item can be removed by current user
+  const canRemoveItem = (item: any) => {
+    // Business users and employees can always remove items
+    if (isBusinessOrEmployee) return true;
+    
+    // Check if user added this item
+    const isItemOwner = item.addedByUserId === user?.id;
+    if (!isItemOwner) return false;
+    
+    // Check if within 5 minute window
+    const addedAt = new Date(item.addedAt);
+    const fiveMinutesAgo = new Date(Date.now() - 5 * 60 * 1000);
+    return addedAt > fiveMinutesAgo;
+  };
+  
+  // Get time remaining for item removal (for consumers)
+  const getRemovalTimeRemaining = (item: any) => {
+    if (isBusinessOrEmployee) return null; // No time limit
+    const addedAt = new Date(item.addedAt);
+    const expiresAt = new Date(addedAt.getTime() + 5 * 60 * 1000);
+    const remaining = expiresAt.getTime() - Date.now();
+    if (remaining <= 0) return null;
+    const minutes = Math.floor(remaining / 60000);
+    const seconds = Math.floor((remaining % 60000) / 1000);
+    return `${minutes}:${seconds.toString().padStart(2, '0')}`;
+  };
+  
+  // Handle item removal
+  const handleRemoveItem = (itemId: string) => {
+    // For demo purposes, show toast - in production this would call API
+    toast({ 
+      title: "Item removed", 
+      description: "The item has been removed from the order" 
+    });
+  };
+  
+  // Handle checkout/close pool
+  const handleCheckout = () => {
+    if (!canCheckout) return;
+    toast({ 
+      title: "Order completed!", 
+      description: "The pool payment has been finalized and closed." 
+    });
+    onClose();
+  };
 
   // Participant card gradient colors for borders
   const participantGradients = [
@@ -586,6 +653,130 @@ export function ConsumerPoolWindow({
               </div>
             </div>
 
+            {/* Order Items Section - MOVED UP */}
+            {displayItems && displayItems.length > 0 && (
+              <>
+                <Separator />
+                <div className="space-y-4">
+                  <Label className="flex items-center gap-2 text-base font-semibold">
+                    <ShoppingBag className="h-4 w-4" />
+                    Order Items ({displayItems.length})
+                  </Label>
+                  
+                  <div className="space-y-3">
+                    {displayItems.map((item: any, index: number) => {
+                      const colors = [
+                        'border-l-violet-500 bg-violet-50 dark:bg-violet-950/30',
+                        'border-l-blue-500 bg-blue-50 dark:bg-blue-950/30',
+                        'border-l-emerald-500 bg-emerald-50 dark:bg-emerald-950/30',
+                        'border-l-amber-500 bg-amber-50 dark:bg-amber-950/30',
+                        'border-l-rose-500 bg-rose-50 dark:bg-rose-950/30',
+                        'border-l-cyan-500 bg-cyan-50 dark:bg-cyan-950/30',
+                        'border-l-orange-500 bg-orange-50 dark:bg-orange-950/30',
+                        'border-l-pink-500 bg-pink-50 dark:bg-pink-950/30',
+                      ];
+                      const colorClass = colors[index % colors.length];
+                      const itemCanBeRemoved = canRemoveItem(item);
+                      const timeRemaining = getRemovalTimeRemaining(item);
+                      
+                      return (
+                        <div 
+                          key={item.id} 
+                          className={`p-4 rounded-lg border-l-4 border ${colorClass}`}
+                        >
+                          <div className="flex gap-4">
+                            {/* Photos */}
+                            <div className="flex gap-2 flex-shrink-0">
+                              {/* Person who added */}
+                              <Avatar className="h-14 w-14 border-2 border-white dark:border-gray-800 shadow-md">
+                                {item.addedByProfilePhoto ? (
+                                  <AvatarImage src={item.addedByProfilePhoto} alt={item.addedByDisplayName} />
+                                ) : null}
+                                <AvatarFallback className="text-sm font-semibold">
+                                  {item.addedByDisplayName?.charAt(0)?.toUpperCase() || '?'}
+                                </AvatarFallback>
+                              </Avatar>
+                              
+                              {/* Item photo */}
+                              <div className="h-14 w-14 rounded-lg overflow-hidden bg-muted border-2 border-white dark:border-gray-800 shadow-md flex-shrink-0">
+                                {item.itemImageUrl ? (
+                                  <img 
+                                    src={item.itemImageUrl} 
+                                    alt={item.itemName} 
+                                    className="h-full w-full object-cover"
+                                  />
+                                ) : (
+                                  <div className="h-full w-full flex items-center justify-center">
+                                    <UtensilsCrossed className="h-6 w-6 text-muted-foreground" />
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+
+                            {/* Item Details */}
+                            <div className="flex-1 min-w-0">
+                              <div className="flex items-start justify-between gap-2">
+                                <div className="min-w-0">
+                                  <p className="font-bold">
+                                    {item.quantity}x {item.itemName}
+                                  </p>
+                                  <p className="text-sm text-muted-foreground">
+                                    Added by {item.addedByDisplayName}
+                                  </p>
+                                  {item.size && (
+                                    <p className="text-xs text-muted-foreground">
+                                      Size: {item.size}
+                                    </p>
+                                  )}
+                                </div>
+                                <div className="flex flex-col items-end gap-1">
+                                  <span className="font-bold text-lg flex-shrink-0">
+                                    {formatCurrency(parseFloat(item.itemPrice || item.price) * item.quantity)}
+                                  </span>
+                                  {/* Remove button */}
+                                  {itemCanBeRemoved && (
+                                    <Button
+                                      variant="ghost"
+                                      size="sm"
+                                      className="h-7 px-2 text-red-500 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-950/30"
+                                      onClick={() => handleRemoveItem(item.id)}
+                                    >
+                                      <Trash2 className="h-4 w-4 mr-1" />
+                                      {timeRemaining && (
+                                        <span className="text-xs">{timeRemaining}</span>
+                                      )}
+                                    </Button>
+                                  )}
+                                </div>
+                              </div>
+                              
+                              {item.specialInstructions && (
+                                <div className="mt-2 flex items-start gap-2 p-2 bg-white/60 dark:bg-black/20 rounded">
+                                  <MessageSquare className="h-4 w-4 text-muted-foreground flex-shrink-0 mt-0.5" />
+                                  <span className="text-sm">
+                                    {item.specialInstructions}
+                                  </span>
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                  
+                  {/* Add to Order Button */}
+                  <Button 
+                    onClick={handleAddToOrder}
+                    className="w-full mt-4 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white border-0"
+                  >
+                    <Plus className="h-5 w-5 mr-2" />
+                    Add to Order
+                  </Button>
+                </div>
+              </>
+            )}
+
             <Separator />
 
             {/* Payment Progress Section */}
@@ -606,7 +797,15 @@ export function ConsumerPoolWindow({
                 </div>
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">Remaining</span>
-                  <span className="font-medium">{formatCurrency(remainingAmount)}</span>
+                  <span className={`font-medium ${isFullyPaid ? 'text-green-600' : ''}`}>
+                    {isFullyPaid ? (
+                      <span className="flex items-center gap-1">
+                        <CheckCircle className="h-4 w-4" /> Fully Paid
+                      </span>
+                    ) : (
+                      formatCurrency(remainingAmount)
+                    )}
+                  </span>
                 </div>
                 <Progress value={progress} className="h-2 mt-2" />
                 <p className="text-xs text-center text-muted-foreground">{Math.round(progress)}% collected</p>
@@ -728,112 +927,6 @@ export function ConsumerPoolWindow({
               )}
             </div>
 
-            {/* Order Items Section - CARDS WITH COLORS */}
-            {displayItems && displayItems.length > 0 && (
-              <>
-                <Separator />
-                <div className="space-y-4">
-                  <Label className="flex items-center gap-2 text-base font-semibold">
-                    <Receipt className="h-4 w-4" />
-                    Order Items ({displayItems.length})
-                  </Label>
-                  
-                  <div className="space-y-3">
-                    {displayItems.map((item: any, index: number) => {
-                      const colors = [
-                        'border-l-violet-500 bg-violet-50 dark:bg-violet-950/30',
-                        'border-l-blue-500 bg-blue-50 dark:bg-blue-950/30',
-                        'border-l-emerald-500 bg-emerald-50 dark:bg-emerald-950/30',
-                        'border-l-amber-500 bg-amber-50 dark:bg-amber-950/30',
-                        'border-l-rose-500 bg-rose-50 dark:bg-rose-950/30',
-                        'border-l-cyan-500 bg-cyan-50 dark:bg-cyan-950/30',
-                        'border-l-orange-500 bg-orange-50 dark:bg-orange-950/30',
-                        'border-l-pink-500 bg-pink-50 dark:bg-pink-950/30',
-                      ];
-                      const colorClass = colors[index % colors.length];
-                      
-                      return (
-                        <div 
-                          key={item.id} 
-                          className={`p-4 rounded-lg border-l-4 border ${colorClass}`}
-                        >
-                          <div className="flex gap-4">
-                            {/* Photos */}
-                            <div className="flex gap-2 flex-shrink-0">
-                              {/* Person who added */}
-                              <Avatar className="h-14 w-14 border-2 border-white dark:border-gray-800 shadow-md">
-                                {item.addedByProfilePhoto ? (
-                                  <AvatarImage src={item.addedByProfilePhoto} alt={item.addedByDisplayName} />
-                                ) : null}
-                                <AvatarFallback className="text-sm font-semibold">
-                                  {item.addedByDisplayName?.charAt(0)?.toUpperCase() || '?'}
-                                </AvatarFallback>
-                              </Avatar>
-                              
-                              {/* Item photo */}
-                              <div className="h-14 w-14 rounded-lg overflow-hidden bg-muted border-2 border-white dark:border-gray-800 shadow-md flex-shrink-0">
-                                {item.itemImageUrl ? (
-                                  <img 
-                                    src={item.itemImageUrl} 
-                                    alt={item.itemName} 
-                                    className="h-full w-full object-cover"
-                                  />
-                                ) : (
-                                  <div className="h-full w-full flex items-center justify-center">
-                                    <UtensilsCrossed className="h-6 w-6 text-muted-foreground" />
-                                  </div>
-                                )}
-                              </div>
-                            </div>
-
-                            {/* Item Details */}
-                            <div className="flex-1 min-w-0">
-                              <div className="flex items-start justify-between gap-2">
-                                <div className="min-w-0">
-                                  <p className="font-bold">
-                                    {item.quantity}x {item.itemName}
-                                  </p>
-                                  <p className="text-sm text-muted-foreground">
-                                    Added by {item.addedByDisplayName}
-                                  </p>
-                                  {item.size && (
-                                    <p className="text-xs text-muted-foreground">
-                                      Size: {item.size}
-                                    </p>
-                                  )}
-                                </div>
-                                <span className="font-bold text-lg flex-shrink-0">
-                                  {formatCurrency(parseFloat(item.itemPrice || item.price) * item.quantity)}
-                                </span>
-                              </div>
-                              
-                              {item.specialInstructions && (
-                                <div className="mt-2 flex items-start gap-2 p-2 bg-white/60 dark:bg-black/20 rounded">
-                                  <MessageSquare className="h-4 w-4 text-muted-foreground flex-shrink-0 mt-0.5" />
-                                  <span className="text-sm">
-                                    {item.specialInstructions}
-                                  </span>
-                                </div>
-                              )}
-                            </div>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                  
-                  {/* Add to Order Button */}
-                  <Button 
-                    onClick={handleAddToOrder}
-                    className="w-full mt-4 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white border-0"
-                  >
-                    <Plus className="h-5 w-5 mr-2" />
-                    Add to Order
-                  </Button>
-                </div>
-              </>
-            )}
-
             <Separator />
 
             {/* Invite Section with Large QR Code */}
@@ -880,6 +973,137 @@ export function ConsumerPoolWindow({
                   Share Invite Link
                 </Button>
               </div>
+            </div>
+
+            <Separator />
+
+            {/* Receipt Section */}
+            <div className="space-y-4">
+              <Label className="flex items-center gap-2 text-base font-semibold">
+                <Receipt className="h-4 w-4" />
+                Receipt
+              </Label>
+              
+              {/* Itemized Receipt */}
+              <div className="rounded-xl border bg-gradient-to-br from-gray-50 to-white dark:from-gray-900 dark:to-gray-800 p-4 space-y-3">
+                {/* Business Header */}
+                <div className="text-center border-b pb-3 mb-3">
+                  <p className="font-bold text-lg">{pool.business?.name || 'Pool Payment'}</p>
+                  {pool.business?.address && (
+                    <p className="text-xs text-muted-foreground">{pool.business.address}</p>
+                  )}
+                  <p className="text-xs text-muted-foreground mt-1">
+                    {new Date().toLocaleDateString()} • {new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                  </p>
+                  {pool.tableNumber && (
+                    <p className="text-xs font-medium text-blue-600 dark:text-blue-400 mt-1">
+                      Table #{pool.tableNumber}
+                    </p>
+                  )}
+                </div>
+                
+                {/* Items List */}
+                <div className="space-y-2">
+                  {displayItems.map((item: any) => (
+                    <div key={item.id} className="flex justify-between text-sm">
+                      <span>
+                        {item.quantity}x {item.itemName}
+                        {item.size && <span className="text-muted-foreground"> ({item.size})</span>}
+                      </span>
+                      <span className="font-medium">
+                        {formatCurrency(parseFloat(item.itemPrice || item.price) * item.quantity)}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+                
+                {/* Totals */}
+                <div className="border-t pt-3 space-y-1">
+                  <div className="flex justify-between text-sm">
+                    <span className="text-muted-foreground">Subtotal</span>
+                    <span>{formatCurrency(totalAmount)}</span>
+                  </div>
+                  <div className="flex justify-between text-sm">
+                    <span className="text-muted-foreground">Paid</span>
+                    <span className="text-green-600">{formatCurrency(collectedAmount)}</span>
+                  </div>
+                  {remainingAmount > 0 && (
+                    <div className="flex justify-between text-sm">
+                      <span className="text-muted-foreground">Remaining</span>
+                      <span className="text-amber-600">{formatCurrency(remainingAmount)}</span>
+                    </div>
+                  )}
+                  <div className="flex justify-between font-bold text-lg pt-2 border-t mt-2">
+                    <span>Total</span>
+                    <span>{formatCurrency(totalAmount)}</span>
+                  </div>
+                </div>
+                
+                {/* Participants Summary */}
+                <div className="border-t pt-3">
+                  <p className="text-xs text-muted-foreground mb-2">Paid by {participantCount} participant{participantCount !== 1 ? 's' : ''}</p>
+                  <div className="flex flex-wrap gap-1">
+                    {displayParticipants.slice(0, 6).map((p: any, idx: number) => (
+                      <Avatar key={p.id} className="h-6 w-6 border border-white dark:border-gray-800">
+                        {p.profilePhoto ? (
+                          <AvatarImage src={p.profilePhoto} alt={p.name} />
+                        ) : null}
+                        <AvatarFallback className="text-xs">
+                          {p.name?.charAt(0)?.toUpperCase() || '?'}
+                        </AvatarFallback>
+                      </Avatar>
+                    ))}
+                    {participantCount > 6 && (
+                      <div className="h-6 w-6 rounded-full bg-muted flex items-center justify-center text-xs">
+                        +{participantCount - 6}
+                      </div>
+                    )}
+                  </div>
+                </div>
+                
+                {/* Pool Code */}
+                <div className="text-center pt-2 border-t">
+                  <p className="text-xs text-muted-foreground">Pool Code</p>
+                  <p className="font-mono font-bold">{pool.poolCode}</p>
+                </div>
+              </div>
+              
+              {/* Checkout Button - Only visible when fully paid and user has permission */}
+              {canCheckout && (
+                <Button 
+                  onClick={handleCheckout}
+                  className="w-full bg-gradient-to-r from-green-500 to-emerald-500 hover:from-green-600 hover:to-emerald-600 text-white border-0 font-bold text-lg py-6"
+                >
+                  <CheckCircle className="h-5 w-5 mr-2" />
+                  Complete & Close Order
+                </Button>
+              )}
+              
+              {/* Status message for non-checkout users */}
+              {isFullyPaid && !canCheckout && (
+                <div className="text-center p-3 bg-green-50 dark:bg-green-950/30 rounded-lg border border-green-200 dark:border-green-800">
+                  <CheckCircle className="h-5 w-5 text-green-600 mx-auto mb-1" />
+                  <p className="text-sm text-green-700 dark:text-green-300 font-medium">
+                    Payment Complete!
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    Waiting for the pool creator or staff to close the order.
+                  </p>
+                </div>
+              )}
+              
+              {/* Payment not complete message */}
+              {!isFullyPaid && (
+                <div className="text-center p-3 bg-amber-50 dark:bg-amber-950/30 rounded-lg border border-amber-200 dark:border-amber-800">
+                  <Wallet className="h-5 w-5 text-amber-600 mx-auto mb-1" />
+                  <p className="text-sm text-amber-700 dark:text-amber-300 font-medium">
+                    {formatCurrency(remainingAmount)} remaining
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    Complete payment to checkout
+                  </p>
+                </div>
+              )}
             </div>
           </div>
         </ScrollArea>
