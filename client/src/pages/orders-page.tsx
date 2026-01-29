@@ -5,6 +5,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { useBusinessAccount } from "@/hooks/use-business-account";
 import { useOpenTabsStore } from "@/lib/open-tabs-store";
 import { useCartStore } from "@/lib/cart-store";
+import { useCartVisibility } from "@/hooks/use-cart-visibility";
 import { AppHeader } from "@/components/app-header";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -569,7 +570,7 @@ export default function OrdersPage() {
                 </div>
                 
                 <div className="space-y-1 mb-3">
-                  {tab.items.map((item, idx) => (
+                  {tab.items.map((item: any, idx: number) => (
                     <div key={idx} className="flex justify-between text-sm">
                       <span>{item.quantity}x {item.name}</span>
                       <span>{formatCurrency(item.price * item.quantity)}</span>
