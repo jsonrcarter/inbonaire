@@ -323,6 +323,9 @@ export function CheckoutWizard({
       setRecipientName('');
       setRecipientPhone('');
       setGiftMessage('');
+      setGiftRecipient(null);
+      setGiftRecipientProfileId('');
+      setGiftRecipientPreview(null);
       setPaymentMethod('card');
       setShowPoolMode(false);
       setShowSplitPayment(false);
@@ -1184,7 +1187,9 @@ TOTAL: ${formatCurrency(total)}
                                     // Auto-lookup when 1+ digits entered
                                     if (e.target.value.trim().length >= 1) {
                                       setIsLookingUpGiftRecipient(true);
-                                      fetch(`/api/users/lookup?profileNumber=${encodeURIComponent(e.target.value.trim())}`)
+                                      fetch(`/api/users/lookup?profileNumber=${encodeURIComponent(e.target.value.trim())}`, {
+                                          credentials: 'include'
+                                        })
                                         .then(res => res.ok ? res.json() : null)
                                         .then(data => {
                                           if (data) {
