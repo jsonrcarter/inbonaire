@@ -30,7 +30,8 @@ import {
   Clock,
   Plus,
   Trash2,
-  ShoppingBag
+  ShoppingBag,
+  Crown
 } from "lucide-react";
 import { useLocation } from "wouter";
 import { formatCurrency } from "@/lib/utils/formatting";
@@ -440,6 +441,14 @@ export function ConsumerPoolWindow({
   // Check if user is the pool creator
   const isPoolCreator = pool?.creatorId === user?.id;
   
+  // Check if the pool was created by a business/employee (not a consumer)
+  // If creatorId matches business owner ID or creator is in staff, show Host in business section
+  const poolCreatorIsBusinessOrEmployee = pool?.creatorRole === 'BUSINESS' || 
+                                           pool?.creatorRole === 'MANAGER' || 
+                                           pool?.creatorRole === 'ADMIN' || 
+                                           pool?.creatorRole === 'SUPERADMIN' ||
+                                           pool?.creatorId === pool?.business?.ownerId;
+  
   // Check if payment is fully completed
   const isFullyPaid = remainingAmount <= 0 && totalAmount > 0;
   
@@ -553,7 +562,15 @@ export function ConsumerPoolWindow({
                     {pool.business?.name?.charAt(0) || 'P'}
                   </div>
                   <div className="flex-1">
-                    <p className="font-bold text-xl">{pool.business?.name || 'Pool Payment'}</p>
+                    <div className="flex items-center gap-2">
+                      <p className="font-bold text-xl">{pool.business?.name || 'Pool Payment'}</p>
+                      {poolCreatorIsBusinessOrEmployee && (
+                        <Badge className="bg-gradient-to-r from-amber-500 to-orange-500 text-white border-0 text-xs px-2 py-0.5">
+                          <Crown className="h-3 w-3 mr-1" />
+                          Host
+                        </Badge>
+                      )}
+                    </div>
                     <div className="flex items-center gap-4 mt-1 text-sm text-muted-foreground">
                       <span className="flex items-center gap-1">
                         <Users className="h-4 w-4" />
@@ -612,9 +629,18 @@ export function ConsumerPoolWindow({
                           <div className="flex-1 min-w-0">
                             <div className="flex items-center justify-between gap-2">
                               <div>
-                                <p className={`font-semibold ${p.userId === user?.id ? 'text-purple-600 dark:text-purple-400' : ''}`}>
-                                  {p.name || 'Guest'} {p.userId === user?.id && '(You)'}
-                                </p>
+                                <div className="flex items-center gap-2">
+                                  <p className={`font-semibold ${p.userId === user?.id ? 'text-purple-600 dark:text-purple-400' : ''}`}>
+                                    {p.name || 'Guest'} {p.userId === user?.id && '(You)'}
+                                  </p>
+                                  {/* Show Host badge for consumer who created the pool */}
+                                  {p.userId === pool?.creatorId && !poolCreatorIsBusinessOrEmployee && (
+                                    <Badge className="bg-gradient-to-r from-amber-500 to-orange-500 text-white border-0 text-xs px-1.5 py-0">
+                                      <Crown className="h-3 w-3 mr-0.5" />
+                                      Host
+                                    </Badge>
+                                  )}
+                                </div>
                                 <p className="text-xs text-muted-foreground">
                                   Share: {formatCurrency(myShare)}
                                 </p>

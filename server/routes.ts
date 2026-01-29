@@ -4882,9 +4882,15 @@ app.post("/api/business/setup", async (req, res) => {
         return res.status(404).json({ message: "Pool not found" });
       }
 
-      const business = await storage.getBusinessById(pool.businessId);
-      const participants = await storage.getPoolParticipants(pool.id);
-      const items = await storage.getPoolItems(pool.id);
+      const [business, participants, items, creator] = await Promise.all([
+        storage.getBusinessById(pool.businessId),
+        storage.getPoolParticipants(pool.id),
+        storage.getPoolItems(pool.id),
+        storage.getUser(pool.creatorId)
+      ]);
+
+      // Get creator's role to determine if pool was started by business/employee
+      const creatorRole = creator?.role || 'CUSTOMER';
 
       // Enrich items with who added them and item images
       const itemsWithAddedBy = await Promise.all(items.map(async (item) => {
@@ -4906,7 +4912,8 @@ app.post("/api/business/setup", async (req, res) => {
 
       res.json({
         ...pool,
-        business: business ? { id: business.id, name: business.name } : null,
+        business: business ? { id: business.id, name: business.name, ownerId: business.ownerId } : null,
+        creatorRole,
         participants: await Promise.all(participants.map(async (p) => {
           const user = await storage.getUser(p.userId);
           return {
@@ -4936,12 +4943,16 @@ app.post("/api/business/setup", async (req, res) => {
         return res.status(404).json({ message: "Pool not found" });
       }
 
-      const [business, participants, items, invites] = await Promise.all([
+      const [business, participants, items, invites, creator] = await Promise.all([
         storage.getBusiness(pool.businessId),
         storage.getPoolParticipants(pool.id),
         storage.getPoolItems(pool.id),
-        storage.getPoolInvites(pool.id)
+        storage.getPoolInvites(pool.id),
+        storage.getUser(pool.creatorId)
       ]);
+
+      // Get creator's role to determine if pool was started by business/employee
+      const creatorRole = creator?.role || 'CUSTOMER';
 
       // Get user details for participants
       const participantsWithUsers = await Promise.all(participants.map(async (p) => {
@@ -4974,6 +4985,7 @@ app.post("/api/business/setup", async (req, res) => {
       res.json({
         ...pool,
         business,
+        creatorRole,
         participants: participantsWithUsers,
         items: itemsWithAddedBy,
         invites

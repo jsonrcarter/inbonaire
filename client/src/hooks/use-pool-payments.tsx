@@ -51,28 +51,62 @@ export function usePoolPayments(userId?: number) {
   const createPool = useMutation({
     mutationFn: async (data: { businessId: number; maxParticipants?: number }) => {
       const response = await apiRequest('POST', '/api/pool-shares', data);
+      if (!response.ok) {
+        const errorData = await response.json();
+        const error = new Error(errorData.message) as Error & { code?: string };
+        (error as any).code = errorData.code;
+        throw error;
+      }
       return response.json();
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/pool-shares'] });
       toast({ title: "Pool created", description: "Share the pool code with others" });
     },
-    onError: (error: Error) => {
-      toast({ title: "Failed to create pool", description: error.message, variant: "destructive" });
+    onError: (error: Error & { code?: string }) => {
+      if ((error as any).code === 'POOL_HOST_LIMIT_REACHED') {
+        toast({ 
+          title: "Pool limit reached", 
+          description: "You can only host one pool at a time. Complete or close your current pool first.",
+          variant: "destructive" 
+        });
+      } else if ((error as any).code === 'POOL_PARTICIPATION_LIMIT_REACHED') {
+        toast({ 
+          title: "Pool limit reached", 
+          description: "You're already in 2 pools. Complete or leave a pool to start a new one.",
+          variant: "destructive" 
+        });
+      } else {
+        toast({ title: "Failed to create pool", description: error.message, variant: "destructive" });
+      }
     }
   });
 
   const joinPool = useMutation({
     mutationFn: async (poolId: number) => {
       const response = await apiRequest('POST', `/api/pool-shares/${poolId}/join`, {});
+      if (!response.ok) {
+        const errorData = await response.json();
+        const error = new Error(errorData.message) as Error & { code?: string };
+        (error as any).code = errorData.code;
+        throw error;
+      }
       return response.json();
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/pool-shares'] });
       toast({ title: "Joined pool!" });
     },
-    onError: (error: Error) => {
-      toast({ title: "Failed to join pool", description: error.message, variant: "destructive" });
+    onError: (error: Error & { code?: string }) => {
+      if ((error as any).code === 'POOL_PARTICIPATION_LIMIT_REACHED') {
+        toast({ 
+          title: "Pool limit reached", 
+          description: "You're already in 2 pools. Complete or leave a pool to join another.",
+          variant: "destructive" 
+        });
+      } else {
+        toast({ title: "Failed to join pool", description: error.message, variant: "destructive" });
+      }
     }
   });
 
