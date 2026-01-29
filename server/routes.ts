@@ -2404,6 +2404,38 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // User lookup by profile number (for POS customer linking)
+  app.get("/api/users/lookup", async (req, res) => {
+    try {
+      const profileNumber = req.query.profileNumber as string;
+      if (!profileNumber || profileNumber.trim().length === 0) {
+        return res.status(400).json({ message: "Profile number required" });
+      }
+
+      const user = await db.select({
+        id: users.id,
+        username: users.username,
+        fullName: users.fullName,
+        profileNumber: users.profileNumber,
+        email: users.email,
+        phoneNumber: users.phoneNumber,
+        profilePicture: users.profilePicture
+      })
+      .from(users)
+      .where(eq(users.profileNumber, profileNumber.trim()))
+      .limit(1);
+
+      if (user.length === 0) {
+        return res.status(404).json({ message: "User not found" });
+      }
+
+      res.json(user[0]);
+    } catch (error) {
+      console.error("Error looking up user:", error);
+      res.status(500).json({ message: "Error looking up user" });
+    }
+  });
+
   // User addresses endpoint for auto-filling delivery information
   app.get("/api/user/addresses", async (req, res) => {
     if (!req.isAuthenticated()) return res.sendStatus(401);

@@ -1206,20 +1206,49 @@ TOTAL: ${formatCurrency(total)}
                   
                   <Separator className="my-4" />
                   
-                  <div className="grid grid-cols-2 gap-3">
-                    <div className="space-y-2">
-                      <Label>Your Name</Label>
-                      <Input placeholder="Name" value={customerName}
-                        onChange={(e) => setCustomerName(e.target.value)}
-                        data-testid="input-customer-name" />
+                  {/* Profile Card for logged-in users - auto-fills contact info */}
+                  {user ? (
+                    <Card className="bg-gradient-to-r from-primary/5 to-primary/10 border-primary/20">
+                      <CardContent className="p-4">
+                        <div className="flex items-center gap-4">
+                          <Avatar className="h-16 w-16 border-2 border-primary/30">
+                            <AvatarImage src={user.profilePicture || undefined} alt={user.fullName || user.username} />
+                            <AvatarFallback className="bg-primary/20 text-primary text-lg font-semibold">
+                              {(user.fullName || user.username || 'U').charAt(0).toUpperCase()}
+                            </AvatarFallback>
+                          </Avatar>
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-center gap-2">
+                              <p className="font-semibold text-lg truncate">{user.fullName || user.username}</p>
+                              <Badge variant="secondary" className="text-xs">#{user.profileNumber}</Badge>
+                            </div>
+                            {user.email && (
+                              <p className="text-sm text-muted-foreground truncate">{user.email}</p>
+                            )}
+                            {user.phoneNumber && (
+                              <p className="text-sm text-muted-foreground">{user.phoneNumber}</p>
+                            )}
+                          </div>
+                          <Check className="h-5 w-5 text-green-500" />
+                        </div>
+                      </CardContent>
+                    </Card>
+                  ) : (
+                    <div className="grid grid-cols-2 gap-3">
+                      <div className="space-y-2">
+                        <Label>Your Name</Label>
+                        <Input placeholder="Name" value={customerName}
+                          onChange={(e) => setCustomerName(e.target.value)}
+                          data-testid="input-customer-name" />
+                      </div>
+                      <div className="space-y-2">
+                        <Label>Phone (Optional)</Label>
+                        <Input placeholder="Phone" value={customerPhone}
+                          onChange={(e) => setCustomerPhone(e.target.value)}
+                          data-testid="input-customer-phone" />
+                      </div>
                     </div>
-                    <div className="space-y-2">
-                      <Label>Phone (Optional)</Label>
-                      <Input placeholder="Phone" value={customerPhone}
-                        onChange={(e) => setCustomerPhone(e.target.value)}
-                        data-testid="input-customer-phone" />
-                    </div>
-                  </div>
+                  )}
                   
                   <div className="space-y-2">
                     <Label>Special Instructions (Optional)</Label>

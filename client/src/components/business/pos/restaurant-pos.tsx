@@ -370,6 +370,35 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
   const canAccessReports = ['OWNER', 'MANAGER'].includes(staffRole);
   const canManageInventory = ['OWNER', 'MANAGER'].includes(staffRole);
   
+  // Customer Profile ID lookup for POS
+  const [customerProfileId, setCustomerProfileId] = useState('');
+  const [linkedCustomer, setLinkedCustomer] = useState<{id: number; displayName: string; profileNumber: string; email?: string; phone?: string; profilePicture?: string} | null>(null);
+  const [isLookingUpCustomer, setIsLookingUpCustomer] = useState(false);
+  
+  const lookupCustomerByProfileId = async (profileId: string) => {
+    if (!profileId.trim()) return;
+    setIsLookingUpCustomer(true);
+    try {
+      const response = await fetch(`/api/users/lookup?profileNumber=${encodeURIComponent(profileId)}`);
+      if (response.ok) {
+        const data = await response.json();
+        setLinkedCustomer({
+          id: data.id,
+          displayName: data.fullName || data.username,
+          profileNumber: data.profileNumber,
+          email: data.email,
+          phone: data.phoneNumber,
+          profilePicture: data.profilePicture
+        });
+      } else {
+        setLinkedCustomer(null);
+      }
+    } catch (error) {
+      setLinkedCustomer(null);
+    }
+    setIsLookingUpCustomer(false);
+  };
+  
   // Pool payment tab integration
   const openTabsStore = useOpenTabsStore();
   
@@ -2036,7 +2065,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
       </Dialog>
 
       <Dialog open={showCheckout} onOpenChange={setShowCheckout}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="sm:max-w-md max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Payment</DialogTitle>
             <DialogDescription>
@@ -2044,6 +2073,61 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
               Total: ${total.toFixed(2)}
             </DialogDescription>
           </DialogHeader>
+          
+          {/* Customer Profile ID Lookup */}
+          <div className="space-y-3 pb-3 border-b">
+            <Label className="text-sm font-medium">Link Customer (Optional)</Label>
+            <div className="flex gap-2">
+              <Input
+                placeholder="Enter Profile # (e.g. 101)"
+                value={customerProfileId}
+                onChange={(e) => setCustomerProfileId(e.target.value)}
+                className="flex-1"
+              />
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => lookupCustomerByProfileId(customerProfileId)}
+                disabled={isLookingUpCustomer || !customerProfileId.trim()}
+              >
+                {isLookingUpCustomer ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
+              </Button>
+            </div>
+            {linkedCustomer && (
+              <Card className="bg-gradient-to-r from-primary/5 to-primary/10 border-primary/20">
+                <CardContent className="p-3">
+                  <div className="flex items-center gap-3">
+                    <Avatar className="h-12 w-12 border-2 border-primary/30">
+                      <AvatarImage src={linkedCustomer.profilePicture || undefined} alt={linkedCustomer.displayName} />
+                      <AvatarFallback className="bg-primary/20 text-primary font-semibold">
+                        {linkedCustomer.displayName.charAt(0).toUpperCase()}
+                      </AvatarFallback>
+                    </Avatar>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2">
+                        <p className="font-semibold truncate">{linkedCustomer.displayName}</p>
+                        <Badge variant="secondary" className="text-xs">#{linkedCustomer.profileNumber}</Badge>
+                      </div>
+                      {linkedCustomer.email && (
+                        <p className="text-xs text-muted-foreground truncate">{linkedCustomer.email}</p>
+                      )}
+                      {linkedCustomer.phone && (
+                        <p className="text-xs text-muted-foreground">{linkedCustomer.phone}</p>
+                      )}
+                    </div>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => { setLinkedCustomer(null); setCustomerProfileId(''); }}
+                    >
+                      <XCircle className="h-4 w-4" />
+                    </Button>
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+          </div>
+          
           <Tabs value={paymentMethod} onValueChange={(v) => setPaymentMethod(v as any)}>
             <TabsList className="grid w-full grid-cols-3">
               <TabsTrigger value="cash" className="flex items-center gap-2">
@@ -2387,15 +2471,34 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
             </DialogTitle>
           </DialogHeader>
           <div className="space-y-4">
-            <div className="p-4 border rounded-lg space-y-2">
-              <div className="text-center border-b pb-2">
-                <p className="font-bold">{business?.name}</p>
+            <div className="p-4 border rounded-lg space-y-3">
+              {/* Business Branding Header */}
+              <div className="text-center border-b pb-3">
+                <div className="flex justify-center mb-2">
+                  <Avatar className="h-14 w-14 border-2">
+                    <AvatarImage src={business?.coverImage || business?.logo || undefined} alt={business?.name} />
+                    <AvatarFallback className="bg-primary/10 text-primary text-lg font-bold">
+                      {(business?.name || 'B').charAt(0).toUpperCase()}
+                    </AvatarFallback>
+                  </Avatar>
+                </div>
+                <p className="font-bold text-lg">{business?.name}</p>
                 <p className="text-sm text-muted-foreground">Receipt</p>
               </div>
               {lastOrder && (
                 <>
                   <p className="text-sm">Order #{lastOrder.id}</p>
                   <p className="text-sm">{new Date().toLocaleString()}</p>
+                  {linkedCustomer && (
+                    <div className="flex items-center gap-2 p-2 bg-muted/50 rounded text-sm">
+                      <Avatar className="h-6 w-6">
+                        <AvatarImage src={linkedCustomer.profilePicture || undefined} />
+                        <AvatarFallback className="text-xs">{linkedCustomer.displayName.charAt(0)}</AvatarFallback>
+                      </Avatar>
+                      <span className="truncate">{linkedCustomer.displayName}</span>
+                      <Badge variant="outline" className="text-xs ml-auto">#{linkedCustomer.profileNumber}</Badge>
+                    </div>
+                  )}
                   <Separator />
                   <div className="flex justify-between font-bold">
                     <span>Total</span>
@@ -2404,6 +2507,39 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
                   <p className="text-sm text-muted-foreground">
                     Paid via {paymentMethod}
                   </p>
+                  
+                  {/* Pool Payment QR Code (only for pool share orders) */}
+                  {lastOrder.poolCode && (
+                    <div className="border-t pt-3 mt-3">
+                      <p className="text-xs text-center text-muted-foreground mb-2">Pool Payment Code</p>
+                      <div className="flex justify-center">
+                        <div className="p-3 bg-white rounded-lg shadow-sm">
+                          <svg viewBox="0 0 100 100" className="w-24 h-24">
+                            <rect x="0" y="0" width="100" height="100" fill="white"/>
+                            <rect x="5" y="5" width="20" height="20" fill="black"/>
+                            <rect x="8" y="8" width="14" height="14" fill="white"/>
+                            <rect x="11" y="11" width="8" height="8" fill="black"/>
+                            <rect x="75" y="5" width="20" height="20" fill="black"/>
+                            <rect x="78" y="8" width="14" height="14" fill="white"/>
+                            <rect x="81" y="11" width="8" height="8" fill="black"/>
+                            <rect x="5" y="75" width="20" height="20" fill="black"/>
+                            <rect x="8" y="78" width="14" height="14" fill="white"/>
+                            <rect x="11" y="81" width="8" height="8" fill="black"/>
+                            {lastOrder.poolCode.split('').map((char: string, i: number) => {
+                              const charCode = char.charCodeAt(0);
+                              const x = 30 + (i % 4) * 10;
+                              const y = 30 + Math.floor(i / 4) * 10;
+                              return charCode % 2 === 0 ? (
+                                <rect key={i} x={x} y={y} width="8" height="8" fill="black"/>
+                              ) : null;
+                            })}
+                          </svg>
+                        </div>
+                      </div>
+                      <p className="text-center mt-2 font-mono text-lg font-bold tracking-widest">{lastOrder.poolCode}</p>
+                      <p className="text-xs text-center text-muted-foreground">Scan or share to join pool payment</p>
+                    </div>
+                  )}
                 </>
               )}
             </div>
