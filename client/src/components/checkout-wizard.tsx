@@ -1222,9 +1222,6 @@ TOTAL: ${formatCurrency(total)}
                               <p className="font-semibold text-lg truncate">{user.fullName || user.username}</p>
                               <Badge variant="secondary" className="text-xs">#{user.profileNumber}</Badge>
                             </div>
-                            {user.email && (
-                              <p className="text-sm text-muted-foreground truncate">{user.email}</p>
-                            )}
                             {user.phoneNumber && (
                               <p className="text-sm text-muted-foreground">{user.phoneNumber}</p>
                             )}
