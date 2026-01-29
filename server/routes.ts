@@ -4990,7 +4990,7 @@ app.post("/api/business/setup", async (req, res) => {
     }
 
     try {
-      const { orderId, businessId, maxParticipants, expiresAt } = req.body;
+      const { orderId, businessId, maxParticipants, expiresAt, items, totalAmount } = req.body;
 
       if (!businessId) {
         return res.status(400).json({ message: "Business ID is required" });
@@ -5007,7 +5007,7 @@ app.post("/api/business/setup", async (req, res) => {
         poolCode,
         qrCode,
         status: 'OPEN',
-        totalAmount: '0',
+        totalAmount: totalAmount || '0',
         maxParticipants: maxParticipants || 10,
         expiresAt: expiresAt ? new Date(expiresAt) : null
       });
@@ -5020,7 +5020,46 @@ app.post("/api/business/setup", async (req, res) => {
         isPaid: false
       });
 
-      res.status(201).json(pool);
+      // Add items to the pool if provided
+      const poolItems = [];
+      if (items && Array.isArray(items) && items.length > 0) {
+        for (const item of items) {
+          const poolItem = await storage.addPoolItem({
+            poolId: pool.id,
+            menuItemId: item.menuItemId || null,
+            productId: item.productId || null,
+            serviceId: item.serviceId || null,
+            itemName: item.itemName || item.name,
+            itemPrice: item.price?.toString() || item.itemPrice || '0',
+            quantity: item.quantity || 1,
+            addedById: req.user.id,
+            specialInstructions: item.specialInstructions || item.note || null
+          });
+          poolItems.push(poolItem);
+        }
+      }
+
+      // Get business and participant info for response
+      const [business, participants] = await Promise.all([
+        storage.getBusiness(businessId),
+        storage.getPoolParticipants(pool.id)
+      ]);
+
+      const participantsWithUsers = await Promise.all(participants.map(async (p) => {
+        const pUser = await storage.getUser(p.userId);
+        return {
+          ...p,
+          name: pUser?.fullName || pUser?.username || 'Unknown',
+          profilePhoto: pUser?.profilePicture || null
+        };
+      }));
+
+      res.status(201).json({
+        ...pool,
+        business,
+        participants: participantsWithUsers,
+        items: poolItems
+      });
     } catch (error) {
       console.error("Error creating pool share:", error);
       res.status(500).json({ message: "Failed to create pool share" });

@@ -190,8 +190,10 @@ export function CheckoutWizard({
     mutationFn: async () => {
       const poolItems = items.map(item => ({
         itemName: item.name,
+        itemPrice: item.price.toString(),
         price: item.price.toString(),
-        quantity: item.quantity
+        quantity: item.quantity,
+        specialInstructions: item.note || null
       }));
       const res = await apiRequest('POST', '/api/pool-shares', {
         businessId,
@@ -788,13 +790,63 @@ TOTAL: ${formatCurrency(total)}
         <DialogHeader className="p-6 pb-0">
           <DialogTitle className="flex items-center gap-2" data-testid="checkout-title">
             <ShoppingBag className="h-5 w-5" />
-            {t('checkout.orderSummary')}
+            {orderType === 'pool-sharing' ? 'Pool Payment' : t('checkout.orderSummary')}
           </DialogTitle>
           <DialogDescription>
             {businessName} • {items.reduce((sum, i) => sum + i.quantity, 0)} items
           </DialogDescription>
         </DialogHeader>
         
+        {/* Pool Sharing Mode - Hide regular tabs and show pool-focused view */}
+        {orderType === 'pool-sharing' && activePoolData ? (
+          <div className="flex-1 flex flex-col p-6 space-y-6">
+            <div className="flex-1 flex flex-col items-center justify-center text-center space-y-4">
+              <div className="h-20 w-20 rounded-full bg-primary/10 flex items-center justify-center">
+                <Users className="h-10 w-10 text-primary" />
+              </div>
+              <div className="space-y-2">
+                <h3 className="text-xl font-bold">Pool Payment Active</h3>
+                <p className="text-muted-foreground max-w-sm">
+                  Your pool is ready! Share the code with friends so they can join and split the bill together.
+                </p>
+              </div>
+              
+              <div className="bg-muted rounded-lg p-4 space-y-2">
+                <p className="text-sm text-muted-foreground">Pool Code</p>
+                <p className="text-2xl font-mono font-bold tracking-wider">{activePoolData.poolCode}</p>
+              </div>
+              
+              <div className="text-sm text-muted-foreground space-y-1">
+                <p><strong>Total:</strong> {formatCurrency(items.reduce((sum, i) => sum + i.price * i.quantity, 0))}</p>
+                <p><strong>Items:</strong> {items.length}</p>
+              </div>
+            </div>
+            
+            <div className="space-y-3">
+              <Button 
+                className="w-full" 
+                size="lg"
+                onClick={() => setShowConsumerPoolWindow(true)}
+              >
+                <Users className="h-4 w-4 mr-2" />
+                Open Pool Window
+              </Button>
+              <Button 
+                variant="outline" 
+                className="w-full"
+                onClick={() => {
+                  setOrderType(null);
+                  setShowPoolMode(false);
+                  setActivePoolData(null);
+                  setPoolCreationInitiated(false);
+                }}
+              >
+                <ArrowLeft className="h-4 w-4 mr-2" />
+                Change Order Type
+              </Button>
+            </div>
+          </div>
+        ) : (
         <Tabs value={currentTab} className="flex-1 flex flex-col overflow-hidden">
           <TabsList className="grid w-full grid-cols-4 mx-6 mt-4" style={{ width: 'calc(100% - 48px)' }}>
             <TabsTrigger value="summary" disabled={orderPlaced} data-testid="tab-summary">
@@ -1887,6 +1939,7 @@ TOTAL: ${formatCurrency(total)}
             )}
           </div>
         </Tabs>
+        )}
       </DialogContent>
 
       <ConsumerPoolWindow

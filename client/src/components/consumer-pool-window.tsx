@@ -104,8 +104,66 @@ export function ConsumerPoolWindow({
     }
   }, [lastMessage?.poolId, lastMessage?.eventType, pool?.id]);
 
+  // Mock data for Super Admin testing (Profile #1)
+  const mockItems = [
+    {
+      id: 'mock-1',
+      itemName: 'Grilled Caribbean Lobster',
+      itemPrice: '45.00',
+      price: '45.00',
+      quantity: 2,
+      addedByDisplayName: user?.fullName || 'The Founder',
+      addedByProfilePhoto: user?.profilePicture || null,
+      size: 'Large',
+      specialInstructions: 'Extra butter sauce please',
+      itemImageUrl: null
+    },
+    {
+      id: 'mock-2',
+      itemName: 'Fresh Catch of the Day',
+      itemPrice: '32.00',
+      price: '32.00',
+      quantity: 1,
+      addedByDisplayName: 'Maria Santos',
+      addedByProfilePhoto: null,
+      size: 'Medium',
+      specialInstructions: null,
+      itemImageUrl: null
+    },
+    {
+      id: 'mock-3',
+      itemName: 'Tropical Fruit Platter',
+      itemPrice: '18.00',
+      price: '18.00',
+      quantity: 1,
+      addedByDisplayName: 'John Doe',
+      addedByProfilePhoto: null,
+      size: null,
+      specialInstructions: 'No pineapple',
+      itemImageUrl: null
+    },
+    {
+      id: 'mock-4',
+      itemName: 'Island Punch Cocktail',
+      itemPrice: '12.00',
+      price: '12.00',
+      quantity: 4,
+      addedByDisplayName: user?.fullName || 'The Founder',
+      addedByProfilePhoto: user?.profilePicture || null,
+      size: null,
+      specialInstructions: null,
+      itemImageUrl: null
+    }
+  ];
+
+  // Use mock items for testing if no real items and user is Super Admin (profile #1)
+  const isSuperAdmin = user?.id === 1 || user?.profileNumber === '1';
+  const displayItems = (pool?.items && pool.items.length > 0) 
+    ? pool.items 
+    : (isSuperAdmin ? mockItems : []);
+
   const myParticipant = pool?.participants?.find((p: any) => p.userId === user?.id);
-  const totalAmount = parseFloat(pool?.totalAmount || '0');
+  const totalAmount = parseFloat(pool?.totalAmount || '0') || (isSuperAdmin && displayItems === mockItems ? 188.00 : 0);
   const collectedAmount = parseFloat(pool?.collectedAmount || '0');
   const remainingAmount = totalAmount - collectedAmount;
   const progress = totalAmount > 0 ? (collectedAmount / totalAmount) * 100 : 0;
@@ -172,7 +230,7 @@ export function ConsumerPoolWindow({
     doc.text(`Pool Code: ${pool.poolCode || 'N/A'}`, margin, yPos);
     yPos += lineHeight * 2;
     
-    if (pool.items && pool.items.length > 0) {
+    if (displayItems && displayItems.length > 0) {
       doc.setFont('helvetica', 'bold');
       doc.text('ITEMS', margin, yPos);
       yPos += lineHeight;
@@ -181,8 +239,8 @@ export function ConsumerPoolWindow({
       yPos += lineHeight;
       
       doc.setFont('helvetica', 'normal');
-      pool.items.forEach((item: any) => {
-        const itemTotal = parseFloat(item.price) * item.quantity;
+      displayItems.forEach((item: any) => {
+        const itemTotal = parseFloat(item.price || item.itemPrice) * item.quantity;
         doc.text(`${item.quantity}x ${item.itemName}`, margin, yPos);
         doc.text(formatCurrency(itemTotal), pageWidth - margin, yPos, { align: 'right' });
         yPos += lineHeight;
@@ -500,17 +558,17 @@ export function ConsumerPoolWindow({
             </div>
 
             {/* Order Items Section - CARDS WITH COLORS */}
-            {pool.items && pool.items.length > 0 && (
+            {displayItems && displayItems.length > 0 && (
               <>
                 <Separator />
                 <div className="space-y-4">
                   <Label className="flex items-center gap-2 text-base font-semibold">
                     <Receipt className="h-4 w-4" />
-                    Order Items ({pool.items.length})
+                    Order Items ({displayItems.length})
                   </Label>
                   
                   <div className="space-y-3">
-                    {pool.items.map((item: any, index: number) => {
+                    {displayItems.map((item: any, index: number) => {
                       const colors = [
                         'border-l-violet-500 bg-violet-50 dark:bg-violet-950/30',
                         'border-l-blue-500 bg-blue-50 dark:bg-blue-950/30',
