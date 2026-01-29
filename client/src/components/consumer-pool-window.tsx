@@ -112,6 +112,37 @@ export function ConsumerPoolWindow({
   }, [lastMessage?.poolId, lastMessage?.eventType, pool?.id]);
 
   // Mock data for Super Admin testing (Profile #1)
+  const mockParticipants = [
+    {
+      id: 'mock-p1',
+      userId: 1,
+      name: user?.fullName || 'The Founder',
+      profilePhoto: user?.profilePicture || null,
+      amountContributed: '0.00'
+    },
+    {
+      id: 'mock-p2',
+      userId: 101,
+      name: 'Elena Rodriguez',
+      profilePhoto: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=100&h=100&fit=crop',
+      amountContributed: '45.00'
+    },
+    {
+      id: 'mock-p3',
+      userId: 102,
+      name: 'Marcus Chen',
+      profilePhoto: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=100&h=100&fit=crop',
+      amountContributed: '25.00'
+    },
+    {
+      id: 'mock-p4',
+      userId: 103,
+      name: 'Sarah Williams',
+      profilePhoto: 'https://images.unsplash.com/photo-1438761681033-6461ffad8d80?w=100&h=100&fit=crop',
+      amountContributed: '15.00'
+    }
+  ];
+
   const mockItems = [
     {
       id: 'mock-1',
@@ -169,12 +200,17 @@ export function ConsumerPoolWindow({
     ? pool.items 
     : (isSuperAdmin ? mockItems : []);
 
-  const myParticipant = pool?.participants?.find((p: any) => p.userId === user?.id);
+  const displayParticipants = (pool?.participants && pool.participants.length > 0)
+    ? pool.participants
+    : (isSuperAdmin ? mockParticipants : []);
+
+  const myParticipant = displayParticipants?.find((p: any) => p.userId === user?.id);
   const totalAmount = parseFloat(pool?.totalAmount || '0') || (isSuperAdmin && displayItems === mockItems ? 188.00 : 0);
-  const collectedAmount = parseFloat(pool?.collectedAmount || '0');
+  const collectedAmount = displayParticipants.reduce((sum: number, p: any) => sum + parseFloat(p.amountContributed || '0'), 0);
   const remainingAmount = totalAmount - collectedAmount;
   const progress = totalAmount > 0 ? (collectedAmount / totalAmount) * 100 : 0;
-  const myShare = pool?.participants?.length > 0 ? totalAmount / pool.participants.length : 0;
+  const participantCount = displayParticipants.length || 1;
+  const myShare = totalAmount / participantCount;
   const myContribution = parseFloat(myParticipant?.amountContributed || '0');
   const myRemaining = myShare - myContribution;
 
@@ -453,7 +489,7 @@ export function ConsumerPoolWindow({
                     <div className="flex items-center gap-4 mt-1 text-sm text-muted-foreground">
                       <span className="flex items-center gap-1">
                         <Users className="h-4 w-4" />
-                        {pool.participants?.length || 0} people
+                        {participantCount} people
                       </span>
                       {pool.business?.address && (
                         <span className="flex items-center gap-1">
@@ -476,11 +512,11 @@ export function ConsumerPoolWindow({
             <div className="space-y-4">
               <Label className="flex items-center gap-2 text-lg font-semibold">
                 <Users className="h-5 w-5 text-purple-500" />
-                Participants ({pool.participants?.length || 0})
+                Participants ({participantCount})
               </Label>
               
               <div className="space-y-3">
-                {pool.participants?.map((p: any, idx: number) => {
+                {displayParticipants?.map((p: any, idx: number) => {
                   const pContribution = parseFloat(p.amountContributed || '0');
                   const pProgress = myShare > 0 ? (pContribution / myShare) * 100 : 0;
                   const pRemaining = myShare - pContribution;
@@ -588,7 +624,7 @@ export function ConsumerPoolWindow({
               
               <div className="space-y-2">
                 <div className="flex justify-between">
-                  <span className="text-muted-foreground">Equal Split ({pool.participants?.length || 1} people)</span>
+                  <span className="text-muted-foreground">Equal Split ({participantCount} people)</span>
                   <span className="font-bold">{formatCurrency(myShare)}</span>
                 </div>
                 <div className="flex justify-between">
