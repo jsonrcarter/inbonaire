@@ -23,7 +23,11 @@ import {
   ArrowRight,
   Download,
   Plus,
-  Store
+  Store,
+  Copy,
+  UserPlus,
+  MessageSquare,
+  UtensilsCrossed
 } from "lucide-react";
 import { formatCurrency } from "@/lib/utils/formatting";
 import { useToast } from "@/hooks/use-toast";
@@ -320,6 +324,50 @@ export function ConsumerPoolWindow({
 
   const isInPool = pool?.participants?.some((p: any) => p.userId === user?.id);
 
+  const handleInviteFriend = async () => {
+    if (!pool) return;
+    
+    const shareText = `Join my pool payment at ${pool.business?.name || 'the restaurant'}! Use code: ${pool.poolCode}`;
+    
+    if (navigator.share) {
+      try {
+        await navigator.share({
+          title: 'Pool Payment Invite',
+          text: shareText
+        });
+        toast({ title: "Invite sent!" });
+      } catch (err: any) {
+        // User cancelled or permission denied - fall back to copy
+        if (err?.name !== 'AbortError') {
+          try {
+            await navigator.clipboard.writeText(shareText);
+            toast({ title: "Invite copied!", description: "Share it with your friends" });
+          } catch {
+            toast({ title: "Share failed", description: "Please copy the pool code manually", variant: "destructive" });
+          }
+        }
+      }
+    } else {
+      // Fallback for browsers without share API
+      try {
+        await navigator.clipboard.writeText(shareText);
+        toast({ title: "Invite copied!", description: "Share it with your friends" });
+      } catch {
+        toast({ title: "Pool Code", description: pool.poolCode });
+      }
+    }
+  };
+
+  const handleCopyPoolCode = async () => {
+    if (!pool?.poolCode) return;
+    try {
+      await navigator.clipboard.writeText(pool.poolCode);
+      toast({ title: "Pool code copied!", description: pool.poolCode });
+    } catch {
+      toast({ title: "Pool Code", description: pool.poolCode });
+    }
+  };
+
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-md max-h-[85vh] overflow-hidden flex flex-col">
@@ -461,14 +509,36 @@ export function ConsumerPoolWindow({
                     <div className="flex items-center justify-between">
                       <div>
                         <p className="font-medium">{pool.business?.name || 'Pool Payment'}</p>
-                        <p className="text-xs text-muted-foreground font-mono">
-                          Code: {pool.poolCode}
-                        </p>
+                        <div className="flex items-center gap-2">
+                          <p className="text-xs text-muted-foreground font-mono">
+                            Code: {pool.poolCode}
+                          </p>
+                          <Button 
+                            variant="ghost" 
+                            size="icon" 
+                            className="h-5 w-5" 
+                            onClick={handleCopyPoolCode}
+                          >
+                            <Copy className="h-3 w-3" />
+                          </Button>
+                        </div>
                       </div>
                       <Badge className={pool.status === 'OPEN' ? 'bg-green-100 text-green-700' : ''}>
                         {pool.status}
                       </Badge>
                     </div>
+                    
+                    {/* Invite Friend Button */}
+                    {pool.status === 'OPEN' && (
+                      <Button 
+                        variant="outline" 
+                        className="w-full border-dashed border-2" 
+                        onClick={handleInviteFriend}
+                      >
+                        <UserPlus className="h-4 w-4 mr-2" />
+                        Invite Friend to Pool
+                      </Button>
+                    )}
 
                     <div className="space-y-2">
                       <div className="flex justify-between text-sm">
@@ -596,11 +666,65 @@ export function ConsumerPoolWindow({
                           <Receipt className="h-4 w-4" />
                           Items ({pool.items.length})
                         </Label>
-                        <div className="space-y-1">
+                        <div className="space-y-2">
                           {pool.items.map((item: any) => (
-                            <div key={item.id} className="flex justify-between text-sm p-2 bg-gray-50 dark:bg-gray-900 rounded">
-                              <span>{item.quantity}x {item.itemName}</span>
-                              <span className="font-medium">{formatCurrency(parseFloat(item.price) * item.quantity)}</span>
+                            <div key={item.id} className="p-3 bg-gray-50 dark:bg-gray-900 rounded-lg border">
+                              <div className="flex gap-3">
+                                {/* Person & Item Photos - Side by Side */}
+                                <div className="flex gap-2 flex-shrink-0">
+                                  {/* Person who added the item */}
+                                  <Avatar className="h-10 w-10 border-2 border-white shadow-sm">
+                                    {item.addedByProfilePhoto ? (
+                                      <AvatarImage src={item.addedByProfilePhoto} alt={item.addedByDisplayName} />
+                                    ) : null}
+                                    <AvatarFallback className="text-xs bg-primary/10">
+                                      {item.addedByDisplayName?.charAt(0)?.toUpperCase() || '?'}
+                                    </AvatarFallback>
+                                  </Avatar>
+                                  
+                                  {/* Item photo */}
+                                  <div className="h-10 w-10 rounded-md overflow-hidden bg-muted border flex-shrink-0">
+                                    {item.itemImageUrl ? (
+                                      <img 
+                                        src={item.itemImageUrl} 
+                                        alt={item.itemName} 
+                                        className="h-full w-full object-cover"
+                                      />
+                                    ) : (
+                                      <div className="h-full w-full flex items-center justify-center">
+                                        <UtensilsCrossed className="h-4 w-4 text-muted-foreground" />
+                                      </div>
+                                    )}
+                                  </div>
+                                </div>
+
+                                {/* Item Details */}
+                                <div className="flex-1 min-w-0">
+                                  <div className="flex items-start justify-between gap-2">
+                                    <div className="min-w-0">
+                                      <p className="font-medium text-sm truncate">
+                                        {item.quantity}x {item.itemName}
+                                      </p>
+                                      <p className="text-xs text-muted-foreground">
+                                        Added by {item.addedByDisplayName}
+                                      </p>
+                                    </div>
+                                    <span className="font-semibold text-sm flex-shrink-0">
+                                      {formatCurrency(parseFloat(item.itemPrice || item.price) * item.quantity)}
+                                    </span>
+                                  </div>
+                                  
+                                  {/* Special Instructions / Notes */}
+                                  {item.specialInstructions && (
+                                    <div className="mt-1.5 flex items-start gap-1.5 p-2 bg-amber-50 dark:bg-amber-950/30 rounded text-xs">
+                                      <MessageSquare className="h-3 w-3 text-amber-600 flex-shrink-0 mt-0.5" />
+                                      <span className="text-amber-800 dark:text-amber-200">
+                                        {item.specialInstructions}
+                                      </span>
+                                    </div>
+                                  )}
+                                </div>
+                              </div>
                             </div>
                           ))}
                         </div>

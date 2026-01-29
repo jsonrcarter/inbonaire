@@ -4837,12 +4837,21 @@ app.post("/api/business/setup", async (req, res) => {
           };
         }));
 
-        // Enrich items with who added them
+        // Enrich items with who added them and item images
         const itemsWithAddedBy = await Promise.all(items.map(async (item) => {
           const user = await storage.getUser(item.addedByUserId);
+          // Get menu item image if menuItemId exists
+          let itemImageUrl = null;
+          if (item.menuItemId) {
+            const menuItem = await storage.getMenuItem(item.menuItemId);
+            itemImageUrl = menuItem?.imageUrl || null;
+          }
           return {
             ...item,
-            addedByDisplayName: (user as any)?.displayName || user?.fullName || user?.username || 'Unknown'
+            addedByDisplayName: (user as any)?.displayName || user?.fullName || user?.username || 'Unknown',
+            addedByProfilePhoto: user?.profilePicture || null,
+            itemImageUrl,
+            specialInstructions: item.specialInstructions || null
           };
         }));
 
@@ -4877,6 +4886,24 @@ app.post("/api/business/setup", async (req, res) => {
       const participants = await storage.getPoolParticipants(pool.id);
       const items = await storage.getPoolItems(pool.id);
 
+      // Enrich items with who added them and item images
+      const itemsWithAddedBy = await Promise.all(items.map(async (item) => {
+        const user = await storage.getUser(item.addedByUserId);
+        // Get menu item image if menuItemId exists
+        let itemImageUrl = null;
+        if (item.menuItemId) {
+          const menuItem = await storage.getMenuItem(item.menuItemId);
+          itemImageUrl = menuItem?.imageUrl || null;
+        }
+        return {
+          ...item,
+          addedByDisplayName: (user as any)?.displayName || user?.fullName || user?.username || 'Unknown',
+          addedByProfilePhoto: user?.profilePicture || null,
+          itemImageUrl,
+          specialInstructions: item.specialInstructions || null
+        };
+      }));
+
       res.json({
         ...pool,
         business: business ? { id: business.id, name: business.name } : null,
@@ -4888,7 +4915,7 @@ app.post("/api/business/setup", async (req, res) => {
             profilePhoto: user?.profilePicture || null
           };
         })),
-        items
+        items: itemsWithAddedBy
       });
     } catch (error) {
       console.error("Error fetching pool by code:", error);
@@ -4926,12 +4953,21 @@ app.post("/api/business/setup", async (req, res) => {
         };
       }));
 
-      // Enrich items with who added them
+      // Enrich items with who added them and item images
       const itemsWithAddedBy = await Promise.all(items.map(async (item) => {
         const user = await storage.getUser(item.addedByUserId);
+        // Get menu item image if menuItemId exists
+        let itemImageUrl = null;
+        if (item.menuItemId) {
+          const menuItem = await storage.getMenuItem(item.menuItemId);
+          itemImageUrl = menuItem?.imageUrl || null;
+        }
         return {
           ...item,
-          addedByDisplayName: (user as any)?.displayName || user?.fullName || user?.username || 'Unknown'
+          addedByDisplayName: (user as any)?.displayName || user?.fullName || user?.username || 'Unknown',
+          addedByProfilePhoto: user?.profilePicture || null,
+          itemImageUrl,
+          specialInstructions: item.specialInstructions || null
         };
       }));
 
