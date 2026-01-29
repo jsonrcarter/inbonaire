@@ -4996,6 +4996,28 @@ app.post("/api/business/setup", async (req, res) => {
         return res.status(400).json({ message: "Business ID is required" });
       }
 
+      // Consumer accounts can only host one active pool at a time
+      // Business/Admin users are exempt from this restriction
+      const user = req.user;
+      if (user.role === 'CUSTOMER') {
+        const existingHostedPools = await storage.getActivePoolsCreatedByUser(user.id);
+        if (existingHostedPools.length > 0) {
+          return res.status(400).json({ 
+            message: "You can only host one active pool at a time. Complete or close your current pool to start a new one.",
+            code: "POOL_HOST_LIMIT_REACHED"
+          });
+        }
+      }
+
+      // Check if user has already joined/participating in max 2 pools
+      const activePoolCount = await storage.countActivePoolParticipation(user.id);
+      if (activePoolCount >= 2) {
+        return res.status(400).json({ 
+          message: "You can only participate in up to 2 pools at a time. Complete or leave a pool to join a new one.",
+          code: "POOL_PARTICIPATION_LIMIT_REACHED"
+        });
+      }
+
       // Generate unique pool code and QR code
       const poolCode = `POOL-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).substring(2, 6).toUpperCase()}`;
       const qrCode = `inbonaire://pool/${poolCode}`;
@@ -5150,6 +5172,15 @@ app.post("/api/business/setup", async (req, res) => {
       const existing = await storage.getPoolParticipant(poolId, req.user.id);
       if (existing) {
         return res.status(400).json({ message: "You have already joined this pool" });
+      }
+
+      // Check if user has already joined/participating in max 2 pools
+      const activePoolCount = await storage.countActivePoolParticipation(req.user.id);
+      if (activePoolCount >= 2) {
+        return res.status(400).json({ 
+          message: "You can only participate in up to 2 pools at a time. Complete or leave a pool to join a new one.",
+          code: "POOL_PARTICIPATION_LIMIT_REACHED"
+        });
       }
 
       // Check max participants

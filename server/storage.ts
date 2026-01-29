@@ -242,6 +242,8 @@ export interface IStorage {
   getPoolShareByQRCode(qrCode: string): Promise<PoolShare | undefined>;
   getPoolSharesByUser(userId: number): Promise<PoolShare[]>;
   getActivePoolSharesByUser(userId: number): Promise<PoolShare[]>;
+  getActivePoolsCreatedByUser(userId: number): Promise<PoolShare[]>;
+  countActivePoolParticipation(userId: number): Promise<number>;
   createPoolShare(pool: InsertPoolShare): Promise<PoolShare>;
   updatePoolShare(id: number, data: Partial<InsertPoolShare>): Promise<PoolShare>;
   
@@ -1845,6 +1847,17 @@ export class MemStorage implements IStorage {
   async getActivePoolSharesByUser(userId: number): Promise<PoolShare[]> {
     const allPools = await this.getPoolSharesByUser(userId);
     return allPools.filter(p => p.status === 'OPEN' || p.status === 'COLLECTING');
+  }
+
+  async getActivePoolsCreatedByUser(userId: number): Promise<PoolShare[]> {
+    return Array.from(this.poolShares.values()).filter(
+      p => p.creatorId === userId && (p.status === 'OPEN' || p.status === 'COLLECTING')
+    );
+  }
+
+  async countActivePoolParticipation(userId: number): Promise<number> {
+    const activePools = await this.getActivePoolSharesByUser(userId);
+    return activePools.length;
   }
 
   async createPoolShare(pool: InsertPoolShare): Promise<PoolShare> {
@@ -5008,7 +5021,7 @@ export class MemStorage implements IStorage {
 }
 
 import { db } from "./db";
-import { eq, and, desc, asc, gte, lte, like, sql, isNotNull } from "drizzle-orm";
+import { eq, and, or, desc, asc, gte, lte, like, sql, isNotNull } from "drizzle-orm";
 
 export class DatabaseStorage implements IStorage {
   sessionStore: session.SessionStore;
@@ -5419,6 +5432,20 @@ export class DatabaseStorage implements IStorage {
   async getActivePoolSharesByUser(userId: number): Promise<PoolShare[]> {
     const allPools = await this.getPoolSharesByUser(userId);
     return allPools.filter(pool => pool.status === 'OPEN' || pool.status === 'COLLECTING');
+  }
+
+  async getActivePoolsCreatedByUser(userId: number): Promise<PoolShare[]> {
+    return await db.select().from(poolShares).where(
+      and(
+        eq(poolShares.creatorId, userId),
+        or(eq(poolShares.status, 'OPEN'), eq(poolShares.status, 'COLLECTING'))
+      )
+    );
+  }
+
+  async countActivePoolParticipation(userId: number): Promise<number> {
+    const activePools = await this.getActivePoolSharesByUser(userId);
+    return activePools.length;
   }
 
   async createPoolShare(pool: InsertPoolShare): Promise<PoolShare> {
