@@ -157,7 +157,7 @@ export function ConsumerPoolWindow({
       addedByProfilePhoto: user?.profilePicture || null,
       size: 'Large',
       specialInstructions: 'Extra butter sauce please',
-      itemImageUrl: null,
+      itemImageUrl: 'https://images.unsplash.com/photo-1553659971-f01207815844?w=200&h=200&fit=crop',
       addedAt: new Date(Date.now() - 10 * 60 * 1000).toISOString() // 10 mins ago
     },
     {
@@ -171,7 +171,7 @@ export function ConsumerPoolWindow({
       addedByProfilePhoto: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=100&h=100&fit=crop',
       size: 'Medium',
       specialInstructions: null,
-      itemImageUrl: null,
+      itemImageUrl: 'https://images.unsplash.com/photo-1519708227418-c8fd9a32b7a2?w=200&h=200&fit=crop',
       addedAt: new Date(Date.now() - 3 * 60 * 1000).toISOString() // 3 mins ago
     },
     {
@@ -185,7 +185,7 @@ export function ConsumerPoolWindow({
       addedByProfilePhoto: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=100&h=100&fit=crop',
       size: null,
       specialInstructions: 'No pineapple',
-      itemImageUrl: null,
+      itemImageUrl: 'https://images.unsplash.com/photo-1490474418585-ba9bad8fd0ea?w=200&h=200&fit=crop',
       addedAt: new Date(Date.now() - 1 * 60 * 1000).toISOString() // 1 min ago
     },
     {
@@ -199,7 +199,7 @@ export function ConsumerPoolWindow({
       addedByProfilePhoto: 'https://images.unsplash.com/photo-1438761681033-6461ffad8d80?w=100&h=100&fit=crop',
       size: null,
       specialInstructions: null,
-      itemImageUrl: null,
+      itemImageUrl: 'https://images.unsplash.com/photo-1536935338788-846bb9981813?w=200&h=200&fit=crop',
       addedAt: new Date(Date.now() - 2 * 60 * 1000).toISOString() // 2 mins ago
     }
   ];
@@ -210,9 +210,10 @@ export function ConsumerPoolWindow({
     ? pool.items 
     : (isSuperAdmin ? mockItems : []);
 
-  const displayParticipants = (pool?.participants && pool.participants.length > 0)
+  // Show mock participants for Super Admin if there's 1 or fewer real participants (just the user)
+  const displayParticipants = (pool?.participants && pool.participants.length > 1)
     ? pool.participants
-    : (isSuperAdmin ? mockParticipants : []);
+    : (isSuperAdmin ? mockParticipants : (pool?.participants || []));
 
   const myParticipant = displayParticipants?.find((p: any) => p.userId === user?.id);
   const totalAmount = parseFloat(pool?.totalAmount || '0') || (isSuperAdmin && displayItems === mockItems ? 188.00 : 0);
@@ -431,9 +432,9 @@ export function ConsumerPoolWindow({
   }
 
   // Check if user is a business account or employee
-  const isBusinessUser = user?.role === 'RESTAURANT_OWNER' || user?.role === 'SHOPPING_OWNER' || 
-                         user?.role === 'SERVICES_OWNER' || user?.role === 'SUPERADMIN';
-  const isEmployee = user?.role === 'EMPLOYEE';
+  const isBusinessUser = user?.role === 'BUSINESS' || user?.role === 'MANAGER' || 
+                         user?.role === 'ADMIN' || user?.role === 'SUPERADMIN';
+  const isEmployee = user?.role === 'MANAGER';
   const isBusinessOrEmployee = isBusinessUser || isEmployee;
   
   // Check if user is the pool creator
