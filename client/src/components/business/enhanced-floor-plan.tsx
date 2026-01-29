@@ -562,6 +562,16 @@ export function EnhancedFloorPlan({
     const table = localTables.find(t => t.id === tableId);
     if (!table) return;
     
+    // Enforce table capacity - warn if party exceeds capacity
+    if (reservation.guests > table.capacity) {
+      toast({
+        title: "Capacity Warning",
+        description: `Party of ${reservation.guests} exceeds table capacity of ${table.capacity}. Consider assigning to a larger table or merging tables.`,
+        variant: "destructive"
+      });
+      return;
+    }
+    
     setLocalReservations(prev => prev.map(r => 
       r.id === reservation.id ? { ...r, tableId } : r
     ));
@@ -582,7 +592,7 @@ export function EnhancedFloorPlan({
     
     toast({
       title: "Table Assigned",
-      description: `${reservation.name} assigned to Table ${table.number}`
+      description: `${reservation.name} (${reservation.guests} guests) assigned to Table ${table.number}`
     });
     setShowAssignDialog(false);
   };
