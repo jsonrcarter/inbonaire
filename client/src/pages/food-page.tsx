@@ -31,6 +31,7 @@ import { useCartStore } from "@/lib/cart-store";
 import { ShoppingCart, Plus } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { Separator } from "@/components/ui/separator";
+import { CheckoutWizard, CheckoutItem, BusinessCapabilities } from "@/components/checkout-wizard";
 
 export default function FoodPage() {
   const { user } = useAuth();
@@ -58,6 +59,7 @@ export default function FoodPage() {
   const [showMenuItemPopup, setShowMenuItemPopup] = useState(false);
   const [menuItemQuantity, setMenuItemQuantity] = useState(1);
   const [menuItemSize, setMenuItemSize] = useState<'small' | 'medium' | 'large'>('medium');
+  const [showCheckout, setShowCheckout] = useState(false);
 
   const sizeMultipliers = { small: 0.8, medium: 1, large: 1.3 };
   const sizeLabels = { small: 'Small (-20%)', medium: 'Medium', large: 'Large (+30%)' };
@@ -751,7 +753,7 @@ export default function FoodPage() {
           <div className="fixed bottom-20 right-4 z-50">
             <Button
               className="h-14 px-4 shadow-lg rounded-full"
-              onClick={() => navigate('/checkout')}
+              onClick={() => setShowCheckout(true)}
             >
               <ShoppingCart className="h-5 w-5 mr-2" />
               <span className="font-medium">{cartStore.getItemCount()} items</span>
@@ -919,6 +921,50 @@ export default function FoodPage() {
         onComplete={completeTour}
         onSkip={skipTour}
       />
+
+      {/* Checkout Wizard Dialog */}
+      {showCheckout && (
+        <CheckoutWizard
+          open={showCheckout}
+          onClose={() => setShowCheckout(false)}
+          items={cartStore.items.map((item): CheckoutItem => ({
+            id: item.id,
+            name: item.name,
+            price: item.price,
+            quantity: item.quantity,
+            note: item.notes
+          }))}
+          businessId={cartStore.items[0]?.businessId || 0}
+          businessName={cartStore.items[0]?.businessName || 'Restaurant'}
+          capabilities={{
+            businessType: 'RESTAURANT',
+            enableDineIn: true,
+            enableTakeout: true,
+            enableDelivery: true,
+            enablePickup: true,
+            enableGifts: true,
+            onlineOrderingEnabled: true
+          }}
+          onUpdateItem={(itemId, change) => {
+            const item = cartStore.items.find(i => i.id === itemId);
+            if (item) {
+              if (change === 0) {
+                cartStore.removeItem(itemId);
+              } else {
+                cartStore.updateQuantity(itemId, item.quantity + change);
+              }
+            }
+          }}
+          onOrderComplete={() => {
+            cartStore.clearCart();
+            setShowCheckout(false);
+            toast({
+              title: "Order Complete!",
+              description: "Your order has been placed successfully."
+            });
+          }}
+        />
+      )}
     </div>
   );
 }
