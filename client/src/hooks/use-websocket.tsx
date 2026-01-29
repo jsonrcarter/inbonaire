@@ -4,6 +4,8 @@ interface WebSocketMessage {
   type: string;
   data?: any;
   timestamp?: string;
+  poolId?: number;
+  eventType?: string;
 }
 
 interface WebSocketContextType {

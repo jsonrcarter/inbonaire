@@ -33,6 +33,7 @@ interface PoolShare {
   collectedAmount: string;
   maxParticipants: number;
   expiresAt: string | null;
+  tableNumber?: string;
   business?: { id: number; name: string };
   participants: PoolParticipant[];
   items: PoolItem[];

@@ -94,7 +94,7 @@ function DashboardRedirect() {
 // Mock notification trigger for founder account testing
 function MockNotificationTriggerWrapper() {
   const { user } = useAuth();
-  useMockNotificationTrigger(user?.id, user?.role);
+  useMockNotificationTrigger(user?.id, user?.role ?? undefined);
   useBookingReminderNotifications(user?.id);
   return null;
 }
