@@ -36,10 +36,8 @@ export default function OrdersPage() {
   const cartStore = useCartStore();
   const [activeTab, setActiveTab] = useState("orders");
   
-  // Clear business context when on orders page (clears cart if no pool payment active)
-  useEffect(() => {
-    cartStore.setCurrentBusiness(null);
-  }, []);
+  // Clear business context and track pool payments on orders page
+  useCartVisibility({ isBusinessPage: false });
   
   const isBusinessUser = user?.role === 'BUSINESS';
 

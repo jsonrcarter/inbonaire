@@ -112,20 +112,22 @@ export default function BusinessDetailPage() {
   const globalCartStore = useCartStore();
   const openTabsStore = useOpenTabsStore();
   
+  // Subscribe to pool tabs store for reactive pool payment tracking (any business)
+  const activeTabs = openTabsStore.tabs.filter(tab => tab.status === 'active');
+  const hasAnyActivePoolPayment = activeTabs.some(tab => tab.isPoolPayment);
+  const businessId = parseInt(id || '0');
+  
   // Set current business context when on business page
   useEffect(() => {
-    const businessId = parseInt(id || '0');
     if (businessId > 0) {
       globalCartStore.setCurrentBusiness(businessId);
-      
-      // Check if there's an active pool payment for this business
-      const activeTabs = openTabsStore.getActiveTabs();
-      const hasPoolPayment = activeTabs.some(tab => tab.businessId === businessId && tab.isPoolPayment);
-      globalCartStore.setPoolPaymentActive(hasPoolPayment);
     }
-    
-    // No cleanup needed - cart clearing is handled by setCurrentBusiness(null) on other pages
-  }, [id]);
+  }, [businessId]);
+  
+  // Update pool payment state whenever active tabs change (globally, not per-business)
+  useEffect(() => {
+    globalCartStore.setPoolPaymentActive(hasAnyActivePoolPayment);
+  }, [hasAnyActivePoolPayment]);
   
   // Editor modal states
   const [isAboutEditorOpen, setIsAboutEditorOpen] = useState(false);

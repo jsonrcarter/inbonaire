@@ -28,6 +28,7 @@ import { cn } from "@/lib/utils";
 import { Search } from "lucide-react";
 import { useLanguage } from "@/hooks/use-language";
 import { useCartStore } from "@/lib/cart-store";
+import { useCartVisibility } from "@/hooks/use-cart-visibility";
 import { ShoppingCart, Plus } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { Separator } from "@/components/ui/separator";
@@ -175,11 +176,8 @@ export default function FoodPage() {
   const toggleHealthyChoiceFilter = () => setHealthyChoiceFilterActive(!healthyChoiceFilterActive);
   const toggleBudgetFilter = () => setBudgetFilterActive(!budgetFilterActive);
 
-  // Clear business context when on food page (not on a business page)
-  // This will also clear cart if no pool payment is active
-  useEffect(() => {
-    cartStore.setCurrentBusiness(null);
-  }, []);
+  // Clear business context and track pool payments on food page
+  const { shouldShowFloatingCart } = useCartVisibility({ isBusinessPage: false });
 
   // Auto-scroll for sponsored slideshow
   useEffect(() => {

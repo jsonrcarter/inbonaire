@@ -5,6 +5,7 @@ import { DealCard } from "@/components/deal-card";
 import { AnimatedLoadingScreen } from "@/components/loading-fallback";
 import { useState, useMemo, useEffect } from "react";
 import { useCartStore } from "@/lib/cart-store";
+import { useCartVisibility } from "@/hooks/use-cart-visibility";
 import { 
   MapPin, ArrowUp, Shield, Award, Clock, 
   Scissors, Dumbbell, Heart, Car, Wrench, Home, 
@@ -74,10 +75,8 @@ export default function ServicesPage() {
   const [showServicesPopup, setShowServicesPopup] = useState(false);
   const [selectedServiceBusiness, setSelectedServiceBusiness] = useState<any>(null);
 
-  // Clear business context when on services page (clears cart if no pool payment active)
-  useEffect(() => {
-    cartStore.setCurrentBusiness(null);
-  }, []);
+  // Clear business context and track pool payments on services page
+  useCartVisibility({ isBusinessPage: false });
 
   useSwipeRegistration({
     type: 'services-subtab',

@@ -3,6 +3,7 @@ import { useQuery, useMutation } from "@tanstack/react-query";
 import { AppHeader } from "@/components/app-header";
 import { AdBanner } from "@/components/ad-banner";
 import { useCartStore } from "@/lib/cart-store";
+import { useCartVisibility } from "@/hooks/use-cart-visibility";
 import { format } from "date-fns";
 import { 
   Calendar, 
@@ -67,10 +68,8 @@ export default function EventsPage() {
   const [linkCopied, setLinkCopied] = useState(false);
   const [selectedEventTitle, setSelectedEventTitle] = useState('');
 
-  // Clear business context when on events page (clears cart if no pool payment active)
-  useEffect(() => {
-    cartStore.setCurrentBusiness(null);
-  }, []);
+  // Clear business context and track pool payments on events page
+  useCartVisibility({ isBusinessPage: false });
 
   // Filter and search states
   const [searchQuery, setSearchQuery] = useState('');

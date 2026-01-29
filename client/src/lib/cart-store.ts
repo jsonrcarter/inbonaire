@@ -127,9 +127,14 @@ export const useCartStore = create<CartStore>()(
         const hasPoolPayment = get().hasActivePoolPayment;
         
         // If leaving a business page and no pool payment active, clear cart
-        if (prevBusinessId !== null && businessId === null && !hasPoolPayment) {
+        if (businessId === null && !hasPoolPayment) {
           set({ items: [], currentBusinessId: null });
-        } else {
+        } 
+        // If switching to a different business, clear cart items from previous business
+        else if (prevBusinessId !== null && businessId !== null && prevBusinessId !== businessId && !hasPoolPayment) {
+          set({ items: [], currentBusinessId: businessId });
+        }
+        else {
           set({ currentBusinessId: businessId });
         }
       },

@@ -4,6 +4,7 @@ import { AdBanner } from "@/components/ad-banner";
 import { DealCard } from "@/components/deal-card";
 import { useState, useEffect } from "react";
 import { useCartStore } from "@/lib/cart-store";
+import { useCartVisibility } from "@/hooks/use-cart-visibility";
 import { 
   MapPin, ChevronUp, ShoppingBag, ChevronDown, Truck,
   Shirt, Apple, Gift, Sofa, Wrench, Laptop, Heart, Home, DollarSign
@@ -38,10 +39,8 @@ export default function ShoppingPage() {
   const [budgetFilterActive, setBudgetFilterActive] = useState(false);
   const BUDGET_LIMIT = 25.00;
 
-  // Clear business context when on shopping page (clears cart if no pool payment active)
-  useEffect(() => {
-    cartStore.setCurrentBusiness(null);
-  }, []);
+  // Clear business context and track pool payments on shopping page
+  useCartVisibility({ isBusinessPage: false });
 
   // Mock favorites for shopping (demo mode)
   const mockFavorites = [
