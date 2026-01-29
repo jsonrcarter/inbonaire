@@ -1856,6 +1856,8 @@ export class MemStorage implements IStorage {
   }
 
   async countActivePoolParticipation(userId: number): Promise<number> {
+    // Count all active pools where user is involved (host or participant)
+    // This is used for the "max 2 total pools" limit
     const activePools = await this.getActivePoolSharesByUser(userId);
     return activePools.length;
   }
@@ -5444,6 +5446,8 @@ export class DatabaseStorage implements IStorage {
   }
 
   async countActivePoolParticipation(userId: number): Promise<number> {
+    // Count all active pools where user is involved (host or participant)
+    // This is used for the "max 2 total pools" limit
     const activePools = await this.getActivePoolSharesByUser(userId);
     return activePools.length;
   }

@@ -5009,11 +5009,12 @@ app.post("/api/business/setup", async (req, res) => {
         }
       }
 
-      // Check if user has already joined/participating in max 2 pools
+      // Check if user has already reached max 2 total pools (hosting + joined)
+      // Creating a new pool counts as 1 participation, so check if already at 2
       const activePoolCount = await storage.countActivePoolParticipation(user.id);
       if (activePoolCount >= 2) {
         return res.status(400).json({ 
-          message: "You can only participate in up to 2 pools at a time. Complete or leave a pool to join a new one.",
+          message: "You can only be in up to 2 pools at a time. Complete or leave a pool to start a new one.",
           code: "POOL_PARTICIPATION_LIMIT_REACHED"
         });
       }
@@ -5174,11 +5175,11 @@ app.post("/api/business/setup", async (req, res) => {
         return res.status(400).json({ message: "You have already joined this pool" });
       }
 
-      // Check if user has already joined/participating in max 2 pools
+      // Check if user has already reached max 2 total pools (hosting + joined)
       const activePoolCount = await storage.countActivePoolParticipation(req.user.id);
       if (activePoolCount >= 2) {
         return res.status(400).json({ 
-          message: "You can only participate in up to 2 pools at a time. Complete or leave a pool to join a new one.",
+          message: "You can only be in up to 2 pools at a time. Complete or leave a pool to join a new one.",
           code: "POOL_PARTICIPATION_LIMIT_REACHED"
         });
       }
