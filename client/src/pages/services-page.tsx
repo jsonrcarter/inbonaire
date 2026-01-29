@@ -4,6 +4,7 @@ import { AdBanner } from "@/components/ad-banner";
 import { DealCard } from "@/components/deal-card";
 import { AnimatedLoadingScreen } from "@/components/loading-fallback";
 import { useState, useMemo, useEffect } from "react";
+import { useCartStore } from "@/lib/cart-store";
 import { 
   MapPin, ArrowUp, Shield, Award, Clock, 
   Scissors, Dumbbell, Heart, Car, Wrench, Home, 
@@ -58,6 +59,7 @@ import { ViewServicesPopup } from "@/components/view-services-popup";
 
 export default function ServicesPage() {
   const { t } = useLanguage();
+  const cartStore = useCartStore();
   const [activeTab, setActiveTab] = useState("WELLNESS");
   const [activeSubTab, setActiveSubTab] = useState("BEAUTY");
   const [selectedCategory, setSelectedCategory] = useState("");
@@ -71,6 +73,11 @@ export default function ServicesPage() {
   const [showBackToTop, setShowBackToTop] = useState(false);
   const [showServicesPopup, setShowServicesPopup] = useState(false);
   const [selectedServiceBusiness, setSelectedServiceBusiness] = useState<any>(null);
+
+  // Clear business context when on services page (clears cart if no pool payment active)
+  useEffect(() => {
+    cartStore.setCurrentBusiness(null);
+  }, []);
 
   useSwipeRegistration({
     type: 'services-subtab',

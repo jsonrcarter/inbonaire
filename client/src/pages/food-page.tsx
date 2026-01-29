@@ -175,6 +175,12 @@ export default function FoodPage() {
   const toggleHealthyChoiceFilter = () => setHealthyChoiceFilterActive(!healthyChoiceFilterActive);
   const toggleBudgetFilter = () => setBudgetFilterActive(!budgetFilterActive);
 
+  // Clear business context when on food page (not on a business page)
+  // This will also clear cart if no pool payment is active
+  useEffect(() => {
+    cartStore.setCurrentBusiness(null);
+  }, []);
+
   // Auto-scroll for sponsored slideshow
   useEffect(() => {
     if (emblaApi) {
@@ -742,8 +748,8 @@ export default function FoodPage() {
         </Dialog>
 
 
-        {/* Floating Cart Button */}
-        {cartStore.getItemCount() > 0 && (
+        {/* Floating Cart Button - Only visible on business page or with active pool payment */}
+        {cartStore.shouldShowFloatingCart() && (
           <div className="fixed bottom-20 right-4 z-50">
             <Button
               className="h-14 px-4 shadow-lg rounded-full"

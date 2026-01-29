@@ -2,7 +2,8 @@ import { useQuery } from "@tanstack/react-query";
 import { AppHeader } from "@/components/app-header";
 import { AdBanner } from "@/components/ad-banner";
 import { DealCard } from "@/components/deal-card";
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { useCartStore } from "@/lib/cart-store";
 import { 
   MapPin, ChevronUp, ShoppingBag, ChevronDown, Truck,
   Shirt, Apple, Gift, Sofa, Wrench, Laptop, Heart, Home, DollarSign
@@ -30,11 +31,17 @@ const PriceRangeBadge = ({ priceRange }: { priceRange: string }) => (
 export default function ShoppingPage() {
   const { t } = useLanguage();
   const { user } = useAuth();
+  const cartStore = useCartStore();
   const [selectedShopCategory, setSelectedShopCategory] = useState("ALL");
   const [, navigate] = useLocation();
   const [showBackToTop, setShowBackToTop] = useState(false);
   const [budgetFilterActive, setBudgetFilterActive] = useState(false);
   const BUDGET_LIMIT = 25.00;
+
+  // Clear business context when on shopping page (clears cart if no pool payment active)
+  useEffect(() => {
+    cartStore.setCurrentBusiness(null);
+  }, []);
 
   // Mock favorites for shopping (demo mode)
   const mockFavorites = [

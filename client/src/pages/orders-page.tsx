@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { useAuth } from "@/hooks/use-auth";
@@ -33,7 +33,13 @@ export default function OrdersPage() {
   const [, navigate] = useLocation();
   const { t } = useLanguage();
   const { toast } = useToast();
+  const cartStore = useCartStore();
   const [activeTab, setActiveTab] = useState("orders");
+  
+  // Clear business context when on orders page (clears cart if no pool payment active)
+  useEffect(() => {
+    cartStore.setCurrentBusiness(null);
+  }, []);
   
   const isBusinessUser = user?.role === 'BUSINESS';
 

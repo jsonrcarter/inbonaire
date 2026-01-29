@@ -16,6 +16,8 @@ export interface CartItem {
 
 interface CartStore {
   items: CartItem[];
+  currentBusinessId: number | null;
+  hasActivePoolPayment: boolean;
   addItem: (item: Omit<CartItem, 'id'>) => void;
   removeItem: (id: string) => void;
   updateQuantity: (id: string, quantity: number) => void;
@@ -26,12 +28,17 @@ interface CartStore {
   getTotal: () => number;
   getItemCount: () => number;
   getBusinessItems: (businessId: number) => CartItem[];
+  setCurrentBusiness: (businessId: number | null) => void;
+  setPoolPaymentActive: (active: boolean) => void;
+  shouldShowFloatingCart: () => boolean;
 }
 
 export const useCartStore = create<CartStore>()(
   persist(
     (set, get) => ({
       items: [],
+      currentBusinessId: null,
+      hasActivePoolPayment: false,
       
       addItem: (item) => {
         const id = `${item.menuItemId}-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
@@ -113,11 +120,37 @@ export const useCartStore = create<CartStore>()(
       
       getBusinessItems: (businessId) => {
         return get().items.filter(item => item.businessId === businessId);
+      },
+      
+      setCurrentBusiness: (businessId) => {
+        const prevBusinessId = get().currentBusinessId;
+        const hasPoolPayment = get().hasActivePoolPayment;
+        
+        // If leaving a business page and no pool payment active, clear cart
+        if (prevBusinessId !== null && businessId === null && !hasPoolPayment) {
+          set({ items: [], currentBusinessId: null });
+        } else {
+          set({ currentBusinessId: businessId });
+        }
+      },
+      
+      setPoolPaymentActive: (active) => {
+        set({ hasActivePoolPayment: active });
+      },
+      
+      shouldShowFloatingCart: () => {
+        const state = get();
+        // Show floating cart only if on a business page OR if there's an active pool payment
+        return state.items.length > 0 && (state.currentBusinessId !== null || state.hasActivePoolPayment);
       }
     }),
     {
       name: 'inbonaire-cart',
       storage: createJSONStorage(() => localStorage),
+      partialize: (state) => ({
+        items: state.items,
+        hasActivePoolPayment: state.hasActivePoolPayment
+      }),
     }
   )
 );

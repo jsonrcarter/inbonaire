@@ -13,6 +13,8 @@ import { BookingCalendar } from "@/components/booking-calendar";
 import { RestaurantLayout } from "@/components/business-layouts/restaurant-layout";
 import { RetailLayout } from "@/components/business-layouts/retail-layout";
 import { ServiceLayout } from "@/components/business-layouts/service-layout";
+import { useCartStore } from "@/lib/cart-store";
+import { useOpenTabsStore } from "@/lib/open-tabs-store";
 import { 
   AboutEditor,
   ContactInfoEditor,
@@ -107,6 +109,23 @@ export default function BusinessDetailPage() {
   const { user } = useAuth();
   const [isBookingOpen, setIsBookingOpen] = useState(false);
   const { lastMessage } = useWebSocket();
+  const globalCartStore = useCartStore();
+  const openTabsStore = useOpenTabsStore();
+  
+  // Set current business context when on business page
+  useEffect(() => {
+    const businessId = parseInt(id || '0');
+    if (businessId > 0) {
+      globalCartStore.setCurrentBusiness(businessId);
+      
+      // Check if there's an active pool payment for this business
+      const activeTabs = openTabsStore.getActiveTabs();
+      const hasPoolPayment = activeTabs.some(tab => tab.businessId === businessId && tab.isPoolPayment);
+      globalCartStore.setPoolPaymentActive(hasPoolPayment);
+    }
+    
+    // No cleanup needed - cart clearing is handled by setCurrentBusiness(null) on other pages
+  }, [id]);
   
   // Editor modal states
   const [isAboutEditorOpen, setIsAboutEditorOpen] = useState(false);
