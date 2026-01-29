@@ -39,6 +39,7 @@ import {
 import { ConsumerPoolWindow } from "./consumer-pool-window";
 import { useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
+import { useFriends, type Friend } from "@/hooks/use-friends";
 
 export interface CheckoutItem {
   id: string;
@@ -125,6 +126,7 @@ export function CheckoutWizard({
   const { toast } = useToast();
   const { t } = useLanguage();
   const { user } = useAuth();
+  const { friends } = useFriends();
   
   const [currentTab, setCurrentTab] = useState<'summary' | 'order-type' | 'payment' | 'receipt'>('summary');
   const [orderPlaced, setOrderPlaced] = useState(false);
@@ -159,6 +161,13 @@ export function CheckoutWizard({
   const [recipientName, setRecipientName] = useState('');
   const [recipientPhone, setRecipientPhone] = useState('');
   const [giftMessage, setGiftMessage] = useState('');
+  
+  // Gift recipient selection state
+  const [giftRecipientProfileId, setGiftRecipientProfileId] = useState('');
+  const [giftRecipient, setGiftRecipient] = useState<{id: number; displayName: string; profileNumber: string; profilePicture?: string} | null>(null);
+  const [isLookingUpGiftRecipient, setIsLookingUpGiftRecipient] = useState(false);
+  const [showFriendListDialog, setShowFriendListDialog] = useState(false);
+  const [giftRecipientPreview, setGiftRecipientPreview] = useState<{id: number; displayName: string; profileNumber: string; profilePicture?: string} | null>(null);
   
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('card');
   const [showPoolMode, setShowPoolMode] = useState(false);
@@ -213,8 +222,8 @@ export function CheckoutWizard({
       toast({ title: "Pool Payment Started", description: `Share code ${pool.poolCode} with friends` });
     },
     onError: (error: Error) => {
-      // Reset the flag to allow retry
-      setPoolCreationInitiated(false);
+      // Mark as failed to prevent infinite retry loop
+      setPoolCreationFailed(true);
       toast({ title: "Failed to create pool", description: error.message, variant: "destructive" });
     }
   });
@@ -348,6 +357,10 @@ export function CheckoutWizard({
     
     const types: { value: OrderType; label: string; icon: any; available: boolean }[] = [];
     
+    // Employees/staff cannot send gifts
+    const isEmployee = user?.role === 'MANAGER' || user?.role === 'STAFF' || user?.role === 'EMPLOYEE';
+    const giftAvailable = !!capabilities.enableGifts && !isEmployee && !isBusinessPOS;
+    
     if (capabilities.businessType === 'RESTAURANT') {
       types.push(
         { value: 'dine-in', label: 'Dine-In', icon: Store, available: !!capabilities.enableDineIn },
@@ -355,14 +368,14 @@ export function CheckoutWizard({
         { value: 'delivery', label: 'Delivery', icon: Truck, available: !!capabilities.enableDelivery },
         { value: 'pool-sharing', label: 'Pool Sharing', icon: Users, available: true },
         { value: 'open-tab', label: 'Open Tab', icon: Clock, available: !!capabilities.tabsEnabled },
-        { value: 'gift', label: 'Send Gift', icon: Gift, available: !!capabilities.enableGifts }
+        { value: 'gift', label: 'Send Gift', icon: Gift, available: giftAvailable }
       );
     } else if (capabilities.businessType === 'SERVICE') {
       types.push(
         { value: 'online-booking', label: 'Online Booking', icon: CalendarIcon, available: !!capabilities.enableOnlineBooking },
         { value: 'mobile-service', label: 'Mobile Service', icon: Wrench, available: !!capabilities.enableMobileService },
         { value: 'pool-sharing', label: 'Pool Sharing', icon: Users, available: true },
-        { value: 'gift', label: 'Send Gift', icon: Gift, available: !!capabilities.enableGifts }
+        { value: 'gift', label: 'Send Gift', icon: Gift, available: giftAvailable }
       );
     } else if (capabilities.businessType === 'SHOP') {
       types.push(
@@ -370,12 +383,12 @@ export function CheckoutWizard({
         { value: 'delivery', label: 'Delivery', icon: Truck, available: !!capabilities.enableDelivery },
         { value: 'pool-sharing', label: 'Pool Sharing', icon: Users, available: true },
         { value: 'open-tab', label: 'Open Tab', icon: Clock, available: !!capabilities.tabsEnabled },
-        { value: 'gift', label: 'Send Gift', icon: Gift, available: !!capabilities.enableGifts }
+        { value: 'gift', label: 'Send Gift', icon: Gift, available: giftAvailable }
       );
     }
     
     return types.filter(t => t.available);
-  }, [capabilities, isBusinessPOS]);
+  }, [capabilities, isBusinessPOS, user?.role]);
   
   const canProceedFromSummary = items.length > 0;
   const canProceedFromOrderType = !!orderType && validateOrderType();
@@ -393,7 +406,7 @@ export function CheckoutWizard({
     if (orderType === 'mobile-service' && !serviceAddress.trim()) {
       return false;
     }
-    if (orderType === 'gift' && (!recipientName.trim() || !recipientPhone.trim())) {
+    if (orderType === 'gift' && !giftRecipient) {
       return false;
     }
     // Pool sharing and open tab are always valid once selected
@@ -405,6 +418,7 @@ export function CheckoutWizard({
   
   // Track if we've already initiated pool creation for this session
   const [poolCreationInitiated, setPoolCreationInitiated] = useState(false);
+  const [poolCreationFailed, setPoolCreationFailed] = useState(false);
 
   // Reset pool state when wizard opens
   useEffect(() => {
@@ -430,8 +444,8 @@ export function CheckoutWizard({
       setPoolQRCode('');
       // Auto-open the consumer pool window
       setShowConsumerPoolWindow(true);
-      // Auto-create the pool if not already created and not currently creating
-      if (!activePoolData && !poolCreationInitiated && !createPoolMutation.isPending && businessId && items.length > 0) {
+      // Auto-create the pool if not already created, not currently creating, and not previously failed
+      if (!activePoolData && !poolCreationInitiated && !poolCreationFailed && !createPoolMutation.isPending && businessId && items.length > 0) {
         setPoolCreationInitiated(true);
         createPoolMutation.mutate();
       }
@@ -442,9 +456,10 @@ export function CheckoutWizard({
       setPoolQRCode('');
       setShowConsumerPoolWindow(false);
       setPoolCreationInitiated(false);
+      setPoolCreationFailed(false);
       setPoolMembers([{ id: '1', name: user?.fullName || user?.username || "You", contribution: 0, paid: false, profilePhoto: user?.profilePicture || null, linkedUserId: user?.id }]);
     }
-  }, [orderType, user, businessId, activePoolData, poolCreationInitiated, createPoolMutation.isPending]);
+  }, [orderType, user, businessId, activePoolData, poolCreationInitiated, poolCreationFailed, createPoolMutation.isPending]);
   
   // Generate pool code when pool mode is enabled
   useEffect(() => {
@@ -559,8 +574,9 @@ export function CheckoutWizard({
       customerPhone,
       orderNotes,
       isGift: orderType === 'gift',
-      recipientName: orderType === 'gift' ? recipientName : undefined,
-      recipientPhone: orderType === 'gift' ? recipientPhone : undefined,
+      recipientName: orderType === 'gift' ? (giftRecipient?.displayName || recipientName) : undefined,
+      recipientId: orderType === 'gift' ? giftRecipient?.id : undefined,
+      recipientProfileNumber: orderType === 'gift' ? giftRecipient?.profileNumber : undefined,
       giftMessage: orderType === 'gift' ? giftMessage : undefined,
       timestamp: new Date(),
     };
@@ -1107,26 +1123,125 @@ TOTAL: ${formatCurrency(total)}
                   )}
                   
                   {orderType === 'gift' && (
-                    <Card className="mt-4">
-                      <CardContent className="p-4 space-y-3">
-                        <div className="flex items-center gap-2 text-primary">
+                    <Card className="mt-4 border-pink-500/30">
+                      <CardContent className="p-4 space-y-4">
+                        <div className="flex items-center gap-2 text-pink-600">
                           <Gift className="h-4 w-4" />
-                          <span className="font-medium">Gift Recipient Details</span>
+                          <span className="font-medium">Send as Gift</span>
                         </div>
-                        <div className="grid grid-cols-2 gap-3">
-                          <div className="space-y-2">
-                            <Label>Recipient Name *</Label>
-                            <Input placeholder="Name" value={recipientName}
-                              onChange={(e) => setRecipientName(e.target.value)}
-                              data-testid="input-recipient-name" />
+                        
+                        {/* Selected gift recipient display */}
+                        {giftRecipient ? (
+                          <Card className="bg-gradient-to-r from-pink-50 to-pink-100 dark:from-pink-900/20 dark:to-pink-800/20 border-pink-200 dark:border-pink-800">
+                            <CardContent className="p-3">
+                              <div className="flex items-center gap-3">
+                                <Avatar className="h-12 w-12 border-2 border-pink-300">
+                                  <AvatarImage src={giftRecipient.profilePicture || undefined} alt={giftRecipient.displayName} />
+                                  <AvatarFallback className="bg-pink-200 text-pink-700 font-semibold">
+                                    {giftRecipient.displayName.charAt(0).toUpperCase()}
+                                  </AvatarFallback>
+                                </Avatar>
+                                <div className="flex-1 min-w-0">
+                                  <p className="font-semibold truncate">{giftRecipient.displayName}</p>
+                                  <Badge variant="outline" className="text-xs">#{giftRecipient.profileNumber}</Badge>
+                                </div>
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => {
+                                    setGiftRecipient(null);
+                                    setGiftRecipientProfileId('');
+                                    setRecipientName('');
+                                  }}
+                                >
+                                  <X className="h-4 w-4" />
+                                </Button>
+                              </div>
+                            </CardContent>
+                          </Card>
+                        ) : (
+                          <div className="space-y-3">
+                            {/* Send Gift Request button */}
+                            <Button
+                              variant="outline"
+                              className="w-full border-pink-300 text-pink-600 hover:bg-pink-50"
+                              onClick={() => setShowFriendListDialog(true)}
+                            >
+                              <Users className="h-4 w-4 mr-2" />
+                              Choose from Friends
+                            </Button>
+                            
+                            {/* Profile ID manual input */}
+                            <div className="relative">
+                              <Label className="text-sm">Or enter Profile ID</Label>
+                              <div className="flex gap-2 mt-1">
+                                <Input
+                                  placeholder="Enter Profile # (e.g. 101)"
+                                  value={giftRecipientProfileId}
+                                  onChange={(e) => {
+                                    setGiftRecipientProfileId(e.target.value);
+                                    setGiftRecipientPreview(null);
+                                    // Auto-lookup when 1+ digits entered
+                                    if (e.target.value.trim().length >= 1) {
+                                      setIsLookingUpGiftRecipient(true);
+                                      fetch(`/api/users/lookup?profileNumber=${encodeURIComponent(e.target.value.trim())}`)
+                                        .then(res => res.ok ? res.json() : null)
+                                        .then(data => {
+                                          if (data) {
+                                            setGiftRecipientPreview({
+                                              id: data.id,
+                                              displayName: data.fullName || data.username,
+                                              profileNumber: data.profileNumber,
+                                              profilePicture: data.profilePicture
+                                            });
+                                          } else {
+                                            setGiftRecipientPreview(null);
+                                          }
+                                        })
+                                        .catch(() => setGiftRecipientPreview(null))
+                                        .finally(() => setIsLookingUpGiftRecipient(false));
+                                    }
+                                  }}
+                                  className="flex-1"
+                                />
+                                {isLookingUpGiftRecipient && (
+                                  <div className="flex items-center px-2">
+                                    <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
+                                  </div>
+                                )}
+                              </div>
+                              
+                              {/* Preview dropdown */}
+                              {giftRecipientPreview && !giftRecipient && (
+                                <Card 
+                                  className="absolute z-10 w-full mt-1 cursor-pointer hover:bg-muted/50 transition-colors border-pink-200"
+                                  onClick={() => {
+                                    setGiftRecipient(giftRecipientPreview);
+                                    setRecipientName(giftRecipientPreview.displayName);
+                                    setGiftRecipientPreview(null);
+                                  }}
+                                >
+                                  <CardContent className="p-3">
+                                    <div className="flex items-center gap-3">
+                                      <Avatar className="h-10 w-10 border border-pink-200">
+                                        <AvatarImage src={giftRecipientPreview.profilePicture || undefined} />
+                                        <AvatarFallback className="bg-pink-100 text-pink-600">
+                                          {giftRecipientPreview.displayName.charAt(0).toUpperCase()}
+                                        </AvatarFallback>
+                                      </Avatar>
+                                      <div className="flex-1">
+                                        <p className="font-medium">{giftRecipientPreview.displayName}</p>
+                                        <Badge variant="outline" className="text-xs">#{giftRecipientPreview.profileNumber}</Badge>
+                                      </div>
+                                      <Check className="h-5 w-5 text-green-500" />
+                                    </div>
+                                  </CardContent>
+                                </Card>
+                              )}
+                            </div>
                           </div>
-                          <div className="space-y-2">
-                            <Label>Recipient Phone *</Label>
-                            <Input placeholder="Phone" value={recipientPhone}
-                              onChange={(e) => setRecipientPhone(e.target.value)}
-                              data-testid="input-recipient-phone" />
-                          </div>
-                        </div>
+                        )}
+                        
                         <div className="space-y-2">
                           <Label>Gift Message (Optional)</Label>
                           <Textarea placeholder="Add a personal message..."
@@ -1141,12 +1256,34 @@ TOTAL: ${formatCurrency(total)}
                   )}
                   
                   {orderType === 'pool-sharing' && (
-                    <Card className="mt-4 border-primary/50">
+                    <Card className={`mt-4 ${poolCreationFailed ? 'border-destructive/50' : 'border-primary/50'}`}>
                       <CardContent className="p-4 space-y-3">
-                        <div className="flex items-center gap-2 text-primary">
+                        <div className={`flex items-center gap-2 ${poolCreationFailed ? 'text-destructive' : 'text-primary'}`}>
                           <Users className="h-4 w-4" />
                           <span className="font-medium">Pool Sharing</span>
                         </div>
+                        {poolCreationFailed ? (
+                          <div className="space-y-3">
+                            <div className="p-3 bg-destructive/10 rounded-lg border border-destructive/30">
+                              <p className="text-sm text-destructive font-medium">Unable to create pool payment</p>
+                              <p className="text-sm text-muted-foreground mt-1">
+                                You can only participate in up to 2 active pools at a time. Please complete or leave an existing pool first.
+                              </p>
+                            </div>
+                            <Button 
+                              variant="outline" 
+                              size="sm" 
+                              className="w-full"
+                              onClick={() => {
+                                setPoolCreationFailed(false);
+                                setPoolCreationInitiated(false);
+                              }}
+                            >
+                              Try Again
+                            </Button>
+                          </div>
+                        ) : (
+                        <>
                         <p className="text-sm text-muted-foreground">
                           Split the bill with friends! Share the code or QR below to invite others to contribute.
                         </p>
@@ -1169,6 +1306,8 @@ TOTAL: ${formatCurrency(total)}
                         <p className="text-xs text-muted-foreground text-center">
                           Pool members can join and set their contribution on the payment step
                         </p>
+                        </>
+                        )}
                       </CardContent>
                     </Card>
                   )}
@@ -1974,6 +2113,65 @@ TOTAL: ${formatCurrency(total)}
         initialPoolCode={activePoolData?.poolCode}
         pool={activePoolData}
       />
+      
+      {/* Friend List Dialog for Gift Recipient Selection */}
+      <Dialog open={showFriendListDialog} onOpenChange={setShowFriendListDialog}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Gift className="h-5 w-5 text-pink-600" />
+              Choose Gift Recipient
+            </DialogTitle>
+            <DialogDescription>
+              Select a friend to send this gift to
+            </DialogDescription>
+          </DialogHeader>
+          <ScrollArea className="h-[300px] pr-4">
+            {friends && friends.length > 0 ? (
+              <div className="space-y-2">
+                {friends.map((friend: Friend) => (
+                  <Card 
+                    key={friend.id}
+                    className="cursor-pointer hover:bg-muted/50 transition-colors border-pink-100"
+                    onClick={() => {
+                      setGiftRecipient({
+                        id: friend.id,
+                        displayName: friend.fullName || friend.username,
+                        profileNumber: String(friend.id),
+                        profilePicture: friend.profilePicture
+                      });
+                      setRecipientName(friend.fullName || friend.username);
+                      setShowFriendListDialog(false);
+                    }}
+                  >
+                    <CardContent className="p-3">
+                      <div className="flex items-center gap-3">
+                        <Avatar className="h-10 w-10 border border-pink-200">
+                          <AvatarImage src={friend.profilePicture || undefined} alt={friend.fullName || friend.username} />
+                          <AvatarFallback className="bg-pink-100 text-pink-600">
+                            {(friend.fullName || friend.username).charAt(0).toUpperCase()}
+                          </AvatarFallback>
+                        </Avatar>
+                        <div className="flex-1">
+                          <p className="font-medium">{friend.fullName || friend.username}</p>
+                          <p className="text-xs text-muted-foreground">@{friend.username}</p>
+                        </div>
+                        <div className={`h-2 w-2 rounded-full ${friend.isOnline ? 'bg-green-500' : 'bg-gray-300'}`} />
+                      </div>
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            ) : (
+              <div className="text-center py-8 text-muted-foreground">
+                <Users className="h-12 w-12 mx-auto mb-3 opacity-50" />
+                <p className="font-medium">No friends yet</p>
+                <p className="text-sm">Add friends to send them gifts!</p>
+              </div>
+            )}
+          </ScrollArea>
+        </DialogContent>
+      </Dialog>
     </Dialog>
   );
 }
