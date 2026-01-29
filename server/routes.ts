@@ -10470,6 +10470,33 @@ app.post("/api/business/setup", async (req, res) => {
     }
   });
 
+  // Order Rating API
+  app.post('/api/orders/:orderId/rating', authMiddleware, async (req, res) => {
+    try {
+      const orderId = parseInt(req.params.orderId);
+      const { rating, comment } = req.body;
+
+      if (isNaN(orderId)) {
+        return res.status(400).json({ error: 'Invalid order ID' });
+      }
+
+      if (!rating || rating < 1 || rating > 5) {
+        return res.status(400).json({ error: 'Rating must be between 1 and 5' });
+      }
+
+      // Update order with rating
+      const updatedOrder = await db.update(newOrders)
+        .set({ rating: rating, ratingComment: comment || null })
+        .where(eq(newOrders.id, orderId))
+        .returning();
+
+      res.json(updatedOrder[0]);
+    } catch (error: any) {
+      console.error('Failed to submit order rating:', error);
+      res.status(500).json({ error: error.message || 'Failed to submit rating' });
+    }
+  });
+
   // Order Notes/Special Instructions Update API
   app.patch('/api/orders/:orderId', authMiddleware, async (req, res) => {
     try {

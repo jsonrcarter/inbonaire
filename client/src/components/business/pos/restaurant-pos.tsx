@@ -352,6 +352,24 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
 
   const [tableViewMode, setTableViewMode] = useState<"floor" | "list">("floor");
   
+  // Split bill tracking
+  const [splitBillEnabled, setSplitBillEnabled] = useState(false);
+  const [splitCount, setSplitCount] = useState(2);
+  const [splitPayments, setSplitPayments] = useState<Array<{guestNumber: number; amount: number; paid: boolean; method: string}>>([]);
+  
+  // Partial/multi-payment tracking
+  const [multiPaymentEnabled, setMultiPaymentEnabled] = useState(false);
+  const [payments, setPayments] = useState<Array<{method: string; amount: number}>>([]);
+  const [currentPaymentAmount, setCurrentPaymentAmount] = useState("");
+  
+  // Role-based POS permissions
+  const staffRole = businessAccount?.role || 'STAFF'; // OWNER, MANAGER, STAFF, CASHIER
+  const canVoidOrders = ['OWNER', 'MANAGER'].includes(staffRole);
+  const canApplyDiscounts = ['OWNER', 'MANAGER'].includes(staffRole);
+  const canModifyPrices = staffRole === 'OWNER';
+  const canAccessReports = ['OWNER', 'MANAGER'].includes(staffRole);
+  const canManageInventory = ['OWNER', 'MANAGER'].includes(staffRole);
+  
   // Pool payment tab integration
   const openTabsStore = useOpenTabsStore();
   
@@ -2141,6 +2159,194 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
             </div>
           </div>
           
+          {/* Split Bill Section */}
+          <div className="space-y-3 pt-2 border-t">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Users className="h-4 w-4 text-muted-foreground" />
+                <Label className="text-sm font-medium">Split Bill</Label>
+              </div>
+              <Switch 
+                checked={splitBillEnabled} 
+                onCheckedChange={(checked) => {
+                  setSplitBillEnabled(checked);
+                  if (checked) {
+                    const perPerson = total / splitCount;
+                    setSplitPayments(Array.from({length: splitCount}, (_, i) => ({
+                      guestNumber: i + 1,
+                      amount: perPerson,
+                      paid: false,
+                      method: 'pending'
+                    })));
+                  } else {
+                    setSplitPayments([]);
+                  }
+                }}
+              />
+            </div>
+            {splitBillEnabled && (
+              <div className="space-y-3 p-3 bg-muted/50 rounded-lg">
+                <div className="flex items-center gap-3">
+                  <Label className="text-sm">Guests:</Label>
+                  <div className="flex items-center gap-2">
+                    <Button 
+                      variant="outline" 
+                      size="icon" 
+                      className="h-7 w-7"
+                      onClick={() => {
+                        const newCount = Math.max(2, splitCount - 1);
+                        setSplitCount(newCount);
+                        const perPerson = total / newCount;
+                        setSplitPayments(Array.from({length: newCount}, (_, i) => ({
+                          guestNumber: i + 1,
+                          amount: perPerson,
+                          paid: splitPayments[i]?.paid || false,
+                          method: splitPayments[i]?.method || 'pending'
+                        })));
+                      }}
+                    >
+                      <Minus className="h-3 w-3" />
+                    </Button>
+                    <span className="w-8 text-center font-medium">{splitCount}</span>
+                    <Button 
+                      variant="outline" 
+                      size="icon" 
+                      className="h-7 w-7"
+                      onClick={() => {
+                        const newCount = Math.min(10, splitCount + 1);
+                        setSplitCount(newCount);
+                        const perPerson = total / newCount;
+                        setSplitPayments(Array.from({length: newCount}, (_, i) => ({
+                          guestNumber: i + 1,
+                          amount: perPerson,
+                          paid: splitPayments[i]?.paid || false,
+                          method: splitPayments[i]?.method || 'pending'
+                        })));
+                      }}
+                    >
+                      <Plus className="h-3 w-3" />
+                    </Button>
+                  </div>
+                  <span className="text-sm text-muted-foreground ml-auto">
+                    ${(total / splitCount).toFixed(2)} each
+                  </span>
+                </div>
+                <div className="space-y-2">
+                  {splitPayments.map((payment, idx) => (
+                    <div key={idx} className={`flex items-center justify-between p-2 rounded ${payment.paid ? 'bg-green-100 dark:bg-green-900/30' : 'bg-background'}`}>
+                      <span className="text-sm">Guest {payment.guestNumber}</span>
+                      <span className="text-sm font-medium">${payment.amount.toFixed(2)}</span>
+                      <div className="flex items-center gap-2">
+                        <Select 
+                          value={payment.method} 
+                          onValueChange={(v) => {
+                            setSplitPayments(prev => prev.map((p, i) => 
+                              i === idx ? {...p, method: v} : p
+                            ));
+                          }}
+                        >
+                          <SelectTrigger className="w-20 h-7 text-xs">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="pending">--</SelectItem>
+                            <SelectItem value="cash">Cash</SelectItem>
+                            <SelectItem value="card">Card</SelectItem>
+                            <SelectItem value="wallet">Wallet</SelectItem>
+                          </SelectContent>
+                        </Select>
+                        <Button 
+                          variant={payment.paid ? "default" : "outline"} 
+                          size="sm"
+                          className="h-7 text-xs"
+                          onClick={() => {
+                            setSplitPayments(prev => prev.map((p, i) => 
+                              i === idx ? {...p, paid: !p.paid, method: p.method === 'pending' ? paymentMethod : p.method} : p
+                            ));
+                          }}
+                        >
+                          {payment.paid ? '✓ Paid' : 'Mark Paid'}
+                        </Button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                <div className="flex justify-between text-sm pt-2 border-t">
+                  <span>Paid: {splitPayments.filter(p => p.paid).length}/{splitCount}</span>
+                  <span className={splitPayments.every(p => p.paid) ? 'text-green-600 font-medium' : ''}>
+                    {splitPayments.every(p => p.paid) ? '✓ All Paid' : `Remaining: $${splitPayments.filter(p => !p.paid).reduce((s, p) => s + p.amount, 0).toFixed(2)}`}
+                  </span>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Multi-Payment Section */}
+          {!splitBillEnabled && (
+            <div className="space-y-3 pt-2 border-t">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <CreditCard className="h-4 w-4 text-muted-foreground" />
+                  <Label className="text-sm font-medium">Split Payment Methods</Label>
+                </div>
+                <Switch 
+                  checked={multiPaymentEnabled} 
+                  onCheckedChange={(checked) => {
+                    setMultiPaymentEnabled(checked);
+                    if (!checked) setPayments([]);
+                  }}
+                />
+              </div>
+              {multiPaymentEnabled && (
+                <div className="space-y-2 p-3 bg-muted/50 rounded-lg">
+                  {payments.map((p, idx) => (
+                    <div key={idx} className="flex items-center gap-2 text-sm">
+                      <Badge variant="outline">{p.method}</Badge>
+                      <span>${p.amount.toFixed(2)}</span>
+                      <Button 
+                        variant="ghost" 
+                        size="icon" 
+                        className="h-6 w-6 ml-auto"
+                        onClick={() => setPayments(prev => prev.filter((_, i) => i !== idx))}
+                      >
+                        <Trash2 className="h-3 w-3" />
+                      </Button>
+                    </div>
+                  ))}
+                  <div className="flex gap-2">
+                    <Input 
+                      type="number" 
+                      placeholder="Amount" 
+                      value={currentPaymentAmount}
+                      onChange={(e) => setCurrentPaymentAmount(e.target.value)}
+                      className="flex-1 h-8"
+                    />
+                    <Button 
+                      size="sm"
+                      onClick={() => {
+                        const amt = parseFloat(currentPaymentAmount);
+                        if (amt > 0) {
+                          setPayments(prev => [...prev, {method: paymentMethod, amount: amt}]);
+                          setCurrentPaymentAmount("");
+                        }
+                      }}
+                    >
+                      Add {paymentMethod}
+                    </Button>
+                  </div>
+                  <div className="flex justify-between text-sm pt-2 border-t">
+                    <span>Total Applied: ${payments.reduce((s, p) => s + p.amount, 0).toFixed(2)}</span>
+                    <span className={payments.reduce((s, p) => s + p.amount, 0) >= total ? 'text-green-600' : 'text-orange-600'}>
+                      {payments.reduce((s, p) => s + p.amount, 0) >= total 
+                        ? '✓ Covered' 
+                        : `Remaining: $${(total - payments.reduce((s, p) => s + p.amount, 0)).toFixed(2)}`}
+                    </span>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
           {/* Rush Order Toggle */}
           <div className="flex items-center justify-between p-3 bg-orange-50 dark:bg-orange-900/20 rounded-lg border border-orange-200 dark:border-orange-800">
             <div className="flex items-center gap-2">
@@ -2203,15 +2409,17 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
             </div>
           </div>
           <DialogFooter className="flex-col sm:flex-row gap-2">
-            <Button 
-              variant="destructive" 
-              onClick={() => lastOrder && voidOrderMutation.mutate(lastOrder.id)}
-              disabled={voidOrderMutation.isPending}
-              className="flex items-center gap-2"
-            >
-              <XCircle className="h-4 w-4" />
-              {voidOrderMutation.isPending ? "Voiding..." : "Void Order"}
-            </Button>
+            {canVoidOrders && (
+              <Button 
+                variant="destructive" 
+                onClick={() => lastOrder && voidOrderMutation.mutate(lastOrder.id)}
+                disabled={voidOrderMutation.isPending}
+                className="flex items-center gap-2"
+              >
+                <XCircle className="h-4 w-4" />
+                {voidOrderMutation.isPending ? "Voiding..." : "Void Order"}
+              </Button>
+            )}
             <Button variant="outline" onClick={() => window.print()} className="flex items-center gap-2">
               <Printer className="h-4 w-4" />
               Print Receipt

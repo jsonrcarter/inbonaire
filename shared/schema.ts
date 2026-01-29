@@ -1018,6 +1018,8 @@ export const newOrders = pgTable("new_orders", {
   poolId: integer("pool_id"), // Links to payment_pools.id for open tab orders
   tableId: integer("table_id"), // Links to floor_plan_tables.id for dine-in orders
   isRush: boolean("is_rush").default(false), // Priority/rush order flag for kitchen
+  rating: integer("rating"), // 1-5 customer rating
+  ratingComment: text("rating_comment"), // Customer feedback comment
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });

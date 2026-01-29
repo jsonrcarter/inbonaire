@@ -11,7 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Store, Clock, CheckCircle, XCircle, Package, ShoppingCart, Receipt, ClipboardList, UtensilsCrossed, Briefcase, Car, Ticket, CreditCard, Users, Plus, X, CalendarCheck, RefreshCcw, Pencil } from "lucide-react";
+import { Store, Clock, CheckCircle, XCircle, Package, ShoppingCart, Receipt, ClipboardList, UtensilsCrossed, Briefcase, Car, Ticket, CreditCard, Users, Plus, X, CalendarCheck, RefreshCcw, Pencil, Star } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
@@ -43,6 +43,31 @@ export default function OrdersPage() {
 
   const [editingOrder, setEditingOrder] = useState<any | null>(null);
   const [editNotes, setEditNotes] = useState("");
+  
+  // Order rating state
+  const [ratingOrder, setRatingOrder] = useState<any | null>(null);
+  const [ratingValue, setRatingValue] = useState(0);
+  const [ratingComment, setRatingComment] = useState("");
+
+  const rateOrderMutation = useMutation({
+    mutationFn: async (data: {orderId: number; rating: number; comment: string}) => {
+      const res = await apiRequest('POST', `/api/orders/${data.orderId}/rating`, { 
+        rating: data.rating, 
+        comment: data.comment 
+      });
+      return res.json();
+    },
+    onSuccess: () => {
+      toast({ title: "Thank you!", description: "Your rating has been submitted." });
+      setRatingOrder(null);
+      setRatingValue(0);
+      setRatingComment("");
+      queryClient.invalidateQueries({ queryKey: ['/api/orders'] });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Could not submit rating.", variant: "destructive" });
+    }
+  });
 
   const cancelOrderMutation = useMutation({
     mutationFn: async (orderId: number) => {
@@ -237,17 +262,41 @@ export default function OrdersPage() {
                   <span className="text-sm text-muted-foreground">{t('checkout.total')}</span>
                   <span className="font-semibold">{formatCurrency(order.totalAmount || 0)}</span>
                 </div>
-                <div className="flex gap-2">
+                <div className="flex gap-2 flex-wrap">
                   {order.status === 'COMPLETED' && (
-                    <Button 
-                      size="sm" 
-                      variant="outline"
-                      onClick={() => handleReorder(order)}
-                      className="flex-1"
-                    >
-                      <RefreshCcw className="h-4 w-4 mr-1" />
-                      Reorder
-                    </Button>
+                    <>
+                      <Button 
+                        size="sm" 
+                        variant="outline"
+                        onClick={() => handleReorder(order)}
+                        className="flex-1"
+                      >
+                        <RefreshCcw className="h-4 w-4 mr-1" />
+                        Reorder
+                      </Button>
+                      {!order.rating && (
+                        <Button 
+                          size="sm" 
+                          variant="outline"
+                          onClick={() => {
+                            setRatingOrder(order);
+                            setRatingValue(0);
+                            setRatingComment("");
+                          }}
+                          className="flex-1"
+                        >
+                          <Star className="h-4 w-4 mr-1" />
+                          Rate
+                        </Button>
+                      )}
+                      {order.rating && (
+                        <div className="flex items-center gap-1 px-2">
+                          {[1,2,3,4,5].map(s => (
+                            <Star key={s} className={`h-3 w-3 ${s <= order.rating ? 'fill-yellow-400 text-yellow-400' : 'text-gray-300'}`} />
+                          ))}
+                        </div>
+                      )}
+                    </>
                   )}
                   {canCancelOrder(order) && (
                     <>
@@ -727,6 +776,73 @@ export default function OrdersPage() {
               disabled={modifyOrderMutation.isPending}
             >
               {modifyOrderMutation.isPending ? "Saving..." : "Save Changes"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Order Rating Dialog */}
+      <Dialog open={!!ratingOrder} onOpenChange={(open) => !open && setRatingOrder(null)}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Star className="h-5 w-5 text-yellow-500" />
+              Rate Your Order
+            </DialogTitle>
+            <DialogDescription>
+              How was your experience with {ratingOrder?.businessName}?
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="flex justify-center gap-2">
+              {[1, 2, 3, 4, 5].map((star) => (
+                <button
+                  key={star}
+                  type="button"
+                  onClick={() => setRatingValue(star)}
+                  className="p-1 hover:scale-110 transition-transform"
+                >
+                  <Star 
+                    className={`h-8 w-8 transition-colors ${
+                      star <= ratingValue 
+                        ? 'fill-yellow-400 text-yellow-400' 
+                        : 'text-gray-300 hover:text-yellow-300'
+                    }`} 
+                  />
+                </button>
+              ))}
+            </div>
+            <div className="text-center text-sm text-muted-foreground">
+              {ratingValue === 0 && "Tap a star to rate"}
+              {ratingValue === 1 && "Poor"}
+              {ratingValue === 2 && "Fair"}
+              {ratingValue === 3 && "Good"}
+              {ratingValue === 4 && "Very Good"}
+              {ratingValue === 5 && "Excellent!"}
+            </div>
+            <div className="space-y-2">
+              <Label>Comments (optional)</Label>
+              <Textarea
+                placeholder="Tell us about your experience..."
+                value={ratingComment}
+                onChange={(e) => setRatingComment(e.target.value)}
+                rows={3}
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setRatingOrder(null)}>
+              Cancel
+            </Button>
+            <Button 
+              onClick={() => ratingOrder && rateOrderMutation.mutate({
+                orderId: ratingOrder.id,
+                rating: ratingValue,
+                comment: ratingComment
+              })}
+              disabled={ratingValue === 0 || rateOrderMutation.isPending}
+            >
+              {rateOrderMutation.isPending ? "Submitting..." : "Submit Rating"}
             </Button>
           </DialogFooter>
         </DialogContent>
