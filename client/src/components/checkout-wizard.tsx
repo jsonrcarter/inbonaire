@@ -19,6 +19,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Badge } from "@/components/ui/badge";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Progress } from "@/components/ui/progress";
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -55,6 +56,7 @@ export interface PoolMember {
   paymentMethod?: string;
   linkedUserId?: number;
   profileNumber?: string;
+  profilePhoto?: string | null;
   hasWallet?: boolean;
 }
 
@@ -165,7 +167,7 @@ export function CheckoutWizard({
   const [splitAmount, setSplitAmount] = useState('');
   const [poolCode, setPoolCode] = useState('');
   const [poolMembers, setPoolMembers] = useState<PoolMember[]>([
-    { id: '1', name: "You", contribution: 0, paid: false }
+    { id: '1', name: "You", contribution: 0, paid: false, profilePhoto: null }
   ]);
   const [poolQRCode, setPoolQRCode] = useState<string>('');
   const [cardLastFour, setCardLastFour] = useState('');
@@ -311,7 +313,7 @@ export function CheckoutWizard({
       setShowSplitPayment(false);
       setSplitPayments([]);
       setSplitAmount('');
-      setPoolMembers([{ id: '1', name: user?.fullName || user?.username || "You", contribution: 0, paid: false }]);
+      setPoolMembers([{ id: '1', name: user?.fullName || user?.username || "You", contribution: 0, paid: false, profilePhoto: user?.profilePicture || null, linkedUserId: user?.id }]);
       setCardLastFour('');
       setCashAmount('');
       setBiometricVerified(false);
@@ -402,9 +404,9 @@ export function CheckoutWizard({
       setPoolCode('');
       setPoolQRCode('');
       setShowPoolMode(false);
-      setPoolMembers([{ id: '1', name: "You", contribution: 0, paid: false }]);
+      setPoolMembers([{ id: '1', name: user?.fullName || user?.username || "You", contribution: 0, paid: false, profilePhoto: user?.profilePicture || null, linkedUserId: user?.id }]);
     }
-  }, [open]);
+  }, [open, user]);
   
   // Auto-enable pool mode when pool-sharing order type is selected
   useEffect(() => {
@@ -420,9 +422,9 @@ export function CheckoutWizard({
       setShowPoolMode(false);
       setPoolCode('');
       setPoolQRCode('');
-      setPoolMembers([{ id: '1', name: "You", contribution: 0, paid: false }]);
+      setPoolMembers([{ id: '1', name: user?.fullName || user?.username || "You", contribution: 0, paid: false, profilePhoto: user?.profilePicture || null, linkedUserId: user?.id }]);
     }
-  }, [orderType]);
+  }, [orderType, user]);
   
   // Generate pool code when pool mode is enabled
   useEffect(() => {
@@ -696,6 +698,7 @@ TOTAL: ${formatCurrency(total)}
       paid: false,
       linkedUserId: lookupResult?.id,
       profileNumber: lookupResult?.profileNumber,
+      profilePhoto: lookupResult?.profilePhoto || null,
       hasWallet: lookupResult?.hasWallet
     };
     
@@ -1535,6 +1538,16 @@ TOTAL: ${formatCurrency(total)}
                   <div className="space-y-2">
                     {poolMembers.map((member) => (
                       <div key={member.id} className={`flex items-center gap-2 p-3 border rounded-lg ${member.linkedUserId ? 'border-green-300 bg-green-50/50 dark:bg-green-950/20 dark:border-green-800' : ''}`}>
+                        {member.linkedUserId && (
+                          <Avatar className="h-8 w-8 flex-shrink-0">
+                            {member.profilePhoto ? (
+                              <AvatarImage src={member.profilePhoto} alt={member.name} />
+                            ) : null}
+                            <AvatarFallback className="text-xs bg-primary/10">
+                              {member.name?.charAt(0)?.toUpperCase() || '?'}
+                            </AvatarFallback>
+                          </Avatar>
+                        )}
                         <div className="flex-1 space-y-1">
                           {member.linkedUserId ? (
                             <div className="flex items-center gap-2">

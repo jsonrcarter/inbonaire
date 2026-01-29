@@ -4719,6 +4719,7 @@ app.post("/api/business/setup", async (req, res) => {
         id: consumer.id,
         displayName: (consumer as any).displayName || consumer.fullName || consumer.username,
         profileNumber: consumer.profileNumber,
+        profilePhoto: consumer.profilePicture || null,
         hasWallet: parseFloat(consumer.walletBalance?.toString() || '0') > 0
       });
     } catch (error) {
@@ -4748,7 +4749,8 @@ app.post("/api/business/setup", async (req, res) => {
           const user = await storage.getUser(p.userId);
           return {
             ...p,
-            displayName: (user as any)?.displayName || user?.fullName || user?.username || 'Unknown'
+            displayName: (user as any)?.displayName || user?.fullName || user?.username || 'Unknown',
+            profilePhoto: user?.profilePicture || null
           };
         }));
 
@@ -4799,7 +4801,8 @@ app.post("/api/business/setup", async (req, res) => {
           const user = await storage.getUser(p.userId);
           return {
             ...p,
-            name: user?.fullName || user?.username || 'Guest'
+            name: user?.fullName || user?.username || 'Guest',
+            profilePhoto: user?.profilePicture || null
           };
         })),
         items
@@ -4836,7 +4839,7 @@ app.post("/api/business/setup", async (req, res) => {
         return {
           ...p,
           displayName: (user as any)?.displayName || user?.fullName || user?.username || 'Unknown',
-          profilePicture: user?.profilePicture
+          profilePhoto: user?.profilePicture || null
         };
       }));
 

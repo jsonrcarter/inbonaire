@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Separator } from "@/components/ui/separator";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -558,9 +559,16 @@ export function ConsumerPoolWindow({
                         return (
                           <div key={p.id} className="flex items-center justify-between p-2 bg-gray-50 dark:bg-gray-900 rounded border text-sm">
                             <div className="flex items-center gap-2">
-                              <div className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center text-xs font-bold">
-                                {p.name?.charAt(0)?.toUpperCase() || '?'}
-                              </div>
+                              {p.userId && (
+                                <Avatar className="h-8 w-8 flex-shrink-0">
+                                  {p.profilePhoto ? (
+                                    <AvatarImage src={p.profilePhoto} alt={p.name} />
+                                  ) : null}
+                                  <AvatarFallback className="text-xs bg-primary/10">
+                                    {p.name?.charAt(0)?.toUpperCase() || '?'}
+                                  </AvatarFallback>
+                                </Avatar>
+                              )}
                               <span className={p.userId === user?.id ? 'font-medium' : ''}>
                                 {p.name || 'Guest'} {p.userId === user?.id && '(You)'}
                               </span>
