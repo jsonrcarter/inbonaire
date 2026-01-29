@@ -27,8 +27,10 @@ import {
   Banknote,
   ScanLine,
   MapPin,
-  Clock
+  Clock,
+  Plus
 } from "lucide-react";
+import { useLocation } from "wouter";
 import { formatCurrency } from "@/lib/utils/formatting";
 import { useToast } from "@/hooks/use-toast";
 import { usePoolPayments } from "@/hooks/use-pool-payments";
@@ -56,6 +58,7 @@ export function ConsumerPoolWindow({
   const queryClient = useQueryClient();
   const { lookupByCode } = usePoolPayments(user?.id);
   const { lastMessage } = useWebSocket();
+  const [, setLocation] = useLocation();
   
   const [pool, setPool] = useState<any>(initialPool || null);
   const [poolQRCode, setPoolQRCode] = useState<string>("");
@@ -338,6 +341,31 @@ export function ConsumerPoolWindow({
         toast({ title: "Pool Code", description: pool.poolCode });
       }
     }
+  };
+
+  // Handle Add to Order - closes popup and redirects to business menu
+  const handleAddToOrder = () => {
+    if (!pool?.businessId) {
+      toast({ title: "Unable to navigate", description: "Business information not available", variant: "destructive" });
+      return;
+    }
+    
+    const businessId = pool.businessId;
+    const businessName = pool.business?.name || 'this business';
+    
+    // Close the pool window first
+    onClose();
+    
+    // Navigate after a brief delay to ensure dialog closes properly
+    setTimeout(() => {
+      // Navigate to the business page - the menu/items section
+      setLocation(`/business/${businessId}`);
+      
+      toast({ 
+        title: "Add items to your order", 
+        description: `Browse the menu at ${businessName}` 
+      });
+    }, 100);
   };
 
   // If no pool, show loading state
@@ -757,6 +785,15 @@ export function ConsumerPoolWindow({
                       );
                     })}
                   </div>
+                  
+                  {/* Add to Order Button */}
+                  <Button 
+                    onClick={handleAddToOrder}
+                    className="w-full mt-4 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white border-0"
+                  >
+                    <Plus className="h-5 w-5 mr-2" />
+                    Add to Order
+                  </Button>
                 </div>
               </>
             )}
