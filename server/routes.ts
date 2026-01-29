@@ -2404,8 +2404,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // User lookup by profile number (for POS customer linking)
-  app.get("/api/users/lookup", async (req, res) => {
+  // User lookup by profile number (for POS customer linking) - requires authentication
+  app.get("/api/users/lookup", authMiddleware, async (req, res) => {
     try {
       const profileNumber = req.query.profileNumber as string;
       if (!profileNumber || profileNumber.trim().length === 0) {
@@ -2417,8 +2417,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
         username: users.username,
         fullName: users.fullName,
         profileNumber: users.profileNumber,
-        email: users.email,
-        phoneNumber: users.phoneNumber,
         profilePicture: users.profilePicture
       })
       .from(users)
