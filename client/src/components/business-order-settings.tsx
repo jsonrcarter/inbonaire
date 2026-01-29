@@ -32,6 +32,7 @@ interface OrderSettings {
   dineInEnabled: boolean;
   giftOrderingEnabled: boolean;
   bookingsEnabled: boolean;
+  tabsEnabled: boolean;
   deliveryRadius?: number;
   estimatedPickupTime?: number;
   estimatedDeliveryTime?: number;
@@ -47,6 +48,7 @@ export function BusinessOrderSettings({ businessId }: BusinessOrderSettingsProps
     dineInEnabled: true,
     giftOrderingEnabled: false,
     bookingsEnabled: false,
+    tabsEnabled: false,
     deliveryRadius: 5,
     estimatedPickupTime: 15,
     estimatedDeliveryTime: 30,
@@ -289,6 +291,23 @@ export function BusinessOrderSettings({ businessId }: BusinessOrderSettingsProps
             <Switch
               checked={settings.bookingsEnabled}
               onCheckedChange={(checked) => handleToggle('bookingsEnabled', checked)}
+            />
+          </div>
+
+          {/* Open Tabs */}
+          <div className="flex items-center justify-between p-4 border rounded-lg">
+            <div className="flex items-center gap-3">
+              <UtensilsCrossed className="h-5 w-5 text-green-600" />
+              <div>
+                <h3 className="font-medium">Open Tabs</h3>
+                <p className="text-sm text-muted-foreground">
+                  Allow customers to start tabs and split bills with pool payments
+                </p>
+              </div>
+            </div>
+            <Switch
+              checked={settings.tabsEnabled}
+              onCheckedChange={(checked) => handleToggle('tabsEnabled', checked)}
             />
           </div>
         </CardContent>

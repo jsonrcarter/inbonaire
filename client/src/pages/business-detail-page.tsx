@@ -303,7 +303,9 @@ export default function BusinessDetailPage() {
       rating: business.avgRating,
       priceRange: business.priceRange || 'MEDIUM',
       isPremium: business.isPremium,
-      deliveryAvailable: business.deliveryAvailable
+      deliveryAvailable: business.deliveryAvailable,
+      tabsEnabled: business.tabsEnabled || false,
+      bookingsEnabled: business.bookingsEnabled || false
     };
 
     // Transform database menu items to RestaurantLayout format
@@ -352,6 +354,7 @@ export default function BusinessDetailPage() {
             business={businessData}
             menuItems={menuItemsForLayout}
             onReserveTable={() => setIsBookingOpen(true)}
+            onStartTab={() => navigate(`/start-tab/${business.id}`)}
             onOrderItem={(item, quantity) => {
               toast({
                 title: "Added to Order",
@@ -441,6 +444,7 @@ export default function BusinessDetailPage() {
             }))}
             onBookService={() => setIsBookingOpen(true)}
             onViewCalendar={() => setIsBookingOpen(true)}
+            onStartTab={() => navigate(`/start-tab/${business.id}`)}
             isOwner={!!isOwner}
             onEditAbout={() => setIsAboutEditorOpen(true)}
             onEditContact={() => setIsContactEditorOpen(true)}

@@ -29,6 +29,7 @@ import {
   Pencil,
   Plus,
   Settings,
+  Users,
   FileText,
   Image,
   PlusCircle,
@@ -78,12 +79,15 @@ interface ServiceLayoutProps {
     isPremium?: boolean;
     premiumStatus?: string;
     deliveryAvailable?: boolean;
+    tabsEnabled?: boolean;
+    bookingsEnabled?: boolean;
   };
   services?: ServiceItem[];
   newProducts?: NewProduct[];
   photoGallery?: string[];
   onBookService?: (service: ServiceItem) => void;
   onViewCalendar?: () => void;
+  onStartTab?: () => void;
   isOwner?: boolean;
   onEditAbout?: () => void;
   onEditContact?: () => void;
@@ -106,6 +110,7 @@ export function ServiceLayout({
   photoGallery = [],
   onBookService,
   onViewCalendar,
+  onStartTab,
   isOwner = false,
   onEditAbout,
   onEditContact,
@@ -283,10 +288,25 @@ export function ServiceLayout({
           <h1 className="text-3xl font-bold">{business.name}</h1>
           <PremiumTag isPremium={business.isPremium || false} size="lg" />
         </div>
+        {/* Feature Badges */}
+        <div className="flex items-center justify-center gap-2 mt-2">
+          {business.bookingsEnabled && (
+            <Badge variant="outline" className="text-orange-600 border-orange-300 bg-orange-50 dark:bg-orange-900/20">
+              <Calendar className="h-3 w-3 mr-1" />
+              Appointments
+            </Badge>
+          )}
+          {business.tabsEnabled && (
+            <Badge variant="outline" className="text-green-600 border-green-300 bg-green-50 dark:bg-green-900/20">
+              <Users className="h-3 w-3 mr-1" />
+              Open Tab
+            </Badge>
+          )}
+        </div>
       </div>
 
       {/* Action Buttons */}
-      <div className="flex flex-wrap gap-3">
+      <div className="flex flex-wrap gap-3 justify-center">
         {business.bookingsEnabled && (
           <Button 
             onClick={onViewCalendar}
@@ -296,7 +316,16 @@ export function ServiceLayout({
             View Availability
           </Button>
         )}
-        
+        {business.tabsEnabled && onStartTab && (
+          <Button 
+            onClick={onStartTab}
+            variant="outline"
+            className="flex items-center gap-2 border-green-500 text-green-600 hover:bg-green-50 dark:hover:bg-green-900/20"
+          >
+            <Users className="h-4 w-4" />
+            Start Tab
+          </Button>
+        )}
         <Button variant="outline" className="flex items-center gap-2">
           <Heart className="h-4 w-4" />
           Save to Favorites

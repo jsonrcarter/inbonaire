@@ -33,6 +33,7 @@ import {
   Gift,
   Pencil,
   Settings,
+  Users,
   FileText,
   Image,
   DollarSign,
@@ -110,11 +111,14 @@ interface RestaurantLayoutProps {
     galleryImages?: string[];
     videoEnabled?: boolean;
     videoUrl?: string;
+    tabsEnabled?: boolean;
+    bookingsEnabled?: boolean;
   };
   menuItems?: MenuItem[];
   galleryPhotos?: GalleryPhoto[];
   deals?: Deal[];
   onReserveTable?: () => void;
+  onStartTab?: () => void;
   onOrderItem?: (item: MenuItem, quantity: number) => void;
   isOwner?: boolean;
   onEditAbout?: () => void;
@@ -188,6 +192,7 @@ export function RestaurantLayout({
   galleryPhotos = [],
   deals = [],
   onReserveTable,
+  onStartTab,
   onOrderItem,
   isOwner = false,
   onEditAbout,
@@ -516,17 +521,42 @@ export function RestaurantLayout({
           <h1 className="text-3xl font-bold">{business.name}</h1>
           <PremiumTag isPremium={business.isPremium || false} size="lg" />
         </div>
+        {/* Feature Badges */}
+        <div className="flex items-center justify-center gap-2 mt-2">
+          {(business as any).bookingsEnabled && (
+            <Badge variant="outline" className="text-orange-600 border-orange-300 bg-orange-50 dark:bg-orange-900/20">
+              <Calendar className="h-3 w-3 mr-1" />
+              Reservations
+            </Badge>
+          )}
+          {(business as any).tabsEnabled && (
+            <Badge variant="outline" className="text-green-600 border-green-300 bg-green-50 dark:bg-green-900/20">
+              <Users className="h-3 w-3 mr-1" />
+              Open Tab
+            </Badge>
+          )}
+        </div>
       </div>
 
       {/* Action Buttons */}
-      <div className="flex flex-wrap gap-3">
-        {business.hasTableReservation && (
+      <div className="flex flex-wrap gap-3 justify-center">
+        {(business as any).bookingsEnabled && (
           <Button 
             onClick={onReserveTable}
             className="flex items-center gap-2"
           >
             <Calendar className="h-4 w-4" />
             Reserve Table
+          </Button>
+        )}
+        {(business as any).tabsEnabled && onStartTab && (
+          <Button 
+            onClick={onStartTab}
+            variant="outline"
+            className="flex items-center gap-2 border-green-500 text-green-600 hover:bg-green-50 dark:hover:bg-green-900/20"
+          >
+            <Users className="h-4 w-4" />
+            Start Tab
           </Button>
         )}
       </div>

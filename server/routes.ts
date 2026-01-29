@@ -3464,6 +3464,89 @@ app.post("/api/business/setup", async (req, res) => {
     }
   });
 
+  // Get business order settings
+  app.get("/api/businesses/:businessId/order-settings", async (req, res) => {
+    try {
+      const businessId = parseInt(req.params.businessId);
+      const business = await storage.getBusiness(businessId);
+      
+      if (!business) {
+        return res.status(404).json({ message: "Business not found" });
+      }
+
+      // Return order-related settings from the business
+      res.json({
+        pickupEnabled: business.pickupEnabled ?? true,
+        deliveryEnabled: business.deliveryAvailable ?? false,
+        dineInEnabled: business.hasTableReservation ?? true,
+        giftOrderingEnabled: business.giftsEnabled ?? false,
+        bookingsEnabled: business.bookingsEnabled ?? false,
+        tabsEnabled: business.tabsEnabled ?? false,
+        deliveryRadius: 5,
+        estimatedPickupTime: 15,
+        estimatedDeliveryTime: 30,
+        minimumOrderAmount: '0.00',
+        maxOrdersPerHour: 20,
+        autoAcceptOrders: false
+      });
+    } catch (error) {
+      console.error("Error fetching business order settings:", error);
+      res.status(500).json({ message: "Failed to fetch business order settings" });
+    }
+  });
+
+  // Update business order settings
+  app.put("/api/businesses/:businessId/order-settings", async (req, res) => {
+    try {
+      if (!req.isAuthenticated()) {
+        return res.status(401).json({ message: "Unauthorized" });
+      }
+
+      const businessId = parseInt(req.params.businessId);
+      const business = await storage.getBusiness(businessId);
+      
+      if (!business) {
+        return res.status(404).json({ message: "Business not found" });
+      }
+
+      // Check if user owns the business or is superadmin
+      if (business.ownerId !== req.user.id && req.user.role !== "SUPERADMIN") {
+        return res.status(403).json({ message: "You do not have permission to update this business" });
+      }
+
+      const {
+        pickupEnabled,
+        deliveryEnabled,
+        dineInEnabled,
+        giftOrderingEnabled,
+        bookingsEnabled,
+        tabsEnabled
+      } = req.body;
+
+      // Update the business with order settings
+      const updatedBusiness = await storage.updateBusiness(businessId, {
+        pickupEnabled: pickupEnabled ?? business.pickupEnabled,
+        deliveryAvailable: deliveryEnabled ?? business.deliveryAvailable,
+        hasTableReservation: dineInEnabled ?? business.hasTableReservation,
+        giftsEnabled: giftOrderingEnabled ?? business.giftsEnabled,
+        bookingsEnabled: bookingsEnabled ?? business.bookingsEnabled,
+        tabsEnabled: tabsEnabled ?? business.tabsEnabled
+      });
+
+      res.json({
+        pickupEnabled: updatedBusiness.pickupEnabled ?? true,
+        deliveryEnabled: updatedBusiness.deliveryAvailable ?? false,
+        dineInEnabled: updatedBusiness.hasTableReservation ?? true,
+        giftOrderingEnabled: updatedBusiness.giftsEnabled ?? false,
+        bookingsEnabled: updatedBusiness.bookingsEnabled ?? false,
+        tabsEnabled: updatedBusiness.tabsEnabled ?? false
+      });
+    } catch (error) {
+      console.error("Error updating business order settings:", error);
+      res.status(500).json({ message: "Failed to update business order settings" });
+    }
+  });
+
   // Create a new deal
   app.post("/api/deals", async (req, res) => {
     try {
