@@ -23,7 +23,11 @@ import {
   UserPlus,
   MessageSquare,
   UtensilsCrossed,
-  Smartphone
+  Smartphone,
+  Banknote,
+  ScanLine,
+  MapPin,
+  Clock
 } from "lucide-react";
 import { formatCurrency } from "@/lib/utils/formatting";
 import { useToast } from "@/hooks/use-toast";
@@ -352,33 +356,56 @@ export function ConsumerPoolWindow({
     );
   }
 
+  // Check if user is a business account
+  const isBusinessUser = user?.role === 'RESTAURANT_OWNER' || user?.role === 'SHOPPING_OWNER' || 
+                         user?.role === 'SERVICES_OWNER' || user?.role === 'SUPERADMIN';
+
+  // Participant card gradient colors for borders
+  const participantGradients = [
+    'from-violet-500 via-purple-500 to-fuchsia-500',
+    'from-blue-500 via-cyan-500 to-teal-500',
+    'from-emerald-500 via-green-500 to-lime-500',
+    'from-amber-500 via-orange-500 to-red-500',
+    'from-rose-500 via-pink-500 to-fuchsia-500',
+    'from-indigo-500 via-violet-500 to-purple-500',
+  ];
+
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-md max-h-[90vh] p-0 overflow-hidden flex flex-col gap-0">
-        {/* Header */}
-        <div className="p-4 border-b">
-          <DialogHeader>
-            <DialogTitle className="text-xl flex items-center gap-2">
-              <Users className="h-5 w-5" />
-              Pool Payment
-            </DialogTitle>
-          </DialogHeader>
-          <div className="mt-2 flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <span className="text-sm text-muted-foreground">Code:</span>
-              <span className="font-mono font-bold">{pool.poolCode}</span>
-              <Button 
-                variant="ghost" 
-                size="icon" 
-                className="h-6 w-6" 
-                onClick={handleCopyPoolCode}
+      <DialogContent className="w-[93vw] max-w-[93vw] max-h-[90vh] p-0 overflow-hidden flex flex-col gap-0">
+        {/* Header - Colorful Card with Purple-Pink Gradient Stroke Border */}
+        <div className="m-3 mb-0 rounded-xl p-[2px] bg-gradient-to-r from-purple-500 via-pink-500 to-fuchsia-500">
+          <div className="bg-background rounded-[10px] p-4">
+            <DialogHeader>
+              <DialogTitle className="text-xl flex items-center gap-2">
+                <div className="p-2 rounded-lg bg-gradient-to-r from-purple-500 to-pink-500">
+                  <Users className="h-5 w-5 text-white" />
+                </div>
+                Pool Payment
+              </DialogTitle>
+            </DialogHeader>
+            <div className="mt-3 flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <span className="text-sm text-muted-foreground">Code:</span>
+                <span className="font-mono font-bold text-lg bg-gradient-to-r from-purple-600 to-pink-600 bg-clip-text text-transparent">
+                  {pool.poolCode}
+                </span>
+                <Button 
+                  variant="ghost" 
+                  size="icon" 
+                  className="h-7 w-7 hover:bg-purple-100 dark:hover:bg-purple-950" 
+                  onClick={handleCopyPoolCode}
+                >
+                  <Copy className="h-4 w-4 text-purple-600" />
+                </Button>
+              </div>
+              <Badge 
+                variant={pool.status === 'OPEN' ? 'default' : 'secondary'}
+                className={pool.status === 'OPEN' ? 'bg-gradient-to-r from-purple-500 to-pink-500 border-0' : ''}
               >
-                <Copy className="h-3.5 w-3.5" />
-              </Button>
+                {pool.status}
+              </Badge>
             </div>
-            <Badge variant={pool.status === 'OPEN' ? 'default' : 'secondary'}>
-              {pool.status}
-            </Badge>
           </div>
         </div>
 
@@ -386,18 +413,112 @@ export function ConsumerPoolWindow({
         <ScrollArea className="flex-1 overflow-y-auto">
           <div className="p-4 space-y-6">
             
-            {/* Business Section */}
-            <div className="space-y-3">
-              <div className="flex items-center gap-3">
-                <div className="h-12 w-12 rounded-lg bg-muted flex items-center justify-center font-bold text-lg">
-                  {pool.business?.name?.charAt(0) || 'P'}
+            {/* Business/Restaurant Section - Larger with Colorful Stroke Borders */}
+            <div className="rounded-xl p-[2px] bg-gradient-to-r from-cyan-400 via-blue-500 to-indigo-500">
+              <div className="bg-background rounded-[10px] p-5">
+                <div className="flex items-center gap-4">
+                  <div className="h-16 w-16 rounded-xl bg-gradient-to-br from-cyan-400 via-blue-500 to-indigo-500 flex items-center justify-center text-white font-bold text-2xl shadow-lg">
+                    {pool.business?.name?.charAt(0) || 'P'}
+                  </div>
+                  <div className="flex-1">
+                    <p className="font-bold text-xl">{pool.business?.name || 'Pool Payment'}</p>
+                    <div className="flex items-center gap-4 mt-1 text-sm text-muted-foreground">
+                      <span className="flex items-center gap-1">
+                        <Users className="h-4 w-4" />
+                        {pool.participants?.length || 0} people
+                      </span>
+                      {pool.business?.address && (
+                        <span className="flex items-center gap-1">
+                          <MapPin className="h-4 w-4" />
+                          {pool.business.address.split(',')[0]}
+                        </span>
+                      )}
+                    </div>
+                    {pool.tableNumber && (
+                      <p className="text-sm mt-1 font-medium text-blue-600 dark:text-blue-400">
+                        Table #{pool.tableNumber}
+                      </p>
+                    )}
+                  </div>
                 </div>
-                <div className="flex-1">
-                  <p className="font-bold text-lg">{pool.business?.name || 'Pool Payment'}</p>
-                  <p className="text-sm text-muted-foreground">
-                    {pool.participants?.length || 0} people splitting the bill
-                  </p>
-                </div>
+              </div>
+            </div>
+
+            {/* Participants Section - Moved Up, Horizontal Cards with Colorful Borders */}
+            <div className="space-y-4">
+              <Label className="flex items-center gap-2 text-lg font-semibold">
+                <Users className="h-5 w-5 text-purple-500" />
+                Participants ({pool.participants?.length || 0})
+              </Label>
+              
+              <div className="space-y-3">
+                {pool.participants?.map((p: any, idx: number) => {
+                  const pContribution = parseFloat(p.amountContributed || '0');
+                  const pProgress = myShare > 0 ? (pContribution / myShare) * 100 : 0;
+                  const pRemaining = myShare - pContribution;
+                  const isPaidFull = pRemaining <= 0;
+                  const gradientClass = participantGradients[idx % participantGradients.length];
+                  
+                  return (
+                    <div 
+                      key={p.id} 
+                      className={`rounded-xl p-[2px] bg-gradient-to-r ${gradientClass}`}
+                    >
+                      <div className="bg-background rounded-[10px] p-4">
+                        <div className="flex items-center gap-4">
+                          {/* Profile Photo */}
+                          <Avatar className="h-14 w-14 border-2 border-white dark:border-gray-800 shadow-lg">
+                            {p.profilePhoto ? (
+                              <AvatarImage src={p.profilePhoto} alt={p.name} />
+                            ) : null}
+                            <AvatarFallback className={`text-lg font-bold bg-gradient-to-br ${gradientClass} text-white`}>
+                              {p.name?.charAt(0)?.toUpperCase() || '?'}
+                            </AvatarFallback>
+                          </Avatar>
+                          
+                          {/* Participant Details */}
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-center justify-between gap-2">
+                              <div>
+                                <p className={`font-semibold ${p.userId === user?.id ? 'text-purple-600 dark:text-purple-400' : ''}`}>
+                                  {p.name || 'Guest'} {p.userId === user?.id && '(You)'}
+                                </p>
+                                <p className="text-xs text-muted-foreground">
+                                  Share: {formatCurrency(myShare)}
+                                </p>
+                              </div>
+                              <div className="text-right">
+                                <p className="font-bold text-lg">
+                                  {formatCurrency(pContribution)}
+                                </p>
+                                <p className={`text-xs ${isPaidFull ? 'text-green-600 font-medium' : 'text-muted-foreground'}`}>
+                                  {isPaidFull ? '✓ Paid in full' : `${formatCurrency(pRemaining)} left`}
+                                </p>
+                              </div>
+                            </div>
+                            
+                            {/* Payment Status Bar */}
+                            <div className="flex items-center gap-2 mt-3">
+                              <div className="flex-1 h-3 bg-gray-200 dark:bg-gray-700 rounded-full overflow-hidden">
+                                <div 
+                                  className={`h-full rounded-full bg-gradient-to-r ${gradientClass} transition-all duration-500`}
+                                  style={{ width: `${Math.min(pProgress, 100)}%` }}
+                                />
+                              </div>
+                              {isPaidFull ? (
+                                <CheckCircle className="h-5 w-5 text-green-500 flex-shrink-0" />
+                              ) : (
+                                <span className="text-sm font-medium text-muted-foreground flex-shrink-0 w-12 text-right">
+                                  {Math.round(pProgress)}%
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             </div>
 
@@ -430,74 +551,7 @@ export function ConsumerPoolWindow({
 
             <Separator />
 
-            {/* Participants Section with Per-Person Payment Status Bars */}
-            <div className="space-y-4">
-              <Label className="flex items-center gap-2 text-base font-semibold">
-                <Users className="h-4 w-4" />
-                Participants ({pool.participants?.length || 0})
-              </Label>
-              
-              <div className="space-y-4">
-                {pool.participants?.map((p: any) => {
-                  const pContribution = parseFloat(p.amountContributed || '0');
-                  const pProgress = myShare > 0 ? (pContribution / myShare) * 100 : 0;
-                  const pRemaining = myShare - pContribution;
-                  const isPaidFull = pRemaining <= 0;
-                  
-                  return (
-                    <div key={p.id} className="space-y-2">
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-3">
-                          {p.userId && (
-                            <Avatar className="h-10 w-10">
-                              {p.profilePhoto ? (
-                                <AvatarImage src={p.profilePhoto} alt={p.name} />
-                              ) : null}
-                              <AvatarFallback className="text-sm">
-                                {p.name?.charAt(0)?.toUpperCase() || '?'}
-                              </AvatarFallback>
-                            </Avatar>
-                          )}
-                          <div>
-                            <span className={`font-medium ${p.userId === user?.id ? 'font-bold' : ''}`}>
-                              {p.name || 'Guest'} {p.userId === user?.id && '(You)'}
-                            </span>
-                            <p className="text-xs text-muted-foreground">
-                              Share: {formatCurrency(myShare)}
-                            </p>
-                          </div>
-                        </div>
-                        <div className="text-right">
-                          <p className="font-semibold">
-                            {formatCurrency(pContribution)}
-                          </p>
-                          <p className="text-xs text-muted-foreground">
-                            {isPaidFull ? 'Paid in full' : `${formatCurrency(pRemaining)} left`}
-                          </p>
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <Progress 
-                          value={Math.min(pProgress, 100)} 
-                          className="h-2 flex-1"
-                        />
-                        {isPaidFull ? (
-                          <CheckCircle className="h-4 w-4 flex-shrink-0" />
-                        ) : (
-                          <span className="text-xs text-muted-foreground flex-shrink-0 w-10 text-right">
-                            {Math.round(pProgress)}%
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-
-            <Separator />
-
-            {/* My Share Section */}
+            {/* My Share Section with Role-Based Payment Options */}
             <div className="space-y-4">
               <Label className="flex items-center gap-2 text-base font-semibold">
                 <CreditCard className="h-4 w-4" />
@@ -518,7 +572,7 @@ export function ConsumerPoolWindow({
                   {myRemaining > 0 ? (
                     <span className="font-bold">{formatCurrency(myRemaining)}</span>
                   ) : (
-                    <span className="font-bold flex items-center gap-1">
+                    <span className="font-bold flex items-center gap-1 text-green-600">
                       <CheckCircle className="h-4 w-4" /> Fully Paid
                     </span>
                   )}
@@ -527,6 +581,7 @@ export function ConsumerPoolWindow({
 
               {myRemaining > 0 && (
                 <div className="space-y-3 pt-2">
+                  {/* Custom Amount Input */}
                   <div className="flex gap-2">
                     <div className="relative flex-1">
                       <DollarSign className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
@@ -545,12 +600,64 @@ export function ConsumerPoolWindow({
                       <ArrowRight className="h-4 w-4" />
                     </Button>
                   </div>
+                  
+                  {/* Payment Method Buttons - Role Based */}
+                  <div className="space-y-2">
+                    <p className="text-xs text-muted-foreground font-medium">Payment Methods</p>
+                    
+                    {/* Consumer Payment Options: inWallet and Swipe Card */}
+                    <div className="grid grid-cols-2 gap-2">
+                      <Button 
+                        className="w-full bg-gradient-to-r from-purple-500 to-pink-500 hover:from-purple-600 hover:to-pink-600 border-0" 
+                        onClick={handlePayFullShare}
+                        disabled={contributeMutation.isPending}
+                      >
+                        <Wallet className="h-4 w-4 mr-2" />
+                        inWallet
+                      </Button>
+                      <Button 
+                        variant="outline"
+                        className="w-full border-2 border-blue-500 text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950" 
+                        onClick={handlePayFullShare}
+                        disabled={contributeMutation.isPending}
+                      >
+                        <CreditCard className="h-4 w-4 mr-2" />
+                        Swipe Card
+                      </Button>
+                    </div>
+                    
+                    {/* Business Account Additional Options: Cash and QR Scan */}
+                    {isBusinessUser && (
+                      <div className="grid grid-cols-2 gap-2 mt-2">
+                        <Button 
+                          variant="outline"
+                          className="w-full border-2 border-emerald-500 text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950" 
+                          onClick={handlePayFullShare}
+                          disabled={contributeMutation.isPending}
+                        >
+                          <Banknote className="h-4 w-4 mr-2" />
+                          Cash
+                        </Button>
+                        <Button 
+                          variant="outline"
+                          className="w-full border-2 border-amber-500 text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-950" 
+                          onClick={handlePayFullShare}
+                          disabled={contributeMutation.isPending}
+                        >
+                          <ScanLine className="h-4 w-4 mr-2" />
+                          QR Scan
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+                  
+                  {/* Full Share Button */}
                   <Button 
-                    className="w-full" 
+                    className="w-full mt-2" 
+                    variant="secondary"
                     onClick={handlePayFullShare}
                     disabled={contributeMutation.isPending}
                   >
-                    <CreditCard className="h-4 w-4 mr-2" />
                     Pay Full Share ({formatCurrency(myRemaining)})
                   </Button>
                 </div>
