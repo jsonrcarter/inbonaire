@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import { PasswordInput } from '@/components/ui/password-input';
 import { Lock } from 'lucide-react';
 
 interface PasscodeDialogProps {
@@ -71,8 +71,7 @@ export function PasscodeDialog({
         </DialogHeader>
         
         <div className="flex flex-col gap-4 py-4">
-          <Input
-            type="password"
+          <PasswordInput
             placeholder="Enter passcode"
             value={inputPasscode}
             onChange={(e) => {

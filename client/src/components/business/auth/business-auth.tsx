@@ -2,6 +2,7 @@ import * as React from 'react';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/ui/password-input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
@@ -215,9 +216,8 @@ export function BusinessAuthForm() {
                     {t('business.auth.forgotPassword')}
                   </Button>
                 </div>
-                <Input 
+                <PasswordInput 
                   id="password" 
-                  type="password" 
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   required
@@ -306,9 +306,8 @@ export function BusinessAuthForm() {
               </div>
               <div className="space-y-2">
                 <Label htmlFor="password-register">{t('business.auth.password')}</Label>
-                <Input 
+                <PasswordInput 
                   id="password-register" 
-                  type="password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   required

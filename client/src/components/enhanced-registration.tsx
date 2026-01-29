@@ -37,6 +37,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/ui/password-input";
 import { Textarea } from "@/components/ui/textarea";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Label } from "@/components/ui/label";
@@ -502,7 +503,7 @@ export default function EnhancedRegistration({
                         Password
                       </FormLabel>
                       <FormControl>
-                        <Input type="password" placeholder="••••••••" {...field} className="w-full" />
+                        <PasswordInput placeholder="••••••••" {...field} className="w-full" />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -515,7 +516,7 @@ export default function EnhancedRegistration({
                     <FormItem>
                       <FormLabel>Confirm Password</FormLabel>
                       <FormControl>
-                        <Input type="password" placeholder="••••••••" {...field} className="w-full" />
+                        <PasswordInput placeholder="••••••••" {...field} className="w-full" />
                       </FormControl>
                       <FormMessage />
                     </FormItem>

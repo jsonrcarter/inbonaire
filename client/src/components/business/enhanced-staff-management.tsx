@@ -5,6 +5,7 @@ import { apiRequest } from "@/lib/queryClient";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/ui/password-input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
@@ -1381,8 +1382,7 @@ export function EnhancedStaffManagement() {
             <DialogDescription>Enter your passcode to enable edit mode</DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
-            <Input
-              type="password"
+            <PasswordInput
               placeholder="Enter passcode"
               value={passcode}
               onChange={(e) => { setPasscode(e.target.value); setPasscodeError(""); }}
