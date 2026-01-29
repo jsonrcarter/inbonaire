@@ -72,6 +72,7 @@ export interface BusinessCapabilities {
   onlineOrderingEnabled?: boolean;
   deliveryFee?: number;
   bookingFee?: number;
+  tabsEnabled?: boolean;
 }
 
 export interface CheckoutWizardProps {
@@ -196,7 +197,8 @@ export function CheckoutWizard({
         businessId,
         maxParticipants: 10,
         totalAmount: total.toString(),
-        items: poolItems
+        items: poolItems,
+        isOpenTab: !!capabilities.tabsEnabled
       });
       return res.json();
     },
@@ -209,6 +211,8 @@ export function CheckoutWizard({
       toast({ title: "Pool Payment Started", description: `Share code ${pool.poolCode} with friends` });
     },
     onError: (error: Error) => {
+      // Reset the flag to allow retry
+      setPoolCreationInitiated(false);
       toast({ title: "Failed to create pool", description: error.message, variant: "destructive" });
     }
   });
@@ -348,7 +352,7 @@ export function CheckoutWizard({
         { value: 'takeout', label: 'Take Out', icon: ShoppingBag, available: !!capabilities.enableTakeout },
         { value: 'delivery', label: 'Delivery', icon: Truck, available: !!capabilities.enableDelivery },
         { value: 'pool-sharing', label: 'Pool Sharing', icon: Users, available: true },
-        { value: 'open-tab', label: 'Open Tab', icon: Clock, available: true },
+        { value: 'open-tab', label: 'Open Tab', icon: Clock, available: !!capabilities.tabsEnabled },
         { value: 'gift', label: 'Send Gift', icon: Gift, available: !!capabilities.enableGifts }
       );
     } else if (capabilities.businessType === 'SERVICE') {
@@ -363,7 +367,7 @@ export function CheckoutWizard({
         { value: 'pickup', label: 'Pick Up', icon: Store, available: !!capabilities.enablePickup },
         { value: 'delivery', label: 'Delivery', icon: Truck, available: !!capabilities.enableDelivery },
         { value: 'pool-sharing', label: 'Pool Sharing', icon: Users, available: true },
-        { value: 'open-tab', label: 'Open Tab', icon: Clock, available: true },
+        { value: 'open-tab', label: 'Open Tab', icon: Clock, available: !!capabilities.tabsEnabled },
         { value: 'gift', label: 'Send Gift', icon: Gift, available: !!capabilities.enableGifts }
       );
     }
@@ -397,6 +401,9 @@ export function CheckoutWizard({
     return true;
   }
   
+  // Track if we've already initiated pool creation for this session
+  const [poolCreationInitiated, setPoolCreationInitiated] = useState(false);
+
   // Reset pool state when wizard opens
   useEffect(() => {
     if (open) {
@@ -404,11 +411,13 @@ export function CheckoutWizard({
       setPoolCode('');
       setPoolQRCode('');
       setShowPoolMode(false);
+      setPoolCreationInitiated(false);
+      setActivePoolData(null);
       setPoolMembers([{ id: '1', name: user?.fullName || user?.username || "You", contribution: 0, paid: false, profilePhoto: user?.profilePicture || null, linkedUserId: user?.id }]);
     }
   }, [open, user]);
-  
-  // Auto-enable pool mode when pool-sharing order type is selected
+
+  // Auto-enable pool mode and open pool window when pool-sharing order type is selected
   useEffect(() => {
     if (orderType === 'pool-sharing') {
       // Enable pool mode and reset for fresh pool session
@@ -417,14 +426,23 @@ export function CheckoutWizard({
       // Clear any stale pool data to trigger fresh generation
       setPoolCode('');
       setPoolQRCode('');
+      // Auto-open the consumer pool window
+      setShowConsumerPoolWindow(true);
+      // Auto-create the pool if not already created and not currently creating
+      if (!activePoolData && !poolCreationInitiated && !createPoolMutation.isPending && businessId && items.length > 0) {
+        setPoolCreationInitiated(true);
+        createPoolMutation.mutate();
+      }
     } else if (orderType !== 'pool-sharing' && showPoolMode) {
       // Reset pool state when switching away from pool-sharing
       setShowPoolMode(false);
       setPoolCode('');
       setPoolQRCode('');
+      setShowConsumerPoolWindow(false);
+      setPoolCreationInitiated(false);
       setPoolMembers([{ id: '1', name: user?.fullName || user?.username || "You", contribution: 0, paid: false, profilePhoto: user?.profilePicture || null, linkedUserId: user?.id }]);
     }
-  }, [orderType, user]);
+  }, [orderType, user, businessId, activePoolData, poolCreationInitiated, createPoolMutation.isPending]);
   
   // Generate pool code when pool mode is enabled
   useEffect(() => {
