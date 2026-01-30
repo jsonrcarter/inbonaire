@@ -482,13 +482,34 @@ export function ConsumerPoolWindow({
     return `${minutes}:${seconds.toString().padStart(2, '0')}`;
   };
   
+  // Remove item mutation
+  const removeItemMutation = useMutation({
+    mutationFn: async (itemId: number) => {
+      const response = await apiRequest(`/api/pool-shares/${pool.id}/items/${itemId}`, {
+        method: 'DELETE'
+      });
+      return response;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/pools', pool?.id] });
+      toast({ 
+        title: "Item removed", 
+        description: "The item has been removed from the order" 
+      });
+    },
+    onError: (error: any) => {
+      toast({ 
+        title: "Cannot remove item", 
+        description: error?.message || "Failed to remove item. Time window may have expired.",
+        variant: "destructive"
+      });
+    }
+  });
+  
   // Handle item removal
-  const handleRemoveItem = (itemId: string) => {
-    // For demo purposes, show toast - in production this would call API
-    toast({ 
-      title: "Item removed", 
-      description: "The item has been removed from the order" 
-    });
+  const handleRemoveItem = (itemId: string | number) => {
+    const numericId = typeof itemId === 'string' ? parseInt(itemId) : itemId;
+    removeItemMutation.mutate(numericId);
   };
   
   // Handle checkout/close pool

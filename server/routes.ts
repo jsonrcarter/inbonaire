@@ -5573,10 +5573,35 @@ app.post("/api/business/setup", async (req, res) => {
         return res.status(404).json({ message: "Item not found" });
       }
 
-      // Only the person who added it or pool creator can remove
       const pool = await storage.getPoolShare(poolId);
-      if (item.addedByUserId !== req.user.id && pool?.creatorId !== req.user.id) {
+      if (!pool) {
+        return res.status(404).json({ message: "Pool not found" });
+      }
+      
+      // Check if user is business owner or employee (can always remove)
+      const business = await storage.getBusiness(pool.businessId);
+      const businessAccount = await storage.getBusinessAccountByUserId(req.user.id);
+      const isBusinessOwner = businessAccount?.businessId === pool.businessId;
+      const isEmployee = ['EMPLOYEE', 'MANAGER', 'ADMIN', 'SUPERADMIN'].includes(req.user.role);
+      const isBusinessOrEmployee = isBusinessOwner || isEmployee;
+      
+      // Only the person who added it, pool creator, or business users can remove
+      const isPoolCreator = pool.creatorId === req.user.id;
+      const isItemOwner = item.addedByUserId === req.user.id;
+      
+      if (!isItemOwner && !isPoolCreator && !isBusinessOrEmployee) {
         return res.status(403).json({ message: "Not authorized to remove this item" });
+      }
+      
+      // Enforce 5-minute time window for consumers (non-business users)
+      if (!isBusinessOrEmployee && isItemOwner && !isPoolCreator) {
+        const addedAt = new Date(item.addedAt || item.createdAt);
+        const fiveMinutesAgo = new Date(Date.now() - 5 * 60 * 1000);
+        if (addedAt <= fiveMinutesAgo) {
+          return res.status(403).json({ 
+            message: "Time window expired. Items can only be removed within 5 minutes of adding them." 
+          });
+        }
       }
 
       // Update pool total
