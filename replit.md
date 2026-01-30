@@ -165,6 +165,51 @@ The platform is built with a modern web stack. The Frontend uses React 18, TypeS
 
 ---
 
+## Restaurant List B - Orders & Payments System Audit
+
+### CRITICAL ISSUES (Blocking Functionality)
+
+| # | Issue | Severity | Location | Impact |
+|---|-------|----------|----------|--------|
+| 94 | **Consumer checkout doesn't persist orders** - handlePlaceOrder generates local ID only, no API call | CRITICAL | checkout-wizard.tsx:545-654 | All consumer orders (food, gift, pool) are lost on refresh |
+| 95 | **Duplicate POST /api/orders routes** - Two handlers at lines ~7488 and ~9838 | HIGH | server/routes.ts | Route conflicts, inconsistent behavior |
+| 96 | **Split payment no backend** - UI exists but no server endpoint | HIGH | routes.ts (missing) | Split payments never reconcile with backend |
+| 97 | **Wallet not validated on order** - Only pool contributions check balance | MEDIUM | routes.ts:7488-7622 | Wallet orders could fail or overdraft |
+| 98 | **No direct order refund API** - Only dispute resolution refunds exist | MEDIUM | routes.ts:13899 | Cannot refund cancelled orders directly |
+
+### Flow Analysis
+
+**Working Flows:**
+- Business POS → Creates orders via POST /api/orders ✅
+- Open tabs → Creates via POST /api/user/open-tabs ✅
+- Pool contribution → Validates wallet, deducts balance ✅
+- Gift order backend → Endpoints exist at /api/gift-orders ✅
+
+**Broken Flows:**
+- Consumer checkout wizard → Shows receipt but order NOT persisted ❌
+- Split payment → UI shows but no backend support ❌
+- Wallet payment on standard orders → Not validated/deducted ❌
+- Consumer gift order → Backend exists but checkout doesn't call it ❌
+
+### Data Integrity Gaps
+
+| Issue | Description |
+|-------|-------------|
+| Order-Table linkage | Orders reference tableId but tables use mock data |
+| Modifiers | Selected in UI but not saved to order_items |
+| Popular tag | Works correctly - auto-calculated from order counts |
+| 5-min item removal | Works correctly - backend enforces time window |
+
+### Recommended Fix Priority
+
+1. **IMMEDIATE**: Wire checkout-wizard to call POST /api/orders
+2. **HIGH**: Remove duplicate /api/orders route (consolidate)
+3. **HIGH**: Add wallet validation/deduction to order creation
+4. **MEDIUM**: Implement split payment backend endpoint
+5. **MEDIUM**: Add direct order refund/cancel endpoint
+
+---
+
 ## External Dependencies
 -   **Stripe**: Payment processing, subscriptions, and contactless payments.
 -   **Firebase**: User authentication and push notifications.
