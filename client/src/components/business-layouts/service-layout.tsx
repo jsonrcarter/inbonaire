@@ -660,13 +660,6 @@ export function ServiceLayout({
                     />
                     {/* Fade-out gradient on right edge (only on md+ screens) */}
                     <div className="hidden md:block absolute inset-y-0 right-0 w-16 bg-gradient-to-l from-background to-transparent pointer-events-none"></div>
-                    {selectedService.popular && (
-                      <div className="absolute top-3 left-3">
-                        <Badge className="text-sm px-3 py-1">
-                          Popular
-                        </Badge>
-                      </div>
-                    )}
                   </div>
                 )}
 
@@ -706,12 +699,6 @@ export function ServiceLayout({
                       <p className="text-sm text-muted-foreground flex items-center gap-1">
                         <Clock className="h-4 w-4" />
                         {selectedService.duration}
-                      </p>
-                    </div>
-                    <div>
-                      <h4 className="font-medium text-sm text-foreground">Category</h4>
-                      <p className="text-sm text-muted-foreground capitalize">
-                        {getCategoryDisplayName(selectedService.category)}
                       </p>
                     </div>
                   </div>

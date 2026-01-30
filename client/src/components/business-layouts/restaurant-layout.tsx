@@ -43,7 +43,9 @@ import {
   Heart,
   Play,
   Check,
-  Settings2
+  Settings2,
+  Leaf,
+  Ban
 } from "lucide-react";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { PasswordVerificationModal } from "@/components/profile-editors";
@@ -1429,12 +1431,39 @@ export function RestaurantLayout({
                       {selectedMenuItem.dietary && selectedMenuItem.dietary.length > 0 && (
                         <div>
                           <h4 className="font-medium text-sm text-foreground mb-2">Dietary Info</h4>
-                          <div className="flex flex-wrap gap-1">
-                            {selectedMenuItem.dietary.map(diet => (
-                              <Badge key={diet} variant="outline" className="text-xs capitalize">
-                                {diet}
-                              </Badge>
-                            ))}
+                          <div className="flex flex-wrap gap-2">
+                            {selectedMenuItem.dietary.map(diet => {
+                              const dietLower = diet.toLowerCase();
+                              let icon = null;
+                              let color = "text-muted-foreground";
+                              
+                              if (dietLower.includes('vegetarian')) {
+                                icon = <Leaf className="h-3 w-3" />;
+                                color = "text-green-600 border-green-600";
+                              } else if (dietLower.includes('vegan')) {
+                                icon = <Leaf className="h-3 w-3" />;
+                                color = "text-green-700 border-green-700";
+                              } else if (dietLower.includes('gluten')) {
+                                icon = <Ban className="h-3 w-3" />;
+                                color = "text-amber-600 border-amber-600";
+                              } else if (dietLower.includes('dairy')) {
+                                icon = <Ban className="h-3 w-3" />;
+                                color = "text-blue-600 border-blue-600";
+                              } else if (dietLower.includes('nut')) {
+                                icon = <Ban className="h-3 w-3" />;
+                                color = "text-orange-600 border-orange-600";
+                              } else if (dietLower.includes('halal') || dietLower.includes('kosher')) {
+                                icon = <Check className="h-3 w-3" />;
+                                color = "text-purple-600 border-purple-600";
+                              }
+                              
+                              return (
+                                <Badge key={diet} variant="outline" className={`text-xs capitalize flex items-center gap-1 ${color}`}>
+                                  {icon}
+                                  {diet}
+                                </Badge>
+                              );
+                            })}
                           </div>
                         </div>
                       )}
