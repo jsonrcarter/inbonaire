@@ -48,6 +48,7 @@ import {
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { PasswordVerificationModal } from "@/components/profile-editors";
 import { SpecialOfferSection } from "@/components/special-offer-section";
+import { SendGiftPopup } from "@/components/send-gift-popup";
 
 interface MenuItem {
   id: number;
@@ -270,6 +271,9 @@ export function RestaurantLayout({
   const [showPasswordVerification, setShowPasswordVerification] = useState(false);
   const [showVideoPopup, setShowVideoPopup] = useState(false);
   const [selectedModifiers, setSelectedModifiers] = useState<Array<{id: number; name: string; price: number; groupId: number; groupName: string}>>([]);
+  const [showGiftPopup, setShowGiftPopup] = useState(false);
+  const [giftItem, setGiftItem] = useState<{name: string; price: string; imageUrl?: string; id: number; type: 'menu_item' | 'service' | 'product'} | null>(null);
+  const [popupQuantity, setPopupQuantity] = useState(1);
 
   // Fetch modifier groups for selected menu item
   const { data: menuItemModifierGroups = [] } = useQuery<any[]>({
@@ -1098,18 +1102,15 @@ export function RestaurantLayout({
                                         size="sm"
                                         onClick={(e) => { 
                                           e.stopPropagation(); 
-                                          if (!user) {
-                                            toast({
-                                              title: "Sign In Required",
-                                              description: "Please sign in to add items to your cart",
-                                              variant: "destructive"
-                                            });
-                                            return;
-                                          }
-                                          updateCart(item.id, 1); 
+                                          // Open popup instead of adding directly to cart
+                                          setSelectedMenuItem(item);
+                                          setSelectedMenuItemSize("");
+                                          setSelectedModifiers([]);
+                                          setPopupQuantity(1);
+                                          setShowMenuItemDetails(true);
                                         }}
                                       >
-                                        {user ? 'Add' : 'Sign In'}
+                                        Add
                                       </Button>
                                     )}
                                   </div>
@@ -1582,22 +1583,18 @@ export function RestaurantLayout({
                       <Button 
                         variant="outline"
                         size="sm"
-                        onClick={() => {
-                          if (cart[selectedMenuItem.id] > 0) {
-                            updateCart(selectedMenuItem.id, -1);
-                          }
-                        }}
-                        disabled={!cart[selectedMenuItem.id] || cart[selectedMenuItem.id] === 0}
+                        onClick={() => setPopupQuantity(Math.max(1, popupQuantity - 1))}
+                        disabled={popupQuantity <= 1}
                       >
                         <Minus className="h-4 w-4" />
                       </Button>
                       <span className="w-8 text-center font-medium">
-                        {cart[selectedMenuItem.id] || 0}
+                        {popupQuantity}
                       </span>
                       <Button 
                         variant="outline"
                         size="sm"
-                        onClick={() => updateCart(selectedMenuItem.id, 1)}
+                        onClick={() => setPopupQuantity(popupQuantity + 1)}
                       >
                         <Plus className="h-4 w-4" />
                       </Button>
@@ -1634,13 +1631,12 @@ export function RestaurantLayout({
                             return;
                           }
                         }
-                        if (!cart[selectedMenuItem.id] || cart[selectedMenuItem.id] === 0) {
-                          updateCart(selectedMenuItem.id, 1);
-                        }
+                        // Update cart with selected quantity
+                        updateCart(selectedMenuItem.id, popupQuantity - (cart[selectedMenuItem.id] || 0));
                         const modifierNames = selectedModifiers.map(m => m.name).join(', ');
                         toast({
                           title: "Added to Cart",
-                          description: `${selectedMenuItem.name} (${selectedMenuItemSize})${modifierNames ? ` with ${modifierNames}` : ''} added to your cart`
+                          description: `${selectedMenuItem.name} (${selectedMenuItemSize}) x${popupQuantity}${modifierNames ? ` with ${modifierNames}` : ''} added to your cart`
                         });
                         setShowMenuItemDetails(false);
                         setSelectedModifiers([]);
@@ -1649,7 +1645,7 @@ export function RestaurantLayout({
                       data-testid="button-add-menu-item-to-cart"
                     >
                       <ShoppingCart className="h-4 w-4 mr-2" />
-                      {!user ? 'Sign In to Order' : cart[selectedMenuItem.id] > 0 ? 'Update Cart' : 'Add to Cart'}
+                      {!user ? 'Sign In to Order' : 'Add to Cart'}
                     </Button>
                   </div>
 
@@ -1707,10 +1703,22 @@ export function RestaurantLayout({
                       variant="outline"
                       className="flex-1"
                       onClick={() => {
-                        toast({
-                          title: "Send as Gift",
-                          description: `You can send ${selectedMenuItem.name} as a gift to someone`
+                        if (!user) {
+                          toast({
+                            title: "Sign In Required",
+                            description: "Please sign in to send gifts",
+                            variant: "destructive"
+                          });
+                          return;
+                        }
+                        setGiftItem({
+                          name: selectedMenuItem.name,
+                          price: selectedMenuItem.price,
+                          imageUrl: selectedMenuItem.image,
+                          id: selectedMenuItem.id,
+                          type: 'menu_item'
                         });
+                        setShowGiftPopup(true);
                       }}
                     >
                       <Gift className="h-4 w-4 mr-2" />
@@ -1898,6 +1906,18 @@ export function RestaurantLayout({
         onOpenChange={setShowPasswordVerification}
         onVerified={handlePasswordVerified}
         title="Verify Password to Edit Profile"
+      />
+
+      {/* Send Gift Popup */}
+      <SendGiftPopup
+        open={showGiftPopup}
+        onOpenChange={setShowGiftPopup}
+        item={giftItem ? {
+          ...giftItem,
+          quantity: popupQuantity,
+          businessId: business.id,
+          businessName: business.name
+        } : null}
       />
     </div>
   );

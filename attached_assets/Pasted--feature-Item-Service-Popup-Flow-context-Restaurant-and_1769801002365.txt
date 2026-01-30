@@ -1,0 +1,104 @@
+{
+  "feature": "Item / Service Popup Flow",
+  "context": "Restaurant and Services Business Profile Page",
+  "trigger": {
+    "element": "Add Button",
+    "behavior": "Opens item/service popup instead of directly adding to cart"
+  },
+  "popup": {
+    "sharedElements": {
+      "name": {
+        "restaurant": "Item Name",
+        "service": "Service Name"
+      },
+      "photo": {
+        "source": "existing",
+        "size": "unchanged"
+      },
+      "description": {
+        "restaurant": "Item Description",
+        "service": "Service Description"
+      },
+      "price": {
+        "type": "dynamic",
+        "dependsOn": "size (restaurant only)"
+      },
+      "quantitySelector": {
+        "type": "increment_decrement",
+        "controls": ["+", "-"]
+      },
+      "actions": [
+        "add_to_cart",
+        "add_to_wishlist",
+        "send_as_gift"
+      ]
+    },
+    "restaurantSpecific": {
+      "category": {
+        "enabled": true,
+        "source": "existing"
+      },
+      "dietaryInfo": {
+        "enabled": true,
+        "filter": "only_relevant_to_current_item"
+      },
+      "extraTags": {
+        "enabled": true,
+        "options": [
+          "chefs_choice",
+          "popular",
+          "seasonal"
+        ],
+        "displayCondition": "when_applicable"
+      },
+      "sizeSelector": {
+        "enabled": true,
+        "displayCondition": "item_has_multiple_sizes",
+        "priceUpdates": true
+      }
+    },
+    "serviceSpecific": {
+      "category": {
+        "enabled": false
+      },
+      "dietaryInfo": {
+        "enabled": false
+      },
+      "extraTags": {
+        "enabled": false
+      },
+      "sizeSelector": {
+        "enabled": false
+      }
+    }
+  },
+  "sendAsGiftFlow": {
+    "trigger": "send_as_gift_button",
+    "popup": {
+      "friendList": {
+        "enabled": true,
+        "selection": "single_user"
+      },
+      "walletInfo": {
+        "display": true,
+        "checks": [
+          "current_balance",
+          "sufficient_funds"
+        ]
+      },
+      "validation": {
+        "allowSendIfSufficientFunds": true,
+        "blockSendIfInsufficientFunds": true
+      }
+    }
+  },
+  "implementationNotes": {
+    "rendering": "conditional_based_on_business_type",
+    "reuseComponents": true,
+    "uiGuidelines": [
+      "clean",
+      "mobile_first",
+      "consistent_across_business_types"
+    ]
+  }
+}

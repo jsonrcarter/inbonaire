@@ -1,5 +1,6 @@
 import React, { useState } from "react";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { useCartStore } from "@/lib/cart-store";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -10,6 +11,7 @@ import { PremiumTag } from "@/components/premium-tag";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/use-auth";
 import { SpecialOfferSection } from "@/components/special-offer-section";
+import { SendGiftPopup } from "@/components/send-gift-popup";
 import { 
   Calendar, 
   Clock, 
@@ -28,6 +30,7 @@ import {
   Wrench,
   Pencil,
   Plus,
+  Minus,
   Settings,
   Users,
   FileText,
@@ -127,11 +130,15 @@ export function ServiceLayout({
 }: ServiceLayoutProps) {
   const { toast } = useToast();
   const { user } = useAuth();
+  const cartStore = useCartStore();
   
   const [showServiceDetails, setShowServiceDetails] = useState(false);
   const [selectedService, setSelectedService] = useState<ServiceItem | null>(null);
   const [selectedProduct, setSelectedProduct] = useState<NewProduct | null>(null);
   const [showProductDetails, setShowProductDetails] = useState(false);
+  const [serviceQuantity, setServiceQuantity] = useState(1);
+  const [showGiftPopup, setShowGiftPopup] = useState(false);
+  const [giftItem, setGiftItem] = useState<{name: string; price: string; imageUrl?: string; id: number; type: 'service' | 'product'} | null>(null);
   
   // Wishlist mutation
   const addToWishlistMutation = useMutation({
@@ -161,6 +168,7 @@ export function ServiceLayout({
 
   const handleViewDetails = (service: ServiceItem) => {
     setSelectedService(service);
+    setServiceQuantity(1);
     setShowServiceDetails(true);
   };
 
@@ -753,18 +761,66 @@ export function ServiceLayout({
                     </div>
                   )}
 
-                  {/* Action Buttons */}
+                  {/* Quantity Selector */}
                   <div className="flex items-center gap-3 pt-4 border-t">
+                    <span className="text-sm font-medium">Quantity:</span>
+                    <div className="flex items-center gap-2">
+                      <Button 
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setServiceQuantity(Math.max(1, serviceQuantity - 1))}
+                        disabled={serviceQuantity <= 1}
+                      >
+                        <Minus className="h-4 w-4" />
+                      </Button>
+                      <span className="w-8 text-center font-medium">
+                        {serviceQuantity}
+                      </span>
+                      <Button 
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setServiceQuantity(serviceQuantity + 1)}
+                      >
+                        <Plus className="h-4 w-4" />
+                      </Button>
+                    </div>
+                    <div className="ml-auto text-lg font-bold text-green-600 dark:text-green-400">
+                      ${(parseFloat(selectedService.price) * serviceQuantity).toFixed(2)}
+                    </div>
+                  </div>
+
+                  {/* Action Buttons */}
+                  <div className="flex items-center gap-2 pt-3">
                     <Button 
                       className="flex-1"
                       onClick={() => {
-                        handleBookNow(selectedService);
+                        if (!user) {
+                          toast({
+                            title: "Sign In Required",
+                            description: "Please sign in to add items to your cart",
+                            variant: "destructive"
+                          });
+                          return;
+                        }
+                        cartStore.addItem({
+                          menuItemId: selectedService.id,
+                          name: selectedService.name,
+                          price: parseFloat(selectedService.price),
+                          quantity: serviceQuantity,
+                          businessId: business.id,
+                          businessName: business.name,
+                          imageUrl: selectedService.imageUrl,
+                        });
+                        toast({
+                          title: "Added to Cart",
+                          description: `${selectedService.name} x${serviceQuantity} added to your cart`
+                        });
                         setShowServiceDetails(false);
                       }}
-                      data-testid="service-book-button"
+                      data-testid="service-add-to-cart-button"
                     >
-                      <Calendar className="h-4 w-4 mr-2" />
-                      Book Now
+                      <ShoppingCart className="h-4 w-4 mr-2" />
+                      Add to Cart
                     </Button>
                     <Button
                       variant="outline"
@@ -779,10 +835,30 @@ export function ServiceLayout({
                       <Heart className="h-4 w-4" />
                     </Button>
                     <Button 
-                      variant="outline" 
-                      onClick={() => setShowServiceDetails(false)}
+                      variant="outline"
+                      size="icon"
+                      className="h-10 w-10"
+                      onClick={() => {
+                        if (!user) {
+                          toast({
+                            title: "Sign In Required",
+                            description: "Please sign in to send gifts",
+                            variant: "destructive"
+                          });
+                          return;
+                        }
+                        setGiftItem({
+                          name: selectedService.name,
+                          price: selectedService.price,
+                          imageUrl: selectedService.imageUrl,
+                          id: selectedService.id,
+                          type: 'service'
+                        });
+                        setShowGiftPopup(true);
+                      }}
+                      data-testid="button-send-service-as-gift"
                     >
-                      Close
+                      <Gift className="h-4 w-4" />
                     </Button>
                   </div>
                 </div>
@@ -839,11 +915,31 @@ export function ServiceLayout({
                   </div>
 
                   {/* Action Buttons */}
-                  <div className="flex items-center gap-3 pt-4 border-t">
+                  <div className="flex items-center gap-2 pt-4 border-t">
                     <Button 
                       className="flex-1"
                       onClick={() => {
-                        // Add to cart logic here
+                        if (!user) {
+                          toast({
+                            title: "Sign In Required",
+                            description: "Please sign in to add items to your cart",
+                            variant: "destructive"
+                          });
+                          return;
+                        }
+                        cartStore.addItem({
+                          menuItemId: selectedProduct.id,
+                          name: selectedProduct.name,
+                          price: parseFloat(selectedProduct.price),
+                          quantity: 1,
+                          businessId: business.id,
+                          businessName: business.name,
+                          imageUrl: selectedProduct.imageUrl,
+                        });
+                        toast({
+                          title: "Added to Cart",
+                          description: `${selectedProduct.name} added to your cart`
+                        });
                         setShowProductDetails(false);
                       }}
                       data-testid="product-add-to-cart"
@@ -901,10 +997,30 @@ export function ServiceLayout({
                       <Heart className="h-4 w-4" />
                     </Button>
                     <Button 
-                      variant="outline" 
-                      onClick={() => setShowProductDetails(false)}
+                      variant="outline"
+                      size="icon"
+                      className="h-10 w-10"
+                      onClick={() => {
+                        if (!user) {
+                          toast({
+                            title: "Sign In Required",
+                            description: "Please sign in to send gifts",
+                            variant: "destructive"
+                          });
+                          return;
+                        }
+                        setGiftItem({
+                          name: selectedProduct.name,
+                          price: selectedProduct.price,
+                          imageUrl: selectedProduct.imageUrl,
+                          id: selectedProduct.id,
+                          type: 'product'
+                        });
+                        setShowGiftPopup(true);
+                      }}
+                      data-testid="button-send-product-as-gift"
                     >
-                      Close
+                      <Gift className="h-4 w-4" />
                     </Button>
                   </div>
                 </div>
@@ -913,6 +1029,18 @@ export function ServiceLayout({
           )}
         </DialogContent>
       </Dialog>
+
+      {/* Send Gift Popup */}
+      <SendGiftPopup
+        open={showGiftPopup}
+        onOpenChange={setShowGiftPopup}
+        item={giftItem ? {
+          ...giftItem,
+          quantity: serviceQuantity,
+          businessId: business.id,
+          businessName: business.name
+        } : null}
+      />
     </div>
   );
 }
