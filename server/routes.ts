@@ -10476,7 +10476,8 @@ app.post("/api/business/setup", async (req, res) => {
     }
   });
 
-  // Accept Gift API - Deducts funds from sender's wallet
+  // Accept Gift API - Redirects to the respond endpoint with ACCEPT action
+  // This is a legacy endpoint - prefer using /api/gifts/:giftId/respond with response: 'ACCEPT'
   app.post('/api/gifts/:giftId/accept', authMiddleware, async (req, res) => {
     try {
       const giftId = parseInt(req.params.giftId);
@@ -10486,10 +10487,47 @@ app.post("/api/business/setup", async (req, res) => {
         return res.status(401).json({ error: 'Authentication required' });
       }
 
-      // TODO: Get gift from database and verify receiver
-      // TODO: Deduct funds from sender's wallet
-      // TODO: Update gift status to ACCEPTED and PAID
-      
+      // Get the gift order
+      const giftOrder = await storage.getGiftOrder(giftId);
+      if (!giftOrder) {
+        return res.status(404).json({ error: 'Gift order not found' });
+      }
+
+      if (giftOrder.recipientUserId !== receiverId) {
+        return res.status(403).json({ error: 'Not authorized - you are not the recipient' });
+      }
+
+      if (giftOrder.status !== 'PENDING_RECIPIENT') {
+        return res.status(400).json({ error: 'Gift cannot be accepted' });
+      }
+
+      // Deduct frozen funds from sender's wallet
+      if (giftOrder.holdId) {
+        await storage.deductWalletHold(giftOrder.holdId);
+      }
+
+      // Update gift order status
+      await storage.updateGiftOrderStatus(giftId, 'ACCEPTED');
+
+      // Notify sender
+      try {
+        const recipient = await storage.getUser(receiverId);
+        if (recipient && giftOrder.senderUserId) {
+          await storage.createUserNotification({
+            userId: giftOrder.senderUserId,
+            senderName: recipient.displayName || recipient.username,
+            senderPhoto: recipient.profilePhotoUrl || null,
+            type: 'Gift Accepted',
+            details: `${recipient.displayName || recipient.username} accepted your gift!`,
+            icon: 'success',
+            deepLink: '/profile?tab=inwallet',
+            isRead: false,
+          });
+        }
+      } catch (notifError) {
+        console.error('Failed to create gift accepted notification:', notifError);
+      }
+
       logger.info('Gift accepted:', { giftId, receiverId });
 
       res.json({
@@ -10555,6 +10593,10 @@ app.post("/api/business/setup", async (req, res) => {
         return res.status(400).json({ error: 'Invalid status value' });
       }
 
+      // Get current order status to detect transitions
+      const currentOrder = await storage.getOrder(orderId);
+      const previousStatus = currentOrder?.status;
+
       // Update order status in storage
       const updatedOrder = await storage.updateOrderStatus(orderId, status);
 
@@ -10570,6 +10612,26 @@ app.post("/api/business/setup", async (req, res) => {
           }));
         }
       });
+
+      // Send notification when order transitions to completed (only on first completion)
+      if (status === 'COMPLETED' && previousStatus !== 'COMPLETED' && updatedOrder.userId) {
+        try {
+          const business = updatedOrder.businessId ? await storage.getBusiness(updatedOrder.businessId) : null;
+          const businessName = business?.name || 'Business';
+          await storage.createUserNotification({
+            userId: updatedOrder.userId,
+            senderName: businessName,
+            senderPhoto: business?.logoUrl || null,
+            type: 'Order Completed',
+            details: `Your order #${orderId} from ${businessName} has been completed!`,
+            icon: 'success',
+            deepLink: '/orders',
+            isRead: false,
+          });
+        } catch (notifError) {
+          console.error('Failed to create order completed notification:', notifError);
+        }
+      }
 
       res.json(updatedOrder);
     } catch (error: any) {
@@ -11069,6 +11131,25 @@ app.post("/api/business/setup", async (req, res) => {
         message: `You received a gift! ${giftMessage || ''}`
       });
 
+      // Create slide-in popup notification for recipient
+      try {
+        const sender = await storage.getUser(senderUserId);
+        if (sender) {
+          await storage.createUserNotification({
+            userId: recipientUserId,
+            senderName: sender.displayName || sender.username,
+            senderPhoto: sender.profilePhotoUrl || null,
+            type: 'Gift Received',
+            details: `${sender.displayName || sender.username} sent you a gift! ${giftMessage || ''}`,
+            icon: 'gift',
+            deepLink: '/profile?tab=inwallet',
+            isRead: false,
+          });
+        }
+      } catch (notifError) {
+        console.error('Failed to create gift received notification:', notifError);
+      }
+
       // Note: WebSocket notifications are sent via targeted messaging after wss is initialized
       // The frontend polls /api/gifts/notifications for new notifications
 
@@ -11129,6 +11210,25 @@ app.post("/api/business/setup", async (req, res) => {
           type: 'GIFT_ACCEPTED',
           message: 'Your gift was accepted!'
         });
+
+        // Create slide-in popup notification for sender
+        try {
+          const recipient = await storage.getUser(userId);
+          if (recipient && giftOrder.senderUserId) {
+            await storage.createUserNotification({
+              userId: giftOrder.senderUserId,
+              senderName: recipient.displayName || recipient.username,
+              senderPhoto: recipient.profilePhotoUrl || null,
+              type: 'Gift Accepted',
+              details: `${recipient.displayName || recipient.username} accepted your gift!`,
+              icon: 'success',
+              deepLink: '/profile?tab=inwallet',
+              isRead: false,
+            });
+          }
+        } catch (notifError) {
+          console.error('Failed to create gift accepted notification:', notifError);
+        }
 
         // Note: WebSocket notifications sent via targeted messaging (polling for now)
 
@@ -11336,6 +11436,25 @@ app.post("/api/business/setup", async (req, res) => {
         status: 'PENDING'
       });
 
+      // Notify the addressee about the new friend request
+      try {
+        const requester = await storage.getUser(requesterId);
+        if (requester) {
+          await storage.createUserNotification({
+            userId: addresseeId,
+            senderName: requester.displayName || requester.username,
+            senderPhoto: requester.profilePhotoUrl || null,
+            type: 'New Friend Request',
+            details: `${requester.displayName || requester.username} wants to be your friend!`,
+            icon: 'social',
+            deepLink: '/profile?tab=dashboard',
+            isRead: false,
+          });
+        }
+      } catch (notifError) {
+        console.error('Failed to create friend request notification:', notifError);
+      }
+
       res.json({ success: true, friendship });
     } catch (error) {
       console.error('Send friend request error:', error);
@@ -11363,6 +11482,26 @@ app.post("/api/business/setup", async (req, res) => {
       }
 
       const updated = await storage.updateFriendshipStatus(requestId, 'ACCEPTED');
+
+      // Notify the requester that their friend request was accepted
+      try {
+        const accepter = await storage.getUser(userId);
+        if (accepter) {
+          await storage.createUserNotification({
+            userId: friendship.requesterId,
+            senderName: accepter.displayName || accepter.username,
+            senderPhoto: accepter.profilePhotoUrl || null,
+            type: 'Friend Request Accepted',
+            details: `${accepter.displayName || accepter.username} accepted your friend request!`,
+            icon: 'success',
+            deepLink: '/profile?tab=dashboard',
+            isRead: false,
+          });
+        }
+      } catch (notifError) {
+        console.error('Failed to create friend accept notification:', notifError);
+      }
+
       res.json({ success: true, friendship: updated });
     } catch (error) {
       console.error('Accept friend request error:', error);
@@ -11474,6 +11613,25 @@ app.post("/api/business/setup", async (req, res) => {
         totalAmount: giftValue || '0',
         paymentStatus: 'PAID'
       });
+
+      // Notify the receiver about the gift
+      try {
+        const sender = await storage.getUser(senderId);
+        if (sender) {
+          await storage.createUserNotification({
+            userId: friendId,
+            senderName: sender.displayName || sender.username,
+            senderPhoto: sender.profilePhotoUrl || null,
+            type: 'Gift Received',
+            details: `${sender.displayName || sender.username} sent you a gift: ${giftDescription}`,
+            icon: 'gift',
+            deepLink: '/profile?tab=inwallet',
+            isRead: false,
+          });
+        }
+      } catch (notifError) {
+        console.error('Failed to create gift received notification:', notifError);
+      }
 
       res.json({ success: true, gift });
     } catch (error) {
