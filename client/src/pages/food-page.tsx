@@ -620,47 +620,67 @@ export default function FoodPage() {
               ) : (
                 menuItems.map((item: any) => (
                 <div key={item.id} className="border rounded-lg p-4 hover:shadow-md transition-shadow bg-card">
-                  <div className="flex justify-between items-start gap-4">
-                    <div className="flex-1">
-                      <div className="flex items-center gap-2 mb-2">
-                        <h3 className="font-semibold text-lg">{item.name}</h3>
-                        <Badge variant="secondary" className="text-xs">
+                  <div className="flex gap-4">
+                    {/* Thumbnail image */}
+                    <div className="flex-shrink-0">
+                      {item.imageUrl ? (
+                        <img
+                          src={item.imageUrl}
+                          alt={item.name}
+                          className="w-20 h-20 object-cover rounded-lg"
+                          onError={(e) => {
+                            (e.target as HTMLImageElement).style.display = 'none';
+                          }}
+                        />
+                      ) : (
+                        <div className="w-20 h-20 bg-muted rounded-lg flex items-center justify-center">
+                          <span className="text-2xl">🍽️</span>
+                        </div>
+                      )}
+                    </div>
+                    
+                    {/* Content */}
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2 mb-1">
+                        <h3 className="font-semibold text-lg truncate">{item.name}</h3>
+                        <Badge variant="secondary" className="text-xs flex-shrink-0">
                           {item.category}
                         </Badge>
                       </div>
-                      <p className="text-sm text-muted-foreground mb-3 leading-relaxed">
+                      <p className="text-sm text-muted-foreground mb-2 leading-relaxed line-clamp-2">
                         {item.description}
                       </p>
 
-                      <div className="flex flex-wrap gap-2">
+                      <div className="flex flex-wrap gap-1">
                         {item.isSeasonal && (
-                          <Badge variant="outline" className="bg-orange-50 text-orange-700 border-orange-200">
+                          <Badge variant="outline" className="bg-orange-50 text-orange-700 border-orange-200 text-xs">
                             🍂 Seasonal
                           </Badge>
                         )}
                         {item.isSpecial && (
-                          <Badge variant="outline" className="bg-amber-50 text-amber-700 border-amber-200">
+                          <Badge variant="outline" className="bg-amber-50 text-amber-700 border-amber-200 text-xs">
                             ⭐ Chef's Special
                           </Badge>
                         )}
                         {item.isVegan && (
-                          <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200">
+                          <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200 text-xs">
                             🌱 Vegan
                           </Badge>
                         )}
                         {item.isGlutenFree && (
-                          <Badge variant="outline" className="bg-yellow-50 text-yellow-700 border-yellow-200">
+                          <Badge variant="outline" className="bg-yellow-50 text-yellow-700 border-yellow-200 text-xs">
                             🌾 Gluten Free
                           </Badge>
                         )}
                         {item.isHealthy && (
-                          <Badge variant="outline" className="bg-purple-50 text-purple-700 border-purple-200">
+                          <Badge variant="outline" className="bg-purple-50 text-purple-700 border-purple-200 text-xs">
                             💚 Healthy Choice
                           </Badge>
                         )}
                       </div>
                     </div>
 
+                    {/* Price and Add button */}
                     <div className="flex-shrink-0 text-right flex flex-col items-end gap-2">
                       <span className="font-bold text-xl text-primary">
                         ${parseFloat(item.price || 0).toFixed(2)}

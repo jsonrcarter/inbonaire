@@ -9833,13 +9833,24 @@ app.post("/api/business/setup", async (req, res) => {
       // Get menu items from database
       const menuItems = await storage.getMenuItemsByBusiness(businessId);
       
-      // Get dietary tags for each menu item
+      // Get dietary tags and image for each menu item
       const menuItemsWithTags = await Promise.all(
         menuItems.map(async (item) => {
           const dietaryTags = await storage.getMenuItemDietaryTags(item.id);
           const category = await storage.getMenuCategory(item.categoryId);
+          
+          // Get image URL from businessMedia if imageId exists
+          let imageUrl = null;
+          if (item.imageId) {
+            const media = await storage.getBusinessMedia(item.imageId);
+            if (media) {
+              imageUrl = media.processedPath || media.originalPath;
+            }
+          }
+          
           return {
             ...item,
+            imageUrl,
             category: category?.name || 'Uncategorized',
             dietaryTags: dietaryTags.map(t => t.tag),
             dietaryInfo: dietaryTags.map(t => {
