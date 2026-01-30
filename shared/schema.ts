@@ -758,6 +758,8 @@ export const businessServices = pgTable("business_services", {
   requiresPayment: boolean("requires_payment").default(false),
   isVirtual: boolean("is_virtual").default(false),
   maxCapacity: integer("max_capacity").default(1),
+  requestCount: integer("request_count").default(0), // Tracks total times this service has been requested (for automatic Popular tag)
+  isPopular: boolean("is_popular").default(false), // System-controlled Popular indicator
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
@@ -1560,6 +1562,7 @@ export const menuItems = pgTable("menu_items", {
   budgetEligible: boolean("budget_eligible").default(true),
   prepStation: text("prep_station"), // Kitchen station: grill, fry, salad, dessert, drinks, etc.
   prepTimeMinutes: integer("prep_time_minutes").default(10),
+  orderCount: integer("order_count").default(0), // Tracks total times this item has been ordered (for automatic Popular tag)
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
