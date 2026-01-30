@@ -51,7 +51,180 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { TicketDetailsPopup } from "@/components/events/TicketDetailsPopup";
-import { format } from "date-fns";
+import { format, formatDistanceToNow } from "date-fns";
+import { useMutation } from "@tanstack/react-query";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+
+// Notifications Section Component
+function NotificationsSection() {
+  const [expanded, setExpanded] = useState(false);
+  const [, navigate] = useLocation();
+  
+  const { user } = useAuth();
+  
+  const { data: notifications = [], isLoading } = useQuery<any[]>({
+    queryKey: ["/api/user/notifications"],
+    enabled: !!user,
+  });
+  
+  const markReadMutation = useMutation({
+    mutationFn: async (id: number) => {
+      return apiRequest('PATCH', `/api/user/notifications/${id}/read`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/user/notifications"] });
+    },
+  });
+  
+  const markAllReadMutation = useMutation({
+    mutationFn: async () => {
+      return apiRequest('PATCH', '/api/user/notifications/read-all');
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/user/notifications"] });
+    },
+  });
+  
+  const unreadCount = notifications.filter(n => !n.isRead).length;
+  
+  const handleNotificationClick = (notification: any) => {
+    if (!notification.isRead) {
+      markReadMutation.mutate(notification.id);
+    }
+    if (notification.deepLink) {
+      navigate(notification.deepLink);
+    }
+  };
+  
+  const getNotificationIcon = (icon: string) => {
+    const iconMap: Record<string, any> = {
+      message: MessageSquare,
+      order: Store,
+      event: Calendar,
+      gift: Gift,
+      payment: Wallet,
+      social: Users,
+      review: Star,
+      alert: Bell,
+      success: CheckCircle2,
+      info: Bell,
+      bell: Bell,
+    };
+    return iconMap[icon] || Bell;
+  };
+  
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between">
+        <h2 className="text-xl font-semibold flex items-center gap-2">
+          <Bell className="h-5 w-5" />
+          Notifications
+          {unreadCount > 0 && (
+            <Badge variant="destructive" className="ml-2">{unreadCount}</Badge>
+          )}
+        </h2>
+        {unreadCount > 0 && (
+          <Button 
+            variant="ghost" 
+            size="sm"
+            onClick={() => markAllReadMutation.mutate()}
+            disabled={markAllReadMutation.isPending}
+          >
+            Mark all as read
+          </Button>
+        )}
+      </div>
+      
+      <Collapsible open={expanded} onOpenChange={setExpanded}>
+        <Card>
+          <CardHeader className="pb-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <CardDescription>
+                  {isLoading ? "Loading..." : `${notifications.length} notifications`}
+                </CardDescription>
+              </div>
+              <CollapsibleTrigger asChild>
+                <Button variant="ghost" size="sm">
+                  {expanded ? <ChevronUp className="h-5 w-5" /> : <ChevronDown className="h-5 w-5" />}
+                </Button>
+              </CollapsibleTrigger>
+            </div>
+          </CardHeader>
+          <CollapsibleContent>
+            <CardContent className="pt-0">
+              {isLoading ? (
+                <div className="space-y-3">
+                  {[1, 2, 3].map((i) => (
+                    <div key={i} className="flex items-center gap-3 p-3 bg-muted/50 rounded-lg animate-pulse">
+                      <div className="w-10 h-10 bg-muted rounded-full"></div>
+                      <div className="flex-1 space-y-2">
+                        <div className="h-4 bg-muted rounded w-3/4"></div>
+                        <div className="h-3 bg-muted rounded w-1/2"></div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : notifications.length === 0 ? (
+                <div className="text-center py-8 text-muted-foreground">
+                  <Bell className="h-12 w-12 mx-auto mb-3 opacity-20" />
+                  <p className="text-sm">No notifications yet</p>
+                  <p className="text-xs mt-1">You'll see your notifications here</p>
+                </div>
+              ) : (
+                <div className="space-y-2 max-h-80 overflow-y-auto">
+                  {notifications.slice(0, 20).map((notification: any) => {
+                    const IconComponent = getNotificationIcon(notification.icon);
+                    return (
+                      <div 
+                        key={notification.id}
+                        className={cn(
+                          "flex items-start gap-3 p-3 rounded-lg cursor-pointer transition-colors",
+                          notification.isRead 
+                            ? "bg-muted/30 hover:bg-muted/50" 
+                            : "bg-primary/5 hover:bg-primary/10 border-l-2 border-primary"
+                        )}
+                        onClick={() => handleNotificationClick(notification)}
+                      >
+                        <div className="flex-shrink-0">
+                          {notification.senderPhoto ? (
+                            <Avatar className="h-10 w-10">
+                              <AvatarImage src={notification.senderPhoto} />
+                              <AvatarFallback>{notification.senderName?.charAt(0)}</AvatarFallback>
+                            </Avatar>
+                          ) : (
+                            <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center">
+                              <IconComponent className="h-5 w-5 text-primary" />
+                            </div>
+                          )}
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center gap-2">
+                            <p className="font-medium text-sm truncate">{notification.senderName}</p>
+                            <Badge variant="secondary" className="text-xs">{notification.type}</Badge>
+                          </div>
+                          <p className="text-sm text-muted-foreground line-clamp-2 mt-0.5">
+                            {notification.details}
+                          </p>
+                          <p className="text-xs text-muted-foreground mt-1">
+                            {notification.createdAt && formatDistanceToNow(new Date(notification.createdAt), { addSuffix: true })}
+                          </p>
+                        </div>
+                        {!notification.isRead && (
+                          <div className="h-2 w-2 rounded-full bg-primary flex-shrink-0 mt-2" />
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </CardContent>
+          </CollapsibleContent>
+        </Card>
+      </Collapsible>
+    </div>
+  );
+}
 
 export default function DashboardPage() {
   const { user, isLoading, logoutMutation } = useAuth();
@@ -307,6 +480,9 @@ export default function DashboardPage() {
               </Card>
             ) : (
               <>
+                {/* SECTION 0: NOTIFICATIONS */}
+                <NotificationsSection />
+                
                 {/* SECTION 1: QUICK LISTS */}
                 <div className="space-y-4">
                   <h2 className="text-xl font-semibold">Quick Lists</h2>

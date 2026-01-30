@@ -2448,6 +2448,84 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // User notifications endpoints
+  app.get("/api/user/notifications", async (req, res) => {
+    if (!req.isAuthenticated()) return res.sendStatus(401);
+
+    try {
+      const userId = req.user.id;
+      const notifications = await storage.getUserNotifications(userId);
+      res.json(notifications);
+    } catch (error) {
+      console.error("Error fetching user notifications:", error);
+      res.status(500).json({ message: "Error fetching notifications" });
+    }
+  });
+
+  app.post("/api/user/notifications", async (req, res) => {
+    if (!req.isAuthenticated()) return res.sendStatus(401);
+
+    try {
+      const userId = req.user.id;
+      const { senderName, senderPhoto, type, details, icon, deepLink } = req.body;
+      
+      // Basic validation
+      if (!senderName || typeof senderName !== 'string') {
+        return res.status(400).json({ message: "senderName is required" });
+      }
+      if (!type || typeof type !== 'string') {
+        return res.status(400).json({ message: "type is required" });
+      }
+      if (!details || typeof details !== 'string') {
+        return res.status(400).json({ message: "details is required" });
+      }
+      
+      const notification = await storage.createUserNotification({
+        userId,
+        senderName,
+        senderPhoto: senderPhoto || null,
+        type,
+        details,
+        icon: icon || 'bell',
+        deepLink: deepLink || null,
+        isRead: false,
+      });
+      
+      res.status(201).json(notification);
+    } catch (error) {
+      console.error("Error creating notification:", error);
+      res.status(500).json({ message: "Error creating notification" });
+    }
+  });
+
+  app.patch("/api/user/notifications/:id/read", async (req, res) => {
+    if (!req.isAuthenticated()) return res.sendStatus(401);
+
+    try {
+      const notificationId = parseInt(req.params.id);
+      const userId = req.user.id;
+      
+      const notification = await storage.markNotificationRead(notificationId, userId);
+      res.json(notification);
+    } catch (error) {
+      console.error("Error marking notification read:", error);
+      res.status(500).json({ message: "Error marking notification read" });
+    }
+  });
+
+  app.patch("/api/user/notifications/read-all", async (req, res) => {
+    if (!req.isAuthenticated()) return res.sendStatus(401);
+
+    try {
+      const userId = req.user.id;
+      await storage.markAllNotificationsRead(userId);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error marking all notifications read:", error);
+      res.status(500).json({ message: "Error marking notifications read" });
+    }
+  });
+
   // Public profile endpoint - fetch any user's public profile
   app.get("/api/users/:userId/public-profile", async (req, res) => {
     try {

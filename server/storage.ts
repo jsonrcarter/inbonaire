@@ -11,6 +11,7 @@ import {
   adCampaigns, insertAdCampaignSchema,
   notificationSubscriptions, NotificationSubscription, InsertNotificationSubscription,
   notificationPreferences, NotificationPreference, InsertNotificationPreference,
+  userNotifications, UserNotification, InsertUserNotification,
   // User profile system types
   paymentMethods, PaymentMethod, InsertPaymentMethod,
   addresses, Address, InsertAddress,
@@ -290,6 +291,12 @@ export interface IStorage {
   updateAddress(id: number, data: Partial<InsertAddress>): Promise<Address>;
   setDefaultAddress(id: number, userId: number): Promise<void>;
   deleteAddress(id: number): Promise<void>;
+
+  // User Notifications
+  getUserNotifications(userId: number): Promise<UserNotification[]>;
+  createUserNotification(notification: InsertUserNotification): Promise<UserNotification>;
+  markNotificationRead(id: number, userId: number): Promise<UserNotification>;
+  markAllNotificationsRead(userId: number): Promise<void>;
 
   // User Profile Methods - Saved Events
   getSavedEvent(id: number): Promise<SavedEvent | undefined>;
@@ -2269,6 +2276,47 @@ export class MemStorage implements IStorage {
   async deleteSavedEvent(id: number): Promise<void> {
     if (!this.savedEvents.has(id)) throw new Error(`Saved event not found: ${id}`);
     this.savedEvents.delete(id);
+  }
+
+  // User Notifications - MemStorage
+  private userNotificationsMap = new Map<number, UserNotification>();
+  private userNotificationCounter = 0;
+
+  async getUserNotifications(userId: number): Promise<UserNotification[]> {
+    return Array.from(this.userNotificationsMap.values())
+      .filter(n => n.userId === userId)
+      .sort((a, b) => new Date(b.createdAt!).getTime() - new Date(a.createdAt!).getTime());
+  }
+
+  async createUserNotification(notification: InsertUserNotification): Promise<UserNotification> {
+    const id = ++this.userNotificationCounter;
+    const newNotification: UserNotification = {
+      ...notification,
+      id,
+      icon: notification.icon || 'bell',
+      isRead: notification.isRead ?? false,
+      createdAt: new Date(),
+    };
+    this.userNotificationsMap.set(id, newNotification);
+    return newNotification;
+  }
+
+  async markNotificationRead(id: number, userId: number): Promise<UserNotification> {
+    const notification = this.userNotificationsMap.get(id);
+    if (!notification || notification.userId !== userId) {
+      throw new Error(`Notification not found: ${id}`);
+    }
+    const updated = { ...notification, isRead: true };
+    this.userNotificationsMap.set(id, updated);
+    return updated;
+  }
+
+  async markAllNotificationsRead(userId: number): Promise<void> {
+    for (const [id, notification] of this.userNotificationsMap.entries()) {
+      if (notification.userId === userId) {
+        this.userNotificationsMap.set(id, { ...notification, isRead: true });
+      }
+    }
   }
 
   // User Profile Methods - Shopping Cart
@@ -5888,6 +5936,39 @@ export class DatabaseStorage implements IStorage {
   async deleteSavedEvent(userId: number, eventId: number): Promise<void> {
     await db.delete(savedEvents)
       .where(and(eq(savedEvents.userId, userId), eq(savedEvents.eventId, eventId)));
+  }
+
+  // User Notifications - DatabaseStorage
+  async getUserNotifications(userId: number): Promise<UserNotification[]> {
+    return await db.select().from(userNotifications)
+      .where(eq(userNotifications.userId, userId))
+      .orderBy(desc(userNotifications.createdAt))
+      .limit(100);
+  }
+
+  async createUserNotification(notification: InsertUserNotification): Promise<UserNotification> {
+    const [newNotification] = await db.insert(userNotifications).values({
+      ...notification,
+      icon: notification.icon || 'bell',
+      isRead: notification.isRead ?? false,
+      createdAt: new Date(),
+    }).returning();
+    return newNotification;
+  }
+
+  async markNotificationRead(id: number, userId: number): Promise<UserNotification> {
+    const [updated] = await db.update(userNotifications)
+      .set({ isRead: true })
+      .where(and(eq(userNotifications.id, id), eq(userNotifications.userId, userId)))
+      .returning();
+    if (!updated) throw new Error(`Notification not found: ${id}`);
+    return updated;
+  }
+
+  async markAllNotificationsRead(userId: number): Promise<void> {
+    await db.update(userNotifications)
+      .set({ isRead: true })
+      .where(eq(userNotifications.userId, userId));
   }
 
   async getShoppingCartByUser(userId: number): Promise<ShoppingCartItem[]> {

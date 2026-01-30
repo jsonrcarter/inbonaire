@@ -123,11 +123,13 @@ function SlideInPopup({
     <div
       className={cn(
         "fixed top-4 right-4 z-[9999] cursor-pointer",
-        "w-[140px] h-[350px]",
-        "bg-card border border-border rounded-xl shadow-xl",
+        "w-[160px] min-h-[200px] max-h-[350px]",
+        "bg-white dark:bg-gray-900 border-2 border-primary/30 rounded-xl",
+        "shadow-2xl shadow-black/20 dark:shadow-black/40",
+        "backdrop-blur-none",
         "transform-gpu will-change-transform",
-        "flex flex-col items-center p-4",
-        "hover:shadow-2xl transition-shadow duration-150",
+        "flex flex-col items-center p-4 overflow-hidden",
+        "hover:border-primary/50 transition-all duration-150",
         isAnimatingOut 
           ? "animate-slide-out-right" 
           : "animate-slide-in-right"
@@ -141,37 +143,37 @@ function SlideInPopup({
       role="alert"
       aria-live="polite"
     >
-      <Avatar className="h-16 w-16 flex-shrink-0 border-2 border-primary/20 mb-3">
+      <Avatar className="h-14 w-14 flex-shrink-0 border-2 border-primary/30 mb-2">
         <AvatarImage 
           src={notification.sender.profilePhoto} 
           alt={notification.sender.displayName}
           loading="eager"
         />
-        <AvatarFallback className="bg-primary/10 text-primary text-lg font-medium">
+        <AvatarFallback className="bg-primary/10 text-primary text-base font-medium">
           {notification.sender.displayName.charAt(0).toUpperCase()}
         </AvatarFallback>
       </Avatar>
       
-      <p className="text-xs font-semibold text-foreground text-center truncate w-full mb-2">
+      <p className="text-xs font-semibold text-gray-900 dark:text-white text-center truncate w-full mb-1">
         {notification.sender.displayName}
       </p>
       
-      <div className="flex items-center justify-center gap-1.5 mb-3">
-        <IconComponent className="h-4 w-4 text-primary flex-shrink-0" />
-        <span className="text-[11px] font-medium text-primary truncate">
+      <div className="flex items-center justify-center gap-1.5 mb-2 px-2 py-1 bg-primary/10 rounded-full">
+        <IconComponent className="h-3.5 w-3.5 text-primary flex-shrink-0" />
+        <span className="text-[10px] font-semibold text-primary truncate max-w-[100px]">
           {notification.type}
         </span>
       </div>
       
-      <div className="flex-1 overflow-hidden w-full">
-        <p className="text-[11px] text-muted-foreground text-center line-clamp-6 leading-relaxed">
+      <div className="flex-1 overflow-hidden w-full min-h-0">
+        <p className="text-[11px] text-gray-600 dark:text-gray-300 text-center line-clamp-5 leading-relaxed">
           {notification.details}
         </p>
       </div>
       
-      <div className="mt-auto pt-3 w-full">
-        <div className="text-[10px] text-primary/80 font-medium text-center">
-          Tap to view
+      <div className="mt-2 pt-2 w-full border-t border-gray-200 dark:border-gray-700">
+        <div className="text-[10px] text-primary font-semibold text-center animate-pulse">
+          Tap to dismiss
         </div>
       </div>
     </div>
@@ -185,7 +187,7 @@ interface NotificationProviderProps {
 
 export function NotificationProvider({ 
   children, 
-  visibleDurationMs = 2000 
+  visibleDurationMs = 0 
 }: NotificationProviderProps) {
   const [state, dispatch] = useReducer(notificationReducer, {
     queue: [],
@@ -195,7 +197,6 @@ export function NotificationProvider({
   
   const [, navigate] = useLocation();
   const dismissTimerRef = useRef<number | null>(null);
-  const isPausedRef = useRef(false);
   
   const clearDismissTimer = useCallback(() => {
     if (dismissTimerRef.current) {
@@ -204,25 +205,33 @@ export function NotificationProvider({
     }
   }, []);
   
-  const startDismissTimer = useCallback(() => {
-    clearDismissTimer();
-    if (!isPausedRef.current) {
-      dismissTimerRef.current = window.setTimeout(() => {
-        dispatch({ type: 'START_EXIT' });
-      }, visibleDurationMs);
-    }
-  }, [clearDismissTimer, visibleDurationMs]);
-  
   useEffect(() => {
-    if (state.activeNotification && !state.isAnimatingOut) {
-      startDismissTimer();
-    }
     return clearDismissTimer;
-  }, [state.activeNotification, state.isAnimatingOut, startDismissTimer, clearDismissTimer]);
+  }, [clearDismissTimer]);
   
-  const enqueue = useCallback((notification: Omit<SlideInNotification, 'id'>) => {
+  const enqueue = useCallback(async (notification: Omit<SlideInNotification, 'id'>) => {
     const id = `notif-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
     dispatch({ type: 'ENQUEUE', payload: { ...notification, id, timestamp: new Date() } });
+    
+    // Save to database for dashboard display (fire and forget)
+    try {
+      await fetch('/api/user/notifications', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          senderName: notification.sender.displayName,
+          senderPhoto: notification.sender.profilePhoto,
+          type: notification.type,
+          details: notification.details,
+          icon: notification.icon || 'bell',
+          deepLink: notification.deepLink,
+        }),
+      });
+    } catch (error) {
+      // Silently fail - notification is still shown to user
+      console.error('Failed to save notification:', error);
+    }
   }, []);
   
   const clearAll = useCallback(() => {

@@ -473,6 +473,25 @@ export const insertNotificationPreferencesSchema = createInsertSchema(notificati
   updatedAt: true,
 });
 
+// User notifications - stores all notifications for display on dashboard
+export const userNotifications = pgTable("user_notifications", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull(),
+  senderName: text("sender_name").notNull(),
+  senderPhoto: text("sender_photo"),
+  type: text("type").notNull(), // message, order, event, gift, payment, social, review, alert, success, info
+  details: text("details").notNull(),
+  icon: text("icon").default("bell"), // message, order, event, gift, payment, social, review, alert, success, info, bell
+  deepLink: text("deep_link"),
+  isRead: boolean("is_read").default(false),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertUserNotificationSchema = createInsertSchema(userNotifications).omit({
+  id: true,
+  createdAt: true,
+});
+
 // User payment methods
 export const paymentMethods = pgTable("payment_methods", {
   id: serial("id").primaryKey(),
@@ -1770,6 +1789,9 @@ export type InsertNotificationSubscription = z.infer<typeof insertNotificationSu
 
 export type NotificationPreference = typeof notificationPreferences.$inferSelect;
 export type InsertNotificationPreference = z.infer<typeof insertNotificationPreferencesSchema>;
+
+export type UserNotification = typeof userNotifications.$inferSelect;
+export type InsertUserNotification = z.infer<typeof insertUserNotificationSchema>;
 
 export type BusinessAccount = typeof businessAccounts.$inferSelect;
 export type InsertBusinessAccount = z.infer<typeof insertBusinessAccountSchema>;
