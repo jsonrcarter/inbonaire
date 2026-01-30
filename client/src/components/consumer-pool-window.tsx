@@ -271,12 +271,12 @@ export function ConsumerPoolWindow({
     
     doc.setFontSize(18);
     doc.setFont('helvetica', 'bold');
-    doc.text('POOL PAYMENT RECEIPT', pageWidth / 2, yPos, { align: 'center' });
+    doc.text('POOL SHARE RECEIPT', pageWidth / 2, yPos, { align: 'center' });
     yPos += lineHeight * 2;
     
     doc.setFontSize(10);
     doc.setFont('helvetica', 'normal');
-    doc.text(`Business: ${pool.business?.name || 'Pool Payment'}`, margin, yPos);
+    doc.text(`Business: ${pool.business?.name || 'Pool Share'}`, margin, yPos);
     yPos += lineHeight;
     doc.text(`Date: ${new Date().toLocaleDateString()}`, margin, yPos);
     yPos += lineHeight;
@@ -341,7 +341,7 @@ export function ConsumerPoolWindow({
     yPos += lineHeight * 2;
     
     doc.setFont('helvetica', 'normal');
-    doc.text('Thank you for using Pool Payment!', pageWidth / 2, yPos, { align: 'center' });
+    doc.text('Thank you for using Pool Share!', pageWidth / 2, yPos, { align: 'center' });
     
     doc.save(`pool-receipt-${pool.poolCode || 'receipt'}.pdf`);
     toast({ title: "Receipt downloaded" });
@@ -361,12 +361,12 @@ export function ConsumerPoolWindow({
     if (!pool) return;
     
     const joinUrl = `${window.location.origin}/join-pool/${pool.poolCode}`;
-    const shareText = `Join my pool payment at ${pool.business?.name || 'the restaurant'}!\n\nPool Code: ${pool.poolCode}\nOr scan the QR code to join instantly.`;
+    const shareText = `Join my Pool Share at ${pool.business?.name || 'the restaurant'}!\n\nPool Code: ${pool.poolCode}\nOr scan the QR code to join instantly.`;
     
     if (navigator.share) {
       try {
         await navigator.share({
-          title: 'Pool Payment Invite',
+          title: 'Pool Share Invite',
           text: shareText,
           url: joinUrl
         });
@@ -496,7 +496,7 @@ export function ConsumerPoolWindow({
     if (!canCheckout) return;
     toast({ 
       title: "Order completed!", 
-      description: "The pool payment has been finalized and closed." 
+      description: "The Pool Share has been finalized and closed." 
     });
     onClose();
   };
@@ -522,7 +522,7 @@ export function ConsumerPoolWindow({
                 <div className="p-2 rounded-lg bg-gradient-to-r from-purple-500 to-pink-500">
                   <Users className="h-5 w-5 text-white" />
                 </div>
-                Pool Payment
+                Pool Share
               </DialogTitle>
             </DialogHeader>
             <div className="mt-3 flex items-center justify-between">
@@ -563,7 +563,7 @@ export function ConsumerPoolWindow({
                   </div>
                   <div className="flex-1">
                     <div className="flex items-center gap-2">
-                      <p className="font-bold text-xl">{pool.business?.name || 'Pool Payment'}</p>
+                      <p className="font-bold text-xl">{pool.business?.name || 'Pool Share'}</p>
                       {poolCreatorIsBusinessOrEmployee && (
                         <Badge className="bg-gradient-to-r from-amber-500 to-orange-500 text-white border-0 text-xs px-2 py-0.5">
                           <Crown className="h-3 w-3 mr-1" />
@@ -615,12 +615,12 @@ export function ConsumerPoolWindow({
                     >
                       <div className="bg-background rounded-[10px] p-4">
                         <div className="flex items-center gap-4">
-                          {/* Profile Photo */}
-                          <Avatar className="h-14 w-14 border-2 border-white dark:border-gray-800 shadow-lg">
+                          {/* Profile Photo - 2.2x larger (h-14 w-14 = 56px → ~123px) */}
+                          <Avatar className="h-[123px] w-[123px] border-4 border-white dark:border-gray-800 shadow-lg">
                             {p.profilePhoto ? (
                               <AvatarImage src={p.profilePhoto} alt={p.name} />
                             ) : null}
-                            <AvatarFallback className={`text-lg font-bold bg-gradient-to-br ${gradientClass} text-white`}>
+                            <AvatarFallback className={`text-4xl font-bold bg-gradient-to-br ${gradientClass} text-white`}>
                               {p.name?.charAt(0)?.toUpperCase() || '?'}
                             </AvatarFallback>
                           </Avatar>
@@ -630,7 +630,7 @@ export function ConsumerPoolWindow({
                             <div className="flex items-center justify-between gap-2">
                               <div>
                                 <div className="flex items-center gap-2">
-                                  <p className={`font-semibold ${p.userId === user?.id ? 'text-purple-600 dark:text-purple-400' : ''}`}>
+                                  <p className={`font-semibold text-2xl ${p.userId === user?.id ? 'text-purple-600 dark:text-purple-400' : ''}`}>
                                     {p.name || 'Guest'} {p.userId === user?.id && '(You)'}
                                   </p>
                                   {/* Show Host badge for consumer who created the pool */}
@@ -712,8 +712,8 @@ export function ConsumerPoolWindow({
                           className={`p-3 rounded-lg border-l-4 border ${colorClass}`}
                         >
                           <div className="flex gap-3">
-                            {/* Item photo */}
-                            <div className="h-12 w-12 rounded-lg overflow-hidden bg-muted border-2 border-white dark:border-gray-800 shadow-sm flex-shrink-0">
+                            {/* Item photo - 40% larger (h-12 w-12 = 48px → 67px) */}
+                            <div className="h-[67px] w-[67px] rounded-lg overflow-hidden bg-muted border-2 border-white dark:border-gray-800 shadow-sm flex-shrink-0">
                               {item.itemImageUrl ? (
                                 <img 
                                   src={item.itemImageUrl} 
@@ -722,7 +722,7 @@ export function ConsumerPoolWindow({
                                 />
                               ) : (
                                 <div className="h-full w-full flex items-center justify-center">
-                                  <UtensilsCrossed className="h-5 w-5 text-muted-foreground" />
+                                  <UtensilsCrossed className="h-7 w-7 text-muted-foreground" />
                                 </div>
                               )}
                             </div>
@@ -1007,7 +1007,7 @@ export function ConsumerPoolWindow({
               <div className="rounded-xl border bg-gradient-to-br from-gray-50 to-white dark:from-gray-900 dark:to-gray-800 p-4 space-y-3">
                 {/* Business Header */}
                 <div className="text-center border-b pb-3 mb-3">
-                  <p className="font-bold text-lg">{pool.business?.name || 'Pool Payment'}</p>
+                  <p className="font-bold text-lg">{pool.business?.name || 'Pool Share'}</p>
                   {pool.business?.address && (
                     <p className="text-xs text-muted-foreground">{pool.business.address}</p>
                   )}

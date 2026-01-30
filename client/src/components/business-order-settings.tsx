@@ -301,7 +301,7 @@ export function BusinessOrderSettings({ businessId }: BusinessOrderSettingsProps
               <div>
                 <h3 className="font-medium">Open Tabs</h3>
                 <p className="text-sm text-muted-foreground">
-                  Allow customers to start tabs and split bills with pool payments
+                  Allow customers to start tabs and split bills with Pool Share
                 </p>
               </div>
             </div>

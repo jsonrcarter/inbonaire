@@ -484,7 +484,7 @@ export function PaymentDialog({
     
     if (poolPaymentMode) {
       toast({
-        title: "Pool Payment Successful",
+        title: "Pool Share Successful",
         description: `${poolMembers.length} members contributed ${formatCurrency(totalPoolContributions)}`,
       });
     } else if (paymentMethod === 'wallet') {
@@ -1027,7 +1027,7 @@ export function PaymentDialog({
               <div className="flex items-center justify-between">
                 <Label htmlFor="pool-toggle" className="font-medium flex items-center gap-2">
                   <Users className="h-4 w-4" />
-                  Pool Payment
+                  Pool Share
                 </Label>
                 <Switch
                   id="pool-toggle"

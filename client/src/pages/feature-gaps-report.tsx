@@ -92,7 +92,7 @@ export default function FeatureGapsReportPage() {
           <div>
             <h4 className="text-lg font-semibold text-gray-800 mb-3 border-b pb-2">Checkout/Orders</h4>
             <ol className="list-decimal list-inside space-y-2 text-gray-700 pl-4" start={17}>
-              <li className="line-through text-green-600"><strong>Pool Payment Collection</strong> - ✓ Completed (Jan 2026) - Full tracking with collectedAmount and participant payments</li>
+              <li className="line-through text-green-600"><strong>Pool Share Collection</strong> - ✓ Completed (Jan 2026) - Full tracking with collectedAmount and participant payments</li>
               <li className="line-through text-green-600"><strong>Gift Order Delivery</strong> - ✓ Completed (Jan 2026) - Full notification system with HTTP polling</li>
             </ol>
           </div>

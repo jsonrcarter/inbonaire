@@ -145,7 +145,7 @@ export function PoolWindow({
     
     doc.setFontSize(18);
     doc.setFont('helvetica', 'bold');
-    doc.text('POOL PAYMENT RECEIPT', pageWidth / 2, yPos, { align: 'center' });
+    doc.text('POOL SHARE RECEIPT', pageWidth / 2, yPos, { align: 'center' });
     yPos += lineHeight * 2;
     
     doc.setFontSize(10);

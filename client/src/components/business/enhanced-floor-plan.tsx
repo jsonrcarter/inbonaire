@@ -206,8 +206,8 @@ export function EnhancedFloorPlan({
     });
     
     toast({
-      title: "Pool Payment Tab Opened",
-      description: `Table ${table.number} now has an open pool payment tab`,
+      title: "Pool Share Tab Opened",
+      description: `Table ${table.number} now has an open Pool Share tab`,
     });
     
     return tabId;
@@ -1103,9 +1103,9 @@ export function EnhancedFloorPlan({
               return (
                 <div className="p-3 bg-green-50 dark:bg-green-950/20 rounded-lg border border-green-200 dark:border-green-800">
                   <div className="flex items-center justify-between mb-2">
-                    <Label className="text-green-700 dark:text-green-300 font-medium">Open Tab / Pool Payment</Label>
+                    <Label className="text-green-700 dark:text-green-300 font-medium">Open Tab / Pool Share</Label>
                     <Badge variant="outline" className="bg-green-100 text-green-700 border-green-300">
-                      {tableTab?.isPoolPayment ? 'Pool Payment' : tableTab ? 'Active Tab' : 'Occupied'}
+                      {tableTab?.isPoolPayment ? 'Pool Share' : tableTab ? 'Active Tab' : 'Occupied'}
                     </Badge>
                   </div>
                   {tableTab?.poolCode && (

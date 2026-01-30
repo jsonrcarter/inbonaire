@@ -442,8 +442,8 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
         })));
       }
       toast({ 
-        title: "Pool Payment Tab Active",
-        description: `Table ${table.tableNumber} has an open pool payment tab (Code: ${tab.poolCode})`
+        title: "Pool Share Tab Active",
+        description: `Table ${table.tableNumber} has an open Pool Share tab (Code: ${tab.poolCode})`
       });
     }
   };
@@ -2510,10 +2510,10 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
                     Paid via {paymentMethod}
                   </p>
                   
-                  {/* Pool Payment QR Code (only for pool share orders) */}
+                  {/* Pool Share QR Code (only for pool share orders) */}
                   {lastOrder.poolCode && (
                     <div className="border-t pt-3 mt-3">
-                      <p className="text-xs text-center text-muted-foreground mb-2">Pool Payment Code</p>
+                      <p className="text-xs text-center text-muted-foreground mb-2">Pool Share Code</p>
                       <div className="flex justify-center">
                         <div className="p-3 bg-white rounded-lg shadow-sm">
                           <svg viewBox="0 0 100 100" className="w-24 h-24">
@@ -2539,7 +2539,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
                         </div>
                       </div>
                       <p className="text-center mt-2 font-mono text-lg font-bold tracking-widest">{lastOrder.poolCode}</p>
-                      <p className="text-xs text-center text-muted-foreground">Scan or share to join pool payment</p>
+                      <p className="text-xs text-center text-muted-foreground">Scan or share to join Pool Share</p>
                     </div>
                   )}
                 </>

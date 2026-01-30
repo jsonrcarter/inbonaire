@@ -219,7 +219,7 @@ export function CheckoutWizard({
       setShowPoolMode(true);
       setPoolCode(pool.poolCode || '');
       queryClient.invalidateQueries({ queryKey: ['/api/pool-shares'] });
-      toast({ title: "Pool Payment Started", description: `Share code ${pool.poolCode} with friends` });
+      toast({ title: "Pool Share Started", description: `Share code ${pool.poolCode} with friends` });
     },
     onError: (error: Error) => {
       // Mark as failed to prevent infinite retry loop
@@ -809,7 +809,7 @@ TOTAL: ${formatCurrency(total)}
         <DialogHeader className="p-6 pb-0">
           <DialogTitle className="flex items-center gap-2" data-testid="checkout-title">
             <ShoppingBag className="h-5 w-5" />
-            {orderType === 'pool-sharing' ? 'Pool Payment' : t('checkout.orderSummary')}
+            {orderType === 'pool-sharing' ? 'Pool Share' : t('checkout.orderSummary')}
           </DialogTitle>
           <DialogDescription>
             {businessName} • {items.reduce((sum, i) => sum + i.quantity, 0)} items
@@ -824,7 +824,7 @@ TOTAL: ${formatCurrency(total)}
                 <Users className="h-10 w-10 text-primary" />
               </div>
               <div className="space-y-2">
-                <h3 className="text-xl font-bold">Pool Payment Active</h3>
+                <h3 className="text-xl font-bold">Pool Share Active</h3>
                 <p className="text-muted-foreground max-w-sm">
                   Your pool is ready! Share the code with friends so they can join and split the bill together.
                 </p>
@@ -1270,7 +1270,7 @@ TOTAL: ${formatCurrency(total)}
                         {poolCreationFailed ? (
                           <div className="space-y-3">
                             <div className="p-3 bg-destructive/10 rounded-lg border border-destructive/30">
-                              <p className="text-sm text-destructive font-medium">Unable to create pool payment</p>
+                              <p className="text-sm text-destructive font-medium">Unable to create Pool Share</p>
                               <p className="text-sm text-muted-foreground mt-1">
                                 You can only participate in up to 2 active pools at a time. Please complete or leave an existing pool first.
                               </p>
@@ -1587,7 +1587,7 @@ TOTAL: ${formatCurrency(total)}
                         ) : (
                           <Users className="h-4 w-4 mr-2" />
                         )}
-                        {activePoolData ? 'View Pool' : 'Pool Payment'}
+                        {activePoolData ? 'View Pool' : 'Pool Share'}
                       </Button>
                       <Button variant="outline" className="flex-1" onClick={() => setShowSplitPayment(true)}
                         data-testid="btn-split-payment">
@@ -1742,7 +1742,7 @@ TOTAL: ${formatCurrency(total)}
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
                       <Users className="h-5 w-5 text-primary" />
-                      <span className="font-medium">Pool Payment</span>
+                      <span className="font-medium">Pool Share</span>
                     </div>
                     <Button variant="ghost" size="sm" onClick={() => setShowPoolMode(false)}
                       data-testid="btn-exit-pool">

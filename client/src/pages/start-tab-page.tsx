@@ -155,7 +155,7 @@ export default function StartTabPage() {
                 <div className="p-4 bg-blue-50 dark:bg-blue-950/30 rounded-lg border border-blue-200 dark:border-blue-800">
                   <div className="flex items-center gap-2 text-blue-700 dark:text-blue-300 mb-2">
                     <Users className="h-5 w-5" />
-                    <span className="font-medium">Pool Payment</span>
+                    <span className="font-medium">Pool Share</span>
                   </div>
                   <p className="text-sm text-muted-foreground">
                     Start a tab to order items and split the bill with friends. Everyone can contribute to the payment.

@@ -437,7 +437,7 @@ function PaymentDialog({
     if (poolPaymentMode) {
       const unpaidMembers = poolMembers.filter(m => !m.paid);
       if (unpaidMembers.length > 0) {
-        toast({ title: "Pool Payment Incomplete", description: `${unpaidMembers.length} member(s) still need to pay`, variant: "destructive" });
+        toast({ title: "Pool Share Incomplete", description: `${unpaidMembers.length} member(s) still need to pay`, variant: "destructive" });
         return;
       }
       
@@ -466,7 +466,7 @@ function PaymentDialog({
         };
         onPaymentComplete(paymentData);
         setIsProcessing(false);
-        toast({ title: "Pool Payment Successful", description: `${poolMembers.length} members contributed ${formatCurrency(totalPoolContributions)}` });
+        toast({ title: "Pool Share Successful", description: `${poolMembers.length} members contributed ${formatCurrency(totalPoolContributions)}` });
         onClose();
       }, 1500);
       return;
@@ -614,7 +614,7 @@ function PaymentDialog({
           <TabsContent value="payment" className="space-y-6">
             <div className="flex items-center justify-between p-3 bg-muted rounded-lg">
               <div>
-                <p className="font-medium">Pool Payment</p>
+                <p className="font-medium">Pool Share</p>
                 <p className="text-sm text-muted-foreground">Split bill among multiple guests</p>
               </div>
               <Switch checked={poolPaymentMode} onCheckedChange={setPoolPaymentMode} />
