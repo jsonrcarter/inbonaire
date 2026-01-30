@@ -277,6 +277,18 @@ export function RestaurantLayout({
   const [giftItem, setGiftItem] = useState<{name: string; price: string; imageUrl?: string; id: number; type: 'menu_item' | 'service' | 'product'} | null>(null);
   const [popupQuantity, setPopupQuantity] = useState(1);
 
+  // Check for checkout query param to auto-open checkout wizard
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('checkout') === 'true' && getTotalItems() > 0) {
+      setIsOrderPopupOpen(true);
+      // Remove the query param from URL without refreshing
+      const url = new URL(window.location.href);
+      url.searchParams.delete('checkout');
+      window.history.replaceState({}, '', url.pathname);
+    }
+  }, []);
+
   // Fetch modifier groups for selected menu item
   const { data: menuItemModifierGroups = [] } = useQuery<any[]>({
     queryKey: ['/api/menu-items', selectedMenuItem?.id, 'modifier-groups'],
@@ -451,6 +463,8 @@ export function RestaurantLayout({
           className="fixed bottom-[calc(var(--bottom-nav-height)+1rem)] left-4 z-50 w-16 h-16 rounded-full shadow-lg bg-primary hover:bg-primary/90 text-white"
           size="lg"
           onClick={() => setIsOrderPopupOpen(true)}
+          data-testid="floating-cart-button"
+          aria-label="View Cart"
         >
           <div className="flex flex-col items-center">
             <ShoppingCart className="h-6 w-6" />

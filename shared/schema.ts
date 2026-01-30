@@ -1008,7 +1008,7 @@ export const newOrderStatusEnum = pgEnum('new_order_status', [
   'REJECTED'
 ]);
 
-export const serviceTypeEnum = pgEnum('service_type', ['PICKUP', 'DELIVERY', 'DINE_IN']);
+export const serviceTypeEnum = pgEnum('service_type', ['PICKUP', 'DELIVERY', 'DINE_IN', 'GIFT', 'SERVICE']);
 export const newPaymentStatusEnum = pgEnum('new_payment_status', ['PENDING', 'PAID', 'FAILED', 'REFUNDED']);
 
 // Enhanced Orders schema for comprehensive ordering system

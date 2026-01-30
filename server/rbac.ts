@@ -274,9 +274,33 @@ export function rbacMiddleware(allowedRoles: UserRole[]) {
  * Authentication middleware for all protected routes
  * This simply ensures the user is logged in before proceeding
  */
-export function authMiddleware(req: Request, res: Response, next: NextFunction) {
-  if (!req.session.userId) {
+export async function authMiddleware(req: Request, res: Response, next: NextFunction) {
+  // Check both passport auth (req.isAuthenticated/req.user) and session-based auth (req.session.userId)
+  const isPassportAuth = req.isAuthenticated && req.isAuthenticated() && req.user;
+  const isSessionAuth = req.session && req.session.userId;
+  
+  if (!isPassportAuth && !isSessionAuth) {
     return res.status(401).json({ error: 'Authentication required' });
+  }
+  
+  // If passport auth, ensure req.session.userId is also set for consistency
+  if (isPassportAuth && !isSessionAuth && req.user) {
+    req.session.userId = (req.user as any).id;
+  }
+  
+  // If session auth but no req.user, fetch and set the user for route handlers
+  if (!req.user && isSessionAuth) {
+    try {
+      const user = await storage.getUser(req.session.userId);
+      if (user) {
+        req.user = user;
+      } else {
+        return res.status(401).json({ error: 'User not found' });
+      }
+    } catch (error) {
+      logger.error('Error fetching user in authMiddleware:', error);
+      return res.status(500).json({ error: 'Authentication error' });
+    }
   }
   
   next();

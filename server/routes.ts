@@ -7518,6 +7518,42 @@ app.post("/api/business/setup", async (req, res) => {
       
       const totalAmount = subtotal + taxAmount + deliveryFee + transactionFee;
 
+      // Handle wallet payment validation and deduction
+      let walletPaymentProcessed = false;
+      if (paymentMethod === 'wallet') {
+        const user = await storage.getUser(req.user.id);
+        if (!user) {
+          return res.status(404).json({ error: 'User not found' });
+        }
+        
+        const walletBalance = parseFloat(user.walletBalance || '0');
+        if (walletBalance < totalAmount) {
+          return res.status(400).json({ 
+            error: 'Insufficient wallet balance',
+            currentBalance: walletBalance,
+            requiredAmount: totalAmount,
+            shortfall: totalAmount - walletBalance
+          });
+        }
+        
+        // Deduct from wallet
+        const newBalance = walletBalance - totalAmount;
+        await storage.updateUser(req.user.id, { 
+          walletBalance: newBalance.toFixed(2) 
+        });
+        
+        // Log wallet transaction
+        await storage.createWalletTransaction({
+          userId: req.user.id,
+          type: 'ORDER_PAYMENT',
+          amount: (-totalAmount).toFixed(2),
+          description: `Order payment - ${businessId}`,
+          status: 'completed'
+        });
+        
+        walletPaymentProcessed = true;
+      }
+
       // Generate unique order number
       const orderNumber = `ORD-${Date.now()}-${Math.random().toString(36).substr(2, 9).toUpperCase()}`;
       
@@ -7543,7 +7579,7 @@ app.post("/api/business/setup", async (req, res) => {
         isRush: priority === 'RUSH',
         tableId: tableId || null,
         status: 'PENDING',
-        paymentStatus: 'PENDING'
+        paymentStatus: walletPaymentProcessed ? 'PAID' : 'PENDING'
       };
 
       const order = await storage.createOrder(orderData);
@@ -9831,65 +9867,6 @@ app.post("/api/business/setup", async (req, res) => {
     } catch (error) {
       console.error('Error fetching menu items:', error);
       res.status(500).json({ error: 'Failed to fetch menu items' });
-    }
-  });
-
-  // Create Order API
-  app.post('/api/orders', authMiddleware, async (req, res) => {
-    try {
-      const {
-        businessId,
-        customerName,
-        phoneNumber,
-        serviceType,
-        items,
-        subtotal,
-        tax,
-        serviceFee,
-        total,
-        specialInstructions,
-        deliveryAddress,
-        tableNumber,
-        tableId,
-        isGroupOrder,
-        groupOrderToken,
-        priority
-      } = req.body;
-
-      // Generate order number
-      const prefix = serviceType === 'DINE_IN' ? 'T' : serviceType === 'PICKUP' ? 'P' : 'D';
-      const orderNumber = `${prefix}${Math.floor(1000 + Math.random() * 9000)}`;
-
-      // Create order object (would be saved to database in real implementation)
-      const order = {
-        id: Math.floor(Math.random() * 10000),
-        orderNumber,
-        businessId,
-        userId: req.user?.id,
-        customerName,
-        phoneNumber,
-        serviceType,
-        status: 'PENDING',
-        items,
-        subtotal,
-        tax,
-        serviceFee,
-        total,
-        specialInstructions,
-        deliveryAddress,
-        tableNumber,
-        tableId: tableId || null,
-        isGroupOrder,
-        groupOrderToken,
-        isRush: priority === 'RUSH',
-        priority: priority || 'NORMAL',
-        createdAt: new Date(),
-        estimatedReadyTime: new Date(Date.now() + 30 * 60 * 1000) // 30 minutes from now
-      };
-
-      res.status(201).json(order);
-    } catch (error) {
-      res.status(500).json({ error: 'Failed to create order' });
     }
   });
 

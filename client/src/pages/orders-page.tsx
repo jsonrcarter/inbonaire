@@ -157,6 +157,17 @@ export default function OrdersPage() {
     enabled: !!user,
   });
 
+  // Fetch open tabs from API - moved here to follow hooks rules
+  const { data: apiOpenTabs = [], isLoading: loadingTabs, refetch: refetchTabs } = useQuery<any[]>({
+    queryKey: ['/api/user/open-tabs'],
+    enabled: !!user,
+  });
+  
+  // Fallback to local store if API returns empty
+  const allLocalTabs = useOpenTabsStore((state) => state.tabs);
+  const localOpenTabs = allLocalTabs.filter((tab) => tab.status === 'active');
+  const localCloseTab = useOpenTabsStore((state) => state.closeTab);
+
   const getStatusIcon = (status: string) => {
     switch (status) {
       case 'COMPLETED':
@@ -480,17 +491,6 @@ export default function OrdersPage() {
     );
   }
 
-  // Fetch open tabs from API
-  const { data: apiOpenTabs = [], isLoading: loadingTabs, refetch: refetchTabs } = useQuery<any[]>({
-    queryKey: ['/api/user/open-tabs'],
-    enabled: !!user,
-  });
-  
-  // Fallback to local store if API returns empty
-  const allLocalTabs = useOpenTabsStore((state) => state.tabs);
-  const localOpenTabs = allLocalTabs.filter((tab) => tab.status === 'active');
-  const localCloseTab = useOpenTabsStore((state) => state.closeTab);
-  
   const realOpenTabs = apiOpenTabs.length > 0 ? apiOpenTabs : localOpenTabs;
   
   // Demo open tabs for preview when no real tabs exist

@@ -550,53 +550,24 @@ export function CheckoutWizard({
     
     setIsProcessing(true);
     
-    await new Promise(resolve => setTimeout(resolve, 1500));
-    
-    const transactionId = generateTransactionId();
-    const order = {
-      transactionId,
-      businessId,
-      businessName,
-      items,
-      subtotal,
-      tipAmount,
-      deliveryFee,
-      bookingFee,
-      transactionFee: isBusinessPOS ? 0 : transactionFee,
-      total,
-      orderType,
-      paymentMethod: showPoolMode ? 'pool' : showSplitPayment ? 'split' : paymentMethod,
-      poolMembers: showPoolMode ? poolMembers : undefined,
-      splitPayments: showSplitPayment ? splitPayments : undefined,
-      bookingDate,
-      bookingTime,
-      partySize: orderType === 'dine-in' ? partySize : undefined,
-      deliveryAddress: orderType === 'delivery' ? deliveryAddress : undefined,
-      serviceAddress: orderType === 'mobile-service' ? serviceAddress : undefined,
-      customerName,
-      customerPhone,
-      orderNotes,
-      isGift: orderType === 'gift',
-      recipientName: orderType === 'gift' ? (giftRecipient?.displayName || recipientName) : undefined,
-      recipientId: orderType === 'gift' ? giftRecipient?.id : undefined,
-      recipientProfileNumber: orderType === 'gift' ? giftRecipient?.profileNumber : undefined,
-      giftMessage: orderType === 'gift' ? giftMessage : undefined,
-      timestamp: new Date(),
-    };
-    
-    setOrderData(order);
-    setOrderPlaced(true);
-    setIsProcessing(false);
-    setCurrentTab('receipt');
-    
-    if (orderType === 'open-tab') {
-      // Create tab via API for persistence
-      try {
-        const response = await fetch('/api/user/open-tabs', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          credentials: 'include',
-          body: JSON.stringify({
+    try {
+      const mapOrderTypeToServiceType = (type: string): string => {
+        switch (type) {
+          case 'dine-in': return 'DINE_IN';
+          case 'takeout': return 'PICKUP';
+          case 'pickup': return 'PICKUP';
+          case 'delivery': return 'DELIVERY';
+          case 'mobile-service': return 'SERVICE';
+          default: return 'PICKUP';
+        }
+      };
+
+      let apiOrder: any = null;
+      let transactionId = generateTransactionId();
+
+      if (orderType === 'open-tab') {
+        try {
+          const response = await apiRequest('POST', '/api/user/open-tabs', {
             businessId: businessId as number,
             businessName,
             items: items.map(item => ({
@@ -607,13 +578,10 @@ export function CheckoutWizard({
             total,
             customerName,
             customerPhone
-          })
-        });
-        
-        if (response.ok) {
-          toast({ title: "Tab Opened", description: `Your tab has been started. Tab ID: ${transactionId}` });
-        } else {
-          // Fallback to local store if API fails
+          });
+          apiOrder = await response.json();
+          toast({ title: "Tab Opened", description: `Your tab has been started.` });
+        } catch (tabError) {
           const addTab = useOpenTabsStore.getState().addTab;
           addTab({
             businessId: businessId as number,
@@ -627,29 +595,115 @@ export function CheckoutWizard({
             customerName,
             customerPhone
           });
-          toast({ title: "Tab Opened (Offline)", description: `Your tab has been started locally. Tab ID: ${transactionId}` });
+          toast({ title: "Tab Opened (Offline)", description: `Your tab has been started locally.` });
         }
-      } catch (error) {
-        // Fallback to local store on network error
-        const addTab = useOpenTabsStore.getState().addTab;
-        addTab({
+      } else if (orderType === 'gift') {
+        const orderPayload = {
           businessId: businessId as number,
-          businessName,
           items: items.map(item => ({
-            name: item.name,
+            id: parseInt(item.id),
             quantity: item.quantity,
-            price: item.price
+            price: item.price.toString(),
+            specialInstructions: item.note
           })),
-          total,
-          customerName,
-          customerPhone
-        });
-        toast({ title: "Tab Opened (Offline)", description: `Your tab has been started locally. Tab ID: ${transactionId}` });
+          serviceType: 'GIFT',
+          specialInstructions: `Gift for: ${giftRecipient?.displayName || recipientName}. Message: ${giftMessage || 'Enjoy!'}`,
+          paymentMethod: 'wallet',
+          isGift: true,
+          giftRecipientId: giftRecipient?.id,
+          giftRecipientName: giftRecipient?.displayName || recipientName,
+          giftMessage: giftMessage
+        };
+        
+        const response = await apiRequest('POST', '/api/orders', orderPayload);
+        apiOrder = await response.json();
+        transactionId = apiOrder.order?.orderNumber || apiOrder.orderNumber || transactionId;
+        queryClient.invalidateQueries({ queryKey: ['/api/user/orders'] });
+        toast({ title: "Gift Sent!", description: `Your gift has been sent to ${giftRecipient?.displayName || recipientName}` });
+      } else {
+        const effectivePaymentMethod = showPoolMode ? 'pool' : showSplitPayment ? 'split' : paymentMethod;
+        
+        const orderPayload = {
+          businessId: businessId as number,
+          items: items.map(item => ({
+            id: parseInt(item.id),
+            quantity: item.quantity,
+            price: item.price.toString(),
+            specialInstructions: item.note
+          })),
+          serviceType: mapOrderTypeToServiceType(orderType),
+          specialInstructions: orderNotes,
+          deliveryAddress: orderType === 'delivery' ? deliveryAddress : undefined,
+          paymentMethod: effectivePaymentMethod,
+          poolMembers: showPoolMode ? poolMembers.map(m => ({
+            name: m.name,
+            contribution: m.contribution,
+            paid: m.paid,
+            linkedUserId: m.linkedUserId,
+            paymentMethod: m.paymentMethod
+          })) : undefined,
+          isGroupOrder: false,
+          priority: 'NORMAL'
+        };
+        
+        const response = await apiRequest('POST', '/api/orders', orderPayload);
+        apiOrder = await response.json();
+        transactionId = apiOrder.order?.orderNumber || apiOrder.orderNumber || transactionId;
+        
+        queryClient.invalidateQueries({ queryKey: ['/api/user/orders'] });
+        
+        if (showPoolMode && apiOrder.poolShare) {
+          toast({ title: "Pool Order Created", description: `Share code ${apiOrder.poolShare.code} with friends to split the bill` });
+        } else {
+          toast({ title: t('checkout.orderPlaced'), description: `${t('checkout.orderNumber')}: ${transactionId}` });
+        }
       }
-    } else if (orderType === 'pool-sharing') {
-      toast({ title: "Pool Order Created", description: `Share code ${poolCode} with friends to split the bill` });
-    } else {
-      toast({ title: t('checkout.orderPlaced'), description: `${t('checkout.orderNumber')}: ${transactionId}` });
+
+      const order = {
+        transactionId,
+        orderId: apiOrder?.order?.id || apiOrder?.id,
+        businessId,
+        businessName,
+        items,
+        subtotal,
+        tipAmount,
+        deliveryFee,
+        bookingFee,
+        transactionFee: isBusinessPOS ? 0 : transactionFee,
+        total,
+        orderType,
+        paymentMethod: showPoolMode ? 'pool' : showSplitPayment ? 'split' : paymentMethod,
+        poolMembers: showPoolMode ? poolMembers : undefined,
+        poolShare: apiOrder?.poolShare,
+        splitPayments: showSplitPayment ? splitPayments : undefined,
+        bookingDate,
+        bookingTime,
+        partySize: orderType === 'dine-in' ? partySize : undefined,
+        deliveryAddress: orderType === 'delivery' ? deliveryAddress : undefined,
+        serviceAddress: orderType === 'mobile-service' ? serviceAddress : undefined,
+        customerName,
+        customerPhone,
+        orderNotes,
+        isGift: orderType === 'gift',
+        recipientName: orderType === 'gift' ? (giftRecipient?.displayName || recipientName) : undefined,
+        recipientId: orderType === 'gift' ? giftRecipient?.id : undefined,
+        recipientProfileNumber: orderType === 'gift' ? giftRecipient?.profileNumber : undefined,
+        giftMessage: orderType === 'gift' ? giftMessage : undefined,
+        timestamp: new Date(),
+      };
+      
+      setOrderData(order);
+      setOrderPlaced(true);
+      setCurrentTab('receipt');
+    } catch (error: any) {
+      console.error('Order placement error:', error);
+      toast({ 
+        title: "Order Failed", 
+        description: error.message || "Failed to place order. Please try again.", 
+        variant: "destructive" 
+      });
+    } finally {
+      setIsProcessing(false);
     }
   };
   
