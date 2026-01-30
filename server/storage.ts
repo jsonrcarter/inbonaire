@@ -7633,15 +7633,15 @@ export class DatabaseStorage implements IStorage {
   // Friendship methods for gift recipient selection
   async getUserFriends(userId: number): Promise<any[]> {
     // Get all accepted friendships where user is either sender or receiver
-    const friendships = await db.select().from(friendships as any)
+    const friendshipRecords = await db.select().from(friendships)
       .where(and(
-        sql`(${userId} = user_id OR ${userId} = friend_id)`,
-        eq((friendships as any).status, 'ACCEPTED')
+        sql`(${userId} = ${friendships.requesterId} OR ${userId} = ${friendships.addresseeId})`,
+        eq(friendships.status, 'ACCEPTED')
       ));
     
     // Get friend user IDs
-    const friendIds = friendships.map((f: any) => 
-      f.userId === userId ? f.friendId : f.userId
+    const friendIds = friendshipRecords.map((f: any) => 
+      f.requesterId === userId ? f.addresseeId : f.requesterId
     );
     
     if (friendIds.length === 0) return [];

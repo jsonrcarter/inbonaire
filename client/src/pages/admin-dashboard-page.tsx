@@ -240,9 +240,12 @@ function UserManagementTab() {
   const [roleDialogOpen, setRoleDialogOpen] = useState(false);
   const [newRole, setNewRole] = useState("");
 
-  const { data: users = [], isLoading, refetch } = useQuery<AdminUser[]>({
+  const { data: usersData, isLoading, refetch } = useQuery<{ users: AdminUser[], total: number } | AdminUser[]>({
     queryKey: ['/api/admin/users'],
   });
+  
+  // Handle both wrapped {users: [...]} and array format for backwards compatibility
+  const users: AdminUser[] = Array.isArray(usersData) ? usersData : (usersData?.users || []);
 
   const suspendMutation = useMutation({
     mutationFn: async (userId: number) => {
