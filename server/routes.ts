@@ -10920,41 +10920,6 @@ app.post("/api/business/setup", async (req, res) => {
     }
   });
 
-  // Group Order Join API
-  app.post('/api/orders/join-group', authMiddleware, async (req, res) => {
-    try {
-      const { groupOrderToken, items, customerName } = req.body;
-
-      if (!groupOrderToken) {
-        return res.status(400).json({ error: 'Group order token required' });
-      }
-
-      // Mock group order join
-      const groupOrder = {
-        token: groupOrderToken,
-        participantId: Math.floor(Math.random() * 10000),
-        customerName,
-        items,
-        addedAt: new Date(),
-        status: 'ADDED'
-      };
-
-      // Broadcast group order update via WebSocket
-      wss.clients.forEach(client => {
-        if (client.readyState === WebSocket.OPEN) {
-          client.send(JSON.stringify({
-            type: 'GROUP_ORDER_UPDATE',
-            data: groupOrder
-          }));
-        }
-      });
-
-      res.json(groupOrder);
-    } catch (error) {
-      res.status(500).json({ error: 'Failed to join group order' });
-    }
-  });
-
   // Real-time Payment Pool API
   app.post('/api/payments/pool/join', authMiddleware, async (req, res) => {
     try {
