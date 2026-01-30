@@ -123,13 +123,14 @@ function SlideInPopup({
     <div
       className={cn(
         "fixed top-4 right-4 z-[9999] cursor-pointer",
-        "w-[160px] min-h-[200px] max-h-[350px]",
-        "bg-white dark:bg-gray-900 border-2 border-primary/30 rounded-xl",
-        "shadow-2xl shadow-black/20 dark:shadow-black/40",
-        "backdrop-blur-none",
+        "w-[180px] min-h-[200px] max-h-[320px]",
+        "bg-white dark:bg-zinc-900",
+        "border-2 border-primary rounded-xl",
+        "shadow-[0_8px_30px_rgb(0,0,0,0.35)] dark:shadow-[0_8px_30px_rgb(0,0,0,0.6)]",
         "transform-gpu will-change-transform",
-        "flex flex-col items-center p-4 overflow-hidden",
-        "hover:border-primary/50 transition-all duration-150",
+        "flex flex-col items-center p-4",
+        "hover:border-primary/80 hover:scale-[1.02] transition-all duration-150",
+        "active:scale-[0.98]",
         isAnimatingOut 
           ? "animate-slide-out-right" 
           : "animate-slide-in-right"
@@ -143,36 +144,36 @@ function SlideInPopup({
       role="alert"
       aria-live="polite"
     >
-      <Avatar className="h-14 w-14 flex-shrink-0 border-2 border-primary/30 mb-2">
+      <Avatar className="h-12 w-12 flex-shrink-0 border-2 border-primary/50 mb-2">
         <AvatarImage 
           src={notification.sender.profilePhoto} 
           alt={notification.sender.displayName}
           loading="eager"
         />
-        <AvatarFallback className="bg-primary/10 text-primary text-base font-medium">
+        <AvatarFallback className="bg-primary text-white text-base font-bold">
           {notification.sender.displayName.charAt(0).toUpperCase()}
         </AvatarFallback>
       </Avatar>
       
-      <p className="text-xs font-semibold text-gray-900 dark:text-white text-center truncate w-full mb-1">
+      <p className="text-xs font-bold text-gray-900 dark:text-white text-center w-full mb-1 truncate px-1">
         {notification.sender.displayName}
       </p>
       
-      <div className="flex items-center justify-center gap-1.5 mb-2 px-2 py-1 bg-primary/10 rounded-full">
-        <IconComponent className="h-3.5 w-3.5 text-primary flex-shrink-0" />
-        <span className="text-[10px] font-semibold text-primary truncate max-w-[100px]">
-          {notification.type}
+      <div className="flex items-center justify-center gap-1.5 mb-2 px-2 py-1 bg-primary text-white rounded-full max-w-full">
+        <IconComponent className="h-3 w-3 flex-shrink-0" />
+        <span className="text-[10px] font-semibold truncate">
+          {notification.type.length > 18 ? notification.type.slice(0, 18) + '...' : notification.type}
         </span>
       </div>
       
-      <div className="flex-1 overflow-hidden w-full min-h-0">
-        <p className="text-[11px] text-gray-600 dark:text-gray-300 text-center line-clamp-5 leading-relaxed">
+      <div className="flex-1 w-full min-h-0 overflow-hidden px-1">
+        <p className="text-[11px] text-gray-700 dark:text-gray-200 text-center leading-relaxed overflow-hidden" style={{ display: '-webkit-box', WebkitLineClamp: 4, WebkitBoxOrient: 'vertical' }}>
           {notification.details}
         </p>
       </div>
       
-      <div className="mt-2 pt-2 w-full border-t border-gray-200 dark:border-gray-700">
-        <div className="text-[10px] text-primary font-semibold text-center animate-pulse">
+      <div className="mt-auto pt-2 w-full border-t border-primary/30 flex-shrink-0">
+        <div className="text-[10px] text-primary font-bold text-center animate-pulse">
           Tap to dismiss
         </div>
       </div>
