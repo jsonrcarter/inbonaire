@@ -690,7 +690,7 @@ export function ConsumerPoolWindow({
                     Order Items ({displayItems.length})
                   </Label>
                   
-                  <div className="space-y-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     {displayItems.map((item: any, index: number) => {
                       const colors = [
                         'border-l-violet-500 bg-violet-50 dark:bg-violet-950/30',
@@ -709,80 +709,72 @@ export function ConsumerPoolWindow({
                       return (
                         <div 
                           key={item.id} 
-                          className={`p-4 rounded-lg border-l-4 border ${colorClass}`}
+                          className={`p-3 rounded-lg border-l-4 border ${colorClass}`}
                         >
-                          <div className="flex gap-4">
-                            {/* Photos */}
-                            <div className="flex gap-2 flex-shrink-0">
-                              {/* Person who added */}
-                              <Avatar className="h-14 w-14 border-2 border-white dark:border-gray-800 shadow-md">
-                                {item.addedByProfilePhoto ? (
-                                  <AvatarImage src={item.addedByProfilePhoto} alt={item.addedByDisplayName} />
-                                ) : null}
-                                <AvatarFallback className="text-sm font-semibold">
-                                  {item.addedByDisplayName?.charAt(0)?.toUpperCase() || '?'}
-                                </AvatarFallback>
-                              </Avatar>
-                              
-                              {/* Item photo */}
-                              <div className="h-14 w-14 rounded-lg overflow-hidden bg-muted border-2 border-white dark:border-gray-800 shadow-md flex-shrink-0">
-                                {item.itemImageUrl ? (
-                                  <img 
-                                    src={item.itemImageUrl} 
-                                    alt={item.itemName} 
-                                    className="h-full w-full object-cover"
-                                  />
-                                ) : (
-                                  <div className="h-full w-full flex items-center justify-center">
-                                    <UtensilsCrossed className="h-6 w-6 text-muted-foreground" />
-                                  </div>
-                                )}
-                              </div>
+                          <div className="flex gap-3">
+                            {/* Item photo */}
+                            <div className="h-12 w-12 rounded-lg overflow-hidden bg-muted border-2 border-white dark:border-gray-800 shadow-sm flex-shrink-0">
+                              {item.itemImageUrl ? (
+                                <img 
+                                  src={item.itemImageUrl} 
+                                  alt={item.itemName} 
+                                  className="h-full w-full object-cover"
+                                />
+                              ) : (
+                                <div className="h-full w-full flex items-center justify-center">
+                                  <UtensilsCrossed className="h-5 w-5 text-muted-foreground" />
+                                </div>
+                              )}
                             </div>
 
                             {/* Item Details */}
                             <div className="flex-1 min-w-0">
-                              <div className="flex items-start justify-between gap-2">
-                                <div className="min-w-0">
-                                  <p className="font-bold">
+                              <div className="flex items-start justify-between gap-1">
+                                <div className="min-w-0 flex-1">
+                                  <p className="font-semibold text-sm truncate">
                                     {item.quantity}x {item.itemName}
                                   </p>
-                                  <p className="text-sm text-muted-foreground">
-                                    Added by {item.addedByDisplayName}
-                                  </p>
+                                  <div className="flex items-center gap-1 mt-0.5">
+                                    <Avatar className="h-4 w-4">
+                                      {item.addedByProfilePhoto ? (
+                                        <AvatarImage src={item.addedByProfilePhoto} alt={item.addedByDisplayName} />
+                                      ) : null}
+                                      <AvatarFallback className="text-[8px]">
+                                        {item.addedByDisplayName?.charAt(0)?.toUpperCase() || '?'}
+                                      </AvatarFallback>
+                                    </Avatar>
+                                    <span className="text-xs text-muted-foreground truncate">
+                                      {item.addedByDisplayName}
+                                    </span>
+                                  </div>
                                   {item.size && (
-                                    <p className="text-xs text-muted-foreground">
-                                      Size: {item.size}
+                                    <p className="text-xs text-muted-foreground mt-0.5">
+                                      {item.size}
                                     </p>
                                   )}
                                 </div>
-                                <div className="flex flex-col items-end gap-1">
-                                  <span className="font-bold text-lg flex-shrink-0">
-                                    {formatCurrency(parseFloat(item.itemPrice || item.price) * item.quantity)}
-                                  </span>
-                                  {/* Remove button */}
-                                  {itemCanBeRemoved && (
-                                    <Button
-                                      variant="ghost"
-                                      size="sm"
-                                      className="h-7 px-2 text-red-500 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-950/30"
-                                      onClick={() => handleRemoveItem(item.id)}
-                                    >
-                                      <Trash2 className="h-4 w-4 mr-1" />
-                                      {timeRemaining && (
-                                        <span className="text-xs">{timeRemaining}</span>
-                                      )}
-                                    </Button>
-                                  )}
-                                </div>
+                                <span className="font-bold text-sm flex-shrink-0">
+                                  {formatCurrency(parseFloat(item.itemPrice || item.price) * item.quantity)}
+                                </span>
                               </div>
                               
+                              {/* Remove button */}
+                              {itemCanBeRemoved && (
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  className="h-6 px-1.5 mt-1 text-red-500 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-950/30 text-xs"
+                                  onClick={() => handleRemoveItem(item.id)}
+                                >
+                                  <Trash2 className="h-3 w-3 mr-1" />
+                                  {timeRemaining && <span>{timeRemaining}</span>}
+                                </Button>
+                              )}
+                              
                               {item.specialInstructions && (
-                                <div className="mt-2 flex items-start gap-2 p-2 bg-white/60 dark:bg-black/20 rounded">
-                                  <MessageSquare className="h-4 w-4 text-muted-foreground flex-shrink-0 mt-0.5" />
-                                  <span className="text-sm">
-                                    {item.specialInstructions}
-                                  </span>
+                                <div className="mt-1.5 flex items-start gap-1.5 p-1.5 bg-white/60 dark:bg-black/20 rounded text-xs">
+                                  <MessageSquare className="h-3 w-3 text-muted-foreground flex-shrink-0 mt-0.5" />
+                                  <span className="line-clamp-2">{item.specialInstructions}</span>
                                 </div>
                               )}
                             </div>
