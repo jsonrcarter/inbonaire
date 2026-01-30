@@ -7516,7 +7516,7 @@ app.post("/api/business/setup", async (req, res) => {
 
       const order = await storage.createOrder(orderData);
       
-      // Create order items
+      // Create order items and track order counts for Popular tag
       for (const item of items) {
         await storage.createOrderItem({
           orderId: order.id,
@@ -7525,7 +7525,13 @@ app.post("/api/business/setup", async (req, res) => {
           price: item.price,
           specialInstructions: item.specialInstructions
         });
+        
+        // Increment the order count for this menu item (for automatic Popular tag calculation)
+        await storage.incrementMenuItemOrderCount(item.id, item.quantity);
       }
+      
+      // Recalculate which item is "Popular" for this business (max 1 per business)
+      await storage.recalculatePopularItems(businessId);
 
       // If pool payment mode, create pool share and add linked participants
       let poolShare = null;

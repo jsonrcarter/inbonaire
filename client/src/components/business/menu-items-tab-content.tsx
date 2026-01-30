@@ -725,23 +725,22 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
           />
         </div>
 
-        {/* Popular & Available toggles */}
+        {/* Available toggle & Popular info */}
         <div className="grid grid-cols-2 gap-4">
-          <FormField
-            control={form.control}
-            name="isPopular"
-            render={({ field }) => (
-              <FormItem className="flex items-center justify-between rounded-lg border p-3">
-                <div className="space-y-0.5">
-                  <FormLabel>Popular Item</FormLabel>
-                  <FormDescription className="text-xs">Show "Popular" badge</FormDescription>
-                </div>
-                <FormControl>
-                  <Switch checked={field.value} onCheckedChange={field.onChange} data-testid="switch-popular" />
-                </FormControl>
-              </FormItem>
+          <div className="flex items-center justify-between rounded-lg border p-3 bg-muted/30">
+            <div className="space-y-0.5">
+              <div className="text-sm font-medium flex items-center gap-2">
+                <Star className="h-4 w-4 text-amber-500" />
+                Popular Badge
+              </div>
+              <p className="text-xs text-muted-foreground">Automatically assigned to the most ordered item</p>
+            </div>
+            {form.watch("isPopular") ? (
+              <Badge variant="secondary" className="bg-amber-100 text-amber-700">Active</Badge>
+            ) : (
+              <Badge variant="outline" className="text-muted-foreground">Not active</Badge>
             )}
-          />
+          </div>
           <FormField
             control={form.control}
             name="isAvailable"
@@ -1084,7 +1083,10 @@ export function MenuItemsTabContent({ businessAccount }: MenuItemsTabContentProp
         <Card>
           <CardContent className="p-4">
             <div className="flex flex-col">
-              <p className="text-sm font-medium text-muted-foreground">Popular Items</p>
+              <p className="text-sm font-medium text-muted-foreground flex items-center gap-1">
+                <Star className="h-3 w-3 text-amber-500" />
+                Popular (Auto)
+              </p>
               <p className="text-2xl font-bold text-amber-600">
                 {menuItems?.filter(i => i.isPopular).length || 0}
               </p>

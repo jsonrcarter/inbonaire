@@ -505,6 +505,8 @@ export interface IStorage {
   updateMenuItemOrder(itemIds: number[], categoryId: number): Promise<void>;
   deleteMenuItem(id: number): Promise<void>;
   getBusinessPriceRange(businessId: number): Promise<{ min: number, max: number } | null>;
+  incrementMenuItemOrderCount(menuItemId: number, quantity: number): Promise<void>;
+  recalculatePopularItems(businessId: number): Promise<void>;
 
   // Product methods (for retail businesses)
   getProduct(businessId: number, productId: number): Promise<Product | undefined>;
@@ -3696,6 +3698,40 @@ export class MemStorage implements IStorage {
     };
   }
 
+  async incrementMenuItemOrderCount(menuItemId: number, quantity: number): Promise<void> {
+    const item = this.menuItems.get(menuItemId);
+    if (item) {
+      item.orderCount = (item.orderCount || 0) + quantity;
+      this.menuItems.set(menuItemId, item);
+    }
+  }
+
+  async recalculatePopularItems(businessId: number): Promise<void> {
+    const items = await this.getMenuItemsByBusiness(businessId);
+    if (items.length === 0) return;
+
+    // Find the item with highest order count
+    let maxOrderCount = 0;
+    let mostPopularItemId: number | null = null;
+
+    for (const item of items) {
+      const count = item.orderCount || 0;
+      if (count > maxOrderCount) {
+        maxOrderCount = count;
+        mostPopularItemId = item.id;
+      }
+    }
+
+    // Update all items: only the one with highest count (and count > 0) gets isPopular = true
+    for (const item of items) {
+      const shouldBePopular = item.id === mostPopularItemId && maxOrderCount > 0;
+      if (item.isPopular !== shouldBePopular) {
+        item.isPopular = shouldBePopular;
+        this.menuItems.set(item.id, item);
+      }
+    }
+  }
+
   // Product methods (for retail businesses)
   async getProduct(businessId: number, productId: number): Promise<Product | undefined> {
     const product = this.products.get(productId);
@@ -5639,6 +5675,44 @@ export class DatabaseStorage implements IStorage {
       min: Math.round(minPrice),
       max: Math.round(maxPrice)
     };
+  }
+
+  async incrementMenuItemOrderCount(menuItemId: number, quantity: number): Promise<void> {
+    await db.update(menuItems)
+      .set({ 
+        orderCount: sql`COALESCE(${menuItems.orderCount}, 0) + ${quantity}`,
+        updatedAt: new Date()
+      })
+      .where(eq(menuItems.id, menuItemId));
+  }
+
+  async recalculatePopularItems(businessId: number): Promise<void> {
+    const items = await db.select().from(menuItems).where(eq(menuItems.businessId, businessId));
+    if (items.length === 0) return;
+
+    // Find the item with highest order count
+    let maxOrderCount = 0;
+    let mostPopularItemId: number | null = null;
+
+    for (const item of items) {
+      const count = item.orderCount || 0;
+      if (count > maxOrderCount) {
+        maxOrderCount = count;
+        mostPopularItemId = item.id;
+      }
+    }
+
+    // Reset all items to not popular, then set the most popular one
+    await db.update(menuItems)
+      .set({ isPopular: false })
+      .where(eq(menuItems.businessId, businessId));
+
+    // Only set one item as popular if there's at least one order
+    if (mostPopularItemId !== null && maxOrderCount > 0) {
+      await db.update(menuItems)
+        .set({ isPopular: true })
+        .where(eq(menuItems.id, mostPopularItemId));
+    }
   }
 
   async getMenuItemDietaryTags(menuItemId: number): Promise<MenuItemDietaryTag[]> {
