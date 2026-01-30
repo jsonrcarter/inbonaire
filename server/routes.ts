@@ -6346,6 +6346,13 @@ app.post("/api/business/setup", async (req, res) => {
       };
       
       const booking = await storage.createBooking(bookingData);
+      
+      // Increment service request count for Popular tag
+      if (booking.serviceId) {
+        await storage.incrementServiceRequestCount(booking.serviceId);
+        await storage.recalculatePopularItems(booking.businessId);
+      }
+      
       res.status(201).json(booking);
     } catch (error) {
       logger.error("Error creating booking:", error);
@@ -9615,6 +9622,13 @@ app.post("/api/business/setup", async (req, res) => {
   app.post('/api/bookings', async (req, res) => {
     try {
       const booking = await storage.createBooking(req.body);
+      
+      // Increment service request count for Popular tag
+      if (booking.serviceId) {
+        await storage.incrementServiceRequestCount(booking.serviceId);
+        await storage.recalculatePopularItems(booking.businessId);
+      }
+
       res.status(201).json(booking);
     } catch (error) {
       console.error('Error creating booking:', error);

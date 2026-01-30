@@ -506,6 +506,7 @@ export interface IStorage {
   deleteMenuItem(id: number): Promise<void>;
   getBusinessPriceRange(businessId: number): Promise<{ min: number, max: number } | null>;
   incrementMenuItemOrderCount(menuItemId: number, quantity: number): Promise<void>;
+  incrementServiceRequestCount(serviceId: number): Promise<void>;
   recalculatePopularItems(businessId: number): Promise<void>;
 
   // Product methods (for retail businesses)
@@ -3706,28 +3707,54 @@ export class MemStorage implements IStorage {
     }
   }
 
+  async incrementServiceRequestCount(serviceId: number): Promise<void> {
+    const service = this.businessServices.get(serviceId);
+    if (service) {
+      service.requestCount = (service.requestCount || 0) + 1;
+      this.businessServices.set(serviceId, service);
+    }
+  }
+
   async recalculatePopularItems(businessId: number): Promise<void> {
     const items = await this.getMenuItemsByBusiness(businessId);
-    if (items.length === 0) return;
+    const servicesList = await this.getBusinessServices(businessId);
+    
+    if (items.length === 0 && servicesList.length === 0) return;
 
-    // Find the item with highest order count
-    let maxOrderCount = 0;
-    let mostPopularItemId: number | null = null;
+    let maxCount = -1;
+    let mostPopularId: { type: 'item' | 'service', id: number } | null = null;
 
     for (const item of items) {
       const count = item.orderCount || 0;
-      if (count > maxOrderCount) {
-        maxOrderCount = count;
-        mostPopularItemId = item.id;
+      if (count > maxCount) {
+        maxCount = count;
+        mostPopularId = { type: 'item', id: item.id };
       }
     }
 
-    // Update all items: only the one with highest count (and count > 0) gets isPopular = true
+    for (const service of servicesList) {
+      const count = service.requestCount || 0;
+      if (count > maxCount) {
+        maxCount = count;
+        mostPopularId = { type: 'service', id: service.id };
+      }
+    }
+
+    // Reset items
     for (const item of items) {
-      const shouldBePopular = item.id === mostPopularItemId && maxOrderCount > 0;
+      const shouldBePopular = mostPopularId?.type === 'item' && item.id === mostPopularId.id && maxCount > 0;
       if (item.isPopular !== shouldBePopular) {
         item.isPopular = shouldBePopular;
         this.menuItems.set(item.id, item);
+      }
+    }
+
+    // Reset services
+    for (const service of servicesList) {
+      const shouldBePopular = mostPopularId?.type === 'service' && service.id === mostPopularId.id && maxCount > 0;
+      if (service.isPopular !== shouldBePopular) {
+        service.isPopular = shouldBePopular;
+        this.businessServices.set(service.id, service);
       }
     }
   }
@@ -5686,32 +5713,62 @@ export class DatabaseStorage implements IStorage {
       .where(eq(menuItems.id, menuItemId));
   }
 
+  async incrementServiceRequestCount(serviceId: number): Promise<void> {
+    await db.update(businessServices)
+      .set({ 
+        requestCount: sql`COALESCE(${businessServices.requestCount}, 0) + 1`,
+        updatedAt: new Date()
+      })
+      .where(eq(businessServices.id, serviceId));
+  }
+
   async recalculatePopularItems(businessId: number): Promise<void> {
     const items = await db.select().from(menuItems).where(eq(menuItems.businessId, businessId));
-    if (items.length === 0) return;
+    const services = await db.select().from(businessServices).where(eq(businessServices.businessId, businessId));
+    
+    if (items.length === 0 && services.length === 0) return;
 
-    // Find the item with highest order count
-    let maxOrderCount = 0;
-    let mostPopularItemId: number | null = null;
+    let maxCount = -1;
+    let mostPopularId: { type: 'item' | 'service', id: number } | null = null;
 
+    // Check menu items
     for (const item of items) {
       const count = item.orderCount || 0;
-      if (count > maxOrderCount) {
-        maxOrderCount = count;
-        mostPopularItemId = item.id;
+      if (count > maxCount) {
+        maxCount = count;
+        mostPopularId = { type: 'item', id: item.id };
       }
     }
 
-    // Reset all items to not popular, then set the most popular one
+    // Check services
+    for (const service of services) {
+      const count = service.requestCount || 0;
+      if (count > maxCount) {
+        maxCount = count;
+        mostPopularId = { type: 'service', id: service.id };
+      }
+    }
+
+    // Reset everything for this business
     await db.update(menuItems)
       .set({ isPopular: false })
       .where(eq(menuItems.businessId, businessId));
+    
+    await db.update(businessServices)
+      .set({ isPopular: false })
+      .where(eq(businessServices.businessId, businessId));
 
-    // Only set one item as popular if there's at least one order
-    if (mostPopularItemId !== null && maxOrderCount > 0) {
-      await db.update(menuItems)
-        .set({ isPopular: true })
-        .where(eq(menuItems.id, mostPopularItemId));
+    // Only set one as popular if maxCount > 0
+    if (mostPopularId && maxCount > 0) {
+      if (mostPopularId.type === 'item') {
+        await db.update(menuItems)
+          .set({ isPopular: true })
+          .where(eq(menuItems.id, mostPopularId.id));
+      } else {
+        await db.update(businessServices)
+          .set({ isPopular: true })
+          .where(eq(businessServices.id, mostPopularId.id));
+      }
     }
   }
 
