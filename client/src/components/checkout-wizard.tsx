@@ -920,7 +920,7 @@ TOTAL: ${formatCurrency(total)}
             </div>
           </div>
         ) : (
-        <Tabs value={currentTab} className="flex-1 flex flex-col overflow-hidden">
+        <Tabs value={currentTab} className="flex-1 flex flex-col overflow-hidden min-h-0">
           <TabsList className="grid w-full grid-cols-4 mx-6 mt-4" style={{ width: 'calc(100% - 48px)' }}>
             <TabsTrigger value="summary" disabled={orderPlaced} data-testid="tab-summary">
               {t('checkout.orderSummary')}
@@ -936,7 +936,7 @@ TOTAL: ${formatCurrency(total)}
             </TabsTrigger>
           </TabsList>
           
-          <ScrollArea className="flex-1 px-6">
+          <ScrollArea className="flex-1 px-6 min-h-0 overflow-y-auto">
             <TabsContent value="summary" className="mt-4 space-y-4 pb-4">
               {items.length === 0 ? (
                 <div className="text-center py-8 text-muted-foreground">
