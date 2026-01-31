@@ -53,6 +53,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { TicketDetailsPopup } from "@/components/events/TicketDetailsPopup";
+import { OrderHistoryPopup } from "@/components/order-history-popup";
 import { format, formatDistanceToNow } from "date-fns";
 import { useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
@@ -309,6 +310,7 @@ export default function DashboardPage() {
   // Popup states
   const [showGiftRequestsPopup, setShowGiftRequestsPopup] = useState(false);
   const [showTicketDetails, setShowTicketDetails] = useState(false);
+  const [showOrderHistory, setShowOrderHistory] = useState(false);
   const [selectedTicket, setSelectedTicket] = useState<any>(null);
   const [selectedChallenge, setSelectedChallenge] = useState<any>(null);
   const [selectedEvent, setSelectedEvent] = useState<any>(null);
@@ -875,25 +877,32 @@ export default function DashboardPage() {
                   </div>
                 </div>
 
-                {/* Quick link to orders */}
+                {/* Order History Section */}
                 <Card>
                   <CardHeader>
                     <CardTitle className="flex items-center gap-2">
                       <Store className="h-5 w-5" />
-                      Recent Orders
+                      Order History
                     </CardTitle>
-                    <CardDescription>View your order history</CardDescription>
+                    <CardDescription>View and filter your past orders by month and year</CardDescription>
                   </CardHeader>
                   <CardContent>
                     <Button 
-                      variant="outline" 
+                      variant="default" 
                       className="w-full"
-                      onClick={() => navigate('/orders')}
+                      onClick={() => setShowOrderHistory(true)}
+                      data-testid="open-order-history"
                     >
-                      View All Orders
+                      View Order History
                     </Button>
                   </CardContent>
                 </Card>
+
+                {/* Order History Popup */}
+                <OrderHistoryPopup 
+                  open={showOrderHistory} 
+                  onOpenChange={setShowOrderHistory} 
+                />
 
                 {/* SECTION 4: CHALLENGES */}
                 <div className="space-y-4">
