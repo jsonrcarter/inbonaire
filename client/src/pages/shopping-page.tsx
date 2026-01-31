@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { AppHeader } from "@/components/app-header";
 import { AdBanner } from "@/components/ad-banner";
 import { DealCard } from "@/components/deal-card";
+import { PaginatedGrid } from "@/components/paginated-grid";
 import { useState, useEffect } from "react";
 import { useCartStore } from "@/lib/cart-store";
 import { useCartVisibility } from "@/hooks/use-cart-visibility";
@@ -215,106 +216,106 @@ export default function ShoppingPage() {
           </div>
 
           <div className="mb-12">
-            {isLoading ? (
-              <div className="py-8 text-center text-muted-foreground">
-                {t('shopping.loadingShops', 'Loading shops...')}
-              </div>
-            ) : filteredShops.length > 0 ? (
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-                {filteredShops.map((shop: any) => (
-                  <div 
-                    key={shop.id} 
-                    className="bg-card text-card-foreground border border-border rounded-lg overflow-hidden shadow-md cursor-pointer flex flex-col h-full hover:shadow-lg transition-all"
-                    onClick={() => navigate(`/business/${shop.id}`)}
-                  >
-                    <div className="h-40 relative">
-                      <img 
-                        src={shop.imageUrl} 
-                        alt={shop.name}
-                        className="w-full h-full object-cover"
+            <PaginatedGrid
+              items={filteredShops}
+              renderItem={(shop: any) => (
+                <div 
+                  key={shop.id} 
+                  className="bg-card text-card-foreground border border-border rounded-lg overflow-hidden shadow-md cursor-pointer flex flex-col h-full hover:shadow-lg transition-all"
+                  onClick={() => navigate(`/business/${shop.id}`)}
+                >
+                  <div className="h-40 relative">
+                    <img 
+                      src={shop.imageUrl} 
+                      alt={shop.name}
+                      className="w-full h-full object-cover"
+                    />
+                    {shop.isPremium && (
+                      <div className="absolute top-2 right-2">
+                        <PremiumBadge size="sm" />
+                      </div>
+                    )}
+                  </div>
+                  <div className="p-3 flex-grow flex flex-col">
+                    <h3 className="font-medium text-sm line-clamp-1 text-card-foreground">{shop.name}</h3>
+                    <p className="text-xs text-muted-foreground mb-2 line-clamp-1">
+                      {shop.categories.map((category: any) => (
+                        category.replace(/_/g, ' ').toLowerCase()
+                          .split(' ')
+                          .map((word: any) => word.charAt(0).toUpperCase() + word.slice(1))
+                          .join(' ')
+                      )).join(', ')}
+                    </p>
+                    <div className="mb-2">
+                      <InbonaireRating 
+                        rating={Math.round(shop.avgRating)} 
+                        showCount={true} 
+                        count={shop.reviewCount}
+                        size="sm"
                       />
-                      {shop.isPremium && (
-                        <div className="absolute top-2 right-2">
-                          <PremiumBadge size="sm" />
-                        </div>
-                      )}
                     </div>
-                    <div className="p-3 flex-grow flex flex-col">
-                      <h3 className="font-medium text-sm line-clamp-1 text-card-foreground">{shop.name}</h3>
-                      <p className="text-xs text-muted-foreground mb-2 line-clamp-1">
-                        {shop.categories.map((category: any) => (
-                          category.replace(/_/g, ' ').toLowerCase()
-                            .split(' ')
-                            .map((word: any) => word.charAt(0).toUpperCase() + word.slice(1))
-                            .join(' ')
-                        )).join(', ')}
-                      </p>
+                    {/* Price Range Display */}
+                    {((shop.priceRangeMin !== null && shop.priceRangeMax !== null) || shop.priceRange) && (
                       <div className="mb-2">
-                        <InbonaireRating 
-                          rating={Math.round(shop.avgRating)} 
-                          showCount={true} 
-                          count={shop.reviewCount}
-                          size="sm"
-                        />
-                      </div>
-                      {/* Price Range Display */}
-                      {((shop.priceRangeMin !== null && shop.priceRangeMax !== null) || shop.priceRange) && (
-                        <div className="mb-2">
-                          <div
-                            className="inline-block font-bold text-sm"
-                            style={{
-                              color: '#00A822'
-                            }}
-                          >
-                            {shop.priceRangeMin !== null && shop.priceRangeMax !== null
-                              ? (shop.priceRangeMin === shop.priceRangeMax 
-                                  ? `$${shop.priceRangeMin}` 
-                                  : `$${shop.priceRangeMin} - $${shop.priceRangeMax}`)
-                              : shop.priceRange === 'LOW' ? '$5 - $15'
-                              : shop.priceRange === 'MEDIUM' ? '$15 - $35'
-                              : shop.priceRange === 'HIGH' ? '$35 - $75'
-                              : null
-                            }
-                          </div>
+                        <div
+                          className="inline-block font-bold text-sm"
+                          style={{
+                            color: '#00A822'
+                          }}
+                        >
+                          {shop.priceRangeMin !== null && shop.priceRangeMax !== null
+                            ? (shop.priceRangeMin === shop.priceRangeMax 
+                                ? `$${shop.priceRangeMin}` 
+                                : `$${shop.priceRangeMin} - $${shop.priceRangeMax}`)
+                            : shop.priceRange === 'LOW' ? '$5 - $15'
+                            : shop.priceRange === 'MEDIUM' ? '$15 - $35'
+                            : shop.priceRange === 'HIGH' ? '$35 - $75'
+                            : null
+                          }
                         </div>
-                      )}
-                      
-                      {/* Open/Closed Status Badge with Delivery Icon */}
-                      {shop.isOpen !== undefined && (
-                        <div className="mb-2 flex items-center gap-2">
-                          <Badge 
-                            className={cn(
-                              "text-xs font-semibold",
-                              shop.isOpen 
-                                ? "bg-green-500 text-white" 
-                                : "bg-orange-500 text-white"
-                            )}
-                          >
-                            {shop.isOpen ? "Open" : "Closed"}
-                          </Badge>
-                          
-                          {/* Delivery Icon - Only shown if business offers delivery */}
-                          {shop.deliveryAvailable && (
-                            <div className="flex items-center" title="Delivery Available">
-                              <Truck className="h-4 w-4 text-green-600 dark:text-green-400" />
-                            </div>
+                      </div>
+                    )}
+                    
+                    {/* Open/Closed Status Badge with Delivery Icon */}
+                    {shop.isOpen !== undefined && (
+                      <div className="mb-2 flex items-center gap-2">
+                        <Badge 
+                          className={cn(
+                            "text-xs font-semibold",
+                            shop.isOpen 
+                              ? "bg-green-500 text-white" 
+                              : "bg-orange-500 text-white"
                           )}
-                        </div>
-                      )}
-                      
-                      <div className="flex items-center text-xs text-muted-foreground mt-auto">
-                        <MapPin className="mr-1 h-3 w-3 flex-shrink-0" />
-                        <p className="line-clamp-1">{shop.address}</p>
+                        >
+                          {shop.isOpen ? "Open" : "Closed"}
+                        </Badge>
+                        
+                        {/* Delivery Icon - Only shown if business offers delivery */}
+                        {shop.deliveryAvailable && (
+                          <div className="flex items-center" title="Delivery Available">
+                            <Truck className="h-4 w-4 text-green-600 dark:text-green-400" />
+                          </div>
+                        )}
                       </div>
+                    )}
+                    
+                    <div className="flex items-center text-xs text-muted-foreground mt-auto">
+                      <MapPin className="mr-1 h-3 w-3 flex-shrink-0" />
+                      <p className="line-clamp-1">{shop.address}</p>
                     </div>
                   </div>
-                ))}
-              </div>
-            ) : (
-              <div className="py-8 text-center text-muted-foreground">
-                {t('shopping.noShopsFound', 'No shops found in this category')}
-              </div>
-            )}
+                </div>
+              )}
+              isLoading={isLoading}
+              loadingSkeleton={
+                <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+                  {Array.from({ length: 12 }).map((_, i) => (
+                    <div key={i} className="h-48 bg-muted animate-pulse rounded-lg" />
+                  ))}
+                </div>
+              }
+              emptyMessage={t('shopping.noShopsFound', 'No shops found in this category')}
+            />
           </div>
 
           {/* Favorites Section - Visible only to logged-in users */}

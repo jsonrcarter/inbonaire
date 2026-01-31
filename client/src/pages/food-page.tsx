@@ -7,6 +7,7 @@ import { DealCard } from "@/components/deal-card";
 import { DietaryFilters } from "@/components/dietary-filters";
 
 import { LoadingSkeleton, ErrorFallback } from "@/components/loading-skeleton";
+import { PaginatedGrid } from "@/components/paginated-grid";
 import React, { useState, useCallback, useEffect } from "react";
 import useEmblaCarousel from 'embla-carousel-react';
 import { ArrowLeft, ArrowRight, LayoutGrid, TreePalm, Wine, Globe, Sandwich, Truck, Home, Cake, Heart, Minus } from 'lucide-react';
@@ -519,44 +520,46 @@ export default function FoodPage() {
                 <h2 className="text-lg font-bold">{t('food.restaurants')}</h2>
               </div>
 
-              {restaurantsLoading ? (
-                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-                  <LoadingSkeleton type="card" rows={8} />
-                </div>
-              ) : filteredRestaurants.length > 0 ? (
-                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-                  {filteredRestaurants.map((restaurant: any) => (
-                    <BusinessCard 
-                      key={restaurant.id} 
-                      business={{
-                        ...restaurant,
-                        businessType: 'RESTAURANT'
-                      }}
-                      onViewMenu={handleViewMenu}
-                      showOrderButton={true}
-                    />
-                  ))}
-                </div>
-              ) : (
-                <div className="py-8 text-center">
-                  <p className="text-muted-foreground mb-4">{t('search.noRestaurantsFound')}</p>
-                  <Button 
-                    variant="outline" 
-                    onClick={() => {
-                      setSelectedCategory("ALL");
-                      setSearchQuery("");
-                      setVeganFilterActive(false);
-                      setGlutenFreeFilterActive(false);
-                      setHealthyChoiceFilterActive(false);
-                      setBudgetFilterActive(false);
-                      setSeasonalFilterActive(false);
-                      setSpecialFilterActive(false);
+              <PaginatedGrid
+                items={filteredRestaurants}
+                renderItem={(restaurant: any) => (
+                  <BusinessCard 
+                    key={restaurant.id} 
+                    business={{
+                      ...restaurant,
+                      businessType: 'RESTAURANT'
                     }}
-                  >
-                    {t('food.clearFilters')}
-                  </Button>
-                </div>
-              )}
+                    onViewMenu={handleViewMenu}
+                    showOrderButton={true}
+                  />
+                )}
+                isLoading={restaurantsLoading}
+                loadingSkeleton={
+                  <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+                    <LoadingSkeleton type="card" rows={12} />
+                  </div>
+                }
+                emptyMessage={
+                  <div className="py-8 text-center">
+                    <p className="text-muted-foreground mb-4">{t('search.noRestaurantsFound')}</p>
+                    <Button 
+                      variant="outline" 
+                      onClick={() => {
+                        setSelectedCategory("ALL");
+                        setSearchQuery("");
+                        setVeganFilterActive(false);
+                        setGlutenFreeFilterActive(false);
+                        setHealthyChoiceFilterActive(false);
+                        setBudgetFilterActive(false);
+                        setSeasonalFilterActive(false);
+                        setSpecialFilterActive(false);
+                      }}
+                    >
+                      {t('food.clearFilters')}
+                    </Button>
+                  </div>
+                }
+              />
             </section>
           )}
 
