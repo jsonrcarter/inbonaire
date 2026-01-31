@@ -67,8 +67,19 @@ interface MenuItem {
   sizeKidsAvailable?: boolean;
   sizeSmallAvailable?: boolean;
   sizeLargeAvailable?: boolean;
+  sizeKidsPrice?: string;
+  sizeSmallPrice?: string;
+  sizeLargePrice?: string;
   availableQuantity?: number | null;
   quantityMode?: 'manual' | 'neutral' | 'MANUAL' | 'NEUTRAL';
+}
+
+interface CartItem {
+  quantity: number;
+  size?: string;
+  unitPrice: number;
+  modifiers?: Array<{id: number; name: string; price: number; groupId: number; groupName: string}>;
+  specialRequests?: string;
 }
 
 // Helper to check quantity mode (case-insensitive)
@@ -254,7 +265,7 @@ export function RestaurantLayout({
     }
   });
 
-  const [cart, setCart] = useState<{[key: number]: number}>({});
+  const [cart, setCart] = useState<{[key: number]: CartItem}>({});
   const [veganFilterActive, setVeganFilterActive] = useState(false);
   const [glutenFreeFilterActive, setGlutenFreeFilterActive] = useState(false);
   const [budgetFilterActive, setBudgetFilterActive] = useState(false);
@@ -276,6 +287,7 @@ export function RestaurantLayout({
   const [showGiftPopup, setShowGiftPopup] = useState(false);
   const [giftItem, setGiftItem] = useState<{name: string; price: string; imageUrl?: string; id: number; type: 'menu_item' | 'service' | 'product'} | null>(null);
   const [popupQuantity, setPopupQuantity] = useState(1);
+  const [specialRequests, setSpecialRequests] = useState<string>("");
 
   // Check for checkout query param to auto-open checkout wizard
   useEffect(() => {
@@ -356,16 +368,44 @@ export function RestaurantLayout({
 
   const updateCart = (itemId: number, change: number) => {
     setCart(prev => {
-      const newQuantity = (prev[itemId] || 0) + change;
+      const existingItem = prev[itemId];
+      const currentQty = existingItem?.quantity || 0;
+      const newQuantity = currentQty + change;
       if (newQuantity <= 0) {
         const { [itemId]: removed, ...rest } = prev;
         return rest;
       }
-      return { ...prev, [itemId]: newQuantity };
+      return { 
+        ...prev, 
+        [itemId]: { 
+          ...existingItem,
+          quantity: newQuantity 
+        } 
+      };
     });
   };
 
-  const getTotalItems = () => Object.values(cart).reduce((sum, qty) => sum + qty, 0);
+  const addToCartWithDetails = (
+    itemId: number, 
+    quantity: number, 
+    unitPrice: number,
+    size?: string, 
+    modifiers?: Array<{id: number; name: string; price: number; groupId: number; groupName: string}>,
+    specialReqs?: string
+  ) => {
+    setCart(prev => ({
+      ...prev,
+      [itemId]: {
+        quantity,
+        unitPrice,
+        size,
+        modifiers,
+        specialRequests: specialReqs
+      }
+    }));
+  };
+
+  const getTotalItems = () => Object.values(cart).reduce((sum, item) => sum + item.quantity, 0);
   
   // Order creation mutation
   const createOrderMutation = useMutation({
@@ -1008,6 +1048,8 @@ export function RestaurantLayout({
                             setShowMenuItemDetails(true);
                             setSelectedMenuItemSize("");
                             setSelectedModifiers([]);
+                            setSpecialRequests("");
+                            setPopupQuantity(1);
                           }}
                         >
                           <div className="flex gap-4">
@@ -1092,7 +1134,7 @@ export function RestaurantLayout({
                                       <Button size="sm" disabled variant="outline">
                                         Sold Out
                                       </Button>
-                                    ) : cart[item.id] ? (
+                                    ) : cart[item.id]?.quantity ? (
                                       <div className="flex items-center gap-2">
                                         <Button
                                           size="sm"
@@ -1102,13 +1144,13 @@ export function RestaurantLayout({
                                           <Minus className="h-3 w-3" />
                                         </Button>
                                         <span className="w-8 text-center text-sm font-medium">
-                                          {cart[item.id]}
+                                          {cart[item.id]?.quantity || 0}
                                         </span>
                                         <Button
                                           size="sm"
                                           variant="outline"
                                           onClick={(e) => { e.stopPropagation(); updateCart(item.id, 1); }}
-                                          disabled={isManualMode(item.quantityMode) && item.availableQuantity !== null && cart[item.id] >= item.availableQuantity}
+                                          disabled={isManualMode(item.quantityMode) && item.availableQuantity !== null && item.availableQuantity !== undefined && (cart[item.id]?.quantity || 0) >= item.availableQuantity}
                                         >
                                           <Plus className="h-3 w-3" />
                                         </Button>
@@ -1123,6 +1165,7 @@ export function RestaurantLayout({
                                           setSelectedMenuItemSize("");
                                           setSelectedModifiers([]);
                                           setPopupQuantity(1);
+                                          setSpecialRequests("");
                                           setShowMenuItemDetails(true);
                                         }}
                                       >
@@ -1431,8 +1474,27 @@ export function RestaurantLayout({
                       <div>
                         <h4 className="font-medium text-sm text-foreground">Price</h4>
                         <p className="text-2xl font-bold text-green-600 dark:text-green-400">
-                          ${selectedMenuItem.price}
+                          ${(() => {
+                            const basePrice = parseFloat(selectedMenuItem.price);
+                            let sizePrice = basePrice;
+                            if (selectedMenuItemSize === 'kids' && selectedMenuItem.sizeKidsPrice) {
+                              sizePrice = parseFloat(selectedMenuItem.sizeKidsPrice);
+                            } else if (selectedMenuItemSize === 'small' && selectedMenuItem.sizeSmallPrice) {
+                              sizePrice = parseFloat(selectedMenuItem.sizeSmallPrice);
+                            } else if (selectedMenuItemSize === 'large' && selectedMenuItem.sizeLargePrice) {
+                              sizePrice = parseFloat(selectedMenuItem.sizeLargePrice);
+                            } else if (selectedMenuItemSize === 'large') {
+                              sizePrice = basePrice * 1.25;
+                            } else if (selectedMenuItemSize === 'kids') {
+                              sizePrice = basePrice * 0.7;
+                            }
+                            const modifierTotal = selectedModifiers.reduce((sum, m) => sum + m.price, 0);
+                            return (sizePrice + modifierTotal).toFixed(2);
+                          })()}
                         </p>
+                        {selectedMenuItemSize && (
+                          <p className="text-xs text-muted-foreground capitalize">({selectedMenuItemSize} size)</p>
+                        )}
                       </div>
                       <div>
                         <h4 className="font-medium text-sm text-foreground">Category</h4>
@@ -1484,24 +1546,42 @@ export function RestaurantLayout({
                     </div>
                   </div>
 
-                  {/* Size Selection - Required for Restaurants */}
-                  <div className="space-y-2 pt-4 border-t">
-                    <Label className="text-base font-medium">
-                      Select Size <span className="text-red-500">*</span>
-                    </Label>
-                    <Select value={selectedMenuItemSize} onValueChange={setSelectedMenuItemSize}>
-                      <SelectTrigger data-testid="select-menu-item-size">
-                        <SelectValue placeholder="Choose a size..." />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="small">Small</SelectItem>
-                        <SelectItem value="large">Large</SelectItem>
-                      </SelectContent>
-                    </Select>
-                    <p className="text-xs text-muted-foreground">
-                      Please select a size to continue
-                    </p>
-                  </div>
+                  {/* Size Selection - Only show when item has size options defined (kids/small/large) */}
+                  {(() => {
+                    // Check how many additional size options are available
+                    const additionalSizes: {value: string; label: string}[] = [];
+                    if (selectedMenuItem.sizeKidsAvailable) additionalSizes.push({value: 'kids', label: 'Kids'});
+                    if (selectedMenuItem.sizeSmallAvailable) additionalSizes.push({value: 'small', label: 'Small'});
+                    if (selectedMenuItem.sizeLargeAvailable) additionalSizes.push({value: 'large', label: 'Large'});
+                    
+                    // If no size options are defined, don't show the selector - item only comes in regular size
+                    if (additionalSizes.length === 0) return null;
+                    
+                    // When sizes exist, always include "Regular" as the base/default option
+                    // This gives customers a choice: Regular, Kids, Small, Large (as applicable)
+                    const allSizes = [{value: 'regular', label: 'Regular'}, ...additionalSizes];
+                    
+                    return (
+                      <div className="space-y-2 pt-4 border-t">
+                        <Label className="text-base font-medium">
+                          Select Size <span className="text-red-500">*</span>
+                        </Label>
+                        <Select value={selectedMenuItemSize} onValueChange={setSelectedMenuItemSize}>
+                          <SelectTrigger data-testid="select-menu-item-size">
+                            <SelectValue placeholder="Choose a size..." />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {allSizes.map(size => (
+                              <SelectItem key={size.value} value={size.value}>{size.label}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        <p className="text-xs text-muted-foreground">
+                          Please select a size to continue
+                        </p>
+                      </div>
+                    );
+                  })()}
 
                   {/* Modifier Groups Selection */}
                   {menuItemModifierGroups.length > 0 && (
@@ -1621,6 +1701,24 @@ export function RestaurantLayout({
                     </div>
                   )}
 
+                  {/* Special Requests Text Box */}
+                  <div className="space-y-2 pt-4 border-t">
+                    <Label className="text-base font-medium">
+                      Special Requests <span className="text-muted-foreground text-sm font-normal">(optional)</span>
+                    </Label>
+                    <Textarea
+                      value={specialRequests}
+                      onChange={(e) => setSpecialRequests(e.target.value)}
+                      placeholder="Any special instructions? (e.g., no onions, extra spicy, allergies...)"
+                      className="resize-none"
+                      rows={2}
+                      data-testid="special-requests-input"
+                    />
+                    <p className="text-xs text-muted-foreground">
+                      Let us know about any dietary needs or preferences
+                    </p>
+                  </div>
+
                   <div className="flex items-center gap-3 pt-4">
                     <div className="flex items-center gap-2">
                       <Button 
@@ -1653,7 +1751,8 @@ export function RestaurantLayout({
                           });
                           return;
                         }
-                        if (!selectedMenuItemSize) {
+                        const sizeCount = [selectedMenuItem.sizeKidsAvailable, selectedMenuItem.sizeSmallAvailable, selectedMenuItem.sizeLargeAvailable].filter(Boolean).length;
+                        if (sizeCount > 0 && !selectedMenuItemSize) {
                           toast({
                             title: "Size Required",
                             description: "Please select a size before adding to cart",
@@ -1674,17 +1773,45 @@ export function RestaurantLayout({
                             return;
                           }
                         }
-                        // Update cart with selected quantity
-                        updateCart(selectedMenuItem.id, popupQuantity - (cart[selectedMenuItem.id] || 0));
+                        // Calculate the unit price including size and modifiers
+                        const basePrice = parseFloat(selectedMenuItem.price);
+                        let sizePrice = basePrice;
+                        if (selectedMenuItemSize === 'kids' && selectedMenuItem.sizeKidsPrice) {
+                          sizePrice = parseFloat(selectedMenuItem.sizeKidsPrice);
+                        } else if (selectedMenuItemSize === 'small' && selectedMenuItem.sizeSmallPrice) {
+                          sizePrice = parseFloat(selectedMenuItem.sizeSmallPrice);
+                        } else if (selectedMenuItemSize === 'large' && selectedMenuItem.sizeLargePrice) {
+                          sizePrice = parseFloat(selectedMenuItem.sizeLargePrice);
+                        } else if (selectedMenuItemSize === 'large') {
+                          sizePrice = basePrice * 1.25;
+                        } else if (selectedMenuItemSize === 'kids') {
+                          sizePrice = basePrice * 0.7;
+                        }
+                        const modifierTotal = selectedModifiers.reduce((sum, m) => sum + m.price, 0);
+                        const unitPrice = sizePrice + modifierTotal;
+                        
+                        // Add to cart with all details (modifiers, size, special requests, and calculated price)
+                        addToCartWithDetails(
+                          selectedMenuItem.id, 
+                          popupQuantity, 
+                          unitPrice,
+                          selectedMenuItemSize || undefined, 
+                          selectedModifiers.length > 0 ? selectedModifiers : undefined,
+                          specialRequests.trim() || undefined
+                        );
                         const modifierNames = selectedModifiers.map(m => m.name).join(', ');
                         toast({
                           title: "Added to Cart",
-                          description: `${selectedMenuItem.name} (${selectedMenuItemSize}) x${popupQuantity}${modifierNames ? ` with ${modifierNames}` : ''} added to your cart`
+                          description: `${selectedMenuItem.name}${selectedMenuItemSize ? ` (${selectedMenuItemSize})` : ''} x${popupQuantity}${modifierNames ? ` with ${modifierNames}` : ''}${specialRequests ? ' + special requests' : ''} added to your cart`
                         });
                         setShowMenuItemDetails(false);
                         setSelectedModifiers([]);
+                        setSpecialRequests("");
                       }}
-                      disabled={!selectedMenuItemSize}
+                      disabled={(() => {
+                        const sizeCount = [selectedMenuItem.sizeKidsAvailable, selectedMenuItem.sizeSmallAvailable, selectedMenuItem.sizeLargeAvailable].filter(Boolean).length;
+                        return sizeCount > 0 && !selectedMenuItemSize;
+                      })()}
                       data-testid="button-add-menu-item-to-cart"
                     >
                       <ShoppingCart className="h-4 w-4 mr-2" />
@@ -1916,14 +2043,21 @@ export function RestaurantLayout({
         open={isOrderPopupOpen}
         onClose={() => setIsOrderPopupOpen(false)}
         onOrderComplete={handleOrderComplete}
-        items={Object.entries(cart).map(([id, quantity]) => {
+        items={Object.entries(cart).map(([id, cartItem]) => {
           const item = menuItems.find(m => m.id === Number(id));
           if (!item) return null;
+          const notesParts: string[] = [];
+          if (cartItem.size) notesParts.push(`Size: ${cartItem.size}`);
+          if (cartItem.modifiers && cartItem.modifiers.length > 0) {
+            notesParts.push(`Customizations: ${cartItem.modifiers.map(m => m.name).join(', ')}`);
+          }
+          if (cartItem.specialRequests) notesParts.push(`Special requests: ${cartItem.specialRequests}`);
           return {
             id: String(id),
             name: item.name,
-            price: typeof item.price === 'string' ? parseFloat(item.price) : item.price,
-            quantity,
+            price: cartItem.unitPrice,
+            quantity: cartItem.quantity,
+            note: notesParts.length > 0 ? notesParts.join(' | ') : undefined
           };
         }).filter(Boolean) as CheckoutItem[]}
         onUpdateItem={(itemId, change) => updateCart(Number(itemId), change)}
@@ -1940,7 +2074,7 @@ export function RestaurantLayout({
           bookingFee: (business as any).bookingFee ?? 0,
         }}
         isBusinessPOS={false}
-        userWalletBalance={user?.walletBalance ?? 0}
+        userWalletBalance={typeof user?.walletBalance === 'string' ? parseFloat(user.walletBalance) : (user?.walletBalance ?? 0)}
       />
 
       {/* Password Verification Modal for Quick Edit */}
