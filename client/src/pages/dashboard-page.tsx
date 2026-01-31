@@ -47,7 +47,9 @@ import {
   XCircle,
   Loader2,
   Database,
-  Shield
+  Shield,
+  ExternalLink,
+  X
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { TicketDetailsPopup } from "@/components/events/TicketDetailsPopup";
@@ -87,12 +89,27 @@ function NotificationsSection() {
   
   const unreadCount = notifications.filter(n => !n.isRead).length;
   
-  const handleNotificationClick = (notification: any) => {
+  const handleNotificationDismiss = (notification: any, e?: React.MouseEvent) => {
+    if (e) e.stopPropagation();
+    if (!notification.isRead) {
+      markReadMutation.mutate(notification.id);
+    }
+  };
+
+  const handleNotificationAction = (notification: any, e: React.MouseEvent) => {
+    e.stopPropagation();
     if (!notification.isRead) {
       markReadMutation.mutate(notification.id);
     }
     if (notification.deepLink) {
       navigate(notification.deepLink);
+    }
+  };
+
+  const handleNotificationClick = (notification: any) => {
+    // Only dismiss on click if there's no deep link (no buttons shown)
+    if (!notification.deepLink) {
+      handleNotificationDismiss(notification);
     }
   };
   
@@ -179,39 +196,66 @@ function NotificationsSection() {
                       <div 
                         key={notification.id}
                         className={cn(
-                          "flex items-start gap-3 p-3 rounded-lg cursor-pointer transition-colors",
+                          "flex flex-col gap-2 p-3 rounded-lg transition-colors",
+                          notification.deepLink ? "" : "cursor-pointer",
                           notification.isRead 
                             ? "bg-muted/30 hover:bg-muted/50" 
                             : "bg-primary/5 hover:bg-primary/10 border-l-2 border-primary"
                         )}
                         onClick={() => handleNotificationClick(notification)}
                       >
-                        <div className="flex-shrink-0">
-                          {notification.senderPhoto ? (
-                            <Avatar className="h-10 w-10">
-                              <AvatarImage src={notification.senderPhoto} />
-                              <AvatarFallback>{notification.senderName?.charAt(0)}</AvatarFallback>
-                            </Avatar>
-                          ) : (
-                            <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center">
-                              <IconComponent className="h-5 w-5 text-primary" />
-                            </div>
-                          )}
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-center gap-2">
-                            <p className="font-medium text-sm truncate">{notification.senderName}</p>
-                            <Badge variant="secondary" className="text-xs">{notification.type}</Badge>
+                        <div className="flex items-start gap-3">
+                          <div className="flex-shrink-0">
+                            {notification.senderPhoto ? (
+                              <Avatar className="h-10 w-10">
+                                <AvatarImage src={notification.senderPhoto} />
+                                <AvatarFallback>{notification.senderName?.charAt(0)}</AvatarFallback>
+                              </Avatar>
+                            ) : (
+                              <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center">
+                                <IconComponent className="h-5 w-5 text-primary" />
+                              </div>
+                            )}
                           </div>
-                          <p className="text-sm text-muted-foreground line-clamp-2 mt-0.5">
-                            {notification.details}
-                          </p>
-                          <p className="text-xs text-muted-foreground mt-1">
-                            {notification.createdAt && formatDistanceToNow(new Date(notification.createdAt), { addSuffix: true })}
-                          </p>
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-center gap-2">
+                              <p className="font-medium text-sm truncate">{notification.senderName}</p>
+                              <Badge variant="secondary" className="text-xs">{notification.type}</Badge>
+                              {!notification.isRead && (
+                                <div className="h-2 w-2 rounded-full bg-primary flex-shrink-0" />
+                              )}
+                            </div>
+                            <p className="text-sm text-muted-foreground line-clamp-2 mt-0.5">
+                              {notification.details}
+                            </p>
+                            <p className="text-xs text-muted-foreground mt-1">
+                              {notification.createdAt && formatDistanceToNow(new Date(notification.createdAt), { addSuffix: true })}
+                            </p>
+                          </div>
                         </div>
-                        {!notification.isRead && (
-                          <div className="h-2 w-2 rounded-full bg-primary flex-shrink-0 mt-2" />
+                        
+                        {/* Show action buttons only when there's a deep link */}
+                        {notification.deepLink && (
+                          <div className="flex gap-2 ml-[52px]">
+                            <Button
+                              size="sm"
+                              variant="default"
+                              className="flex-1"
+                              onClick={(e) => handleNotificationAction(notification, e)}
+                            >
+                              <ExternalLink className="h-3 w-3 mr-1" />
+                              View
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="flex-1"
+                              onClick={(e) => handleNotificationDismiss(notification, e)}
+                            >
+                              <X className="h-3 w-3 mr-1" />
+                              Dismiss
+                            </Button>
+                          </div>
                         )}
                       </div>
                     );
