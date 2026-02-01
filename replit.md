@@ -38,6 +38,15 @@ The platform uses a modern web stack. The Frontend is built with React 18, TypeS
 -   **Enhanced Reservations**: Multi-step table reservation with party size, occasion selection, accessibility options.
 -   **Enhanced Appointments**: Service appointment booking with staff selection, ratings, and multiple payment options.
 -   **Google Maps Integration**: Direct Google Maps links for business locations.
+-   **Wishlist Page**: Dedicated page at /wishlist for viewing saved/favorited products with grid layout and add-to-cart functionality.
+-   **Advanced Product Filters**: Collapsible filter panel with price range slider, rating filter, in-stock toggle, and sort options.
+-   **Business Switch Warning**: Alert dialog when adding items from a different business while cart has items, preventing accidental cart clearing.
+-   **Load Saved Cart**: Button in floating cart summary to load previously saved carts for the current business.
+-   **Enhanced Promo Validation**: Visual feedback states (loading, success, error) for promo code validation with clear messages.
+-   **Pickup Time Scheduler**: Enhanced date/time picker with ASAP option, quick date buttons, business hours display, and 30-minute time slots.
+-   **Order Item Modification**: Ability to modify order items (adjust quantities, remove items) for PENDING/CONFIRMED/PREPARING orders.
+-   **Stock Validation**: Pre-order validation to prevent overselling, with automatic stock decrement when orders are placed.
+-   **REJECTED Order Status**: Full support for order rejection including notifications and push alerts.
 
 ## External Dependencies
 -   **Stripe**: Payment processing, subscriptions, and contactless payments.
