@@ -248,122 +248,33 @@ export function AppHeader({
           <ThemeToggle />
           {user ? (
             user.role === 'BUSINESS' ? (
-              /* Business user - show dropdown with limited options */
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="p-0 h-8 w-8 rounded-full"
-                    data-testid="button-profile-avatar-business"
-                  >
-                    <Avatar className="h-8 w-8">
-                      <AvatarImage src={user.profilePicture || undefined} alt={(user as any).displayName || user.username} />
-                      <AvatarFallback>{((user as any).displayName || user.username)?.[0]?.toUpperCase() || 'U'}</AvatarFallback>
-                    </Avatar>
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-64">
-                  {/* Business Info - FIRST */}
-                  <div className="px-3 py-3 border-b">
-                    <p className="font-semibold text-sm">{(user as any).fullName || user.username}</p>
-                    <p className="text-xs text-muted-foreground">Business Account</p>
-                    {user.profileNumber && (
-                      <p className="text-xs font-mono text-primary mt-1">#{user.profileNumber}</p>
-                    )}
-                  </div>
-                  
-                  {/* Language Settings */}
-                  <DropdownMenuItem onClick={() => navigate('/settings/language')}>
-                    <Globe className="h-4 w-4 mr-2" />
-                    {t('navigation.language', 'Language')}
-                  </DropdownMenuItem>
-                  
-                  <DropdownMenuSeparator />
-                  
-                  {/* Log Out - LAST */}
-                  <DropdownMenuItem 
-                    className="text-red-600 cursor-pointer"
-                    onClick={() => {
-                      logoutMutation.mutate(undefined, {
-                        onSuccess: () => navigate('/auth')
-                      });
-                    }}
-                    disabled={logoutMutation.isPending}
-                  >
-                    <LogOut className="h-4 w-4 mr-2" />
-                    {logoutMutation.isPending ? 'Signing out...' : t('auth.logout', 'Sign Out')}
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
+              /* Business user - direct navigation to business dashboard */
+              <Button
+                variant="ghost"
+                size="sm"
+                className="p-0 h-8 w-8 rounded-full"
+                onClick={() => navigate('/business/dashboard')}
+                data-testid="button-profile-avatar-business"
+              >
+                <Avatar className="h-8 w-8">
+                  <AvatarImage src={user.profilePicture || undefined} alt={(user as any).displayName || user.username} />
+                  <AvatarFallback>{((user as any).displayName || user.username)?.[0]?.toUpperCase() || 'U'}</AvatarFallback>
+                </Avatar>
+              </Button>
             ) : (
-              /* Consumer/SuperAdmin user - dropdown with quick links, click navigates to profile */
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="p-0 h-8 w-8 rounded-full"
-                    data-testid="button-profile-avatar"
-                  >
-                    <Avatar className="h-8 w-8">
-                      <AvatarImage src={user.profilePicture || undefined} alt={(user as any).displayName || user.username} />
-                      <AvatarFallback>{((user as any).displayName || user.username)?.[0]?.toUpperCase() || 'U'}</AvatarFallback>
-                    </Avatar>
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-64">
-                  {/* User Info Header */}
-                  <div 
-                    className="px-3 py-3 border-b cursor-pointer hover:bg-muted/50 transition-colors"
-                    onClick={() => navigate('/profile?tab=myprofile')}
-                  >
-                    <p className="font-semibold text-sm">{(user as any).displayName || user.fullName || user.username}</p>
-                    <p className="text-xs text-muted-foreground">@{user.username}</p>
-                    {user.profileNumber && (
-                      <p className="text-xs font-mono text-primary mt-1">#{user.profileNumber}</p>
-                    )}
-                  </div>
-                  
-                  {/* Quick Navigation */}
-                  <DropdownMenuItem onClick={() => navigate('/profile?tab=myprofile')}>
-                    <User className="h-4 w-4 mr-2" />
-                    My Profile
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => navigate('/profile?tab=dashboard')}>
-                    <LayoutDashboard className="h-4 w-4 mr-2" />
-                    Dashboard
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => navigate('/profile?tab=wallet')}>
-                    <Wallet className="h-4 w-4 mr-2" />
-                    Wallet
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => navigate('/profile?tab=settings')}>
-                    <Settings className="h-4 w-4 mr-2" />
-                    Settings
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => navigate('/profile?tab=messages')}>
-                    <MessageCircle className="h-4 w-4 mr-2" />
-                    Messages
-                  </DropdownMenuItem>
-                  
-                  <DropdownMenuSeparator />
-                  
-                  {/* Log Out */}
-                  <DropdownMenuItem 
-                    className="text-red-600 cursor-pointer"
-                    onClick={() => {
-                      logoutMutation.mutate(undefined, {
-                        onSuccess: () => navigate('/auth')
-                      });
-                    }}
-                    disabled={logoutMutation.isPending}
-                  >
-                    <LogOut className="h-4 w-4 mr-2" />
-                    {logoutMutation.isPending ? 'Signing out...' : t('auth.logout', 'Sign Out')}
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
+              /* Consumer/SuperAdmin user - direct navigation to dashboard */
+              <Button
+                variant="ghost"
+                size="sm"
+                className="p-0 h-8 w-8 rounded-full"
+                onClick={() => navigate('/profile?tab=dashboard')}
+                data-testid="button-profile-avatar"
+              >
+                <Avatar className="h-8 w-8">
+                  <AvatarImage src={user.profilePicture || undefined} alt={(user as any).displayName || user.username} />
+                  <AvatarFallback>{((user as any).displayName || user.username)?.[0]?.toUpperCase() || 'U'}</AvatarFallback>
+                </Avatar>
+              </Button>
             )
           ) : (
             <Button
