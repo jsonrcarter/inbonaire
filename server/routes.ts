@@ -7665,6 +7665,20 @@ app.post("/api/business/setup", async (req, res) => {
         
         // Increment the order count for this menu item (for automatic Popular tag calculation)
         await storage.incrementMenuItemOrderCount(item.id, item.quantity);
+        
+        // Decrement stock quantity for this item if it has stock tracking
+        try {
+          const menuItem = await storage.getMenuItem(item.id);
+          if (menuItem && menuItem.stockQuantity !== null && menuItem.stockQuantity !== undefined) {
+            const newStockQuantity = Math.max(0, menuItem.stockQuantity - item.quantity);
+            await storage.updateMenuItem(item.id, { 
+              stockQuantity: newStockQuantity,
+              inStock: newStockQuantity > 0
+            });
+          }
+        } catch (stockError) {
+          logger.warn(`Failed to update stock for item ${item.id}:`, stockError);
+        }
       }
       
       // Recalculate which item is "Popular" for this business (max 1 per business)
@@ -10800,7 +10814,7 @@ app.post("/api/business/setup", async (req, res) => {
         return res.status(400).json({ error: 'Invalid order ID' });
       }
 
-      const validStatuses = ['PENDING', 'CONFIRMED', 'PREPARING', 'READY', 'COMPLETED', 'CANCELLED'];
+      const validStatuses = ['PENDING', 'CONFIRMED', 'PREPARING', 'READY', 'COMPLETED', 'CANCELLED', 'REJECTED'];
       if (!validStatuses.includes(status)) {
         return res.status(400).json({ error: 'Invalid status value' });
       }
@@ -10861,6 +10875,11 @@ app.post("/api/business/setup", async (req, res) => {
               notificationDetails = `Your order #${orderId} at ${businessName} has been cancelled.`;
               notificationIcon = 'warning';
               break;
+            case 'REJECTED':
+              notificationType = 'Order Rejected';
+              notificationDetails = `Your order #${orderId} at ${businessName} was rejected. Please contact the business for details.`;
+              notificationIcon = 'error';
+              break;
           }
           
           if (notificationType) {
@@ -10876,7 +10895,7 @@ app.post("/api/business/setup", async (req, res) => {
             });
             
             // Also send push notification for important status changes
-            if (['READY', 'CONFIRMED', 'CANCELLED'].includes(status)) {
+            if (['READY', 'CONFIRMED', 'CANCELLED', 'REJECTED'].includes(status)) {
               await sendOrderStatusNotification(updatedOrder, status);
             }
             
