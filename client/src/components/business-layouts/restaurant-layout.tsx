@@ -691,20 +691,35 @@ export function RestaurantLayout({
             </CardContent>
           </Card>
 
-          {/* Card 2: Location & Reviews (Right) */}
+          {/* Card 2: Location & Reviews - Combined (Right) */}
           <Card>
             <CardHeader>
               <div className="flex items-center justify-between">
-                <CardTitle>Location & Reviews</CardTitle>
-                {ownerVerified && onEditContact && (
-                  <Button variant="ghost" size="sm" onClick={onEditContact} data-testid="button-edit-contact">
-                    <Pencil className="h-4 w-4 mr-1" />
-                    <span className="hidden sm:inline">Edit</span>
-                  </Button>
-                )}
+                <div>
+                  <CardTitle>Location & Reviews</CardTitle>
+                  <CardDescription>What our guests are saying</CardDescription>
+                </div>
+                <div className="flex items-center gap-2">
+                  {user && (
+                    <Button 
+                      size="sm" 
+                      onClick={() => setShowReviewForm(true)}
+                      data-testid="button-write-review-desktop"
+                    >
+                      <Star className="h-4 w-4 mr-2" />
+                      Write a Review
+                    </Button>
+                  )}
+                  {ownerVerified && onEditContact && (
+                    <Button variant="ghost" size="sm" onClick={onEditContact} data-testid="button-edit-contact">
+                      <Pencil className="h-4 w-4 mr-1" />
+                      <span className="hidden sm:inline">Edit</span>
+                    </Button>
+                  )}
+                </div>
               </div>
             </CardHeader>
-            <CardContent className="space-y-4">
+            <CardContent className="space-y-6">
               {/* Location Info */}
               <div className="flex items-center justify-between p-3 bg-muted/50 rounded-lg">
                 <div>
@@ -717,46 +732,101 @@ export function RestaurantLayout({
                 </Button>
               </div>
 
-              {/* Top 3 Reviews */}
-              <div className="space-y-3">
-                <h4 className="text-sm font-medium">Recent Reviews</h4>
-
-                <div className="space-y-2">
-                  <div className="p-2 bg-muted/30 rounded">
-                    <div className="flex items-center gap-2 mb-1">
-                      <div className="flex">
-                        {[1,2,3,4,5].map(star => (
-                          <Star key={star} className="h-3 w-3 fill-yellow-400 text-yellow-400" />
-                        ))}
-                      </div>
-                      <span className="text-xs font-medium">Maria K.</span>
-                    </div>
-                    <p className="text-xs text-muted-foreground">"Amazing seafood and great atmosphere!"</p>
+              {/* Rating Summary with 1-5 Star Breakdown */}
+              <div className="flex gap-6 p-4 bg-muted/30 rounded-lg">
+                {/* Overall Rating */}
+                <div className="text-center pr-6 border-r border-border">
+                  <div className="text-4xl font-bold text-primary">4.7</div>
+                  <div className="flex justify-center my-1">
+                    {[1,2,3,4,5].map(star => (
+                      <Star key={star} className={`h-4 w-4 ${star <= 4 ? 'fill-yellow-400 text-yellow-400' : 'fill-yellow-400/50 text-yellow-400/50'}`} />
+                    ))}
                   </div>
-
-                  <div className="p-2 bg-muted/30 rounded">
-                    <div className="flex items-center gap-2 mb-1">
-                      <div className="flex">
-                        {[1,2,3,4,5].map(star => (
-                          <Star key={star} className="h-3 w-3 fill-yellow-400 text-yellow-400" />
-                        ))}
+                  <p className="text-xs text-muted-foreground">3 reviews</p>
+                </div>
+                
+                {/* Star Breakdown Bars */}
+                <div className="flex-1 space-y-1">
+                  {[5, 4, 3, 2, 1].map(stars => {
+                    const counts: Record<number, number> = { 5: 2, 4: 1, 3: 0, 2: 0, 1: 0 };
+                    const percentage = (counts[stars] / 3) * 100;
+                    return (
+                      <div key={stars} className="flex items-center gap-2">
+                        <span className="text-xs w-3">{stars}</span>
+                        <Star className="h-3 w-3 fill-yellow-400 text-yellow-400" />
+                        <div className="flex-1 h-2 bg-muted rounded-full overflow-hidden">
+                          <div 
+                            className="h-full bg-yellow-400 rounded-full transition-all"
+                            style={{ width: `${percentage}%` }}
+                          />
+                        </div>
+                        <span className="text-xs text-muted-foreground w-4">{counts[stars]}</span>
                       </div>
-                      <span className="text-xs font-medium">John D.</span>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Full Customer Reviews */}
+              <div className="space-y-4">
+                <div className="border-b pb-4">
+                  <div className="flex items-start gap-3">
+                    <div className="w-10 h-10 bg-primary/10 rounded-full flex items-center justify-center flex-shrink-0">
+                      <span className="text-sm font-medium text-primary">MK</span>
                     </div>
-                    <p className="text-xs text-muted-foreground">"Perfect for a romantic dinner!"</p>
+                    <div className="flex-1">
+                      <div className="flex items-center gap-2 mb-1">
+                        <span className="font-medium">Maria K.</span>
+                        <div className="flex">
+                          {[1,2,3,4,5].map(star => (
+                            <Star key={star} className="h-4 w-4 fill-yellow-400 text-yellow-400" />
+                          ))}
+                        </div>
+                      </div>
+                      <p className="text-sm text-muted-foreground mb-1">2 days ago</p>
+                      <p className="text-sm">Amazing seafood and great atmosphere! The lobster special was incredible and the service was outstanding. Highly recommend for a special dinner.</p>
+                    </div>
                   </div>
+                </div>
 
-                  <div className="p-2 bg-muted/30 rounded">
-                    <div className="flex items-center gap-2 mb-1">
-                      <div className="flex">
-                        {[1,2,3,4].map(star => (
-                          <Star key={star} className="h-3 w-3 fill-yellow-400 text-yellow-400" />
-                        ))}
-                        <Star className="h-3 w-3 text-gray-300" />
-                      </div>
-                      <span className="text-xs font-medium">Sarah L.</span>
+                <div className="border-b pb-4">
+                  <div className="flex items-start gap-3">
+                    <div className="w-10 h-10 bg-primary/10 rounded-full flex items-center justify-center flex-shrink-0">
+                      <span className="text-sm font-medium text-primary">JD</span>
                     </div>
-                    <p className="text-xs text-muted-foreground">"Good food, nice location."</p>
+                    <div className="flex-1">
+                      <div className="flex items-center gap-2 mb-1">
+                        <span className="font-medium">John D.</span>
+                        <div className="flex">
+                          {[1,2,3,4].map(star => (
+                            <Star key={star} className="h-4 w-4 fill-yellow-400 text-yellow-400" />
+                          ))}
+                          <Star className="h-4 w-4 text-gray-300" />
+                        </div>
+                      </div>
+                      <p className="text-sm text-muted-foreground mb-1">1 week ago</p>
+                      <p className="text-sm">Good food and nice location. The paella was delicious but took a bit longer than expected. Overall a pleasant experience.</p>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="pb-2">
+                  <div className="flex items-start gap-3">
+                    <div className="w-10 h-10 bg-primary/10 rounded-full flex items-center justify-center flex-shrink-0">
+                      <span className="text-sm font-medium text-primary">SL</span>
+                    </div>
+                    <div className="flex-1">
+                      <div className="flex items-center gap-2 mb-1">
+                        <span className="font-medium">Sarah L.</span>
+                        <div className="flex">
+                          {[1,2,3,4,5].map(star => (
+                            <Star key={star} className="h-4 w-4 fill-yellow-400 text-yellow-400" />
+                          ))}
+                        </div>
+                      </div>
+                      <p className="text-sm text-muted-foreground mb-1">2 weeks ago</p>
+                      <p className="text-sm">Perfect for a romantic dinner! The sunset view from the terrace is breathtaking and the fresh catch of the day was perfectly prepared. Will definitely return!</p>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -1334,8 +1404,8 @@ export function RestaurantLayout({
         </Card>
       </div>
 
-      {/* Customer Reviews */}
-      <Card>
+      {/* Customer Reviews - Mobile Only (hidden on tablet/desktop as it's combined in Location & Reviews) */}
+      <Card className="md:hidden">
         <CardHeader>
           <div className="flex items-center justify-between">
             <div>
