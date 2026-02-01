@@ -130,7 +130,10 @@ import {
   // Held/Parked Orders
   heldOrders, HeldOrder, InsertHeldOrder,
   // Tip Allocations
-  tipAllocations, TipAllocation, InsertTipAllocation
+  tipAllocations, TipAllocation, InsertTipAllocation,
+  // Promo Codes
+  promoCodes, PromoCode, InsertPromoCode,
+  promoCodeUsage, PromoCodeUsage, InsertPromoCodeUsage
 } from "@shared/schema";
 import expressSession from "express-session";
 import createMemoryStore from "memorystore";
@@ -475,6 +478,17 @@ export interface IStorage {
   
   getTransactionReport(startDate: Date, endDate: Date): Promise<any>;
   getDisputeReport(startDate: Date, endDate: Date): Promise<any>;
+
+  // Promo Codes methods
+  getPromoCodeByCode(code: string): Promise<PromoCode | undefined>;
+  getPromoCodeById(id: number): Promise<PromoCode | undefined>;
+  getPromoCodesByBusiness(businessId: number): Promise<PromoCode[]>;
+  createPromoCode(promoCode: InsertPromoCode): Promise<PromoCode>;
+  updatePromoCode(id: number, data: Partial<InsertPromoCode>): Promise<PromoCode>;
+  incrementPromoCodeUsage(id: number): Promise<void>;
+  deletePromoCode(id: number): Promise<void>;
+  getPromoCodeUserUsageCount(promoCodeId: number, userId: number): Promise<number>;
+  recordPromoCodeUsage(usage: InsertPromoCodeUsage): Promise<PromoCodeUsage>;
 
   // Business Media Gallery methods
   getBusinessMedia(id: number): Promise<BusinessMedia | undefined>;
@@ -9846,6 +9860,69 @@ export class DatabaseStorage implements IStorage {
         updatedAt: new Date()
       })
       .where(eq(heldOrders.id, id));
+  }
+
+  // Promo Codes methods
+  async getPromoCodeByCode(code: string): Promise<PromoCode | undefined> {
+    const [promoCode] = await db.select().from(promoCodes).where(eq(promoCodes.code, code.toUpperCase()));
+    return promoCode;
+  }
+
+  async getPromoCodeById(id: number): Promise<PromoCode | undefined> {
+    const [promoCode] = await db.select().from(promoCodes).where(eq(promoCodes.id, id));
+    return promoCode;
+  }
+
+  async getPromoCodesByBusiness(businessId: number): Promise<PromoCode[]> {
+    return await db.select().from(promoCodes).where(eq(promoCodes.businessId, businessId));
+  }
+
+  async createPromoCode(promoCode: InsertPromoCode): Promise<PromoCode> {
+    const [created] = await db.insert(promoCodes).values({
+      ...promoCode,
+      code: promoCode.code.toUpperCase()
+    }).returning();
+    return created;
+  }
+
+  async updatePromoCode(id: number, data: Partial<InsertPromoCode>): Promise<PromoCode> {
+    const [updated] = await db.update(promoCodes)
+      .set({
+        ...data,
+        code: data.code ? data.code.toUpperCase() : undefined,
+        updatedAt: new Date()
+      })
+      .where(eq(promoCodes.id, id))
+      .returning();
+    if (!updated) throw new Error(`Promo code not found: ${id}`);
+    return updated;
+  }
+
+  async incrementPromoCodeUsage(id: number): Promise<void> {
+    await db.execute(sql`
+      UPDATE promo_codes 
+      SET usage_count = usage_count + 1, updated_at = NOW()
+      WHERE id = ${id}
+    `);
+  }
+
+  async deletePromoCode(id: number): Promise<void> {
+    await db.delete(promoCodes).where(eq(promoCodes.id, id));
+  }
+
+  async getPromoCodeUserUsageCount(promoCodeId: number, userId: number): Promise<number> {
+    const result = await db.select({ count: sql<number>`COUNT(*)::int` })
+      .from(promoCodeUsage)
+      .where(and(
+        eq(promoCodeUsage.promoCodeId, promoCodeId),
+        eq(promoCodeUsage.userId, userId)
+      ));
+    return result[0]?.count || 0;
+  }
+
+  async recordPromoCodeUsage(usage: InsertPromoCodeUsage): Promise<PromoCodeUsage> {
+    const [created] = await db.insert(promoCodeUsage).values(usage).returning();
+    return created;
   }
 }
 

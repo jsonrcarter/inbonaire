@@ -117,7 +117,7 @@ const STATUS_ICONS: Record<string, any> = {
   CONFIRMED: CheckCircle,
   PREPARING: ChefHat,
   READY: Package,
-  COMPLETED: Truck,
+  COMPLETED: CheckCircle, // Completed order icon (pickup-only, no delivery)
   CANCELLED: XCircle
 };
 

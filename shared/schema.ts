@@ -1507,6 +1507,58 @@ export const insertBusinessPromotionSchema = createInsertSchema(businessPromotio
   updatedAt: true,
 });
 
+// ============================================================================
+// PROMO CODES - Discount codes for checkout
+// ============================================================================
+
+export const promoCodeTypeEnum = pgEnum('promo_code_type', ['PERCENTAGE', 'FIXED_AMOUNT']);
+
+export const promoCodes = pgTable("promo_codes", {
+  id: serial("id").primaryKey(),
+  businessId: integer("business_id"), // null = global promo code
+  code: text("code").notNull().unique(),
+  type: promoCodeTypeEnum("type").notNull(),
+  value: decimal("value", { precision: 10, scale: 2 }).notNull(), // Percentage (0-100) or fixed amount
+  minOrderAmount: decimal("min_order_amount", { precision: 10, scale: 2 }), // Minimum order to apply
+  maxDiscount: decimal("max_discount", { precision: 10, scale: 2 }), // Max discount for percentage codes
+  usageLimit: integer("usage_limit"), // null = unlimited
+  usageCount: integer("usage_count").default(0).notNull(),
+  perUserLimit: integer("per_user_limit").default(1), // How many times a single user can use
+  validFrom: timestamp("valid_from").defaultNow().notNull(),
+  validUntil: timestamp("valid_until"),
+  isActive: boolean("is_active").default(true).notNull(),
+  description: text("description"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertPromoCodeSchema = createInsertSchema(promoCodes).omit({
+  id: true,
+  usageCount: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+// Track promo code usage per user
+export const promoCodeUsage = pgTable("promo_code_usage", {
+  id: serial("id").primaryKey(),
+  promoCodeId: integer("promo_code_id").notNull(),
+  userId: integer("user_id").notNull(),
+  orderId: integer("order_id"),
+  discountApplied: decimal("discount_applied", { precision: 10, scale: 2 }).notNull(),
+  usedAt: timestamp("used_at").defaultNow().notNull(),
+});
+
+export const insertPromoCodeUsageSchema = createInsertSchema(promoCodeUsage).omit({
+  id: true,
+  usedAt: true,
+});
+
+export type PromoCode = typeof promoCodes.$inferSelect;
+export type InsertPromoCode = z.infer<typeof insertPromoCodeSchema>;
+export type PromoCodeUsage = typeof promoCodeUsage.$inferSelect;
+export type InsertPromoCodeUsage = z.infer<typeof insertPromoCodeUsageSchema>;
+
 export const insertBusinessMediaSchema = createInsertSchema(businessMedia).omit({
   id: true,
   createdAt: true,

@@ -34,7 +34,7 @@ import {
   CreditCard, Banknote, QrCode, Wallet, Users, Fingerprint,
   Check, Loader2, Plus, Minus, Trash2, X, Share2, Copy,
   Printer, Mail, Download, Receipt, ArrowRight, ArrowLeft,
-  Wrench, Clock, Search, UserPlus, Link, ExternalLink
+  Wrench, Clock, Search, UserPlus, Link, ExternalLink, Tag
 } from "lucide-react";
 import { ConsumerPoolWindow } from "./consumer-pool-window";
 import { useMutation } from "@tanstack/react-query";
@@ -183,6 +183,18 @@ export function CheckoutWizard({
   
   const [receiptEmail, setReceiptEmail] = useState('');
   
+  // Promo code state
+  const [promoCode, setPromoCode] = useState('');
+  const [promoCodeApplied, setPromoCodeApplied] = useState<{
+    code: string;
+    discountAmount: number;
+    discountType: string;
+    message: string;
+    promoCodeId?: number; // For usage tracking on order placement
+  } | null>(null);
+  const [isValidatingPromo, setIsValidatingPromo] = useState(false);
+  const [promoError, setPromoError] = useState<string | null>(null);
+  
   const [showAddMemberDialog, setShowAddMemberDialog] = useState(false);
   const [memberAccountNumber, setMemberAccountNumber] = useState('');
   const [memberGuestName, setMemberGuestName] = useState('');
@@ -240,14 +252,20 @@ export function CheckoutWizard({
     [orderType, capabilities.bookingFee]
   );
   
+  // Discount amount from promo code
+  const discountAmount = useMemo(() =>
+    promoCodeApplied?.discountAmount || 0,
+    [promoCodeApplied]
+  );
+  
   const transactionFee = useMemo(() => {
     if (isBusinessPOS) return 0;
-    return calculateTransactionFee(subtotal + tipAmount + bookingFee);
-  }, [subtotal, tipAmount, bookingFee, isBusinessPOS]);
+    return calculateTransactionFee(subtotal + tipAmount + bookingFee - discountAmount);
+  }, [subtotal, tipAmount, bookingFee, discountAmount, isBusinessPOS]);
   
   const total = useMemo(() => 
-    subtotal + tipAmount + bookingFee + transactionFee,
-    [subtotal, tipAmount, bookingFee, transactionFee]
+    Math.max(0, subtotal + tipAmount + bookingFee + transactionFee - discountAmount),
+    [subtotal, tipAmount, bookingFee, transactionFee, discountAmount]
   );
   
   const totalPoolContributions = useMemo(() =>
@@ -292,6 +310,58 @@ export function CheckoutWizard({
   const removeSplitPayment = (index: number) => {
     setSplitPayments(prev => prev.filter((_, i) => i !== index));
   };
+
+  // Promo code validation handler
+  const handleApplyPromoCode = async () => {
+    if (!promoCode.trim()) {
+      setPromoError('Please enter a promo code');
+      return;
+    }
+    
+    setIsValidatingPromo(true);
+    setPromoError(null);
+    
+    try {
+      const response = await apiRequest('POST', '/api/promo/validate', {
+        code: promoCode.trim(),
+        businessId: businessId,
+        subtotal: subtotal,
+        userId: user?.id
+      });
+      
+      const result = await response.json();
+      
+      if (result.valid) {
+        setPromoCodeApplied({
+          code: result.code || result.dealTitle || promoCode.toUpperCase(),
+          discountAmount: result.discountAmount,
+          discountType: result.discountType,
+          message: result.message,
+          promoCodeId: result.promoCodeId // Store for usage tracking
+        });
+        setPromoError(null);
+        setPromoCode('');
+        toast({
+          title: "Promo code applied!",
+          description: result.message,
+        });
+      } else {
+        setPromoError(result.message || 'Invalid promo code');
+        setPromoCodeApplied(null);
+      }
+    } catch (error: any) {
+      setPromoError(error.message || 'Failed to validate promo code');
+      setPromoCodeApplied(null);
+    } finally {
+      setIsValidatingPromo(false);
+    }
+  };
+
+  const handleRemovePromoCode = () => {
+    setPromoCodeApplied(null);
+    setPromoCode('');
+    setPromoError(null);
+  };
   
   useEffect(() => {
     if (open) {
@@ -320,6 +390,10 @@ export function CheckoutWizard({
       setShowSplitPayment(false);
       setSplitPayments([]);
       setSplitAmount('');
+      setPromoCode('');
+      setPromoCodeApplied(null);
+      setPromoError(null);
+      setIsValidatingPromo(false);
       setPoolMembers([{ id: '1', name: user?.fullName || user?.username || "You", contribution: 0, paid: false, profilePhoto: user?.profilePicture || null, linkedUserId: user?.id }]);
       setCardLastFour('');
       setCashAmount('');
@@ -971,6 +1045,53 @@ TOTAL: ${formatCurrency(total)}
                   
                   <Separator />
                   
+                  {/* Promo Code Section */}
+                  <div className="space-y-2">
+                    <Label className="text-sm font-medium flex items-center gap-1">
+                      <Tag className="h-4 w-4" />
+                      Promo Code
+                    </Label>
+                    {promoCodeApplied ? (
+                      <div className="flex items-center justify-between p-3 bg-green-50 dark:bg-green-950 border border-green-200 dark:border-green-800 rounded-lg">
+                        <div className="flex items-center gap-2">
+                          <Check className="h-4 w-4 text-green-600" />
+                          <div>
+                            <p className="text-sm font-medium text-green-700 dark:text-green-300">{promoCodeApplied.code}</p>
+                            <p className="text-xs text-green-600 dark:text-green-400">-{formatCurrency(promoCodeApplied.discountAmount)}</p>
+                          </div>
+                        </div>
+                        <Button variant="ghost" size="sm" onClick={handleRemovePromoCode} data-testid="btn-remove-promo">
+                          <X className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    ) : (
+                      <div className="flex gap-2">
+                        <Input 
+                          placeholder="Enter promo code" 
+                          value={promoCode}
+                          onChange={(e) => {
+                            setPromoCode(e.target.value.toUpperCase());
+                            setPromoError(null);
+                          }}
+                          className="flex-1"
+                          data-testid="input-promo-code"
+                        />
+                        <Button 
+                          onClick={handleApplyPromoCode} 
+                          disabled={isValidatingPromo || !promoCode.trim()}
+                          data-testid="btn-apply-promo"
+                        >
+                          {isValidatingPromo ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Apply'}
+                        </Button>
+                      </div>
+                    )}
+                    {promoError && (
+                      <p className="text-sm text-destructive">{promoError}</p>
+                    )}
+                  </div>
+                  
+                  <Separator />
+                  
                   <div className="space-y-2">
                     <div className="flex justify-between text-sm">
                       <span>Subtotal</span>
@@ -986,6 +1107,12 @@ TOTAL: ${formatCurrency(total)}
                       <div className="flex justify-between text-sm">
                         <span>Booking Fee</span>
                         <span>{formatCurrency(bookingFee)}</span>
+                      </div>
+                    )}
+                    {discountAmount > 0 && (
+                      <div className="flex justify-between text-sm text-green-600 dark:text-green-400">
+                        <span>Discount</span>
+                        <span>-{formatCurrency(discountAmount)}</span>
                       </div>
                     )}
                     {!isBusinessPOS && transactionFee > 0 && (

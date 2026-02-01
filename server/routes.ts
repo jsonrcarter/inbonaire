@@ -3832,36 +3832,107 @@ app.post("/api/business/setup", async (req, res) => {
     }
   });
 
-  // Promo code validation API
+  // Promo code validation API - supports both promoCodes table and legacy deals
   app.post("/api/promo/validate", async (req, res) => {
     try {
-      const { code, businessId, subtotal } = req.body;
+      const { code, businessId, subtotal, userId } = req.body;
       
       if (!code || !businessId) {
         return res.status(400).json({ valid: false, message: "Promo code and business ID are required" });
       }
 
-      // Look up deals for this business that match the promo code
+      const normalizedCode = code.trim().toUpperCase();
+      const orderSubtotal = Number(subtotal) || 0;
+
+      // First, check the promoCodes table for proper promo codes
+      const promoCode = await storage.getPromoCodeByCode(normalizedCode);
+      
+      if (promoCode) {
+        // Validate promo code is active
+        if (!promoCode.isActive) {
+          return res.json({ valid: false, message: "This promo code is no longer active" });
+        }
+
+        // Check date validity
+        const now = new Date();
+        if (promoCode.validFrom && new Date(promoCode.validFrom) > now) {
+          return res.json({ valid: false, message: "This promo code is not yet valid" });
+        }
+        if (promoCode.validUntil && new Date(promoCode.validUntil) < now) {
+          return res.json({ valid: false, message: "This promo code has expired" });
+        }
+
+        // Check if business-specific and matches
+        if (promoCode.businessId && promoCode.businessId !== parseInt(businessId)) {
+          return res.json({ valid: false, message: "This promo code is not valid for this business" });
+        }
+
+        // Check usage limit
+        if (promoCode.usageLimit && promoCode.usageCount >= promoCode.usageLimit) {
+          return res.json({ valid: false, message: "This promo code has reached its usage limit" });
+        }
+
+        // Check per-user limit if user is logged in
+        if (userId && promoCode.perUserLimit) {
+          const userUsageCount = await storage.getPromoCodeUserUsageCount(promoCode.id, userId);
+          if (userUsageCount >= promoCode.perUserLimit) {
+            return res.json({ valid: false, message: "You have already used this promo code" });
+          }
+        }
+
+        // Check minimum order amount
+        if (promoCode.minOrderAmount && orderSubtotal < Number(promoCode.minOrderAmount)) {
+          return res.json({ 
+            valid: false, 
+            message: `Minimum order of $${Number(promoCode.minOrderAmount).toFixed(2)} required` 
+          });
+        }
+
+        // Calculate discount
+        let discountAmount = 0;
+        if (promoCode.type === 'PERCENTAGE') {
+          discountAmount = orderSubtotal * (Number(promoCode.value) / 100);
+          // Apply max discount cap if set
+          if (promoCode.maxDiscount && discountAmount > Number(promoCode.maxDiscount)) {
+            discountAmount = Number(promoCode.maxDiscount);
+          }
+        } else {
+          discountAmount = Number(promoCode.value);
+        }
+
+        return res.json({
+          valid: true,
+          promoCodeId: promoCode.id,
+          code: promoCode.code,
+          discountType: promoCode.type === 'PERCENTAGE' ? 'percent' : 'fixed',
+          discountValue: Number(promoCode.value),
+          discountAmount: Math.round(discountAmount * 100) / 100,
+          description: promoCode.description,
+          message: `Promo applied: ${promoCode.description || promoCode.code}`
+        });
+      }
+
+      // Fallback: Look up deals for this business that match the promo code (legacy support)
       const deals = await storage.getDealsByBusiness(parseInt(businessId));
       const matchingDeal = deals.find(d => 
         d.isActive !== false && 
         d.discount && 
-        (d.title?.toUpperCase().includes(code.toUpperCase()) || 
-         d.discount.toUpperCase().includes(code.toUpperCase()))
+        (d.title?.toUpperCase().includes(normalizedCode) || 
+         d.discount.toUpperCase().includes(normalizedCode))
       );
 
       if (!matchingDeal) {
         return res.json({ valid: false, message: "Invalid or expired promo code" });
       }
 
-      // Calculate discount
+      // Calculate discount from deal
       let discountAmount = 0;
       let discountType = 'fixed';
       const discountStr = matchingDeal.discount || '';
       
       if (discountStr.includes('%')) {
         const percent = parseFloat(discountStr.replace(/[^0-9.]/g, ''));
-        discountAmount = subtotal * (percent / 100);
+        discountAmount = orderSubtotal * (percent / 100);
         discountType = 'percent';
       } else {
         discountAmount = parseFloat(discountStr.replace(/[^0-9.]/g, '')) || 0;
