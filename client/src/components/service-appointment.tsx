@@ -157,22 +157,29 @@ export function ServiceAppointment({
 
   const categories = Array.from(new Set(services.map(s => s.category).filter((c): c is string => Boolean(c))));
 
-  const generateTimeSlots = (): TimeSlot[] => {
+  const generateTimeSlots = (date: Date | undefined, staffId?: number): TimeSlot[] => {
+    if (!date) return [];
     const slots: TimeSlot[] = [];
+    const dateStr = format(date, "yyyy-MM-dd");
+    const seed = dateStr.split("").reduce((acc, char) => acc + char.charCodeAt(0), 0) + (staffId || 0);
+    
+    let slotIndex = 0;
     for (let hour = 9; hour < 18; hour++) {
       for (let min = 0; min < 60; min += 30) {
         const timeStr = `${hour.toString().padStart(2, "0")}:${min.toString().padStart(2, "0")}`;
+        const hash = (seed + slotIndex * 13) % 10;
         slots.push({
           time: timeStr,
-          available: Math.random() > 0.25,
-          staffId: selectedStaff?.id,
+          available: hash > 2,
+          staffId: staffId,
         });
+        slotIndex++;
       }
     }
     return slots;
   };
 
-  const timeSlots = generateTimeSlots();
+  const timeSlots = generateTimeSlots(selectedDate, selectedStaff?.id);
 
   const handleSubmit = async () => {
     if (!selectedService || !selectedDate || !selectedTime || !formData.name || !formData.phone) {

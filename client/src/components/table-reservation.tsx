@@ -127,20 +127,25 @@ export function TableReservation({
     }
   }, [isOpen, user]);
 
-  const generateTimeSlots = (): TimeSlot[] => {
+  const generateTimeSlots = (date: Date | undefined): TimeSlot[] => {
+    if (!date) return [];
     const slots: TimeSlot[] = [];
     const [openHour, openMin] = openingTime.split(":").map(Number);
     const [closeHour, closeMin] = closingTime.split(":").map(Number);
+    const dateStr = format(date, "yyyy-MM-dd");
+    const seed = dateStr.split("").reduce((acc, char) => acc + char.charCodeAt(0), 0);
     
     let currentHour = openHour;
     let currentMin = openMin;
+    let slotIndex = 0;
     
     while (currentHour < closeHour || (currentHour === closeHour && currentMin < closeMin)) {
       const timeStr = `${currentHour.toString().padStart(2, "0")}:${currentMin.toString().padStart(2, "0")}`;
+      const hash = (seed + slotIndex * 17) % 10;
       slots.push({
         time: timeStr,
-        available: Math.random() > 0.3,
-        tablesAvailable: Math.floor(Math.random() * 5) + 1,
+        available: hash > 2,
+        tablesAvailable: (hash % 5) + 1,
       });
       
       currentMin += slotDuration;
@@ -148,12 +153,13 @@ export function TableReservation({
         currentHour += Math.floor(currentMin / 60);
         currentMin = currentMin % 60;
       }
+      slotIndex++;
     }
     
     return slots;
   };
 
-  const timeSlots = generateTimeSlots();
+  const timeSlots = generateTimeSlots(selectedDate);
 
   const handleSubmit = async () => {
     if (!selectedDate || !selectedTime || !formData.name || !formData.phone) {

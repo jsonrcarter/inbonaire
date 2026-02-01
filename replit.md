@@ -26,6 +26,18 @@ The platform uses a modern web stack. The Frontend is built with React 18, TypeS
 -   **InWallet Module**: Redesigned for personal banking features with overview, transactions, "My Bank" tabs, auto top-up configuration, and enhanced payment method management.
 -   **Secure QR Token System**: Implemented backend-validated QR codes for various transaction types (event tickets, orders, gifts) with cryptographic token generation, status tracking, and expiration.
 -   **Staff Management System**: Comprehensive system for business owners including employee CRUD, time tracking with QR code validation, weekly scheduling, and password-protected schedule editing.
+-   **Order Status Tracker**: Visual stepper component showing order progress (Placed→Confirmed→Preparing→Ready→Picked Up) with ETA display and QR code pickup for ready orders.
+-   **Push Notifications**: Order status notifications (READY, CONFIRMED, CANCELLED) sent via Web Push API with syncManager integration.
+-   **Product Discovery Features**: Flash sale timer, low stock badges, product share buttons, recently viewed products tracking, price filter slider, and enhanced sort options.
+-   **Bundle Deals**: Package multiple products at discounted prices with flash sale integration.
+-   **Product Q&A**: Customer question/answer section for products with owner response functionality.
+-   **Menu Availability Toggle**: Restaurant owners can toggle menu item availability with duration and reason tracking.
+-   **Multi-Currency Support**: Currency toggle (USD, EUR, ANG) with Zustand-based state management.
+-   **Tourist Mode**: Resident vs Tourist mode selector with localized tips, nearby attractions, and currency preferences.
+-   **Language-Aware Search**: Multi-language search supporting English, Spanish, Dutch, and Papiamento.
+-   **Enhanced Reservations**: Multi-step table reservation with party size, occasion selection, accessibility options.
+-   **Enhanced Appointments**: Service appointment booking with staff selection, ratings, and multiple payment options.
+-   **Google Maps Integration**: Direct Google Maps links for business locations.
 
 ## External Dependencies
 -   **Stripe**: Payment processing, subscriptions, and contactless payments.

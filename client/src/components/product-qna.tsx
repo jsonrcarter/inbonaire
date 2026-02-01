@@ -44,9 +44,11 @@ export function ProductQnA({
 }: ProductQnAProps) {
   const [showAll, setShowAll] = useState(false);
   const [newQuestion, setNewQuestion] = useState("");
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isAskingQuestion, setIsAskingQuestion] = useState(false);
+  const [isAnswering, setIsAnswering] = useState(false);
   const [answeringId, setAnsweringId] = useState<number | null>(null);
   const [answerText, setAnswerText] = useState("");
+  const [error, setError] = useState<string | null>(null);
 
   const displayedQuestions = showAll ? questions : questions.slice(0, 3);
   const answeredQuestions = questions.filter(q => q.answer);
@@ -54,24 +56,30 @@ export function ProductQnA({
 
   const handleSubmitQuestion = async () => {
     if (!newQuestion.trim() || !onAskQuestion) return;
-    setIsSubmitting(true);
+    setIsAskingQuestion(true);
+    setError(null);
     try {
       await onAskQuestion(newQuestion);
       setNewQuestion("");
+    } catch (err) {
+      setError("Failed to submit question. Please try again.");
     } finally {
-      setIsSubmitting(false);
+      setIsAskingQuestion(false);
     }
   };
 
   const handleSubmitAnswer = async (questionId: number) => {
     if (!answerText.trim() || !onAnswerQuestion) return;
-    setIsSubmitting(true);
+    setIsAnswering(true);
+    setError(null);
     try {
       await onAnswerQuestion(questionId, answerText);
       setAnsweringId(null);
       setAnswerText("");
+    } catch (err) {
+      setError("Failed to submit answer. Please try again.");
     } finally {
-      setIsSubmitting(false);
+      setIsAnswering(false);
     }
   };
 
@@ -101,11 +109,17 @@ export function ProductQnA({
             <Button 
               size="sm" 
               onClick={handleSubmitQuestion}
-              disabled={!newQuestion.trim() || isSubmitting}
+              disabled={!newQuestion.trim() || isAskingQuestion}
             >
               <Send className="w-4 h-4 mr-2" />
-              Ask Question
+              {isAskingQuestion ? "Submitting..." : "Ask Question"}
             </Button>
+          </div>
+        )}
+
+        {error && (
+          <div className="bg-red-50 dark:bg-red-950/20 border border-red-200 dark:border-red-800 rounded-lg p-3">
+            <p className="text-sm text-red-800 dark:text-red-200">{error}</p>
           </div>
         )}
 
@@ -192,7 +206,7 @@ export function ProductQnA({
                             <Button 
                               size="sm"
                               onClick={() => handleSubmitAnswer(q.id)}
-                              disabled={!answerText.trim() || isSubmitting}
+                              disabled={!answerText.trim() || isAnswering}
                             >
                               Submit Answer
                             </Button>

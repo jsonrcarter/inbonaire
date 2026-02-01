@@ -44,8 +44,10 @@ export function BundleDealCard({
 }: BundleDealCardProps) {
   const [isExpanded, setIsExpanded] = useState(false);
   
-  const savings = bundle.originalTotalPrice - bundle.bundlePrice;
-  const savingsPercentage = Math.round((savings / bundle.originalTotalPrice) * 100);
+  const savings = bundle.originalTotalPrice > 0 ? bundle.originalTotalPrice - bundle.bundlePrice : 0;
+  const savingsPercentage = bundle.originalTotalPrice > 0 
+    ? Math.round((savings / bundle.originalTotalPrice) * 100) 
+    : 0;
   
   const isFlashSaleActive = bundle.isFlashSale && bundle.flashSaleEndTime && 
     new Date(bundle.flashSaleEndTime) > new Date();
@@ -57,9 +59,11 @@ export function BundleDealCard({
           <div className="absolute inset-0 bg-gradient-to-br from-primary/20 to-primary/5 flex items-center justify-center">
             <Package className="w-10 h-10 text-primary/60" />
           </div>
-          <Badge className="absolute top-2 left-2 bg-red-500 text-white text-xs">
-            Save {savingsPercentage}%
-          </Badge>
+          {savingsPercentage > 0 && (
+            <Badge className="absolute top-2 left-2 bg-red-500 text-white text-xs">
+              Save {savingsPercentage}%
+            </Badge>
+          )}
           {isFlashSaleActive && (
             <div className="absolute bottom-2 left-2">
               <FlashSaleTimer endTime={bundle.flashSaleEndTime!} variant="badge" />
@@ -99,9 +103,11 @@ export function BundleDealCard({
           </div>
         )}
         
-        <Badge className="absolute top-3 left-3 bg-red-500 hover:bg-red-600 text-white">
-          Save {savingsPercentage}% · ${savings.toFixed(2)} off
-        </Badge>
+        {savingsPercentage > 0 && (
+          <Badge className="absolute top-3 left-3 bg-red-500 hover:bg-red-600 text-white">
+            Save {savingsPercentage}% · ${savings.toFixed(2)} off
+          </Badge>
+        )}
         
         {isFlashSaleActive && (
           <div className="absolute top-3 right-3">
