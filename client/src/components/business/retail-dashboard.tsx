@@ -63,8 +63,7 @@ import {
   BusinessHoursEditor,
   GalleryEditor,
   HeroImageEditor,
-  KeyFeaturesEditor,
-  DeliverySettingsEditor
+  KeyFeaturesEditor
 } from "@/components/profile-editors";
 import { AddListingModal } from "@/components/add-listing-modal";
 import { apiRequest, queryClient } from "@/lib/queryClient";

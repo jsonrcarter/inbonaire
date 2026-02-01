@@ -16,7 +16,6 @@ import {
   XCircle, 
   ChefHat, 
   Package, 
-  Truck, 
   Search,
   RefreshCw,
   Phone,
@@ -58,7 +57,6 @@ interface Order {
   subtotal: string | number;
   taxAmount?: string | number;
   tipAmount?: string | number;
-  deliveryFee?: string | number;
   paymentStatus: string;
   paymentMethod?: string;
   serviceType: string;
@@ -71,7 +69,6 @@ interface Order {
   customerPhone?: string;
   customerEmail?: string;
   customerAccountNumber?: string;
-  deliveryAddress?: any;
   items?: OrderItem[];
 }
 
@@ -695,17 +692,6 @@ export function OrderManagement({ businessId, businessType }: OrderManagementPro
                     <span>{format(new Date(selectedOrder.createdAt), 'PPp')}</span>
                   </div>
 
-                  {selectedOrder.deliveryAddress && (
-                    <div className="flex items-start gap-2">
-                      <MapPin className="h-4 w-4 text-muted-foreground mt-1" />
-                      <span className="text-sm font-medium">{t("business.orders.deliveryAddress")}:</span>
-                      <span className="flex-1">
-                        {typeof selectedOrder.deliveryAddress === 'string' 
-                          ? selectedOrder.deliveryAddress 
-                          : JSON.stringify(selectedOrder.deliveryAddress)}
-                      </span>
-                    </div>
-                  )}
                 </div>
 
                 {selectedOrder.specialInstructions && (
@@ -843,12 +829,6 @@ export function OrderManagement({ businessId, businessType }: OrderManagementPro
                       <div className="flex justify-between">
                         <span>{t("business.orders.tax")}:</span>
                         <span>{formatCurrency(selectedOrder.taxAmount)}</span>
-                      </div>
-                    )}
-                    {selectedOrder.deliveryFee && parseFloat(String(selectedOrder.deliveryFee)) > 0 && (
-                      <div className="flex justify-between">
-                        <span>{t("business.orders.deliveryFee")}:</span>
-                        <span>{formatCurrency(selectedOrder.deliveryFee)}</span>
                       </div>
                     )}
                     {selectedOrder.tipAmount && parseFloat(String(selectedOrder.tipAmount)) > 0 && (

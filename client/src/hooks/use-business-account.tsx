@@ -20,8 +20,6 @@ export interface BusinessAccount {
   userId: number;
   businessId: number;
   acceptsOrders: boolean | null;
-  deliveryAvailable: boolean | null;
-  deliveryRadius: string | null;
   minOrderAmount: string | null;
   bankName: string | null;
   accountNumber: string | null;

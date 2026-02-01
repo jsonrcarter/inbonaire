@@ -10,7 +10,7 @@ import { LoadingSkeleton, ErrorFallback } from "@/components/loading-skeleton";
 import { PaginatedGrid } from "@/components/paginated-grid";
 import React, { useState, useCallback, useEffect } from "react";
 import useEmblaCarousel from 'embla-carousel-react';
-import { ArrowLeft, ArrowRight, LayoutGrid, TreePalm, Wine, Globe, Sandwich, Truck, Home, Cake, Heart, Minus } from 'lucide-react';
+import { ArrowLeft, ArrowRight, LayoutGrid, TreePalm, Wine, Globe, Sandwich, Home, Cake, Heart, Minus } from 'lucide-react';
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
@@ -957,7 +957,6 @@ export default function FoodPage() {
             businessType: 'RESTAURANT',
             enableDineIn: true,
             enableTakeout: true,
-            enableDelivery: true,
             enablePickup: true,
             enableGifts: true,
             onlineOrderingEnabled: true

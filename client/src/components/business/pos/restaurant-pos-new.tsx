@@ -146,7 +146,7 @@ interface PaymentDialogProps {
   tipSuggestions?: number[];
   serviceFee?: number;
   isOnlineOrder?: boolean;
-  orderType?: 'dine-in' | 'takeout' | 'delivery' | 'retail' | 'rental';
+  orderType?: 'dine-in' | 'takeout' | 'retail' | 'rental';
   toast: ReturnType<typeof useToast>['toast'];
 }
 
@@ -982,11 +982,10 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
 
   // State
   const [cart, setCart] = useState<CartItem[]>([]);
-  const [orderType, setOrderType] = useState<'dine-in' | 'delivery' | 'pickup'>('dine-in');
+  const [orderType, setOrderType] = useState<'dine-in' | 'pickup'>('dine-in');
   const [selectedTable, setSelectedTable] = useState<Table | null>(null);
   const [customerName, setCustomerName] = useState('');
   const [customerPhone, setCustomerPhone] = useState('');
-  const [customerAddress, setCustomerAddress] = useState('');
   const [showPaymentDialog, setShowPaymentDialog] = useState(false);
   const [showReservationDialog, setShowReservationDialog] = useState(false);
   const [showInviteDialog, setShowInviteDialog] = useState(false);
@@ -1118,10 +1117,6 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
       toast({ title: "Table Required", description: "Please select a table for dine-in orders.", variant: "destructive" });
       return;
     }
-    if (orderType === 'delivery' && (!customerName || !customerAddress || !customerPhone)) {
-      toast({ title: "Customer Information Required", description: "Please provide customer name, phone, and address for delivery.", variant: "destructive" });
-      return;
-    }
     if (orderType === 'pickup' && (!customerName || !customerPhone)) {
       toast({ title: "Customer Information Required", description: "Please provide customer name and phone for pickup.", variant: "destructive" });
       return;
@@ -1142,7 +1137,6 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
       tableNumber: selectedTable?.tableNumber,
       customerName,
       customerPhone,
-      customerAddress,
       items: cart,
       subtotal: calculateSubtotal(),
       payment: paymentData
@@ -1161,7 +1155,6 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
     setSelectedTable(null);
     setCustomerName('');
     setCustomerPhone('');
-    setCustomerAddress('');
   };
 
   return (
@@ -1184,7 +1177,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
           {/* Order Type Selection */}
           <div className="bg-card border rounded-lg p-4">
             <div className="flex gap-6">
-              {(['dine-in', 'delivery', 'pickup'] as const).map((type) => (
+              {(['dine-in', 'pickup'] as const).map((type) => (
                 <label key={type} className="flex items-center gap-2 cursor-pointer">
                   <input
                     type="radio"
@@ -1261,16 +1254,6 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
                     />
                   </div>
                 </div>
-                {orderType === 'delivery' && (
-                  <div>
-                    <Label className="text-muted-foreground">Delivery Address</Label>
-                    <Input
-                      value={customerAddress}
-                      onChange={(e) => setCustomerAddress(e.target.value)}
-                      placeholder="Delivery address"
-                    />
-                  </div>
-                )}
               </div>
             )}
           </div>
@@ -1347,9 +1330,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
               <p className="text-sm text-muted-foreground">
                 {orderType === 'dine-in' 
                   ? selectedTable ? `Table ${selectedTable.tableNumber}` : 'No table selected'
-                  : orderType === 'delivery'
-                    ? customerName ? `Delivery for ${customerName}` : 'Delivery order'
-                    : customerName ? `Pickup for ${customerName}` : 'Pickup order'
+                  : customerName ? `Pickup for ${customerName}` : 'Pickup order'
                 }
               </p>
             </div>

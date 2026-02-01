@@ -22,7 +22,6 @@ import {
   ChevronLeft,
   ChevronRight,
   User,
-  Truck,
   ShoppingBag
 } from "lucide-react";
 import { CheckoutWizard, CheckoutItem, BusinessCapabilities } from "@/components/checkout-wizard";
@@ -485,7 +484,6 @@ export function ShoppingLayout({
       {(() => {
         const orderTypes: { icon: any; label: string; available: boolean }[] = [
           { icon: ShoppingBag, label: 'Pickup', available: (business as any).acceptsOrders === true },
-          { icon: Truck, label: 'Delivery', available: (business as any).deliveryAvailable === true },
           { icon: Gift, label: 'Gift', available: (business as any).giftsEnabled === true },
         ];
         const availableTypes = orderTypes.filter(t => t.available);
@@ -1046,10 +1044,9 @@ export function ShoppingLayout({
           businessType: 'SHOP',
           enableDineIn: false,
           enableTakeout: true,
-          enableDelivery: true,
+          enablePickup: true,
           enableGifts: true,
           onlineOrderingEnabled: true,
-          deliveryFee: 5.99,
           bookingFee: 0,
         }}
         isBusinessPOS={false}

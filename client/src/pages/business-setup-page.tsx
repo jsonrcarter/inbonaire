@@ -44,8 +44,6 @@ const businessSetupSchema = z.object({
 
   // Business account settings
   acceptsOrders: z.boolean().default(false),
-  deliveryAvailable: z.boolean().default(false),
-  deliveryRadius: z.string().optional(),
   minOrderAmount: z.string().optional(),
 
   // Payment information
@@ -82,8 +80,6 @@ export default function BusinessSetupPage() {
       website: "",
       address: "",
       acceptsOrders: false,
-      deliveryAvailable: false,
-      deliveryRadius: "",
       minOrderAmount: "",
       bankName: "",
       accountNumber: "",
@@ -106,8 +102,6 @@ export default function BusinessSetupPage() {
         },
         businessAccount: {
           acceptsOrders: data.acceptsOrders,
-          deliveryAvailable: data.deliveryAvailable,
-          deliveryRadius: data.deliveryRadius ? parseFloat(data.deliveryRadius) : null,
           minOrderAmount: data.minOrderAmount ? parseFloat(data.minOrderAmount) : null,
           bankName: data.bankName,
           accountNumber: data.accountNumber,
@@ -314,64 +308,22 @@ export default function BusinessSetupPage() {
               />
 
               {form.watch("acceptsOrders") && (
-                <>
-                  <FormField
-                    control={form.control}
-                    name="deliveryAvailable"
-                    render={({ field }) => (
-                      <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3">
-                        <div className="space-y-0.5">
-                          <FormLabel className="text-base">Offer Delivery</FormLabel>
-                          <FormDescription>
-                            Provide delivery service for customer orders
-                          </FormDescription>
-                        </div>
-                        <FormControl>
-                          <Switch
-                            checked={field.value}
-                            onCheckedChange={field.onChange}
-                          />
-                        </FormControl>
-                      </FormItem>
-                    )}
-                  />
-
-                  {form.watch("deliveryAvailable") && (
-                    <FormField
-                      control={form.control}
-                      name="deliveryRadius"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>Delivery Radius (km)</FormLabel>
-                          <FormControl>
-                            <Input type="number" step="0.1" min="0" {...field} />
-                          </FormControl>
-                          <FormDescription>
-                            Maximum distance you're willing to deliver
-                          </FormDescription>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
+                <FormField
+                  control={form.control}
+                  name="minOrderAmount"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Minimum Order Amount ($)</FormLabel>
+                      <FormControl>
+                        <Input type="number" step="0.01" min="0" {...field} />
+                      </FormControl>
+                      <FormDescription>
+                        Minimum amount required for an order (0 for no minimum)
+                      </FormDescription>
+                      <FormMessage />
+                    </FormItem>
                   )}
-
-                  <FormField
-                    control={form.control}
-                    name="minOrderAmount"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Minimum Order Amount ($)</FormLabel>
-                        <FormControl>
-                          <Input type="number" step="0.01" min="0" {...field} />
-                        </FormControl>
-                        <FormDescription>
-                          Minimum amount required for an order (0 for no minimum)
-                        </FormDescription>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                </>
+                />
               )}
             </div>
 

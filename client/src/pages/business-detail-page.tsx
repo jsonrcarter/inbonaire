@@ -320,7 +320,6 @@ export default function BusinessDetailPage() {
       rating: business.avgRating,
       priceRange: business.priceRange || 'MEDIUM',
       isPremium: business.isPremium,
-      deliveryAvailable: business.deliveryAvailable,
       tabsEnabled: business.tabsEnabled || false,
       bookingsEnabled: business.bookingsEnabled || false
     };
@@ -600,7 +599,6 @@ export default function BusinessDetailPage() {
             onOpenChange={setIsOrderTypesEditorOpen}
             businessId={business.id}
             currentSettings={{
-              deliveryAvailable: business.deliveryAvailable || false,
               mobileServiceAvailable: business.mobileServiceAvailable || false,
               hasBookingCalendar: business.hasBookingCalendar || false,
               giftsEnabled: business.giftsEnabled || false

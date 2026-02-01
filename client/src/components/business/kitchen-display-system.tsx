@@ -363,7 +363,7 @@ export function KitchenDisplaySystem({ businessId }: KitchenDisplaySystemProps) 
             <div>
               <CardTitle className="text-lg">{order.orderNumber}</CardTitle>
               <CardDescription>
-                {order.tableNumber ? `Table ${order.tableNumber}` : 'Delivery'} • {order.serverName}
+                {order.tableNumber ? `Table ${order.tableNumber}` : 'Pickup'} • {order.serverName}
               </CardDescription>
             </div>
             <div className="flex flex-col items-end gap-1">

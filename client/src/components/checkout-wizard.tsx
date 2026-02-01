@@ -30,7 +30,7 @@ import { format } from "date-fns";
 import QRCode from "qrcode";
 import type { PaymentMethod as SavedPaymentMethod, Address as SavedAddress } from "@shared/schema";
 import {
-  ShoppingBag, MapPin, Store, Gift, Truck, Calendar as CalendarIcon,
+  ShoppingBag, MapPin, Store, Gift, Calendar as CalendarIcon,
   CreditCard, Banknote, QrCode, Wallet, Users, Fingerprint,
   Check, Loader2, Plus, Minus, Trash2, X, Share2, Copy,
   Printer, Mail, Download, Receipt, ArrowRight, ArrowLeft,
@@ -65,13 +65,11 @@ export interface BusinessCapabilities {
   businessType: 'RESTAURANT' | 'SHOP' | 'SERVICE';
   enableDineIn?: boolean;
   enableTakeout?: boolean;
-  enableDelivery?: boolean;
   enablePickup?: boolean;
   enableOnlineBooking?: boolean;
   enableMobileService?: boolean;
   enableGifts?: boolean;
   onlineOrderingEnabled?: boolean;
-  deliveryFee?: number;
   bookingFee?: number;
   tabsEnabled?: boolean;
 }
@@ -108,7 +106,7 @@ const calculateTransactionFee = (amount: number): number => {
   return Math.round((amount * 0.019 + 0.10) * 100) / 100;
 };
 
-type OrderType = 'dine-in' | 'takeout' | 'delivery' | 'pickup' | 'online-booking' | 'mobile-service' | 'gift' | 'pool-sharing' | 'open-tab';
+type OrderType = 'dine-in' | 'takeout' | 'pickup' | 'online-booking' | 'mobile-service' | 'gift' | 'pool-sharing' | 'open-tab';
 type PaymentMethod = 'card' | 'cash' | 'qr' | 'wallet' | 'pool' | 'tab';
 
 export function CheckoutWizard({
@@ -139,8 +137,6 @@ export function CheckoutWizard({
   const [bookingDate, setBookingDate] = useState<Date | undefined>(undefined);
   const [bookingTime, setBookingTime] = useState<string>('');
   const [partySize, setPartySize] = useState<string>('2');
-  const [deliveryAddress, setDeliveryAddress] = useState('');
-  const [selectedAddressId, setSelectedAddressId] = useState<number | null>(null);
   const [serviceAddress, setServiceAddress] = useState('');
   const [selectedPaymentMethodId, setSelectedPaymentMethodId] = useState<number | null>(null);
 
@@ -239,11 +235,6 @@ export function CheckoutWizard({
     return 0;
   }, [subtotal, tipPercentage, customTip]);
   
-  const deliveryFee = useMemo(() => 
-    orderType === 'delivery' && capabilities.deliveryFee ? capabilities.deliveryFee : 0,
-    [orderType, capabilities.deliveryFee]
-  );
-  
   const bookingFee = useMemo(() =>
     (orderType === 'dine-in' || orderType === 'online-booking') && capabilities.bookingFee ? capabilities.bookingFee : 0,
     [orderType, capabilities.bookingFee]
@@ -251,12 +242,12 @@ export function CheckoutWizard({
   
   const transactionFee = useMemo(() => {
     if (isBusinessPOS) return 0;
-    return calculateTransactionFee(subtotal + tipAmount + deliveryFee + bookingFee);
-  }, [subtotal, tipAmount, deliveryFee, bookingFee, isBusinessPOS]);
+    return calculateTransactionFee(subtotal + tipAmount + bookingFee);
+  }, [subtotal, tipAmount, bookingFee, isBusinessPOS]);
   
   const total = useMemo(() => 
-    subtotal + tipAmount + deliveryFee + bookingFee + transactionFee,
-    [subtotal, tipAmount, deliveryFee, bookingFee, transactionFee]
+    subtotal + tipAmount + bookingFee + transactionFee,
+    [subtotal, tipAmount, bookingFee, transactionFee]
   );
   
   const totalPoolContributions = useMemo(() =>
@@ -313,8 +304,6 @@ export function CheckoutWizard({
       setBookingDate(undefined);
       setBookingTime('');
       setPartySize('2');
-      setDeliveryAddress('');
-      setSelectedAddressId(null);
       setServiceAddress('');
       setSelectedPaymentMethodId(null);
       setCustomerName(user?.fullName || user?.username || '');
@@ -343,15 +332,13 @@ export function CheckoutWizard({
   // Note: QR code generation consolidated in effects below (lines 373-379)
   
   useEffect(() => {
-    if (open && savedAddresses.length > 0 && !selectedAddressId) {
+    if (open && savedAddresses.length > 0) {
       const defaultAddress = savedAddresses.find(a => a.isDefault) || savedAddresses[0];
       if (defaultAddress) {
-        setSelectedAddressId(defaultAddress.id);
-        setDeliveryAddress(`${defaultAddress.addressLine1}${defaultAddress.addressLine2 ? ', ' + defaultAddress.addressLine2 : ''}, ${defaultAddress.city}, ${defaultAddress.country}`);
         setServiceAddress(`${defaultAddress.addressLine1}${defaultAddress.addressLine2 ? ', ' + defaultAddress.addressLine2 : ''}, ${defaultAddress.city}, ${defaultAddress.country}`);
       }
     }
-  }, [open, savedAddresses, selectedAddressId]);
+  }, [open, savedAddresses]);
   
   const availableOrderTypes = useMemo(() => {
     if (!capabilities.onlineOrderingEnabled && !isBusinessPOS) {
@@ -368,7 +355,6 @@ export function CheckoutWizard({
       types.push(
         { value: 'dine-in', label: 'Dine-In', icon: Store, available: !!capabilities.enableDineIn },
         { value: 'takeout', label: 'Take Out', icon: ShoppingBag, available: !!capabilities.enableTakeout },
-        { value: 'delivery', label: 'Delivery', icon: Truck, available: !!capabilities.enableDelivery },
         { value: 'pool-sharing', label: 'Pool Sharing', icon: Users, available: true },
         { value: 'open-tab', label: 'Open Tab', icon: Clock, available: !!capabilities.tabsEnabled },
         { value: 'gift', label: 'Send Gift', icon: Gift, available: giftAvailable }
@@ -383,7 +369,6 @@ export function CheckoutWizard({
     } else if (capabilities.businessType === 'SHOP') {
       types.push(
         { value: 'pickup', label: 'Pick Up', icon: Store, available: !!capabilities.enablePickup },
-        { value: 'delivery', label: 'Delivery', icon: Truck, available: !!capabilities.enableDelivery },
         { value: 'pool-sharing', label: 'Pool Sharing', icon: Users, available: true },
         { value: 'open-tab', label: 'Open Tab', icon: Clock, available: !!capabilities.tabsEnabled },
         { value: 'gift', label: 'Send Gift', icon: Gift, available: giftAvailable }
@@ -401,9 +386,6 @@ export function CheckoutWizard({
     if (!orderType) return false;
     
     if ((orderType === 'dine-in' || orderType === 'online-booking') && (!bookingDate || !bookingTime)) {
-      return false;
-    }
-    if (orderType === 'delivery' && !deliveryAddress.trim()) {
       return false;
     }
     if (orderType === 'mobile-service' && !serviceAddress.trim()) {
@@ -556,7 +538,6 @@ export function CheckoutWizard({
           case 'dine-in': return 'DINE_IN';
           case 'takeout': return 'PICKUP';
           case 'pickup': return 'PICKUP';
-          case 'delivery': return 'DELIVERY';
           case 'mobile-service': return 'SERVICE';
           default: return 'PICKUP';
         }
@@ -633,7 +614,6 @@ export function CheckoutWizard({
           })),
           serviceType: mapOrderTypeToServiceType(orderType),
           specialInstructions: orderNotes,
-          deliveryAddress: orderType === 'delivery' ? deliveryAddress : undefined,
           paymentMethod: effectivePaymentMethod,
           poolMembers: showPoolMode ? poolMembers.map(m => ({
             name: m.name,
@@ -667,7 +647,6 @@ export function CheckoutWizard({
         items,
         subtotal,
         tipAmount,
-        deliveryFee,
         bookingFee,
         transactionFee: isBusinessPOS ? 0 : transactionFee,
         total,
@@ -679,7 +658,6 @@ export function CheckoutWizard({
         bookingDate,
         bookingTime,
         partySize: orderType === 'dine-in' ? partySize : undefined,
-        deliveryAddress: orderType === 'delivery' ? deliveryAddress : undefined,
         serviceAddress: orderType === 'mobile-service' ? serviceAddress : undefined,
         customerName,
         customerPhone,
@@ -735,7 +713,6 @@ ${items.map(i => `${i.name} x${i.quantity} - ${formatCurrency(i.price * i.quanti
 ---
 Subtotal: ${formatCurrency(subtotal)}
 ${tipAmount > 0 ? `Tip: ${formatCurrency(tipAmount)}` : ''}
-${deliveryFee > 0 ? `Delivery: ${formatCurrency(deliveryFee)}` : ''}
 ${bookingFee > 0 ? `Booking: ${formatCurrency(bookingFee)}` : ''}
 ${!isBusinessPOS && transactionFee > 0 ? `Fee: ${formatCurrency(transactionFee)}` : ''}
 ---
@@ -1005,12 +982,6 @@ TOTAL: ${formatCurrency(total)}
                         <span>{formatCurrency(tipAmount)}</span>
                       </div>
                     )}
-                    {deliveryFee > 0 && (
-                      <div className="flex justify-between text-sm">
-                        <span>Delivery Fee</span>
-                        <span>{formatCurrency(deliveryFee)}</span>
-                      </div>
-                    )}
                     {bookingFee > 0 && (
                       <div className="flex justify-between text-sm">
                         <span>Booking Fee</span>
@@ -1117,57 +1088,6 @@ TOTAL: ${formatCurrency(total)}
                         )}
                       </CardContent>
                     </Card>
-                  )}
-                  
-                  {orderType === 'delivery' && (
-                    <div className="space-y-3 mt-4">
-                      <Label>Delivery Address *</Label>
-                      {savedAddresses.length > 0 && (
-                        <div className="space-y-2">
-                          <Label className="text-xs text-muted-foreground">Select saved address</Label>
-                          <Select 
-                            value={selectedAddressId?.toString() || ''} 
-                            onValueChange={(val) => {
-                              if (val === 'new') {
-                                setSelectedAddressId(null);
-                                setDeliveryAddress('');
-                              } else {
-                                const addr = savedAddresses.find(a => a.id === Number(val));
-                                if (addr) {
-                                  setSelectedAddressId(addr.id);
-                                  setDeliveryAddress(`${addr.addressLine1}${addr.addressLine2 ? ', ' + addr.addressLine2 : ''}, ${addr.city}, ${addr.country}`);
-                                }
-                              }
-                            }}>
-                            <SelectTrigger data-testid="select-saved-address">
-                              <SelectValue placeholder="Choose an address or enter new" />
-                            </SelectTrigger>
-                            <SelectContent>
-                              {savedAddresses.map((addr) => (
-                                <SelectItem key={addr.id} value={addr.id.toString()}>
-                                  <div className="flex items-center gap-2">
-                                    {addr.isDefault && <Badge variant="secondary" className="text-xs">Default</Badge>}
-                                    <span>{addr.nickname || addr.addressLine1}</span>
-                                  </div>
-                                </SelectItem>
-                              ))}
-                              <SelectItem value="new">+ Enter new address</SelectItem>
-                            </SelectContent>
-                          </Select>
-                        </div>
-                      )}
-                      {(!selectedAddressId || savedAddresses.length === 0) && (
-                        <Textarea id="delivery-address" placeholder="Enter your full address"
-                          value={deliveryAddress} onChange={(e) => setDeliveryAddress(e.target.value)}
-                          rows={2} data-testid="input-delivery-address" />
-                      )}
-                      {selectedAddressId && (
-                        <div className="p-3 bg-muted/50 rounded-lg text-sm">
-                          <p className="font-medium">{savedAddresses.find(a => a.id === selectedAddressId)?.nickname || 'Address'}</p>
-                          <p className="text-muted-foreground">{deliveryAddress}</p>
-                        </div>
-                      )}
-                    </div>
                   )}
                   
                   {orderType === 'mobile-service' && (
@@ -2057,12 +1977,6 @@ TOTAL: ${formatCurrency(total)}
                           <div className="flex justify-between">
                             <span>Tip</span>
                             <span>{formatCurrency(tipAmount)}</span>
-                          </div>
-                        )}
-                        {deliveryFee > 0 && (
-                          <div className="flex justify-between">
-                            <span>Delivery</span>
-                            <span>{formatCurrency(deliveryFee)}</span>
                           </div>
                         )}
                         {bookingFee > 0 && (

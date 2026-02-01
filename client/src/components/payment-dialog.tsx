@@ -87,7 +87,7 @@ interface PaymentDialogProps {
   serviceFee?: number;
   isOnlineOrder?: boolean;
   isGiftOrder?: boolean;
-  orderType?: 'dine-in' | 'takeout' | 'delivery' | 'retail' | 'rental';
+  orderType?: 'dine-in' | 'takeout' | 'retail' | 'rental';
   onTabOpened?: (poolId: number) => void;
 }
 

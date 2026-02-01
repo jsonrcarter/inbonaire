@@ -2,7 +2,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { MapPin, Clock, DollarSign, Calendar, Gift, Truck, Award, Shield, Phone, Mail } from "lucide-react";
+import { MapPin, Clock, DollarSign, Calendar, Gift, Award, Shield, Phone, Mail } from "lucide-react";
 import { PremiumBadge } from "@/components/ui/premium-badge";
 import { cn } from "@/lib/utils";
 import { useQuery } from "@tanstack/react-query";
@@ -157,12 +157,6 @@ export function ViewServicesPopup({
                 <div className="flex items-center gap-1 px-2 py-1 rounded bg-muted/60 border border-border/50">
                   <Gift className="h-3 w-3 text-muted-foreground" />
                   <span className="text-xs text-muted-foreground">Gift Cards</span>
-                </div>
-              )}
-              {business.mobileServiceAvailable && (
-                <div className="flex items-center gap-1 px-2 py-1 rounded bg-muted/60 border border-border/50">
-                  <Truck className="h-3 w-3 text-muted-foreground" />
-                  <span className="text-xs text-muted-foreground">Mobile Service</span>
                 </div>
               )}
               {business.hasBookingCalendar && (

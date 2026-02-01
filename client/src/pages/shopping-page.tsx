@@ -7,7 +7,7 @@ import { useState, useEffect } from "react";
 import { useCartStore } from "@/lib/cart-store";
 import { useCartVisibility } from "@/hooks/use-cart-visibility";
 import { 
-  MapPin, ChevronUp, ShoppingBag, ChevronDown, Truck,
+  MapPin, ChevronUp, ShoppingBag, ChevronDown,
   Shirt, Apple, Gift, Sofa, Wrench, Laptop, Heart, Home, DollarSign
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -276,7 +276,7 @@ export default function ShoppingPage() {
                       </div>
                     )}
                     
-                    {/* Open/Closed Status Badge with Delivery Icon */}
+                    {/* Open/Closed Status Badge */}
                     {shop.isOpen !== undefined && (
                       <div className="mb-2 flex items-center gap-2">
                         <Badge 
@@ -289,13 +289,6 @@ export default function ShoppingPage() {
                         >
                           {shop.isOpen ? "Open" : "Closed"}
                         </Badge>
-                        
-                        {/* Delivery Icon - Only shown if business offers delivery */}
-                        {shop.deliveryAvailable && (
-                          <div className="flex items-center" title="Delivery Available">
-                            <Truck className="h-4 w-4 text-green-600 dark:text-green-400" />
-                          </div>
-                        )}
                       </div>
                     )}
                     

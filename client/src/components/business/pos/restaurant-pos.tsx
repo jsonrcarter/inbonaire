@@ -51,7 +51,6 @@ import {
   Printer,
   CheckCircle,
   UtensilsCrossed,
-  Truck,
   ShoppingBag,
   Users,
   MapPin,
@@ -316,11 +315,10 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
   const [showReceipt, setShowReceipt] = useState(false);
   const [lastOrder, setLastOrder] = useState<any>(null);
   
-  const [orderType, setOrderType] = useState<"dine-in" | "delivery" | "pickup">("dine-in");
+  const [orderType, setOrderType] = useState<"dine-in" | "pickup">("dine-in");
   const [selectedTable, setSelectedTable] = useState<Table | null>(null);
   const [customerName, setCustomerName] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
-  const [customerAddress, setCustomerAddress] = useState("");
   const [partySize, setPartySize] = useState("2");
   
   const [showTableDialog, setShowTableDialog] = useState(false);
@@ -820,7 +818,7 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
     }
     
     if (heldOrder.orderType) {
-      setOrderType(heldOrder.orderType as "dine-in" | "delivery" | "pickup");
+      setOrderType(heldOrder.orderType as "dine-in" | "pickup");
     }
     
     // Mark the held order as resumed
@@ -886,15 +884,13 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
   const subtotal = cart.reduce((sum, item) => sum + (item.price * item.quantity), 0);
   const taxRate = 0.06;
   const tax = subtotal * taxRate;
-  const deliveryFee = orderType === "delivery" ? 5.00 : 0;
   const tipAmount = tipPercentage ? (subtotal * tipPercentage / 100) : (parseFloat(customTip) || 0);
-  const total = subtotal + tax + deliveryFee + tipAmount;
+  const total = subtotal + tax + tipAmount;
   const change = parseFloat(amountReceived) - total;
 
   const canCheckout = () => {
     if (cart.length === 0) return false;
     if (orderType === "dine-in" && !selectedTable) return false;
-    if (orderType === "delivery" && (!customerName || !customerPhone || !customerAddress)) return false;
     if (orderType === "pickup" && (!customerName || !customerPhone)) return false;
     return true;
   };
@@ -903,8 +899,6 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
     if (!canCheckout()) {
       if (orderType === "dine-in" && !selectedTable) {
         toast({ title: "Please select a table", variant: "destructive" });
-      } else if (orderType === "delivery" && !customerAddress) {
-        toast({ title: "Please enter delivery address", variant: "destructive" });
       } else if (!customerName || !customerPhone) {
         toast({ title: "Please enter customer information", variant: "destructive" });
       }
@@ -940,7 +934,6 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
       })),
       subtotal: subtotal.toFixed(2),
       tax: tax.toFixed(2),
-      deliveryFee: deliveryFee.toFixed(2),
       tipAmount: tipAmount.toFixed(2),
       totalAmount: total.toFixed(2),
       paymentMethod,
@@ -949,7 +942,6 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
       tableId: selectedTable?.id,
       customerName,
       customerPhone,
-      customerAddress: orderType === "delivery" ? customerAddress : null,
       partySize: orderType === "dine-in" ? parseInt(partySize) : null,
       status: 'COMPLETED',
       priority: isRushOrder ? 'RUSH' : 'NORMAL'
@@ -1091,19 +1083,6 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
                 placeholder="Enter phone number"
               />
             </div>
-            {orderType === "delivery" && (
-              <div className="space-y-2">
-                <Label className="flex items-center gap-1">
-                  <MapPin className="h-4 w-4" />
-                  Delivery Address
-                </Label>
-                <Input
-                  value={customerAddress}
-                  onChange={(e) => setCustomerAddress(e.target.value)}
-                  placeholder="Enter delivery address"
-                />
-              </div>
-            )}
           </div>
         </Card>
       )}
@@ -1329,12 +1308,6 @@ export function RestaurantPOS({ businessAccount, business }: RestaurantPOSProps)
                 <span>Tax (6%)</span>
                 <span>${tax.toFixed(2)}</span>
               </div>
-              {orderType === "delivery" && (
-                <div className="flex justify-between text-sm text-muted-foreground">
-                  <span>Delivery Fee</span>
-                  <span>${deliveryFee.toFixed(2)}</span>
-                </div>
-              )}
               <Separator />
               <div className="flex justify-between font-bold text-lg">
                 <span>Total</span>

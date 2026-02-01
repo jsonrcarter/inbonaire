@@ -17,9 +17,7 @@ import {
   Heart,
   Star,
   Package,
-  Truck,
   Clock,
-  Users,
   Check,
   X
 } from "lucide-react";
@@ -427,16 +425,12 @@ export function ProductDetailsPopup({
               <TabsContent value="shipping" className="space-y-3">
                 <div className="space-y-3">
                   <div className="flex items-center gap-2">
-                    <Truck className="h-4 w-4 text-muted-foreground" />
-                    <span className="text-sm">Free shipping on orders over $50</span>
-                  </div>
-                  <div className="flex items-center gap-2">
                     <Clock className="h-4 w-4 text-muted-foreground" />
-                    <span className="text-sm">Estimated delivery: 2-3 business days</span>
+                    <span className="text-sm">Ready for pickup: 1-2 business days</span>
                   </div>
                   <div className="flex items-center gap-2">
                     <Package className="h-4 w-4 text-muted-foreground" />
-                    <span className="text-sm">Carefully packaged for safe delivery</span>
+                    <span className="text-sm">Carefully packaged for pickup</span>
                   </div>
                 </div>
               </TabsContent>

@@ -12,7 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useToast } from "@/hooks/use-toast";
 import { useUpload } from "@/hooks/use-upload";
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import { Loader2, X, Plus, Upload, Image, Calendar, Truck, Gift, Wrench, Camera, DollarSign, MapPin, Globe, Facebook, Instagram, Twitter, Lock } from "lucide-react";
+import { Loader2, X, Plus, Upload, Image, Calendar, Gift, Wrench, Camera, DollarSign, MapPin, Globe, Facebook, Instagram, Twitter, Lock } from "lucide-react";
 
 interface AboutEditorProps {
   open: boolean;
@@ -962,7 +962,6 @@ interface DeliverySettingsEditorProps {
   onOpenChange: (open: boolean) => void;
   businessId: number;
   currentSettings: {
-    deliveryAvailable?: boolean;
     mobileServiceAvailable?: boolean;
     hasBookingCalendar?: boolean;
     giftsEnabled?: boolean;
@@ -981,7 +980,6 @@ export function DeliverySettingsEditor({
 }: DeliverySettingsEditorProps) {
   const { toast } = useToast();
   const defaultSettings = {
-    deliveryAvailable: false,
     mobileServiceAvailable: false,
     hasBookingCalendar: false,
     giftsEnabled: false
@@ -1012,7 +1010,6 @@ export function DeliverySettingsEditor({
   const settingsConfig = [
     { key: 'hasBookingCalendar', label: 'Booking Calendar', icon: Calendar, desc: 'Allow customers to book appointments', show: businessType === 'SERVICE' || businessType === 'RESTAURANT' },
     { key: 'mobileServiceAvailable', label: 'Mobile Service', icon: Wrench, desc: 'Offer services at customer locations', show: businessType === 'SERVICE' },
-    { key: 'deliveryAvailable', label: 'Delivery', icon: Truck, desc: 'Offer delivery to customers', show: true },
     { key: 'giftsEnabled', label: 'Gift Orders', icon: Gift, desc: 'Allow gift purchases and vouchers', show: true },
   ];
 

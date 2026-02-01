@@ -28,7 +28,6 @@ import {
   Navigation,
   Globe,
   X as CloseIcon,
-  Truck,
   Store,
   Gift,
   Pencil,
@@ -116,7 +115,6 @@ interface RestaurantLayoutProps {
     priceRange: string;
     isPremium?: boolean;
     premiumStatus?: string;
-    deliveryAvailable?: boolean;
     chefName?: string;
     chefBio?: string;
     chefPhotoUrl?: string;
@@ -444,7 +442,6 @@ export function RestaurantLayout({
       orderType: orderData.orderType,
       customerName: orderData.customerName,
       customerPhone: orderData.customerPhone,
-      deliveryAddress: orderData.deliveryAddress,
       tableNumber: orderData.tableNumber,
       orderNotes: orderData.orderNotes,
       poolMembers: orderData.poolMembers,
@@ -649,11 +646,6 @@ export function RestaurantLayout({
                   <div className="flex items-center gap-2">
                     <Clock className="h-4 w-4" />
                     <h4 className="font-medium">Opening Hours</h4>
-                    {business.deliveryAvailable && (
-                      <div className="ml-2 flex items-center" title="Delivery Available">
-                        <Truck className="h-4 w-4 text-green-600 dark:text-green-400" />
-                      </div>
-                    )}
                   </div>
                   {ownerVerified && onEditHours && (
                     <Button variant="ghost" size="sm" onClick={onEditHours} data-testid="button-edit-hours">
@@ -1007,7 +999,6 @@ export function RestaurantLayout({
         const orderTypes: { icon: any; label: string; available: boolean }[] = [
           { icon: Store, label: 'Dine-In', available: (business as any).hasTableReservation === true || (business as any).dineInEnabled === true },
           { icon: ShoppingBag, label: 'Takeout', available: (business as any).takeoutEnabled === true || (business as any).acceptsOrders === true },
-          { icon: Truck, label: 'Delivery', available: business.deliveryAvailable === true },
           { icon: Gift, label: 'Gift', available: (business as any).giftsEnabled === true },
         ];
         const availableTypes = orderTypes.filter(t => t.available);
@@ -2132,10 +2123,8 @@ export function RestaurantLayout({
           businessType: 'RESTAURANT',
           enableDineIn: (business as any).dineInEnabled ?? (business as any).acceptsOrders ?? true,
           enableTakeout: (business as any).takeoutEnabled ?? (business as any).acceptsOrders ?? true,
-          enableDelivery: business.deliveryAvailable ?? false,
           enableGifts: (business as any).giftsEnabled ?? true,
           onlineOrderingEnabled: (business as any).acceptsOrders ?? (business as any).onlineOrderingEnabled ?? true,
-          deliveryFee: (business as any).deliveryFee ?? 3.99,
           bookingFee: (business as any).bookingFee ?? 0,
         }}
         isBusinessPOS={false}

@@ -17,7 +17,6 @@ import {
   GalleryEditor,
   HeroImageEditor,
   KeyFeaturesEditor,
-  DeliverySettingsEditor,
   ChefProfileEditor,
   TakeoutEditor,
   PriceRangeEditor,
@@ -214,18 +213,6 @@ export default function BusinessProfilePage() {
         onOpenChange={setIsFeaturesEditorOpen}
         businessId={business.id}
         currentFeatures={business.keyFeatures || []}
-      />
-      <DeliverySettingsEditor
-        open={isOrderTypesEditorOpen}
-        onOpenChange={setIsOrderTypesEditorOpen}
-        businessId={business.id}
-        currentSettings={{
-          deliveryAvailable: business.deliveryAvailable || false,
-          mobileServiceAvailable: business.mobileServiceAvailable || false,
-          hasBookingCalendar: business.hasBookingCalendar || false,
-          giftsEnabled: business.giftsEnabled || false,
-        }}
-        businessType={business.businessType}
       />
       <AddListingModal
         isOpen={isAddListingOpen}

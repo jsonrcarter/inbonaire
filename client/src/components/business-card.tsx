@@ -1,4 +1,4 @@
-import { Star, MapPin, Clock, Heart, ExternalLink, ChefHat, Truck, Store, ShoppingBag, Calendar, Wrench, Gift } from "lucide-react";
+import { Star, MapPin, Clock, Heart, ExternalLink, ChefHat, Store, ShoppingBag, Calendar, Wrench, Gift } from "lucide-react";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -29,7 +29,6 @@ interface BusinessCardProps {
     premiumStatus?: string;
     priceRangeMin?: number | null;
     priceRangeMax?: number | null;
-    deliveryAvailable?: boolean;
     acceptsOrders?: boolean;
     hasTableReservation?: boolean;
     hasBookingCalendar?: boolean;
@@ -243,19 +242,17 @@ export function BusinessCard({ business, compact = false, onViewMenu, showOrderB
           </div>
         )}
 
-        {/* Order Type Indicators - Gift, Delivery, Booking only (max 3) */}
+        {/* Order Type Indicators - Gift and Booking only (max 2) */}
         {(() => {
           const indicators: { icon: any; label: string; available: boolean }[] = [];
           
-          // Only allow Gift, Delivery, and Booking indicators (removed Takeout, Dine-In, etc.)
           if (business.giftsEnabled) indicators.push({ icon: Gift, label: 'Gift', available: true });
-          if (business.deliveryAvailable) indicators.push({ icon: Truck, label: 'Delivery', available: true });
           if (business.hasBookingCalendar || business.hasTableReservation) indicators.push({ icon: Calendar, label: 'Booking', available: true });
           
           if (indicators.length === 0) return null;
           
-          // Limit to max 3 indicators
-          const displayIndicators = indicators.slice(0, 3);
+          // Limit to max 2 indicators
+          const displayIndicators = indicators.slice(0, 2);
           
           return (
             <div className="mt-1.5 flex flex-wrap items-center gap-1.5" data-testid={`order-types-${business.id}`}>

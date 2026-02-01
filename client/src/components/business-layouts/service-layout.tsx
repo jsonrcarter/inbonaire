@@ -25,7 +25,6 @@ import {
   ChevronLeft,
   ChevronRight,
   ShoppingCart,
-  Truck,
   Gift,
   Wrench,
   Pencil,
@@ -81,7 +80,6 @@ interface ServiceLayoutProps {
     priceRange: string;
     isPremium?: boolean;
     premiumStatus?: string;
-    deliveryAvailable?: boolean;
     tabsEnabled?: boolean;
     bookingsEnabled?: boolean;
   };
@@ -383,11 +381,6 @@ export function ServiceLayout({
               <div className="flex items-center gap-2">
                 <Clock className="h-5 w-5" />
                 <CardTitle>Business Hours</CardTitle>
-                {business.deliveryAvailable && (
-                  <div className="ml-2 flex items-center" title="Delivery Available">
-                    <Truck className="h-5 w-5 text-green-600 dark:text-green-400" />
-                  </div>
-                )}
               </div>
               {isOwner && onEditHours && (
                 <Button variant="ghost" size="sm" onClick={onEditHours} data-testid="button-edit-hours">
@@ -483,7 +476,6 @@ export function ServiceLayout({
         const orderTypes: { icon: any; label: string; available: boolean }[] = [
           { icon: Calendar, label: 'Booking', available: (business as any).hasBookingCalendar === true },
           { icon: Wrench, label: 'Mobile Service', available: (business as any).mobileServiceAvailable === true },
-          { icon: Truck, label: 'Delivery', available: business.deliveryAvailable === true },
           { icon: Gift, label: 'Gift', available: (business as any).giftsEnabled === true },
         ];
         const availableTypes = orderTypes.filter(t => t.available);

@@ -9,7 +9,6 @@ import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { 
   ShoppingCart, 
-  Truck, 
   Store, 
   Gift, 
   Calendar,
@@ -28,7 +27,6 @@ interface BusinessOrderSettingsPanelProps {
 interface OrderSettings {
   onlineOrdersEnabled: boolean;
   pickupEnabled: boolean;
-  deliveryAvailable: boolean;
   giftsEnabled: boolean;
   bookingsEnabled: boolean;
 }
@@ -43,7 +41,6 @@ export function BusinessOrderSettingsPanel({
   const [settings, setSettings] = useState<OrderSettings>({
     onlineOrdersEnabled: true,
     pickupEnabled: true,
-    deliveryAvailable: false,
     giftsEnabled: true,
     bookingsEnabled: false
   });
@@ -58,7 +55,6 @@ export function BusinessOrderSettingsPanel({
       setSettings({
         onlineOrdersEnabled: businessData.onlineOrdersEnabled ?? true,
         pickupEnabled: businessData.pickupEnabled ?? true,
-        deliveryAvailable: businessData.deliveryAvailable ?? false,
         giftsEnabled: businessData.giftsEnabled ?? true,
         bookingsEnabled: businessData.bookingsEnabled ?? false
       });
@@ -105,13 +101,6 @@ export function BusinessOrderSettingsPanel({
       label: 'Pickup',
       description: 'Allow in-store pickup',
       icon: Store,
-      show: true
-    },
-    {
-      key: 'deliveryAvailable' as const,
-      label: 'Delivery',
-      description: 'Offer delivery service',
-      icon: Truck,
       show: true
     },
     {

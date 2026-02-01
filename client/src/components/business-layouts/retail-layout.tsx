@@ -19,7 +19,6 @@ import {
   CheckCircle,
   ChevronLeft,
   ChevronRight,
-  Truck,
   Pencil,
   Settings,
   FileText,
@@ -83,7 +82,6 @@ interface RetailLayoutProps {
     isPremium?: boolean;
     latitude?: number;
     longitude?: number;
-    deliveryAvailable?: boolean;
   };
   products?: Product[];
   newProducts?: NewProduct[];
@@ -346,11 +344,6 @@ export function RetailLayout({
               <div className="flex items-center gap-2">
                 <Clock className="h-5 w-5" />
                 <CardTitle>Opening Hours</CardTitle>
-                {business.deliveryAvailable && (
-                  <div className="ml-2 flex items-center" title="Delivery Available">
-                    <Truck className="h-5 w-5 text-green-600 dark:text-green-400" />
-                  </div>
-                )}
               </div>
               {isOwner && onEditHours && (
                 <Button variant="ghost" size="sm" onClick={onEditHours} data-testid="button-edit-hours">

@@ -17,7 +17,6 @@ import {
   Phone,
   MessageSquare,
   LogOut,
-  Truck,
   User,
   Coffee,
   Play
@@ -71,10 +70,6 @@ export function TeamsPortal({ isOpen, onClose }: TeamsPortalProps) {
     enabled: isOpen && activeTab === "orders",
   });
 
-  const { data: deliveries = [], isLoading: deliveriesLoading } = useQuery<any[]>({
-    queryKey: ["/api/teams/deliveries"],
-    enabled: isOpen && (activeTab === "orders" || activeTab === "deliveries"),
-  });
 
   const { data: inventory = [], isLoading: inventoryLoading } = useQuery<any[]>({
     queryKey: ["/api/teams/inventory"],
@@ -159,15 +154,6 @@ export function TeamsPortal({ isOpen, onClose }: TeamsPortalProps) {
     }
   };
 
-  const getDeliveryStatusColor = (status: string) => {
-    switch (status) {
-      case 'PENDING': return 'bg-yellow-100 text-yellow-800';
-      case 'PREPARING': return 'bg-blue-100 text-blue-800';
-      case 'OUT_FOR_DELIVERY': return 'bg-purple-100 text-purple-800';
-      case 'DELIVERED': return 'bg-green-100 text-green-800';
-      default: return 'bg-gray-100 text-gray-800';
-    }
-  };
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
@@ -281,46 +267,6 @@ export function TeamsPortal({ isOpen, onClose }: TeamsPortalProps) {
                   </CardContent>
                 </Card>
 
-                <Card>
-                  <CardHeader>
-                    <CardTitle className="flex items-center gap-2">
-                      <Truck className="h-5 w-5" />
-                      Deliveries
-                    </CardTitle>
-                    <CardDescription>Track delivery orders and assignments</CardDescription>
-                  </CardHeader>
-                  <CardContent>
-                    {deliveriesLoading ? (
-                      <p className="text-muted-foreground text-center py-4">Loading deliveries...</p>
-                    ) : deliveries.length === 0 ? (
-                      <p className="text-muted-foreground text-center py-8">No active deliveries</p>
-                    ) : (
-                      <div className="space-y-3">
-                        {deliveries.map((delivery: any) => (
-                          <div key={delivery.id} className="flex items-center justify-between p-3 border rounded-lg hover:bg-muted/50">
-                            <div>
-                              <p className="font-semibold">Order #{delivery.orderId}</p>
-                              <p className="text-sm text-muted-foreground">
-                                {delivery.customer?.fullName || 'Customer'} 
-                                {delivery.driver && ` • Driver: ${delivery.driver.name}`}
-                              </p>
-                            </div>
-                            <div className="flex items-center gap-2">
-                              <Badge className={getDeliveryStatusColor(delivery.deliveryStatus)}>
-                                {delivery.deliveryStatus?.replace(/_/g, ' ')}
-                              </Badge>
-                              {delivery.customer?.phone && (
-                                <Button size="icon" variant="ghost" className="h-8 w-8">
-                                  <Phone className="h-4 w-4" />
-                                </Button>
-                              )}
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </CardContent>
-                </Card>
               </div>
             </TabsContent>
 

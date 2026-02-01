@@ -74,7 +74,6 @@ import {
   GalleryEditor,
   HeroImageEditor,
   KeyFeaturesEditor,
-  DeliverySettingsEditor,
   ChefProfileEditor,
   LogoEditor,
   SocialMediaEditor
@@ -975,21 +974,6 @@ export function RestaurantDashboard({ businessAccount, business, initialTab = "o
         />
       )}
 
-      {isOrderTypesEditorOpen && business && (
-        <DeliverySettingsEditor
-          open={isOrderTypesEditorOpen}
-          onOpenChange={setIsOrderTypesEditorOpen}
-          businessId={business.id}
-          currentSettings={{
-            deliveryAvailable: business.deliveryAvailable || false,
-            pickupAvailable: business.pickupAvailable || false,
-            dineInAvailable: business.dineInAvailable || false,
-            deliveryFee: business.deliveryFee || '0',
-            deliveryRadius: business.deliveryRadius || '5',
-            minimumOrder: business.minimumOrder || '0'
-          }}
-        />
-      )}
 
       {isChefEditorOpen && business && (
         <ChefProfileEditor

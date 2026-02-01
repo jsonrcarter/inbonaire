@@ -14,7 +14,6 @@ import {
   CheckCircle,
   AlertCircle,
   Timer,
-  Truck,
   X,
   Package
 } from "lucide-react";
@@ -34,7 +33,6 @@ const getMessageIcon = (content: string) => {
   if (content.toLowerCase().includes('ready')) return <CheckCircle className="h-4 w-4 text-green-500" />;
   if (content.toLowerCase().includes('preparing')) return <Timer className="h-4 w-4 text-blue-500" />;
   if (content.toLowerCase().includes('late') || content.toLowerCase().includes('delay')) return <AlertCircle className="h-4 w-4 text-orange-500" />;
-  if (content.toLowerCase().includes('driver') || content.toLowerCase().includes('way')) return <Truck className="h-4 w-4 text-purple-500" />;
   return <MessageSquare className="h-4 w-4 text-gray-500" />;
 };
 

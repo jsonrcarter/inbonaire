@@ -52,7 +52,6 @@ import {
   Mail,
   Globe,
   DollarSign,
-  Truck,
   PieChart,
   Activity,
   QrCode,

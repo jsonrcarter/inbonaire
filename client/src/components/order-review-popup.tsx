@@ -17,7 +17,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { PaymentDialog, PaymentItem, PaymentData } from "@/components/payment-dialog";
 import { useToast } from "@/hooks/use-toast";
-import { Plus, Minus, Trash2, ShoppingBag, MapPin, Clock, Store, Gift } from "lucide-react";
+import { Plus, Minus, Trash2, ShoppingBag, Clock, Store, Gift } from "lucide-react";
 
 interface MenuItem {
   id: number;
@@ -62,10 +62,9 @@ export function OrderReviewPopup({
   const { toast } = useToast();
   
   // State
-  const [orderType, setOrderType] = useState<'dine-in' | 'takeout' | 'delivery' | 'gift'>('dine-in');
+  const [orderType, setOrderType] = useState<'dine-in' | 'takeout' | 'gift'>('dine-in');
   const [customerName, setCustomerName] = useState('');
   const [customerPhone, setCustomerPhone] = useState('');
-  const [deliveryAddress, setDeliveryAddress] = useState('');
   const [orderNotes, setOrderNotes] = useState('');
   const [tableNumber, setTableNumber] = useState('');
   const [showPaymentDialog, setShowPaymentDialog] = useState(false);
@@ -120,15 +119,6 @@ export function OrderReviewPopup({
       return false;
     }
     
-    if (orderType === 'delivery' && !deliveryAddress.trim()) {
-      toast({
-        title: "Delivery Address Required",
-        description: "Please enter a delivery address.",
-        variant: "destructive"
-      });
-      return false;
-    }
-    
     if (orderType === 'gift') {
       if (!recipientName.trim()) {
         toast({
@@ -162,7 +152,6 @@ export function OrderReviewPopup({
       orderType,
       customerName,
       customerPhone,
-      deliveryAddress: orderType === 'delivery' ? deliveryAddress : undefined,
       tableNumber: orderType === 'dine-in' ? tableNumber : undefined,
       orderNotes,
       items: cartItems,
@@ -208,7 +197,7 @@ export function OrderReviewPopup({
               {/* Order Type Selection */}
               <div className="space-y-3">
                 <Label className="text-base font-medium">Order Type</Label>
-                <RadioGroup value={orderType} onValueChange={(v) => setOrderType(v as typeof orderType)} className="grid grid-cols-4 gap-2">
+                <RadioGroup value={orderType} onValueChange={(v) => setOrderType(v as typeof orderType)} className="grid grid-cols-3 gap-2">
                   <Label
                     htmlFor="type-dine-in"
                     className={`flex flex-col items-center justify-center p-3 rounded-lg border-2 cursor-pointer transition-colors ${
@@ -230,17 +219,6 @@ export function OrderReviewPopup({
                     <ShoppingBag className="h-4 w-4 mb-1" />
                     <span className="text-xs">Takeout</span>
                     <RadioGroupItem value="takeout" id="type-takeout" className="sr-only" />
-                  </Label>
-                  <Label
-                    htmlFor="type-delivery"
-                    className={`flex flex-col items-center justify-center p-3 rounded-lg border-2 cursor-pointer transition-colors ${
-                      orderType === 'delivery' ? 'border-primary bg-primary/5' : 'border-muted'
-                    }`}
-                    data-testid="order-type-delivery"
-                  >
-                    <MapPin className="h-4 w-4 mb-1" />
-                    <span className="text-xs">Delivery</span>
-                    <RadioGroupItem value="delivery" id="type-delivery" className="sr-only" />
                   </Label>
                   <Label
                     htmlFor="type-gift"
@@ -293,20 +271,6 @@ export function OrderReviewPopup({
                       value={tableNumber}
                       onChange={(e) => setTableNumber(e.target.value)}
                       data-testid="input-table-number"
-                    />
-                  </div>
-                )}
-                
-                {orderType === 'delivery' && (
-                  <div className="space-y-2">
-                    <Label htmlFor="delivery-address">Delivery Address *</Label>
-                    <Textarea
-                      id="delivery-address"
-                      placeholder="Enter delivery address"
-                      value={deliveryAddress}
-                      onChange={(e) => setDeliveryAddress(e.target.value)}
-                      rows={2}
-                      data-testid="input-delivery-address"
                     />
                   </div>
                 )}
@@ -460,7 +424,7 @@ export function OrderReviewPopup({
         items={cartItems}
         subtotal={subtotal}
         businessName={businessName}
-        isOnlineOrder={orderType === 'delivery'}
+        isOnlineOrder={false}
         isGiftOrder={orderType === 'gift'}
       />
     </>

@@ -10,11 +10,8 @@ import { useToast } from '@/hooks/use-toast';
 import { apiRequest } from '@/lib/queryClient';
 import { 
   Store, 
-  Truck, 
   UtensilsCrossed, 
   Clock, 
-  MapPin, 
-  DollarSign,
   Save,
   AlertCircle,
   Gift,
@@ -28,14 +25,11 @@ interface BusinessOrderSettingsProps {
 
 interface OrderSettings {
   pickupEnabled: boolean;
-  deliveryEnabled: boolean;
   dineInEnabled: boolean;
   giftOrderingEnabled: boolean;
   bookingsEnabled: boolean;
   tabsEnabled: boolean;
-  deliveryRadius?: number;
   estimatedPickupTime?: number;
-  estimatedDeliveryTime?: number;
   minimumOrderAmount?: string;
   maxOrdersPerHour?: number;
   autoAcceptOrders: boolean;
@@ -44,14 +38,11 @@ interface OrderSettings {
 export function BusinessOrderSettings({ businessId }: BusinessOrderSettingsProps) {
   const [settings, setSettings] = useState<OrderSettings>({
     pickupEnabled: true,
-    deliveryEnabled: false,
     dineInEnabled: true,
     giftOrderingEnabled: false,
     bookingsEnabled: false,
     tabsEnabled: false,
-    deliveryRadius: 5,
     estimatedPickupTime: 15,
-    estimatedDeliveryTime: 30,
     minimumOrderAmount: '0.00',
     maxOrdersPerHour: 20,
     autoAcceptOrders: false
@@ -185,61 +176,6 @@ export function BusinessOrderSettings({ businessId }: BusinessOrderSettingsProps
                 max={120}
                 className="w-32"
               />
-            </div>
-          )}
-
-          {/* Delivery */}
-          <div className="flex items-center justify-between p-4 border rounded-lg">
-            <div className="flex items-center gap-3">
-              <Truck className="h-5 w-5 text-green-600" />
-              <div>
-                <h3 className="font-medium">Delivery Orders</h3>
-                <p className="text-sm text-muted-foreground">
-                  Offer delivery service to customers
-                </p>
-              </div>
-            </div>
-            <div className="flex items-center gap-4">
-              {settings.deliveryEnabled && (
-                <Badge variant="outline" className="text-green-600">
-                  <Clock className="h-3 w-3 mr-1" />
-                  ~{settings.estimatedDeliveryTime}min
-                </Badge>
-              )}
-              <Switch
-                checked={settings.deliveryEnabled}
-                onCheckedChange={(checked) => handleToggle('deliveryEnabled', checked)}
-              />
-            </div>
-          </div>
-
-          {settings.deliveryEnabled && (
-            <div className="ml-8 space-y-4">
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <Label htmlFor="deliveryTime">Estimated Delivery Time (minutes)</Label>
-                  <Input
-                    id="deliveryTime"
-                    type="number"
-                    value={settings.estimatedDeliveryTime || 30}
-                    onChange={(e) => handleInputChange('estimatedDeliveryTime', parseInt(e.target.value))}
-                    min={10}
-                    max={180}
-                  />
-                </div>
-                <div>
-                  <Label htmlFor="deliveryRadius">Delivery Radius (km)</Label>
-                  <Input
-                    id="deliveryRadius"
-                    type="number"
-                    value={settings.deliveryRadius || 5}
-                    onChange={(e) => handleInputChange('deliveryRadius', parseFloat(e.target.value))}
-                    min={1}
-                    max={50}
-                    step={0.5}
-                  />
-                </div>
-              </div>
             </div>
           )}
 
@@ -391,7 +327,7 @@ export function BusinessOrderSettings({ businessId }: BusinessOrderSettingsProps
           <CardTitle>Current Status</CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="grid grid-cols-3 gap-4">
+          <div className="grid grid-cols-2 gap-4">
             <div className={cn(
               "p-3 rounded-lg border text-center",
               settings.pickupEnabled ? "bg-green-50 border-green-200" : "bg-gray-50 border-gray-200"
@@ -406,23 +342,6 @@ export function BusinessOrderSettings({ businessId }: BusinessOrderSettingsProps
                 settings.pickupEnabled ? "text-green-600" : "text-gray-500"
               )}>
                 {settings.pickupEnabled ? 'Available' : 'Disabled'}
-              </p>
-            </div>
-            
-            <div className={cn(
-              "p-3 rounded-lg border text-center",
-              settings.deliveryEnabled ? "bg-green-50 border-green-200" : "bg-gray-50 border-gray-200"
-            )}>
-              <Truck className={cn(
-                "h-6 w-6 mx-auto mb-2",
-                settings.deliveryEnabled ? "text-green-600" : "text-gray-400"
-              )} />
-              <p className="text-sm font-medium">Delivery</p>
-              <p className={cn(
-                "text-xs",
-                settings.deliveryEnabled ? "text-green-600" : "text-gray-500"
-              )}>
-                {settings.deliveryEnabled ? 'Available' : 'Disabled'}
               </p>
             </div>
             

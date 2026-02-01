@@ -20,11 +20,10 @@ import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Textarea } from "@/components/ui/textarea";
-import { CheckCircle, XCircle, Clock, Send, User, MessageSquare, Calendar, DollarSign, Package, MapPin, CreditCard, Truck } from "lucide-react";
+import { CheckCircle, XCircle, Clock, Send, User, MessageSquare, Calendar, DollarSign, Package, MapPin, CreditCard } from "lucide-react";
 import { orderStatusEnum } from "@shared/schema";
 import { formatCurrency } from "@/lib/utils/formatting";
 import { RestaurantPOS } from "@/components/business/pos/restaurant-pos";
-import { DeliveryTrackingTab } from "@/components/business/delivery-tracking-tab";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { apiRequest } from "@/lib/queryClient";
 
@@ -46,8 +45,6 @@ interface Order {
   total: number;
   status: string;
   paymentStatus: string;
-  isDelivery: boolean;
-  deliveryAddress?: string;
   requestedTime?: Date;
   createdAt: Date;
 }
@@ -164,8 +161,6 @@ export default function BusinessOrdersPage() {
           total: 67.22,
           status: "CONFIRMED",
           paymentStatus: "COMPLETED",
-          isDelivery: true,
-          deliveryAddress: "Kaya Grandi 42, Kralendijk",
           createdAt: new Date(Date.now() - 45 * 60000)
         }
       ];
@@ -285,14 +280,10 @@ export default function BusinessOrdersPage() {
       
       <div className="p-4">
         <Tabs value={activeTab} onValueChange={setActiveTab} className="mb-6">
-          <TabsList className="grid grid-cols-6 mb-4">
+          <TabsList className="grid grid-cols-5 mb-4">
             <TabsTrigger value="pos">POS</TabsTrigger>
             <TabsTrigger value="pending">Pending</TabsTrigger>
             <TabsTrigger value="active">Active</TabsTrigger>
-            <TabsTrigger value="delivery" className="flex items-center gap-1">
-              <Truck className="h-3 w-3" />
-              Delivery
-            </TabsTrigger>
             <TabsTrigger value="completed">Completed</TabsTrigger>
             <TabsTrigger value="cancelled">Cancelled</TabsTrigger>
           </TabsList>
@@ -328,14 +319,6 @@ export default function BusinessOrdersPage() {
             />
           </TabsContent>
 
-          <TabsContent value="delivery" className="mt-0">
-            {business && (
-              <DeliveryTrackingTab 
-                businessType={business.businessType as 'RESTAURANT' | 'SHOP' | 'SERVICE'} 
-              />
-            )}
-          </TabsContent>
-          
           <TabsContent value="completed" className="mt-0">
             <OrdersList 
               orders={data?.orders || []} 
@@ -379,17 +362,7 @@ export default function BusinessOrdersPage() {
                   <Package className="h-4 w-4 text-muted-foreground" />
                   <span className="font-medium">Type:</span>
                 </div>
-                <span>{selectedOrder.isDelivery ? 'Delivery' : 'Pick-up'}</span>
-                
-                {selectedOrder.deliveryAddress && (
-                  <>
-                    <div className="flex items-center gap-2">
-                      <MapPin className="h-4 w-4 text-muted-foreground" />
-                      <span className="font-medium">Address:</span>
-                    </div>
-                    <span>{selectedOrder.deliveryAddress}</span>
-                  </>
-                )}
+                <span>Pick-up</span>
                 
                 <div className="flex items-center gap-2">
                   <CreditCard className="h-4 w-4 text-muted-foreground" />
