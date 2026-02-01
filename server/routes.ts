@@ -65,12 +65,10 @@ function isBusinessOpen(hours: any[]): boolean {
   return currentTime >= openTime && currentTime < closeTime;
 }
 
-// Initialize Stripe with the secret key
-if (!process.env.STRIPE_SECRET_KEY) {
-  throw new Error('Missing required environment variable: STRIPE_SECRET_KEY');
-}
-
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
+// Initialize Stripe with the secret key (optional - features will be limited without it)
+const stripe = process.env.STRIPE_SECRET_KEY 
+  ? new Stripe(process.env.STRIPE_SECRET_KEY)
+  : null;
 
 // Seed the database with superadmin and demo data (idempotent - preserves existing users)
 // NOTE: Only runs in development OR when database is empty (new deployment)

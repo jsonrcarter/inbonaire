@@ -210,10 +210,6 @@ export function ShoppingLayout({
     });
 
     onAddToCart?.(selectedProduct.id, selectedSize, 1);
-    toast({
-      title: "Added to Cart",
-      description: `${selectedProduct.name} (${selectedSize}) added to your cart`
-    });
 
     setShowProductDetails(false);
     setSelectedSize("");

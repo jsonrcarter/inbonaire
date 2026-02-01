@@ -1869,11 +1869,6 @@ export function RestaurantLayout({
                           selectedModifiers.length > 0 ? selectedModifiers : undefined,
                           specialRequests.trim() || undefined
                         );
-                        const modifierNames = selectedModifiers.map(m => m.name).join(', ');
-                        toast({
-                          title: "Added to Cart",
-                          description: `${selectedMenuItem.name}${selectedMenuItemSize ? ` (${selectedMenuItemSize})` : ''} x${popupQuantity}${modifierNames ? ` with ${modifierNames}` : ''}${specialRequests ? ' + special requests' : ''} added to your cart`
-                        });
                         setShowMenuItemDetails(false);
                         setSelectedModifiers([]);
                         setSpecialRequests("");

@@ -123,11 +123,6 @@ export function ProductDetailsPopup({
       isGift ? selectedFriend || undefined : undefined
     );
 
-    toast({
-      title: isGift ? "Gift Added to Cart" : "Added to Cart",
-      description: `${product.name} ${selectedSize ? `(${selectedSize})` : ""} x${quantity}${isGift ? ` as gift for ${friends.find((f: any) => f.id === selectedFriend)?.fullName}` : ""}`,
-    });
-
     onClose();
   };
 
@@ -137,7 +132,10 @@ export function ProductDetailsPopup({
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="max-w-5xl max-h-[90vh] overflow-y-auto">
+      <DialogContent 
+        className="max-w-5xl max-h-[90vh] overflow-y-auto"
+        onOpenAutoFocus={(e) => e.preventDefault()}
+      >
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Package className="h-5 w-5" />

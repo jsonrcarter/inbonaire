@@ -8,7 +8,10 @@ import { PRICING, calculateNextBillingDate, isInFreeTrial } from '../shared/pric
 import Stripe from 'stripe';
 
 // Use default/GA API version - update to latest supported version as needed
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY || '');
+// Only initialize Stripe if API key is available
+const stripe = process.env.STRIPE_SECRET_KEY 
+  ? new Stripe(process.env.STRIPE_SECRET_KEY)
+  : null;
 
 export interface SubscriptionDetails {
   subscriptionType: 'BUSINESS_ACCOUNT' | 'INBONAIRE_TEAMS' | 'HAPPY_HOUR_CLUB';
@@ -44,7 +47,7 @@ export class SubscriptionService {
 
     // Create Stripe customer if not exists
     let stripeCustomerId = business.stripeCustomerId;
-    if (!stripeCustomerId) {
+    if (!stripeCustomerId && stripe) {
       const customer = await stripe.customers.create({
         email: business.email || undefined,
         name: business.name,
@@ -177,6 +180,10 @@ export class SubscriptionService {
    * Note: Call this from webhook endpoint with the businessId from metadata
    */
   async syncSubscriptionFromWebhook(businessId: number, stripeSubscriptionId: string): Promise<void> {
+    if (!stripe) {
+      console.warn('Stripe not initialized - API key missing');
+      return;
+    }
     const subscriptionResponse = await stripe.subscriptions.retrieve(stripeSubscriptionId);
     const subscription = subscriptionResponse as Stripe.Subscription; // Type assertion
     const business = await this.storage.getBusiness(businessId);

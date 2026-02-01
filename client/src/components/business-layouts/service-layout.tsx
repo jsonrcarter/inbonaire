@@ -798,10 +798,6 @@ export function ServiceLayout({
                           businessName: business.name,
                           imageUrl: selectedService.imageUrl,
                         });
-                        toast({
-                          title: "Added to Cart",
-                          description: `${selectedService.name} x${serviceQuantity} added to your cart`
-                        });
                         setShowServiceDetails(false);
                       }}
                       data-testid="service-add-to-cart-button"
@@ -922,10 +918,6 @@ export function ServiceLayout({
                           businessId: business.id,
                           businessName: business.name,
                           imageUrl: selectedProduct.imageUrl,
-                        });
-                        toast({
-                          title: "Added to Cart",
-                          description: `${selectedProduct.name} added to your cart`
                         });
                         setShowProductDetails(false);
                       }}

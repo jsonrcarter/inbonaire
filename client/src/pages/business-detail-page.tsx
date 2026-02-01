@@ -155,10 +155,6 @@ export default function BusinessDetailPage() {
       type: 'ADD_ITEM',
       payload: { id: product.id, name: product.name, price, quantity: 1, imageUrl }
     });
-    toast({
-      title: "Added to Cart",
-      description: `${product.name} has been added to your cart`,
-    });
   };
   
   const handleUpdateCartQuantity = (itemId: number, delta: number) => {

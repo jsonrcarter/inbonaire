@@ -140,10 +140,6 @@ export default function FoodPage() {
       businessName: business?.name || item.business?.name || 'Restaurant',
       imageUrl: item.imageUrl,
     });
-    toast({
-      title: "Added to Cart",
-      description: `${item.name}${sizeLabel} x${quantity} has been added to your cart`,
-    });
   };
   
   // Add item to wishlist

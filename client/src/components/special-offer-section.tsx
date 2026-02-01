@@ -84,10 +84,6 @@ export function SpecialOfferSection({
   };
 
   const handleAddToCart = () => {
-    toast({
-      title: "Added to Cart",
-      description: `${selectedDeal?.title} has been added to your cart`,
-    });
     setIsDetailOpen(false);
   };
 
