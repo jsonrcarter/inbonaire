@@ -1559,6 +1559,32 @@ export type InsertPromoCode = z.infer<typeof insertPromoCodeSchema>;
 export type PromoCodeUsage = typeof promoCodeUsage.$inferSelect;
 export type InsertPromoCodeUsage = z.infer<typeof insertPromoCodeUsageSchema>;
 
+// Saved Carts table - allows users to save their cart for later
+export const savedCarts = pgTable("saved_carts", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull(),
+  businessId: integer("business_id").notNull(),
+  name: text("name").notNull(), // User-friendly name like "My favorite order"
+  items: json("items").notNull().$type<{
+    menuItemId: number;
+    name: string;
+    price: number;
+    quantity: number;
+    note?: string;
+  }[]>(),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertSavedCartSchema = createInsertSchema(savedCarts).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type SavedCart = typeof savedCarts.$inferSelect;
+export type InsertSavedCart = z.infer<typeof insertSavedCartSchema>;
+
 export const insertBusinessMediaSchema = createInsertSchema(businessMedia).omit({
   id: true,
   createdAt: true,

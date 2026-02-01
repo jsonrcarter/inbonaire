@@ -133,7 +133,9 @@ import {
   tipAllocations, TipAllocation, InsertTipAllocation,
   // Promo Codes
   promoCodes, PromoCode, InsertPromoCode,
-  promoCodeUsage, PromoCodeUsage, InsertPromoCodeUsage
+  promoCodeUsage, PromoCodeUsage, InsertPromoCodeUsage,
+  // Saved Carts
+  savedCarts, SavedCart, InsertSavedCart
 } from "@shared/schema";
 import expressSession from "express-session";
 import createMemoryStore from "memorystore";
@@ -489,6 +491,13 @@ export interface IStorage {
   deletePromoCode(id: number): Promise<void>;
   getPromoCodeUserUsageCount(promoCodeId: number, userId: number): Promise<number>;
   recordPromoCodeUsage(usage: InsertPromoCodeUsage): Promise<PromoCodeUsage>;
+
+  // Saved Carts methods
+  getSavedCartsByUser(userId: number): Promise<SavedCart[]>;
+  getSavedCartById(id: number): Promise<SavedCart | undefined>;
+  createSavedCart(cart: InsertSavedCart): Promise<SavedCart>;
+  updateSavedCart(id: number, data: Partial<InsertSavedCart>): Promise<SavedCart>;
+  deleteSavedCart(id: number): Promise<void>;
 
   // Business Media Gallery methods
   getBusinessMedia(id: number): Promise<BusinessMedia | undefined>;
@@ -9923,6 +9932,33 @@ export class DatabaseStorage implements IStorage {
   async recordPromoCodeUsage(usage: InsertPromoCodeUsage): Promise<PromoCodeUsage> {
     const [created] = await db.insert(promoCodeUsage).values(usage).returning();
     return created;
+  }
+
+  // Saved Carts methods
+  async getSavedCartsByUser(userId: number): Promise<SavedCart[]> {
+    return db.select().from(savedCarts).where(eq(savedCarts.userId, userId)).orderBy(desc(savedCarts.createdAt));
+  }
+
+  async getSavedCartById(id: number): Promise<SavedCart | undefined> {
+    const [cart] = await db.select().from(savedCarts).where(eq(savedCarts.id, id));
+    return cart;
+  }
+
+  async createSavedCart(cart: InsertSavedCart): Promise<SavedCart> {
+    const [created] = await db.insert(savedCarts).values(cart).returning();
+    return created;
+  }
+
+  async updateSavedCart(id: number, data: Partial<InsertSavedCart>): Promise<SavedCart> {
+    const [updated] = await db.update(savedCarts)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(savedCarts.id, id))
+      .returning();
+    return updated;
+  }
+
+  async deleteSavedCart(id: number): Promise<void> {
+    await db.delete(savedCarts).where(eq(savedCarts.id, id));
   }
 }
 

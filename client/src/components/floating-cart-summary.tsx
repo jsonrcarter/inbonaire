@@ -2,9 +2,17 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
-import { ShoppingCart, ChevronUp, ChevronDown, X, Trash2 } from "lucide-react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { ShoppingCart, ChevronUp, ChevronDown, X, Trash2, Zap, Loader2, Bookmark } from "lucide-react";
 import { useLanguage } from "@/hooks/use-language";
 import { cn } from "@/lib/utils";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { useAuth } from "@/hooks/use-auth";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
+import type { PaymentMethod as SavedPaymentMethod } from "@shared/schema";
 
 interface CartItem {
   id: string;
@@ -22,6 +30,8 @@ interface FloatingCartSummaryProps {
   onCheckout: () => void;
   onClearCart: () => void;
   businessName?: string;
+  businessId?: number;
+  onExpressOrderComplete?: (orderData: any) => void;
 }
 
 export function FloatingCartSummary({
@@ -30,10 +40,120 @@ export function FloatingCartSummary({
   onRemoveItem,
   onCheckout,
   onClearCart,
-  businessName
+  businessName,
+  businessId,
+  onExpressOrderComplete
 }: FloatingCartSummaryProps) {
   const { t } = useLanguage();
+  const { user } = useAuth();
+  const { toast } = useToast();
   const [isExpanded, setIsExpanded] = useState(false);
+
+  // Fetch saved payment methods for express checkout
+  const { data: savedPaymentMethods = [] } = useQuery<SavedPaymentMethod[]>({
+    queryKey: ['/api/payment-methods'],
+    enabled: !!user
+  });
+
+  // Get default payment method (first saved card)
+  const defaultPaymentMethod = savedPaymentMethods.find(pm => pm.isDefault) || savedPaymentMethods[0];
+  const canUseExpressCheckout = !!user && !!defaultPaymentMethod && !!businessId;
+
+  // Express checkout mutation
+  const expressCheckoutMutation = useMutation({
+    mutationFn: async () => {
+      if (!businessId || !defaultPaymentMethod) throw new Error('Missing required info for express checkout');
+      
+      const orderItems = items.map(item => ({
+        menuItemId: item.menuItemId,
+        name: item.name,
+        quantity: item.quantity,
+        price: item.price,
+        unitPrice: item.price
+      }));
+
+      const taxRate = 0.06;
+      const subtotal = items.reduce((sum, item) => sum + (item.price * item.quantity), 0);
+      const tax = subtotal * taxRate;
+      const total = subtotal + tax;
+
+      const orderData = {
+        businessId,
+        items: orderItems,
+        subtotal,
+        tax,
+        tip: 0,
+        total,
+        serviceType: 'PICKUP',
+        paymentMethod: defaultPaymentMethod.type === 'CARD' ? 'card' : 'wallet',
+        paymentMethodId: defaultPaymentMethod.id,
+        pickupTimeOption: 'asap',
+        estimatedPickupTime: new Date(Date.now() + 20 * 60 * 1000).toISOString(),
+        customerName: user?.displayName || user?.username || '',
+        isExpressOrder: true
+      };
+
+      const response = await apiRequest('POST', '/api/orders', orderData);
+      return response;
+    },
+    onSuccess: (data) => {
+      toast({
+        title: "Order Placed!",
+        description: `Express order confirmed. Pick up in ~20 minutes.`
+      });
+      onClearCart();
+      if (onExpressOrderComplete) {
+        onExpressOrderComplete(data);
+      }
+      queryClient.invalidateQueries({ queryKey: ['/api/orders'] });
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Express Checkout Failed",
+        description: error.message || "Could not place order. Please try regular checkout.",
+        variant: "destructive"
+      });
+    }
+  });
+
+  // Save Cart functionality
+  const [showSaveCartDialog, setShowSaveCartDialog] = useState(false);
+  const [saveCartName, setSaveCartName] = useState('');
+  
+  const saveCartMutation = useMutation({
+    mutationFn: async () => {
+      if (!businessId || !saveCartName.trim()) throw new Error('Cart name is required');
+      
+      const cartItems = items.map(item => ({
+        menuItemId: item.menuItemId,
+        name: item.name,
+        price: item.price,
+        quantity: item.quantity
+      }));
+
+      return apiRequest('POST', '/api/saved-carts', {
+        businessId,
+        name: saveCartName.trim(),
+        items: cartItems
+      });
+    },
+    onSuccess: () => {
+      toast({
+        title: "Cart Saved!",
+        description: `"${saveCartName}" has been saved for later.`
+      });
+      setShowSaveCartDialog(false);
+      setSaveCartName('');
+      queryClient.invalidateQueries({ queryKey: ['/api/saved-carts'] });
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Save Failed",
+        description: error.message || "Could not save cart. Please try again.",
+        variant: "destructive"
+      });
+    }
+  });
 
   if (items.length === 0) {
     return null;
@@ -165,33 +285,124 @@ export function FloatingCartSummary({
               </div>
             </div>
 
-            <div className="flex gap-2 pt-2">
-              <Button 
-                variant="outline" 
-                size="sm" 
-                className="flex-1"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onClearCart();
-                }}
-              >
-                <Trash2 className="h-4 w-4 mr-1" />
-                Clear
-              </Button>
-              <Button 
-                size="sm" 
-                className="flex-1"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onCheckout();
-                }}
-              >
-                Checkout
-              </Button>
+            <div className="flex flex-col gap-2 pt-2">
+              {/* Express Checkout Button - Only show if user has saved payment method */}
+              {canUseExpressCheckout && (
+                <Button 
+                  size="sm" 
+                  className="w-full bg-gradient-to-r from-yellow-500 to-orange-500 hover:from-yellow-600 hover:to-orange-600 text-white"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    expressCheckoutMutation.mutate();
+                  }}
+                  disabled={expressCheckoutMutation.isPending}
+                >
+                  {expressCheckoutMutation.isPending ? (
+                    <>
+                      <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                      Processing...
+                    </>
+                  ) : (
+                    <>
+                      <Zap className="h-4 w-4 mr-2" />
+                      Express Checkout · {defaultPaymentMethod?.cardLast4 ? `****${defaultPaymentMethod.cardLast4}` : 'Wallet'}
+                    </>
+                  )}
+                </Button>
+              )}
+              <div className="flex gap-2">
+                <Button 
+                  variant="outline" 
+                  size="sm" 
+                  className="flex-1"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onClearCart();
+                  }}
+                >
+                  <Trash2 className="h-4 w-4 mr-1" />
+                  Clear
+                </Button>
+                {/* Save Cart Button - Only show for logged in users */}
+                {user && businessId && (
+                  <Button 
+                    variant="outline" 
+                    size="sm"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setShowSaveCartDialog(true);
+                    }}
+                    title="Save cart for later"
+                  >
+                    <Bookmark className="h-4 w-4" />
+                  </Button>
+                )}
+                <Button 
+                  size="sm" 
+                  className="flex-1"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onCheckout();
+                  }}
+                >
+                  Checkout
+                </Button>
+              </div>
             </div>
           </div>
         )}
       </Card>
+      
+      {/* Save Cart Dialog */}
+      <Dialog open={showSaveCartDialog} onOpenChange={setShowSaveCartDialog}>
+        <DialogContent onClick={(e) => e.stopPropagation()}>
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Bookmark className="h-5 w-5" />
+              Save Cart for Later
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <Label htmlFor="cart-name">Cart Name</Label>
+              <Input
+                id="cart-name"
+                placeholder="e.g., My favorite order, Weekend brunch..."
+                value={saveCartName}
+                onChange={(e) => setSaveCartName(e.target.value)}
+                autoFocus
+              />
+            </div>
+            <p className="text-sm text-muted-foreground">
+              {items.length} item{items.length !== 1 ? 's' : ''} • ${total.toFixed(2)} total
+            </p>
+          </div>
+          <DialogFooter>
+            <Button 
+              variant="outline" 
+              onClick={() => {
+                setShowSaveCartDialog(false);
+                setSaveCartName('');
+              }}
+            >
+              Cancel
+            </Button>
+            <Button 
+              onClick={() => saveCartMutation.mutate()}
+              disabled={!saveCartName.trim() || saveCartMutation.isPending}
+            >
+              {saveCartMutation.isPending ? (
+                <>
+                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                  Saving...
+                </>
+              ) : (
+                'Save Cart'
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

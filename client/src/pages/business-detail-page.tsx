@@ -631,6 +631,13 @@ export default function BusinessDetailPage() {
           onCheckout={handleCheckout}
           onClearCart={handleClearCart}
           businessName={business.name}
+          businessId={business.id}
+          onExpressOrderComplete={(orderData) => {
+            toast({
+              title: "Express Order Placed!",
+              description: `Your order #${orderData?.id || ''} will be ready for pickup soon.`
+            });
+          }}
         />
       )}
     </div>

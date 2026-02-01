@@ -10035,6 +10035,116 @@ app.post("/api/business/setup", async (req, res) => {
     }
   });
 
+  // ============ Saved Carts API ============
+
+  // Get user's saved carts
+  app.get('/api/saved-carts', authMiddleware, async (req, res) => {
+    try {
+      const userId = req.user?.id;
+      if (!userId) {
+        return res.status(401).json({ error: 'Authentication required' });
+      }
+      const carts = await storage.getSavedCartsByUser(userId);
+      res.json(carts);
+    } catch (error) {
+      console.error('Get saved carts error:', error);
+      res.status(500).json({ error: 'Failed to fetch saved carts' });
+    }
+  });
+
+  // Create a saved cart
+  app.post('/api/saved-carts', authMiddleware, async (req, res) => {
+    try {
+      const userId = req.user?.id;
+      if (!userId) {
+        return res.status(401).json({ error: 'Authentication required' });
+      }
+      const { businessId, name, items } = req.body;
+      if (!businessId || !name || !items || !Array.isArray(items)) {
+        return res.status(400).json({ error: 'Business ID, name, and items are required' });
+      }
+      const savedCart = await storage.createSavedCart({
+        userId,
+        businessId,
+        name,
+        items
+      });
+      res.status(201).json(savedCart);
+    } catch (error) {
+      console.error('Create saved cart error:', error);
+      res.status(500).json({ error: 'Failed to save cart' });
+    }
+  });
+
+  // Get a specific saved cart
+  app.get('/api/saved-carts/:id', authMiddleware, async (req, res) => {
+    try {
+      const userId = req.user?.id;
+      const cartId = parseInt(req.params.id);
+      if (!userId) {
+        return res.status(401).json({ error: 'Authentication required' });
+      }
+      const cart = await storage.getSavedCartById(cartId);
+      if (!cart) {
+        return res.status(404).json({ error: 'Saved cart not found' });
+      }
+      if (cart.userId !== userId) {
+        return res.status(403).json({ error: 'Not authorized to view this cart' });
+      }
+      res.json(cart);
+    } catch (error) {
+      console.error('Get saved cart error:', error);
+      res.status(500).json({ error: 'Failed to fetch saved cart' });
+    }
+  });
+
+  // Update a saved cart
+  app.patch('/api/saved-carts/:id', authMiddleware, async (req, res) => {
+    try {
+      const userId = req.user?.id;
+      const cartId = parseInt(req.params.id);
+      if (!userId) {
+        return res.status(401).json({ error: 'Authentication required' });
+      }
+      const cart = await storage.getSavedCartById(cartId);
+      if (!cart) {
+        return res.status(404).json({ error: 'Saved cart not found' });
+      }
+      if (cart.userId !== userId) {
+        return res.status(403).json({ error: 'Not authorized to update this cart' });
+      }
+      const { name, items } = req.body;
+      const updated = await storage.updateSavedCart(cartId, { name, items });
+      res.json(updated);
+    } catch (error) {
+      console.error('Update saved cart error:', error);
+      res.status(500).json({ error: 'Failed to update saved cart' });
+    }
+  });
+
+  // Delete a saved cart
+  app.delete('/api/saved-carts/:id', authMiddleware, async (req, res) => {
+    try {
+      const userId = req.user?.id;
+      const cartId = parseInt(req.params.id);
+      if (!userId) {
+        return res.status(401).json({ error: 'Authentication required' });
+      }
+      const cart = await storage.getSavedCartById(cartId);
+      if (!cart) {
+        return res.status(404).json({ error: 'Saved cart not found' });
+      }
+      if (cart.userId !== userId) {
+        return res.status(403).json({ error: 'Not authorized to delete this cart' });
+      }
+      await storage.deleteSavedCart(cartId);
+      res.json({ success: true });
+    } catch (error) {
+      console.error('Delete saved cart error:', error);
+      res.status(500).json({ error: 'Failed to delete saved cart' });
+    }
+  });
+
   // ============ Addresses API ============
 
   // Get user's addresses

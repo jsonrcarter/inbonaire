@@ -34,7 +34,8 @@ import {
   CreditCard, Banknote, QrCode, Wallet, Users, Fingerprint,
   Check, Loader2, Plus, Minus, Trash2, X, Share2, Copy,
   Printer, Mail, Download, Receipt, ArrowRight, ArrowLeft,
-  Wrench, Clock, Search, UserPlus, Link, ExternalLink, Tag
+  Wrench, Clock, Search, UserPlus, Link, ExternalLink, Tag,
+  MessageSquare, ChevronDown, ChevronUp
 } from "lucide-react";
 import { ConsumerPoolWindow } from "./consumer-pool-window";
 import { useMutation } from "@tanstack/react-query";
@@ -139,6 +140,11 @@ export function CheckoutWizard({
   const [partySize, setPartySize] = useState<string>('2');
   const [serviceAddress, setServiceAddress] = useState('');
   const [selectedPaymentMethodId, setSelectedPaymentMethodId] = useState<number | null>(null);
+  
+  // Pickup time slot state
+  const [pickupTimeOption, setPickupTimeOption] = useState<'asap' | 'scheduled'>('asap');
+  const [pickupDate, setPickupDate] = useState<Date | undefined>(undefined);
+  const [pickupTime, setPickupTime] = useState<string>('');
 
   // Fetch saved payment methods
   const { data: savedPaymentMethods = [] } = useQuery<SavedPaymentMethod[]>({
@@ -195,6 +201,46 @@ export function CheckoutWizard({
   const [isValidatingPromo, setIsValidatingPromo] = useState(false);
   const [promoError, setPromoError] = useState<string | null>(null);
   
+  // Item notes state - track which items have expanded note inputs
+  const [expandedNotes, setExpandedNotes] = useState<Set<string>>(new Set());
+  const [itemNotes, setItemNotes] = useState<Record<string, string>>({});
+  
+  // Initialize itemNotes from items when items change
+  useEffect(() => {
+    const initialNotes: Record<string, string> = {};
+    items.forEach(item => {
+      if (item.note) {
+        initialNotes[item.id] = item.note;
+      }
+    });
+    setItemNotes(prev => {
+      // Merge with existing notes to preserve user edits
+      const merged = { ...initialNotes };
+      Object.keys(prev).forEach(key => {
+        if (items.some(item => item.id === key)) {
+          merged[key] = prev[key];
+        }
+      });
+      return merged;
+    });
+  }, [items]);
+  
+  const toggleItemNote = (itemId: string) => {
+    setExpandedNotes(prev => {
+      const next = new Set(prev);
+      if (next.has(itemId)) {
+        next.delete(itemId);
+      } else {
+        next.add(itemId);
+      }
+      return next;
+    });
+  };
+  
+  const updateItemNote = (itemId: string, note: string) => {
+    setItemNotes(prev => ({ ...prev, [itemId]: note }));
+  };
+  
   const [showAddMemberDialog, setShowAddMemberDialog] = useState(false);
   const [memberAccountNumber, setMemberAccountNumber] = useState('');
   const [memberGuestName, setMemberGuestName] = useState('');
@@ -210,7 +256,7 @@ export function CheckoutWizard({
         itemPrice: item.price.toString(),
         price: item.price.toString(),
         quantity: item.quantity,
-        specialInstructions: item.note || null
+        specialInstructions: itemNotes[item.id] || item.note || null
       }));
       const res = await apiRequest('POST', '/api/pool-shares', {
         businessId,
@@ -468,6 +514,12 @@ export function CheckoutWizard({
     if (orderType === 'gift' && !giftRecipient) {
       return false;
     }
+    // Pickup/Takeout: require time if scheduled option is selected
+    if ((orderType === 'pickup' || orderType === 'takeout') && pickupTimeOption === 'scheduled') {
+      if (!pickupTime) {
+        return false;
+      }
+    }
     // Pool sharing and open tab are always valid once selected
     if (orderType === 'pool-sharing' || orderType === 'open-tab') {
       return true;
@@ -659,7 +711,7 @@ export function CheckoutWizard({
             id: parseInt(item.id),
             quantity: item.quantity,
             price: item.price.toString(),
-            specialInstructions: item.note
+            specialInstructions: itemNotes[item.id] || item.note
           })),
           serviceType: 'GIFT',
           specialInstructions: `Gift for: ${giftRecipient?.displayName || recipientName}. Message: ${giftMessage || 'Enjoy!'}`,
@@ -684,7 +736,7 @@ export function CheckoutWizard({
             id: parseInt(item.id),
             quantity: item.quantity,
             price: item.price.toString(),
-            specialInstructions: item.note
+            specialInstructions: itemNotes[item.id] || item.note
           })),
           serviceType: mapOrderTypeToServiceType(orderType),
           specialInstructions: orderNotes,
@@ -733,6 +785,13 @@ export function CheckoutWizard({
         bookingTime,
         partySize: orderType === 'dine-in' ? partySize : undefined,
         serviceAddress: orderType === 'mobile-service' ? serviceAddress : undefined,
+        // Pickup time info for pickup/takeout orders
+        pickupTimeOption: (orderType === 'pickup' || orderType === 'takeout') ? pickupTimeOption : undefined,
+        pickupDate: (orderType === 'pickup' || orderType === 'takeout') && pickupTimeOption === 'scheduled' ? (pickupDate || new Date()) : undefined,
+        pickupTime: (orderType === 'pickup' || orderType === 'takeout') && pickupTimeOption === 'scheduled' ? pickupTime : undefined,
+        estimatedPickupTime: (orderType === 'pickup' || orderType === 'takeout') && pickupTimeOption === 'asap' 
+          ? new Date(Date.now() + 20 * 60 * 1000).toISOString() // ~20 min from now for ASAP
+          : undefined,
         customerName,
         customerPhone,
         orderNotes,
@@ -998,26 +1057,61 @@ TOTAL: ${formatCurrency(total)}
                 <>
                   <div className="space-y-2">
                     {items.map((item) => (
-                      <div key={item.id} className="flex items-center justify-between p-3 border rounded-lg" data-testid={`cart-item-${item.id}`}>
-                        <div className="flex-1">
-                          <p className="font-medium text-sm">{item.name}</p>
-                          <p className="text-sm text-muted-foreground">{formatCurrency(item.price)} each</p>
+                      <div key={item.id} className="border rounded-lg overflow-hidden" data-testid={`cart-item-${item.id}`}>
+                        <div className="flex items-center justify-between p-3">
+                          <div className="flex-1">
+                            <p className="font-medium text-sm">{item.name}</p>
+                            <p className="text-sm text-muted-foreground">{formatCurrency(item.price)} each</p>
+                            {/* Show note preview if exists */}
+                            {(itemNotes[item.id] || item.note) && !expandedNotes.has(item.id) && (
+                              <p className="text-xs text-muted-foreground mt-1 italic truncate max-w-[180px]">
+                                Note: {itemNotes[item.id] || item.note}
+                              </p>
+                            )}
+                          </div>
+                          <div className="flex items-center gap-2">
+                            {/* Add note button */}
+                            <Button 
+                              variant={expandedNotes.has(item.id) || itemNotes[item.id] ? "secondary" : "ghost"} 
+                              size="icon" 
+                              className="h-8 w-8"
+                              onClick={() => toggleItemNote(item.id)}
+                              data-testid={`btn-note-${item.id}`}
+                              title="Add special instructions"
+                            >
+                              <MessageSquare className={`h-4 w-4 ${itemNotes[item.id] ? 'text-primary' : ''}`} />
+                            </Button>
+                            <Button variant="outline" size="icon" className="h-8 w-8"
+                              onClick={() => onUpdateItem(item.id, -1)} data-testid={`btn-decrease-${item.id}`}>
+                              <Minus className="h-4 w-4" />
+                            </Button>
+                            <span className="w-8 text-center font-medium">{item.quantity}</span>
+                            <Button variant="outline" size="icon" className="h-8 w-8"
+                              onClick={() => onUpdateItem(item.id, 1)} data-testid={`btn-increase-${item.id}`}>
+                              <Plus className="h-4 w-4" />
+                            </Button>
+                            <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive"
+                              onClick={() => onUpdateItem(item.id, -item.quantity)} data-testid={`btn-remove-${item.id}`}>
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          </div>
                         </div>
-                        <div className="flex items-center gap-2">
-                          <Button variant="outline" size="icon" className="h-8 w-8"
-                            onClick={() => onUpdateItem(item.id, -1)} data-testid={`btn-decrease-${item.id}`}>
-                            <Minus className="h-4 w-4" />
-                          </Button>
-                          <span className="w-8 text-center font-medium">{item.quantity}</span>
-                          <Button variant="outline" size="icon" className="h-8 w-8"
-                            onClick={() => onUpdateItem(item.id, 1)} data-testid={`btn-increase-${item.id}`}>
-                            <Plus className="h-4 w-4" />
-                          </Button>
-                          <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive"
-                            onClick={() => onUpdateItem(item.id, -item.quantity)} data-testid={`btn-remove-${item.id}`}>
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
-                        </div>
+                        {/* Expandable note input */}
+                        {expandedNotes.has(item.id) && (
+                          <div className="px-3 pb-3 pt-1 border-t bg-muted/30">
+                            <Label className="text-xs text-muted-foreground mb-1 block">
+                              Special instructions for this item
+                            </Label>
+                            <Textarea
+                              placeholder="E.g., no onions, extra spicy, allergy info..."
+                              value={itemNotes[item.id] || ''}
+                              onChange={(e) => updateItemNote(item.id, e.target.value)}
+                              rows={2}
+                              className="text-sm resize-none"
+                              data-testid={`input-note-${item.id}`}
+                            />
+                          </div>
+                        )}
                       </div>
                     ))}
                   </div>
@@ -1224,6 +1318,151 @@ TOTAL: ${formatCurrency(total)}
                         value={serviceAddress} onChange={(e) => setServiceAddress(e.target.value)}
                         rows={2} data-testid="input-service-address" />
                     </div>
+                  )}
+                  
+                  {/* Pickup Time Slot Selection for pickup and takeout orders */}
+                  {(orderType === 'pickup' || orderType === 'takeout') && (
+                    <Card className="mt-4">
+                      <CardContent className="p-4 space-y-4">
+                        <div className="flex items-center gap-2 text-primary">
+                          <Clock className="h-4 w-4" />
+                          <span className="font-medium">Pickup Time</span>
+                        </div>
+                        
+                        {/* ASAP or Schedule Toggle */}
+                        <RadioGroup 
+                          value={pickupTimeOption} 
+                          onValueChange={(v) => setPickupTimeOption(v as 'asap' | 'scheduled')}
+                          className="flex gap-4"
+                        >
+                          <Label 
+                            htmlFor="pickup-asap" 
+                            className={`flex items-center gap-2 p-3 rounded-lg border-2 cursor-pointer transition-colors flex-1 ${
+                              pickupTimeOption === 'asap' ? 'border-primary bg-primary/5' : 'border-muted hover:border-primary/50'
+                            }`}
+                          >
+                            <RadioGroupItem value="asap" id="pickup-asap" />
+                            <div>
+                              <div className="font-medium">ASAP</div>
+                              <div className="text-xs text-muted-foreground">Ready in 15-30 min</div>
+                            </div>
+                          </Label>
+                          <Label 
+                            htmlFor="pickup-scheduled" 
+                            className={`flex items-center gap-2 p-3 rounded-lg border-2 cursor-pointer transition-colors flex-1 ${
+                              pickupTimeOption === 'scheduled' ? 'border-primary bg-primary/5' : 'border-muted hover:border-primary/50'
+                            }`}
+                          >
+                            <RadioGroupItem value="scheduled" id="pickup-scheduled" />
+                            <div>
+                              <div className="font-medium">Schedule</div>
+                              <div className="text-xs text-muted-foreground">Pick a time</div>
+                            </div>
+                          </Label>
+                        </RadioGroup>
+                        
+                        {/* Scheduled Time Selection */}
+                        {pickupTimeOption === 'scheduled' && (
+                          <div className="space-y-3 pt-2">
+                            <div className="space-y-2">
+                              <Label>Select Date</Label>
+                              <Popover>
+                                <PopoverTrigger asChild>
+                                  <Button 
+                                    variant="outline" 
+                                    className="w-full justify-start text-left font-normal"
+                                    data-testid="btn-select-pickup-date"
+                                  >
+                                    <CalendarIcon className="mr-2 h-4 w-4" />
+                                    {pickupDate ? format(pickupDate, 'PPP') : 'Today'}
+                                  </Button>
+                                </PopoverTrigger>
+                                <PopoverContent className="w-auto p-0" align="start">
+                                  <Calendar 
+                                    mode="single" 
+                                    selected={pickupDate || new Date()} 
+                                    onSelect={setPickupDate}
+                                    disabled={(date) => {
+                                      const today = new Date();
+                                      today.setHours(0, 0, 0, 0);
+                                      const weekFromNow = new Date(today);
+                                      weekFromNow.setDate(weekFromNow.getDate() + 7);
+                                      return date < today || date > weekFromNow;
+                                    }}
+                                    initialFocus 
+                                    data-testid="calendar-pickup" 
+                                  />
+                                </PopoverContent>
+                              </Popover>
+                            </div>
+                            
+                            <div className="space-y-2">
+                              <Label>Select Time *</Label>
+                              <div className="grid grid-cols-4 gap-2">
+                                {(() => {
+                                  const pickupSlots = [
+                                    '10:00 AM', '10:30 AM', '11:00 AM', '11:30 AM',
+                                    '12:00 PM', '12:30 PM', '1:00 PM', '1:30 PM',
+                                    '2:00 PM', '2:30 PM', '3:00 PM', '3:30 PM',
+                                    '4:00 PM', '4:30 PM', '5:00 PM', '5:30 PM',
+                                    '6:00 PM', '6:30 PM', '7:00 PM', '7:30 PM',
+                                    '8:00 PM', '8:30 PM'
+                                  ];
+                                  
+                                  // Filter out past times if pickup date is today
+                                  const now = new Date();
+                                  const isToday = !pickupDate || 
+                                    (pickupDate.getDate() === now.getDate() && 
+                                     pickupDate.getMonth() === now.getMonth() && 
+                                     pickupDate.getFullYear() === now.getFullYear());
+                                  
+                                  return pickupSlots.filter(slot => {
+                                    if (!isToday) return true;
+                                    const [time, period] = slot.split(' ');
+                                    const [hours, minutes] = time.split(':').map(Number);
+                                    let slotHours = hours;
+                                    if (period === 'PM' && hours !== 12) slotHours += 12;
+                                    if (period === 'AM' && hours === 12) slotHours = 0;
+                                    const slotDate = new Date();
+                                    slotDate.setHours(slotHours, minutes, 0, 0);
+                                    // Add 30 min buffer for preparation
+                                    slotDate.setMinutes(slotDate.getMinutes() - 30);
+                                    return slotDate > now;
+                                  }).map(slot => (
+                                    <Button
+                                      key={slot}
+                                      type="button"
+                                      variant={pickupTime === slot ? 'default' : 'outline'}
+                                      size="sm"
+                                      className="text-xs"
+                                      onClick={() => setPickupTime(slot)}
+                                      data-testid={`pickup-slot-${slot.replace(/\s/g, '-')}`}
+                                    >
+                                      {slot}
+                                    </Button>
+                                  ));
+                                })()}
+                              </div>
+                              {pickupTime && (
+                                <p className="text-sm text-muted-foreground flex items-center gap-1">
+                                  <Check className="h-3 w-3 text-green-500" />
+                                  Pickup at {pickupTime}
+                                  {pickupDate && pickupDate.getDate() !== new Date().getDate() && 
+                                    ` on ${format(pickupDate, 'EEE, MMM d')}`
+                                  }
+                                </p>
+                              )}
+                            </div>
+                          </div>
+                        )}
+                        
+                        {pickupTimeOption === 'asap' && (
+                          <p className="text-sm text-muted-foreground">
+                            Your order will be ready as soon as possible. We'll notify you when it's ready for pickup.
+                          </p>
+                        )}
+                      </CardContent>
+                    </Card>
                   )}
                   
                   {orderType === 'gift' && (
