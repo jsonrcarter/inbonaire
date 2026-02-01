@@ -31,6 +31,8 @@ interface CartStore {
   setCurrentBusiness: (businessId: number | null) => void;
   setPoolPaymentActive: (active: boolean) => void;
   shouldShowFloatingCart: () => boolean;
+  needsBusinessSwitchWarning: (newBusinessId: number) => { needsWarning: boolean; currentBusinessName: string | null };
+  getFirstBusinessName: () => string | null;
 }
 
 export const useCartStore = create<CartStore>()(
@@ -147,6 +149,26 @@ export const useCartStore = create<CartStore>()(
         const state = get();
         // Show floating cart only if on a business page OR if there's an active pool payment
         return state.items.length > 0 && (state.currentBusinessId !== null || state.hasActivePoolPayment);
+      },
+      
+      needsBusinessSwitchWarning: (newBusinessId: number) => {
+        const state = get();
+        // No warning needed if cart is empty
+        if (state.items.length === 0) {
+          return { needsWarning: false, currentBusinessName: null };
+        }
+        // Check if items exist from a different business
+        const firstItem = state.items[0];
+        if (firstItem && firstItem.businessId !== newBusinessId) {
+          return { needsWarning: true, currentBusinessName: firstItem.businessName };
+        }
+        return { needsWarning: false, currentBusinessName: null };
+      },
+      
+      getFirstBusinessName: () => {
+        const state = get();
+        if (state.items.length === 0) return null;
+        return state.items[0].businessName;
       }
     }),
     {

@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
+import { useCartStore } from "@/lib/cart-store";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -12,6 +13,7 @@ import { Label } from "@/components/ui/label";
 import { DietaryFilters } from "@/components/dietary-filters";
 import { PremiumTag } from "@/components/premium-tag";
 import { CheckoutWizard, CheckoutItem, BusinessCapabilities } from "@/components/checkout-wizard";
+import { BusinessSwitchWarning } from "@/components/business-switch-warning";
 import { useAuth } from "@/hooks/use-auth";
 import { useToast } from "@/hooks/use-toast";
 import { 
@@ -226,6 +228,12 @@ export function RestaurantLayout({
 }: RestaurantLayoutProps) {
   const { user } = useAuth();
   const { toast } = useToast();
+  const globalCartStore = useCartStore();
+  
+  // Business switch warning state
+  const [showBusinessSwitchWarning, setShowBusinessSwitchWarning] = useState(false);
+  const [pendingCartAction, setPendingCartAction] = useState<(() => void) | null>(null);
+  const [switchWarningBusinessName, setSwitchWarningBusinessName] = useState<string>("");
   
   // Wishlist mutation
   const addToWishlistMutation = useMutation({
@@ -385,7 +393,7 @@ export function RestaurantLayout({
     });
   };
 
-  const addToCartWithDetails = (
+  const performAddToCart = (
     itemId: number, 
     quantity: number, 
     unitPrice: number,
@@ -403,6 +411,28 @@ export function RestaurantLayout({
         specialRequests: specialReqs
       }
     }));
+  };
+
+  const addToCartWithDetails = (
+    itemId: number, 
+    quantity: number, 
+    unitPrice: number,
+    size?: string, 
+    modifiers?: Array<{id: number; name: string; price: number; groupId: number; groupName: string}>,
+    specialReqs?: string
+  ) => {
+    const { needsWarning, currentBusinessName } = globalCartStore.needsBusinessSwitchWarning(business.id);
+    
+    if (needsWarning && currentBusinessName) {
+      setSwitchWarningBusinessName(currentBusinessName);
+      setPendingCartAction(() => () => {
+        globalCartStore.clearCart();
+        performAddToCart(itemId, quantity, unitPrice, size, modifiers, specialReqs);
+      });
+      setShowBusinessSwitchWarning(true);
+    } else {
+      performAddToCart(itemId, quantity, unitPrice, size, modifiers, specialReqs);
+    }
   };
 
   const getTotalItems = () => Object.values(cart).reduce((sum, item) => sum + item.quantity, 0);
@@ -2158,6 +2188,24 @@ export function RestaurantLayout({
           businessId: business.id,
           businessName: business.name
         } : null}
+      />
+
+      {/* Business Switch Warning Dialog */}
+      <BusinessSwitchWarning
+        open={showBusinessSwitchWarning}
+        onOpenChange={setShowBusinessSwitchWarning}
+        currentBusinessName={switchWarningBusinessName}
+        onClearAndContinue={() => {
+          if (pendingCartAction) {
+            pendingCartAction();
+          }
+          setShowBusinessSwitchWarning(false);
+          setPendingCartAction(null);
+        }}
+        onCancel={() => {
+          setShowBusinessSwitchWarning(false);
+          setPendingCartAction(null);
+        }}
       />
     </div>
   );

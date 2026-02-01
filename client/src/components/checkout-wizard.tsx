@@ -1146,41 +1146,74 @@ TOTAL: ${formatCurrency(total)}
                       Promo Code
                     </Label>
                     {promoCodeApplied ? (
-                      <div className="flex items-center justify-between p-3 bg-green-50 dark:bg-green-950 border border-green-200 dark:border-green-800 rounded-lg">
-                        <div className="flex items-center gap-2">
-                          <Check className="h-4 w-4 text-green-600" />
+                      <div className="flex items-center justify-between p-3 bg-green-50 dark:bg-green-950 border-2 border-green-500 dark:border-green-600 rounded-lg shadow-sm">
+                        <div className="flex items-center gap-3">
+                          <div className="flex items-center justify-center h-8 w-8 rounded-full bg-green-100 dark:bg-green-900">
+                            <Check className="h-5 w-5 text-green-600 dark:text-green-400" />
+                          </div>
                           <div>
-                            <p className="text-sm font-medium text-green-700 dark:text-green-300">{promoCodeApplied.code}</p>
-                            <p className="text-xs text-green-600 dark:text-green-400">-{formatCurrency(promoCodeApplied.discountAmount)}</p>
+                            <p className="text-sm font-semibold text-green-700 dark:text-green-300">
+                              Promo applied! You saved {formatCurrency(promoCodeApplied.discountAmount)}
+                            </p>
+                            <p className="text-xs text-green-600 dark:text-green-400">
+                              Code: {promoCodeApplied.code}
+                            </p>
                           </div>
                         </div>
-                        <Button variant="ghost" size="sm" onClick={handleRemovePromoCode} data-testid="btn-remove-promo">
-                          <X className="h-4 w-4" />
+                        <Button variant="ghost" size="sm" onClick={handleRemovePromoCode} className="hover:bg-green-100 dark:hover:bg-green-900" data-testid="btn-remove-promo">
+                          <X className="h-4 w-4 text-green-600 dark:text-green-400" />
                         </Button>
                       </div>
                     ) : (
-                      <div className="flex gap-2">
-                        <Input 
-                          placeholder="Enter promo code" 
-                          value={promoCode}
-                          onChange={(e) => {
-                            setPromoCode(e.target.value.toUpperCase());
-                            setPromoError(null);
-                          }}
-                          className="flex-1"
-                          data-testid="input-promo-code"
-                        />
-                        <Button 
-                          onClick={handleApplyPromoCode} 
-                          disabled={isValidatingPromo || !promoCode.trim()}
-                          data-testid="btn-apply-promo"
-                        >
-                          {isValidatingPromo ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Apply'}
-                        </Button>
+                      <div className="space-y-2">
+                        <div className="flex gap-2">
+                          <div className="relative flex-1">
+                            <Input 
+                              placeholder="Enter promo code" 
+                              value={promoCode}
+                              onChange={(e) => {
+                                setPromoCode(e.target.value.toUpperCase());
+                                setPromoError(null);
+                              }}
+                              className={`pr-10 transition-colors ${
+                                promoError 
+                                  ? 'border-2 border-red-500 focus:border-red-500 focus:ring-red-500 bg-red-50 dark:bg-red-950/30' 
+                                  : isValidatingPromo 
+                                    ? 'border-primary/50' 
+                                    : ''
+                              }`}
+                              disabled={isValidatingPromo}
+                              data-testid="input-promo-code"
+                            />
+                            {isValidatingPromo && (
+                              <div className="absolute right-3 top-1/2 -translate-y-1/2">
+                                <Loader2 className="h-4 w-4 animate-spin text-primary" />
+                              </div>
+                            )}
+                          </div>
+                          <Button 
+                            onClick={handleApplyPromoCode} 
+                            disabled={isValidatingPromo || !promoCode.trim()}
+                            className="min-w-[80px]"
+                            data-testid="btn-apply-promo"
+                          >
+                            {isValidatingPromo ? (
+                              <>
+                                <Loader2 className="h-4 w-4 animate-spin mr-1" />
+                                <span className="sr-only">Validating</span>
+                              </>
+                            ) : (
+                              'Apply'
+                            )}
+                          </Button>
+                        </div>
+                        {promoError && (
+                          <div className="flex items-start gap-2 p-2 bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-800 rounded-md">
+                            <X className="h-4 w-4 text-red-500 mt-0.5 flex-shrink-0" />
+                            <p className="text-sm text-red-600 dark:text-red-400">{promoError}</p>
+                          </div>
+                        )}
                       </div>
-                    )}
-                    {promoError && (
-                      <p className="text-sm text-destructive">{promoError}</p>
                     )}
                   </div>
                   

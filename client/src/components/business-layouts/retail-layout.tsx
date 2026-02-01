@@ -1,8 +1,10 @@
 import React, { useState, useEffect } from "react";
+import { useCartStore } from "@/lib/cart-store";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
+import { BusinessSwitchWarning } from "@/components/business-switch-warning";
 import { 
   Package, 
   Search, 
@@ -128,6 +130,7 @@ export function RetailLayout({
   onEditSocialMedia,
   onEditLogo
 }: RetailLayoutProps) {
+  const cartStore = useCartStore();
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("all");
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
@@ -135,6 +138,26 @@ export function RetailLayout({
   const [currentPage, setCurrentPage] = useState(0);
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
   const productsPerPage = 12;
+  
+  // Business switch warning state
+  const [showBusinessSwitchWarning, setShowBusinessSwitchWarning] = useState(false);
+  const [pendingCartAction, setPendingCartAction] = useState<(() => void) | null>(null);
+  const [switchWarningBusinessName, setSwitchWarningBusinessName] = useState<string>("");
+  
+  const handleAddToCartWithWarning = (addItemFn: () => void) => {
+    const { needsWarning, currentBusinessName } = cartStore.needsBusinessSwitchWarning(business.id);
+    
+    if (needsWarning && currentBusinessName) {
+      setSwitchWarningBusinessName(currentBusinessName);
+      setPendingCartAction(() => () => {
+        cartStore.clearCart();
+        addItemFn();
+      });
+      setShowBusinessSwitchWarning(true);
+    } else {
+      addItemFn();
+    }
+  };
 
   const categories = ["all", ...Array.from(new Set(products.map(p => p.category)))];
   
@@ -200,13 +223,14 @@ export function RetailLayout({
   const handleAddToCart = (productId: number, size?: string, quantity?: number, giftRecipient?: number) => {
     const product = products.find(p => p.id === productId);
     if (product && onAddToCart) {
-      // Transform to legacy format for existing onAddToCart handler
-      const legacyProduct = {
-        ...product,
-        price: product.price || product.basePrice.toString(),
-        image: product.image || product.images?.[0] || ""
-      };
-      onAddToCart(legacyProduct);
+      handleAddToCartWithWarning(() => {
+        const legacyProduct = {
+          ...product,
+          price: product.price || product.basePrice.toString(),
+          image: product.image || product.images?.[0] || ""
+        };
+        onAddToCart(legacyProduct);
+      });
     }
   };
 
@@ -745,6 +769,24 @@ export function RetailLayout({
         onAddToCart={handleAddToCart}
         onAddToWishlist={onAddToWishlist}
         isWishlistPending={isWishlistPending}
+      />
+
+      {/* Business Switch Warning Dialog */}
+      <BusinessSwitchWarning
+        open={showBusinessSwitchWarning}
+        onOpenChange={setShowBusinessSwitchWarning}
+        currentBusinessName={switchWarningBusinessName}
+        onClearAndContinue={() => {
+          if (pendingCartAction) {
+            pendingCartAction();
+          }
+          setShowBusinessSwitchWarning(false);
+          setPendingCartAction(null);
+        }}
+        onCancel={() => {
+          setShowBusinessSwitchWarning(false);
+          setPendingCartAction(null);
+        }}
       />
     </div>
   );

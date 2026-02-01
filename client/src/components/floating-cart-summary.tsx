@@ -3,9 +3,10 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { ShoppingCart, ChevronUp, ChevronDown, X, Trash2, Zap, Loader2, Bookmark } from "lucide-react";
+import { ShoppingCart, ChevronUp, ChevronDown, X, Trash2, Zap, Loader2, Bookmark, FolderOpen } from "lucide-react";
 import { useLanguage } from "@/hooks/use-language";
 import { cn } from "@/lib/utils";
 import { useQuery, useMutation } from "@tanstack/react-query";
@@ -13,6 +14,19 @@ import { useAuth } from "@/hooks/use-auth";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import type { PaymentMethod as SavedPaymentMethod } from "@shared/schema";
+
+interface SavedCart {
+  id: number;
+  name: string;
+  businessId: number;
+  items: Array<{
+    menuItemId: number;
+    name: string;
+    price: number;
+    quantity: number;
+  }>;
+  createdAt?: string;
+}
 
 interface CartItem {
   id: string;
@@ -32,6 +46,7 @@ interface FloatingCartSummaryProps {
   businessName?: string;
   businessId?: number;
   onExpressOrderComplete?: (orderData: any) => void;
+  onLoadSavedCart?: (savedCartItems: Array<{ menuItemId: number; name: string; price: number; quantity: number }>) => void;
 }
 
 export function FloatingCartSummary({
@@ -42,7 +57,8 @@ export function FloatingCartSummary({
   onClearCart,
   businessName,
   businessId,
-  onExpressOrderComplete
+  onExpressOrderComplete,
+  onLoadSavedCart
 }: FloatingCartSummaryProps) {
   const { t } = useLanguage();
   const { user } = useAuth();
@@ -54,6 +70,16 @@ export function FloatingCartSummary({
     queryKey: ['/api/payment-methods'],
     enabled: !!user
   });
+
+  // Fetch saved carts for this business
+  const { data: savedCarts = [] } = useQuery<SavedCart[]>({
+    queryKey: ['/api/saved-carts', businessId],
+    enabled: !!user && !!businessId
+  });
+
+  // Filter saved carts for the current business
+  const businessSavedCarts = savedCarts.filter(cart => cart.businessId === businessId);
+  const hasSavedCarts = businessSavedCarts.length > 0;
 
   // Get default payment method (first saved card)
   const defaultPaymentMethod = savedPaymentMethods.find(pm => pm.isDefault) || savedPaymentMethods[0];
@@ -323,6 +349,43 @@ export function FloatingCartSummary({
                   <Trash2 className="h-4 w-4 mr-1" />
                   Clear
                 </Button>
+                {/* Load Saved Cart Button - Only show if user has saved carts for this business */}
+                {user && businessId && hasSavedCarts && onLoadSavedCart && (
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button 
+                        variant="outline" 
+                        size="sm"
+                        onClick={(e) => e.stopPropagation()}
+                        title="Load saved cart"
+                      >
+                        <FolderOpen className="h-4 w-4" />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="center" onClick={(e) => e.stopPropagation()}>
+                      {businessSavedCarts.map((savedCart) => (
+                        <DropdownMenuItem
+                          key={savedCart.id}
+                          onClick={() => {
+                            onLoadSavedCart(savedCart.items);
+                            toast({
+                              title: "Cart Loaded!",
+                              description: `"${savedCart.name}" has been loaded into your cart.`
+                            });
+                          }}
+                          className="cursor-pointer"
+                        >
+                          <div className="flex flex-col">
+                            <span className="font-medium">{savedCart.name}</span>
+                            <span className="text-xs text-muted-foreground">
+                              {savedCart.items.length} item{savedCart.items.length !== 1 ? 's' : ''}
+                            </span>
+                          </div>
+                        </DropdownMenuItem>
+                      ))}
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                )}
                 {/* Save Cart Button - Only show for logged in users */}
                 {user && businessId && (
                   <Button 

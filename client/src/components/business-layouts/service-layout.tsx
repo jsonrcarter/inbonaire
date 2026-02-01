@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { PremiumTag } from "@/components/premium-tag";
+import { BusinessSwitchWarning } from "@/components/business-switch-warning";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/use-auth";
 import { SpecialOfferSection } from "@/components/special-offer-section";
@@ -137,6 +138,26 @@ export function ServiceLayout({
   const [serviceQuantity, setServiceQuantity] = useState(1);
   const [showGiftPopup, setShowGiftPopup] = useState(false);
   const [giftItem, setGiftItem] = useState<{name: string; price: string; imageUrl?: string; id: number; type: 'service' | 'product'} | null>(null);
+  
+  // Business switch warning state
+  const [showBusinessSwitchWarning, setShowBusinessSwitchWarning] = useState(false);
+  const [pendingCartAction, setPendingCartAction] = useState<(() => void) | null>(null);
+  const [switchWarningBusinessName, setSwitchWarningBusinessName] = useState<string>("");
+  
+  const handleAddToCartWithWarning = (addItemFn: () => void) => {
+    const { needsWarning, currentBusinessName } = cartStore.needsBusinessSwitchWarning(business.id);
+    
+    if (needsWarning && currentBusinessName) {
+      setSwitchWarningBusinessName(currentBusinessName);
+      setPendingCartAction(() => () => {
+        cartStore.clearCart();
+        addItemFn();
+      });
+      setShowBusinessSwitchWarning(true);
+    } else {
+      addItemFn();
+    }
+  };
   
   // Wishlist mutation
   const addToWishlistMutation = useMutation({
@@ -759,16 +780,18 @@ export function ServiceLayout({
                           });
                           return;
                         }
-                        cartStore.addItem({
-                          menuItemId: selectedService.id,
-                          name: selectedService.name,
-                          price: parseFloat(selectedService.price),
-                          quantity: serviceQuantity,
-                          businessId: business.id,
-                          businessName: business.name,
-                          imageUrl: selectedService.imageUrl,
+                        handleAddToCartWithWarning(() => {
+                          cartStore.addItem({
+                            menuItemId: selectedService.id,
+                            name: selectedService.name,
+                            price: parseFloat(selectedService.price),
+                            quantity: serviceQuantity,
+                            businessId: business.id,
+                            businessName: business.name,
+                            imageUrl: selectedService.imageUrl,
+                          });
+                          setShowServiceDetails(false);
                         });
-                        setShowServiceDetails(false);
                       }}
                       data-testid="service-add-to-cart-button"
                     >
@@ -880,16 +903,18 @@ export function ServiceLayout({
                           });
                           return;
                         }
-                        cartStore.addItem({
-                          menuItemId: selectedProduct.id,
-                          name: selectedProduct.name,
-                          price: parseFloat(selectedProduct.price),
-                          quantity: 1,
-                          businessId: business.id,
-                          businessName: business.name,
-                          imageUrl: selectedProduct.imageUrl,
+                        handleAddToCartWithWarning(() => {
+                          cartStore.addItem({
+                            menuItemId: selectedProduct.id,
+                            name: selectedProduct.name,
+                            price: parseFloat(selectedProduct.price),
+                            quantity: 1,
+                            businessId: business.id,
+                            businessName: business.name,
+                            imageUrl: selectedProduct.imageUrl,
+                          });
+                          setShowProductDetails(false);
                         });
-                        setShowProductDetails(false);
                       }}
                       data-testid="product-add-to-cart"
                     >
@@ -989,6 +1014,24 @@ export function ServiceLayout({
           businessId: business.id,
           businessName: business.name
         } : null}
+      />
+
+      {/* Business Switch Warning Dialog */}
+      <BusinessSwitchWarning
+        open={showBusinessSwitchWarning}
+        onOpenChange={setShowBusinessSwitchWarning}
+        currentBusinessName={switchWarningBusinessName}
+        onClearAndContinue={() => {
+          if (pendingCartAction) {
+            pendingCartAction();
+          }
+          setShowBusinessSwitchWarning(false);
+          setPendingCartAction(null);
+        }}
+        onCancel={() => {
+          setShowBusinessSwitchWarning(false);
+          setPendingCartAction(null);
+        }}
       />
     </div>
   );
