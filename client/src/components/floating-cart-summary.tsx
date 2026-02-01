@@ -85,7 +85,7 @@ export function FloatingCartSummary({
         tip: 0,
         total,
         serviceType: 'PICKUP',
-        paymentMethod: defaultPaymentMethod.type === 'CARD' ? 'card' : 'wallet',
+        paymentMethod: defaultPaymentMethod.cardType ? 'card' : 'wallet',
         paymentMethodId: defaultPaymentMethod.id,
         pickupTimeOption: 'asap',
         estimatedPickupTime: new Date(Date.now() + 20 * 60 * 1000).toISOString(),
@@ -305,7 +305,7 @@ export function FloatingCartSummary({
                   ) : (
                     <>
                       <Zap className="h-4 w-4 mr-2" />
-                      Express Checkout · {defaultPaymentMethod?.cardLast4 ? `****${defaultPaymentMethod.cardLast4}` : 'Wallet'}
+                      Express Checkout · {defaultPaymentMethod?.last4 ? `****${defaultPaymentMethod.last4}` : 'Wallet'}
                     </>
                   )}
                 </Button>

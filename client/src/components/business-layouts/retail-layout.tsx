@@ -85,6 +85,7 @@ interface RetailLayoutProps {
     isPremium?: boolean;
     latitude?: number;
     longitude?: number;
+    operatingHours?: Record<string, { open: string; close: string; closed?: boolean }>;
   };
   products?: Product[];
   newProducts?: NewProduct[];
