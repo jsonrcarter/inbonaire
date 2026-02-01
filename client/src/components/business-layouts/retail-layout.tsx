@@ -35,6 +35,9 @@ import { PasswordVerificationModal } from "@/components/profile-editors";
 import { ProductDetailsPopup } from "@/components/product-details-popup";
 import { PremiumTag } from "@/components/premium-tag";
 import { SpecialOfferSection } from "@/components/special-offer-section";
+import { GoogleMapsButton } from "@/components/google-maps-button";
+import { LowStockBadge } from "@/components/low-stock-badge";
+import { SortOptionsDropdown, SortOption, applySorting } from "@/components/sort-options";
 
 interface Product {
   id: number;
@@ -563,9 +566,13 @@ export function RetailLayout({
                     )}
                   </div>
                   {product.inStock ? (
-                    <p className="text-[10px] text-green-600">In Stock</p>
+                    product.stockQuantity <= 5 ? (
+                      <LowStockBadge stock={product.stockQuantity} threshold={5} />
+                    ) : (
+                      <p className="text-[10px] text-green-600">In Stock</p>
+                    )
                   ) : (
-                    <p className="text-[10px] text-red-600">Out of Stock</p>
+                    <LowStockBadge stock={0} />
                   )}
                   <Button
                     size="sm"

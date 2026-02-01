@@ -50,6 +50,8 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import { PasswordVerificationModal } from "@/components/profile-editors";
 import { SpecialOfferSection } from "@/components/special-offer-section";
 import { SendGiftPopup } from "@/components/send-gift-popup";
+import { GoogleMapsButton } from "@/components/google-maps-button";
+import { ProductShareButton } from "@/components/product-share-button";
 
 interface MenuItem {
   id: number;
@@ -718,10 +720,12 @@ export function RestaurantLayout({
                   <p className="text-sm font-medium">{business.address}</p>
                   <p className="text-xs text-muted-foreground">Bonaire, Caribbean Netherlands</p>
                 </div>
-                <Button size="sm" variant="outline">
-                  <MapPin className="h-4 w-4 mr-1" />
-                  View Map
-                </Button>
+                <GoogleMapsButton 
+                  address={business.address}
+                  latitude={business.latitude}
+                  longitude={business.longitude}
+                  placeName={business.name}
+                />
               </div>
 
               {/* Rating Summary with 1-5 Star Breakdown */}
@@ -1488,10 +1492,15 @@ export function RestaurantLayout({
         <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto bg-background text-foreground border">
           {selectedMenuItem && (
             <>
-              <DialogHeader>
+              <DialogHeader className="flex flex-row items-center justify-between">
                 <DialogTitle className="text-xl text-foreground font-bold">
                   {selectedMenuItem.name}
                 </DialogTitle>
+                <ProductShareButton
+                  productName={selectedMenuItem.name}
+                  businessName={business.name}
+                  variant="icon"
+                />
               </DialogHeader>
 
               <div className="flex flex-col md:flex-row gap-6">
