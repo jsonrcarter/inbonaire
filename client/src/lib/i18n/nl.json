@@ -80,7 +80,8 @@
   "shopping": {
     "specialOffers": "Speciale Aanbiedingen",
     "loadingOffers": "Aanbiedingen laden...",
-    "noOffersAvailable": "Momenteel geen aanbiedingen beschikbaar"
+    "noOffersAvailable": "Momenteel geen aanbiedingen beschikbaar",
+    "bundleDeals": "Bundel Aanbiedingen"
   },
   "services": {
     "specialOffers": "Speciale Aanbiedingen",

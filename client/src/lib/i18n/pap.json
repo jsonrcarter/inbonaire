@@ -80,7 +80,8 @@
   "shopping": {
     "specialOffers": "Ofertonan Spesial",
     "loadingOffers": "Kargando ofertonan...",
-    "noOffersAvailable": "No tin ofertonan disponibel awor"
+    "noOffersAvailable": "No tin ofertonan disponibel awor",
+    "bundleDeals": "Paketenan di Oferta"
   },
   "services": {
     "specialOffers": "Ofertonan Spesial",

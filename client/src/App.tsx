@@ -60,6 +60,7 @@ import TeamsDashboardPage from "@/pages/teams-dashboard-page";
 import MyPeoplePage from '@/pages/my-people-page';
 import BusinessProfilePage from '@/pages/business-profile-page';
 import StartTabPage from '@/pages/start-tab-page';
+import WishlistPage from '@/pages/wishlist-page';
 
 // Import Teams components
 import { TeamsWrapper } from '@/components/teams/teams-wrapper';
@@ -136,6 +137,7 @@ export default function App() {
                               <Route path="/orders" component={OrdersPage} />
                               <ProtectedRoute path="/chat" component={ChatPage} />
                               <Route path="/events" component={EventsPage} />
+                              <Route path="/wishlist" component={WishlistPage} />
                               <Route path="/auth" component={AuthPage} />
                               <Route path="/forgot-password" component={ForgotPasswordPage} />
                               <Route path="/reset-password" component={ResetPasswordPage} />

@@ -2,8 +2,9 @@ import { useQuery } from "@tanstack/react-query";
 import { AppHeader } from "@/components/app-header";
 import { AdBanner } from "@/components/ad-banner";
 import { DealCard } from "@/components/deal-card";
+import { BundleDealCard } from "@/components/bundle-deal-card";
 import { PaginatedGrid } from "@/components/paginated-grid";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useCartStore } from "@/lib/cart-store";
 import { useCartVisibility } from "@/hooks/use-cart-visibility";
 import { 
@@ -21,6 +22,101 @@ import { SHOP_CATEGORIES } from "@/lib/utils/constants";
 import { useSwipeRegistration } from "@/hooks/use-swipe-registration";
 import { useLanguage } from '@/hooks/use-language';
 import { useAuth } from "@/hooks/use-auth";
+
+interface BundleItem {
+  id: number;
+  name: string;
+  image?: string;
+  originalPrice: number;
+  quantity: number;
+}
+
+interface BundleDeal {
+  id: number;
+  name: string;
+  description?: string;
+  items: BundleItem[];
+  bundlePrice: number;
+  originalTotalPrice: number;
+  image?: string;
+  validUntil?: string;
+  isFlashSale?: boolean;
+  flashSaleEndTime?: string;
+  maxQuantity?: number;
+  soldCount?: number;
+}
+
+function generateMockBundleDeals(): BundleDeal[] {
+  const today = new Date();
+  const dateKey = `${today.getFullYear()}-${today.getMonth()}-${today.getDate()}`;
+  const seedValue = dateKey.split('').reduce((acc, char) => acc + char.charCodeAt(0), 0);
+  
+  const flashSaleEndTime = new Date();
+  flashSaleEndTime.setHours(flashSaleEndTime.getHours() + 4 + (seedValue % 8));
+  
+  return [
+    {
+      id: 1001,
+      name: "Beach Day Essentials",
+      description: "Everything you need for a perfect day at the beach",
+      items: [
+        { id: 1, name: "Beach Towel", originalPrice: 15.99, quantity: 1 },
+        { id: 2, name: "Sunscreen SPF 50", originalPrice: 12.99, quantity: 1 },
+        { id: 3, name: "Beach Umbrella", originalPrice: 29.99, quantity: 1 },
+        { id: 4, name: "Cooler Bag", originalPrice: 18.99, quantity: 1 }
+      ],
+      bundlePrice: 59.99,
+      originalTotalPrice: 77.96,
+      isFlashSale: true,
+      flashSaleEndTime: flashSaleEndTime.toISOString(),
+      maxQuantity: 50,
+      soldCount: 23 + (seedValue % 15)
+    },
+    {
+      id: 1002,
+      name: "Island Gift Set",
+      description: "Perfect souvenirs from Bonaire to take home",
+      items: [
+        { id: 5, name: "Local Art Print", originalPrice: 24.99, quantity: 1 },
+        { id: 6, name: "Handmade Bracelet", originalPrice: 8.99, quantity: 2 },
+        { id: 7, name: "Caribbean Spice Mix", originalPrice: 6.99, quantity: 1 }
+      ],
+      bundlePrice: 39.99,
+      originalTotalPrice: 49.96,
+      isFlashSale: false
+    },
+    {
+      id: 1003,
+      name: "Snorkeling Starter Pack",
+      description: "Explore Bonaire's underwater world with this complete kit",
+      items: [
+        { id: 8, name: "Snorkel Mask", originalPrice: 34.99, quantity: 1 },
+        { id: 9, name: "Fins", originalPrice: 29.99, quantity: 1 },
+        { id: 10, name: "Waterproof Bag", originalPrice: 14.99, quantity: 1 },
+        { id: 11, name: "Reef-Safe Sunscreen", originalPrice: 16.99, quantity: 1 }
+      ],
+      bundlePrice: 79.99,
+      originalTotalPrice: 96.96,
+      isFlashSale: true,
+      flashSaleEndTime: new Date(flashSaleEndTime.getTime() + 2 * 60 * 60 * 1000).toISOString(),
+      maxQuantity: 30,
+      soldCount: 12 + (seedValue % 10)
+    },
+    {
+      id: 1004,
+      name: "Tropical Home Decor Bundle",
+      description: "Bring the island vibes to your living space",
+      items: [
+        { id: 12, name: "Flamingo Cushion Cover", originalPrice: 19.99, quantity: 2 },
+        { id: 13, name: "Seashell Wind Chimes", originalPrice: 22.99, quantity: 1 },
+        { id: 14, name: "Tropical Candle Set", originalPrice: 15.99, quantity: 1 }
+      ],
+      bundlePrice: 64.99,
+      originalTotalPrice: 78.96,
+      isFlashSale: false
+    }
+  ];
+}
 
 // Placeholder for PriceRangeBadge component as it's not provided in the original code
 // Assuming it exists and takes a priceRange prop.
@@ -42,6 +138,22 @@ export default function ShoppingPage() {
 
   // Clear business context and track pool payments on shopping page
   useCartVisibility({ isBusinessPage: false });
+
+  const bundleDeals = useMemo(() => generateMockBundleDeals(), []);
+
+  const handleAddBundleToCart = (bundle: BundleDeal) => {
+    bundle.items.forEach((item) => {
+      cartStore.addItem({
+        menuItemId: item.id,
+        name: item.name,
+        price: item.originalPrice * (bundle.bundlePrice / bundle.originalTotalPrice),
+        quantity: item.quantity,
+        businessId: 999,
+        businessName: "Bundle Deal",
+        notes: `Part of bundle: ${bundle.name}`
+      });
+    });
+  };
 
   // Mock favorites for shopping (demo mode)
   const mockFavorites = [
@@ -128,6 +240,26 @@ export default function ShoppingPage() {
           <div className="mb-3">
             <h2 className="text-xl font-bold">{t('navigation.shopping')}</h2>
           </div>
+
+          {/* Bundle Deals Section */}
+          <section className="mb-6">
+            <div className="flex justify-between items-center mb-3">
+              <h2 className="text-lg font-bold">{t('shopping.bundleDeals', 'Bundle Deals')}</h2>
+            </div>
+
+            <div className="overflow-x-auto pb-2 -mx-4 px-4">
+              <div className="flex space-x-3" style={{ minWidth: "max-content" }}>
+                {bundleDeals.map((bundle) => (
+                  <div key={bundle.id} className="w-[300px] flex-shrink-0">
+                    <BundleDealCard
+                      bundle={bundle}
+                      onAddToCart={handleAddBundleToCart}
+                    />
+                  </div>
+                ))}
+              </div>
+            </div>
+          </section>
 
           {/* Special Offers Section */}
           <section className="mb-6">

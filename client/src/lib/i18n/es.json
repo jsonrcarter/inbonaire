@@ -80,7 +80,8 @@
   "shopping": {
     "specialOffers": "Ofertas Especiales",
     "loadingOffers": "Cargando ofertas...",
-    "noOffersAvailable": "No hay ofertas disponibles en este momento"
+    "noOffersAvailable": "No hay ofertas disponibles en este momento",
+    "bundleDeals": "Paquetes de Ofertas"
   },
   "services": {
     "specialOffers": "Ofertas Especiales",
