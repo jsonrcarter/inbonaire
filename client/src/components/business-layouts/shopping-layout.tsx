@@ -450,8 +450,8 @@ export function ShoppingLayout({
         </Card>
       </div>
 
-      {/* Meet Our Manager Section */}
-      <Card data-testid="card-manager-section">
+      {/* Meet Our Manager Section - Tablet/Desktop only (under opening hours) */}
+      <Card data-testid="card-manager-section" className="hidden md:block">
         <CardHeader>
           <div className="flex items-center gap-2">
             <User className="h-5 w-5" />
@@ -564,6 +564,41 @@ export function ShoppingLayout({
           </CardContent>
         </Card>
       )}
+
+      {/* Meet Our Manager Section - Mobile only (at bottom after products) */}
+      <Card data-testid="card-manager-section-mobile" className="block md:hidden">
+        <CardHeader>
+          <div className="flex items-center gap-2">
+            <User className="h-5 w-5" />
+            <CardTitle>Meet Our Manager</CardTitle>
+          </div>
+        </CardHeader>
+        <CardContent>
+          <div className="flex gap-4">
+            {/* Manager Photo (4x6 ratio - left side) */}
+            <div className="w-24 h-36 flex-shrink-0">
+              <img 
+                src="https://images.unsplash.com/photo-1560250097-0b93528c311a?w=200&h=300&fit=crop&auto=format&q=80"
+                alt="Store Manager"
+                className="w-full h-full object-cover rounded-lg"
+                data-testid="img-manager-photo-mobile"
+              />
+            </div>
+
+            {/* Manager Bio (right side) */}
+            <div className="flex-1">
+              <h4 className="font-semibold mb-2" data-testid="text-manager-name-mobile">Maria van der Berg</h4>
+              <p className="text-sm text-muted-foreground leading-relaxed" data-testid="text-manager-bio-mobile">
+                With over 10 years of retail experience in Bonaire, Maria brings passion for customer service and deep knowledge of local products. She personally curates our selection to ensure every item meets our quality standards and serves our community's needs.
+              </p>
+              <div className="mt-3 flex items-center gap-2">
+                <Badge variant="secondary" className="text-xs" data-testid="badge-manager-experience-mobile">10+ Years Experience</Badge>
+                <Badge variant="secondary" className="text-xs" data-testid="badge-manager-expertise-mobile">Local Expert</Badge>
+              </div>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
 
       {/* Product Details Popup */}
       <Dialog open={showProductDetails} onOpenChange={setShowProductDetails}>
