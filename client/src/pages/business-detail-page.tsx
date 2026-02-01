@@ -140,6 +140,23 @@ export default function BusinessDetailPage() {
       description: `${cartItems.length} items ready for checkout`,
     });
   };
+  
+  const handleLoadSavedCart = (savedCartItems: Array<{ menuItemId: number; name: string; price: number; quantity: number }>) => {
+    // Clear current cart for this business first
+    clearBusinessItems(businessId);
+    
+    // Add saved cart items
+    savedCartItems.forEach(item => {
+      addItem({
+        menuItemId: item.menuItemId,
+        name: item.name,
+        price: item.price,
+        quantity: item.quantity,
+        businessId,
+        businessName: business?.name || 'Business'
+      });
+    });
+  };
 
   // Fetch business details
   const { data: business, isLoading } = useQuery({
@@ -632,6 +649,7 @@ export default function BusinessDetailPage() {
           onClearCart={handleClearCart}
           businessName={business.name}
           businessId={business.id}
+          onLoadSavedCart={handleLoadSavedCart}
           onExpressOrderComplete={(orderData) => {
             toast({
               title: "Express Order Placed!",

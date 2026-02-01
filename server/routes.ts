@@ -7562,6 +7562,26 @@ app.post("/api/business/setup", async (req, res) => {
         return res.status(400).json({ error: 'Business ID and items are required' });
       }
 
+      // Validate stock availability before accepting order
+      for (const item of items) {
+        const menuItem = await storage.getMenuItem(item.id);
+        if (!menuItem) {
+          return res.status(400).json({ error: `Menu item ${item.id} not found` });
+        }
+        // Check stock if item has stock tracking enabled
+        if (menuItem.stockQuantity !== null && menuItem.stockQuantity !== undefined) {
+          if (menuItem.stockQuantity < item.quantity) {
+            return res.status(400).json({ 
+              error: `Insufficient stock for "${menuItem.name}". Only ${menuItem.stockQuantity} available.`,
+              code: 'INSUFFICIENT_STOCK',
+              itemId: item.id,
+              available: menuItem.stockQuantity,
+              requested: item.quantity
+            });
+          }
+        }
+      }
+
       // Calculate totals
       let subtotal = 0;
       for (const item of items) {

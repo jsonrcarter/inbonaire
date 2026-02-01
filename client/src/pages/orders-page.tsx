@@ -193,7 +193,8 @@ export default function OrdersPage() {
   };
 
   const canModifyOrderItems = (order: any) => {
-    return order.status === 'PENDING';
+    // Allow modification for PENDING, CONFIRMED, and PREPARING orders (aligned with backend)
+    return ['PENDING', 'CONFIRMED', 'PREPARING'].includes(order.status);
   };
 
   const canCancelOrder = (order: any) => {
