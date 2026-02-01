@@ -87,7 +87,7 @@ export function PaginatedGrid<T>({
     return (
       <div className={cn("w-full", className)}>
         {loadingSkeleton || (
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {Array.from({ length: itemsPerPage }).map((_, i) => (
               <div
                 key={i}
@@ -114,7 +114,7 @@ export function PaginatedGrid<T>({
 
   return (
     <div className={cn("w-full", className)}>
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         {paginatedItems.map((item, index) => renderItem(item, index))}
       </div>
 
