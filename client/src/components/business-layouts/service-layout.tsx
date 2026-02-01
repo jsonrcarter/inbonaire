@@ -211,33 +211,11 @@ export function ServiceLayout({
     });
   };
 
-  // Mock new products if none provided
-  const displayProducts = newProducts.length > 0 ? newProducts : [
-    {
-      id: 1,
-      name: "Aromatherapy Oil Set",
-      description: "Premium essential oils for relaxation",
-      price: "45.00",
-      imageUrl: "https://images.unsplash.com/photo-1608571423902-eed4a5ad8108?w=400&h=400&fit=crop"
-    },
-    {
-      id: 2,
-      name: "Spa Gift Certificate",
-      description: "Perfect gift for someone special",
-      price: "100.00",
-      imageUrl: "https://images.unsplash.com/photo-1540555700478-4be289fbecef?w=400&h=400&fit=crop"
-    }
-  ];
+  // Use real products data only (no mock fallbacks)
+  const displayProducts = newProducts;
 
-  // Mock photo gallery if none provided
-  const displayGallery = photoGallery.length > 0 ? photoGallery : [
-    "https://images.unsplash.com/photo-1600334089648-b0d9d3028eb2?w=400&h=300&fit=crop",
-    "https://images.unsplash.com/photo-1544161515-4ab6ce6db874?w=400&h=300&fit=crop",
-    "https://images.unsplash.com/photo-1507652313519-d4e9174996dd?w=400&h=300&fit=crop",
-    "https://images.unsplash.com/photo-1519823551278-64ac92734fb1?w=400&h=300&fit=crop",
-    "https://images.unsplash.com/photo-1552693673-1bf958298935?w=400&h=300&fit=crop",
-    "https://images.unsplash.com/photo-1540555700478-4be289fbecef?w=400&h=300&fit=crop"
-  ];
+  // Use real photo gallery data only (no mock fallbacks)
+  const displayGallery = photoGallery;
 
   return (
     <div className="max-w-6xl mx-auto space-y-6">

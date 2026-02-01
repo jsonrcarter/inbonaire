@@ -83,50 +83,8 @@ export function ShoppingLayout({
   const [showCheckout, setShowCheckout] = useState(false);
   const [showCheckoutWizard, setShowCheckoutWizard] = useState(false);
 
-  // Mock products if none provided (50% smaller than service layout thumbnails)
-  const displayProducts = products.length > 0 ? products : [
-    {
-      id: 1,
-      name: "Summer T-Shirt",
-      description: "Comfortable cotton t-shirt",
-      basePrice: 24.99,
-      imageUrl: "https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?w=400&h=400&fit=crop",
-      category: "CLOTHING",
-      images: [
-        "https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?w=800&h=600&fit=crop",
-        "https://images.unsplash.com/photo-1583743814966-8936f5b7be1a?w=800&h=600&fit=crop",
-        "https://images.unsplash.com/photo-1576566588028-4147f3842f27?w=800&h=600&fit=crop"
-      ],
-      inStock: true,
-      stockQuantity: 15,
-      sizes: [
-        { name: "Adult S", price: 24.99, inStock: true, stockQuantity: 5 },
-        { name: "Adult M", price: 24.99, inStock: true, stockQuantity: 7 },
-        { name: "Adult L", price: 26.99, inStock: true, stockQuantity: 3 },
-        { name: "Adult XL", price: 28.99, inStock: false, stockQuantity: 0 }
-      ]
-    },
-    {
-      id: 2,
-      name: "Running Shoes",
-      description: "Lightweight athletic shoes",
-      basePrice: 89.99,
-      imageUrl: "https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=400&h=400&fit=crop",
-      category: "FOOTWEAR",
-      images: [
-        "https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=800&h=600&fit=crop",
-        "https://images.unsplash.com/photo-1595950653106-6c9ebd614d3a?w=800&h=600&fit=crop"
-      ],
-      inStock: true,
-      stockQuantity: 8,
-      sizes: [
-        { name: "Size 8", price: 89.99, inStock: true, stockQuantity: 2 },
-        { name: "Size 9", price: 89.99, inStock: true, stockQuantity: 3 },
-        { name: "Size 10", price: 89.99, inStock: true, stockQuantity: 3 },
-        { name: "Size 11", price: 94.99, inStock: false, stockQuantity: 0 }
-      ]
-    }
-  ];
+  // Use real products data only (no mock fallbacks)
+  const displayProducts = products;
 
   // Get size options from product sizes or default options
   const getSizeOptions = (product: Product | null) => {
@@ -867,57 +825,10 @@ export function ShoppingLayout({
             </div>
           )}
 
-          {/* Mock reviews data */}
-          {[
-            {
-              id: 1,
-              author: "Sarah M.",
-              rating: 5,
-              comment: "Amazing products and great customer service! Will definitely shop here again.",
-              date: "2 days ago"
-            },
-            {
-              id: 2,
-              author: "John D.",
-              rating: 4,
-              comment: "Good quality items. Fast delivery and responsive staff.",
-              date: "1 week ago"
-            },
-            {
-              id: 3,
-              author: "Maria L.",
-              rating: 5,
-              comment: "Love this store! Everything I ordered was exactly as described.",
-              date: "2 weeks ago"
-            }
-          ].map((review) => (
-            <div key={review.id} className="p-4 bg-muted/50 rounded-lg">
-              <div className="flex items-center justify-between mb-2">
-                <div className="flex items-center gap-2">
-                  <div className="w-8 h-8 rounded-full bg-primary text-primary-foreground flex items-center justify-center text-sm font-bold">
-                    {review.author.charAt(0)}
-                  </div>
-                  <div>
-                    <p className="font-medium text-sm">{review.author}</p>
-                    <div className="flex items-center gap-1">
-                      {Array.from({ length: 5 }).map((_, i) => (
-                        <Star
-                          key={i}
-                          className={`h-3 w-3 ${
-                            i < review.rating
-                              ? 'text-yellow-500 fill-yellow-500'
-                              : 'text-gray-300'
-                          }`}
-                        />
-                      ))}
-                    </div>
-                  </div>
-                </div>
-                <span className="text-xs text-muted-foreground">{review.date}</span>
-              </div>
-              <p className="text-sm text-muted-foreground">{review.comment}</p>
-            </div>
-          ))}
+          {/* Reviews will be loaded from database when implemented */}
+          <div className="p-4 bg-muted/50 rounded-lg text-center">
+            <p className="text-sm text-muted-foreground">No reviews yet. Be the first to share your experience!</p>
+          </div>
         </CardContent>
       </Card>
 

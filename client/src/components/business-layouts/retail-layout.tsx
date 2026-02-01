@@ -185,23 +185,8 @@ export function RetailLayout({
     window.open(mapsUrl, '_blank');
   };
 
-  // Mock new products if none provided
-  const displayNewProducts = newProducts.length > 0 ? newProducts : [
-    {
-      id: 1,
-      name: "Summer Collection 2024",
-      description: "Fresh arrivals perfect for the season",
-      price: "29.99",
-      imageUrl: "https://images.unsplash.com/photo-1523381210434-271e8be1f52b?w=400&h=400&fit=crop"
-    },
-    {
-      id: 2,
-      name: "Limited Edition Set",
-      description: "Exclusive bundle deal - save 30%",
-      price: "79.99",
-      imageUrl: "https://images.unsplash.com/photo-1556906781-9cba4a74aaa5?w=400&h=400&fit=crop"
-    }
-  ];
+  // Use real new products data only (no mock fallbacks)
+  const displayNewProducts = newProducts;
 
   const handleProductClick = (product: Product) => {
     setSelectedProduct(product);
