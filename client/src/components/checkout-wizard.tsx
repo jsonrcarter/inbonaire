@@ -62,6 +62,13 @@ export interface PoolMember {
   hasWallet?: boolean;
 }
 
+export interface BusinessHoursData {
+  dayOfWeek: number;
+  openTime: string;
+  closeTime: string;
+  isClosed: boolean;
+}
+
 export interface BusinessCapabilities {
   businessType: 'RESTAURANT' | 'SHOP' | 'SERVICE';
   enableDineIn?: boolean;
@@ -73,6 +80,7 @@ export interface BusinessCapabilities {
   onlineOrderingEnabled?: boolean;
   bookingFee?: number;
   tabsEnabled?: boolean;
+  businessHours?: BusinessHoursData[];
 }
 
 export interface CheckoutWizardProps {
@@ -1353,146 +1361,337 @@ TOTAL: ${formatCurrency(total)}
                     </div>
                   )}
                   
-                  {/* Pickup Time Slot Selection for pickup and takeout orders */}
+                  {/* Enhanced Pickup Time Slot Selection for pickup and takeout orders */}
                   {(orderType === 'pickup' || orderType === 'takeout') && (
-                    <Card className="mt-4">
+                    <Card className="mt-4 border-primary/20">
                       <CardContent className="p-4 space-y-4">
-                        <div className="flex items-center gap-2 text-primary">
-                          <Clock className="h-4 w-4" />
-                          <span className="font-medium">Pickup Time</span>
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center gap-2 text-primary">
+                            <Clock className="h-5 w-5" />
+                            <span className="font-semibold">When would you like to pick up?</span>
+                          </div>
                         </div>
                         
-                        {/* ASAP or Schedule Toggle */}
-                        <RadioGroup 
-                          value={pickupTimeOption} 
-                          onValueChange={(v) => setPickupTimeOption(v as 'asap' | 'scheduled')}
-                          className="flex gap-4"
+                        {/* ASAP Option - Highlighted as Popular/Default */}
+                        <div 
+                          onClick={() => setPickupTimeOption('asap')}
+                          className={`relative p-4 rounded-xl border-2 cursor-pointer transition-all ${
+                            pickupTimeOption === 'asap' 
+                              ? 'border-primary bg-primary/5 shadow-md' 
+                              : 'border-muted hover:border-primary/50 hover:bg-muted/50'
+                          }`}
+                          data-testid="pickup-asap-card"
                         >
-                          <Label 
-                            htmlFor="pickup-asap" 
-                            className={`flex items-center gap-2 p-3 rounded-lg border-2 cursor-pointer transition-colors flex-1 ${
-                              pickupTimeOption === 'asap' ? 'border-primary bg-primary/5' : 'border-muted hover:border-primary/50'
-                            }`}
-                          >
-                            <RadioGroupItem value="asap" id="pickup-asap" />
-                            <div>
-                              <div className="font-medium">ASAP</div>
-                              <div className="text-xs text-muted-foreground">Ready in 15-30 min</div>
+                          <Badge className="absolute -top-2 right-3 bg-orange-500 text-white text-xs">
+                            Popular
+                          </Badge>
+                          <div className="flex items-center gap-3">
+                            <div className={`h-10 w-10 rounded-full flex items-center justify-center ${
+                              pickupTimeOption === 'asap' ? 'bg-primary text-primary-foreground' : 'bg-muted'
+                            }`}>
+                              <Clock className="h-5 w-5" />
                             </div>
-                          </Label>
-                          <Label 
-                            htmlFor="pickup-scheduled" 
-                            className={`flex items-center gap-2 p-3 rounded-lg border-2 cursor-pointer transition-colors flex-1 ${
-                              pickupTimeOption === 'scheduled' ? 'border-primary bg-primary/5' : 'border-muted hover:border-primary/50'
-                            }`}
-                          >
-                            <RadioGroupItem value="scheduled" id="pickup-scheduled" />
-                            <div>
-                              <div className="font-medium">Schedule</div>
-                              <div className="text-xs text-muted-foreground">Pick a time</div>
-                            </div>
-                          </Label>
-                        </RadioGroup>
-                        
-                        {/* Scheduled Time Selection */}
-                        {pickupTimeOption === 'scheduled' && (
-                          <div className="space-y-3 pt-2">
-                            <div className="space-y-2">
-                              <Label>Select Date</Label>
-                              <Popover>
-                                <PopoverTrigger asChild>
-                                  <Button 
-                                    variant="outline" 
-                                    className="w-full justify-start text-left font-normal"
-                                    data-testid="btn-select-pickup-date"
-                                  >
-                                    <CalendarIcon className="mr-2 h-4 w-4" />
-                                    {pickupDate ? format(pickupDate, 'PPP') : 'Today'}
-                                  </Button>
-                                </PopoverTrigger>
-                                <PopoverContent className="w-auto p-0" align="start">
-                                  <Calendar 
-                                    mode="single" 
-                                    selected={pickupDate || new Date()} 
-                                    onSelect={setPickupDate}
-                                    disabled={(date) => {
-                                      const today = new Date();
-                                      today.setHours(0, 0, 0, 0);
-                                      const weekFromNow = new Date(today);
-                                      weekFromNow.setDate(weekFromNow.getDate() + 7);
-                                      return date < today || date > weekFromNow;
-                                    }}
-                                    initialFocus 
-                                    data-testid="calendar-pickup" 
-                                  />
-                                </PopoverContent>
-                              </Popover>
-                            </div>
-                            
-                            <div className="space-y-2">
-                              <Label>Select Time *</Label>
-                              <div className="grid grid-cols-4 gap-2">
-                                {(() => {
-                                  const pickupSlots = [
-                                    '10:00 AM', '10:30 AM', '11:00 AM', '11:30 AM',
-                                    '12:00 PM', '12:30 PM', '1:00 PM', '1:30 PM',
-                                    '2:00 PM', '2:30 PM', '3:00 PM', '3:30 PM',
-                                    '4:00 PM', '4:30 PM', '5:00 PM', '5:30 PM',
-                                    '6:00 PM', '6:30 PM', '7:00 PM', '7:30 PM',
-                                    '8:00 PM', '8:30 PM'
-                                  ];
-                                  
-                                  // Filter out past times if pickup date is today
-                                  const now = new Date();
-                                  const isToday = !pickupDate || 
-                                    (pickupDate.getDate() === now.getDate() && 
-                                     pickupDate.getMonth() === now.getMonth() && 
-                                     pickupDate.getFullYear() === now.getFullYear());
-                                  
-                                  return pickupSlots.filter(slot => {
-                                    if (!isToday) return true;
-                                    const [time, period] = slot.split(' ');
-                                    const [hours, minutes] = time.split(':').map(Number);
-                                    let slotHours = hours;
-                                    if (period === 'PM' && hours !== 12) slotHours += 12;
-                                    if (period === 'AM' && hours === 12) slotHours = 0;
-                                    const slotDate = new Date();
-                                    slotDate.setHours(slotHours, minutes, 0, 0);
-                                    // Add 30 min buffer for preparation
-                                    slotDate.setMinutes(slotDate.getMinutes() - 30);
-                                    return slotDate > now;
-                                  }).map(slot => (
-                                    <Button
-                                      key={slot}
-                                      type="button"
-                                      variant={pickupTime === slot ? 'default' : 'outline'}
-                                      size="sm"
-                                      className="text-xs"
-                                      onClick={() => setPickupTime(slot)}
-                                      data-testid={`pickup-slot-${slot.replace(/\s/g, '-')}`}
-                                    >
-                                      {slot}
-                                    </Button>
-                                  ));
+                            <div className="flex-1">
+                              <div className="flex items-center gap-2">
+                                <span className="font-semibold text-lg">ASAP</span>
+                                {pickupTimeOption === 'asap' && (
+                                  <Check className="h-4 w-4 text-primary" />
+                                )}
+                              </div>
+                              <div className="text-sm text-muted-foreground">
+                                Estimated: {(() => {
+                                  const itemCount = items.reduce((sum, i) => sum + i.quantity, 0);
+                                  const baseTime = 15;
+                                  const perItemTime = 2;
+                                  const estimatedMin = Math.max(15, baseTime + (itemCount - 1) * perItemTime);
+                                  const estimatedMax = estimatedMin + 10;
+                                  return `${estimatedMin}-${estimatedMax} minutes`;
                                 })()}
                               </div>
-                              {pickupTime && (
-                                <p className="text-sm text-muted-foreground flex items-center gap-1">
-                                  <Check className="h-3 w-3 text-green-500" />
-                                  Pickup at {pickupTime}
-                                  {pickupDate && pickupDate.getDate() !== new Date().getDate() && 
-                                    ` on ${format(pickupDate, 'EEE, MMM d')}`
-                                  }
-                                </p>
-                              )}
                             </div>
+                          </div>
+                        </div>
+                        
+                        {/* Scheduled Option */}
+                        <div 
+                          onClick={() => setPickupTimeOption('scheduled')}
+                          className={`p-4 rounded-xl border-2 cursor-pointer transition-all ${
+                            pickupTimeOption === 'scheduled' 
+                              ? 'border-primary bg-primary/5 shadow-md' 
+                              : 'border-muted hover:border-primary/50 hover:bg-muted/50'
+                          }`}
+                          data-testid="pickup-scheduled-card"
+                        >
+                          <div className="flex items-center gap-3">
+                            <div className={`h-10 w-10 rounded-full flex items-center justify-center ${
+                              pickupTimeOption === 'scheduled' ? 'bg-primary text-primary-foreground' : 'bg-muted'
+                            }`}>
+                              <CalendarIcon className="h-5 w-5" />
+                            </div>
+                            <div className="flex-1">
+                              <div className="flex items-center gap-2">
+                                <span className="font-semibold text-lg">Schedule for later</span>
+                                {pickupTimeOption === 'scheduled' && pickupTime && (
+                                  <Check className="h-4 w-4 text-primary" />
+                                )}
+                              </div>
+                              <div className="text-sm text-muted-foreground">
+                                {pickupTime 
+                                  ? `${pickupTime}${pickupDate && pickupDate.toDateString() !== new Date().toDateString() ? ` on ${format(pickupDate, 'EEE, MMM d')}` : ' Today'}`
+                                  : 'Choose a convenient time'
+                                }
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                        
+                        {/* Scheduled Time Selection UI */}
+                        {pickupTimeOption === 'scheduled' && (
+                          <div className="space-y-4 pt-2 border-t">
+                            {/* Quick Date Selection Buttons */}
+                            <div className="space-y-2">
+                              <Label className="text-sm font-medium">Select Date</Label>
+                              <div className="flex gap-2 flex-wrap">
+                                {(() => {
+                                  const today = new Date();
+                                  const tomorrow = new Date(today);
+                                  tomorrow.setDate(tomorrow.getDate() + 1);
+                                  const dayAfter = new Date(today);
+                                  dayAfter.setDate(dayAfter.getDate() + 2);
+                                  
+                                  const quickDates = [
+                                    { label: 'Today', date: today },
+                                    { label: 'Tomorrow', date: tomorrow },
+                                    { label: format(dayAfter, 'EEE'), date: dayAfter },
+                                  ];
+                                  
+                                  const selectedDateStr = pickupDate?.toDateString() || today.toDateString();
+                                  
+                                  return (
+                                    <>
+                                      {quickDates.map(({ label, date }) => {
+                                        const hours = capabilities.businessHours?.find(h => h.dayOfWeek === date.getDay());
+                                        const isClosed = hours?.isClosed;
+                                        
+                                        return (
+                                          <Button
+                                            key={label}
+                                            type="button"
+                                            variant={selectedDateStr === date.toDateString() ? 'default' : 'outline'}
+                                            size="sm"
+                                            className="flex-1 min-w-[80px]"
+                                            onClick={(e) => {
+                                              e.stopPropagation();
+                                              setPickupDate(date);
+                                              setPickupTime('');
+                                            }}
+                                            disabled={isClosed}
+                                            data-testid={`quick-date-${label.toLowerCase()}`}
+                                          >
+                                            <div className="flex flex-col items-center">
+                                              <span>{label}</span>
+                                              {isClosed && <span className="text-xs opacity-60">Closed</span>}
+                                            </div>
+                                          </Button>
+                                        );
+                                      })}
+                                      <Popover>
+                                        <PopoverTrigger asChild>
+                                          <Button 
+                                            type="button"
+                                            variant="outline" 
+                                            size="sm"
+                                            className="flex-1 min-w-[80px]"
+                                            onClick={(e) => e.stopPropagation()}
+                                            data-testid="btn-more-dates"
+                                          >
+                                            <CalendarIcon className="h-4 w-4 mr-1" />
+                                            More
+                                          </Button>
+                                        </PopoverTrigger>
+                                        <PopoverContent className="w-auto p-0" align="start">
+                                          <Calendar 
+                                            mode="single" 
+                                            selected={pickupDate || today} 
+                                            onSelect={(date) => {
+                                              setPickupDate(date);
+                                              setPickupTime('');
+                                            }}
+                                            disabled={(date) => {
+                                              const todayStart = new Date();
+                                              todayStart.setHours(0, 0, 0, 0);
+                                              const weekFromNow = new Date(todayStart);
+                                              weekFromNow.setDate(weekFromNow.getDate() + 7);
+                                              if (date < todayStart || date > weekFromNow) return true;
+                                              const hours = capabilities.businessHours?.find(h => h.dayOfWeek === date.getDay());
+                                              return hours?.isClosed || false;
+                                            }}
+                                            initialFocus 
+                                            data-testid="calendar-pickup" 
+                                          />
+                                        </PopoverContent>
+                                      </Popover>
+                                    </>
+                                  );
+                                })()}
+                              </div>
+                            </div>
+                            
+                            {/* Business Hours Display for Selected Day */}
+                            {(() => {
+                              const selectedDate = pickupDate || new Date();
+                              const dayOfWeek = selectedDate.getDay();
+                              const hours = capabilities.businessHours?.find(h => h.dayOfWeek === dayOfWeek);
+                              
+                              if (hours && !hours.isClosed) {
+                                const formatTime12h = (time24: string) => {
+                                  const [h, m] = time24.split(':');
+                                  const hour = parseInt(h, 10);
+                                  const ampm = hour >= 12 ? 'PM' : 'AM';
+                                  const hour12 = hour % 12 || 12;
+                                  return `${hour12}:${m} ${ampm}`;
+                                };
+                                
+                                return (
+                                  <div className="flex items-center gap-2 p-2 bg-muted/50 rounded-lg text-sm">
+                                    <Store className="h-4 w-4 text-muted-foreground" />
+                                    <span className="text-muted-foreground">
+                                      {format(selectedDate, 'EEEE')}: {formatTime12h(hours.openTime)} - {formatTime12h(hours.closeTime)}
+                                    </span>
+                                  </div>
+                                );
+                              } else if (hours?.isClosed) {
+                                return (
+                                  <div className="flex items-center gap-2 p-2 bg-destructive/10 rounded-lg text-sm text-destructive">
+                                    <X className="h-4 w-4" />
+                                    <span>Closed on {format(selectedDate, 'EEEE')}. Please select another day.</span>
+                                  </div>
+                                );
+                              }
+                              return null;
+                            })()}
+                            
+                            {/* Time Slot Selection */}
+                            <div className="space-y-2">
+                              <Label className="text-sm font-medium">Select Time</Label>
+                              <div className="grid grid-cols-4 sm:grid-cols-5 gap-2 max-h-[200px] overflow-y-auto p-1">
+                                {(() => {
+                                  const selectedDate = pickupDate || new Date();
+                                  const dayOfWeek = selectedDate.getDay();
+                                  const hours = capabilities.businessHours?.find(h => h.dayOfWeek === dayOfWeek);
+                                  
+                                  let openHour = 10;
+                                  let openMin = 0;
+                                  let closeHour = 21;
+                                  let closeMin = 0;
+                                  
+                                  if (hours && !hours.isClosed) {
+                                    const [oh, om] = hours.openTime.split(':').map(Number);
+                                    const [ch, cm] = hours.closeTime.split(':').map(Number);
+                                    openHour = oh;
+                                    openMin = om;
+                                    closeHour = ch;
+                                    closeMin = cm;
+                                  }
+                                  
+                                  const slots: string[] = [];
+                                  let currentHour = openHour;
+                                  let currentMin = openMin;
+                                  
+                                  while (currentHour < closeHour || (currentHour === closeHour && currentMin < closeMin)) {
+                                    const hour12 = currentHour % 12 || 12;
+                                    const ampm = currentHour >= 12 ? 'PM' : 'AM';
+                                    const minStr = currentMin.toString().padStart(2, '0');
+                                    slots.push(`${hour12}:${minStr} ${ampm}`);
+                                    
+                                    currentMin += 30;
+                                    if (currentMin >= 60) {
+                                      currentMin = 0;
+                                      currentHour++;
+                                    }
+                                  }
+                                  
+                                  const now = new Date();
+                                  const isToday = selectedDate.toDateString() === now.toDateString();
+                                  
+                                  return slots.map(slot => {
+                                    const [time, period] = slot.split(' ');
+                                    const [slotH, slotM] = time.split(':').map(Number);
+                                    let slotHour24 = slotH;
+                                    if (period === 'PM' && slotH !== 12) slotHour24 += 12;
+                                    if (period === 'AM' && slotH === 12) slotHour24 = 0;
+                                    
+                                    let isDisabled = false;
+                                    if (isToday) {
+                                      const slotDate = new Date();
+                                      slotDate.setHours(slotHour24, slotM, 0, 0);
+                                      slotDate.setMinutes(slotDate.getMinutes() - 30);
+                                      isDisabled = slotDate <= now;
+                                    }
+                                    
+                                    return (
+                                      <Button
+                                        key={slot}
+                                        type="button"
+                                        variant={pickupTime === slot ? 'default' : 'outline'}
+                                        size="sm"
+                                        className={`text-xs h-9 ${isDisabled ? 'opacity-40' : ''}`}
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          if (!isDisabled) setPickupTime(slot);
+                                        }}
+                                        disabled={isDisabled}
+                                        data-testid={`pickup-slot-${slot.replace(/[\s:]/g, '-')}`}
+                                      >
+                                        {slot}
+                                      </Button>
+                                    );
+                                  });
+                                })()}
+                              </div>
+                            </div>
+                            
+                            {/* Confirmation Message */}
+                            {pickupTime && (
+                              <div className="flex items-center gap-2 p-3 bg-green-50 dark:bg-green-900/20 rounded-lg border border-green-200 dark:border-green-800">
+                                <Check className="h-5 w-5 text-green-600" />
+                                <div>
+                                  <p className="font-medium text-green-800 dark:text-green-200">
+                                    Pickup scheduled for {pickupTime}
+                                    {pickupDate && pickupDate.toDateString() !== new Date().toDateString() && 
+                                      ` on ${format(pickupDate, 'EEEE, MMM d')}`
+                                    }
+                                    {(!pickupDate || pickupDate.toDateString() === new Date().toDateString()) && ' Today'}
+                                  </p>
+                                  <p className="text-xs text-green-600 dark:text-green-400">
+                                    We'll have your order ready on time!
+                                  </p>
+                                </div>
+                              </div>
+                            )}
                           </div>
                         )}
                         
+                        {/* ASAP Confirmation */}
                         {pickupTimeOption === 'asap' && (
-                          <p className="text-sm text-muted-foreground">
-                            Your order will be ready as soon as possible. We'll notify you when it's ready for pickup.
-                          </p>
+                          <div className="flex items-start gap-3 p-3 bg-orange-50 dark:bg-orange-900/20 rounded-lg border border-orange-200 dark:border-orange-800">
+                            <Clock className="h-5 w-5 text-orange-600 mt-0.5" />
+                            <div>
+                              <p className="font-medium text-orange-800 dark:text-orange-200">
+                                Your order will be prepared immediately
+                              </p>
+                              <p className="text-xs text-orange-600 dark:text-orange-400 mt-1">
+                                Estimated wait: {(() => {
+                                  const itemCount = items.reduce((sum, i) => sum + i.quantity, 0);
+                                  const baseTime = 15;
+                                  const perItemTime = 2;
+                                  const estimatedMin = Math.max(15, baseTime + (itemCount - 1) * perItemTime);
+                                  const estimatedMax = estimatedMin + 10;
+                                  return `${estimatedMin}-${estimatedMax} minutes`;
+                                })()} • We'll notify you when it's ready for pickup
+                              </p>
+                            </div>
+                          </div>
                         )}
                       </CardContent>
                     </Card>

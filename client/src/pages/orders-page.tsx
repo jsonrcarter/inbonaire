@@ -12,7 +12,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Store, Clock, CheckCircle, XCircle, Package, ShoppingCart, Receipt, ClipboardList, UtensilsCrossed, Briefcase, Car, Ticket, CreditCard, Users, Plus, X, CalendarCheck, RefreshCcw, Pencil, Star } from "lucide-react";
+import { Store, Clock, CheckCircle, XCircle, Package, ShoppingCart, Receipt, ClipboardList, UtensilsCrossed, Briefcase, Car, Ticket, CreditCard, Users, Plus, X, CalendarCheck, RefreshCcw, Pencil, Star, Minus, Trash2 } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
@@ -55,6 +55,10 @@ export default function OrdersPage() {
   
   // QR code display state
   const [showQrForOrder, setShowQrForOrder] = useState<number | null>(null);
+  
+  // Order items modification state
+  const [modifyingItemsOrder, setModifyingItemsOrder] = useState<any | null>(null);
+  const [modifiedItems, setModifiedItems] = useState<any[]>([]);
 
   const rateOrderMutation = useMutation({
     mutationFn: async (data: {orderId: number; rating: number; comment: string}) => {
@@ -106,9 +110,90 @@ export default function OrdersPage() {
     }
   });
 
+  const modifyOrderItemsMutation = useMutation({
+    mutationFn: async ({ orderId, items, subtotal, tax, total }: { 
+      orderId: number; 
+      items: any[]; 
+      subtotal: number; 
+      tax: number; 
+      total: number;
+    }) => {
+      const res = await apiRequest('PATCH', `/api/orders/${orderId}/items`, { 
+        items, 
+        subtotal, 
+        tax, 
+        total,
+        modificationNote: 'Customer modified order items'
+      });
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/orders'] });
+      toast({ title: "Order updated", description: "Your order items have been modified." });
+      setModifyingItemsOrder(null);
+      setModifiedItems([]);
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Could not modify order items. It may be too late to make changes.", variant: "destructive" });
+    }
+  });
+
   const openEditDialog = (order: any) => {
     setEditingOrder(order);
     setEditNotes(order.specialInstructions || "");
+  };
+
+  const openModifyItemsDialog = (order: any) => {
+    const items = order.items || order.orderItems || [];
+    setModifyingItemsOrder(order);
+    setModifiedItems(items.map((item: any) => ({ ...item })));
+  };
+
+  const updateItemQuantity = (index: number, delta: number) => {
+    setModifiedItems((prev) => {
+      const newItems = [...prev];
+      const newQty = Math.max(0, (newItems[index].quantity || 1) + delta);
+      if (newQty === 0) {
+        return newItems.filter((_, i) => i !== index);
+      }
+      newItems[index] = { ...newItems[index], quantity: newQty };
+      return newItems;
+    });
+  };
+
+  const removeItem = (index: number) => {
+    setModifiedItems((prev) => prev.filter((_, i) => i !== index));
+  };
+
+  const calculateModifiedTotals = () => {
+    const subtotal = modifiedItems.reduce((sum, item) => {
+      const price = parseFloat(item.price) || 0;
+      const qty = item.quantity || 1;
+      return sum + (price * qty);
+    }, 0);
+    const taxRate = 0.06;
+    const tax = subtotal * taxRate;
+    const total = subtotal + tax;
+    return { subtotal, tax, total };
+  };
+
+  const handleSaveModifiedItems = () => {
+    if (!modifyingItemsOrder || modifiedItems.length === 0) {
+      toast({ title: "Error", description: "Order must have at least one item.", variant: "destructive" });
+      return;
+    }
+    const { subtotal, tax, total } = calculateModifiedTotals();
+    modifyOrderItemsMutation.mutate({
+      orderId: modifyingItemsOrder.id,
+      items: modifiedItems,
+      subtotal,
+      tax,
+      total
+    });
+  };
+
+  const canModifyOrderItems = (order: any) => {
+    return order.status === 'PENDING';
   };
 
   const canCancelOrder = (order: any) => {
@@ -362,6 +447,17 @@ export default function OrdersPage() {
                       )}
                     </>
                   )}
+                  {canModifyOrderItems(order) && (
+                    <Button 
+                      size="sm" 
+                      variant="default"
+                      onClick={() => openModifyItemsDialog(order)}
+                      className="flex-1 bg-blue-600 hover:bg-blue-700"
+                    >
+                      <Pencil className="h-4 w-4 mr-1" />
+                      Modify Order
+                    </Button>
+                  )}
                   {canCancelOrder(order) && (
                     <>
                       <Button 
@@ -371,7 +467,7 @@ export default function OrdersPage() {
                         className="flex-1"
                       >
                         <Pencil className="h-4 w-4 mr-1" />
-                        Modify
+                        Edit Notes
                       </Button>
                       <Button 
                         size="sm" 
@@ -896,6 +992,98 @@ export default function OrdersPage() {
               disabled={ratingValue === 0 || rateOrderMutation.isPending}
             >
               {rateOrderMutation.isPending ? "Submitting..." : "Submit Rating"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Order Items Modification Dialog */}
+      <Dialog open={!!modifyingItemsOrder} onOpenChange={(open) => !open && setModifyingItemsOrder(null)}>
+        <DialogContent className="sm:max-w-lg max-h-[80vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Pencil className="h-5 w-5 text-blue-500" />
+              Modify Order Items
+            </DialogTitle>
+            <DialogDescription>
+              Adjust quantities or remove items from Order #{modifyingItemsOrder?.id}. Only available for pending orders.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            {modifiedItems.length === 0 ? (
+              <div className="text-center py-6 text-muted-foreground">
+                <ShoppingCart className="h-12 w-12 mx-auto mb-2 opacity-30" />
+                <p>No items remaining. Add at least one item to save.</p>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {modifiedItems.map((item, index) => (
+                  <div key={index} className="flex items-center gap-3 p-3 border rounded-lg bg-muted/30">
+                    <div className="flex-1 min-w-0">
+                      <p className="font-medium truncate">{item.name}</p>
+                      <p className="text-sm text-muted-foreground">
+                        {formatCurrency(parseFloat(item.price) || 0)} each
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-8 w-8 p-0"
+                        onClick={() => updateItemQuantity(index, -1)}
+                      >
+                        <Minus className="h-4 w-4" />
+                      </Button>
+                      <span className="w-8 text-center font-medium">{item.quantity || 1}</span>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-8 w-8 p-0"
+                        onClick={() => updateItemQuantity(index, 1)}
+                      >
+                        <Plus className="h-4 w-4" />
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="h-8 w-8 p-0 text-red-500 hover:text-red-600 hover:bg-red-50"
+                        onClick={() => removeItem(index)}
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+            
+            {modifiedItems.length > 0 && (
+              <div className="border-t pt-4 space-y-2">
+                <div className="flex justify-between text-sm">
+                  <span className="text-muted-foreground">Subtotal</span>
+                  <span>{formatCurrency(calculateModifiedTotals().subtotal)}</span>
+                </div>
+                <div className="flex justify-between text-sm">
+                  <span className="text-muted-foreground">Tax (6%)</span>
+                  <span>{formatCurrency(calculateModifiedTotals().tax)}</span>
+                </div>
+                <div className="flex justify-between font-semibold text-lg pt-2 border-t">
+                  <span>New Total</span>
+                  <span className="text-primary">{formatCurrency(calculateModifiedTotals().total)}</span>
+                </div>
+              </div>
+            )}
+          </div>
+          <DialogFooter className="gap-2 sm:gap-0">
+            <Button variant="outline" onClick={() => setModifyingItemsOrder(null)}>
+              Cancel
+            </Button>
+            <Button 
+              onClick={handleSaveModifiedItems}
+              disabled={modifiedItems.length === 0 || modifyOrderItemsMutation.isPending}
+              className="bg-blue-600 hover:bg-blue-700"
+            >
+              {modifyOrderItemsMutation.isPending ? "Saving..." : "Save Changes"}
             </Button>
           </DialogFooter>
         </DialogContent>

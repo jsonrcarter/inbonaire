@@ -22,6 +22,7 @@ import { SHOP_CATEGORIES } from "@/lib/utils/constants";
 import { useSwipeRegistration } from "@/hooks/use-swipe-registration";
 import { useLanguage } from '@/hooks/use-language';
 import { useAuth } from "@/hooks/use-auth";
+import { ProductFiltersPanel, ProductFilters, getDefaultFilters, SortOption } from "@/components/product-filters";
 
 interface BundleItem {
   id: number;
@@ -126,6 +127,9 @@ const PriceRangeBadge = ({ priceRange }: { priceRange: string }) => (
   </span>
 );
 
+const MIN_PRICE = 0;
+const MAX_PRICE = 100;
+
 export default function ShoppingPage() {
   const { t } = useLanguage();
   const { user } = useAuth();
@@ -135,6 +139,10 @@ export default function ShoppingPage() {
   const [showBackToTop, setShowBackToTop] = useState(false);
   const [budgetFilterActive, setBudgetFilterActive] = useState(false);
   const BUDGET_LIMIT = 25.00;
+  
+  const [productFilters, setProductFilters] = useState<ProductFilters>(() => 
+    getDefaultFilters(MIN_PRICE, MAX_PRICE)
+  );
 
   // Clear business context and track pool payments on shopping page
   useCartVisibility({ isBusinessPage: false });
@@ -196,27 +204,88 @@ export default function ShoppingPage() {
     return () => window.removeEventListener("scroll", handleScroll);
   });
 
-  // Filter shops based on selected category and budget
-  const filteredShops = shops.filter((shop: any) => {
-    // Category filter
-    if (selectedShopCategory !== "ALL" && !shop.categories.includes(selectedShopCategory)) {
-      return false;
+  // Filter and sort shops based on selected category, budget, and product filters
+  const filteredShops = useMemo(() => {
+    let result = shops.filter((shop: any) => {
+      // Category filter
+      if (selectedShopCategory !== "ALL" && !shop.categories.includes(selectedShopCategory)) {
+        return false;
+      }
+      // Budget filter - only show shops with items under budget limit
+      if (budgetFilterActive) {
+        const maxPrice = shop.priceRangeMax || (shop.priceRange === 'LOW' ? 15 : shop.priceRange === 'MEDIUM' ? 35 : 75);
+        if (maxPrice > BUDGET_LIMIT) return false;
+      }
+      
+      // Price range filter
+      const shopMinPrice = shop.priceRangeMin ?? (shop.priceRange === 'LOW' ? 5 : shop.priceRange === 'MEDIUM' ? 15 : 35);
+      const shopMaxPrice = shop.priceRangeMax ?? (shop.priceRange === 'LOW' ? 15 : shop.priceRange === 'MEDIUM' ? 35 : 75);
+      if (shopMaxPrice < productFilters.priceRange[0] || shopMinPrice > productFilters.priceRange[1]) {
+        return false;
+      }
+      
+      // Rating filter
+      if (productFilters.minRating > 0) {
+        const shopRating = shop.avgRating ?? 0;
+        if (shopRating < productFilters.minRating) {
+          return false;
+        }
+      }
+      
+      // In-stock filter
+      if (productFilters.inStockOnly) {
+        if (shop.isOpen === false || shop.inStock === false) {
+          return false;
+        }
+      }
+      
+      return true;
+    });
+    
+    // Apply sorting
+    if (productFilters.sortBy !== "default") {
+      result = [...result].sort((a: any, b: any) => {
+        switch (productFilters.sortBy) {
+          case "price-low":
+            const aMinPrice = a.priceRangeMin ?? (a.priceRange === 'LOW' ? 5 : a.priceRange === 'MEDIUM' ? 15 : 35);
+            const bMinPrice = b.priceRangeMin ?? (b.priceRange === 'LOW' ? 5 : b.priceRange === 'MEDIUM' ? 15 : 35);
+            return aMinPrice - bMinPrice;
+          case "price-high":
+            const aMaxPrice = a.priceRangeMax ?? (a.priceRange === 'LOW' ? 15 : a.priceRange === 'MEDIUM' ? 35 : 75);
+            const bMaxPrice = b.priceRangeMax ?? (b.priceRange === 'LOW' ? 15 : b.priceRange === 'MEDIUM' ? 35 : 75);
+            return bMaxPrice - aMaxPrice;
+          case "rating":
+            return (b.avgRating ?? 0) - (a.avgRating ?? 0);
+          case "newest":
+            return new Date(b.createdAt ?? 0).getTime() - new Date(a.createdAt ?? 0).getTime();
+          default:
+            return 0;
+        }
+      });
     }
-    // Budget filter - only show shops with items under budget limit
-    if (budgetFilterActive) {
-      const maxPrice = shop.priceRangeMax || (shop.priceRange === 'LOW' ? 15 : shop.priceRange === 'MEDIUM' ? 35 : 75);
-      if (maxPrice > BUDGET_LIMIT) return false;
-    }
-    return true;
-  });
+    
+    return result;
+  }, [shops, selectedShopCategory, budgetFilterActive, productFilters, BUDGET_LIMIT]);
 
-  // Filter deals by budget if active
-  const filteredDeals = budgetFilterActive 
-    ? shopDeals.filter((deal: any) => {
+  // Filter deals by budget and product filters if active
+  const filteredDeals = useMemo(() => {
+    let result = shopDeals;
+    
+    if (budgetFilterActive) {
+      result = result.filter((deal: any) => {
         const price = parseFloat(deal.dealPrice || deal.originalPrice || 0);
         return price <= BUDGET_LIMIT;
-      })
-    : shopDeals;
+      });
+    }
+    
+    // Apply price range filter to deals
+    result = result.filter((deal: any) => {
+      const price = parseFloat(deal.dealPrice || deal.originalPrice || 0);
+      return price >= productFilters.priceRange[0] && price <= productFilters.priceRange[1];
+    });
+    
+    return result;
+  }, [shopDeals, budgetFilterActive, productFilters.priceRange, BUDGET_LIMIT]);
 
   // Handle scrolling back to top
   const scrollToTop = () => {
@@ -330,6 +399,14 @@ export default function ShoppingPage() {
               })}
             </div>
           </div>
+
+          {/* Advanced Filters Panel */}
+          <ProductFiltersPanel
+            filters={productFilters}
+            onFiltersChange={setProductFilters}
+            minPrice={MIN_PRICE}
+            maxPrice={MAX_PRICE}
+          />
 
           {/* Budget Filter */}
           <div className="mb-4">
