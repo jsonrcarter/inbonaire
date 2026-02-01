@@ -7,7 +7,8 @@ import { useLanguage } from "@/hooks/use-language";
 import { cn } from "@/lib/utils";
 
 interface CartItem {
-  id: number;
+  id: string;
+  menuItemId: number;
   name: string;
   price: number;
   quantity: number;
@@ -16,8 +17,8 @@ interface CartItem {
 
 interface FloatingCartSummaryProps {
   items: CartItem[];
-  onUpdateQuantity: (itemId: number, delta: number) => void;
-  onRemoveItem: (itemId: number) => void;
+  onUpdateQuantity: (itemId: string, delta: number) => void;
+  onRemoveItem: (itemId: string) => void;
   onCheckout: () => void;
   onClearCart: () => void;
   businessName?: string;

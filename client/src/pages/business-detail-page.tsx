@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useReducer } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useParams, useLocation } from 'wouter';
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { AppHeader } from "@/components/app-header";
@@ -45,51 +45,6 @@ import { BusinessOrderSettingsPanel } from "@/components/business-order-settings
 import { FloatingCartSummary } from "@/components/floating-cart-summary";
 import { BusinessReviewsSection } from "@/components/reviews/BusinessReviewsSection";
 
-interface CartItem {
-  id: number;
-  name: string;
-  price: number;
-  quantity: number;
-  imageUrl?: string;
-}
-
-type CartAction = 
-  | { type: 'ADD_ITEM'; payload: CartItem }
-  | { type: 'UPDATE_QUANTITY'; payload: { id: number; delta: number } }
-  | { type: 'REMOVE_ITEM'; payload: number }
-  | { type: 'CLEAR_CART' };
-
-function cartReducer(state: CartItem[], action: CartAction): CartItem[] {
-  switch (action.type) {
-    case 'ADD_ITEM': {
-      const existing = state.find(item => item.id === action.payload.id);
-      if (existing) {
-        return state.map(item => 
-          item.id === action.payload.id 
-            ? { ...item, quantity: item.quantity + action.payload.quantity }
-            : item
-        );
-      }
-      return [...state, action.payload];
-    }
-    case 'UPDATE_QUANTITY': {
-      return state.map(item => {
-        if (item.id === action.payload.id) {
-          const newQty = item.quantity + action.payload.delta;
-          return newQty > 0 ? { ...item, quantity: newQty } : item;
-        }
-        return item;
-      }).filter(item => item.quantity > 0);
-    }
-    case 'REMOVE_ITEM':
-      return state.filter(item => item.id !== action.payload);
-    case 'CLEAR_CART':
-      return [];
-    default:
-      return state;
-  }
-}
-
 interface MenuItem {
   id: number;
   name: string;
@@ -109,7 +64,7 @@ export default function BusinessDetailPage() {
   const { user } = useAuth();
   const [isBookingOpen, setIsBookingOpen] = useState(false);
   const { lastMessage } = useWebSocket();
-  const globalCartStore = useCartStore();
+  const { setCurrentBusiness, setPoolPaymentActive } = useCartStore();
   const openTabsStore = useOpenTabsStore();
   
   // Subscribe to pool tabs store for reactive pool payment tracking (any business)
@@ -120,14 +75,14 @@ export default function BusinessDetailPage() {
   // Set current business context when on business page
   useEffect(() => {
     if (businessId > 0) {
-      globalCartStore.setCurrentBusiness(businessId);
+      setCurrentBusiness(businessId);
     }
-  }, [businessId]);
+  }, [businessId, setCurrentBusiness]);
   
   // Update pool payment state whenever active tabs change (globally, not per-business)
   useEffect(() => {
-    globalCartStore.setPoolPaymentActive(hasAnyActivePoolPayment);
-  }, [hasAnyActivePoolPayment]);
+    setPoolPaymentActive(hasAnyActivePoolPayment);
+  }, [hasAnyActivePoolPayment, setPoolPaymentActive]);
   
   // Editor modal states
   const [isAboutEditorOpen, setIsAboutEditorOpen] = useState(false);
@@ -144,29 +99,39 @@ export default function BusinessDetailPage() {
   const [isSocialMediaEditorOpen, setIsSocialMediaEditorOpen] = useState(false);
   const [isTakeoutEditorOpen, setIsTakeoutEditorOpen] = useState(false);
   
-  // Cart state for shop and service businesses
-  const [cartItems, dispatchCart] = useReducer(cartReducer, []);
+  // Use global cart store with reactive subscription for all business types (unified cart system)
+  const allCartItems = useCartStore(state => state.items);
+  const cartItems = allCartItems.filter(item => item.businessId === businessId);
+  const { addItem, updateQuantity, removeItem, clearBusinessItems } = useCartStore();
   
-  // Cart handlers
+  // Cart handlers using global store
   const handleAddToCart = (product: { id: number; name: string; price?: number; basePrice?: number; image?: string; images?: string[] }) => {
     const price = product.price || product.basePrice || 0;
     const imageUrl = product.image || (product.images && product.images[0]) || undefined;
-    dispatchCart({
-      type: 'ADD_ITEM',
-      payload: { id: product.id, name: product.name, price, quantity: 1, imageUrl }
+    addItem({
+      menuItemId: product.id,
+      name: product.name,
+      price,
+      quantity: 1,
+      businessId,
+      businessName: business?.name || 'Business',
+      imageUrl
     });
   };
   
-  const handleUpdateCartQuantity = (itemId: number, delta: number) => {
-    dispatchCart({ type: 'UPDATE_QUANTITY', payload: { id: itemId, delta } });
+  const handleUpdateCartQuantity = (itemId: string, delta: number) => {
+    const item = cartItems.find(i => i.id === itemId);
+    if (item) {
+      updateQuantity(item.id, item.quantity + delta);
+    }
   };
   
-  const handleRemoveFromCart = (itemId: number) => {
-    dispatchCart({ type: 'REMOVE_ITEM', payload: itemId });
+  const handleRemoveFromCart = (itemId: string) => {
+    removeItem(itemId);
   };
   
   const handleClearCart = () => {
-    dispatchCart({ type: 'CLEAR_CART' });
+    clearBusinessItems(businessId);
   };
   
   const handleCheckout = () => {
