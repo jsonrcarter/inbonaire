@@ -146,6 +146,60 @@ export async function sendNewEventNotification(eventId: number) {
 }
 
 /**
+ * Send notification when order status changes
+ */
+export async function sendOrderStatusNotification(
+  order: any,
+  newStatus: string
+) {
+  try {
+    if (!order.customerId) return false;
+    
+    const business = await storage.getBusiness(order.businessId);
+    const businessName = business?.name || 'Business';
+    
+    let title = '';
+    let body = '';
+    let url = `/orders/${order.id}`;
+    
+    switch (newStatus) {
+      case 'CONFIRMED':
+        title = 'Order Confirmed';
+        body = `Your order at ${businessName} has been confirmed!`;
+        break;
+      case 'PREPARING':
+        title = 'Order Being Prepared';
+        body = `${businessName} is now preparing your order.`;
+        break;
+      case 'READY':
+        title = 'Order Ready for Pickup!';
+        body = `Your order at ${businessName} is ready! Head over to pick it up.`;
+        break;
+      case 'COMPLETED':
+        title = 'Order Picked Up';
+        body = `Thank you for your order at ${businessName}!`;
+        break;
+      case 'CANCELLED':
+        title = 'Order Cancelled';
+        body = `Your order at ${businessName} has been cancelled.`;
+        break;
+      default:
+        return false;
+    }
+    
+    return await sendNotificationToUser(
+      order.customerId,
+      title,
+      body,
+      url
+    );
+  } catch (error) {
+    console.error('Error sending order status notification:', error);
+    return false;
+  }
+}
+
+/**
  * Get the VAPID public key for subscription
  */
 export function getVapidPublicKey(): string {

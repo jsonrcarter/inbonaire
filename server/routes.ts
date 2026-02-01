@@ -7,7 +7,7 @@ import { z } from "zod";
 import { BusinessCategory, InsertReview, insertUserFeedbackSchema, insertSupportTicketSchema, insertDealSchema, insertCommunityChallengeSchema, floorPlanTables, menuItems } from "@shared/schema";
 import { db } from "./db";
 import { eq } from "drizzle-orm";
-import { getVapidPublicKey, sendNewDealNotification, sendNewEventNotification } from "./push-notifications";
+import { getVapidPublicKey, sendNewDealNotification, sendNewEventNotification, sendOrderStatusNotification } from "./push-notifications";
 import { initializePermissions, authMiddleware, rbacMiddleware } from "./rbac";
 import { initializeFirebase, verifyFirebaseToken } from "./firebase";
 import { logger, logSystemHealth, logSecurityEvent } from "./logger";
@@ -10825,23 +10825,66 @@ app.post("/api/business/setup", async (req, res) => {
         }
       });
 
-      // Send notification when order transitions to completed (only on first completion)
-      if (status === 'COMPLETED' && previousStatus !== 'COMPLETED' && updatedOrder.userId) {
+      // Send in-app notification for important status changes
+      if (previousStatus !== status && updatedOrder.userId) {
         try {
           const business = updatedOrder.businessId ? await storage.getBusiness(updatedOrder.businessId) : null;
           const businessName = business?.name || 'Business';
-          await storage.createUserNotification({
-            userId: updatedOrder.userId,
-            senderName: businessName,
-            senderPhoto: business?.logoUrl || null,
-            type: 'Order Completed',
-            details: `Your order #${orderId} from ${businessName} has been completed!`,
-            icon: 'success',
-            deepLink: '/orders',
-            isRead: false,
-          });
+          
+          let notificationType = '';
+          let notificationDetails = '';
+          let notificationIcon = 'info';
+          
+          switch (status) {
+            case 'CONFIRMED':
+              notificationType = 'Order Confirmed';
+              notificationDetails = `Your order #${orderId} at ${businessName} has been confirmed!`;
+              notificationIcon = 'success';
+              break;
+            case 'PREPARING':
+              notificationType = 'Order Preparing';
+              notificationDetails = `${businessName} is now preparing your order #${orderId}`;
+              notificationIcon = 'info';
+              break;
+            case 'READY':
+              notificationType = 'Order Ready for Pickup';
+              notificationDetails = `Your order #${orderId} at ${businessName} is ready! Head over to pick it up.`;
+              notificationIcon = 'success';
+              break;
+            case 'COMPLETED':
+              notificationType = 'Order Completed';
+              notificationDetails = `Your order #${orderId} from ${businessName} has been completed!`;
+              notificationIcon = 'success';
+              break;
+            case 'CANCELLED':
+              notificationType = 'Order Cancelled';
+              notificationDetails = `Your order #${orderId} at ${businessName} has been cancelled.`;
+              notificationIcon = 'warning';
+              break;
+          }
+          
+          if (notificationType) {
+            await storage.createUserNotification({
+              userId: updatedOrder.userId,
+              senderName: businessName,
+              senderPhoto: business?.logoUrl || null,
+              type: notificationType,
+              details: notificationDetails,
+              icon: notificationIcon,
+              deepLink: '/orders',
+              isRead: false,
+            });
+            
+            // Also send push notification for important status changes
+            if (['READY', 'CONFIRMED', 'CANCELLED'].includes(status)) {
+              await sendOrderStatusNotification(updatedOrder, status);
+            }
+            
+            // Also use syncManager for real-time updates
+            syncManager.syncOrderUpdated(updatedOrder);
+          }
         } catch (notifError) {
-          console.error('Failed to create order completed notification:', notifError);
+          console.error('Failed to create order status notification:', notifError);
         }
       }
 
@@ -15607,7 +15650,67 @@ app.post("/api/business/setup", async (req, res) => {
         return res.status(400).json({ error: 'Invalid status' });
       }
 
+      const previousStatus = order.status;
       const updatedOrder = await storage.updateOrder(orderId, { status });
+      
+      // Send notifications if status changed
+      if (previousStatus !== status && order.userId) {
+        try {
+          const business = await storage.getBusiness(order.businessId);
+          const businessName = business?.name || 'Business';
+          
+          let notificationType = '';
+          let notificationDetails = '';
+          let notificationIcon = 'info';
+          
+          switch (status) {
+            case 'PREPARING':
+              notificationType = 'Order Preparing';
+              notificationDetails = `${businessName} is now preparing your order #${orderId}`;
+              notificationIcon = 'info';
+              break;
+            case 'READY':
+              notificationType = 'Order Ready for Pickup';
+              notificationDetails = `Your order #${orderId} at ${businessName} is ready! Head over to pick it up.`;
+              notificationIcon = 'success';
+              break;
+            case 'COMPLETED':
+              notificationType = 'Order Completed';
+              notificationDetails = `Your order #${orderId} from ${businessName} has been completed!`;
+              notificationIcon = 'success';
+              break;
+            case 'CANCELLED':
+              notificationType = 'Order Cancelled';
+              notificationDetails = `Your order #${orderId} at ${businessName} has been cancelled.`;
+              notificationIcon = 'warning';
+              break;
+          }
+          
+          if (notificationType) {
+            await storage.createUserNotification({
+              userId: order.userId,
+              senderName: businessName,
+              senderPhoto: business?.logoUrl || null,
+              type: notificationType,
+              details: notificationDetails,
+              icon: notificationIcon,
+              deepLink: '/orders',
+              isRead: false,
+            });
+            
+            // Send push notification for important status changes
+            if (['READY', 'CANCELLED'].includes(status)) {
+              await sendOrderStatusNotification({ ...order, ...updatedOrder }, status);
+            }
+            
+            // Sync via WebSocket
+            syncManager.syncOrderUpdated({ ...order, ...updatedOrder });
+          }
+        } catch (notifError) {
+          logger.error('Failed to send order notification:', notifError);
+        }
+      }
+      
       res.json({ success: true, order: updatedOrder });
     } catch (error: any) {
       logger.error('Error updating order status:', error);

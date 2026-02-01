@@ -27,6 +27,9 @@ import { ServicesPOS } from "@/components/business/pos/services-pos";
 import { RentalPOS } from "@/components/business/pos/rental-pos";
 import { EventsPOS } from "@/components/business/pos/events-pos";
 import { OrderManagement } from "@/components/business/order-management";
+import { OrderStatusTracker } from "@/components/order-status-tracker";
+import { SecureQRCode } from "@/components/secure-qr-code";
+import { QrCode } from "lucide-react";
 
 export default function OrdersPage() {
   const { user } = useAuth();
@@ -49,6 +52,9 @@ export default function OrdersPage() {
   const [ratingOrder, setRatingOrder] = useState<any | null>(null);
   const [ratingValue, setRatingValue] = useState(0);
   const [ratingComment, setRatingComment] = useState("");
+  
+  // QR code display state
+  const [showQrForOrder, setShowQrForOrder] = useState<number | null>(null);
 
   const rateOrderMutation = useMutation({
     mutationFn: async (data: {orderId: number; rating: number; comment: string}) => {
@@ -268,6 +274,52 @@ export default function OrdersPage() {
                   </Badge>
                 </div>
               </div>
+              
+              {['PENDING', 'CONFIRMED', 'PREPARING', 'READY'].includes(order.status) && (
+                <OrderStatusTracker 
+                  status={order.status} 
+                  orderType={order.orderType}
+                  estimatedPickupTime={order.estimatedPickupTime}
+                  className="mb-3"
+                />
+              )}
+              
+              {order.status === 'READY' && (
+                <div className="mb-3">
+                  {showQrForOrder === order.id ? (
+                    <div className="bg-white dark:bg-zinc-900 p-4 rounded-lg border-2 border-primary/30 text-center">
+                      <p className="text-sm font-medium mb-2 text-primary">Show this QR code at pickup</p>
+                      <SecureQRCode 
+                        qrType="ORDER"
+                        referenceId={order.id}
+                        businessId={order.businessId}
+                        singleUse={true}
+                        size={180}
+                        className="mx-auto"
+                        showDownload={true}
+                      />
+                      <Button 
+                        size="sm" 
+                        variant="ghost"
+                        onClick={() => setShowQrForOrder(null)}
+                        className="mt-2"
+                      >
+                        Hide QR Code
+                      </Button>
+                    </div>
+                  ) : (
+                    <Button 
+                      size="sm"
+                      variant="default"
+                      onClick={() => setShowQrForOrder(order.id)}
+                      className="w-full bg-gradient-to-r from-green-500 to-emerald-600 hover:from-green-600 hover:to-emerald-700"
+                    >
+                      <QrCode className="h-4 w-4 mr-2" />
+                      Show Pickup QR Code
+                    </Button>
+                  )}
+                </div>
+              )}
               
               <div className="border-t pt-3 mt-3">
                 <div className="flex justify-between items-center mb-3">
