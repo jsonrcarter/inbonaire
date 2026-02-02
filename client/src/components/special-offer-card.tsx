@@ -1,161 +1,261 @@
-import { motion } from "framer-motion";
 import { Card, CardContent } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { format } from "date-fns";
-import { Tag, Clock, Gift } from "lucide-react";
+import { ShoppingCart, Sparkles, Tag } from "lucide-react";
+import { FlashSaleTimer } from "./flash-sale-timer";
+import { cn } from "@/lib/utils";
+import { useLocation } from "wouter";
+import { useCartStore } from "@/lib/cart-store";
 
-interface SpecialOfferCardProps {
-  deal: {
-    id: number;
-    title: string;
-    description?: string;
-    imageUrl?: string;
-    discount?: string;
-    validUntil?: string;
-    isGiftable?: boolean;
-    dietaryTags?: string[];
-    originalPrice?: number | string;
-    dealPrice?: number | string;
-    colorTheme?: string;
-    business?: {
-      id: number;
-      name: string;
-      businessType?: string;
-    };
-  };
-  businessType?: string;
-  onClick?: () => void;
-  compact?: boolean;
-  isExpired?: boolean;
+interface SpecialOfferItem {
+  id: number;
+  name: string;
+  image?: string;
+  originalPrice: number;
+  quantity: number;
 }
 
-const colorThemes: Record<string, { gradient: string; border: string; badge: string; text: string }> = {
-  pink: {
-    gradient: "from-pink-50 to-rose-50 dark:from-pink-950 dark:to-rose-950",
-    border: "border-pink-200 dark:border-pink-800",
-    badge: "bg-pink-100 text-pink-700 dark:bg-pink-900 dark:text-pink-300",
-    text: "text-pink-700 dark:text-pink-300"
-  },
-  blue: {
-    gradient: "from-blue-50 to-cyan-50 dark:from-blue-950 dark:to-cyan-950",
-    border: "border-blue-200 dark:border-blue-800",
-    badge: "bg-blue-100 text-blue-700 dark:bg-blue-900 dark:text-blue-300",
-    text: "text-blue-700 dark:text-blue-300"
-  },
-  green: {
-    gradient: "from-green-50 to-emerald-50 dark:from-green-950 dark:to-emerald-950",
-    border: "border-green-200 dark:border-green-800",
-    badge: "bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-300",
-    text: "text-green-700 dark:text-green-300"
-  },
-  orange: {
-    gradient: "from-orange-50 to-amber-50 dark:from-orange-950 dark:to-amber-950",
-    border: "border-orange-200 dark:border-orange-800",
-    badge: "bg-orange-100 text-orange-700 dark:bg-orange-900 dark:text-orange-300",
-    text: "text-orange-700 dark:text-orange-300"
-  },
-  purple: {
-    gradient: "from-purple-50 to-violet-50 dark:from-purple-950 dark:to-violet-950",
-    border: "border-purple-200 dark:border-purple-800",
-    badge: "bg-purple-100 text-purple-700 dark:bg-purple-900 dark:text-purple-300",
-    text: "text-purple-700 dark:text-purple-300"
-  }
-};
+export interface SpecialOffer {
+  id: number;
+  name: string;
+  description?: string;
+  items: SpecialOfferItem[];
+  offerPrice: number;
+  originalTotalPrice: number;
+  image?: string;
+  validUntil?: string;
+  isFlashSale?: boolean;
+  flashSaleEndTime?: string;
+  maxQuantity?: number;
+  soldCount?: number;
+  businessId?: number;
+  businessName?: string;
+}
 
-export function SpecialOfferCard({ deal, businessType, onClick, compact = false, isExpired = false }: SpecialOfferCardProps) {
-  const theme = colorThemes[deal.colorTheme || "pink"] || colorThemes.pink;
-  const showDietaryTags = businessType === "RESTAURANT" && deal.dietaryTags && deal.dietaryTags.length > 0;
+interface SpecialOfferCardProps {
+  offer: SpecialOffer;
+  variant?: "default" | "compact";
+}
 
-  return (
-    <motion.div
-      initial={{ opacity: 0, scale: 0.95 }}
-      animate={{ opacity: 1, scale: 1 }}
-      whileHover={{ scale: 1.02 }}
-      transition={{ duration: 0.2 }}
-      onClick={onClick}
-      className={`cursor-pointer ${isExpired ? 'opacity-60' : ''}`}
-    >
-      <Card className={`bg-gradient-to-r ${isExpired ? 'from-gray-100 to-gray-50 dark:from-gray-900 dark:to-gray-800 border-gray-300 dark:border-gray-700' : `${theme.gradient} ${theme.border}`} overflow-hidden ${compact ? 'w-[260px] sm:w-[280px]' : 'w-[280px] sm:w-[320px]'} flex-shrink-0 relative`}>
-        {isExpired && (
-          <div className="absolute top-2 right-2 z-10">
-            <Badge variant="secondary" className="text-xs bg-gray-500 text-white">Ended</Badge>
+const gradientVariants = [
+  "from-violet-500 via-purple-500 to-fuchsia-500",
+  "from-cyan-500 via-blue-500 to-indigo-500",
+  "from-orange-400 via-pink-500 to-rose-500",
+  "from-emerald-400 via-teal-500 to-cyan-500",
+  "from-amber-400 via-orange-500 to-red-500",
+  "from-blue-400 via-indigo-500 to-purple-600",
+];
+
+export function SpecialOfferCard({
+  offer,
+  variant = "default"
+}: SpecialOfferCardProps) {
+  const [, navigate] = useLocation();
+  const cartStore = useCartStore();
+  
+  const savings = offer.originalTotalPrice > 0 ? offer.originalTotalPrice - offer.offerPrice : 0;
+  const savingsPercentage = offer.originalTotalPrice > 0 
+    ? Math.round((savings / offer.originalTotalPrice) * 100) 
+    : 0;
+  
+  const isFlashSaleActive = offer.isFlashSale && offer.flashSaleEndTime && 
+    new Date(offer.flashSaleEndTime) > new Date();
+
+  const gradientClass = gradientVariants[offer.id % gradientVariants.length];
+
+  const handleAddToCart = () => {
+    const businessId = offer.businessId || 999;
+    const businessName = offer.businessName || "Special Offer";
+    
+    offer.items.forEach((item) => {
+      cartStore.addItem({
+        menuItemId: item.id,
+        name: item.name,
+        price: item.originalPrice * (offer.offerPrice / offer.originalTotalPrice),
+        quantity: item.quantity,
+        businessId: businessId,
+        businessName: businessName,
+        notes: `Special Offer: ${offer.name}`,
+        imageUrl: item.image
+      });
+    });
+
+    if (offer.businessId) {
+      navigate(`/business/${offer.businessId}`);
+    }
+  };
+
+  if (variant === "compact") {
+    return (
+      <Card className="overflow-hidden hover:shadow-lg transition-all cursor-pointer w-[200px] flex-shrink-0 border-0">
+        <div className={cn("relative h-28 bg-gradient-to-br", gradientClass)}>
+          <div className="absolute inset-0 flex items-center justify-center">
+            <Sparkles className="w-12 h-12 text-white/80" />
           </div>
-        )}
-        <CardContent className={compact ? "p-3" : "p-4"}>
-          <div className="flex gap-3">
-            {deal.imageUrl && (
-              <div className="flex-shrink-0">
-                <img
-                  src={deal.imageUrl}
-                  alt={deal.title}
-                  className={`${compact ? 'w-16 h-16' : 'w-20 h-20'} rounded-lg object-cover`}
-                />
-              </div>
-            )}
-            
-            <div className="flex-1 min-w-0">
-              <div className="flex items-center gap-2 mb-1">
-                {deal.discount && (
-                  <Badge className={`${theme.badge} text-xs font-bold`}>
-                    <Tag className="w-3 h-3 mr-1" />
-                    {deal.discount}
-                  </Badge>
-                )}
-                {deal.isGiftable && (
-                  <Gift className={`w-4 h-4 ${theme.text}`} />
-                )}
-              </div>
-              
-              <h3 className={`font-bold ${theme.text} ${compact ? 'text-sm' : 'text-base'} line-clamp-1`}>
-                {deal.title}
-              </h3>
-              
-              {deal.description && !compact && (
-                <p className="text-xs text-muted-foreground line-clamp-2 mt-1">
-                  {deal.description}
-                </p>
-              )}
-
-              {showDietaryTags && (
-                <div className="flex flex-wrap gap-1 mt-2">
-                  {deal.dietaryTags!.slice(0, 3).map((tag, index) => (
-                    <span
-                      key={index}
-                      className="text-[10px] px-1.5 py-0.5 bg-white/50 dark:bg-black/20 rounded-full"
-                    >
-                      {tag}
-                    </span>
-                  ))}
-                </div>
-              )}
-
-              <div className="flex items-center justify-between mt-2">
-                {(deal.dealPrice || deal.originalPrice) && (
-                  <div className="flex items-center gap-2">
-                    {deal.originalPrice && (
-                      <span className="text-xs text-muted-foreground line-through">
-                        ${Number(deal.originalPrice).toFixed(2)}
-                      </span>
-                    )}
-                    {deal.dealPrice && (
-                      <span className={`font-bold ${theme.text}`}>
-                        ${Number(deal.dealPrice).toFixed(2)}
-                      </span>
-                    )}
-                  </div>
-                )}
-
-                {deal.validUntil && (
-                  <div className={`flex items-center gap-1 text-[10px] ${theme.text}`}>
-                    <Clock className="w-3 h-3" />
-                    <span>Until {format(new Date(deal.validUntil), 'MMM d')}</span>
-                  </div>
-                )}
-              </div>
+          {savingsPercentage > 0 && (
+            <Badge className="absolute top-2 left-2 bg-white text-purple-600 font-bold shadow-lg">
+              Save {savingsPercentage}%
+            </Badge>
+          )}
+          {isFlashSaleActive && (
+            <div className="absolute bottom-2 left-2">
+              <FlashSaleTimer endTime={offer.flashSaleEndTime!} variant="badge" />
             </div>
+          )}
+        </div>
+        <CardContent className="p-3 bg-card">
+          <h4 className="font-bold text-sm line-clamp-1">{offer.name}</h4>
+          <div className="flex items-center gap-2 mt-1">
+            <span className="text-xs text-muted-foreground line-through">
+              ${offer.originalTotalPrice.toFixed(2)}
+            </span>
+            <span className="font-bold text-sm bg-gradient-to-r from-green-500 to-emerald-600 bg-clip-text text-transparent">
+              ${offer.offerPrice.toFixed(2)}
+            </span>
           </div>
+          <p className="text-xs text-muted-foreground">
+            {offer.items.length} items included
+          </p>
         </CardContent>
       </Card>
-    </motion.div>
+    );
+  }
+
+  return (
+    <Card className="overflow-hidden hover:shadow-xl transition-all border-0 rounded-xl">
+      <div className="relative">
+        <div className={cn(
+          "w-full h-44 bg-gradient-to-br flex items-center justify-center relative overflow-hidden",
+          gradientClass
+        )}>
+          <div className="absolute inset-0 bg-[radial-gradient(circle_at_30%_20%,rgba(255,255,255,0.3),transparent_50%)]" />
+          <div className="absolute inset-0 bg-[radial-gradient(circle_at_70%_80%,rgba(0,0,0,0.2),transparent_50%)]" />
+          
+          {offer.image ? (
+            <img 
+              src={offer.image} 
+              alt={offer.name}
+              className="w-full h-full object-cover mix-blend-overlay opacity-80"
+            />
+          ) : (
+            <div className="relative z-10 flex flex-col items-center">
+              <Sparkles className="w-16 h-16 text-white drop-shadow-lg animate-pulse" />
+              <Tag className="w-8 h-8 text-white/80 absolute -bottom-1 -right-1" />
+            </div>
+          )}
+        </div>
+        
+        {savingsPercentage > 0 && (
+          <Badge className="absolute top-3 left-3 bg-white text-purple-600 font-bold text-sm px-3 py-1 shadow-lg border-0">
+            <span className="mr-1">🔥</span> Save {savingsPercentage}%
+          </Badge>
+        )}
+        
+        {isFlashSaleActive && (
+          <div className="absolute top-3 right-3">
+            <FlashSaleTimer endTime={offer.flashSaleEndTime!} variant="badge" />
+          </div>
+        )}
+        
+        {offer.soldCount !== undefined && offer.maxQuantity && (
+          <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/70 to-transparent p-3 pt-8">
+            <div className="flex items-center gap-2">
+              <div className="flex-1 h-2 bg-white/30 rounded-full overflow-hidden backdrop-blur-sm">
+                <div 
+                  className="h-full bg-gradient-to-r from-yellow-400 to-orange-500 rounded-full transition-all duration-500"
+                  style={{ width: `${(offer.soldCount / offer.maxQuantity) * 100}%` }}
+                />
+              </div>
+              <span className="text-white text-xs font-bold bg-black/40 px-2 py-0.5 rounded-full">
+                {offer.maxQuantity - offer.soldCount} left!
+              </span>
+            </div>
+          </div>
+        )}
+      </div>
+      
+      <CardContent className="p-4 bg-card">
+        <div className="mb-3">
+          <h3 className="font-bold text-lg text-card-foreground">{offer.name}</h3>
+          {offer.description && (
+            <p className="text-sm text-muted-foreground line-clamp-2 mt-1">
+              {offer.description}
+            </p>
+          )}
+        </div>
+        
+        <div className="flex items-center justify-between py-2 px-3 bg-gradient-to-r from-green-50 to-emerald-50 dark:from-green-950/30 dark:to-emerald-950/30 rounded-lg mb-3">
+          <div className="flex items-baseline gap-2">
+            <span className="text-2xl font-bold bg-gradient-to-r from-green-600 to-emerald-600 bg-clip-text text-transparent">
+              ${offer.offerPrice.toFixed(2)}
+            </span>
+            <span className="text-sm text-muted-foreground line-through">
+              ${offer.originalTotalPrice.toFixed(2)}
+            </span>
+          </div>
+          <span className="text-xs font-medium text-emerald-600 dark:text-emerald-400">
+            {offer.items.length} items
+          </span>
+        </div>
+        
+        <Button 
+          className={cn(
+            "w-full font-bold text-white border-0 transition-all hover:scale-[1.02] active:scale-[0.98]",
+            "bg-gradient-to-r shadow-lg",
+            gradientClass
+          )}
+          onClick={handleAddToCart}
+        >
+          <ShoppingCart className="w-4 h-4 mr-2" />
+          Add to Cart
+        </Button>
+      </CardContent>
+    </Card>
+  );
+}
+
+interface SpecialOffersSectionProps {
+  offers: SpecialOffer[];
+  variant?: "grid" | "carousel";
+  title?: string;
+}
+
+export function SpecialOffersSection({
+  offers,
+  variant = "carousel",
+  title = "Special Offers"
+}: SpecialOffersSectionProps) {
+  if (!offers || offers.length === 0) {
+    return null;
+  }
+  
+  return (
+    <div className="py-4">
+      <div className="flex items-center gap-2 mb-4">
+        <div className="p-1.5 rounded-lg bg-gradient-to-br from-violet-500 to-fuchsia-500">
+          <Sparkles className="w-4 h-4 text-white" />
+        </div>
+        <h3 className="font-bold text-lg">{title}</h3>
+        <Badge variant="secondary" className="ml-auto bg-gradient-to-r from-violet-100 to-fuchsia-100 dark:from-violet-900/30 dark:to-fuchsia-900/30 text-violet-700 dark:text-violet-300 border-0">
+          {offers.length} offer{offers.length !== 1 ? 's' : ''}
+        </Badge>
+      </div>
+      
+      {variant === "carousel" ? (
+        <div className="flex gap-4 overflow-x-auto pb-4 -mx-4 px-4 scrollbar-thin">
+          {offers.map((offer) => (
+            <div key={offer.id} className="w-[300px] flex-shrink-0">
+              <SpecialOfferCard offer={offer} />
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          {offers.map((offer) => (
+            <SpecialOfferCard key={offer.id} offer={offer} />
+          ))}
+        </div>
+      )}
+    </div>
   );
 }

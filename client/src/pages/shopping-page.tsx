@@ -1,20 +1,17 @@
 import { useQuery } from "@tanstack/react-query";
 import { AppHeader } from "@/components/app-header";
 import { AdBanner } from "@/components/ad-banner";
-import { DealCard } from "@/components/deal-card";
-import { BundleDealCard } from "@/components/bundle-deal-card";
+import { SpecialOfferCard, SpecialOffer } from "@/components/special-offer-card";
 import { PaginatedGrid } from "@/components/paginated-grid";
-import { useState, useEffect, useMemo } from "react";
-import { useCartStore } from "@/lib/cart-store";
+import { useState, useMemo } from "react";
 import { useCartVisibility } from "@/hooks/use-cart-visibility";
 import { 
-  MapPin, ChevronUp, ShoppingBag, ChevronDown,
+  MapPin, ChevronUp, ShoppingBag,
   Shirt, Apple, Gift, Sofa, Wrench, Laptop, Heart, Home, DollarSign
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
-import { CategoryFilters } from "@/components/category-filters";
 import { PremiumBadge } from "@/components/ui/premium-badge";
 import { InbonaireRating } from "@/components/inbonaire-rating";
 import { useLocation } from "wouter";
@@ -22,32 +19,9 @@ import { SHOP_CATEGORIES } from "@/lib/utils/constants";
 import { useSwipeRegistration } from "@/hooks/use-swipe-registration";
 import { useLanguage } from '@/hooks/use-language';
 import { useAuth } from "@/hooks/use-auth";
-import { ProductFiltersPanel, ProductFilters, getDefaultFilters, SortOption } from "@/components/product-filters";
+import { ProductFiltersPanel, ProductFilters, getDefaultFilters } from "@/components/product-filters";
 
-interface BundleItem {
-  id: number;
-  name: string;
-  image?: string;
-  originalPrice: number;
-  quantity: number;
-}
-
-interface BundleDeal {
-  id: number;
-  name: string;
-  description?: string;
-  items: BundleItem[];
-  bundlePrice: number;
-  originalTotalPrice: number;
-  image?: string;
-  validUntil?: string;
-  isFlashSale?: boolean;
-  flashSaleEndTime?: string;
-  maxQuantity?: number;
-  soldCount?: number;
-}
-
-function generateMockBundleDeals(): BundleDeal[] {
+function generateSpecialOffers(): SpecialOffer[] {
   const today = new Date();
   const dateKey = `${today.getFullYear()}-${today.getMonth()}-${today.getDate()}`;
   const seedValue = dateKey.split('').reduce((acc, char) => acc + char.charCodeAt(0), 0);
@@ -66,12 +40,14 @@ function generateMockBundleDeals(): BundleDeal[] {
         { id: 3, name: "Beach Umbrella", originalPrice: 29.99, quantity: 1 },
         { id: 4, name: "Cooler Bag", originalPrice: 18.99, quantity: 1 }
       ],
-      bundlePrice: 59.99,
+      offerPrice: 59.99,
       originalTotalPrice: 77.96,
       isFlashSale: true,
       flashSaleEndTime: flashSaleEndTime.toISOString(),
       maxQuantity: 50,
-      soldCount: 23 + (seedValue % 15)
+      soldCount: 23 + (seedValue % 15),
+      businessId: 101,
+      businessName: "Beach Supplies Co"
     },
     {
       id: 1002,
@@ -82,9 +58,11 @@ function generateMockBundleDeals(): BundleDeal[] {
         { id: 6, name: "Handmade Bracelet", originalPrice: 8.99, quantity: 2 },
         { id: 7, name: "Caribbean Spice Mix", originalPrice: 6.99, quantity: 1 }
       ],
-      bundlePrice: 39.99,
+      offerPrice: 39.99,
       originalTotalPrice: 49.96,
-      isFlashSale: false
+      isFlashSale: false,
+      businessId: 102,
+      businessName: "Island Gifts & Souvenirs"
     },
     {
       id: 1003,
@@ -96,36 +74,32 @@ function generateMockBundleDeals(): BundleDeal[] {
         { id: 10, name: "Waterproof Bag", originalPrice: 14.99, quantity: 1 },
         { id: 11, name: "Reef-Safe Sunscreen", originalPrice: 16.99, quantity: 1 }
       ],
-      bundlePrice: 79.99,
+      offerPrice: 79.99,
       originalTotalPrice: 96.96,
       isFlashSale: true,
       flashSaleEndTime: new Date(flashSaleEndTime.getTime() + 2 * 60 * 60 * 1000).toISOString(),
       maxQuantity: 30,
-      soldCount: 12 + (seedValue % 10)
+      soldCount: 12 + (seedValue % 10),
+      businessId: 103,
+      businessName: "Dive & Snorkel Bonaire"
     },
     {
       id: 1004,
-      name: "Tropical Home Decor Bundle",
+      name: "Tropical Home Decor",
       description: "Bring the island vibes to your living space",
       items: [
         { id: 12, name: "Flamingo Cushion Cover", originalPrice: 19.99, quantity: 2 },
         { id: 13, name: "Seashell Wind Chimes", originalPrice: 22.99, quantity: 1 },
         { id: 14, name: "Tropical Candle Set", originalPrice: 15.99, quantity: 1 }
       ],
-      bundlePrice: 64.99,
+      offerPrice: 64.99,
       originalTotalPrice: 78.96,
-      isFlashSale: false
+      isFlashSale: false,
+      businessId: 104,
+      businessName: "Caribbean Home Decor"
     }
   ];
 }
-
-// Placeholder for PriceRangeBadge component as it's not provided in the original code
-// Assuming it exists and takes a priceRange prop.
-const PriceRangeBadge = ({ priceRange }: { priceRange: string }) => (
-  <span className="text-xs font-medium px-2 py-1 rounded-md bg-muted">
-    {priceRange}
-  </span>
-);
 
 const MIN_PRICE = 0;
 const MAX_PRICE = 100;
@@ -133,7 +107,6 @@ const MAX_PRICE = 100;
 export default function ShoppingPage() {
   const { t } = useLanguage();
   const { user } = useAuth();
-  const cartStore = useCartStore();
   const [selectedShopCategory, setSelectedShopCategory] = useState("ALL");
   const [, navigate] = useLocation();
   const [showBackToTop, setShowBackToTop] = useState(false);
@@ -144,26 +117,10 @@ export default function ShoppingPage() {
     getDefaultFilters(MIN_PRICE, MAX_PRICE)
   );
 
-  // Clear business context and track pool payments on shopping page
   useCartVisibility({ isBusinessPage: false });
 
-  const bundleDeals = useMemo(() => generateMockBundleDeals(), []);
+  const specialOffers = useMemo(() => generateSpecialOffers(), []);
 
-  const handleAddBundleToCart = (bundle: BundleDeal) => {
-    bundle.items.forEach((item) => {
-      cartStore.addItem({
-        menuItemId: item.id,
-        name: item.name,
-        price: item.originalPrice * (bundle.bundlePrice / bundle.originalTotalPrice),
-        quantity: item.quantity,
-        businessId: 999,
-        businessName: "Bundle Deal",
-        notes: `Part of bundle: ${bundle.name}`
-      });
-    });
-  };
-
-  // Mock favorites for shopping (demo mode)
   const mockFavorites = [
     { id: 101, name: "Healthy Life Store", imageUrl: "/api/placeholder/100/100", categories: ["HEALTH"] },
     { id: 102, name: "Island Home Goods", imageUrl: "/api/placeholder/100/100", categories: ["HOME_SHOP"] }
@@ -180,16 +137,6 @@ export default function ShoppingPage() {
     queryFn: async () => {
       const res = await fetch("/api/businesses?type=SHOP");
       if (!res.ok) throw new Error("Failed to fetch shops");
-      return res.json();
-    }
-  });
-
-  // Fetch shop deals
-  const { data: shopDeals = [], isLoading: dealsLoading } = useQuery({
-    queryKey: ["/api/deals", { businessType: "SHOP" }],
-    queryFn: async () => {
-      const res = await fetch("/api/deals?businessType=SHOP");
-      if (!res.ok) throw new Error("Failed to fetch deals");
       return res.json();
     }
   });
@@ -267,26 +214,6 @@ export default function ShoppingPage() {
     return result;
   }, [shops, selectedShopCategory, budgetFilterActive, productFilters, BUDGET_LIMIT]);
 
-  // Filter deals by budget and product filters if active
-  const filteredDeals = useMemo(() => {
-    let result = shopDeals;
-    
-    if (budgetFilterActive) {
-      result = result.filter((deal: any) => {
-        const price = parseFloat(deal.dealPrice || deal.originalPrice || 0);
-        return price <= BUDGET_LIMIT;
-      });
-    }
-    
-    // Apply price range filter to deals
-    result = result.filter((deal: any) => {
-      const price = parseFloat(deal.dealPrice || deal.originalPrice || 0);
-      return price >= productFilters.priceRange[0] && price <= productFilters.priceRange[1];
-    });
-    
-    return result;
-  }, [shopDeals, budgetFilterActive, productFilters.priceRange, BUDGET_LIMIT]);
-
   // Handle scrolling back to top
   const scrollToTop = () => {
     window.scrollTo({
@@ -310,51 +237,22 @@ export default function ShoppingPage() {
             <h2 className="text-xl font-bold">{t('navigation.shopping')}</h2>
           </div>
 
-          {/* Bundle Deals Section */}
-          <section className="mb-6">
-            <div className="flex justify-between items-center mb-3">
-              <h2 className="text-lg font-bold">{t('shopping.bundleDeals', 'Bundle Deals')}</h2>
-            </div>
-
-            <div className="overflow-x-auto pb-2 -mx-4 px-4">
-              <div className="flex space-x-3" style={{ minWidth: "max-content" }}>
-                {bundleDeals.map((bundle) => (
-                  <div key={bundle.id} className="w-[300px] flex-shrink-0">
-                    <BundleDealCard
-                      bundle={bundle}
-                      onAddToCart={handleAddBundleToCart}
-                    />
-                  </div>
-                ))}
-              </div>
-            </div>
-          </section>
-
           {/* Special Offers Section */}
           <section className="mb-6">
             <div className="flex justify-between items-center mb-3">
-              <h2 className="text-lg font-bold">{t('shopping.specialOffers')}</h2>
+              <h2 className="text-lg font-bold">{t('shopping.specialOffers', 'Special Offers')}</h2>
+              <Badge variant="secondary" className="bg-gradient-to-r from-violet-100 to-fuchsia-100 dark:from-violet-900/30 dark:to-fuchsia-900/30 text-violet-700 dark:text-violet-300 border-0">
+                {specialOffers.length} offers
+              </Badge>
             </div>
 
             <div className="overflow-x-auto pb-2 -mx-4 px-4">
-              <div className="flex space-x-3" style={{ minWidth: "max-content" }}>
-                {dealsLoading ? (
-                  <div className="w-full py-8 text-center text-muted-foreground">
-                    {t('shopping.loadingOffers')}
+              <div className="flex space-x-4" style={{ minWidth: "max-content" }}>
+                {specialOffers.map((offer) => (
+                  <div key={offer.id} className="w-[300px] flex-shrink-0">
+                    <SpecialOfferCard offer={offer} />
                   </div>
-                ) : filteredDeals.length > 0 ? (
-                  filteredDeals.slice(0, 4).map((deal: any) => (
-                    <DealCard
-                      key={deal.id}
-                      deal={deal}
-                      hideDietaryFilters={true}
-                    />
-                  ))
-                ) : (
-                  <div className="w-full py-8 text-center text-muted-foreground">
-                    {t('shopping.noOffersAvailable')}
-                  </div>
-                )}
+                ))}
               </div>
             </div>
           </section>
