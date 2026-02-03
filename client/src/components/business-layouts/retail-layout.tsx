@@ -30,7 +30,16 @@ import {
   Phone,
   Globe,
   ChevronDown,
-  Lock
+  Lock,
+  Mail,
+  User,
+  Users,
+  Store,
+  ShoppingBag,
+  Gift,
+  Facebook,
+  Instagram,
+  Twitter
 } from "lucide-react";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { PasswordVerificationModal } from "@/components/profile-editors";
@@ -79,6 +88,8 @@ interface RetailLayoutProps {
     description: string;
     address: string;
     phone: string;
+    email?: string;
+    website?: string;
     imageUrl: string;
     profileImageUrl?: string;
     logoUrl?: string;
@@ -88,6 +99,21 @@ interface RetailLayoutProps {
     latitude?: number;
     longitude?: number;
     operatingHours?: Record<string, { open: string; close: string; closed?: boolean }>;
+    managerName?: string;
+    managerBio?: string;
+    managerPhotoUrl?: string;
+    features?: string[];
+    galleryImages?: string[];
+    socialMedia?: {
+      facebook?: string;
+      instagram?: string;
+      twitter?: string;
+    };
+    dineInEnabled?: boolean;
+    takeoutEnabled?: boolean;
+    deliveryEnabled?: boolean;
+    giftsEnabled?: boolean;
+    pickupEnabled?: boolean;
   };
   products?: Product[];
   newProducts?: NewProduct[];
@@ -101,12 +127,13 @@ interface RetailLayoutProps {
   onEditGallery?: () => void;
   onAddListing?: () => void;
   onEditHero?: () => void;
-    onEditFeatures?: () => void;
+  onEditFeatures?: () => void;
   onEditOrderTypes?: () => void;
   onEditPriceRange?: () => void;
   onEditLocation?: () => void;
   onEditSocialMedia?: () => void;
   onEditLogo?: () => void;
+  onEditManager?: () => void;
 }
 
 export function RetailLayout({ 
@@ -128,7 +155,8 @@ export function RetailLayout({
   onEditPriceRange,
   onEditLocation,
   onEditSocialMedia,
-  onEditLogo
+  onEditLogo,
+  onEditManager
 }: RetailLayoutProps) {
   const cartStore = useCartStore();
   const [searchTerm, setSearchTerm] = useState("");
@@ -404,8 +432,8 @@ export function RetailLayout({
               <MapPin className="h-5 w-5" />
               <CardTitle>Location</CardTitle>
             </div>
-            {isOwner && onEditContact && (
-              <Button variant="ghost" size="sm" onClick={onEditContact} data-testid="button-edit-contact">
+            {isOwner && onEditLocation && (
+              <Button variant="ghost" size="sm" onClick={onEditLocation} data-testid="button-edit-location">
                 <Pencil className="h-4 w-4 mr-1" />
                 <span className="hidden sm:inline">Edit</span>
               </Button>
@@ -414,9 +442,6 @@ export function RetailLayout({
         </CardHeader>
         <CardContent className="space-y-3">
           <p className="text-sm text-muted-foreground">{business.address || "Kralendijk, Bonaire"}</p>
-          <p className="text-sm text-muted-foreground">
-            <span className="font-medium">Phone:</span> {business.phone || "Not available"}
-          </p>
           <Button 
             variant="outline" 
             className="w-full flex items-center gap-2"
@@ -427,6 +452,276 @@ export function RetailLayout({
           </Button>
         </CardContent>
       </Card>
+
+      {/* Contact Info Card */}
+      <Card>
+        <CardHeader>
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Phone className="h-5 w-5" />
+              <CardTitle>Contact Info</CardTitle>
+            </div>
+            {isOwner && onEditContact && (
+              <Button variant="ghost" size="sm" onClick={onEditContact} data-testid="button-edit-contact">
+                <Pencil className="h-4 w-4 mr-1" />
+                <span className="hidden sm:inline">Edit</span>
+              </Button>
+            )}
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          <div className="flex items-center gap-2">
+            <Phone className="h-4 w-4 text-muted-foreground" />
+            <span className="text-sm">{business.phone || "Not available"}</span>
+          </div>
+          {business.email && (
+            <div className="flex items-center gap-2">
+              <Mail className="h-4 w-4 text-muted-foreground" />
+              <a href={`mailto:${business.email}`} className="text-sm text-primary hover:underline">
+                {business.email}
+              </a>
+            </div>
+          )}
+          {business.website && (
+            <div className="flex items-center gap-2">
+              <Globe className="h-4 w-4 text-muted-foreground" />
+              <a href={business.website} target="_blank" rel="noopener noreferrer" className="text-sm text-primary hover:underline">
+                {business.website}
+              </a>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Social Media Card */}
+      {(business.socialMedia?.facebook || business.socialMedia?.instagram || business.socialMedia?.twitter || (isOwner && onEditSocialMedia)) && (
+        <Card>
+          <CardHeader>
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Globe className="h-5 w-5" />
+                <CardTitle>Social Media</CardTitle>
+              </div>
+              {isOwner && onEditSocialMedia && (
+                <Button variant="ghost" size="sm" onClick={onEditSocialMedia} data-testid="button-edit-social-media">
+                  <Pencil className="h-4 w-4 mr-1" />
+                  <span className="hidden sm:inline">Edit</span>
+                </Button>
+              )}
+            </div>
+          </CardHeader>
+          <CardContent>
+            <div className="flex flex-wrap gap-3">
+              {business.socialMedia?.facebook && (
+                <a href={business.socialMedia.facebook} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 px-3 py-2 rounded-lg bg-blue-50 dark:bg-blue-900/20 hover:bg-blue-100 dark:hover:bg-blue-900/30 transition-colors">
+                  <Facebook className="h-4 w-4 text-blue-600" />
+                  <span className="text-sm text-blue-600">Facebook</span>
+                </a>
+              )}
+              {business.socialMedia?.instagram && (
+                <a href={business.socialMedia.instagram} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 px-3 py-2 rounded-lg bg-pink-50 dark:bg-pink-900/20 hover:bg-pink-100 dark:hover:bg-pink-900/30 transition-colors">
+                  <Instagram className="h-4 w-4 text-pink-600" />
+                  <span className="text-sm text-pink-600">Instagram</span>
+                </a>
+              )}
+              {business.socialMedia?.twitter && (
+                <a href={business.socialMedia.twitter} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 px-3 py-2 rounded-lg bg-sky-50 dark:bg-sky-900/20 hover:bg-sky-100 dark:hover:bg-sky-900/30 transition-colors">
+                  <Twitter className="h-4 w-4 text-sky-500" />
+                  <span className="text-sm text-sky-500">Twitter</span>
+                </a>
+              )}
+              {!business.socialMedia?.facebook && !business.socialMedia?.instagram && !business.socialMedia?.twitter && (
+                <p className="text-sm text-muted-foreground">No social media links added yet.</p>
+              )}
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Manager/Staff Section */}
+      {(business.managerName || (isOwner && onEditManager)) && (
+        <Card>
+          <CardHeader>
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <User className="h-5 w-5" />
+                <CardTitle>Meet Our Manager</CardTitle>
+              </div>
+              {isOwner && onEditManager && (
+                <Button variant="ghost" size="sm" onClick={onEditManager} data-testid="button-edit-manager">
+                  <Pencil className="h-4 w-4 mr-1" />
+                  <span className="hidden sm:inline">Edit</span>
+                </Button>
+              )}
+            </div>
+          </CardHeader>
+          <CardContent>
+            <div className="flex gap-4">
+              <div className="w-24 h-36 flex-shrink-0">
+                <img 
+                  src={business.managerPhotoUrl || "https://images.unsplash.com/photo-1560250097-0b93528c311a?w=200&h=300&fit=crop&auto=format&q=80"}
+                  alt="Store Manager"
+                  className="w-full h-full object-cover rounded-lg"
+                />
+              </div>
+              <div className="flex-1">
+                <h4 className="font-semibold mb-2">{business.managerName || "Store Manager"}</h4>
+                <p className="text-sm text-muted-foreground leading-relaxed">
+                  {business.managerBio || "Our dedicated manager ensures the highest quality service and customer satisfaction. With years of retail experience, they lead our team to provide an exceptional shopping experience."}
+                </p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Order Types Banner */}
+      {(() => {
+        const orderTypes: { icon: any; label: string; available: boolean }[] = [
+          { icon: Store, label: 'In-Store', available: business.dineInEnabled === true },
+          { icon: ShoppingBag, label: 'Pickup', available: business.pickupEnabled === true || business.takeoutEnabled === true },
+          { icon: Package, label: 'Delivery', available: business.deliveryEnabled === true },
+          { icon: Gift, label: 'Gift', available: business.giftsEnabled === true },
+        ];
+        const availableTypes = orderTypes.filter(t => t.available);
+        
+        if (availableTypes.length === 0 && !isOwner) return null;
+        
+        return (
+          <Card className="bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-blue-950/30 dark:to-indigo-950/30 border-blue-200 dark:border-blue-800">
+            <CardContent className="py-4">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <span className="text-sm font-medium text-muted-foreground">Order Options:</span>
+                  {isOwner && onEditOrderTypes && (
+                    <Button variant="ghost" size="sm" onClick={onEditOrderTypes} className="h-6 px-2" data-testid="button-edit-order-types">
+                      <Pencil className="h-3 w-3" />
+                    </Button>
+                  )}
+                </div>
+                <div className="flex items-center gap-3">
+                  {availableTypes.length > 0 ? (
+                    availableTypes.map(({ icon: Icon, label }) => (
+                      <div 
+                        key={label}
+                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white dark:bg-gray-800 shadow-sm border"
+                      >
+                        <Icon className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+                        <span className="text-sm font-medium">{label}</span>
+                      </div>
+                    ))
+                  ) : (
+                    <span className="text-sm text-muted-foreground">No order options configured</span>
+                  )}
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        );
+      })()}
+
+      {/* Features Section */}
+      {((business.features && business.features.length > 0) || (isOwner && onEditFeatures)) && (
+        <Card>
+          <CardHeader>
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <CheckCircle className="h-5 w-5" />
+                <CardTitle>Features & Amenities</CardTitle>
+              </div>
+              {isOwner && onEditFeatures && (
+                <Button variant="ghost" size="sm" onClick={onEditFeatures} data-testid="button-edit-features">
+                  <Pencil className="h-4 w-4 mr-1" />
+                  <span className="hidden sm:inline">Edit</span>
+                </Button>
+              )}
+            </div>
+          </CardHeader>
+          <CardContent>
+            {business.features && business.features.length > 0 ? (
+              <div className="flex flex-wrap gap-2">
+                {business.features.map((feature, index) => (
+                  <Badge key={index} variant="secondary" className="flex items-center gap-1">
+                    <CheckCircle className="h-3 w-3 text-green-500" />
+                    {feature}
+                  </Badge>
+                ))}
+              </div>
+            ) : (
+              <p className="text-sm text-muted-foreground">No features added yet.</p>
+            )}
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Price Range Display */}
+      {(business.priceRange || (isOwner && onEditPriceRange)) && (
+        <Card>
+          <CardHeader>
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <DollarSign className="h-5 w-5" />
+                <CardTitle>Price Range</CardTitle>
+              </div>
+              {isOwner && onEditPriceRange && (
+                <Button variant="ghost" size="sm" onClick={onEditPriceRange} data-testid="button-edit-price-range">
+                  <Pencil className="h-4 w-4 mr-1" />
+                  <span className="hidden sm:inline">Edit</span>
+                </Button>
+              )}
+            </div>
+          </CardHeader>
+          <CardContent>
+            <div className="flex items-center gap-2">
+              <span className="text-2xl font-bold text-primary">{business.priceRange || "$"}</span>
+              <span className="text-sm text-muted-foreground">
+                {business.priceRange === "$" && "Budget-friendly"}
+                {business.priceRange === "$$" && "Moderate pricing"}
+                {business.priceRange === "$$$" && "Higher-end products"}
+                {business.priceRange === "$$$$" && "Premium/Luxury"}
+                {!business.priceRange && "Price range not set"}
+              </span>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Photo Gallery */}
+      {((business.galleryImages && business.galleryImages.length > 0) || (isOwner && onEditGallery)) && (
+        <Card>
+          <CardHeader>
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Image className="h-5 w-5" />
+                <CardTitle>Photo Gallery</CardTitle>
+              </div>
+              {isOwner && onEditGallery && (
+                <Button variant="ghost" size="sm" onClick={onEditGallery} data-testid="button-edit-gallery">
+                  <Pencil className="h-4 w-4 mr-1" />
+                  <span className="hidden sm:inline">Edit</span>
+                </Button>
+              )}
+            </div>
+          </CardHeader>
+          <CardContent>
+            {business.galleryImages && business.galleryImages.length > 0 ? (
+              <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+                {business.galleryImages.map((imageUrl, index) => (
+                  <img 
+                    key={index}
+                    src={imageUrl}
+                    alt={`Gallery photo ${index + 1}`}
+                    className="w-full h-32 md:h-40 object-cover rounded-lg hover:scale-105 transition-transform cursor-pointer"
+                    data-testid={`gallery-photo-${index}`}
+                  />
+                ))}
+              </div>
+            ) : (
+              <p className="text-sm text-muted-foreground">No gallery photos added yet.</p>
+            )}
+          </CardContent>
+        </Card>
+      )}
 
       {/* Special Offers Section */}
       <SpecialOfferSection
