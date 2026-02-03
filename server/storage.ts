@@ -135,7 +135,9 @@ import {
   promoCodes, PromoCode, InsertPromoCode,
   promoCodeUsage, PromoCodeUsage, InsertPromoCodeUsage,
   // Saved Carts
-  savedCarts, SavedCart, InsertSavedCart
+  savedCarts, SavedCart, InsertSavedCart,
+  // Advertisements
+  advertisements, Advertisement, InsertAdvertisement
 } from "@shared/schema";
 import expressSession from "express-session";
 import createMemoryStore from "memorystore";
@@ -197,6 +199,20 @@ export interface IStorage {
   createDeal(deal: InsertDeal): Promise<Deal>;
   updateDeal(id: number, data: Partial<InsertDeal>): Promise<Deal>;
   deleteDeal(id: number): Promise<void>;
+
+  // Advertisement methods
+  getAdvertisement(id: number): Promise<Advertisement | undefined>;
+  getAdvertisements(limit?: number): Promise<Advertisement[]>;
+  getAdvertisementsByCategory(category: string): Promise<Advertisement[]>;
+  getAdvertisementsByBusiness(businessId: number): Promise<Advertisement[]>;
+  getActiveAdvertisementsByCategory(category: string): Promise<Advertisement[]>;
+  createAdvertisement(ad: InsertAdvertisement): Promise<Advertisement>;
+  updateAdvertisement(id: number, data: Partial<InsertAdvertisement>): Promise<Advertisement>;
+  deleteAdvertisement(id: number): Promise<void>;
+
+  // Premium status check - checks if business has any active paid content
+  checkBusinessPremiumStatus(businessId: number): Promise<boolean>;
+  getBusinessesWithActivePaidContent(): Promise<number[]>;
 
   // Event methods
   getEvent(id: number): Promise<Event | undefined>;
@@ -1548,6 +1564,120 @@ export class MemStorage implements IStorage {
   async deleteDeal(id: number): Promise<void> {
     if (!this.deals.has(id)) throw new Error(`Deal not found: ${id}`);
     this.deals.delete(id);
+  }
+
+  // Advertisement methods
+  private advertisements = new Map<number, Advertisement>();
+  private advertisementCurrentId = 1;
+
+  async getAdvertisement(id: number): Promise<Advertisement | undefined> {
+    return this.advertisements.get(id);
+  }
+
+  async getAdvertisements(limit: number = 10): Promise<Advertisement[]> {
+    return Array.from(this.advertisements.values())
+      .sort((a, b) => (b.createdAt?.getTime() || 0) - (a.createdAt?.getTime() || 0))
+      .slice(0, limit);
+  }
+
+  async getAdvertisementsByCategory(category: string): Promise<Advertisement[]> {
+    return Array.from(this.advertisements.values())
+      .filter(ad => ad.category === category);
+  }
+
+  async getAdvertisementsByBusiness(businessId: number): Promise<Advertisement[]> {
+    return Array.from(this.advertisements.values())
+      .filter(ad => ad.businessId === businessId);
+  }
+
+  async getActiveAdvertisementsByCategory(category: string): Promise<Advertisement[]> {
+    const now = new Date();
+    return Array.from(this.advertisements.values())
+      .filter(ad => 
+        ad.category === category && 
+        ad.isActive && 
+        ad.paymentStatus === 'PAID' &&
+        ad.startDate <= now && 
+        ad.endDate >= now
+      );
+  }
+
+  async createAdvertisement(ad: InsertAdvertisement): Promise<Advertisement> {
+    const id = this.advertisementCurrentId++;
+    const now = new Date();
+    const newAd: Advertisement = {
+      ...ad,
+      id,
+      createdAt: now,
+      updatedAt: now
+    };
+    this.advertisements.set(id, newAd);
+    return newAd;
+  }
+
+  async updateAdvertisement(id: number, data: Partial<InsertAdvertisement>): Promise<Advertisement> {
+    const ad = await this.getAdvertisement(id);
+    if (!ad) throw new Error(`Advertisement not found: ${id}`);
+
+    const updatedAd: Advertisement = {
+      ...ad,
+      ...data,
+      updatedAt: new Date()
+    };
+    this.advertisements.set(id, updatedAd);
+    return updatedAd;
+  }
+
+  async deleteAdvertisement(id: number): Promise<void> {
+    if (!this.advertisements.has(id)) throw new Error(`Advertisement not found: ${id}`);
+    this.advertisements.delete(id);
+  }
+
+  // Premium status check - checks if business has any active paid content
+  async checkBusinessPremiumStatus(businessId: number): Promise<boolean> {
+    const now = new Date();
+    
+    // Check for active paid advertisements
+    const hasActiveAds = Array.from(this.advertisements.values()).some(ad =>
+      ad.businessId === businessId &&
+      ad.isActive &&
+      ad.paymentStatus === 'PAID' &&
+      ad.startDate <= now &&
+      ad.endDate >= now
+    );
+    if (hasActiveAds) return true;
+
+    // Check for active paid deals/special offers
+    const hasActiveDeals = Array.from(this.deals.values()).some(deal =>
+      deal.businessId === businessId &&
+      deal.isActive &&
+      deal.paymentStatus === 'PAID' &&
+      (!deal.validUntil || deal.validUntil >= now)
+    );
+    if (hasActiveDeals) return true;
+
+    return false;
+  }
+
+  async getBusinessesWithActivePaidContent(): Promise<number[]> {
+    const now = new Date();
+    const businessIds = new Set<number>();
+
+    // Get businesses with active paid advertisements
+    Array.from(this.advertisements.values()).forEach(ad => {
+      if (ad.isActive && ad.paymentStatus === 'PAID' && ad.startDate <= now && ad.endDate >= now) {
+        businessIds.add(ad.businessId);
+      }
+    });
+
+    // Get businesses with active paid deals
+    Array.from(this.deals.values()).forEach(deal => {
+      if (deal.isActive && deal.paymentStatus === 'PAID' && (!deal.validUntil || deal.validUntil >= now)) {
+        businessIds.add(deal.businessId);
+      }
+    });
+
+    return Array.from(businessIds);
   }
 
   // Event methods
@@ -5176,7 +5306,7 @@ export class MemStorage implements IStorage {
 }
 
 import { db } from "./db";
-import { eq, and, or, desc, asc, gte, lte, like, sql, isNotNull } from "drizzle-orm";
+import { eq, and, or, desc, asc, gte, lte, like, sql, isNotNull, isNull } from "drizzle-orm";
 
 export class DatabaseStorage implements IStorage {
   sessionStore: session.SessionStore;
@@ -5316,6 +5446,128 @@ export class DatabaseStorage implements IStorage {
 
   async deleteDeal(id: number): Promise<void> {
     await db.delete(deals).where(eq(deals.id, id));
+  }
+
+  // Advertisement methods
+  async getAdvertisement(id: number): Promise<Advertisement | undefined> {
+    const [ad] = await db.select().from(advertisements).where(eq(advertisements.id, id));
+    return ad || undefined;
+  }
+
+  async getAdvertisements(limit: number = 10): Promise<Advertisement[]> {
+    return await db.select().from(advertisements).orderBy(desc(advertisements.createdAt)).limit(limit);
+  }
+
+  async getAdvertisementsByCategory(category: string): Promise<Advertisement[]> {
+    return await db.select().from(advertisements).where(eq(advertisements.category, category as any));
+  }
+
+  async getAdvertisementsByBusiness(businessId: number): Promise<Advertisement[]> {
+    return await db.select().from(advertisements).where(eq(advertisements.businessId, businessId));
+  }
+
+  async getActiveAdvertisementsByCategory(category: string): Promise<Advertisement[]> {
+    const now = new Date();
+    return await db.select().from(advertisements).where(
+      and(
+        eq(advertisements.category, category as any),
+        eq(advertisements.isActive, true),
+        eq(advertisements.paymentStatus, 'PAID'),
+        lte(advertisements.startDate, now),
+        gte(advertisements.endDate, now)
+      )
+    );
+  }
+
+  async createAdvertisement(ad: InsertAdvertisement): Promise<Advertisement> {
+    const [newAd] = await db.insert(advertisements).values({
+      ...ad,
+      createdAt: new Date(),
+      updatedAt: new Date()
+    }).returning();
+    return newAd;
+  }
+
+  async updateAdvertisement(id: number, data: Partial<InsertAdvertisement>): Promise<Advertisement> {
+    const [ad] = await db.update(advertisements).set({
+      ...data,
+      updatedAt: new Date()
+    }).where(eq(advertisements.id, id)).returning();
+    return ad;
+  }
+
+  async deleteAdvertisement(id: number): Promise<void> {
+    await db.delete(advertisements).where(eq(advertisements.id, id));
+  }
+
+  // Premium status check - checks if business has any active paid content
+  async checkBusinessPremiumStatus(businessId: number): Promise<boolean> {
+    const now = new Date();
+    
+    // Check for active paid advertisements
+    const [activeAd] = await db.select().from(advertisements).where(
+      and(
+        eq(advertisements.businessId, businessId),
+        eq(advertisements.isActive, true),
+        eq(advertisements.paymentStatus, 'PAID'),
+        lte(advertisements.startDate, now),
+        gte(advertisements.endDate, now)
+      )
+    ).limit(1);
+    
+    if (activeAd) return true;
+
+    // Check for active paid deals/special offers
+    const [activeDeal] = await db.select().from(deals).where(
+      and(
+        eq(deals.businessId, businessId),
+        eq(deals.isActive, true),
+        eq(deals.paymentStatus, 'PAID'),
+        or(
+          isNull(deals.validUntil),
+          gte(deals.validUntil, now)
+        )
+      )
+    ).limit(1);
+    
+    if (activeDeal) return true;
+
+    return false;
+  }
+
+  async getBusinessesWithActivePaidContent(): Promise<number[]> {
+    const now = new Date();
+    const businessIds = new Set<number>();
+
+    // Get businesses with active paid advertisements
+    const adsWithActivePaid = await db.select({ businessId: advertisements.businessId })
+      .from(advertisements)
+      .where(
+        and(
+          eq(advertisements.isActive, true),
+          eq(advertisements.paymentStatus, 'PAID'),
+          lte(advertisements.startDate, now),
+          gte(advertisements.endDate, now)
+        )
+      );
+    adsWithActivePaid.forEach(ad => businessIds.add(ad.businessId));
+
+    // Get businesses with active paid deals
+    const dealsWithActivePaid = await db.select({ businessId: deals.businessId })
+      .from(deals)
+      .where(
+        and(
+          eq(deals.isActive, true),
+          eq(deals.paymentStatus, 'PAID'),
+          or(
+            isNull(deals.validUntil),
+            gte(deals.validUntil, now)
+          )
+        )
+      );
+    dealsWithActivePaid.forEach(deal => businessIds.add(deal.businessId));
+
+    return Array.from(businessIds);
   }
 
   // Clear all data method for seeding

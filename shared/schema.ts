@@ -307,6 +307,40 @@ export const insertDealSchema = createInsertSchema(deals).omit({
   createdAt: true,
 });
 
+// Advertisement category enum for banner placement
+export const advertisementCategoryEnum = pgEnum('advertisement_category', ['FOOD', 'SHOPPING', 'SERVICES', 'EVENTS']);
+
+// Advertisements (paid banner ads in category tabs)
+export const advertisements = pgTable("advertisements", {
+  id: serial("id").primaryKey(),
+  businessId: integer("business_id").notNull(),
+  title: text("title").notNull(),
+  description: text("description"),
+  imageUrl: text("image_url").notNull(),
+  link: text("link"), // Link to business profile or specific page
+  category: advertisementCategoryEnum("category").notNull(), // Which tab to display in
+  // Payment tracking
+  paymentStatus: specialOfferPaymentStatusEnum("payment_status").default('PENDING'),
+  stripePaymentIntentId: text("stripe_payment_intent_id"),
+  paidAt: timestamp("paid_at"),
+  costPerDay: decimal("cost_per_day", { precision: 10, scale: 2 }).default("3.00"),
+  totalCost: decimal("total_cost", { precision: 10, scale: 2 }),
+  // Duration
+  startDate: timestamp("start_date").notNull(),
+  endDate: timestamp("end_date").notNull(),
+  durationDays: integer("duration_days").default(1),
+  // Status
+  isActive: boolean("is_active").default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertAdvertisementSchema = createInsertSchema(advertisements).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
 // Events
 export const events = pgTable("events", {
   id: serial("id").primaryKey(),
@@ -1871,6 +1905,9 @@ export type InsertBusinessHours = z.infer<typeof insertBusinessHoursSchema>;
 
 export type Deal = typeof deals.$inferSelect;
 export type InsertDeal = z.infer<typeof insertDealSchema>;
+
+export type Advertisement = typeof advertisements.$inferSelect;
+export type InsertAdvertisement = z.infer<typeof insertAdvertisementSchema>;
 
 export type Event = typeof events.$inferSelect;
 export type InsertEvent = z.infer<typeof insertEventSchema>;

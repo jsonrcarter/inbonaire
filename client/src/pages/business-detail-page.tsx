@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { useWebSocket } from "@/hooks/use-websocket";
 import { useAuth } from "@/hooks/use-auth";
+import { usePremiumStatus } from "@/hooks/use-premium-status";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { Heart } from "lucide-react";
 import { BookingCalendar } from "@/components/booking-calendar";
@@ -71,6 +72,9 @@ export default function BusinessDetailPage() {
   const activeTabs = openTabsStore.tabs.filter(tab => tab.status === 'active');
   const hasAnyActivePoolPayment = activeTabs.some(tab => tab.isPoolPayment);
   const businessId = parseInt(id || '0');
+  
+  // Fetch dynamic premium status based on active paid content (ads, deals, special offers)
+  const { data: premiumStatusData } = usePremiumStatus(businessId > 0 ? businessId : undefined);
   
   // Set current business context when on business page
   useEffect(() => {
@@ -314,7 +318,7 @@ export default function BusinessDetailPage() {
       })(),
       rating: business.avgRating,
       priceRange: business.priceRange || 'MEDIUM',
-      isPremium: business.isPremium,
+      isPremium: premiumStatusData?.isPremium ?? business.isPremium,
       tabsEnabled: business.tabsEnabled || false,
       bookingsEnabled: business.bookingsEnabled || false
     };

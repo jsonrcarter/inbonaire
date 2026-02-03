@@ -3776,6 +3776,184 @@ app.post("/api/business/setup", async (req, res) => {
     }
   });
 
+  // =====================
+  // ADVERTISEMENT ROUTES
+  // =====================
+
+  // Get advertisements by category (for banner display)
+  app.get("/api/advertisements", async (req, res) => {
+    try {
+      const category = req.query.category as string | undefined;
+      let ads;
+      
+      if (category) {
+        ads = await storage.getActiveAdvertisementsByCategory(category.toUpperCase());
+      } else {
+        ads = await storage.getAdvertisements();
+      }
+
+      // Enhance with business info
+      const enhancedAds = await Promise.all(ads.map(async (ad) => {
+        const business = await storage.getBusiness(ad.businessId);
+        return {
+          ...ad,
+          businessName: business?.name || 'Unknown Business',
+          businessLogo: business?.logoUrl || business?.imageUrl
+        };
+      }));
+
+      res.json(enhancedAds);
+    } catch (error) {
+      console.error("Error fetching advertisements:", error);
+      res.status(500).json({ message: "Failed to fetch advertisements" });
+    }
+  });
+
+  // Get advertisements by business (for business owner)
+  app.get("/api/businesses/:businessId/advertisements", async (req, res) => {
+    try {
+      const businessId = parseInt(req.params.businessId);
+      const ads = await storage.getAdvertisementsByBusiness(businessId);
+      res.json(ads);
+    } catch (error) {
+      console.error("Error fetching business advertisements:", error);
+      res.status(500).json({ message: "Failed to fetch business advertisements" });
+    }
+  });
+
+  // Create advertisement (requires business owner or admin)
+  app.post("/api/advertisements", async (req, res) => {
+    if (!req.isAuthenticated()) return res.sendStatus(401);
+    try {
+      const { businessId, title, description, imageUrl, link, category, startDate, endDate, durationDays } = req.body;
+      
+      // Validate required fields
+      if (!businessId || !title || !imageUrl || !category || !startDate || !endDate) {
+        return res.status(400).json({ message: "Missing required fields: businessId, title, imageUrl, category, startDate, endDate" });
+      }
+      
+      // Verify user owns this business or is admin
+      const userBusinesses = await storage.getBusinessesByOwner(req.user.id);
+      const isOwner = userBusinesses.some(b => b.id === businessId);
+      const isAdmin = req.user.role === 'admin' || req.user.role === 'super_admin';
+      
+      if (!isOwner && !isAdmin) {
+        return res.status(403).json({ message: "You do not have permission to create ads for this business" });
+      }
+      
+      // Create with PENDING payment status (only Stripe webhook or admin can set to PAID)
+      const ad = await storage.createAdvertisement({
+        businessId,
+        title,
+        description,
+        imageUrl,
+        link,
+        category,
+        startDate: new Date(startDate),
+        endDate: new Date(endDate),
+        durationDays: durationDays || 1,
+        paymentStatus: 'PENDING', // Always start as PENDING
+        isActive: false, // Not active until payment confirmed
+      });
+      
+      res.status(201).json(ad);
+    } catch (error) {
+      console.error("Error creating advertisement:", error);
+      res.status(500).json({ message: "Failed to create advertisement" });
+    }
+  });
+
+  // Update advertisement (owner or admin only, cannot change paymentStatus)
+  app.patch("/api/advertisements/:id", async (req, res) => {
+    if (!req.isAuthenticated()) return res.sendStatus(401);
+    try {
+      const id = parseInt(req.params.id);
+      const existingAd = await storage.getAdvertisement(id);
+      
+      if (!existingAd) {
+        return res.status(404).json({ message: "Advertisement not found" });
+      }
+      
+      // Verify user owns this business or is admin
+      const userBusinesses = await storage.getBusinessesByOwner(req.user.id);
+      const isOwner = userBusinesses.some(b => b.id === existingAd.businessId);
+      const isAdmin = req.user.role === 'admin' || req.user.role === 'super_admin';
+      
+      if (!isOwner && !isAdmin) {
+        return res.status(403).json({ message: "You do not have permission to update this advertisement" });
+      }
+      
+      // Strip out fields that only admin/payment system can modify
+      const { paymentStatus, paidAt, stripePaymentIntentId, ...allowedUpdates } = req.body;
+      
+      // Only admin can modify payment-related fields
+      const updateData = isAdmin 
+        ? req.body 
+        : allowedUpdates;
+      
+      const ad = await storage.updateAdvertisement(id, updateData);
+      res.json(ad);
+    } catch (error) {
+      console.error("Error updating advertisement:", error);
+      res.status(500).json({ message: "Failed to update advertisement" });
+    }
+  });
+
+  // Delete advertisement (owner or admin only)
+  app.delete("/api/advertisements/:id", async (req, res) => {
+    if (!req.isAuthenticated()) return res.sendStatus(401);
+    try {
+      const id = parseInt(req.params.id);
+      const existingAd = await storage.getAdvertisement(id);
+      
+      if (!existingAd) {
+        return res.status(404).json({ message: "Advertisement not found" });
+      }
+      
+      // Verify user owns this business or is admin
+      const userBusinesses = await storage.getBusinessesByOwner(req.user.id);
+      const isOwner = userBusinesses.some(b => b.id === existingAd.businessId);
+      const isAdmin = req.user.role === 'admin' || req.user.role === 'super_admin';
+      
+      if (!isOwner && !isAdmin) {
+        return res.status(403).json({ message: "You do not have permission to delete this advertisement" });
+      }
+      
+      await storage.deleteAdvertisement(id);
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error deleting advertisement:", error);
+      res.status(500).json({ message: "Failed to delete advertisement" });
+    }
+  });
+
+  // =====================
+  // PREMIUM STATUS ROUTES
+  // =====================
+
+  // Check premium status for a business (dynamic based on active paid content)
+  app.get("/api/businesses/:businessId/premium-status", async (req, res) => {
+    try {
+      const businessId = parseInt(req.params.businessId);
+      const isPremium = await storage.checkBusinessPremiumStatus(businessId);
+      res.json({ businessId, isPremium });
+    } catch (error) {
+      console.error("Error checking premium status:", error);
+      res.status(500).json({ message: "Failed to check premium status" });
+    }
+  });
+
+  // Get all businesses with active premium status
+  app.get("/api/premium-businesses", async (req, res) => {
+    try {
+      const businessIds = await storage.getBusinessesWithActivePaidContent();
+      res.json({ premiumBusinessIds: businessIds });
+    } catch (error) {
+      console.error("Error fetching premium businesses:", error);
+      res.status(500).json({ message: "Failed to fetch premium businesses" });
+    }
+  });
+
   // Get business order settings
   app.get("/api/businesses/:businessId/order-settings", async (req, res) => {
     try {
