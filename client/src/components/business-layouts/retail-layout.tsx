@@ -329,13 +329,6 @@ export function RetailLayout({
 
       {/* Action Buttons */}
       <div className="flex flex-wrap gap-3">
-        <Button 
-          className="flex items-center gap-2"
-        >
-          <ShoppingCart className="h-4 w-4" />
-          Shop Now
-        </Button>
-        
         <Button variant="outline" className="flex items-center gap-2">
           <Heart className="h-4 w-4" />
           Save to Favorites
