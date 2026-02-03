@@ -1212,6 +1212,160 @@ export function ChefProfileEditor({
   );
 }
 
+interface ManagerProfileEditorProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  businessId: number;
+  currentManagerName: string;
+  currentManagerBio: string;
+  currentManagerPhoto: string;
+  onSaved?: () => void;
+}
+
+export function ManagerProfileEditor({
+  open,
+  onOpenChange,
+  businessId,
+  currentManagerName,
+  currentManagerBio,
+  currentManagerPhoto,
+  onSaved
+}: ManagerProfileEditorProps) {
+  const { toast } = useToast();
+  const [managerName, setManagerName] = useState(currentManagerName);
+  const [managerBio, setManagerBio] = useState(currentManagerBio);
+  const [managerPhoto, setManagerPhoto] = useState(currentManagerPhoto);
+  const [isSaving, setIsSaving] = useState(false);
+  const fileInputRef = { current: null as HTMLInputElement | null };
+
+  const { uploadFile, isUploading } = useUpload({
+    onSuccess: (response) => {
+      setManagerPhoto(response.objectPath);
+      toast({ title: "Photo uploaded successfully" });
+    },
+    onError: (error) => {
+      toast({ title: "Upload failed", description: error.message, variant: "destructive" });
+    }
+  });
+
+  useEffect(() => {
+    setManagerName(currentManagerName);
+    setManagerBio(currentManagerBio);
+    setManagerPhoto(currentManagerPhoto);
+  }, [currentManagerName, currentManagerBio, currentManagerPhoto, open]);
+
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      if (!file.type.startsWith('image/')) {
+        toast({ title: "Please select an image file", variant: "destructive" });
+        return;
+      }
+      await uploadFile(file);
+    }
+    if (e.target) e.target.value = '';
+  };
+
+  const handleSave = async () => {
+    setIsSaving(true);
+    try {
+      await apiRequest("PATCH", `/api/businesses/${businessId}`, {
+        managerName,
+        managerBio,
+        managerPhotoUrl: managerPhoto
+      });
+      queryClient.invalidateQueries({ queryKey: [`/api/businesses/${businessId}`] });
+      toast({ title: "Manager profile updated" });
+      onOpenChange(false);
+      onSaved?.();
+    } catch (error) {
+      toast({ title: "Failed to save changes", variant: "destructive" });
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle>Edit Manager Profile</DialogTitle>
+        </DialogHeader>
+        <div className="space-y-4 py-4">
+          <div>
+            <Label htmlFor="managerName">Manager Name</Label>
+            <Input
+              id="managerName"
+              value={managerName}
+              onChange={(e) => setManagerName(e.target.value)}
+              placeholder="Manager's name"
+              className="mt-1.5"
+              data-testid="input-manager-name"
+            />
+          </div>
+          <div>
+            <Label htmlFor="managerBio">Bio</Label>
+            <Textarea
+              id="managerBio"
+              value={managerBio}
+              onChange={(e) => setManagerBio(e.target.value)}
+              placeholder="Brief bio about the manager..."
+              className="min-h-[100px] mt-1.5"
+              data-testid="textarea-manager-bio"
+            />
+          </div>
+          <div>
+            <Label>Photo</Label>
+            <div className="flex items-center gap-4 mt-1.5">
+              {managerPhoto && (
+                <img 
+                  src={managerPhoto} 
+                  alt="Manager" 
+                  className="w-16 h-24 object-cover rounded-lg"
+                />
+              )}
+              <div className="flex-1">
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  ref={(el) => { fileInputRef.current = el; }}
+                  onChange={handleFileUpload}
+                  data-testid="input-manager-photo-file"
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => fileInputRef.current?.click()}
+                  disabled={isUploading}
+                  data-testid="button-upload-manager-photo"
+                >
+                  {isUploading ? (
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  ) : (
+                    <Camera className="mr-2 h-4 w-4" />
+                  )}
+                  Upload Photo
+                </Button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => onOpenChange(false)} data-testid="button-cancel-manager">
+            Cancel
+          </Button>
+          <Button onClick={handleSave} disabled={isSaving} data-testid="button-save-manager">
+            {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            Save Changes
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 interface PriceRangeEditorProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;

@@ -44,6 +44,7 @@ import {
   Heart,
   Play,
   Check,
+  CheckCircle,
   Settings2,
   Leaf,
   Ban,
@@ -154,6 +155,7 @@ interface RestaurantLayoutProps {
   onEditSocialMedia?: () => void;
   onEditTakeout?: () => void;
   onEditLogo?: () => void;
+  onEditManager?: () => void;
 }
 
 // Gallery Content Component with auto-scroll to selected photo
@@ -227,7 +229,8 @@ export function RestaurantLayout({
   onEditLocation,
   onEditSocialMedia,
   onEditTakeout,
-  onEditLogo
+  onEditLogo,
+  onEditManager
 }: RestaurantLayoutProps) {
   const { user } = useAuth();
   const { toast } = useToast();
@@ -1025,8 +1028,45 @@ export function RestaurantLayout({
             </CardContent>
           </Card>
 
-          {/* Card 4: Latest Updates & Promos (Right) */}
-          <Card>
+          {/* Card 4: Meet Our Manager (Right) - similar to Chef but for Manager */}
+          {((business as any).managerName || (ownerVerified && onEditManager)) && (
+            <Card>
+              <CardHeader>
+                <div className="flex items-center justify-between">
+                  <CardTitle>Meet Our Manager</CardTitle>
+                  {ownerVerified && onEditManager && (
+                    <Button variant="ghost" size="sm" onClick={onEditManager} data-testid="button-edit-manager">
+                      <Pencil className="h-4 w-4 mr-1" />
+                      <span className="hidden sm:inline">Edit</span>
+                    </Button>
+                  )}
+                </div>
+              </CardHeader>
+              <CardContent>
+                <div className="flex gap-4">
+                  <div className="w-24 h-36 flex-shrink-0">
+                    <img 
+                      src={(business as any).managerPhotoUrl || "https://images.unsplash.com/photo-1560250097-0b93528c311a?w=200&h=300&fit=crop&auto=format&q=80"}
+                      alt="Restaurant Manager"
+                      className="w-full h-full object-cover rounded-lg"
+                    />
+                  </div>
+                  <div className="flex-1">
+                    <h4 className="font-semibold mb-2">{(business as any).managerName || "Restaurant Manager"}</h4>
+                    <p className="text-sm text-muted-foreground leading-relaxed">
+                      {(business as any).managerBio || "Our experienced manager ensures every guest receives exceptional service. With a passion for hospitality and attention to detail, they lead our team to create memorable dining experiences."}
+                    </p>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          )}
+        </div>
+
+        {/* Extra Row for Updates if Manager is shown */}
+        <div className="grid grid-cols-2 gap-6">
+          {/* Card 5: Latest Updates & Promos (spans full if no manager, else left) */}
+          <Card className={!((business as any).managerName || (ownerVerified && onEditManager)) ? "col-span-2" : ""}>
             <CardHeader>
               <CardTitle>Latest Updates & Deals</CardTitle>
             </CardHeader>
@@ -1196,6 +1236,40 @@ export function RestaurantLayout({
           </Card>
         );
       })()}
+
+      {/* Features & Amenities Section */}
+      {(((business as any).features && (business as any).features.length > 0) || (ownerVerified && onEditFeatures)) && (
+        <Card>
+          <CardHeader>
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <CheckCircle className="h-5 w-5" />
+                <CardTitle>Features & Amenities</CardTitle>
+              </div>
+              {ownerVerified && onEditFeatures && (
+                <Button variant="ghost" size="sm" onClick={onEditFeatures} data-testid="button-edit-features">
+                  <Pencil className="h-4 w-4 mr-1" />
+                  <span className="hidden sm:inline">Edit</span>
+                </Button>
+              )}
+            </div>
+          </CardHeader>
+          <CardContent>
+            {(business as any).features && (business as any).features.length > 0 ? (
+              <div className="flex flex-wrap gap-2">
+                {(business as any).features.map((feature: string, index: number) => (
+                  <Badge key={index} variant="secondary" className="flex items-center gap-1">
+                    <CheckCircle className="h-3 w-3 text-green-500" />
+                    {feature}
+                  </Badge>
+                ))}
+              </div>
+            ) : (
+              <p className="text-sm text-muted-foreground">No features added yet.</p>
+            )}
+          </CardContent>
+        </Card>
+      )}
 
       {/* Special Offers Section */}
       <SpecialOfferSection
@@ -1556,6 +1630,40 @@ export function RestaurantLayout({
             </div>
           </CardContent>
         </Card>
+
+        {/* Card 4: Meet Our Manager (Mobile) */}
+        {((business as any).managerName || (ownerVerified && onEditManager)) && (
+          <Card>
+            <CardHeader>
+              <div className="flex items-center justify-between">
+                <CardTitle>Meet Our Manager</CardTitle>
+                {ownerVerified && onEditManager && (
+                  <Button variant="ghost" size="sm" onClick={onEditManager} data-testid="button-edit-manager-mobile">
+                    <Pencil className="h-4 w-4 mr-1" />
+                    <span className="hidden sm:inline">Edit</span>
+                  </Button>
+                )}
+              </div>
+            </CardHeader>
+            <CardContent>
+              <div className="flex gap-4">
+                <div className="w-24 h-36 flex-shrink-0">
+                  <img 
+                    src={(business as any).managerPhotoUrl || "https://images.unsplash.com/photo-1560250097-0b93528c311a?w=200&h=300&fit=crop&auto=format&q=80"}
+                    alt="Restaurant Manager"
+                    className="w-full h-full object-cover rounded-lg"
+                  />
+                </div>
+                <div className="flex-1">
+                  <h4 className="font-semibold mb-2">{(business as any).managerName || "Restaurant Manager"}</h4>
+                  <p className="text-sm text-muted-foreground leading-relaxed">
+                    {(business as any).managerBio || "Our experienced manager ensures every guest receives exceptional service. With a passion for hospitality and attention to detail, they lead our team to create memorable dining experiences."}
+                  </p>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        )}
       </div>
 
       {/* Customer Reviews - Mobile Only (hidden on tablet/desktop as it's combined in Location & Reviews) */}

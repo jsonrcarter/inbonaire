@@ -18,6 +18,7 @@ import {
   HeroImageEditor,
   KeyFeaturesEditor,
   ChefProfileEditor,
+  ManagerProfileEditor,
   TakeoutEditor,
   PriceRangeEditor,
   LocationEditor,
@@ -46,6 +47,7 @@ export default function BusinessProfilePage() {
   const [isSocialMediaEditorOpen, setIsSocialMediaEditorOpen] = useState(false);
   const [isTakeoutEditorOpen, setIsTakeoutEditorOpen] = useState(false);
   const [isLogoEditorOpen, setIsLogoEditorOpen] = useState(false);
+  const [isManagerEditorOpen, setIsManagerEditorOpen] = useState(false);
   const [isBookingOpen, setIsBookingOpen] = useState(false);
 
   const { data: businessData, isLoading } = useQuery<{ businessAccount: any; business: any }>({
@@ -105,6 +107,9 @@ export default function BusinessProfilePage() {
             onEditSocialMedia={() => setIsSocialMediaEditorOpen(true)}
             onEditTakeout={() => setIsTakeoutEditorOpen(true)}
             onEditLogo={() => setIsLogoEditorOpen(true)}
+            onEditManager={() => setIsManagerEditorOpen(true)}
+            onEditContact={() => setIsContactEditorOpen(true)}
+            onEditLocation={() => setIsLocationEditorOpen(true)}
             onReserveTable={() => setIsBookingOpen(true)}
           />
         );
@@ -123,6 +128,9 @@ export default function BusinessProfilePage() {
             onEditPriceRange={() => setIsPriceRangeEditorOpen(true)}
             onEditSocialMedia={() => setIsSocialMediaEditorOpen(true)}
             onEditLogo={() => setIsLogoEditorOpen(true)}
+            onEditContact={() => setIsContactEditorOpen(true)}
+            onEditManager={() => setIsManagerEditorOpen(true)}
+            onEditLocation={() => setIsLocationEditorOpen(true)}
           />
         );
       case "SERVICE":
@@ -140,6 +148,9 @@ export default function BusinessProfilePage() {
             onEditPriceRange={() => setIsPriceRangeEditorOpen(true)}
             onEditSocialMedia={() => setIsSocialMediaEditorOpen(true)}
             onEditLogo={() => setIsLogoEditorOpen(true)}
+            onEditContact={() => setIsContactEditorOpen(true)}
+            onEditManager={() => setIsManagerEditorOpen(true)}
+            onEditLocation={() => setIsLocationEditorOpen(true)}
             onBookService={() => setIsBookingOpen(true)}
             onViewCalendar={() => setIsBookingOpen(true)}
           />
@@ -227,6 +238,14 @@ export default function BusinessProfilePage() {
         currentChefName={business.chefName || ""}
         currentChefBio={business.chefBio || ""}
         currentChefPhoto={business.chefPhoto || ""}
+      />
+      <ManagerProfileEditor
+        open={isManagerEditorOpen}
+        onOpenChange={setIsManagerEditorOpen}
+        businessId={business.id}
+        currentManagerName={business.managerName || ""}
+        currentManagerBio={business.managerBio || ""}
+        currentManagerPhoto={business.managerPhotoUrl || ""}
       />
       <PriceRangeEditor
         open={isPriceRangeEditorOpen}
