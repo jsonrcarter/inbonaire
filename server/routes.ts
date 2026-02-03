@@ -3832,6 +3832,163 @@ app.post("/api/business/setup", async (req, res) => {
     }
   });
 
+  // ============================================
+  // SPECIAL OFFER PAYMENT ROUTES ($3/day)
+  // ============================================
+  const SPECIAL_OFFER_PRICE_PER_DAY = 3.00;
+
+  // Create payment intent for a special offer
+  app.post("/api/special-offers/create-payment-intent", authMiddleware, async (req, res) => {
+    try {
+      const { dealId } = req.body;
+
+      if (!dealId) {
+        return res.status(400).json({ error: "Deal ID is required" });
+      }
+
+      const deal = await storage.getDeal(dealId);
+      if (!deal) {
+        return res.status(404).json({ error: "Deal not found" });
+      }
+
+      // Check if user owns the business
+      const business = await storage.getBusiness(deal.businessId);
+      if (!business) {
+        return res.status(404).json({ error: "Business not found" });
+      }
+
+      if (business.ownerId !== req.user.id && req.user.role !== "SUPERADMIN") {
+        return res.status(403).json({ error: "You do not have permission to pay for this offer" });
+      }
+
+      // Calculate total cost based on duration
+      const durationDays = deal.durationDays || 1;
+      const totalCost = durationDays * SPECIAL_OFFER_PRICE_PER_DAY;
+
+      // Get or create Stripe customer
+      const user = await storage.getUser(req.user.id);
+      let customerId = user?.stripeCustomerId;
+
+      if (!customerId && stripe) {
+        const customer = await stripe.customers.create({
+          email: user?.email || '',
+          name: user?.fullName || user?.username || '',
+          metadata: {
+            userId: req.user.id.toString()
+          }
+        });
+        customerId = customer.id;
+        await storage.updateUser(req.user.id, { stripeCustomerId: customerId });
+      }
+
+      if (!stripe) {
+        return res.status(500).json({ error: "Payment system not configured" });
+      }
+
+      // Create payment intent
+      const paymentIntent = await stripe.paymentIntents.create({
+        amount: Math.round(totalCost * 100), // Convert to cents
+        currency: 'usd',
+        customer: customerId || undefined,
+        metadata: {
+          dealId: deal.id.toString(),
+          businessId: business.id.toString(),
+          durationDays: durationDays.toString(),
+          type: 'special_offer'
+        }
+      });
+
+      // Update deal with payment intent ID
+      await storage.updateDeal(deal.id, {
+        stripePaymentIntentId: paymentIntent.id,
+        totalCost: totalCost.toString(),
+        paymentStatus: 'PENDING'
+      });
+
+      res.json({
+        clientSecret: paymentIntent.client_secret,
+        paymentIntentId: paymentIntent.id,
+        amount: totalCost,
+        durationDays
+      });
+    } catch (error) {
+      console.error("Error creating special offer payment intent:", error);
+      res.status(500).json({ error: "Failed to create payment intent" });
+    }
+  });
+
+  // Confirm payment for special offer
+  app.post("/api/special-offers/confirm-payment", authMiddleware, async (req, res) => {
+    try {
+      const { dealId, paymentIntentId } = req.body;
+
+      if (!dealId || !paymentIntentId) {
+        return res.status(400).json({ error: "Deal ID and payment intent ID are required" });
+      }
+
+      const deal = await storage.getDeal(dealId);
+      if (!deal) {
+        return res.status(404).json({ error: "Deal not found" });
+      }
+
+      // Verify ownership
+      const business = await storage.getBusiness(deal.businessId);
+      if (!business || (business.ownerId !== req.user.id && req.user.role !== "SUPERADMIN")) {
+        return res.status(403).json({ error: "Access denied" });
+      }
+
+      if (!stripe) {
+        return res.status(500).json({ error: "Payment system not configured" });
+      }
+
+      // Verify payment with Stripe
+      const paymentIntent = await stripe.paymentIntents.retrieve(paymentIntentId);
+
+      if (paymentIntent.status === 'succeeded') {
+        // Calculate valid until date
+        const durationDays = deal.durationDays || 1;
+        const validUntil = new Date();
+        validUntil.setDate(validUntil.getDate() + durationDays);
+
+        // Update deal to active and paid
+        await storage.updateDeal(deal.id, {
+          paymentStatus: 'PAID',
+          paidAt: new Date(),
+          isActive: true,
+          validUntil
+        });
+
+        const updatedDeal = await storage.getDeal(deal.id);
+        res.json({
+          success: true,
+          deal: updatedDeal,
+          message: `Special offer activated for ${durationDays} day${durationDays > 1 ? 's' : ''}`
+        });
+      } else {
+        await storage.updateDeal(deal.id, { paymentStatus: 'FAILED' });
+        res.status(400).json({ error: "Payment not successful", status: paymentIntent.status });
+      }
+    } catch (error) {
+      console.error("Error confirming special offer payment:", error);
+      res.status(500).json({ error: "Failed to confirm payment" });
+    }
+  });
+
+  // Get pricing info for special offers
+  app.get("/api/special-offers/pricing", async (req, res) => {
+    res.json({
+      pricePerDay: SPECIAL_OFFER_PRICE_PER_DAY,
+      currency: 'USD',
+      minDays: 1,
+      maxDays: 30,
+      description: 'Special offers are displayed on your business profile and the shopping page'
+    });
+  });
+
+  // ============================================
+  // END SPECIAL OFFER PAYMENT ROUTES
+  // ============================================
+
   // Promo code validation API - supports both promoCodes table and legacy deals
   app.post("/api/promo/validate", async (req, res) => {
     try {

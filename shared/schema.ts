@@ -267,6 +267,9 @@ export const insertBusinessHoursSchema = createInsertSchema(businessHours).omit(
   id: true,
 });
 
+// Special Offer Payment Status Enum
+export const specialOfferPaymentStatusEnum = pgEnum('special_offer_payment_status', ['PENDING', 'PAID', 'FAILED', 'REFUNDED']);
+
 // Deals/Promotions (Special Offers)
 export const deals = pgTable("deals", {
   id: serial("id").primaryKey(),
@@ -286,6 +289,17 @@ export const deals = pgTable("deals", {
   isActive: boolean("is_active").default(true),
   paidWithAdCredit: boolean("paid_with_ad_credit").default(false),
   colorTheme: text("color_theme").default("pink"), // pink, blue, green, orange, purple
+  // Stripe payment tracking for $3/day special offers
+  paymentStatus: specialOfferPaymentStatusEnum("payment_status").default('PENDING'),
+  stripePaymentIntentId: text("stripe_payment_intent_id"),
+  paidAt: timestamp("paid_at"),
+  totalCost: decimal("total_cost", { precision: 10, scale: 2 }), // durationDays * $3
+  // Additional offer details
+  items: json("items"), // Array of items in the special offer
+  maxQuantity: integer("max_quantity").default(50),
+  soldCount: integer("sold_count").default(0),
+  isFlashSale: boolean("is_flash_sale").default(false),
+  flashSaleEndTime: timestamp("flash_sale_end_time"),
 });
 
 export const insertDealSchema = createInsertSchema(deals).omit({
