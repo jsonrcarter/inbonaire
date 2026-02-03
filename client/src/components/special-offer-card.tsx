@@ -131,7 +131,7 @@ export function SpecialOfferCard({
     <Card className="overflow-hidden hover:shadow-xl transition-all border-0 rounded-xl">
       <div className="relative">
         <div className={cn(
-          "w-full h-44 bg-gradient-to-br flex items-center justify-center relative overflow-hidden",
+          "w-full h-32 bg-gradient-to-br flex items-center justify-center relative overflow-hidden",
           gradientClass
         )}>
           <div className="absolute inset-0 bg-[radial-gradient(circle_at_30%_20%,rgba(255,255,255,0.3),transparent_50%)]" />
@@ -145,34 +145,34 @@ export function SpecialOfferCard({
             />
           ) : (
             <div className="relative z-10 flex flex-col items-center">
-              <Sparkles className="w-16 h-16 text-white drop-shadow-lg animate-pulse" />
-              <Tag className="w-8 h-8 text-white/80 absolute -bottom-1 -right-1" />
+              <Sparkles className="w-12 h-12 text-white drop-shadow-lg animate-pulse" />
+              <Tag className="w-6 h-6 text-white/80 absolute -bottom-1 -right-1" />
             </div>
           )}
         </div>
         
         {savingsPercentage > 0 && (
-          <Badge className="absolute top-3 left-3 bg-white text-purple-600 font-bold text-sm px-3 py-1 shadow-lg border-0">
+          <Badge className="absolute top-2 left-2 bg-white text-purple-600 font-bold text-xs px-2 py-0.5 shadow-lg border-0">
             <span className="mr-1">🔥</span> Save {savingsPercentage}%
           </Badge>
         )}
         
         {isFlashSaleActive && (
-          <div className="absolute top-3 right-3">
+          <div className="absolute top-2 right-2">
             <FlashSaleTimer endTime={offer.flashSaleEndTime!} variant="badge" />
           </div>
         )}
         
         {offer.soldCount !== undefined && offer.maxQuantity && (
-          <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/70 to-transparent p-3 pt-8">
+          <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/70 to-transparent p-2 pt-6">
             <div className="flex items-center gap-2">
-              <div className="flex-1 h-2 bg-white/30 rounded-full overflow-hidden backdrop-blur-sm">
+              <div className="flex-1 h-1.5 bg-white/30 rounded-full overflow-hidden backdrop-blur-sm">
                 <div 
                   className="h-full bg-gradient-to-r from-yellow-400 to-orange-500 rounded-full transition-all duration-500"
                   style={{ width: `${(offer.soldCount / offer.maxQuantity) * 100}%` }}
                 />
               </div>
-              <span className="text-white text-xs font-bold bg-black/40 px-2 py-0.5 rounded-full">
+              <span className="text-white text-[10px] font-bold bg-black/40 px-1.5 py-0.5 rounded-full">
                 {offer.maxQuantity - offer.soldCount} left!
               </span>
             </div>
@@ -180,39 +180,40 @@ export function SpecialOfferCard({
         )}
       </div>
       
-      <CardContent className="p-4 bg-card">
-        <div className="mb-3">
-          <h3 className="font-bold text-lg text-card-foreground">{offer.name}</h3>
+      <CardContent className="p-3 bg-card">
+        <div className="mb-2">
+          <h3 className="font-bold text-base text-card-foreground line-clamp-1">{offer.name}</h3>
           {offer.description && (
-            <p className="text-sm text-muted-foreground line-clamp-2 mt-1">
+            <p className="text-xs text-muted-foreground line-clamp-2 mt-0.5">
               {offer.description}
             </p>
           )}
         </div>
         
-        <div className="flex items-center justify-between py-2 px-3 bg-gradient-to-r from-green-50 to-emerald-50 dark:from-green-950/30 dark:to-emerald-950/30 rounded-lg mb-3">
-          <div className="flex items-baseline gap-2">
-            <span className="text-2xl font-bold bg-gradient-to-r from-green-600 to-emerald-600 bg-clip-text text-transparent">
+        <div className="flex items-center justify-between py-1.5 px-2 bg-gradient-to-r from-green-50 to-emerald-50 dark:from-green-950/30 dark:to-emerald-950/30 rounded-lg mb-2">
+          <div className="flex items-baseline gap-1.5">
+            <span className="text-xl font-bold bg-gradient-to-r from-green-600 to-emerald-600 bg-clip-text text-transparent">
               ${offerPrice.toFixed(2)}
             </span>
-            <span className="text-sm text-muted-foreground line-through">
+            <span className="text-xs text-muted-foreground line-through">
               ${originalTotal.toFixed(2)}
             </span>
           </div>
-          <span className="text-xs font-medium text-emerald-600 dark:text-emerald-400">
+          <span className="text-[10px] font-medium text-emerald-600 dark:text-emerald-400">
             {offer.items?.length || 0} items
           </span>
         </div>
         
         <Button 
+          size="sm"
           className={cn(
-            "w-full font-bold text-white border-0 transition-all hover:scale-[1.02] active:scale-[0.98]",
+            "w-full font-bold text-white text-xs h-8 border-0 transition-all hover:scale-[1.02] active:scale-[0.98]",
             "bg-gradient-to-r shadow-lg",
             gradientClass
           )}
           onClick={handleAddToCart}
         >
-          <ShoppingCart className="w-4 h-4 mr-2" />
+          <ShoppingCart className="w-3.5 h-3.5 mr-1.5" />
           Add to Cart
         </Button>
       </CardContent>
@@ -248,15 +249,15 @@ export function SpecialOffersSection({
       </div>
       
       {variant === "carousel" ? (
-        <div className="flex gap-4 overflow-x-auto pb-4 -mx-4 px-4 scrollbar-thin">
+        <div className="flex gap-3 overflow-x-auto pb-4 -mx-4 px-4 scrollbar-thin">
           {offers.map((offer) => (
-            <div key={offer.id} className="w-[300px] flex-shrink-0">
+            <div key={offer.id} className="w-[240px] flex-shrink-0">
               <SpecialOfferCard offer={offer} />
             </div>
           ))}
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
           {offers.map((offer) => (
             <SpecialOfferCard key={offer.id} offer={offer} />
           ))}
