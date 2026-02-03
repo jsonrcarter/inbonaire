@@ -67,6 +67,12 @@
     "reservations": "Reserveringen",
     "specialOffers": "Speciale Aanbiedingen",
     "loadingDeals": "Speciale aanbiedingen laden...",
+    "noDealsAvailable": "Momenteel geen aanbiedingen beschikbaar",
+    "findRestaurant": "Vind Restaurant",
+    "searchRestaurants": "Zoek naar restaurants...",
+    "clearFilters": "Filters Wissen",
+    "fullMenu": "Volledig Menu",
+    "browseMenuDescription": "Bekijk onze complete selectie gerechten",
     "categories": {
       "localSoulFood": "Lokaal Soul Food",
       "localCuisine": "Lokale Keuken",

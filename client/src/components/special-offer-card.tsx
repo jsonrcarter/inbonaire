@@ -53,9 +53,14 @@ export function SpecialOfferCard({
   const [, navigate] = useLocation();
   const cartStore = useCartStore();
   
-  const savings = offer.originalTotalPrice > 0 ? offer.originalTotalPrice - offer.offerPrice : 0;
-  const savingsPercentage = offer.originalTotalPrice > 0 
-    ? Math.round((savings / offer.originalTotalPrice) * 100) 
+  // Guard against undefined offer data
+  if (!offer) return null;
+  
+  const originalTotal = offer.originalTotalPrice ?? 0;
+  const offerPrice = offer.offerPrice ?? 0;
+  const savings = originalTotal > 0 ? originalTotal - offerPrice : 0;
+  const savingsPercentage = originalTotal > 0 
+    ? Math.round((savings / originalTotal) * 100) 
     : 0;
   
   const isFlashSaleActive = offer.isFlashSale && offer.flashSaleEndTime && 
@@ -67,11 +72,12 @@ export function SpecialOfferCard({
     const businessId = offer.businessId || 999;
     const businessName = offer.businessName || "Special Offer";
     
-    offer.items.forEach((item) => {
+    offer.items?.forEach((item) => {
+      const priceRatio = originalTotal > 0 ? offerPrice / originalTotal : 1;
       cartStore.addItem({
         menuItemId: item.id,
         name: item.name,
-        price: item.originalPrice * (offer.offerPrice / offer.originalTotalPrice),
+        price: item.originalPrice * priceRatio,
         quantity: item.quantity,
         businessId: businessId,
         businessName: businessName,
@@ -107,14 +113,14 @@ export function SpecialOfferCard({
           <h4 className="font-bold text-sm line-clamp-1">{offer.name}</h4>
           <div className="flex items-center gap-2 mt-1">
             <span className="text-xs text-muted-foreground line-through">
-              ${offer.originalTotalPrice.toFixed(2)}
+              ${originalTotal.toFixed(2)}
             </span>
             <span className="font-bold text-sm bg-gradient-to-r from-green-500 to-emerald-600 bg-clip-text text-transparent">
-              ${offer.offerPrice.toFixed(2)}
+              ${offerPrice.toFixed(2)}
             </span>
           </div>
           <p className="text-xs text-muted-foreground">
-            {offer.items.length} items included
+            {offer.items?.length || 0} items included
           </p>
         </CardContent>
       </Card>
@@ -187,14 +193,14 @@ export function SpecialOfferCard({
         <div className="flex items-center justify-between py-2 px-3 bg-gradient-to-r from-green-50 to-emerald-50 dark:from-green-950/30 dark:to-emerald-950/30 rounded-lg mb-3">
           <div className="flex items-baseline gap-2">
             <span className="text-2xl font-bold bg-gradient-to-r from-green-600 to-emerald-600 bg-clip-text text-transparent">
-              ${offer.offerPrice.toFixed(2)}
+              ${offerPrice.toFixed(2)}
             </span>
             <span className="text-sm text-muted-foreground line-through">
-              ${offer.originalTotalPrice.toFixed(2)}
+              ${originalTotal.toFixed(2)}
             </span>
           </div>
           <span className="text-xs font-medium text-emerald-600 dark:text-emerald-400">
-            {offer.items.length} items
+            {offer.items?.length || 0} items
           </span>
         </div>
         

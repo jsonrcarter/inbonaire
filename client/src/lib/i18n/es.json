@@ -67,6 +67,12 @@
     "reservations": "Reservas",
     "specialOffers": "Ofertas Especiales",
     "loadingDeals": "Cargando ofertas especiales...",
+    "noDealsAvailable": "No hay ofertas disponibles en este momento",
+    "findRestaurant": "Buscar Restaurante",
+    "searchRestaurants": "Buscar restaurantes...",
+    "clearFilters": "Limpiar Filtros",
+    "fullMenu": "Menú Completo",
+    "browseMenuDescription": "Explora nuestra selección completa de platos",
     "categories": {
       "localSoulFood": "Comida Criolla Local",
       "localCuisine": "Cocina Local",

@@ -67,6 +67,12 @@
     "reservations": "Reservashonnan",
     "specialOffers": "Ofertonan Spesial",
     "loadingDeals": "Kargando ofertonan spesial...",
+    "noDealsAvailable": "No tin oferta disponibel awor",
+    "findRestaurant": "Buska Restorant",
+    "searchRestaurants": "Buska restorantnan...",
+    "clearFilters": "Kita Filtronan",
+    "fullMenu": "Menu Kompleto",
+    "browseMenuDescription": "Mira nos selekshon kompleto di kuminda",
     "categories": {
       "localSoulFood": "Kuminda Lokal Soul Food",
       "localCuisine": "Kuminda Lokal",
