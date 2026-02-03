@@ -69,6 +69,7 @@
     "loadingDeals": "Cargando ofertas especiales...",
     "categories": {
       "localSoulFood": "Comida Criolla Local",
+      "localCuisine": "Cocina Local",
       "fineDining": "Alta Cocina",
       "international": "Internacional",
       "fastFood": "Comida Rápida",
@@ -81,7 +82,24 @@
     "specialOffers": "Ofertas Especiales",
     "loadingOffers": "Cargando ofertas...",
     "noOffersAvailable": "No hay ofertas disponibles en este momento",
+    "noShopsFound": "No se encontraron tiendas",
     "bundleDeals": "Paquetes de Ofertas"
+  },
+  "location": {
+    "currentlyServing": "Actualmente sirviendo",
+    "moreLocations": "Más ubicaciones"
+  },
+  "filters": {
+    "title": "Filtros",
+    "priceRange": "Rango de Precio",
+    "minRating": "Calificación Mínima",
+    "inStockOnly": "Solo En Stock",
+    "sortBy": "Ordenar Por",
+    "sortDefault": "Predeterminado",
+    "sortPriceLow": "Precio: Menor a Mayor",
+    "sortPriceHigh": "Precio: Mayor a Menor",
+    "sortRating": "Mejor Calificado",
+    "sortNewest": "Más Reciente"
   },
   "services": {
     "specialOffers": "Ofertas Especiales",

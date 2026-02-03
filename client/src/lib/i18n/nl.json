@@ -69,6 +69,7 @@
     "loadingDeals": "Speciale aanbiedingen laden...",
     "categories": {
       "localSoulFood": "Lokaal Soul Food",
+      "localCuisine": "Lokale Keuken",
       "fineDining": "Fine Dining",
       "international": "Internationaal",
       "fastFood": "Fast Food",
@@ -81,7 +82,24 @@
     "specialOffers": "Speciale Aanbiedingen",
     "loadingOffers": "Aanbiedingen laden...",
     "noOffersAvailable": "Momenteel geen aanbiedingen beschikbaar",
+    "noShopsFound": "Geen winkels gevonden",
     "bundleDeals": "Bundel Aanbiedingen"
+  },
+  "location": {
+    "currentlyServing": "Momenteel bedienen",
+    "moreLocations": "Meer locaties"
+  },
+  "filters": {
+    "title": "Filters",
+    "priceRange": "Prijsbereik",
+    "minRating": "Minimale Beoordeling",
+    "inStockOnly": "Alleen Op Voorraad",
+    "sortBy": "Sorteren Op",
+    "sortDefault": "Standaard",
+    "sortPriceLow": "Prijs: Laag naar Hoog",
+    "sortPriceHigh": "Prijs: Hoog naar Laag",
+    "sortRating": "Hoogst Beoordeeld",
+    "sortNewest": "Nieuwste Eerst"
   },
   "services": {
     "specialOffers": "Speciale Aanbiedingen",

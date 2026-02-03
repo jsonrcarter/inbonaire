@@ -69,6 +69,7 @@
     "loadingDeals": "Kargando ofertonan spesial...",
     "categories": {
       "localSoulFood": "Kuminda Lokal Soul Food",
+      "localCuisine": "Kuminda Lokal",
       "fineDining": "Alta Kusina",
       "international": "Internashonal",
       "fastFood": "Fast Food",
@@ -81,7 +82,24 @@
     "specialOffers": "Ofertonan Spesial",
     "loadingOffers": "Kargando ofertonan...",
     "noOffersAvailable": "No tin ofertonan disponibel awor",
+    "noShopsFound": "No a haña tenda",
     "bundleDeals": "Paketenan di Oferta"
+  },
+  "location": {
+    "currentlyServing": "Ta sirbi awor",
+    "moreLocations": "Mas lugá"
+  },
+  "filters": {
+    "title": "Filtronan",
+    "priceRange": "Range di Preis",
+    "minRating": "Minimo Rating",
+    "inStockOnly": "Solamente den Stock",
+    "sortBy": "Ordená pa",
+    "sortDefault": "Por Defecto",
+    "sortPriceLow": "Preis: Bou pa Haltu",
+    "sortPriceHigh": "Preis: Haltu pa Bou",
+    "sortRating": "Miho Rating",
+    "sortNewest": "Mas Nobo Promé"
   },
   "services": {
     "specialOffers": "Ofertonan Spesial",

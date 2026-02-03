@@ -77,6 +77,7 @@
     "browseMenuDescription": "Browse our complete selection of dishes",
     "categories": {
       "localSoulFood": "Local Soul Food",
+      "localCuisine": "Local Cuisine",
       "fineDining": "Fine Dining",
       "international": "International",
       "fastFood": "Fast Food",
@@ -89,7 +90,24 @@
     "specialOffers": "Special Offers",
     "loadingOffers": "Loading special offers...",
     "noOffersAvailable": "No offers available at the moment",
+    "noShopsFound": "No shops found",
     "bundleDeals": "Bundle Deals"
+  },
+  "location": {
+    "currentlyServing": "Currently serving",
+    "moreLocations": "More locations"
+  },
+  "filters": {
+    "title": "Filters",
+    "priceRange": "Price Range",
+    "minRating": "Minimum Rating",
+    "inStockOnly": "In Stock Only",
+    "sortBy": "Sort By",
+    "sortDefault": "Default",
+    "sortPriceLow": "Price: Low to High",
+    "sortPriceHigh": "Price: High to Low",
+    "sortRating": "Highest Rated",
+    "sortNewest": "Newest First"
   },
   "services": {
     "specialOffers": "Special Offers",
