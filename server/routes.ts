@@ -984,32 +984,84 @@ async function seedDatabase() {
       category: "CLEANING"
     });
 
-    // Seed deals
+    // Seed special offers (deals) with full enhancement fields for proper display
+    // Restaurant special offers
     await storage.createDeal({
       businessId: oceanViewRestaurant.id,
       title: "Seafood Special",
-      description: "Enjoy our special seafood platter at a discounted price.",
+      description: "Enjoy our special seafood platter at a discounted price. Fresh catch of the day!",
       imageUrl: "https://images.unsplash.com/photo-1600891964599-f61ba0e24092",
       discount: "20% OFF",
-      validUntil: addDays(new Date(), 30) // 30 days from now
+      validUntil: addDays(new Date(), 30),
+      isActive: true,
+      paymentStatus: 'PAID',
+      paidAt: new Date(),
+      colorTheme: "blue",
+      originalPrice: "45.00",
+      dealPrice: "36.00",
+      durationDays: 30,
+      totalCost: "90.00",
+      maxQuantity: 50,
+      soldCount: 12
+    });
+
+    await storage.createDeal({
+      businessId: oceanViewRestaurant.id,
+      title: "Happy Hour Appetizers",
+      description: "Half price on all appetizers from 4-6 PM daily. Perfect for sunset dining!",
+      imageUrl: "https://images.unsplash.com/photo-1541014741259-de529411b96a",
+      discount: "50% OFF",
+      validUntil: addDays(new Date(), 14),
+      isActive: true,
+      paymentStatus: 'PAID',
+      paidAt: new Date(),
+      colorTheme: "orange",
+      originalPrice: "24.00",
+      dealPrice: "12.00",
+      durationDays: 14,
+      totalCost: "42.00",
+      isFlashSale: true,
+      flashSaleEndTime: addDays(new Date(), 3),
+      maxQuantity: 100,
+      soldCount: 28
     });
 
     await storage.createDeal({
       businessId: islandCafe.id,
       title: "Weekend Brunch",
-      description: "Special weekend brunch menu with complimentary mimosa.",
+      description: "Special weekend brunch menu with complimentary mimosa. Includes eggs, pancakes, and more!",
       imageUrl: "https://images.unsplash.com/photo-1414235077428-338989a2e8c0",
       discount: "15% OFF",
-      validUntil: addDays(new Date(), 45) // 45 days from now
+      validUntil: addDays(new Date(), 45),
+      isActive: true,
+      paymentStatus: 'PAID',
+      paidAt: new Date(),
+      colorTheme: "green",
+      originalPrice: "28.00",
+      dealPrice: "23.80",
+      durationDays: 45,
+      totalCost: "135.00",
+      maxQuantity: 75,
+      soldCount: 19
     });
 
     await storage.createDeal({
       businessId: beachBar.id,
       title: "Sunset Cocktails",
-      description: "Buy one, get one free on all cocktails during happy hour.",
+      description: "Buy one, get one free on all cocktails during happy hour. Best views on the island!",
       imageUrl: "https://images.unsplash.com/photo-1565299585323-38d6b0865b47",
       discount: "BOGO",
-      validUntil: addDays(new Date(), 60) // 60 days from now
+      validUntil: addDays(new Date(), 60),
+      isActive: true,
+      paymentStatus: 'PAID',
+      paidAt: new Date(),
+      colorTheme: "pink",
+      originalPrice: "16.00",
+      dealPrice: "8.00",
+      durationDays: 60,
+      totalCost: "180.00",
+      maxQuantity: 200,
+      soldCount: 67
     });
 
     await storage.createDeal({
@@ -1018,17 +1070,80 @@ async function seedDatabase() {
       description: "Experience our 5-course plant-based tasting menu featuring local and sustainable ingredients.",
       imageUrl: "https://images.unsplash.com/photo-1543362906-acfc16c67564",
       discount: "25% OFF",
-      validUntil: addDays(new Date(), 40) // 40 days from now
+      validUntil: addDays(new Date(), 40),
+      isActive: true,
+      paymentStatus: 'PAID',
+      paidAt: new Date(),
+      colorTheme: "green",
+      originalPrice: "55.00",
+      dealPrice: "41.25",
+      durationDays: 40,
+      totalCost: "120.00",
+      dietaryTags: ["vegan", "gluten-free", "organic"],
+      maxQuantity: 40,
+      soldCount: 8
     });
 
-    // Shop deals
+    await storage.createDeal({
+      businessId: flamingoBistro.id,
+      title: "Wine Pairing Dinner",
+      description: "4-course dinner with premium wine pairings. An unforgettable culinary experience!",
+      imageUrl: "https://images.unsplash.com/photo-1510812431401-41d2bd2722f3",
+      discount: "30% OFF",
+      validUntil: addDays(new Date(), 21),
+      isActive: true,
+      paymentStatus: 'PAID',
+      paidAt: new Date(),
+      colorTheme: "purple",
+      originalPrice: "120.00",
+      dealPrice: "84.00",
+      durationDays: 21,
+      totalCost: "63.00",
+      isFlashSale: true,
+      flashSaleEndTime: addDays(new Date(), 5),
+      maxQuantity: 30,
+      soldCount: 11
+    });
+
+    // Shop special offers
     await storage.createDeal({
       businessId: islandBoutique.id,
       title: "Summer Collection Sale",
       description: "Get 30% off all summer beachwear and accessories. Limited time only!",
       imageUrl: "https://images.unsplash.com/photo-1441984904996-e0b6ba687e04",
       discount: "30% OFF",
-      validUntil: addDays(new Date(), 21)
+      validUntil: addDays(new Date(), 21),
+      isActive: true,
+      paymentStatus: 'PAID',
+      paidAt: new Date(),
+      colorTheme: "pink",
+      originalPrice: "85.00",
+      dealPrice: "59.50",
+      durationDays: 21,
+      totalCost: "63.00",
+      maxQuantity: 100,
+      soldCount: 34
+    });
+
+    await storage.createDeal({
+      businessId: islandBoutique.id,
+      title: "Designer Sunglasses Flash Sale",
+      description: "Premium designer sunglasses at unbeatable prices. While supplies last!",
+      imageUrl: "https://images.unsplash.com/photo-1508296695146-257a814070b4",
+      discount: "40% OFF",
+      validUntil: addDays(new Date(), 7),
+      isActive: true,
+      paymentStatus: 'PAID',
+      paidAt: new Date(),
+      colorTheme: "orange",
+      originalPrice: "150.00",
+      dealPrice: "90.00",
+      durationDays: 7,
+      totalCost: "21.00",
+      isFlashSale: true,
+      flashSaleEndTime: addDays(new Date(), 2),
+      maxQuantity: 25,
+      soldCount: 18
     });
 
     await storage.createDeal({
@@ -1037,7 +1152,17 @@ async function seedDatabase() {
       description: "Buy 2 handmade items and get 1 free. Support local artisans!",
       imageUrl: "https://images.unsplash.com/photo-1528698827591-e19ccd7bc23d",
       discount: "Buy 2 Get 1",
-      validUntil: addDays(new Date(), 35)
+      validUntil: addDays(new Date(), 35),
+      isActive: true,
+      paymentStatus: 'PAID',
+      paidAt: new Date(),
+      colorTheme: "blue",
+      originalPrice: "45.00",
+      dealPrice: "30.00",
+      durationDays: 35,
+      totalCost: "105.00",
+      maxQuantity: 150,
+      soldCount: 42
     });
 
     await storage.createDeal({
@@ -1046,7 +1171,38 @@ async function seedDatabase() {
       description: "Fresh produce and imported goods at special prices every week.",
       imageUrl: "https://images.unsplash.com/photo-1542838132-92c53300491e",
       discount: "15% OFF",
-      validUntil: addDays(new Date(), 7)
+      validUntil: addDays(new Date(), 7),
+      isActive: true,
+      paymentStatus: 'PAID',
+      paidAt: new Date(),
+      colorTheme: "green",
+      originalPrice: "75.00",
+      dealPrice: "63.75",
+      durationDays: 7,
+      totalCost: "21.00",
+      maxQuantity: 500,
+      soldCount: 156
+    });
+
+    await storage.createDeal({
+      businessId: vanDenTweel.id,
+      title: "Fresh Meat & Seafood Sale",
+      description: "Premium cuts and fresh catch at wholesale prices. Stock up and save!",
+      imageUrl: "https://images.unsplash.com/photo-1607623814075-e51df1bdc82f",
+      discount: "25% OFF",
+      validUntil: addDays(new Date(), 5),
+      isActive: true,
+      paymentStatus: 'PAID',
+      paidAt: new Date(),
+      colorTheme: "orange",
+      originalPrice: "120.00",
+      dealPrice: "90.00",
+      durationDays: 5,
+      totalCost: "15.00",
+      isFlashSale: true,
+      flashSaleEndTime: addDays(new Date(), 2),
+      maxQuantity: 75,
+      soldCount: 31
     });
 
     await storage.createDeal({
@@ -1055,17 +1211,37 @@ async function seedDatabase() {
       description: "20% off all artwork during our new Caribbean artists exhibition opening week.",
       imageUrl: "https://images.unsplash.com/photo-1513364776144-60967b0f800f",
       discount: "20% OFF",
-      validUntil: addDays(new Date(), 14)
+      validUntil: addDays(new Date(), 14),
+      isActive: true,
+      paymentStatus: 'PAID',
+      paidAt: new Date(),
+      colorTheme: "purple",
+      originalPrice: "350.00",
+      dealPrice: "280.00",
+      durationDays: 14,
+      totalCost: "42.00",
+      maxQuantity: 20,
+      soldCount: 5
     });
 
-    // Service deals
+    // Service special offers
     await storage.createDeal({
       businessId: wellnessSpa.id,
       title: "Couples Massage Package",
       description: "Relaxing 90-minute couples massage with aromatherapy and ocean view.",
       imageUrl: "https://images.unsplash.com/photo-1544161515-4ab6ce6db874",
       discount: "25% OFF",
-      validUntil: addDays(new Date(), 30)
+      validUntil: addDays(new Date(), 30),
+      isActive: true,
+      paymentStatus: 'PAID',
+      paidAt: new Date(),
+      colorTheme: "pink",
+      originalPrice: "180.00",
+      dealPrice: "135.00",
+      durationDays: 30,
+      totalCost: "90.00",
+      maxQuantity: 40,
+      soldCount: 14
     });
 
     await storage.createDeal({
@@ -1074,7 +1250,17 @@ async function seedDatabase() {
       description: "Complete PADI Open Water certification at a special rate. Includes all equipment!",
       imageUrl: "https://images.unsplash.com/photo-1544551763-46a013bb70d5",
       discount: "$100 OFF",
-      validUntil: addDays(new Date(), 60)
+      validUntil: addDays(new Date(), 60),
+      isActive: true,
+      paymentStatus: 'PAID',
+      paidAt: new Date(),
+      colorTheme: "blue",
+      originalPrice: "450.00",
+      dealPrice: "350.00",
+      durationDays: 60,
+      totalCost: "180.00",
+      maxQuantity: 25,
+      soldCount: 8
     });
 
     await storage.createDeal({
@@ -1083,7 +1269,17 @@ async function seedDatabase() {
       description: "Rent for 7 days and get 2 days free. Free airport pickup included.",
       imageUrl: "https://images.unsplash.com/photo-1549317661-bd32c8ce0db2",
       discount: "2 Days Free",
-      validUntil: addDays(new Date(), 45)
+      validUntil: addDays(new Date(), 45),
+      isActive: true,
+      paymentStatus: 'PAID',
+      paidAt: new Date(),
+      colorTheme: "orange",
+      originalPrice: "315.00",
+      dealPrice: "225.00",
+      durationDays: 45,
+      totalCost: "135.00",
+      maxQuantity: 50,
+      soldCount: 22
     });
 
     await storage.createDeal({
@@ -1092,7 +1288,17 @@ async function seedDatabase() {
       description: "Cut, color, and style combo at a special price. Book now!",
       imageUrl: "https://images.unsplash.com/photo-1560066984-138dadb4c035",
       discount: "20% OFF",
-      validUntil: addDays(new Date(), 25)
+      validUntil: addDays(new Date(), 25),
+      isActive: true,
+      paymentStatus: 'PAID',
+      paidAt: new Date(),
+      colorTheme: "purple",
+      originalPrice: "95.00",
+      dealPrice: "76.00",
+      durationDays: 25,
+      totalCost: "75.00",
+      maxQuantity: 60,
+      soldCount: 17
     });
 
     // Seed events
