@@ -159,6 +159,15 @@ export const updateInventoryItem = async (req: Request, res: Response): Promise<
       });
     }
     
+    // Sync linked product's inStock status based on inventory quantity
+    if (newStock !== undefined) {
+      try {
+        await storage.syncProductStockFromInventory(itemId, newStock);
+      } catch (syncError) {
+        logger.warn(`Failed to sync product stock from inventory item ${itemId}: ${syncError}`);
+      }
+    }
+    
     res.status(200).json(updatedItem);
   } catch (error) {
     logger.error('Error updating inventory item:', error);

@@ -1739,7 +1739,9 @@ export const products = pgTable("products", {
   category: text("category"),
   sku: text("sku"),
   stockQuantity: integer("stock_quantity").default(0),
+  lowStockThreshold: integer("low_stock_threshold").default(5), // Alert when stock falls below this
   inStock: boolean("in_stock").default(true),
+  inventoryItemId: integer("inventory_item_id"), // Links to inventory_items table for sync
   rating: decimal("rating", { precision: 3, scale: 2 }).default('0.00'),
   purchaseCount: integer("purchase_count").default(0),
   tags: json("tags"), // Array of tags like ["local", "handmade"]

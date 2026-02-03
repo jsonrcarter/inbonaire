@@ -13,15 +13,17 @@ const productSchema = z.object({
   price: z.string().refine((val) => !isNaN(Number(val)) && Number(val) >= 0, "Price must be a valid non-negative number"),
   imageUrl: z.string().optional().nullable(),
   category: z.string().optional(),
-  sku: z.string().optional(),
+  sku: z.string().optional().nullable(),
   stockQuantity: z.number().int().optional().default(0),
+  lowStockThreshold: z.number().int().optional().default(5),
   inStock: z.boolean().default(true),
   tags: z.array(z.string()).optional(),
   variants: z.array(z.any()).optional(),
   enableSizeOptions: z.boolean().default(false),
   availableSizes: z.array(z.string()).optional(),
   isActive: z.boolean().default(true),
-  displayOrder: z.number().int().optional().default(999)
+  displayOrder: z.number().int().optional().default(999),
+  createInventoryItem: z.boolean().optional().default(false) // Signal to auto-create inventory item
 });
 
 // Product update schema (partial)
@@ -87,9 +89,10 @@ export const createProduct = async (req: Request, res: Response): Promise<void> 
     }
     
     const productData = validationResult.data;
+    const { createInventoryItem: shouldCreateInventory, ...productFields } = productData;
     
     // Verify business exists and user has permission
-    const business = await storage.getBusiness(productData.businessId);
+    const business = await storage.getBusiness(productFields.businessId);
     if (!business) {
       res.status(404).json({ error: 'Business not found' });
       return;
@@ -101,7 +104,34 @@ export const createProduct = async (req: Request, res: Response): Promise<void> 
       return;
     }
     
-    const newProduct = await storage.createProduct(productData);
+    let inventoryItemId: number | undefined;
+    
+    // Auto-create linked inventory item if requested
+    if (shouldCreateInventory) {
+      try {
+        const inventoryItem = await storage.createInventoryItem({
+          businessId: productFields.businessId,
+          name: productFields.name,
+          category: 'OTHER',
+          currentStock: productFields.stockQuantity || 0,
+          minStockThreshold: productFields.lowStockThreshold || 5,
+          sku: productFields.sku || null,
+          price: productFields.price,
+          imageUrl: productFields.imageUrl || null,
+        });
+        inventoryItemId = inventoryItem.id;
+        logger.info(`Auto-created inventory item ID ${inventoryItemId} for product: ${productFields.name}`);
+      } catch (invError) {
+        logger.warn(`Failed to auto-create inventory item: ${invError}`);
+        // Continue without inventory item - product can still be created
+      }
+    }
+    
+    // Create product with linked inventory item ID if created
+    const newProduct = await storage.createProduct({
+      ...productFields,
+      inventoryItemId,
+    });
     
     logger.info(`New product created: ${newProduct.name} for business ID ${newProduct.businessId}`);
     

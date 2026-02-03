@@ -578,6 +578,9 @@ export interface IStorage {
   linkMenuItemToInventory(menuItemId: number, inventoryItemId: number): Promise<MenuItem>;
   unlinkMenuItemFromInventory(menuItemId: number): Promise<MenuItem>;
   syncMenuItemsFromInventory(inventoryItemId: number): Promise<void>;
+  
+  // Product-Inventory Sync methods
+  syncProductStockFromInventory(inventoryItemId: number, newStock: number): Promise<void>;
 
   // Community Challenge Board methods
   getChallenges(status?: string, type?: string): Promise<CommunityChallenge[]>;
@@ -4823,6 +4826,22 @@ export class MemStorage implements IStorage {
     return newTransaction;
   }
 
+  // Product-Inventory Sync method (MemStorage)
+  async syncProductStockFromInventory(inventoryItemId: number, newStock: number): Promise<void> {
+    // Find products linked to this inventory item and update their inStock status
+    for (const [productId, product] of this.products.entries()) {
+      if ((product as any).inventoryItemId === inventoryItemId) {
+        const inStock = newStock > 0;
+        this.products.set(productId, {
+          ...product,
+          stockQuantity: newStock,
+          inStock: inStock,
+          updatedAt: new Date()
+        });
+      }
+    }
+  }
+
   // Vibes Feature methods (Event Photo Albums)
   async listEventAlbums(): Promise<EventAlbum[]> {
     return Array.from(this.eventAlbumsMap.values())
@@ -8358,6 +8377,25 @@ export class DatabaseStorage implements IStorage {
 
   async deleteBusinessSupplier(id: number): Promise<void> {
     // No-op since we don't have a dedicated suppliers table
+  }
+
+  // Product-Inventory Sync method
+  async syncProductStockFromInventory(inventoryItemId: number, newStock: number): Promise<void> {
+    // Find products linked to this inventory item and update their inStock status
+    const linkedProducts = await db.select()
+      .from(products)
+      .where(eq(products.inventoryItemId, inventoryItemId));
+    
+    for (const product of linkedProducts) {
+      const inStock = newStock > 0;
+      const lowStockThreshold = product.lowStockThreshold || 5;
+      
+      await db.update(products).set({
+        stockQuantity: newStock,
+        inStock: inStock,
+        updatedAt: new Date()
+      }).where(eq(products.id, product.id));
+    }
   }
 
   // Review enhancements

@@ -41,7 +41,9 @@ export function AddListingModal({ isOpen, onClose, businessId, businessType }: A
     isGlutenFree: false,
     isPopular: false,
     inStock: true,
-    stockQuantity: "10"
+    stockQuantity: "10",
+    lowStockThreshold: "5",
+    sku: ""
   });
 
   const getEndpoint = () => {
@@ -103,7 +105,9 @@ export function AddListingModal({ isOpen, onClose, businessId, businessType }: A
       isGlutenFree: false,
       isPopular: false,
       inStock: true,
-      stockQuantity: "10"
+      stockQuantity: "10",
+      lowStockThreshold: "5",
+      sku: ""
     });
   };
 
@@ -137,6 +141,9 @@ export function AddListingModal({ isOpen, onClose, businessId, businessType }: A
     if (businessType === 'SHOP') {
       payload.inStock = formData.inStock;
       payload.stockQuantity = parseInt(formData.stockQuantity) || 0;
+      payload.lowStockThreshold = parseInt(formData.lowStockThreshold) || 5;
+      payload.sku = formData.sku.trim() || null;
+      payload.createInventoryItem = true; // Signal to auto-create linked inventory item
     }
 
     if (businessType === 'SERVICE') {
@@ -259,15 +266,39 @@ export function AddListingModal({ isOpen, onClose, businessId, businessType }: A
           )}
 
           {businessType === 'SHOP' && (
-            <div className="space-y-2">
-              <Label htmlFor="stockQuantity">Stock Quantity</Label>
-              <Input
-                id="stockQuantity"
-                type="number"
-                min="0"
-                value={formData.stockQuantity}
-                onChange={(e) => setFormData({ ...formData, stockQuantity: e.target.value })}
-              />
+            <div className="space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor="sku">SKU (Optional)</Label>
+                <Input
+                  id="sku"
+                  value={formData.sku}
+                  onChange={(e) => setFormData({ ...formData, sku: e.target.value })}
+                  placeholder="e.g., PROD-001"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="stockQuantity">Stock Quantity</Label>
+                  <Input
+                    id="stockQuantity"
+                    type="number"
+                    min="0"
+                    value={formData.stockQuantity}
+                    onChange={(e) => setFormData({ ...formData, stockQuantity: e.target.value })}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="lowStockThreshold">Low Stock Alert</Label>
+                  <Input
+                    id="lowStockThreshold"
+                    type="number"
+                    min="0"
+                    value={formData.lowStockThreshold}
+                    onChange={(e) => setFormData({ ...formData, lowStockThreshold: e.target.value })}
+                    placeholder="Alert when below this"
+                  />
+                </div>
+              </div>
             </div>
           )}
 
