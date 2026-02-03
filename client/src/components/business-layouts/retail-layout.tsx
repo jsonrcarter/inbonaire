@@ -371,7 +371,7 @@ export function RetailLayout({
           </CardContent>
         </Card>
 
-        {/* Business Hours */}
+        {/* Business Hours & Contact Info */}
         <Card>
           <CardHeader>
             <div className="flex items-center justify-between">
@@ -387,7 +387,7 @@ export function RetailLayout({
               )}
             </div>
           </CardHeader>
-          <CardContent>
+          <CardContent className="space-y-4">
             <div className="space-y-2 text-sm">
               {business.operatingHours && Object.keys(business.operatingHours).length > 0 ? (
                 Object.entries(business.operatingHours).map(([day, hours]: [string, any]) => (
@@ -412,6 +412,43 @@ export function RetailLayout({
                   </div>
                 </>
               )}
+            </div>
+            
+            {/* Contact Info Section */}
+            <div className="border-t pt-4">
+              <div className="flex items-center justify-between mb-3">
+                <div className="flex items-center gap-2">
+                  <Phone className="h-4 w-4 text-muted-foreground" />
+                  <span className="text-sm font-medium">Contact</span>
+                </div>
+                {isOwner && onEditContact && (
+                  <Button variant="ghost" size="sm" onClick={onEditContact} className="h-6 px-2" data-testid="button-edit-contact">
+                    <Pencil className="h-3 w-3" />
+                  </Button>
+                )}
+              </div>
+              <div className="space-y-2">
+                <div className="flex items-center gap-2">
+                  <Phone className="h-4 w-4 text-muted-foreground" />
+                  <span className="text-sm">{business.phone || "Not available"}</span>
+                </div>
+                {business.email && (
+                  <div className="flex items-center gap-2">
+                    <Mail className="h-4 w-4 text-muted-foreground" />
+                    <a href={`mailto:${business.email}`} className="text-sm text-primary hover:underline">
+                      {business.email}
+                    </a>
+                  </div>
+                )}
+                {business.website && (
+                  <div className="flex items-center gap-2">
+                    <Globe className="h-4 w-4 text-muted-foreground" />
+                    <a href={business.website} target="_blank" rel="noopener noreferrer" className="text-sm text-primary hover:underline">
+                      {business.website}
+                    </a>
+                  </div>
+                )}
+              </div>
             </div>
           </CardContent>
         </Card>
@@ -443,46 +480,6 @@ export function RetailLayout({
             <MapPin className="h-4 w-4" />
             View on Maps
           </Button>
-        </CardContent>
-      </Card>
-
-      {/* Contact Info Card */}
-      <Card>
-        <CardHeader>
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <Phone className="h-5 w-5" />
-              <CardTitle>Contact Info</CardTitle>
-            </div>
-            {isOwner && onEditContact && (
-              <Button variant="ghost" size="sm" onClick={onEditContact} data-testid="button-edit-contact">
-                <Pencil className="h-4 w-4 mr-1" />
-                <span className="hidden sm:inline">Edit</span>
-              </Button>
-            )}
-          </div>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          <div className="flex items-center gap-2">
-            <Phone className="h-4 w-4 text-muted-foreground" />
-            <span className="text-sm">{business.phone || "Not available"}</span>
-          </div>
-          {business.email && (
-            <div className="flex items-center gap-2">
-              <Mail className="h-4 w-4 text-muted-foreground" />
-              <a href={`mailto:${business.email}`} className="text-sm text-primary hover:underline">
-                {business.email}
-              </a>
-            </div>
-          )}
-          {business.website && (
-            <div className="flex items-center gap-2">
-              <Globe className="h-4 w-4 text-muted-foreground" />
-              <a href={business.website} target="_blank" rel="noopener noreferrer" className="text-sm text-primary hover:underline">
-                {business.website}
-              </a>
-            </div>
-          )}
         </CardContent>
       </Card>
 
@@ -647,37 +644,6 @@ export function RetailLayout({
         </Card>
       )}
 
-      {/* Price Range Display */}
-      {(business.priceRange || (isOwner && onEditPriceRange)) && (
-        <Card>
-          <CardHeader>
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <DollarSign className="h-5 w-5" />
-                <CardTitle>Price Range</CardTitle>
-              </div>
-              {isOwner && onEditPriceRange && (
-                <Button variant="ghost" size="sm" onClick={onEditPriceRange} data-testid="button-edit-price-range">
-                  <Pencil className="h-4 w-4 mr-1" />
-                  <span className="hidden sm:inline">Edit</span>
-                </Button>
-              )}
-            </div>
-          </CardHeader>
-          <CardContent>
-            <div className="flex items-center gap-2">
-              <span className="text-2xl font-bold text-primary">{business.priceRange || "$"}</span>
-              <span className="text-sm text-muted-foreground">
-                {business.priceRange === "$" && "Budget-friendly"}
-                {business.priceRange === "$$" && "Moderate pricing"}
-                {business.priceRange === "$$$" && "Higher-end products"}
-                {business.priceRange === "$$$$" && "Premium/Luxury"}
-                {!business.priceRange && "Price range not set"}
-              </span>
-            </div>
-          </CardContent>
-        </Card>
-      )}
 
       {/* Photo Gallery */}
       {((business.galleryImages && business.galleryImages.length > 0) || (isOwner && onEditGallery)) && (
