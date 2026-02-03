@@ -81,6 +81,7 @@ import { StaffManagementTab } from "@/components/business/staff-management-tab";
 import { BusinessOrderSettings } from "@/components/business-order-settings";
 import BusinessChallengeManager from "@/components/business-challenge-manager";
 import { BusinessManagementTabs } from "@/components/business/management-tabs";
+import { SpecialOffersManager } from "@/components/business/special-offers-manager";
 import { Separator } from "@/components/ui/separator";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -677,25 +678,10 @@ export default function BusinessDashboardPage() {
                   </TabsList>
 
                   <TabsContent value="campaigns" className="space-y-6">
-                    <div className="grid md:grid-cols-3 gap-6">
-                      <Card className="border-emerald-200 bg-emerald-50/50 dark:bg-emerald-950/20">
-                        <CardContent className="p-6">
-                          <div className="flex items-center gap-3 mb-3">
-                            <div className="w-10 h-10 rounded-lg bg-emerald-100 dark:bg-emerald-900/50 flex items-center justify-center">
-                              <Coins className="h-5 w-5 text-emerald-600" />
-                            </div>
-                            <div>
-                              <h4 className="font-semibold">Special Offers</h4>
-                              <p className="text-sm text-muted-foreground">Free</p>
-                            </div>
-                          </div>
-                          <p className="text-sm text-muted-foreground mb-4">
-                            Create time-limited offers to attract new customers
-                          </p>
-                          <Button variant="outline" className="w-full">Create Offer</Button>
-                        </CardContent>
-                      </Card>
+                    {/* Special Offers Manager - $3/day paid to inBonaire */}
+                    <SpecialOffersManager businessId={business?.id || 0} />
 
+                    <div className="grid md:grid-cols-3 gap-6 mt-8">
                       <Card className="border-green-200 bg-green-50/50 dark:bg-green-950/20">
                         <CardContent className="p-6">
                           <div className="flex items-center gap-3 mb-3">

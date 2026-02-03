@@ -179,6 +179,19 @@ export default function BusinessDetailPage() {
     enabled: !!id && business?.businessType === 'RESTAURANT'
   });
 
+  // Fetch active special offers for this business
+  const { data: businessDeals = [] } = useQuery<any[]>({
+    queryKey: ['/api/businesses', id, 'deals'],
+    queryFn: async () => {
+      const res = await fetch(`/api/businesses/${id}/deals`);
+      if (!res.ok) return [];
+      const deals = await res.json();
+      // Only return active, paid deals
+      return deals.filter((deal: any) => deal.isActive && deal.paymentStatus === 'PAID');
+    },
+    enabled: !!id
+  });
+
   // Listen for menu updates via WebSocket
   useEffect(() => {
     if (lastMessage?.type === 'menu_updated' && (lastMessage as any)?.businessId === parseInt(id || '0')) {
@@ -351,6 +364,17 @@ export default function BusinessDetailPage() {
           <RestaurantLayout
             business={businessData}
             menuItems={menuItemsForLayout}
+            deals={businessDeals.map(deal => ({
+              id: deal.id,
+              title: deal.title,
+              description: deal.description || '',
+              type: deal.isFlashSale ? 'special' : 'discount',
+              validUntil: deal.validUntil ? new Date(deal.validUntil).toLocaleDateString() : 'Limited time',
+              color: deal.colorTheme || 'primary',
+              originalPrice: deal.originalPrice,
+              dealPrice: deal.dealPrice,
+              discount: deal.discount
+            }))}
             onReserveTable={() => setIsBookingOpen(true)}
             onStartTab={() => navigate(`/start-tab/${business.id}`)}
             onOrderItem={(item, quantity) => {

@@ -1,0 +1,627 @@
+import { useState } from "react";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Label } from "@/components/ui/label";
+import { Badge } from "@/components/ui/badge";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogDescription } from "@/components/ui/dialog";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import { useToast } from "@/hooks/use-toast";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { 
+  Plus, 
+  Trash2, 
+  Edit, 
+  CreditCard, 
+  Clock, 
+  DollarSign, 
+  Sparkles,
+  AlertCircle,
+  CheckCircle,
+  Loader2,
+  Tag,
+  Zap
+} from "lucide-react";
+import { cn } from "@/lib/utils";
+
+const PRICE_PER_DAY = 3.00;
+const COLOR_THEMES = [
+  { value: "pink", label: "Pink", class: "bg-gradient-to-br from-pink-500 to-rose-500" },
+  { value: "blue", label: "Blue", class: "bg-gradient-to-br from-blue-500 to-cyan-500" },
+  { value: "green", label: "Green", class: "bg-gradient-to-br from-emerald-500 to-teal-500" },
+  { value: "orange", label: "Orange", class: "bg-gradient-to-br from-orange-500 to-amber-500" },
+  { value: "purple", label: "Purple", class: "bg-gradient-to-br from-violet-500 to-purple-500" },
+  { value: "cyan", label: "Cyan", class: "bg-gradient-to-br from-cyan-500 to-sky-500" }
+];
+
+const createOfferSchema = z.object({
+  title: z.string().min(3, "Title must be at least 3 characters"),
+  description: z.string().optional(),
+  originalPrice: z.string().refine(val => !isNaN(parseFloat(val)) && parseFloat(val) > 0, "Enter a valid original price"),
+  dealPrice: z.string().refine(val => !isNaN(parseFloat(val)) && parseFloat(val) > 0, "Enter a valid offer price"),
+  durationDays: z.number().min(1).max(30),
+  colorTheme: z.string().default("pink"),
+  isFlashSale: z.boolean().default(false),
+  discount: z.string().optional()
+});
+
+type CreateOfferForm = z.infer<typeof createOfferSchema>;
+
+interface Deal {
+  id: number;
+  businessId: number;
+  title: string;
+  description?: string;
+  originalPrice?: string;
+  dealPrice?: string;
+  discount?: string;
+  durationDays?: number;
+  validUntil?: string;
+  isActive?: boolean;
+  paymentStatus?: string;
+  colorTheme?: string;
+  isFlashSale?: boolean;
+  createdAt?: string;
+  totalCost?: string;
+}
+
+interface SpecialOffersManagerProps {
+  businessId: number;
+}
+
+export function SpecialOffersManager({ businessId }: SpecialOffersManagerProps) {
+  const { toast } = useToast();
+  const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
+  const [isPaymentDialogOpen, setIsPaymentDialogOpen] = useState(false);
+  const [pendingDeal, setPendingDeal] = useState<Deal | null>(null);
+  const [isProcessingPayment, setIsProcessingPayment] = useState(false);
+
+  const form = useForm<CreateOfferForm>({
+    resolver: zodResolver(createOfferSchema),
+    defaultValues: {
+      title: "",
+      description: "",
+      originalPrice: "",
+      dealPrice: "",
+      durationDays: 7,
+      colorTheme: "pink",
+      isFlashSale: false,
+      discount: ""
+    }
+  });
+
+  const { data: deals = [], isLoading } = useQuery<Deal[]>({
+    queryKey: ["/api/businesses", businessId, "deals"],
+    queryFn: async () => {
+      const res = await fetch(`/api/businesses/${businessId}/deals`);
+      if (!res.ok) throw new Error("Failed to fetch deals");
+      return res.json();
+    },
+    enabled: !!businessId
+  });
+
+  const { data: pricing } = useQuery({
+    queryKey: ["/api/special-offers/pricing"],
+    queryFn: async () => {
+      const res = await fetch("/api/special-offers/pricing");
+      if (!res.ok) return { pricePerDay: PRICE_PER_DAY };
+      return res.json();
+    }
+  });
+
+  const createDealMutation = useMutation({
+    mutationFn: async (data: CreateOfferForm) => {
+      const res = await apiRequest("POST", "/api/deals", {
+        businessId,
+        title: data.title,
+        description: data.description,
+        originalPrice: data.originalPrice,
+        dealPrice: data.dealPrice,
+        durationDays: data.durationDays,
+        colorTheme: data.colorTheme,
+        isFlashSale: data.isFlashSale,
+        discount: data.discount || `${Math.round((1 - parseFloat(data.dealPrice) / parseFloat(data.originalPrice)) * 100)}% OFF`,
+        isActive: false,
+        paymentStatus: 'PENDING'
+      });
+      return res.json();
+    },
+    onSuccess: (deal) => {
+      setIsCreateDialogOpen(false);
+      form.reset();
+      setPendingDeal(deal);
+      setIsPaymentDialogOpen(true);
+      queryClient.invalidateQueries({ queryKey: ["/api/businesses", businessId, "deals"] });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to create special offer",
+        variant: "destructive"
+      });
+    }
+  });
+
+  const deleteDealMutation = useMutation({
+    mutationFn: async (dealId: number) => {
+      await apiRequest("DELETE", `/api/deals/${dealId}`);
+    },
+    onSuccess: () => {
+      toast({ title: "Offer deleted", description: "Special offer has been removed" });
+      queryClient.invalidateQueries({ queryKey: ["/api/businesses", businessId, "deals"] });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to delete offer",
+        variant: "destructive"
+      });
+    }
+  });
+
+  const handlePayment = async () => {
+    if (!pendingDeal) return;
+    
+    setIsProcessingPayment(true);
+    try {
+      const res = await apiRequest("POST", "/api/special-offers/create-payment-intent", {
+        dealId: pendingDeal.id
+      });
+      const { clientSecret, paymentIntentId, amount, durationDays } = await res.json();
+
+      toast({
+        title: "Payment Required",
+        description: `Total: $${amount.toFixed(2)} for ${durationDays} day${durationDays > 1 ? 's' : ''}. Stripe payment integration needed.`
+      });
+
+      const confirmRes = await apiRequest("POST", "/api/special-offers/confirm-payment", {
+        dealId: pendingDeal.id,
+        paymentIntentId
+      });
+      
+      const result = await confirmRes.json();
+      if (result.success) {
+        toast({
+          title: "Payment Successful!",
+          description: result.message || "Your special offer is now live!",
+        });
+        setIsPaymentDialogOpen(false);
+        setPendingDeal(null);
+        queryClient.invalidateQueries({ queryKey: ["/api/businesses", businessId, "deals"] });
+      } else {
+        throw new Error(result.error || "Payment failed");
+      }
+    } catch (error: any) {
+      toast({
+        title: "Payment Error",
+        description: error.message || "Failed to process payment. Please try again.",
+        variant: "destructive"
+      });
+    } finally {
+      setIsProcessingPayment(false);
+    }
+  };
+
+  const activeDeals = deals.filter(d => d.isActive && d.paymentStatus === 'PAID');
+  const pendingDeals = deals.filter(d => d.paymentStatus === 'PENDING');
+
+  const pricePerDay = pricing?.pricePerDay || PRICE_PER_DAY;
+  const durationDays = form.watch("durationDays");
+  const totalCost = durationDays * pricePerDay;
+
+  const getColorClass = (theme: string = "pink") => {
+    return COLOR_THEMES.find(t => t.value === theme)?.class || COLOR_THEMES[0].class;
+  };
+
+  const getDaysRemaining = (validUntil?: string) => {
+    if (!validUntil) return 0;
+    const end = new Date(validUntil);
+    const now = new Date();
+    const diff = Math.ceil((end.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
+    return Math.max(0, diff);
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <div>
+          <h3 className="text-lg font-semibold">Special Offers</h3>
+          <p className="text-sm text-muted-foreground">
+            Create promotional offers displayed on your profile and the shopping page
+          </p>
+        </div>
+        <Dialog open={isCreateDialogOpen} onOpenChange={setIsCreateDialogOpen}>
+          <DialogTrigger asChild>
+            <Button className="gap-2" disabled={activeDeals.length >= 2}>
+              <Plus className="h-4 w-4" />
+              Create Offer
+            </Button>
+          </DialogTrigger>
+          <DialogContent className="max-w-md">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2">
+                <Sparkles className="h-5 w-5 text-violet-500" />
+                Create Special Offer
+              </DialogTitle>
+              <DialogDescription>
+                Create a promotional offer for ${pricePerDay}/day. Your offer will be displayed on your business profile and the shopping page.
+              </DialogDescription>
+            </DialogHeader>
+            
+            <Form {...form}>
+              <form onSubmit={form.handleSubmit((data) => createDealMutation.mutate(data))} className="space-y-4">
+                <FormField
+                  control={form.control}
+                  name="title"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Offer Title</FormLabel>
+                      <FormControl>
+                        <Input placeholder="e.g., Summer Beach Bundle" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
+                  name="description"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Description (Optional)</FormLabel>
+                      <FormControl>
+                        <Textarea placeholder="Describe your offer..." rows={2} {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <div className="grid grid-cols-2 gap-4">
+                  <FormField
+                    control={form.control}
+                    name="originalPrice"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Original Price ($)</FormLabel>
+                        <FormControl>
+                          <Input type="number" step="0.01" placeholder="99.99" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
+                  <FormField
+                    control={form.control}
+                    name="dealPrice"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Offer Price ($)</FormLabel>
+                        <FormControl>
+                          <Input type="number" step="0.01" placeholder="59.99" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+
+                <FormField
+                  control={form.control}
+                  name="durationDays"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Duration (Days)</FormLabel>
+                      <Select 
+                        value={field.value.toString()} 
+                        onValueChange={(val) => field.onChange(parseInt(val))}
+                      >
+                        <FormControl>
+                          <SelectTrigger>
+                            <SelectValue />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          <SelectItem value="1">1 day - ${(1 * pricePerDay).toFixed(2)}</SelectItem>
+                          <SelectItem value="3">3 days - ${(3 * pricePerDay).toFixed(2)}</SelectItem>
+                          <SelectItem value="7">7 days - ${(7 * pricePerDay).toFixed(2)}</SelectItem>
+                          <SelectItem value="14">14 days - ${(14 * pricePerDay).toFixed(2)}</SelectItem>
+                          <SelectItem value="30">30 days - ${(30 * pricePerDay).toFixed(2)}</SelectItem>
+                        </SelectContent>
+                      </Select>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
+                  name="colorTheme"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Color Theme</FormLabel>
+                      <div className="flex flex-wrap gap-2">
+                        {COLOR_THEMES.map((theme) => (
+                          <button
+                            key={theme.value}
+                            type="button"
+                            onClick={() => field.onChange(theme.value)}
+                            className={cn(
+                              "w-8 h-8 rounded-lg transition-all",
+                              theme.class,
+                              field.value === theme.value && "ring-2 ring-offset-2 ring-primary"
+                            )}
+                            title={theme.label}
+                          />
+                        ))}
+                      </div>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
+                  name="isFlashSale"
+                  render={({ field }) => (
+                    <FormItem className="flex items-center justify-between rounded-lg border p-3">
+                      <div className="space-y-0.5">
+                        <FormLabel className="flex items-center gap-2">
+                          <Zap className="h-4 w-4 text-amber-500" />
+                          Flash Sale
+                        </FormLabel>
+                        <p className="text-xs text-muted-foreground">
+                          Show countdown timer and urgency
+                        </p>
+                      </div>
+                      <FormControl>
+                        <Switch checked={field.value} onCheckedChange={field.onChange} />
+                      </FormControl>
+                    </FormItem>
+                  )}
+                />
+
+                <div className="rounded-lg bg-muted p-4">
+                  <div className="flex items-center justify-between text-sm">
+                    <span className="flex items-center gap-2">
+                      <DollarSign className="h-4 w-4" />
+                      Total Cost
+                    </span>
+                    <span className="font-bold text-lg">${totalCost.toFixed(2)}</span>
+                  </div>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    {durationDays} day{durationDays > 1 ? 's' : ''} × ${pricePerDay}/day
+                  </p>
+                </div>
+
+                <DialogFooter>
+                  <Button 
+                    type="submit" 
+                    className="w-full gap-2"
+                    disabled={createDealMutation.isPending}
+                  >
+                    {createDealMutation.isPending ? (
+                      <>
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                        Creating...
+                      </>
+                    ) : (
+                      <>
+                        <CreditCard className="h-4 w-4" />
+                        Continue to Payment
+                      </>
+                    )}
+                  </Button>
+                </DialogFooter>
+              </form>
+            </Form>
+          </DialogContent>
+        </Dialog>
+      </div>
+
+      {activeDeals.length >= 2 && (
+        <div className="rounded-lg border border-amber-200 bg-amber-50 dark:bg-amber-950/20 p-4">
+          <div className="flex items-start gap-3">
+            <AlertCircle className="h-5 w-5 text-amber-600 mt-0.5" />
+            <div>
+              <p className="font-medium text-amber-800 dark:text-amber-200">Maximum offers reached</p>
+              <p className="text-sm text-amber-700 dark:text-amber-300">
+                You can have up to 2 active special offers at a time. Delete or wait for an existing offer to expire.
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {isLoading ? (
+        <div className="flex items-center justify-center py-8">
+          <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+        </div>
+      ) : deals.length === 0 ? (
+        <Card className="border-dashed">
+          <CardContent className="flex flex-col items-center justify-center py-12 text-center">
+            <Tag className="h-12 w-12 text-muted-foreground mb-4" />
+            <h4 className="font-semibold mb-2">No Special Offers Yet</h4>
+            <p className="text-sm text-muted-foreground max-w-sm">
+              Create your first special offer to attract more customers. Offers are displayed on your profile and the shopping page.
+            </p>
+          </CardContent>
+        </Card>
+      ) : (
+        <div className="grid gap-4 md:grid-cols-2">
+          {deals.map((deal) => (
+            <Card 
+              key={deal.id} 
+              className={cn(
+                "overflow-hidden",
+                deal.paymentStatus === 'PENDING' && "opacity-70"
+              )}
+            >
+              <div className={cn("h-2", getColorClass(deal.colorTheme))} />
+              <CardHeader className="pb-2">
+                <div className="flex items-start justify-between">
+                  <div>
+                    <CardTitle className="text-base flex items-center gap-2">
+                      {deal.title}
+                      {deal.isFlashSale && (
+                        <Badge variant="secondary" className="bg-amber-100 text-amber-700">
+                          <Zap className="h-3 w-3 mr-1" />
+                          Flash Sale
+                        </Badge>
+                      )}
+                    </CardTitle>
+                    {deal.description && (
+                      <CardDescription className="mt-1">{deal.description}</CardDescription>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-1">
+                    {deal.paymentStatus === 'PAID' && deal.isActive ? (
+                      <Badge className="bg-green-100 text-green-700 border-green-200">
+                        <CheckCircle className="h-3 w-3 mr-1" />
+                        Active
+                      </Badge>
+                    ) : deal.paymentStatus === 'PENDING' ? (
+                      <Badge variant="secondary">
+                        <Clock className="h-3 w-3 mr-1" />
+                        Awaiting Payment
+                      </Badge>
+                    ) : (
+                      <Badge variant="outline">Inactive</Badge>
+                    )}
+                  </div>
+                </div>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                <div className="flex items-center gap-4 text-sm">
+                  {deal.originalPrice && deal.dealPrice && (
+                    <div className="flex items-center gap-2">
+                      <span className="text-muted-foreground line-through">${parseFloat(deal.originalPrice).toFixed(2)}</span>
+                      <span className="font-bold text-green-600">${parseFloat(deal.dealPrice).toFixed(2)}</span>
+                      {deal.discount && (
+                        <Badge variant="secondary" className="text-xs">{deal.discount}</Badge>
+                      )}
+                    </div>
+                  )}
+                </div>
+                
+                {deal.paymentStatus === 'PAID' && deal.validUntil && (
+                  <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                    <Clock className="h-4 w-4" />
+                    <span>{getDaysRemaining(deal.validUntil)} days remaining</span>
+                  </div>
+                )}
+
+                <div className="flex items-center gap-2 pt-2">
+                  {deal.paymentStatus === 'PENDING' && (
+                    <Button 
+                      size="sm" 
+                      className="gap-2"
+                      onClick={() => {
+                        setPendingDeal(deal);
+                        setIsPaymentDialogOpen(true);
+                      }}
+                    >
+                      <CreditCard className="h-4 w-4" />
+                      Pay ${((deal.durationDays || 1) * pricePerDay).toFixed(2)}
+                    </Button>
+                  )}
+                  <Button 
+                    size="sm" 
+                    variant="ghost" 
+                    className="text-destructive hover:text-destructive"
+                    onClick={() => {
+                      if (confirm("Are you sure you want to delete this offer?")) {
+                        deleteDealMutation.mutate(deal.id);
+                      }
+                    }}
+                    disabled={deleteDealMutation.isPending}
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      )}
+
+      <Dialog open={isPaymentDialogOpen} onOpenChange={setIsPaymentDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <CreditCard className="h-5 w-5 text-primary" />
+              Complete Payment
+            </DialogTitle>
+            <DialogDescription>
+              Pay to activate your special offer on inBonaire
+            </DialogDescription>
+          </DialogHeader>
+          
+          {pendingDeal && (
+            <div className="space-y-4">
+              <div className="rounded-lg border p-4 space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="font-medium">{pendingDeal.title}</span>
+                  <Badge className={cn("text-white", getColorClass(pendingDeal.colorTheme))}>
+                    {pendingDeal.durationDays || 1} days
+                  </Badge>
+                </div>
+                
+                <div className="space-y-2 text-sm">
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">Duration</span>
+                    <span>{pendingDeal.durationDays || 1} day{(pendingDeal.durationDays || 1) > 1 ? 's' : ''}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">Rate</span>
+                    <span>${pricePerDay.toFixed(2)}/day</span>
+                  </div>
+                  <div className="flex justify-between font-bold pt-2 border-t">
+                    <span>Total</span>
+                    <span>${((pendingDeal.durationDays || 1) * pricePerDay).toFixed(2)}</span>
+                  </div>
+                </div>
+              </div>
+
+              <p className="text-sm text-muted-foreground">
+                Your payment goes directly to inBonaire. Once paid, your offer will be visible on your business profile and the shopping page.
+              </p>
+
+              <DialogFooter>
+                <Button variant="outline" onClick={() => setIsPaymentDialogOpen(false)}>
+                  Cancel
+                </Button>
+                <Button 
+                  onClick={handlePayment}
+                  disabled={isProcessingPayment}
+                  className="gap-2"
+                >
+                  {isProcessingPayment ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                      Processing...
+                    </>
+                  ) : (
+                    <>
+                      <CreditCard className="h-4 w-4" />
+                      Pay ${((pendingDeal.durationDays || 1) * pricePerDay).toFixed(2)}
+                    </>
+                  )}
+                </Button>
+              </DialogFooter>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

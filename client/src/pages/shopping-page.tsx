@@ -141,6 +141,46 @@ export default function ShoppingPage() {
     }
   });
 
+  // Fetch real special offers from database
+  const { data: realDeals = [] } = useQuery<any[]>({
+    queryKey: ["/api/deals", { businessType: "SHOP" }],
+    queryFn: async () => {
+      const res = await fetch("/api/deals?businessType=SHOP");
+      if (!res.ok) return [];
+      const deals = await res.json();
+      // Filter to only active, paid deals
+      return deals.filter((deal: any) => deal.isActive && deal.paymentStatus === 'PAID');
+    }
+  });
+
+  // Merge real deals with mock offers, prioritizing real ones
+  const allSpecialOffers = useMemo(() => {
+    // Convert real deals to SpecialOffer format
+    const convertedRealDeals: SpecialOffer[] = realDeals.map((deal: any, index: number) => ({
+      id: deal.id,
+      name: deal.title,
+      description: deal.description || '',
+      items: deal.items || [],
+      offerPrice: parseFloat(deal.dealPrice || '0'),
+      originalTotalPrice: parseFloat(deal.originalPrice || '0'),
+      isFlashSale: deal.isFlashSale || false,
+      flashSaleEndTime: deal.flashSaleEndTime,
+      maxQuantity: deal.maxQuantity || 50,
+      soldCount: deal.soldCount || 0,
+      businessId: deal.businessId,
+      businessName: deal.businessName || 'Local Business'
+    }));
+
+    // If we have real deals, show them first, then fill with mock if needed
+    if (convertedRealDeals.length >= 4) {
+      return convertedRealDeals.slice(0, 4);
+    }
+
+    // Merge real deals with mock offers
+    const mockOffers = specialOffers.slice(0, Math.max(0, 4 - convertedRealDeals.length));
+    return [...convertedRealDeals, ...mockOffers];
+  }, [realDeals, specialOffers]);
+
   // Check scroll position for "Back to Top" button
   useState(() => {
     const handleScroll = () => {
@@ -242,13 +282,13 @@ export default function ShoppingPage() {
             <div className="flex justify-between items-center mb-3">
               <h2 className="text-lg font-bold">{t('shopping.specialOffers', 'Special Offers')}</h2>
               <Badge variant="secondary" className="bg-gradient-to-r from-violet-100 to-fuchsia-100 dark:from-violet-900/30 dark:to-fuchsia-900/30 text-violet-700 dark:text-violet-300 border-0">
-                {specialOffers.length} offers
+                {allSpecialOffers.length} offers
               </Badge>
             </div>
 
             <div className="overflow-x-auto pb-2 -mx-4 px-4">
               <div className="flex space-x-4" style={{ minWidth: "max-content" }}>
-                {specialOffers.map((offer) => (
+                {allSpecialOffers.map((offer) => (
                   <div key={offer.id} className="w-[300px] flex-shrink-0">
                     <SpecialOfferCard offer={offer} />
                   </div>

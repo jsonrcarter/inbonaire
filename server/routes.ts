@@ -3937,16 +3937,36 @@ app.post("/api/business/setup", async (req, res) => {
         return res.status(403).json({ error: "Access denied" });
       }
 
-      if (!stripe) {
-        return res.status(500).json({ error: "Payment system not configured" });
+      // Verify the payment intent ID matches what we stored on the deal
+      if (deal.stripePaymentIntentId !== paymentIntentId) {
+        return res.status(400).json({ error: "Payment intent mismatch" });
       }
 
-      // Verify payment with Stripe
+      if (!stripe) {
+        return res.status(500).json({ error: "Payment system not configured. Please contact support." });
+      }
+
+      // Verify payment with Stripe - server-side verification is required
       const paymentIntent = await stripe.paymentIntents.retrieve(paymentIntentId);
+
+      // Verify the amount matches expected cost
+      const durationDays = deal.durationDays || 1;
+      const expectedAmountCents = Math.round(durationDays * SPECIAL_OFFER_PRICE_PER_DAY * 100);
+      
+      if (paymentIntent.amount !== expectedAmountCents) {
+        logger.warn(`Special offer payment amount mismatch: expected ${expectedAmountCents}, got ${paymentIntent.amount}`);
+        return res.status(400).json({ error: "Payment amount mismatch" });
+      }
+
+      // Verify metadata matches
+      if (paymentIntent.metadata?.dealId !== deal.id.toString() || 
+          paymentIntent.metadata?.type !== 'special_offer') {
+        logger.warn(`Special offer payment metadata mismatch for deal ${deal.id}`);
+        return res.status(400).json({ error: "Payment metadata mismatch" });
+      }
 
       if (paymentIntent.status === 'succeeded') {
         // Calculate valid until date
-        const durationDays = deal.durationDays || 1;
         const validUntil = new Date();
         validUntil.setDate(validUntil.getDate() + durationDays);
 
@@ -3959,6 +3979,9 @@ app.post("/api/business/setup", async (req, res) => {
         });
 
         const updatedDeal = await storage.getDeal(deal.id);
+        
+        logger.info(`Special offer ${deal.id} activated via payment ${paymentIntentId}`);
+        
         res.json({
           success: true,
           deal: updatedDeal,

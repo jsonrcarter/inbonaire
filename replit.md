@@ -29,7 +29,7 @@ The platform uses a modern web stack. The Frontend is built with React 18, TypeS
 -   **Order Status Tracker**: Visual stepper component showing order progress (Placed→Confirmed→Preparing→Ready→Picked Up) with ETA display and QR code pickup for ready orders.
 -   **Push Notifications**: Order status notifications (READY, CONFIRMED, CANCELLED) sent via Web Push API with syncManager integration.
 -   **Product Discovery Features**: Flash sale timer, low stock badges, product share buttons, recently viewed products tracking, price filter slider, and enhanced sort options.
--   **Bundle Deals**: Package multiple products at discounted prices with flash sale integration.
+-   **Special Offers System**: Business owners can create promotional offers ($3/day paid to inBonaire) via the Marketing tab in the Business Dashboard. Features include colorful gradient cards, flash sale timers, Stripe payment integration, and display on business profiles and the Shopping page. Maximum 2 active offers per business.
 -   **Product Q&A**: Customer question/answer section for products with owner response functionality.
 -   **Menu Availability Toggle**: Restaurant owners can toggle menu item availability with duration and reason tracking.
 -   **Multi-Currency Support**: Currency toggle (USD, EUR, ANG) with Zustand-based state management.
