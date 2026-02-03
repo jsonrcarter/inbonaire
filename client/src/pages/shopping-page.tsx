@@ -267,11 +267,6 @@ export default function ShoppingPage() {
       <AppHeader />
 
       <div className="w-full max-w-[100vw] mx-auto px-4">
-        {/* Advertisement Banner */}
-        <section className="mt-4 mb-6">
-          <AdBanner />
-        </section>
-
         <div className="mt-4">
           <div className="mb-3">
             <h2 className="text-xl font-bold">{t('navigation.shopping')}</h2>
@@ -484,6 +479,11 @@ export default function ShoppingPage() {
               </div>
             </section>
           )}
+
+          {/* Advertisement Banner moved to bottom */}
+          <section className="mt-4 mb-6">
+            <AdBanner />
+          </section>
         </div>
       </div>
 
