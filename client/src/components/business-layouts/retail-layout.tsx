@@ -432,8 +432,29 @@ export function RetailLayout({
                   <Phone className="h-4 w-4 text-muted-foreground" />
                   <span className="text-sm">{business.phone || "Not available"}</span>
                 </div>
+                
+                {/* Location Display under Phone */}
+                <div className="flex items-start gap-2 pt-1 border-t border-dashed mt-2 pt-2">
+                  <MapPin className="h-4 w-4 text-muted-foreground mt-0.5" />
+                  <div className="flex-1">
+                    <p className="text-sm">{business.address || "Kralendijk, Bonaire"}</p>
+                    <Button 
+                      variant="link" 
+                      className="h-auto p-0 text-xs text-primary"
+                      onClick={handleViewOnMaps}
+                    >
+                      View on Maps
+                    </Button>
+                  </div>
+                  {isOwner && onEditLocation && (
+                    <Button variant="ghost" size="sm" onClick={onEditLocation} className="h-6 px-2" data-testid="button-edit-location">
+                      <Pencil className="h-3 w-3" />
+                    </Button>
+                  )}
+                </div>
+
                 {business.email && (
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 pt-2 border-t border-dashed mt-2">
                     <Mail className="h-4 w-4 text-muted-foreground" />
                     <a href={`mailto:${business.email}`} className="text-sm text-primary hover:underline">
                       {business.email}
@@ -454,34 +475,6 @@ export function RetailLayout({
         </Card>
       </div>
 
-      {/* Location Card */}
-      <Card>
-        <CardHeader>
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <MapPin className="h-5 w-5" />
-              <CardTitle>Location</CardTitle>
-            </div>
-            {isOwner && onEditLocation && (
-              <Button variant="ghost" size="sm" onClick={onEditLocation} data-testid="button-edit-location">
-                <Pencil className="h-4 w-4 mr-1" />
-                <span className="hidden sm:inline">Edit</span>
-              </Button>
-            )}
-          </div>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          <p className="text-sm text-muted-foreground">{business.address || "Kralendijk, Bonaire"}</p>
-          <Button 
-            variant="outline" 
-            className="w-full flex items-center gap-2"
-            onClick={handleViewOnMaps}
-          >
-            <MapPin className="h-4 w-4" />
-            View on Maps
-          </Button>
-        </CardContent>
-      </Card>
 
       {/* Social Media Card */}
       {(business.socialMedia?.facebook || business.socialMedia?.instagram || business.socialMedia?.twitter || (isOwner && onEditSocialMedia)) && (
