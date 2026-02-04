@@ -225,6 +225,9 @@ export const businesses = pgTable("businesses", {
   // Operating hours (JSON object with day -> hours mapping)
   operatingHours: json("operating_hours"),
 
+  // Features & Amenities
+  features: text("features").array(),
+
   // Layout preferences
   layoutStyle: text("layout_style"), // "restaurant", "retail", "service"
   displayMode: text("display_mode").default("grid"), // "grid", "list", "card"
