@@ -32,9 +32,29 @@ export interface SpecialOffer {
   businessName?: string;
 }
 
+interface Deal {
+  id: number;
+  title: string;
+  description?: string;
+  imageUrl?: string;
+  discount?: string;
+  validUntil?: string;
+  isGiftable?: boolean;
+  dietaryTags?: string[];
+  originalPrice?: number | string;
+  dealPrice?: number | string;
+  colorTheme?: string;
+  durationDays?: number;
+  isActive?: boolean;
+}
+
 interface SpecialOfferCardProps {
-  offer: SpecialOffer;
+  offer?: SpecialOffer;
+  deal?: Deal;
   variant?: "default" | "compact";
+  businessType?: string;
+  onClick?: () => void;
+  isExpired?: boolean;
 }
 
 const gradientVariants = [
@@ -48,31 +68,64 @@ const gradientVariants = [
 
 export function SpecialOfferCard({
   offer,
-  variant = "default"
+  deal,
+  variant = "default",
+  businessType,
+  onClick,
+  isExpired = false
 }: SpecialOfferCardProps) {
   const [, navigate] = useLocation();
   const cartStore = useCartStore();
   
-  // Guard against undefined offer data
-  if (!offer) return null;
+  // Guard against undefined data - accept either offer or deal
+  if (!offer && !deal) return null;
   
-  const originalTotal = offer.originalTotalPrice ?? 0;
-  const offerPrice = offer.offerPrice ?? 0;
+  // Normalize data from either offer or deal format
+  const id = offer?.id ?? deal?.id ?? 0;
+  const name = offer?.name ?? deal?.title ?? "";
+  const description = offer?.description ?? deal?.description;
+  const image = offer?.image ?? deal?.imageUrl;
+  const validUntil = offer?.validUntil ?? deal?.validUntil;
+  const colorTheme = deal?.colorTheme;
+  
+  // Calculate prices
+  const originalTotal = offer?.originalTotalPrice ?? 
+    (typeof deal?.originalPrice === 'string' ? parseFloat(deal.originalPrice) : deal?.originalPrice) ?? 0;
+  const offerPrice = offer?.offerPrice ?? 
+    (typeof deal?.dealPrice === 'string' ? parseFloat(deal.dealPrice) : deal?.dealPrice) ?? 0;
+  const discount = deal?.discount;
+  
   const savings = originalTotal > 0 ? originalTotal - offerPrice : 0;
   const savingsPercentage = originalTotal > 0 
     ? Math.round((savings / originalTotal) * 100) 
     : 0;
   
-  const isFlashSaleActive = offer.isFlashSale && offer.flashSaleEndTime && 
+  const isFlashSaleActive = offer?.isFlashSale && offer?.flashSaleEndTime && 
     new Date(offer.flashSaleEndTime) > new Date();
 
-  const gradientClass = gradientVariants[offer.id % gradientVariants.length];
+  // Use color theme from deal or fallback to gradient based on id
+  const themeGradients: Record<string, string> = {
+    'purple': 'from-violet-500 via-purple-500 to-fuchsia-500',
+    'blue': 'from-cyan-500 via-blue-500 to-indigo-500',
+    'pink': 'from-orange-400 via-pink-500 to-rose-500',
+    'teal': 'from-emerald-400 via-teal-500 to-cyan-500',
+    'orange': 'from-amber-400 via-orange-500 to-red-500',
+    'indigo': 'from-blue-400 via-indigo-500 to-purple-600',
+  };
+  const gradientClass = colorTheme && themeGradients[colorTheme] 
+    ? themeGradients[colorTheme] 
+    : gradientVariants[id % gradientVariants.length];
 
   const handleAddToCart = () => {
-    const businessId = offer.businessId || 999;
-    const businessName = offer.businessName || "Special Offer";
+    if (onClick) {
+      onClick();
+      return;
+    }
     
-    offer.items?.forEach((item) => {
+    const businessId = offer?.businessId || 999;
+    const businessName = offer?.businessName || "Special Offer";
+    
+    offer?.items?.forEach((item) => {
       const priceRatio = originalTotal > 0 ? offerPrice / originalTotal : 1;
       cartStore.addItem({
         menuItemId: item.id,
@@ -86,53 +139,77 @@ export function SpecialOfferCard({
       });
     });
 
-    if (offer.businessId) {
+    if (offer?.businessId) {
       navigate(`/business/${offer.businessId}`);
+    }
+  };
+  
+  const handleCardClick = () => {
+    if (onClick) {
+      onClick();
     }
   };
 
   if (variant === "compact") {
     return (
-      <Card className="overflow-hidden hover:shadow-lg transition-all cursor-pointer w-[200px] flex-shrink-0 border-0">
+      <Card 
+        className={cn(
+          "overflow-hidden hover:shadow-lg transition-all cursor-pointer w-[200px] flex-shrink-0 border-0",
+          isExpired && "opacity-60"
+        )}
+        onClick={handleCardClick}
+      >
         <div className={cn("relative h-28 bg-gradient-to-br", gradientClass)}>
           <div className="absolute inset-0 flex items-center justify-center">
             <Sparkles className="w-12 h-12 text-white/80" />
           </div>
-          {savingsPercentage > 0 && (
+          {(savingsPercentage > 0 || discount) && (
             <Badge className="absolute top-2 left-2 bg-white text-purple-600 font-bold shadow-lg">
-              Save {savingsPercentage}%
+              {discount || `Save ${savingsPercentage}%`}
             </Badge>
           )}
-          {/* Always show countdown timer - flash sale or validUntil (top-right for consistency) */}
-          {(isFlashSaleActive || offer.validUntil) && (
+          {/* Always show countdown timer */}
+          {validUntil && (
             <div className="absolute top-2 right-2">
               <FlashSaleTimer 
-                endTime={isFlashSaleActive ? offer.flashSaleEndTime! : offer.validUntil!} 
+                endTime={isFlashSaleActive ? offer?.flashSaleEndTime! : validUntil} 
                 variant="badge" 
               />
             </div>
           )}
         </div>
         <CardContent className="p-3 bg-card">
-          <h4 className="font-bold text-sm line-clamp-1">{offer.name}</h4>
+          <h4 className="font-bold text-sm line-clamp-1">{name}</h4>
           <div className="flex items-center gap-2 mt-1">
-            <span className="text-xs text-muted-foreground line-through">
-              ${originalTotal.toFixed(2)}
-            </span>
-            <span className="font-bold text-sm bg-gradient-to-r from-green-500 to-emerald-600 bg-clip-text text-transparent">
-              ${offerPrice.toFixed(2)}
-            </span>
+            {originalTotal > 0 && (
+              <span className="text-xs text-muted-foreground line-through">
+                ${originalTotal.toFixed(2)}
+              </span>
+            )}
+            {offerPrice > 0 && (
+              <span className="font-bold text-sm bg-gradient-to-r from-green-500 to-emerald-600 bg-clip-text text-transparent">
+                ${offerPrice.toFixed(2)}
+              </span>
+            )}
           </div>
-          <p className="text-xs text-muted-foreground">
-            {offer.items?.length || 0} items included
-          </p>
+          {offer?.items && (
+            <p className="text-xs text-muted-foreground">
+              {offer.items.length} items included
+            </p>
+          )}
         </CardContent>
       </Card>
     );
   }
 
   return (
-    <Card className="overflow-hidden hover:shadow-xl transition-all border-0 rounded-xl">
+    <Card 
+      className={cn(
+        "overflow-hidden hover:shadow-xl transition-all border-0 rounded-xl cursor-pointer",
+        isExpired && "opacity-60"
+      )}
+      onClick={handleCardClick}
+    >
       <div className="relative">
         <div className={cn(
           "w-full h-32 bg-gradient-to-br flex items-center justify-center relative overflow-hidden",
@@ -141,10 +218,10 @@ export function SpecialOfferCard({
           <div className="absolute inset-0 bg-[radial-gradient(circle_at_30%_20%,rgba(255,255,255,0.3),transparent_50%)]" />
           <div className="absolute inset-0 bg-[radial-gradient(circle_at_70%_80%,rgba(0,0,0,0.2),transparent_50%)]" />
           
-          {offer.image ? (
+          {image ? (
             <img 
-              src={offer.image} 
-              alt={offer.name}
+              src={image} 
+              alt={name}
               className="w-full h-full object-cover mix-blend-overlay opacity-80"
             />
           ) : (
@@ -155,23 +232,23 @@ export function SpecialOfferCard({
           )}
         </div>
         
-        {savingsPercentage > 0 && (
+        {(savingsPercentage > 0 || discount) && (
           <Badge className="absolute top-2 left-2 bg-white text-purple-600 font-bold text-xs px-2 py-0.5 shadow-lg border-0">
-            <span className="mr-1">🔥</span> Save {savingsPercentage}%
+            <span className="mr-1">🔥</span> {discount || `Save ${savingsPercentage}%`}
           </Badge>
         )}
         
-        {/* Always show countdown timer - flash sale or validUntil */}
-        {(isFlashSaleActive || offer.validUntil) && (
+        {/* Always show countdown timer */}
+        {validUntil && (
           <div className="absolute top-2 right-2">
             <FlashSaleTimer 
-              endTime={isFlashSaleActive ? offer.flashSaleEndTime! : offer.validUntil!} 
+              endTime={isFlashSaleActive ? offer?.flashSaleEndTime! : validUntil} 
               variant="badge" 
             />
           </div>
         )}
         
-        {offer.soldCount !== undefined && offer.maxQuantity && (
+        {offer?.soldCount !== undefined && offer?.maxQuantity && (
           <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/70 to-transparent p-2 pt-6">
             <div className="flex items-center gap-2">
               <div className="flex-1 h-1.5 bg-white/30 rounded-full overflow-hidden backdrop-blur-sm">
@@ -190,40 +267,50 @@ export function SpecialOfferCard({
       
       <CardContent className="p-3 bg-card">
         <div className="mb-2">
-          <h3 className="font-bold text-base text-card-foreground line-clamp-1">{offer.name}</h3>
-          {offer.description && (
+          <h3 className="font-bold text-base text-card-foreground line-clamp-1">{name}</h3>
+          {description && (
             <p className="text-xs text-muted-foreground line-clamp-2 mt-0.5">
-              {offer.description}
+              {description}
             </p>
           )}
         </div>
         
-        <div className="flex items-center justify-between py-1.5 px-2 bg-gradient-to-r from-green-50 to-emerald-50 dark:from-green-950/30 dark:to-emerald-950/30 rounded-lg mb-2">
-          <div className="flex items-baseline gap-1.5">
-            <span className="text-xl font-bold bg-gradient-to-r from-green-600 to-emerald-600 bg-clip-text text-transparent">
-              ${offerPrice.toFixed(2)}
-            </span>
-            <span className="text-xs text-muted-foreground line-through">
-              ${originalTotal.toFixed(2)}
-            </span>
+        {(offerPrice > 0 || originalTotal > 0 || discount) && (
+          <div className="flex items-center justify-between py-1.5 px-2 bg-gradient-to-r from-green-50 to-emerald-50 dark:from-green-950/30 dark:to-emerald-950/30 rounded-lg mb-2">
+            <div className="flex items-baseline gap-1.5">
+              {offerPrice > 0 && (
+                <span className="text-xl font-bold bg-gradient-to-r from-green-600 to-emerald-600 bg-clip-text text-transparent">
+                  ${offerPrice.toFixed(2)}
+                </span>
+              )}
+              {originalTotal > 0 && (
+                <span className="text-xs text-muted-foreground line-through">
+                  ${originalTotal.toFixed(2)}
+                </span>
+              )}
+            </div>
+            {offer?.items && (
+              <span className="text-[10px] font-medium text-emerald-600 dark:text-emerald-400">
+                {offer.items.length} items
+              </span>
+            )}
           </div>
-          <span className="text-[10px] font-medium text-emerald-600 dark:text-emerald-400">
-            {offer.items?.length || 0} items
-          </span>
-        </div>
+        )}
         
-        <Button 
-          size="sm"
-          className={cn(
-            "w-full font-bold text-white text-xs h-8 border-0 transition-all hover:scale-[1.02] active:scale-[0.98]",
-            "bg-gradient-to-r shadow-lg",
-            gradientClass
-          )}
-          onClick={handleAddToCart}
-        >
-          <ShoppingCart className="w-3.5 h-3.5 mr-1.5" />
-          Add to Cart
-        </Button>
+        {offer?.items && (
+          <Button 
+            size="sm"
+            className={cn(
+              "w-full font-bold text-white text-xs h-8 border-0 transition-all hover:scale-[1.02] active:scale-[0.98]",
+              "bg-gradient-to-r shadow-lg",
+              gradientClass
+            )}
+            onClick={handleAddToCart}
+          >
+            <ShoppingCart className="w-3.5 h-3.5 mr-1.5" />
+            Add to Cart
+          </Button>
+        )}
       </CardContent>
     </Card>
   );
