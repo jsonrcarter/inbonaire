@@ -1,9 +1,7 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -17,7 +15,6 @@ import {
   Heart,
   Star,
   Package,
-  Clock,
   Check,
   X
 } from "lucide-react";
@@ -80,6 +77,17 @@ export function ProductDetailsPopup({
   const { friends, isLoadingFriends: friendsLoading } = useFriends();
   const { user } = useAuth();
   const [, navigate] = useLocation();
+
+  useEffect(() => {
+    if (product?.sizes && product.sizes.length > 0 && !selectedSize) {
+      const firstInStockSize = product.sizes.find(s => s.inStock);
+      if (firstInStockSize) {
+        setSelectedSize(firstInStockSize.name);
+      } else {
+        setSelectedSize(product.sizes[0].name);
+      }
+    }
+  }, [product, selectedSize]);
 
   if (!product) return null;
   
@@ -374,67 +382,6 @@ export function ProductDetailsPopup({
               )}
             </div>
 
-            {/* Product Information */}
-            <Separator />
-            
-            <Tabs defaultValue="details" className="w-full">
-              <TabsList className="grid w-full grid-cols-3">
-                <TabsTrigger value="details">Details</TabsTrigger>
-                <TabsTrigger value="specs">Specifications</TabsTrigger>
-                <TabsTrigger value="shipping">Shipping</TabsTrigger>
-              </TabsList>
-              
-              <TabsContent value="details" className="space-y-3">
-                <div className="space-y-2">
-                  {product.sku && (
-                    <div className="flex justify-between">
-                      <span className="text-sm text-muted-foreground">SKU:</span>
-                      <span className="text-sm">{product.sku}</span>
-                    </div>
-                  )}
-                  {product.weight && (
-                    <div className="flex justify-between">
-                      <span className="text-sm text-muted-foreground">Weight:</span>
-                      <span className="text-sm">{product.weight}</span>
-                    </div>
-                  )}
-                  {product.dimensions && (
-                    <div className="flex justify-between">
-                      <span className="text-sm text-muted-foreground">Dimensions:</span>
-                      <span className="text-sm">{product.dimensions}</span>
-                    </div>
-                  )}
-                </div>
-              </TabsContent>
-              
-              <TabsContent value="specs" className="space-y-3">
-                {product.specifications && Object.keys(product.specifications).length > 0 ? (
-                  <div className="space-y-2">
-                    {Object.entries(product.specifications).map(([key, value]) => (
-                      <div key={key} className="flex justify-between">
-                        <span className="text-sm text-muted-foreground">{key}:</span>
-                        <span className="text-sm">{value}</span>
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <p className="text-sm text-muted-foreground">No specifications available</p>
-                )}
-              </TabsContent>
-              
-              <TabsContent value="shipping" className="space-y-3">
-                <div className="space-y-3">
-                  <div className="flex items-center gap-2">
-                    <Clock className="h-4 w-4 text-muted-foreground" />
-                    <span className="text-sm">Ready for pickup: 1-2 business days</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Package className="h-4 w-4 text-muted-foreground" />
-                    <span className="text-sm">Carefully packaged for pickup</span>
-                  </div>
-                </div>
-              </TabsContent>
-            </Tabs>
           </div>
         </div>
       </DialogContent>
