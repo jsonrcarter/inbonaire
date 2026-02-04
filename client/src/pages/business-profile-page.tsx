@@ -123,10 +123,8 @@ export default function BusinessProfilePage() {
             onEditGallery={() => setIsGalleryEditorOpen(true)}
             onAddListing={() => setIsAddListingOpen(true)}
             onEditHero={() => setIsHeroEditorOpen(true)}
-            onEditFeatures={() => setIsFeaturesEditorOpen(true)}
             onEditOrderTypes={() => setIsOrderTypesEditorOpen(true)}
             onEditPriceRange={() => setIsPriceRangeEditorOpen(true)}
-            onEditSocialMedia={() => setIsSocialMediaEditorOpen(true)}
             onEditLogo={() => setIsLogoEditorOpen(true)}
             onEditContact={() => setIsContactEditorOpen(true)}
             onEditManager={() => setIsManagerEditorOpen(true)}
@@ -143,10 +141,8 @@ export default function BusinessProfilePage() {
             onEditGallery={() => setIsGalleryEditorOpen(true)}
             onAddListing={() => setIsAddListingOpen(true)}
             onEditHero={() => setIsHeroEditorOpen(true)}
-            onEditFeatures={() => setIsFeaturesEditorOpen(true)}
             onEditOrderTypes={() => setIsOrderTypesEditorOpen(true)}
             onEditPriceRange={() => setIsPriceRangeEditorOpen(true)}
-            onEditSocialMedia={() => setIsSocialMediaEditorOpen(true)}
             onEditLogo={() => setIsLogoEditorOpen(true)}
             onEditContact={() => setIsContactEditorOpen(true)}
             onEditManager={() => setIsManagerEditorOpen(true)}

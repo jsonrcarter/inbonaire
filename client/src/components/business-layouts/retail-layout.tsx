@@ -102,13 +102,7 @@ interface RetailLayoutProps {
     managerName?: string;
     managerBio?: string;
     managerPhotoUrl?: string;
-    features?: string[];
     galleryImages?: string[];
-    socialMedia?: {
-      facebook?: string;
-      instagram?: string;
-      twitter?: string;
-    };
     dineInEnabled?: boolean;
     takeoutEnabled?: boolean;
     deliveryEnabled?: boolean;
@@ -127,11 +121,9 @@ interface RetailLayoutProps {
   onEditGallery?: () => void;
   onAddListing?: () => void;
   onEditHero?: () => void;
-  onEditFeatures?: () => void;
   onEditOrderTypes?: () => void;
   onEditPriceRange?: () => void;
   onEditLocation?: () => void;
-  onEditSocialMedia?: () => void;
   onEditLogo?: () => void;
   onEditManager?: () => void;
 }
@@ -150,11 +142,9 @@ export function RetailLayout({
   onEditGallery,
   onAddListing,
   onEditHero,
-  onEditFeatures,
   onEditOrderTypes,
   onEditPriceRange,
   onEditLocation,
-  onEditSocialMedia,
   onEditLogo,
   onEditManager
 }: RetailLayoutProps) {
@@ -476,51 +466,6 @@ export function RetailLayout({
       </div>
 
 
-      {/* Social Media Card */}
-      {(business.socialMedia?.facebook || business.socialMedia?.instagram || business.socialMedia?.twitter || (isOwner && onEditSocialMedia)) && (
-        <Card>
-          <CardHeader>
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Globe className="h-5 w-5" />
-                <CardTitle>Social Media</CardTitle>
-              </div>
-              {isOwner && onEditSocialMedia && (
-                <Button variant="ghost" size="sm" onClick={onEditSocialMedia} data-testid="button-edit-social-media">
-                  <Pencil className="h-4 w-4 mr-1" />
-                  <span className="hidden sm:inline">Edit</span>
-                </Button>
-              )}
-            </div>
-          </CardHeader>
-          <CardContent>
-            <div className="flex flex-wrap gap-3">
-              {business.socialMedia?.facebook && (
-                <a href={business.socialMedia.facebook} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 px-3 py-2 rounded-lg bg-blue-50 dark:bg-blue-900/20 hover:bg-blue-100 dark:hover:bg-blue-900/30 transition-colors">
-                  <Facebook className="h-4 w-4 text-blue-600" />
-                  <span className="text-sm text-blue-600">Facebook</span>
-                </a>
-              )}
-              {business.socialMedia?.instagram && (
-                <a href={business.socialMedia.instagram} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 px-3 py-2 rounded-lg bg-pink-50 dark:bg-pink-900/20 hover:bg-pink-100 dark:hover:bg-pink-900/30 transition-colors">
-                  <Instagram className="h-4 w-4 text-pink-600" />
-                  <span className="text-sm text-pink-600">Instagram</span>
-                </a>
-              )}
-              {business.socialMedia?.twitter && (
-                <a href={business.socialMedia.twitter} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 px-3 py-2 rounded-lg bg-sky-50 dark:bg-sky-900/20 hover:bg-sky-100 dark:hover:bg-sky-900/30 transition-colors">
-                  <Twitter className="h-4 w-4 text-sky-500" />
-                  <span className="text-sm text-sky-500">Twitter</span>
-                </a>
-              )}
-              {!business.socialMedia?.facebook && !business.socialMedia?.instagram && !business.socialMedia?.twitter && (
-                <p className="text-sm text-muted-foreground">No social media links added yet.</p>
-              )}
-            </div>
-          </CardContent>
-        </Card>
-      )}
-
       {/* Manager/Staff Section */}
       {(business.managerName || (isOwner && onEditManager)) && (
         <Card>
@@ -602,41 +547,6 @@ export function RetailLayout({
           </Card>
         );
       })()}
-
-      {/* Features Section */}
-      {((business.features && business.features.length > 0) || (isOwner && onEditFeatures)) && (
-        <Card>
-          <CardHeader>
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <CheckCircle className="h-5 w-5" />
-                <CardTitle>Features & Amenities</CardTitle>
-              </div>
-              {isOwner && onEditFeatures && (
-                <Button variant="ghost" size="sm" onClick={onEditFeatures} data-testid="button-edit-features">
-                  <Pencil className="h-4 w-4 mr-1" />
-                  <span className="hidden sm:inline">Edit</span>
-                </Button>
-              )}
-            </div>
-          </CardHeader>
-          <CardContent>
-            {business.features && business.features.length > 0 ? (
-              <div className="flex flex-wrap gap-2">
-                {business.features.map((feature, index) => (
-                  <Badge key={index} variant="secondary" className="flex items-center gap-1">
-                    <CheckCircle className="h-3 w-3 text-green-500" />
-                    {feature}
-                  </Badge>
-                ))}
-              </div>
-            ) : (
-              <p className="text-sm text-muted-foreground">No features added yet.</p>
-            )}
-          </CardContent>
-        </Card>
-      )}
-
 
       {/* Photo Gallery */}
       {((business.galleryImages && business.galleryImages.length > 0) || (isOwner && onEditGallery)) && (
