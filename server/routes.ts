@@ -494,7 +494,7 @@ async function seedDatabase() {
 
     const bonaireTreasures = await storage.createBusiness({
       name: "Bonaire Treasures",
-      description: "Souvenir shop featuring locally made crafts and memorabilia.",
+      description: "Welcome to Bonaire Treasures, your one-stop destination for authentic Caribbean souvenirs and locally crafted gifts! Our family-owned shop has been celebrating Bonaire's rich culture since 2005. We work directly with local artisans to bring you handcrafted jewelry, traditional pottery, vibrant artwork, and unique keepsakes that capture the spirit of our beautiful island. Every item tells a story of Bonaire's heritage, marine life, and warm community.",
       address: "Kaya J. N. E. Craane 24, Kralendijk",
       phone: "+599 717-4567",
       website: "https://bonairetreasures.example.com",
@@ -504,7 +504,35 @@ async function seedDatabase() {
       longitude: "-68.2768",
       priceRange: "MEDIUM",
       businessType: "SHOP",
-      isPremium: false
+      isPremium: true,
+      managerName: "Maria Santos",
+      managerBio: "Maria has been the heart of Bonaire Treasures for over 15 years. Born and raised on the island, she has a deep passion for supporting local artisans and sharing Bonaire's culture with visitors from around the world. She personally selects every item in the store and loves helping customers find the perfect memento of their island adventure.",
+      managerPhotoUrl: "https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=200&h=300&fit=crop&auto=format&q=80",
+      galleryImages: [
+        "https://images.unsplash.com/photo-1513519245088-0e12902e35ca?w=800&fit=crop&auto=format&q=80",
+        "https://images.unsplash.com/photo-1528698827591-e19ccd7bc23d?w=800&fit=crop&auto=format&q=80",
+        "https://images.unsplash.com/photo-1555529669-e69e7aa0ba9a?w=800&fit=crop&auto=format&q=80",
+        "https://images.unsplash.com/photo-1441986300917-64674bd600d8?w=800&fit=crop&auto=format&q=80"
+      ],
+      socialMedia: {
+        facebook: "https://facebook.com/bonairetreasures",
+        instagram: "https://instagram.com/bonairetreasures",
+        twitter: "https://twitter.com/bonairetreasures"
+      },
+      dineInEnabled: false,
+      takeoutEnabled: false,
+      pickupEnabled: true,
+      deliveryEnabled: false,
+      giftsEnabled: true,
+      operatingHours: {
+        "Monday": { open: "9:00 AM", close: "6:00 PM", closed: false },
+        "Tuesday": { open: "9:00 AM", close: "6:00 PM", closed: false },
+        "Wednesday": { open: "9:00 AM", close: "6:00 PM", closed: false },
+        "Thursday": { open: "9:00 AM", close: "6:00 PM", closed: false },
+        "Friday": { open: "9:00 AM", close: "7:00 PM", closed: false },
+        "Saturday": { open: "10:00 AM", close: "5:00 PM", closed: false },
+        "Sunday": { open: "10:00 AM", close: "3:00 PM", closed: false }
+      }
     });
 
     await storage.createBusinessCategory({

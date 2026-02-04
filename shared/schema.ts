@@ -214,6 +214,17 @@ export const businesses = pgTable("businesses", {
   // Social media
   socialMedia: json("social_media"),
 
+  // Manager/Staff info
+  managerName: text("manager_name"),
+  managerBio: text("manager_bio"),
+  managerPhotoUrl: text("manager_photo_url"),
+  
+  // Gallery
+  galleryImages: text("gallery_images").array(),
+  
+  // Operating hours (JSON object with day -> hours mapping)
+  operatingHours: json("operating_hours"),
+
   // Layout preferences
   layoutStyle: text("layout_style"), // "restaurant", "retail", "service"
   displayMode: text("display_mode").default("grid"), // "grid", "list", "card"
