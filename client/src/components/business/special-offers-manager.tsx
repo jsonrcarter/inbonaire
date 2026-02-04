@@ -239,7 +239,7 @@ export function SpecialOffersManager({ businessId }: SpecialOffersManagerProps) 
         </div>
         <Dialog open={isCreateDialogOpen} onOpenChange={setIsCreateDialogOpen}>
           <DialogTrigger asChild>
-            <Button className="gap-2" disabled={activeDeals.length >= 2}>
+            <Button className="gap-2" disabled={activeDeals.length >= 4}>
               <Plus className="h-4 w-4" />
               Create Offer
             </Button>
@@ -428,14 +428,14 @@ export function SpecialOffersManager({ businessId }: SpecialOffersManagerProps) 
         </Dialog>
       </div>
 
-      {activeDeals.length >= 2 && (
+      {activeDeals.length >= 4 && (
         <div className="rounded-lg border border-amber-200 bg-amber-50 dark:bg-amber-950/20 p-4">
           <div className="flex items-start gap-3">
             <AlertCircle className="h-5 w-5 text-amber-600 mt-0.5" />
             <div>
               <p className="font-medium text-amber-800 dark:text-amber-200">Maximum offers reached</p>
               <p className="text-sm text-amber-700 dark:text-amber-300">
-                You can have up to 2 active special offers at a time. Delete or wait for an existing offer to expire.
+                You can have up to 4 active special offers at a time. Delete or wait for an existing offer to expire.
               </p>
             </div>
           </div>

@@ -4091,12 +4091,12 @@ app.post("/api/business/setup", async (req, res) => {
         return res.status(403).json({ message: "You do not have permission to create deals for this business" });
       }
 
-      // Enforce 2 active special offers limit per business
+      // Enforce 4 active special offers limit per business
       const existingDeals = await storage.getDealsByBusiness(validationResult.data.businessId);
       const activeDealsCount = existingDeals.filter(d => d.isActive !== false).length;
-      if (activeDealsCount >= 2) {
+      if (activeDealsCount >= 4) {
         return res.status(400).json({ 
-          message: "You can only have 2 active special offers at a time. Edit or delete an existing offer first." 
+          message: "You can only have 4 active special offers at a time. Edit or delete an existing offer first." 
         });
       }
 
@@ -4142,13 +4142,13 @@ app.post("/api/business/setup", async (req, res) => {
         });
       }
 
-      // If setting isActive to true, enforce 2 active special offers limit
+      // If setting isActive to true, enforce 4 active special offers limit
       if (validationResult.data.isActive === true && existingDeal.isActive !== true) {
         const allDeals = await storage.getDealsByBusiness(existingDeal.businessId);
         const activeDealsCount = allDeals.filter(d => d.isActive !== false && d.id !== id).length;
-        if (activeDealsCount >= 2) {
+        if (activeDealsCount >= 4) {
           return res.status(400).json({ 
-            message: "You can only have 2 active special offers at a time. Deactivate an existing offer first." 
+            message: "You can only have 4 active special offers at a time. Deactivate an existing offer first." 
           });
         }
       }
@@ -4192,13 +4192,13 @@ app.post("/api/business/setup", async (req, res) => {
         });
       }
 
-      // If setting isActive to true, enforce 2 active special offers limit
+      // If setting isActive to true, enforce 4 active special offers limit
       if (validationResult.data.isActive === true && existingDeal.isActive !== true) {
         const allDeals = await storage.getDealsByBusiness(existingDeal.businessId);
         const activeDealsCount = allDeals.filter(d => d.isActive !== false && d.id !== id).length;
-        if (activeDealsCount >= 2) {
+        if (activeDealsCount >= 4) {
           return res.status(400).json({ 
-            message: "You can only have 2 active special offers at a time. Deactivate an existing offer first." 
+            message: "You can only have 4 active special offers at a time. Deactivate an existing offer first." 
           });
         }
       }

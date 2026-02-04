@@ -96,10 +96,10 @@ export function SpecialOfferSection({
   };
 
   const handleCreateNew = () => {
-    if (activeDeals.length >= 2) {
+    if (activeDeals.length >= 4) {
       toast({
         title: "Limit Reached",
-        description: "You can only have 2 active special offers at a time. Edit or delete an existing offer first.",
+        description: "You can only have 4 active special offers at a time. Edit or delete an existing offer first.",
         variant: "destructive"
       });
       return;
@@ -135,9 +135,9 @@ export function SpecialOfferSection({
         {isOwner && (
           <Button
             size="sm"
-            variant={activeDeals.length >= 2 ? "outline" : "default"}
+            variant={activeDeals.length >= 4 ? "outline" : "default"}
             onClick={handleCreateNew}
-            disabled={activeDeals.length >= 2}
+            disabled={activeDeals.length >= 4}
           >
             <Plus className="w-4 h-4 mr-1" />
             Add Offer
