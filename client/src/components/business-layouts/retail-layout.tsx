@@ -68,6 +68,8 @@ interface Product {
   weight?: string;
   dimensions?: string;
   specifications?: { [key: string]: string };
+  isSpecial?: boolean;
+  isPopular?: boolean;
   // Legacy support for existing layouts
   price?: string;
   image?: string;
@@ -230,8 +232,8 @@ export function RetailLayout({
     window.open(mapsUrl, '_blank');
   };
 
-  // Use real new products data only (no mock fallbacks)
-  const displayNewProducts = newProducts;
+  // Use real new products data (is_special or recent)
+  const displayNewProducts = products.filter(p => p.isSpecial || p.isPopular).slice(0, 8);
 
   const handleProductClick = (product: Product) => {
     setSelectedProduct(product);

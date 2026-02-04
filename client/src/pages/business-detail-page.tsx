@@ -180,7 +180,7 @@ export default function BusinessDetailPage() {
       if (!res.ok) return [];
       return res.json();
     },
-    enabled: !!id && business?.businessType === 'RESTAURANT'
+    enabled: !!id && (business?.businessType === 'RESTAURANT' || business?.businessType === 'SHOP')
   });
 
   // Fetch active special offers for this business
@@ -408,7 +408,21 @@ export default function BusinessDetailPage() {
         return (
           <RetailLayout
             business={businessData}
-            products={retailProducts.map(item => ({
+            products={dbMenuItems ? dbMenuItems.map(item => ({
+              id: item.id,
+              name: item.name,
+              description: item.description || '',
+              basePrice: Number(item.price) || 0,
+              price: item.price?.toString() || '0',
+              images: [item.imageUrl || 'https://images.unsplash.com/photo-1441986300917-64674bd600d8?w=400&h=400&fit=crop&auto=format&q=80'],
+              image: item.imageUrl,
+              category: item.categoryName || item.category || 'Products',
+              inStock: item.isAvailable !== false,
+              stockQuantity: item.availableQuantity || 0,
+              isSpecial: item.isSpecial || false,
+              isPopular: item.isPopular || false,
+              tags: item.dietaryTags || []
+            })) : retailProducts.map(item => ({
               id: item.id,
               name: item.name,
               description: item.description,
