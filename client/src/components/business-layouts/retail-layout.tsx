@@ -330,8 +330,351 @@ export function RetailLayout({
         </Button>
       </div>
 
-      {/* About Us and Business Hours Cards */}
-      <div className="grid md:grid-cols-2 gap-6">
+      {/* Mobile-Responsive Sections Container */}
+      <div className="flex flex-col">
+        {/* Special Offers Section - Order 1 on mobile */}
+        <div className="order-1 sm:order-2">
+          <SpecialOfferSection
+            businessId={business.id}
+            businessType="SHOP"
+            isOwner={isOwner}
+          />
+        </div>
+
+        {/* New Products Card - Order 2 on mobile */}
+        {displayNewProducts.length > 0 && (
+          <div className="order-2 sm:order-3 mt-6">
+            <Card>
+              <CardHeader>
+                <CardTitle>New Products</CardTitle>
+                <CardDescription>
+                  Check out our latest arrivals
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                {/* Horizontal Scroll Container - 50% smaller thumbnails */}
+                <div className="overflow-x-auto pb-2">
+                  <div className="flex gap-3 w-max">
+                    {displayNewProducts.map((product) => (
+                      <div
+                        key={product.id}
+                        className="flex-shrink-0 w-40 cursor-pointer hover:scale-105 transition-transform"
+                      >
+                        <div className="w-40 h-40 rounded-lg overflow-hidden mb-2">
+                          <img 
+                            src={product.images?.[0] || product.image || 'https://images.unsplash.com/photo-1441986300917-64674bd600d8?w=400&h=400&fit=crop&auto=format&q=80'}
+                            alt={product.name}
+                            className="w-full h-full object-cover"
+                          />
+                        </div>
+                        <h4 className="font-medium text-sm mb-1 line-clamp-1">{product.name}</h4>
+                        <p className="text-xs text-muted-foreground mb-2 line-clamp-2">{product.description}</p>
+                        <div className="flex items-center justify-between gap-1">
+                          <span className="font-bold text-primary text-sm">${product.basePrice?.toFixed(2) || product.price}</span>
+                          <Button 
+                            size="sm" 
+                            variant="outline"
+                            className="h-7 px-2 text-xs"
+                          >
+                            <ShoppingCart className="h-3 w-3" />
+                          </Button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+        )}
+
+        {/* Search Bar - Order 3 on mobile */}
+        <div className="order-3 sm:order-4 mt-6">
+          <Card>
+            <CardContent className="p-4">
+              <div className="relative">
+                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+                <Input
+                  placeholder="Search for items"
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  className="pl-10 h-12 text-base"
+                />
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Products Section with Filters - Order 4 on mobile */}
+        <div className="order-4 sm:order-5 mt-6">
+          <div className="space-y-4">
+            {/* Filters and View Mode */}
+            <div className="flex flex-col md:flex-row gap-4 items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Filter className="h-4 w-4" />
+                <select 
+                  value={selectedCategory}
+                  onChange={(e) => setSelectedCategory(e.target.value)}
+                  className="border rounded px-3 py-2 text-sm"
+                >
+                  {categories.map(category => (
+                    <option key={category} value={category}>
+                      {category === "all" ? "All Categories" : category.charAt(0).toUpperCase() + category.slice(1)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="flex border rounded">
+                <Button
+                  variant={viewMode === "grid" ? "default" : "ghost"}
+                  size="sm"
+                  onClick={() => setViewMode("grid")}
+                >
+                  <Grid3X3 className="h-4 w-4" />
+                </Button>
+                <Button
+                  variant={viewMode === "list" ? "default" : "ghost"}
+                  size="sm"
+                  onClick={() => setViewMode("list")}
+                >
+                  <List className="h-4 w-4" />
+                </Button>
+              </div>
+            </div>
+            <div className="flex items-center justify-between">
+              <h2 className="text-2xl font-bold flex items-center gap-2">
+                <Package className="h-6 w-6" />
+                Products ({filteredProducts.length})
+              </h2>
+              {isOwner && onAddListing && (
+                <Button size="sm" onClick={onAddListing} data-testid="add-product-btn">
+                  <Plus className="h-4 w-4 mr-1" />
+                  Add Product
+                </Button>
+              )}
+            </div>
+
+            {viewMode === "grid" ? (
+              <div className="grid grid-cols-3 md:grid-cols-6 gap-3">
+                {paginatedProducts.map(product => (
+                  <Card key={product.id} className="retail-item overflow-hidden cursor-pointer" onClick={() => handleProductClick(product)}>
+                    <div className="aspect-square relative">
+                      <img 
+                        src={getDisplayImage(product)}
+                        alt={product.name}
+                        className="w-full h-full object-cover transition-transform hover:scale-105"
+                        loading="lazy"
+                        onError={(e) => {
+                          const target = e.target as HTMLImageElement;
+                          target.src = 'https://images.unsplash.com/photo-1441986300917-64674bd600d8?w=400&h=400&fit=crop&auto=format&q=80';
+                        }}
+                      />
+                      {!product.inStock && (
+                        <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
+                          <Badge variant="destructive" className="text-[10px] px-1">Out of Stock</Badge>
+                        </div>
+                      )}
+                      <div className="absolute top-1 right-1 flex gap-1">
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          className="opacity-80 hover:opacity-100 h-6 w-6 p-0"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onAddToWishlist?.(product);
+                          }}
+                        >
+                          <Heart className="h-3 w-3" />
+                        </Button>
+                      </div>
+                    </div>
+                    <CardContent className="p-2">
+                      <h3 className="font-medium text-xs mb-1 line-clamp-2">{product.name}</h3>
+                      <div className="flex items-center justify-between mb-1">
+                        <span className="font-bold text-sm">${getDisplayPrice(product)}</span>
+                        {product.rating && (
+                          <div className="flex items-center gap-0.5">
+                            <Star className="h-2.5 w-2.5 fill-yellow-400 text-yellow-400" />
+                            <span className="text-[10px]">{product.rating}</span>
+                          </div>
+                        )}
+                      </div>
+                      {product.inStock ? (
+                        product.stockQuantity <= 5 ? (
+                          <LowStockBadge stock={product.stockQuantity} threshold={5} />
+                        ) : (
+                          <p className="text-[10px] text-green-600">In Stock</p>
+                        )
+                      ) : (
+                        <LowStockBadge stock={0} />
+                      )}
+                      <Button
+                        size="sm"
+                        className="w-full mt-2 h-7 text-[10px]"
+                        disabled={!product.inStock}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleAddToCart(product.id);
+                        }}
+                      >
+                        <Plus className="h-3 w-3 mr-1" />
+                        Add to Cart
+                      </Button>
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            ) : (
+              <div className="space-y-4">
+                {paginatedProducts.map(product => (
+                  <Card key={product.id} className="retail-item cursor-pointer hover:shadow-md transition-shadow" onClick={() => handleProductClick(product)}>
+                    <CardContent className="p-4">
+                      <div className="flex gap-4">
+                        <div className="w-24 h-24 relative flex-shrink-0">
+                          <img 
+                            src={getDisplayImage(product)}
+                            alt={product.name}
+                            className="w-full h-full object-cover rounded transition-transform hover:scale-105"
+                            loading="lazy"
+                            onError={(e) => {
+                              const target = e.target as HTMLImageElement;
+                              target.src = 'https://images.unsplash.com/photo-1441986300917-64674bd600d8?w=400&h=400&fit=crop&auto=format&q=80';
+                            }}
+                          />
+                          {!product.inStock && (
+                            <div className="absolute inset-0 bg-black/50 flex items-center justify-center rounded">
+                              <Badge variant="destructive" className="text-xs">Out of Stock</Badge>
+                            </div>
+                          )}
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-start justify-between">
+                            <div className="flex-1">
+                              <h3 className="font-medium text-lg mb-1">{product.name}</h3>
+                              <p className="text-sm text-muted-foreground mb-2 line-clamp-2">
+                                {product.description}
+                              </p>
+                              {product.tags && (
+                                <div className="flex gap-1 mb-2">
+                                  {product.tags.map(tag => (
+                                    <Badge key={tag} variant="outline" className="text-xs">
+                                      {tag}
+                                    </Badge>
+                                  ))}
+                                </div>
+                              )}
+                              <div className="flex items-center gap-4">
+                                <span className="font-bold text-xl">${getDisplayPrice(product)}</span>
+                                {product.rating && (
+                                  <div className="flex items-center gap-1">
+                                    <Star className="h-4 w-4 fill-yellow-400 text-yellow-400" />
+                                    <span className="text-sm">{product.rating} ({product.reviewCount || 0})</span>
+                                  </div>
+                                )}
+                                {product.inStock ? (
+                                  <Badge variant="outline" className="text-green-600">
+                                    In Stock ({product.stockQuantity || 0})
+                                  </Badge>
+                                ) : (
+                                  <Badge variant="destructive">
+                                    Out of Stock
+                                  </Badge>
+                                )}
+                              </div>
+                            </div>
+                            <div className="flex flex-col gap-2 ml-4">
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  onAddToWishlist?.(product);
+                                }}
+                              >
+                                <Heart className="h-4 w-4" />
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleProductClick(product);
+                                }}
+                              >
+                                <Eye className="h-4 w-4 mr-1" />
+                                View
+                              </Button>
+                              <Button
+                                size="sm"
+                                disabled={!product.inStock}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleAddToCart(product.id);
+                                }}
+                              >
+                                <ShoppingCart className="h-4 w-4 mr-1" />
+                                Add
+                              </Button>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            )}
+
+            {filteredProducts.length === 0 && (
+              <Card>
+                <CardContent className="p-8 text-center">
+                  <Package className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
+                  <h3 className="text-lg font-medium mb-2">No products found</h3>
+                  <p className="text-muted-foreground">
+                    {searchTerm || selectedCategory !== "all" 
+                      ? "Try adjusting your search or filter criteria"
+                      : "This business hasn't added any products yet"
+                    }
+                  </p>
+                </CardContent>
+              </Card>
+            )}
+
+            {/* Pagination Controls */}
+            {totalPages > 1 && filteredProducts.length > 0 && (
+              <div className="flex items-center justify-center gap-4 mt-6">
+                <Button
+                  variant="outline"
+                  onClick={handlePrevPage}
+                  disabled={clampedPage === 0}
+                  className="flex items-center gap-2"
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                  Previous
+                </Button>
+                
+                <span className="text-sm text-muted-foreground">
+                  Page {clampedPage + 1} of {totalPages}
+                </span>
+                
+                <Button
+                  variant="outline"
+                  onClick={handleNextPage}
+                  disabled={clampedPage >= totalPages - 1}
+                  className="flex items-center gap-2"
+                >
+                  Next
+                  <ChevronRight className="h-4 w-4" />
+                </Button>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* About Us and Business Hours Cards - Order 5 on mobile (pushed down) */}
+        <div className="order-5 sm:order-1 mt-6 sm:mt-0">
+          <div className="grid md:grid-cols-2 gap-6">
         {/* About Us */}
         <Card>
           <CardHeader>
@@ -468,463 +811,136 @@ export function RetailLayout({
             </div>
           </CardContent>
         </Card>
-      </div>
-
-      {/* Special Offers Section */}
-      <SpecialOfferSection
-        businessId={business.id}
-        businessType="SHOP"
-        isOwner={isOwner}
-      />
-
-      {/* New Products Card */}
-      {displayNewProducts.length > 0 && (
-        <Card>
-          <CardHeader>
-            <CardTitle>New Products</CardTitle>
-            <CardDescription>
-              Check out our latest arrivals
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            {/* Horizontal Scroll Container - 50% smaller thumbnails */}
-            <div className="overflow-x-auto pb-2">
-              <div className="flex gap-3 w-max">
-                {displayNewProducts.map((product) => (
-                  <div
-                    key={product.id}
-                    className="flex-shrink-0 w-40 cursor-pointer hover:scale-105 transition-transform"
-                  >
-                    <div className="w-40 h-40 rounded-lg overflow-hidden mb-2">
-                      <img 
-                        src={product.imageUrl}
-                        alt={product.name}
-                        className="w-full h-full object-cover"
-                      />
-                    </div>
-                    <h4 className="font-medium text-sm mb-1 line-clamp-1">{product.name}</h4>
-                    <p className="text-xs text-muted-foreground mb-2 line-clamp-2">{product.description}</p>
-                    <div className="flex items-center justify-between gap-1">
-                      <span className="font-bold text-primary text-sm">${product.price}</span>
-                      <Button 
-                        size="sm" 
-                        variant="outline"
-                        className="h-7 px-2 text-xs"
-                      >
-                        <ShoppingCart className="h-3 w-3" />
-                      </Button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-      )}
-
-      {/* Search Bar */}
-      <Card>
-        <CardContent className="p-4">
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-5 w-5 text-muted-foreground" />
-            <Input
-              placeholder="Search for items"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="pl-10 h-12 text-base"
-            />
           </div>
-        </CardContent>
-      </Card>
-
-      {/* Filters and View Mode */}
-      <div className="flex flex-col md:flex-row gap-4 items-center justify-between">
-        <div className="flex items-center gap-2">
-          <Filter className="h-4 w-4" />
-          <select 
-            value={selectedCategory}
-            onChange={(e) => setSelectedCategory(e.target.value)}
-            className="border rounded px-3 py-2 text-sm"
-          >
-            {categories.map(category => (
-              <option key={category} value={category}>
-                {category === "all" ? "All Categories" : category.charAt(0).toUpperCase() + category.slice(1)}
-              </option>
-            ))}
-          </select>
         </div>
 
-        <div className="flex border rounded">
-          <Button
-            variant={viewMode === "grid" ? "default" : "ghost"}
-            size="sm"
-            onClick={() => setViewMode("grid")}
-          >
-            <Grid3X3 className="h-4 w-4" />
-          </Button>
-          <Button
-            variant={viewMode === "list" ? "default" : "ghost"}
-            size="sm"
-            onClick={() => setViewMode("list")}
-          >
-            <List className="h-4 w-4" />
-          </Button>
-        </div>
-      </div>
-
-      {/* Products Section */}
-      <div className="space-y-4">
-        <div className="flex items-center justify-between">
-          <h2 className="text-2xl font-bold flex items-center gap-2">
-            <Package className="h-6 w-6" />
-            Products ({filteredProducts.length})
-          </h2>
-          {isOwner && onAddListing && (
-            <Button size="sm" onClick={onAddListing} data-testid="add-product-btn">
-              <Plus className="h-4 w-4 mr-1" />
-              Add Product
-            </Button>
-          )}
-        </div>
-
-        {viewMode === "grid" ? (
-          <div className="grid grid-cols-3 md:grid-cols-6 gap-3">
-            {paginatedProducts.map(product => (
-              <Card key={product.id} className="retail-item overflow-hidden cursor-pointer" onClick={() => handleProductClick(product)}>
-                <div className="aspect-square relative">
-                  <img 
-                    src={getDisplayImage(product)}
-                    alt={product.name}
-                    className="w-full h-full object-cover transition-transform hover:scale-105"
-                    loading="lazy"
-                    onError={(e) => {
-                      const target = e.target as HTMLImageElement;
-                      target.src = 'https://images.unsplash.com/photo-1441986300917-64674bd600d8?w=400&h=400&fit=crop&auto=format&q=80';
-                    }}
-                  />
-                  {!product.inStock && (
-                    <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
-                      <Badge variant="destructive" className="text-[10px] px-1">Out of Stock</Badge>
-                    </div>
-                  )}
-                  <div className="absolute top-1 right-1 flex gap-1">
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      className="opacity-80 hover:opacity-100 h-6 w-6 p-0"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onAddToWishlist?.(product);
-                      }}
-                    >
-                      <Heart className="h-3 w-3" />
+        {/* Manager/Staff Section - Order 6 on mobile */}
+        <div className="order-6 sm:order-6 mt-6 space-y-6">
+          {(business.managerName || (isOwner && onEditManager)) && (
+            <Card>
+              <CardHeader>
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <User className="h-5 w-5" />
+                    <CardTitle>Meet Our Manager</CardTitle>
+                  </div>
+                  {isOwner && onEditManager && (
+                    <Button variant="ghost" size="sm" onClick={onEditManager} data-testid="button-edit-manager">
+                      <Pencil className="h-4 w-4 mr-1" />
+                      <span className="hidden sm:inline">Edit</span>
                     </Button>
+                  )}
+                </div>
+              </CardHeader>
+              <CardContent>
+                <div className="flex gap-4">
+                  <div className="w-24 h-36 flex-shrink-0">
+                    <img 
+                      src={business.managerPhotoUrl || "https://images.unsplash.com/photo-1560250097-0b93528c311a?w=200&h=300&fit=crop&auto=format&q=80"}
+                      alt="Store Manager"
+                      className="w-full h-full object-cover rounded-lg"
+                    />
+                  </div>
+                  <div className="flex-1">
+                    <h4 className="font-semibold mb-2">{business.managerName || "Store Manager"}</h4>
+                    <p className="text-sm text-muted-foreground leading-relaxed">
+                      {business.managerBio || "Our dedicated manager ensures the highest quality service and customer satisfaction. With years of retail experience, they lead our team to provide an exceptional shopping experience."}
+                    </p>
                   </div>
                 </div>
-                <CardContent className="p-2">
-                  <h3 className="font-medium text-xs mb-1 line-clamp-2">{product.name}</h3>
-                  <div className="flex items-center justify-between mb-1">
-                    <span className="font-bold text-sm">${getDisplayPrice(product)}</span>
-                    {product.rating && (
-                      <div className="flex items-center gap-0.5">
-                        <Star className="h-2.5 w-2.5 fill-yellow-400 text-yellow-400" />
-                        <span className="text-[10px]">{product.rating}</span>
-                      </div>
-                    )}
-                  </div>
-                  {product.inStock ? (
-                    product.stockQuantity <= 5 ? (
-                      <LowStockBadge stock={product.stockQuantity} threshold={5} />
-                    ) : (
-                      <p className="text-[10px] text-green-600">In Stock</p>
-                    )
-                  ) : (
-                    <LowStockBadge stock={0} />
-                  )}
-                  <Button
-                    size="sm"
-                    className="w-full mt-2 h-7 text-[10px]"
-                    disabled={!product.inStock}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleAddToCart(product.id);
-                    }}
-                  >
-                    <Plus className="h-3 w-3 mr-1" />
-                    Add to Cart
-                  </Button>
-                </CardContent>
-              </Card>
-            ))}
-          </div>
-        ) : (
-          <div className="space-y-4">
-            {paginatedProducts.map(product => (
-              <Card key={product.id} className="retail-item cursor-pointer hover:shadow-md transition-shadow" onClick={() => handleProductClick(product)}>
-                <CardContent className="p-4">
-                  <div className="flex gap-4">
-                    <div className="w-24 h-24 relative flex-shrink-0">
-                      <img 
-                        src={getDisplayImage(product)}
-                        alt={product.name}
-                        className="w-full h-full object-cover rounded transition-transform hover:scale-105"
-                        loading="lazy"
-                        onError={(e) => {
-                          const target = e.target as HTMLImageElement;
-                          target.src = 'https://images.unsplash.com/photo-1441986300917-64674bd600d8?w=400&h=400&fit=crop&auto=format&q=80';
-                        }}
-                      />
-                      {!product.inStock && (
-                        <div className="absolute inset-0 bg-black/50 flex items-center justify-center rounded">
-                          <Badge variant="destructive" className="text-xs">Out of Stock</Badge>
-                        </div>
+              </CardContent>
+            </Card>
+          )}
+
+          {/* Order Types Banner */}
+          {(() => {
+            const orderTypes: { icon: any; label: string; available: boolean }[] = [
+              { icon: Store, label: 'In-Store', available: business.dineInEnabled === true },
+              { icon: ShoppingBag, label: 'Pickup', available: business.pickupEnabled === true || business.takeoutEnabled === true },
+              { icon: Package, label: 'Delivery', available: business.deliveryEnabled === true },
+              { icon: Gift, label: 'Gift', available: business.giftsEnabled === true },
+            ];
+            const availableTypes = orderTypes.filter(t => t.available);
+            
+            if (availableTypes.length === 0 && !isOwner) return null;
+            
+            return (
+              <Card className="bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-blue-950/30 dark:to-indigo-950/30 border-blue-200 dark:border-blue-800">
+                <CardContent className="py-4">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm font-medium text-muted-foreground">Order Options:</span>
+                      {isOwner && onEditOrderTypes && (
+                        <Button variant="ghost" size="sm" onClick={onEditOrderTypes} className="h-6 px-2" data-testid="button-edit-order-types">
+                          <Pencil className="h-3 w-3" />
+                        </Button>
                       )}
                     </div>
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-start justify-between">
-                        <div className="flex-1">
-                          <h3 className="font-medium text-lg mb-1">{product.name}</h3>
-                          <p className="text-sm text-muted-foreground mb-2 line-clamp-2">
-                            {product.description}
-                          </p>
-                          {product.tags && (
-                            <div className="flex gap-1 mb-2">
-                              {product.tags.map(tag => (
-                                <Badge key={tag} variant="outline" className="text-xs">
-                                  {tag}
-                                </Badge>
-                              ))}
-                            </div>
-                          )}
-                          <div className="flex items-center gap-4">
-                            <span className="font-bold text-xl">${getDisplayPrice(product)}</span>
-                            {product.rating && (
-                              <div className="flex items-center gap-1">
-                                <Star className="h-4 w-4 fill-yellow-400 text-yellow-400" />
-                                <span className="text-sm">{product.rating} ({product.reviewCount || 0})</span>
-                              </div>
-                            )}
-                            {product.inStock ? (
-                              <Badge variant="outline" className="text-green-600">
-                                In Stock ({product.stockQuantity || 0})
-                              </Badge>
-                            ) : (
-                              <Badge variant="destructive">
-                                Out of Stock
-                              </Badge>
-                            )}
+                    <div className="flex items-center gap-3">
+                      {availableTypes.length > 0 ? (
+                        availableTypes.map(({ icon: Icon, label }) => (
+                          <div 
+                            key={label}
+                            className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white dark:bg-gray-800 shadow-sm border"
+                          >
+                            <Icon className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+                            <span className="text-sm font-medium">{label}</span>
                           </div>
-                        </div>
-                        <div className="flex flex-col gap-2 ml-4">
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              onAddToWishlist?.(product);
-                            }}
-                          >
-                            <Heart className="h-4 w-4" />
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleProductClick(product);
-                            }}
-                          >
-                            <Eye className="h-4 w-4 mr-1" />
-                            View
-                          </Button>
-                          <Button
-                            size="sm"
-                            disabled={!product.inStock}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleAddToCart(product.id);
-                            }}
-                          >
-                            <ShoppingCart className="h-4 w-4 mr-1" />
-                            Add
-                          </Button>
-                        </div>
-                      </div>
+                        ))
+                      ) : (
+                        <span className="text-sm text-muted-foreground">No order options configured</span>
+                      )}
                     </div>
                   </div>
                 </CardContent>
               </Card>
-            ))}
-          </div>
-        )}
+            );
+          })()}
+        </div>
 
-        {filteredProducts.length === 0 && (
-          <Card>
-            <CardContent className="p-8 text-center">
-              <Package className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
-              <h3 className="text-lg font-medium mb-2">No products found</h3>
-              <p className="text-muted-foreground">
-                {searchTerm || selectedCategory !== "all" 
-                  ? "Try adjusting your search or filter criteria"
-                  : "This business hasn't added any products yet"
-                }
-              </p>
-            </CardContent>
-          </Card>
-        )}
-
-        {/* Pagination Controls */}
-        {totalPages > 1 && filteredProducts.length > 0 && (
-          <div className="flex items-center justify-center gap-4 mt-6">
-            <Button
-              variant="outline"
-              onClick={handlePrevPage}
-              disabled={clampedPage === 0}
-              className="flex items-center gap-2"
-            >
-              <ChevronLeft className="h-4 w-4" />
-              Previous
-            </Button>
-            
-            <span className="text-sm text-muted-foreground">
-              Page {clampedPage + 1} of {totalPages}
-            </span>
-            
-            <Button
-              variant="outline"
-              onClick={handleNextPage}
-              disabled={clampedPage >= totalPages - 1}
-              className="flex items-center gap-2"
-            >
-              Next
-              <ChevronRight className="h-4 w-4" />
-            </Button>
-          </div>
-        )}
-      </div>
-
-      {/* Manager/Staff Section */}
-      {(business.managerName || (isOwner && onEditManager)) && (
-        <Card>
-          <CardHeader>
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <User className="h-5 w-5" />
-                <CardTitle>Meet Our Manager</CardTitle>
-              </div>
-              {isOwner && onEditManager && (
-                <Button variant="ghost" size="sm" onClick={onEditManager} data-testid="button-edit-manager">
-                  <Pencil className="h-4 w-4 mr-1" />
-                  <span className="hidden sm:inline">Edit</span>
-                </Button>
-              )}
-            </div>
-          </CardHeader>
-          <CardContent>
-            <div className="flex gap-4">
-              <div className="w-24 h-36 flex-shrink-0">
-                <img 
-                  src={business.managerPhotoUrl || "https://images.unsplash.com/photo-1560250097-0b93528c311a?w=200&h=300&fit=crop&auto=format&q=80"}
-                  alt="Store Manager"
-                  className="w-full h-full object-cover rounded-lg"
-                />
-              </div>
-              <div className="flex-1">
-                <h4 className="font-semibold mb-2">{business.managerName || "Store Manager"}</h4>
-                <p className="text-sm text-muted-foreground leading-relaxed">
-                  {business.managerBio || "Our dedicated manager ensures the highest quality service and customer satisfaction. With years of retail experience, they lead our team to provide an exceptional shopping experience."}
-                </p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-      )}
-
-      {/* Order Types Banner */}
-      {(() => {
-        const orderTypes: { icon: any; label: string; available: boolean }[] = [
-          { icon: Store, label: 'In-Store', available: business.dineInEnabled === true },
-          { icon: ShoppingBag, label: 'Pickup', available: business.pickupEnabled === true || business.takeoutEnabled === true },
-          { icon: Package, label: 'Delivery', available: business.deliveryEnabled === true },
-          { icon: Gift, label: 'Gift', available: business.giftsEnabled === true },
-        ];
-        const availableTypes = orderTypes.filter(t => t.available);
-        
-        if (availableTypes.length === 0 && !isOwner) return null;
-        
-        return (
-          <Card className="bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-blue-950/30 dark:to-indigo-950/30 border-blue-200 dark:border-blue-800">
-            <CardContent className="py-4">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <span className="text-sm font-medium text-muted-foreground">Order Options:</span>
-                  {isOwner && onEditOrderTypes && (
-                    <Button variant="ghost" size="sm" onClick={onEditOrderTypes} className="h-6 px-2" data-testid="button-edit-order-types">
-                      <Pencil className="h-3 w-3" />
+        {/* Photo Gallery - Order 7 on mobile */}
+        <div className="order-7 sm:order-7 mt-6">
+          {((business.galleryImages && business.galleryImages.length > 0) || (isOwner && onEditGallery)) && (
+            <Card>
+              <CardHeader>
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <Image className="h-5 w-5" />
+                    <CardTitle>Photo Gallery</CardTitle>
+                  </div>
+                  {isOwner && onEditGallery && (
+                    <Button variant="ghost" size="sm" onClick={onEditGallery} data-testid="button-edit-gallery">
+                      <Pencil className="h-4 w-4 mr-1" />
+                      <span className="hidden sm:inline">Edit</span>
                     </Button>
                   )}
                 </div>
-                <div className="flex items-center gap-3">
-                  {availableTypes.length > 0 ? (
-                    availableTypes.map(({ icon: Icon, label }) => (
-                      <div 
-                        key={label}
-                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white dark:bg-gray-800 shadow-sm border"
-                      >
-                        <Icon className="h-4 w-4 text-blue-600 dark:text-blue-400" />
-                        <span className="text-sm font-medium">{label}</span>
-                      </div>
-                    ))
-                  ) : (
-                    <span className="text-sm text-muted-foreground">No order options configured</span>
-                  )}
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-        );
-      })()}
-
-      {/* Photo Gallery - After Products Section */}
-      {((business.galleryImages && business.galleryImages.length > 0) || (isOwner && onEditGallery)) && (
-        <Card>
-          <CardHeader>
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Image className="h-5 w-5" />
-                <CardTitle>Photo Gallery</CardTitle>
-              </div>
-              {isOwner && onEditGallery && (
-                <Button variant="ghost" size="sm" onClick={onEditGallery} data-testid="button-edit-gallery">
-                  <Pencil className="h-4 w-4 mr-1" />
-                  <span className="hidden sm:inline">Edit</span>
-                </Button>
-              )}
-            </div>
-          </CardHeader>
-          <CardContent>
-            {business.galleryImages && business.galleryImages.length > 0 ? (
-              <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-                {business.galleryImages.map((imageUrl, index) => (
-                  <img 
-                    key={index}
-                    src={imageUrl}
-                    alt={`Gallery photo ${index + 1}`}
-                    className="w-full h-32 md:h-40 object-cover rounded-lg hover:scale-105 transition-transform cursor-pointer"
-                    data-testid={`gallery-photo-${index}`}
-                    onClick={() => {
-                      setSelectedPhotoIndex(index);
-                      setShowPhotoGallery(true);
-                    }}
-                  />
-                ))}
-              </div>
-            ) : (
-              <p className="text-sm text-muted-foreground">No gallery photos added yet.</p>
-            )}
-          </CardContent>
-        </Card>
-      )}
+              </CardHeader>
+              <CardContent>
+                {business.galleryImages && business.galleryImages.length > 0 ? (
+                  <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+                    {business.galleryImages.map((imageUrl, index) => (
+                      <img 
+                        key={index}
+                        src={imageUrl}
+                        alt={`Gallery photo ${index + 1}`}
+                        className="w-full h-32 md:h-40 object-cover rounded-lg hover:scale-105 transition-transform cursor-pointer"
+                        data-testid={`gallery-photo-${index}`}
+                        onClick={() => {
+                          setSelectedPhotoIndex(index);
+                          setShowPhotoGallery(true);
+                        }}
+                      />
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-sm text-muted-foreground">No gallery photos added yet.</p>
+                )}
+              </CardContent>
+            </Card>
+          )}
+        </div>
+      </div>
 
       {/* Product Details Popup */}
       <FullscreenGalleryPopup
