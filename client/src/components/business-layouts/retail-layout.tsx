@@ -550,43 +550,6 @@ export function RetailLayout({
         );
       })()}
 
-      {/* Photo Gallery */}
-      {((business.galleryImages && business.galleryImages.length > 0) || (isOwner && onEditGallery)) && (
-        <Card>
-          <CardHeader>
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Image className="h-5 w-5" />
-                <CardTitle>Photo Gallery</CardTitle>
-              </div>
-              {isOwner && onEditGallery && (
-                <Button variant="ghost" size="sm" onClick={onEditGallery} data-testid="button-edit-gallery">
-                  <Pencil className="h-4 w-4 mr-1" />
-                  <span className="hidden sm:inline">Edit</span>
-                </Button>
-              )}
-            </div>
-          </CardHeader>
-          <CardContent>
-            {business.galleryImages && business.galleryImages.length > 0 ? (
-              <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-                {business.galleryImages.map((imageUrl, index) => (
-                  <img 
-                    key={index}
-                    src={imageUrl}
-                    alt={`Gallery photo ${index + 1}`}
-                    className="w-full h-32 md:h-40 object-cover rounded-lg hover:scale-105 transition-transform cursor-pointer"
-                    data-testid={`gallery-photo-${index}`}
-                  />
-                ))}
-              </div>
-            ) : (
-              <p className="text-sm text-muted-foreground">No gallery photos added yet.</p>
-            )}
-          </CardContent>
-        </Card>
-      )}
-
       {/* Special Offers Section */}
       <SpecialOfferSection
         businessId={business.id}
@@ -919,6 +882,43 @@ export function RetailLayout({
           </div>
         )}
       </div>
+
+      {/* Photo Gallery - After Products Section */}
+      {((business.galleryImages && business.galleryImages.length > 0) || (isOwner && onEditGallery)) && (
+        <Card>
+          <CardHeader>
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Image className="h-5 w-5" />
+                <CardTitle>Photo Gallery</CardTitle>
+              </div>
+              {isOwner && onEditGallery && (
+                <Button variant="ghost" size="sm" onClick={onEditGallery} data-testid="button-edit-gallery">
+                  <Pencil className="h-4 w-4 mr-1" />
+                  <span className="hidden sm:inline">Edit</span>
+                </Button>
+              )}
+            </div>
+          </CardHeader>
+          <CardContent>
+            {business.galleryImages && business.galleryImages.length > 0 ? (
+              <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+                {business.galleryImages.map((imageUrl, index) => (
+                  <img 
+                    key={index}
+                    src={imageUrl}
+                    alt={`Gallery photo ${index + 1}`}
+                    className="w-full h-32 md:h-40 object-cover rounded-lg hover:scale-105 transition-transform cursor-pointer"
+                    data-testid={`gallery-photo-${index}`}
+                  />
+                ))}
+              </div>
+            ) : (
+              <p className="text-sm text-muted-foreground">No gallery photos added yet.</p>
+            )}
+          </CardContent>
+        </Card>
+      )}
 
       {/* Product Details Popup */}
       <ProductDetailsPopup

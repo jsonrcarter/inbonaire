@@ -308,6 +308,8 @@ export default function BusinessDetailPage() {
       description: business.description || '',
       address: business.address || '',
       phone: business.phone || '',
+      email: business.email || '',
+      website: business.website || '',
       imageUrl: business.imageUrl || (() => {
         switch (business.businessType) {
           case 'RESTAURANT': return businessHeroImages.RESTAURANT;
@@ -316,11 +318,30 @@ export default function BusinessDetailPage() {
           default: return businessHeroImages.RESTAURANT;
         }
       })(),
+      profileImageUrl: business.logoUrl || business.profileImageUrl,
+      logoUrl: business.logoUrl,
       rating: business.avgRating,
       priceRange: business.priceRange || 'MEDIUM',
       isPremium: premiumStatusData?.isPremium ?? business.isPremium,
       tabsEnabled: business.tabsEnabled || false,
-      bookingsEnabled: business.bookingsEnabled || false
+      bookingsEnabled: business.bookingsEnabled || false,
+      // Manager info
+      managerName: business.managerName,
+      managerBio: business.managerBio,
+      managerPhotoUrl: business.managerPhotoUrl,
+      // Chef info (for restaurants)
+      chefName: business.chefName,
+      chefBio: business.chefBio,
+      chefPhotoUrl: business.chefPhotoUrl,
+      // Gallery and hours
+      galleryImages: business.galleryImages || [],
+      operatingHours: business.operatingHours,
+      // Order options
+      pickupEnabled: business.pickupEnabled,
+      deliveryEnabled: business.deliveryAvailable,
+      giftsEnabled: business.giftsEnabled,
+      takeoutEnabled: business.takeoutAvailable,
+      dineInEnabled: business.dineInEnabled
     };
 
     // Transform database menu items to RestaurantLayout format
