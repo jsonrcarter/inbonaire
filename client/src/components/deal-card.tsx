@@ -4,6 +4,7 @@ import { useLocation } from "wouter";
 import { cn } from "@/lib/utils";
 import { useState } from "react";
 import { SpecialOfferDetailModal } from "./special-offer-detail-modal";
+import { FlashSaleTimer } from "./flash-sale-timer";
 
 interface DealCardProps {
   deal: {
@@ -158,14 +159,16 @@ export function DealCard({ deal, hideDietaryFilters = false, usePopup = true, bu
           </div>
         )}
 
-        {/* Valid Until */}
-        <p className="text-xs text-primary font-medium">
-          {deal.validUntil ? (
-            `Valid until ${format(new Date(deal.validUntil), 'MMM d, yyyy')}`
-          ) : (
-            'Limited time offer'
-          )}
-        </p>
+        {/* Countdown Timer */}
+        {deal.validUntil ? (
+          <FlashSaleTimer 
+            endTime={deal.validUntil} 
+            variant="compact" 
+            className="mt-1"
+          />
+        ) : (
+          <p className="text-xs text-primary font-medium">Limited time offer</p>
+        )}
       </div>
     </div>
 

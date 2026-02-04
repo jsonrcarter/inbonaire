@@ -103,9 +103,13 @@ export function SpecialOfferCard({
               Save {savingsPercentage}%
             </Badge>
           )}
-          {isFlashSaleActive && (
-            <div className="absolute bottom-2 left-2">
-              <FlashSaleTimer endTime={offer.flashSaleEndTime!} variant="badge" />
+          {/* Always show countdown timer - flash sale or validUntil (top-right for consistency) */}
+          {(isFlashSaleActive || offer.validUntil) && (
+            <div className="absolute top-2 right-2">
+              <FlashSaleTimer 
+                endTime={isFlashSaleActive ? offer.flashSaleEndTime! : offer.validUntil!} 
+                variant="badge" 
+              />
             </div>
           )}
         </div>
@@ -157,9 +161,13 @@ export function SpecialOfferCard({
           </Badge>
         )}
         
-        {isFlashSaleActive && (
+        {/* Always show countdown timer - flash sale or validUntil */}
+        {(isFlashSaleActive || offer.validUntil) && (
           <div className="absolute top-2 right-2">
-            <FlashSaleTimer endTime={offer.flashSaleEndTime!} variant="badge" />
+            <FlashSaleTimer 
+              endTime={isFlashSaleActive ? offer.flashSaleEndTime! : offer.validUntil!} 
+              variant="badge" 
+            />
           </div>
         )}
         
