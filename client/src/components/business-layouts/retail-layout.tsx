@@ -470,89 +470,6 @@ export function RetailLayout({
         </Card>
       </div>
 
-
-      {/* Manager/Staff Section */}
-      {(business.managerName || (isOwner && onEditManager)) && (
-        <Card>
-          <CardHeader>
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <User className="h-5 w-5" />
-                <CardTitle>Meet Our Manager</CardTitle>
-              </div>
-              {isOwner && onEditManager && (
-                <Button variant="ghost" size="sm" onClick={onEditManager} data-testid="button-edit-manager">
-                  <Pencil className="h-4 w-4 mr-1" />
-                  <span className="hidden sm:inline">Edit</span>
-                </Button>
-              )}
-            </div>
-          </CardHeader>
-          <CardContent>
-            <div className="flex gap-4">
-              <div className="w-24 h-36 flex-shrink-0">
-                <img 
-                  src={business.managerPhotoUrl || "https://images.unsplash.com/photo-1560250097-0b93528c311a?w=200&h=300&fit=crop&auto=format&q=80"}
-                  alt="Store Manager"
-                  className="w-full h-full object-cover rounded-lg"
-                />
-              </div>
-              <div className="flex-1">
-                <h4 className="font-semibold mb-2">{business.managerName || "Store Manager"}</h4>
-                <p className="text-sm text-muted-foreground leading-relaxed">
-                  {business.managerBio || "Our dedicated manager ensures the highest quality service and customer satisfaction. With years of retail experience, they lead our team to provide an exceptional shopping experience."}
-                </p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-      )}
-
-      {/* Order Types Banner */}
-      {(() => {
-        const orderTypes: { icon: any; label: string; available: boolean }[] = [
-          { icon: Store, label: 'In-Store', available: business.dineInEnabled === true },
-          { icon: ShoppingBag, label: 'Pickup', available: business.pickupEnabled === true || business.takeoutEnabled === true },
-          { icon: Package, label: 'Delivery', available: business.deliveryEnabled === true },
-          { icon: Gift, label: 'Gift', available: business.giftsEnabled === true },
-        ];
-        const availableTypes = orderTypes.filter(t => t.available);
-        
-        if (availableTypes.length === 0 && !isOwner) return null;
-        
-        return (
-          <Card className="bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-blue-950/30 dark:to-indigo-950/30 border-blue-200 dark:border-blue-800">
-            <CardContent className="py-4">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <span className="text-sm font-medium text-muted-foreground">Order Options:</span>
-                  {isOwner && onEditOrderTypes && (
-                    <Button variant="ghost" size="sm" onClick={onEditOrderTypes} className="h-6 px-2" data-testid="button-edit-order-types">
-                      <Pencil className="h-3 w-3" />
-                    </Button>
-                  )}
-                </div>
-                <div className="flex items-center gap-3">
-                  {availableTypes.length > 0 ? (
-                    availableTypes.map(({ icon: Icon, label }) => (
-                      <div 
-                        key={label}
-                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white dark:bg-gray-800 shadow-sm border"
-                      >
-                        <Icon className="h-4 w-4 text-blue-600 dark:text-blue-400" />
-                        <span className="text-sm font-medium">{label}</span>
-                      </div>
-                    ))
-                  ) : (
-                    <span className="text-sm text-muted-foreground">No order options configured</span>
-                  )}
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-        );
-      })()}
-
       {/* Special Offers Section */}
       <SpecialOfferSection
         businessId={business.id}
@@ -885,6 +802,88 @@ export function RetailLayout({
           </div>
         )}
       </div>
+
+      {/* Manager/Staff Section */}
+      {(business.managerName || (isOwner && onEditManager)) && (
+        <Card>
+          <CardHeader>
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <User className="h-5 w-5" />
+                <CardTitle>Meet Our Manager</CardTitle>
+              </div>
+              {isOwner && onEditManager && (
+                <Button variant="ghost" size="sm" onClick={onEditManager} data-testid="button-edit-manager">
+                  <Pencil className="h-4 w-4 mr-1" />
+                  <span className="hidden sm:inline">Edit</span>
+                </Button>
+              )}
+            </div>
+          </CardHeader>
+          <CardContent>
+            <div className="flex gap-4">
+              <div className="w-24 h-36 flex-shrink-0">
+                <img 
+                  src={business.managerPhotoUrl || "https://images.unsplash.com/photo-1560250097-0b93528c311a?w=200&h=300&fit=crop&auto=format&q=80"}
+                  alt="Store Manager"
+                  className="w-full h-full object-cover rounded-lg"
+                />
+              </div>
+              <div className="flex-1">
+                <h4 className="font-semibold mb-2">{business.managerName || "Store Manager"}</h4>
+                <p className="text-sm text-muted-foreground leading-relaxed">
+                  {business.managerBio || "Our dedicated manager ensures the highest quality service and customer satisfaction. With years of retail experience, they lead our team to provide an exceptional shopping experience."}
+                </p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Order Types Banner */}
+      {(() => {
+        const orderTypes: { icon: any; label: string; available: boolean }[] = [
+          { icon: Store, label: 'In-Store', available: business.dineInEnabled === true },
+          { icon: ShoppingBag, label: 'Pickup', available: business.pickupEnabled === true || business.takeoutEnabled === true },
+          { icon: Package, label: 'Delivery', available: business.deliveryEnabled === true },
+          { icon: Gift, label: 'Gift', available: business.giftsEnabled === true },
+        ];
+        const availableTypes = orderTypes.filter(t => t.available);
+        
+        if (availableTypes.length === 0 && !isOwner) return null;
+        
+        return (
+          <Card className="bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-blue-950/30 dark:to-indigo-950/30 border-blue-200 dark:border-blue-800">
+            <CardContent className="py-4">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <span className="text-sm font-medium text-muted-foreground">Order Options:</span>
+                  {isOwner && onEditOrderTypes && (
+                    <Button variant="ghost" size="sm" onClick={onEditOrderTypes} className="h-6 px-2" data-testid="button-edit-order-types">
+                      <Pencil className="h-3 w-3" />
+                    </Button>
+                  )}
+                </div>
+                <div className="flex items-center gap-3">
+                  {availableTypes.length > 0 ? (
+                    availableTypes.map(({ icon: Icon, label }) => (
+                      <div 
+                        key={label}
+                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white dark:bg-gray-800 shadow-sm border"
+                      >
+                        <Icon className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+                        <span className="text-sm font-medium">{label}</span>
+                      </div>
+                    ))
+                  ) : (
+                    <span className="text-sm text-muted-foreground">No order options configured</span>
+                  )}
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        );
+      })()}
 
       {/* Photo Gallery - After Products Section */}
       {((business.galleryImages && business.galleryImages.length > 0) || (isOwner && onEditGallery)) && (
