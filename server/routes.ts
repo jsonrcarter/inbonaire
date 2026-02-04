@@ -10534,8 +10534,8 @@ app.post("/api/business/setup", async (req, res) => {
           const dietaryTags = await storage.getMenuItemDietaryTags(item.id);
           const category = await storage.getMenuCategory(item.categoryId);
           
-          // Get image URL from businessMedia if imageId exists
-          let imageUrl = null;
+          // Get image URL from businessMedia if imageId exists, otherwise use item's imageUrl
+          let imageUrl = item.imageUrl || null;
           if (item.imageId) {
             const media = await storage.getBusinessMedia(item.imageId);
             if (media) {
