@@ -55,6 +55,7 @@ import {
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { PasswordVerificationModal } from "@/components/profile-editors";
 import { SpecialOfferSection } from "@/components/special-offer-section";
+import { FullscreenGalleryPopup } from "@/components/fullscreen-gallery-popup";
 import { SendGiftPopup } from "@/components/send-gift-popup";
 import { GoogleMapsButton } from "@/components/google-maps-button";
 import { ProductShareButton } from "@/components/product-share-button";
@@ -291,6 +292,7 @@ export function RestaurantLayout({
   const [showMenuItemDetails, setShowMenuItemDetails] = useState(false);
   const [showPhotoGallery, setShowPhotoGallery] = useState(false);
   const [selectedPhotoIndex, setSelectedPhotoIndex] = useState(0);
+  const [fullscreenGalleryOpen, setFullscreenGalleryOpen] = useState(false);
   const [showReviewForm, setShowReviewForm] = useState(false);
   const [reviewRating, setReviewRating] = useState(5);
   const [reviewText, setReviewText] = useState("");
@@ -1513,7 +1515,7 @@ export function RestaurantLayout({
                 className="w-full h-32 md:h-40 object-cover rounded-lg hover:scale-105 transition-transform cursor-pointer"
                 onClick={() => {
                   setSelectedPhotoIndex(index);
-                  setShowPhotoGallery(true);
+                  setFullscreenGalleryOpen(true);
                 }}
                 data-testid={`gallery-photo-${index}`}
               />
@@ -2416,6 +2418,13 @@ export function RestaurantLayout({
       />
 
       {/* Send Gift Popup */}
+      <FullscreenGalleryPopup
+        isOpen={fullscreenGalleryOpen}
+        onClose={() => setFullscreenGalleryOpen(false)}
+        photos={photoGallery.map(p => p.url)}
+        initialIndex={selectedPhotoIndex}
+      />
+
       <SendGiftPopup
         open={showGiftPopup}
         onOpenChange={setShowGiftPopup}

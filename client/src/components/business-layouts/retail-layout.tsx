@@ -44,6 +44,7 @@ import {
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { PasswordVerificationModal } from "@/components/profile-editors";
 import { ProductDetailsPopup } from "@/components/product-details-popup";
+import { FullscreenGalleryPopup } from "@/components/fullscreen-gallery-popup";
 import { PremiumTag } from "@/components/premium-tag";
 import { SpecialOfferSection } from "@/components/special-offer-section";
 import { GoogleMapsButton } from "@/components/google-maps-button";
@@ -155,6 +156,8 @@ export function RetailLayout({
   const [selectedCategory, setSelectedCategory] = useState("all");
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [isProductPopupOpen, setIsProductPopupOpen] = useState(false);
+  const [showPhotoGallery, setShowPhotoGallery] = useState(false);
+  const [selectedPhotoIndex, setSelectedPhotoIndex] = useState(0);
   const [currentPage, setCurrentPage] = useState(0);
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
   const productsPerPage = 12;
@@ -910,6 +913,10 @@ export function RetailLayout({
                     alt={`Gallery photo ${index + 1}`}
                     className="w-full h-32 md:h-40 object-cover rounded-lg hover:scale-105 transition-transform cursor-pointer"
                     data-testid={`gallery-photo-${index}`}
+                    onClick={() => {
+                      setSelectedPhotoIndex(index);
+                      setShowPhotoGallery(true);
+                    }}
                   />
                 ))}
               </div>
@@ -921,6 +928,13 @@ export function RetailLayout({
       )}
 
       {/* Product Details Popup */}
+      <FullscreenGalleryPopup
+        isOpen={showPhotoGallery}
+        onClose={() => setShowPhotoGallery(false)}
+        photos={business.galleryImages || []}
+        initialIndex={selectedPhotoIndex}
+      />
+
       <ProductDetailsPopup
         isOpen={isProductPopupOpen}
         onClose={() => setIsProductPopupOpen(false)}
