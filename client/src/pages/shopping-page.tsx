@@ -1,13 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
 import { AppHeader } from "@/components/app-header";
 import { AdBanner } from "@/components/ad-banner";
-import { SpecialOfferCard, SpecialOffer } from "@/components/special-offer-card";
+import { SpecialOfferCard } from "@/components/special-offer-card";
 import { PaginatedGrid } from "@/components/paginated-grid";
 import { useState, useMemo } from "react";
 import { useCartVisibility } from "@/hooks/use-cart-visibility";
 import { 
   MapPin, ChevronUp, ShoppingBag,
-  Shirt, Apple, Gift, Sofa, Wrench, Laptop, Heart, Home, DollarSign
+  Shirt, Apple, Gift, Sofa, Wrench, Laptop, Heart, Home, DollarSign, Sparkles
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -20,86 +20,6 @@ import { useSwipeRegistration } from "@/hooks/use-swipe-registration";
 import { useLanguage } from '@/hooks/use-language';
 import { useAuth } from "@/hooks/use-auth";
 import { ProductFiltersPanel, ProductFilters, getDefaultFilters } from "@/components/product-filters";
-
-function generateSpecialOffers(): SpecialOffer[] {
-  const today = new Date();
-  const dateKey = `${today.getFullYear()}-${today.getMonth()}-${today.getDate()}`;
-  const seedValue = dateKey.split('').reduce((acc, char) => acc + char.charCodeAt(0), 0);
-  
-  const flashSaleEndTime = new Date();
-  flashSaleEndTime.setHours(flashSaleEndTime.getHours() + 4 + (seedValue % 8));
-  
-  return [
-    {
-      id: 1001,
-      name: "Beach Day Essentials",
-      description: "Everything you need for a perfect day at the beach",
-      items: [
-        { id: 1, name: "Beach Towel", originalPrice: 15.99, quantity: 1 },
-        { id: 2, name: "Sunscreen SPF 50", originalPrice: 12.99, quantity: 1 },
-        { id: 3, name: "Beach Umbrella", originalPrice: 29.99, quantity: 1 },
-        { id: 4, name: "Cooler Bag", originalPrice: 18.99, quantity: 1 }
-      ],
-      offerPrice: 59.99,
-      originalTotalPrice: 77.96,
-      isFlashSale: true,
-      flashSaleEndTime: flashSaleEndTime.toISOString(),
-      maxQuantity: 50,
-      soldCount: 23 + (seedValue % 15),
-      businessId: 101,
-      businessName: "Beach Supplies Co"
-    },
-    {
-      id: 1002,
-      name: "Island Gift Set",
-      description: "Perfect souvenirs from Bonaire to take home",
-      items: [
-        { id: 5, name: "Local Art Print", originalPrice: 24.99, quantity: 1 },
-        { id: 6, name: "Handmade Bracelet", originalPrice: 8.99, quantity: 2 },
-        { id: 7, name: "Caribbean Spice Mix", originalPrice: 6.99, quantity: 1 }
-      ],
-      offerPrice: 39.99,
-      originalTotalPrice: 49.96,
-      isFlashSale: false,
-      businessId: 102,
-      businessName: "Island Gifts & Souvenirs"
-    },
-    {
-      id: 1003,
-      name: "Snorkeling Starter Pack",
-      description: "Explore Bonaire's underwater world with this complete kit",
-      items: [
-        { id: 8, name: "Snorkel Mask", originalPrice: 34.99, quantity: 1 },
-        { id: 9, name: "Fins", originalPrice: 29.99, quantity: 1 },
-        { id: 10, name: "Waterproof Bag", originalPrice: 14.99, quantity: 1 },
-        { id: 11, name: "Reef-Safe Sunscreen", originalPrice: 16.99, quantity: 1 }
-      ],
-      offerPrice: 79.99,
-      originalTotalPrice: 96.96,
-      isFlashSale: true,
-      flashSaleEndTime: new Date(flashSaleEndTime.getTime() + 2 * 60 * 60 * 1000).toISOString(),
-      maxQuantity: 30,
-      soldCount: 12 + (seedValue % 10),
-      businessId: 103,
-      businessName: "Dive & Snorkel Bonaire"
-    },
-    {
-      id: 1004,
-      name: "Tropical Home Decor",
-      description: "Bring the island vibes to your living space",
-      items: [
-        { id: 12, name: "Flamingo Cushion Cover", originalPrice: 19.99, quantity: 2 },
-        { id: 13, name: "Seashell Wind Chimes", originalPrice: 22.99, quantity: 1 },
-        { id: 14, name: "Tropical Candle Set", originalPrice: 15.99, quantity: 1 }
-      ],
-      offerPrice: 64.99,
-      originalTotalPrice: 78.96,
-      isFlashSale: false,
-      businessId: 104,
-      businessName: "Caribbean Home Decor"
-    }
-  ];
-}
 
 const MIN_PRICE = 0;
 const MAX_PRICE = 100;
@@ -118,8 +38,6 @@ export default function ShoppingPage() {
   );
 
   useCartVisibility({ isBusinessPage: false });
-
-  const specialOffers = useMemo(() => generateSpecialOffers(), []);
 
   const mockFavorites = [
     { id: 101, name: "Healthy Life Store", imageUrl: "/api/placeholder/100/100", categories: ["HEALTH"] },
@@ -153,33 +71,10 @@ export default function ShoppingPage() {
     }
   });
 
-  // Merge real deals with mock offers, prioritizing real ones
-  const allSpecialOffers = useMemo(() => {
-    // Convert real deals to SpecialOffer format
-    const convertedRealDeals: SpecialOffer[] = realDeals.map((deal: any, index: number) => ({
-      id: deal.id,
-      name: deal.title,
-      description: deal.description || '',
-      items: deal.items || [],
-      offerPrice: parseFloat(deal.dealPrice || '0'),
-      originalTotalPrice: parseFloat(deal.originalPrice || '0'),
-      isFlashSale: deal.isFlashSale || false,
-      flashSaleEndTime: deal.flashSaleEndTime,
-      maxQuantity: deal.maxQuantity || 50,
-      soldCount: deal.soldCount || 0,
-      businessId: deal.businessId,
-      businessName: deal.businessName || 'Local Business'
-    }));
-
-    // If we have real deals, show them first, then fill with mock if needed
-    if (convertedRealDeals.length >= 4) {
-      return convertedRealDeals.slice(0, 4);
-    }
-
-    // Merge real deals with mock offers
-    const mockOffers = specialOffers.slice(0, Math.max(0, 4 - convertedRealDeals.length));
-    return [...convertedRealDeals, ...mockOffers];
-  }, [realDeals, specialOffers]);
+  // Sort real deals by newest first
+  const sortedRealDeals = useMemo(() => {
+    return [...realDeals].sort((a, b) => b.id - a.id);
+  }, [realDeals]);
 
   // Check scroll position for "Back to Top" button
   useState(() => {
@@ -272,25 +167,27 @@ export default function ShoppingPage() {
             <h2 className="text-xl font-bold">{t('navigation.shopping')}</h2>
           </div>
 
-          {/* Special Offers Section */}
-          <section className="mb-6">
-            <div className="flex justify-between items-center mb-3">
-              <h2 className="text-lg font-bold">{t('shopping.specialOffers', 'Special Offers')}</h2>
-              <Badge variant="secondary" className="bg-gradient-to-r from-violet-100 to-fuchsia-100 dark:from-violet-900/30 dark:to-fuchsia-900/30 text-violet-700 dark:text-violet-300 border-0">
-                {allSpecialOffers.length} offers
-              </Badge>
-            </div>
-
-            <div className="overflow-x-auto pb-2 -mx-4 px-4">
-              <div className="flex space-x-4" style={{ minWidth: "max-content" }}>
-                {allSpecialOffers.map((offer) => (
-                  <div key={offer.id} className="w-[300px] flex-shrink-0">
-                    <SpecialOfferCard offer={offer} />
+          {/* Special Offers Section - Same layout as business profile page */}
+          {sortedRealDeals.length > 0 && (
+            <section className="mb-6 py-4">
+              <div className="flex items-center gap-2 mb-3">
+                <Sparkles className="w-5 h-5 text-primary" />
+                <h3 className="font-bold text-lg">{t('shopping.specialOffers', 'Special Offers')}</h3>
+              </div>
+              
+              <div className="flex gap-3 overflow-x-auto pb-2 -mx-4 px-4 scrollbar-thin scrollbar-thumb-muted-foreground/20 scrollbar-track-transparent">
+                {sortedRealDeals.map((deal: any) => (
+                  <div key={deal.id} className="flex-shrink-0">
+                    <SpecialOfferCard
+                      deal={deal}
+                      businessType="SHOP"
+                      isExpired={deal.isActive === false}
+                    />
                   </div>
                 ))}
               </div>
-            </div>
-          </section>
+            </section>
+          )}
 
           {/* Category Filter Buttons - 1x1 Grid Style */}
           <div className="mb-4">
