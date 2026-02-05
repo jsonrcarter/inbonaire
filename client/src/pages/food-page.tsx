@@ -518,6 +518,7 @@ export default function FoodPage() {
 
               <PaginatedGrid
                 items={filteredRestaurants}
+                itemsPerPage={20}
                 renderItem={(restaurant: any) => (
                   <BusinessCard 
                     key={restaurant.id} 
@@ -532,7 +533,7 @@ export default function FoodPage() {
                 isLoading={restaurantsLoading}
                 loadingSkeleton={
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                    <LoadingSkeleton type="card" rows={12} />
+                    <LoadingSkeleton type="card" rows={20} />
                   </div>
                 }
                 emptyMessage={
@@ -547,8 +548,8 @@ export default function FoodPage() {
                         setGlutenFreeFilterActive(false);
                         setHealthyChoiceFilterActive(false);
                         setBudgetFilterActive(false);
-                        setSeasonalFilterActive(false);
-                        setSpecialFilterActive(false);
+                        // setSeasonalFilterActive(false);
+                        // setSpecialFilterActive(false);
                       }}
                     >
                       {t('food.clearFilters')}
