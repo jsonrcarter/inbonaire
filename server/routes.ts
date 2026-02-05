@@ -89,9 +89,9 @@ async function seedDatabase() {
       // Only proceed if this is a fresh deployment (no users exist)
     }
 
-    // Create superadmin user - Profile Number 1 (reserved for founder)
+    // Create superadmin user - ID 1 = Profile Number 1 (reserved for founder)
     const adminPassword = await hashPassword("Bonaireishome01");
-    await storage.createUser({
+    await storage.createUserWithId(1, {
       username: "The.Founder",
       email: "j-soncarter@hotmail.com",
       password: adminPassword,
@@ -101,9 +101,9 @@ async function seedDatabase() {
       profileNumber: "1"
     });
 
-    // Create demo restaurant owner user - Profile Number 2
+    // Create demo restaurant owner user - ID 2 = Profile Number 2
     const demoRestaurantPassword = await hashPassword("Demo123!");
-    const demoRestaurantOwner = await storage.createUser({
+    const demoRestaurantOwner = await storage.createUserWithId(2, {
       username: "demo_restaurant_owner",
       email: "demo.restaurant@inbonaire.com",
       password: demoRestaurantPassword,
@@ -113,9 +113,9 @@ async function seedDatabase() {
       profileNumber: "2"
     });
 
-    // Create demo shopping owner user - Profile Number 3
+    // Create demo shopping owner user - ID 3 = Profile Number 3
     const demoShoppingPassword = await hashPassword("Demo123!");
-    await storage.createUser({
+    await storage.createUserWithId(3, {
       username: "demo_shopping_owner",
       email: "demo.shopping@inbonaire.com",
       password: demoShoppingPassword,
@@ -125,9 +125,9 @@ async function seedDatabase() {
       profileNumber: "3"
     });
 
-    // Create demo service owner user - Profile Number 4
+    // Create demo service owner user - ID 4 = Profile Number 4
     const demoServicePassword = await hashPassword("Demo123!");
-    await storage.createUser({
+    await storage.createUserWithId(4, {
       username: "demo_service_owner",
       email: "demo.service@inbonaire.com",
       password: demoServicePassword,
@@ -137,9 +137,9 @@ async function seedDatabase() {
       profileNumber: "4"
     });
 
-    // Create demo consumer user - Profile Number 101 (first available after reserved)
+    // Create demo consumer user - ID 101 = Profile Number 101 (first available after reserved)
     const demoPassword = await hashPassword("Demo123!");
-    await storage.createUser({
+    await storage.createUserWithId(101, {
       username: "demo_user",
       email: "demo@inbonaire.com",
       password: demoPassword,
@@ -148,6 +148,9 @@ async function seedDatabase() {
       emailVerified: true,
       profileNumber: "101"
     });
+
+    // Reset sequence to start at 102 for new users (after demo_user at 101)
+    await storage.resetUserIdSequence(102);
 
     // Create mock restaurant business owned by demo restaurant owner
     const oceanViewRestaurant = await storage.createBusiness({

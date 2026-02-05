@@ -163,6 +163,8 @@ export interface IStorage {
   getUserByAuthProviderId(authProviderId: string): Promise<User | undefined>;
   getUsers(role?: string, limit?: number): Promise<User[]>;
   createUser(user: InsertUser): Promise<User>;
+  createUserWithId(id: number, user: InsertUser): Promise<User>;
+  resetUserIdSequence(nextId: number): Promise<void>;
   updateUser(id: number, data: Partial<Omit<InsertUser, 'email' | 'username' | 'profileNumber'>>): Promise<User>;
   deleteUser(id: number): Promise<void>;
   
@@ -1398,6 +1400,48 @@ export class MemStorage implements IStorage {
     };
     this.users.set(id, user);
     return user;
+  }
+
+  async createUserWithId(explicitId: number, insertUser: InsertUser): Promise<User> {
+    const now = new Date();
+    const user: User = {
+      ...insertUser,
+      id: explicitId,
+      createdAt: now,
+      authProvider: insertUser.authProvider || 'LOCAL',
+      password: insertUser.password || null,
+      fullName: insertUser.fullName || null,
+      profilePicture: insertUser.profilePicture || null,
+      profilePictureType: insertUser.profilePictureType || null,
+      authProviderId: insertUser.authProviderId || null,
+      role: insertUser.role || 'CUSTOMER',
+      emailVerified: insertUser.emailVerified || false,
+      lastLogin: null,
+      lastActive: null,
+      failedLoginAttempts: 0,
+      lockedUntil: null,
+      preferredLanguage: insertUser.preferredLanguage || 'en',
+      shareFavorites: true,
+      allowGiftsFromFriends: true,
+      walletBalance: insertUser.walletBalance || '0.00',
+      stripeCustomerId: null,
+      stripeSubscriptionId: null,
+      stripeSubscriptionStatus: null,
+      stripeSubscriptionPlan: null,
+      stripeSubscriptionPeriodEnd: null,
+      verificationToken: null,
+      verificationTokenExpiry: null,
+      updatedAt: now
+    };
+    this.users.set(explicitId, user);
+    if (explicitId >= this.userCurrentId) {
+      this.userCurrentId = explicitId + 1;
+    }
+    return user;
+  }
+
+  async resetUserIdSequence(nextId: number): Promise<void> {
+    this.userCurrentId = nextId;
   }
 
   async updateUser(id: number, data: Partial<Omit<InsertUser, 'email' | 'username' | 'profileNumber'>>): Promise<User> {
@@ -5417,6 +5461,15 @@ export class DatabaseStorage implements IStorage {
   async createUser(insertUser: InsertUser): Promise<User> {
     const [user] = await db.insert(users).values(insertUser).returning();
     return user;
+  }
+
+  async createUserWithId(id: number, insertUser: InsertUser): Promise<User> {
+    const [user] = await db.insert(users).values({ ...insertUser, id }).returning();
+    return user;
+  }
+
+  async resetUserIdSequence(nextId: number): Promise<void> {
+    await db.execute(sql`SELECT setval('users_id_seq', ${nextId - 1}, true)`);
   }
 
   async updateUser(id: number, data: Partial<Omit<InsertUser, 'username' | 'email' | 'profileNumber'>>): Promise<User> {
