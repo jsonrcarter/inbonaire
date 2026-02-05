@@ -1369,9 +1369,14 @@ export class MemStorage implements IStorage {
   async createUser(insertUser: InsertUser): Promise<User> {
     const id = this.userCurrentId++;
     const now = new Date();
+    
+    // If no profile number provided, auto-assign to match account ID
+    const profileNumber = insertUser.profileNumber || id.toString();
+    
     const user: User = {
       ...insertUser,
       id,
+      profileNumber,
       createdAt: now,
       authProvider: insertUser.authProvider || 'LOCAL',
       password: insertUser.password || null,
@@ -5460,6 +5465,16 @@ export class DatabaseStorage implements IStorage {
 
   async createUser(insertUser: InsertUser): Promise<User> {
     const [user] = await db.insert(users).values(insertUser).returning();
+    
+    // If no profile number was provided, set it to match the account ID
+    if (!insertUser.profileNumber) {
+      const [updatedUser] = await db.update(users)
+        .set({ profileNumber: user.id.toString() })
+        .where(eq(users.id, user.id))
+        .returning();
+      return updatedUser;
+    }
+    
     return user;
   }
 
