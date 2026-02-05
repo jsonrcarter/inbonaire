@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { useMutation } from "@tanstack/react-query";
+import { useState, useEffect } from "react";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import {
   Dialog,
   DialogContent,
@@ -19,6 +19,13 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import { Loader2, Upload, Plus } from "lucide-react";
 import { useLanguage } from "@/hooks/use-language";
 
+interface ProductCategory {
+  id: number;
+  businessId: number;
+  name: string;
+  displayOrder: number;
+}
+
 interface AddListingModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -30,11 +37,23 @@ export function AddListingModal({ isOpen, onClose, businessId, businessType }: A
   const { toast } = useToast();
   const { t } = useLanguage();
   
+  // Fetch product categories for SHOP businesses
+  const { data: productCategories = [] } = useQuery<ProductCategory[]>({
+    queryKey: ['/api/business', businessId, 'product-categories'],
+    queryFn: async () => {
+      const res = await fetch(`/api/business/${businessId}/product-categories`);
+      if (!res.ok) return [];
+      return res.json();
+    },
+    enabled: businessType === 'SHOP' && !!businessId
+  });
+  
   const [formData, setFormData] = useState({
     name: "",
     description: "",
     price: "",
     category: "",
+    productCategoryId: "" as string,
     imageUrl: "",
     isAvailable: true,
     duration: "",
@@ -99,6 +118,7 @@ export function AddListingModal({ isOpen, onClose, businessId, businessType }: A
       description: "",
       price: "",
       category: "",
+      productCategoryId: "",
       imageUrl: "",
       isAvailable: true,
       duration: "",
@@ -145,6 +165,10 @@ export function AddListingModal({ isOpen, onClose, businessId, businessType }: A
       payload.lowStockThreshold = parseInt(formData.lowStockThreshold) || 5;
       payload.sku = formData.sku.trim() || null;
       payload.createInventoryItem = true; // Signal to auto-create linked inventory item
+      // Add productCategoryId if a custom category is selected
+      if (formData.productCategoryId) {
+        payload.productCategoryId = parseInt(formData.productCategoryId);
+      }
     }
 
     if (businessType === 'SERVICE') {
@@ -271,6 +295,28 @@ export function AddListingModal({ isOpen, onClose, businessId, businessType }: A
 
           {businessType === 'SHOP' && (
             <div className="space-y-4">
+              {/* Product Category dropdown for custom categories */}
+              {productCategories.length > 0 && (
+                <div className="space-y-2">
+                  <Label htmlFor="productCategory">Product Category</Label>
+                  <Select
+                    value={formData.productCategoryId}
+                    onValueChange={(value) => setFormData({ ...formData, productCategoryId: value })}
+                  >
+                    <SelectTrigger>
+                      <SelectValue placeholder="Select a category (optional)" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="">No Category</SelectItem>
+                      {productCategories.map((cat) => (
+                        <SelectItem key={cat.id} value={cat.id.toString()}>
+                          {cat.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
               <div className="space-y-2">
                 <Label htmlFor="sku">SKU (Optional)</Label>
                 <Input

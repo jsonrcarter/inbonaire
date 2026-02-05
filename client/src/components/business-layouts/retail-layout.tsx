@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { BusinessSwitchWarning } from "@/components/business-switch-warning";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { 
   Package, 
   Search, 
@@ -43,7 +44,9 @@ import {
   Gift,
   Facebook,
   Instagram,
-  Twitter
+  Twitter,
+  X,
+  Trash2
 } from "lucide-react";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { PasswordVerificationModal } from "@/components/profile-editors";
@@ -55,6 +58,15 @@ import { GoogleMapsButton } from "@/components/google-maps-button";
 import { LowStockBadge } from "@/components/low-stock-badge";
 import { SortOptionsDropdown, SortOption, applySorting } from "@/components/sort-options";
 
+interface ProductCategory {
+  id: number;
+  businessId: number;
+  name: string;
+  displayOrder: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
 interface Product {
   id: number;
   businessId: number;
@@ -63,6 +75,7 @@ interface Product {
   basePrice: number;
   images: string[];
   category: string;
+  productCategoryId?: number | null;
   inStock: boolean;
   stockQuantity: number;
   rating?: number;
@@ -208,6 +221,74 @@ export function RetailLayout({
     }
     toggleFavoriteMutation.mutate(isFavorite);
   };
+
+  // Query for product categories (max 4 per business)
+  const { data: productCategories = [] } = useQuery<ProductCategory[]>({
+    queryKey: ['/api/business', business.id, 'product-categories'],
+    queryFn: async () => {
+      const res = await fetch(`/api/business/${business.id}/product-categories`);
+      if (!res.ok) return [];
+      return res.json();
+    },
+    enabled: !!business.id
+  });
+
+  // Category inline editing state
+  const [isAddingCategory, setIsAddingCategory] = useState(false);
+  const [newCategoryName, setNewCategoryName] = useState("");
+  const [editingCategoryId, setEditingCategoryId] = useState<number | null>(null);
+  const [editingCategoryName, setEditingCategoryName] = useState("");
+
+  // Create category mutation
+  const createCategoryMutation = useMutation({
+    mutationFn: async (name: string) => {
+      const res = await apiRequest('POST', `/api/business/${business.id}/product-categories`, { name });
+      return res;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/business', business.id, 'product-categories'] });
+      setIsAddingCategory(false);
+      setNewCategoryName("");
+      toast({ title: "Category created", description: "New product category added successfully" });
+    },
+    onError: (error: any) => {
+      const message = error?.message || "Failed to create category";
+      toast({ title: "Error", description: message, variant: "destructive" });
+    }
+  });
+
+  // Update category mutation
+  const updateCategoryMutation = useMutation({
+    mutationFn: async ({ id, name }: { id: number; name: string }) => {
+      const res = await apiRequest('PUT', `/api/business/${business.id}/product-categories/${id}`, { name });
+      return res;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/business', business.id, 'product-categories'] });
+      setEditingCategoryId(null);
+      setEditingCategoryName("");
+      toast({ title: "Category updated", description: "Category name updated successfully" });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to update category", variant: "destructive" });
+    }
+  });
+
+  // Delete category mutation
+  const deleteCategoryMutation = useMutation({
+    mutationFn: async (id: number) => {
+      await apiRequest('DELETE', `/api/business/${business.id}/product-categories/${id}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/business', business.id, 'product-categories'] });
+      if (selectedCategory !== "all") setSelectedCategory("all");
+      toast({ title: "Category deleted", description: "Category removed and products unassigned" });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to delete category", variant: "destructive" });
+    }
+  });
+
   const [selectedCategory, setSelectedCategory] = useState("all");
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [isProductPopupOpen, setIsProductPopupOpen] = useState(false);
@@ -237,12 +318,21 @@ export function RetailLayout({
     }
   };
 
-  const categories = ["all", ...Array.from(new Set(products.map(p => p.category)))];
+  // Build categories array from product categories API
+  // "all" always first, then custom categories from database
+  const categories = productCategories;
   
   const filteredProducts = products.filter(product => {
     const matchesSearch = product.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
                          product.description.toLowerCase().includes(searchTerm.toLowerCase());
-    const matchesCategory = selectedCategory === "all" || product.category === selectedCategory;
+    // Support both legacy category field and new productCategoryId
+    let matchesCategory = selectedCategory === "all";
+    if (!matchesCategory && selectedCategory.startsWith("cat_")) {
+      const categoryId = parseInt(selectedCategory.replace("cat_", ""));
+      matchesCategory = product.productCategoryId === categoryId;
+    } else if (!matchesCategory) {
+      matchesCategory = product.category === selectedCategory;
+    }
     return matchesSearch && matchesCategory;
   });
 
@@ -468,23 +558,153 @@ export function RetailLayout({
         {/* Products Section with Filters - Order 4 on mobile */}
         <div className="order-4 sm:order-5 mt-6">
           <div className="space-y-4">
-            {/* Filters and View Mode */}
-            <div className="flex flex-col md:flex-row gap-4 items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Filter className="h-4 w-4" />
-                <select 
-                  value={selectedCategory}
-                  onChange={(e) => setSelectedCategory(e.target.value)}
-                  className="border rounded px-3 py-2 text-sm"
-                >
-                  {categories.map(category => (
-                    <option key={category} value={category}>
-                      {category === "all" ? "All Categories" : category.charAt(0).toUpperCase() + category.slice(1)}
-                    </option>
-                  ))}
-                </select>
-              </div>
+            {/* Category Tabs */}
+            <div className="flex flex-wrap items-center gap-2">
+              {/* All Products tab (always visible) */}
+              <Button
+                variant={selectedCategory === "all" ? "default" : "outline"}
+                size="sm"
+                onClick={() => setSelectedCategory("all")}
+                className="whitespace-nowrap"
+              >
+                All Products
+              </Button>
+              
+              {/* Custom category tabs */}
+              {categories.map(cat => (
+                <div key={cat.id} className="flex items-center gap-1">
+                  {editingCategoryId === cat.id ? (
+                    <div className="flex items-center gap-1">
+                      <Input
+                        value={editingCategoryName}
+                        onChange={(e) => setEditingCategoryName(e.target.value)}
+                        className="h-8 w-28 text-sm"
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            updateCategoryMutation.mutate({ id: cat.id, name: editingCategoryName });
+                          } else if (e.key === 'Escape') {
+                            setEditingCategoryId(null);
+                          }
+                        }}
+                        autoFocus
+                      />
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="h-8 w-8 p-0"
+                        onClick={() => updateCategoryMutation.mutate({ id: cat.id, name: editingCategoryName })}
+                        disabled={updateCategoryMutation.isPending}
+                      >
+                        <CheckCircle className="h-4 w-4 text-green-600" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="h-8 w-8 p-0"
+                        onClick={() => setEditingCategoryId(null)}
+                      >
+                        <X className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  ) : (
+                    <>
+                      <Button
+                        variant={selectedCategory === `cat_${cat.id}` ? "default" : "outline"}
+                        size="sm"
+                        onClick={() => setSelectedCategory(`cat_${cat.id}`)}
+                        className="whitespace-nowrap"
+                      >
+                        {cat.name}
+                      </Button>
+                      {isOwner && (
+                        <div className="flex items-center">
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="h-6 w-6 p-0"
+                            onClick={() => {
+                              setEditingCategoryId(cat.id);
+                              setEditingCategoryName(cat.name);
+                            }}
+                          >
+                            <Pencil className="h-3 w-3" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="h-6 w-6 p-0 text-destructive hover:text-destructive"
+                            onClick={() => deleteCategoryMutation.mutate(cat.id)}
+                            disabled={deleteCategoryMutation.isPending}
+                          >
+                            <Trash2 className="h-3 w-3" />
+                          </Button>
+                        </div>
+                      )}
+                    </>
+                  )}
+                </div>
+              ))}
 
+              {/* Add new category button (owner only, max 4) */}
+              {isOwner && categories.length < 4 && (
+                isAddingCategory ? (
+                  <div className="flex items-center gap-1">
+                    <Input
+                      value={newCategoryName}
+                      onChange={(e) => setNewCategoryName(e.target.value)}
+                      placeholder="Category name"
+                      className="h-8 w-28 text-sm"
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' && newCategoryName.trim()) {
+                          createCategoryMutation.mutate(newCategoryName.trim());
+                        } else if (e.key === 'Escape') {
+                          setIsAddingCategory(false);
+                          setNewCategoryName("");
+                        }
+                      }}
+                      autoFocus
+                    />
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="h-8 w-8 p-0"
+                      onClick={() => {
+                        if (newCategoryName.trim()) {
+                          createCategoryMutation.mutate(newCategoryName.trim());
+                        }
+                      }}
+                      disabled={createCategoryMutation.isPending || !newCategoryName.trim()}
+                    >
+                      <CheckCircle className="h-4 w-4 text-green-600" />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="h-8 w-8 p-0"
+                      onClick={() => {
+                        setIsAddingCategory(false);
+                        setNewCategoryName("");
+                      }}
+                    >
+                      <X className="h-4 w-4" />
+                    </Button>
+                  </div>
+                ) : (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setIsAddingCategory(true)}
+                    className="whitespace-nowrap"
+                  >
+                    <Plus className="h-3 w-3 mr-1" />
+                    Add Category
+                  </Button>
+                )
+              )}
+            </div>
+
+            {/* View Mode Toggle */}
+            <div className="flex items-center justify-between">
               <div className="flex border rounded">
                 <Button
                   variant={viewMode === "grid" ? "default" : "ghost"}
@@ -501,18 +721,19 @@ export function RetailLayout({
                   <List className="h-4 w-4" />
                 </Button>
               </div>
-            </div>
-            <div className="flex items-center justify-between">
-              <h2 className="text-2xl font-bold flex items-center gap-2">
-                <Package className="h-6 w-6" />
-                Products ({filteredProducts.length})
-              </h2>
               {isOwner && onAddListing && (
                 <Button size="sm" onClick={onAddListing} data-testid="add-product-btn">
                   <Plus className="h-4 w-4 mr-1" />
                   Add Product
                 </Button>
               )}
+            </div>
+            
+            <div className="flex items-center">
+              <h2 className="text-xl font-bold flex items-center gap-2">
+                <Package className="h-5 w-5" />
+                {filteredProducts.length} {filteredProducts.length === 1 ? 'Product' : 'Products'}
+              </h2>
             </div>
 
             {viewMode === "grid" ? (
