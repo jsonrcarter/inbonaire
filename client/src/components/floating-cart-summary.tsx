@@ -99,7 +99,7 @@ export function FloatingCartSummary({
       }));
 
       const taxRate = 0.06;
-      const subtotal = items.reduce((sum, item) => sum + (item.price * item.quantity), 0);
+      const subtotal = items.reduce((sum, item) => sum + (Number(item.price) * item.quantity), 0);
       const tax = subtotal * taxRate;
       const total = subtotal + tax;
 
@@ -186,7 +186,7 @@ export function FloatingCartSummary({
   }
 
   const totalItems = items.reduce((sum, item) => sum + item.quantity, 0);
-  const subtotal = items.reduce((sum, item) => sum + (item.price * item.quantity), 0);
+  const subtotal = items.reduce((sum, item) => sum + (Number(item.price) * item.quantity), 0);
   const taxRate = 0.06;
   const tax = subtotal * taxRate;
   const total = subtotal + tax;
@@ -252,7 +252,7 @@ export function FloatingCartSummary({
                     <div className="min-w-0">
                       <p className="font-medium text-sm truncate">{item.name}</p>
                       <p className="text-xs text-muted-foreground">
-                        ${item.price.toFixed(2)} each
+                        ${Number(item.price).toFixed(2)} each
                       </p>
                     </div>
                   </div>
