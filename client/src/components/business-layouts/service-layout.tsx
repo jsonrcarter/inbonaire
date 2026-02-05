@@ -153,6 +153,55 @@ export function ServiceLayout({
   const { user } = useAuth();
   const cartStore = useCartStore();
   
+  // Query for favorite status using react-query
+  const { data: favoriteData } = useQuery<{ isFavorite: boolean }>({
+    queryKey: ['/api/businesses', business.id],
+    enabled: !!user && !!business.id,
+    select: (data: any) => ({ isFavorite: data?.isFavorite ?? false })
+  });
+  const isFavorite = favoriteData?.isFavorite ?? false;
+  
+  // Toggle favorite mutation
+  const toggleFavoriteMutation = useMutation({
+    mutationFn: async (currentlyFavorite: boolean) => {
+      if (currentlyFavorite) {
+        await apiRequest('DELETE', `/api/favorites/${business.id}`);
+      } else {
+        await apiRequest('POST', '/api/favorites', { businessId: business.id });
+      }
+      return !currentlyFavorite;
+    },
+    onSuccess: (nowFavorite: boolean) => {
+      queryClient.invalidateQueries({ queryKey: ['/api/favorites'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/businesses', business.id] });
+      toast({
+        title: nowFavorite ? "Added to Favorites" : "Removed from Favorites",
+        description: nowFavorite 
+          ? `${business.name} has been added to your favorites`
+          : `${business.name} has been removed from your favorites`,
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to update favorites. Please try again.",
+        variant: "destructive"
+      });
+    }
+  });
+
+  const handleToggleFavorite = () => {
+    if (!user) {
+      toast({
+        title: "Sign in Required",
+        description: "Please sign in to save favorites",
+        variant: "destructive"
+      });
+      return;
+    }
+    toggleFavoriteMutation.mutate(isFavorite);
+  };
+  
   const [showServiceDetails, setShowServiceDetails] = useState(false);
   const [selectedService, setSelectedService] = useState<ServiceItem | null>(null);
   const [selectedProduct, setSelectedProduct] = useState<NewProduct | null>(null);
@@ -307,6 +356,19 @@ export function ServiceLayout({
             )}
           </div>
         </div>
+
+        {/* Favorite Heart Button */}
+        <Button
+          variant="ghost"
+          size="icon"
+          className="absolute bottom-3 right-3 h-10 w-10 rounded-full bg-white/90 backdrop-blur-sm shadow-lg hover:bg-white"
+          onClick={handleToggleFavorite}
+          disabled={toggleFavoriteMutation.isPending}
+        >
+          <Heart 
+            className={`h-5 w-5 ${isFavorite ? 'fill-red-500 text-red-500' : 'text-gray-600'}`} 
+          />
+        </Button>
       </div>
 
       {/* Business Name - Below Banner */}
@@ -353,10 +415,6 @@ export function ServiceLayout({
             Start Tab
           </Button>
         )}
-        <Button variant="outline" className="flex items-center gap-2">
-          <Heart className="h-4 w-4" />
-          Save to Favorites
-        </Button>
       </div>
 
       {/* About Us and Business Hours Cards */}
