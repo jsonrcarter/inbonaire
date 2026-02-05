@@ -536,21 +536,6 @@ export default function BusinessDetailPage() {
     <div className="min-h-screen bg-background pb-nav-safe overflow-x-hidden">
       <AppHeader showBackButton={true} />
 
-      {/* Floating Favorite Button */}
-      {business && !isOwner && (
-        <div className="fixed top-16 right-4 z-50">
-          <Button
-            variant={isFavorited ? "default" : "outline"}
-            size="icon"
-            className={`rounded-full shadow-lg ${isFavorited ? 'bg-red-500 hover:bg-red-600' : 'bg-white dark:bg-gray-800'}`}
-            onClick={handleToggleFavorite}
-            disabled={addFavoriteMutation.isPending || removeFavoriteMutation.isPending}
-          >
-            <Heart className={`h-5 w-5 ${isFavorited ? 'fill-white text-white' : 'text-red-500'}`} />
-          </Button>
-        </div>
-      )}
-
       {/* Render business type-specific layout */}
       {renderBusinessLayout()}
 
