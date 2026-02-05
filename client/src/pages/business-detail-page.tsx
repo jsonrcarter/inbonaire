@@ -45,6 +45,7 @@ import { AddListingModal } from "@/components/add-listing-modal";
 import { BusinessOrderSettingsPanel } from "@/components/business-order-settings-panel";
 import { FloatingCartSummary } from "@/components/floating-cart-summary";
 import { BusinessReviewsSection } from "@/components/reviews/BusinessReviewsSection";
+import { CheckoutWizard, CheckoutItem, BusinessCapabilities } from "@/components/checkout-wizard";
 
 interface MenuItem {
   id: number;
@@ -64,6 +65,7 @@ export default function BusinessDetailPage() {
   const { toast } = useToast();
   const { user } = useAuth();
   const [isBookingOpen, setIsBookingOpen] = useState(false);
+  const [showCheckout, setShowCheckout] = useState(false);
   const { lastMessage } = useWebSocket();
   const { setCurrentBusiness, setPoolPaymentActive } = useCartStore();
   const openTabsStore = useOpenTabsStore();
@@ -139,10 +141,39 @@ export default function BusinessDetailPage() {
   };
   
   const handleCheckout = () => {
+    setShowCheckout(true);
+  };
+  
+  const handleOrderComplete = (orderData: any) => {
     toast({
-      title: "Proceeding to Checkout",
-      description: `${cartItems.length} items ready for checkout`,
+      title: "Order Placed Successfully!",
+      description: `Your order #${orderData?.id || ''} has been confirmed. Pick up at ${business?.name || 'the store'}.`
     });
+    clearBusinessItems(businessId);
+    setShowCheckout(false);
+    queryClient.invalidateQueries({ queryKey: ['/api/orders'] });
+  };
+
+  const getCheckoutItems = (): CheckoutItem[] => {
+    return cartItems.map(item => ({
+      id: item.id,
+      name: item.name,
+      price: Number(item.price),
+      quantity: item.quantity
+    }));
+  };
+
+  const getBusinessCapabilities = (): BusinessCapabilities => {
+    return {
+      businessType: business?.businessType || 'SHOP',
+      enablePickup: true,
+      enableDineIn: false,
+      enableTakeout: false,
+      enableGifts: true,
+      onlineOrderingEnabled: true,
+      tabsEnabled: false,
+      businessHours: business?.hours || []
+    };
   };
   
   const handleLoadSavedCart = (savedCartItems: Array<{ menuItemId: number; name: string; price: number; quantity: number }>) => {
@@ -704,6 +735,20 @@ export default function BusinessDetailPage() {
               description: `Your order #${orderData?.id || ''} will be ready for pickup soon.`
             });
           }}
+        />
+      )}
+
+      {/* Checkout Wizard for Shop and Service businesses */}
+      {business && (business.businessType === 'SHOP' || business.businessType === 'SERVICE') && (
+        <CheckoutWizard
+          open={showCheckout}
+          onClose={() => setShowCheckout(false)}
+          onOrderComplete={handleOrderComplete}
+          items={getCheckoutItems()}
+          onUpdateItem={(itemId, change) => handleUpdateCartQuantity(itemId, change)}
+          businessName={business.name}
+          businessId={business.id}
+          capabilities={getBusinessCapabilities()}
         />
       )}
     </div>
