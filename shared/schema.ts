@@ -1795,6 +1795,7 @@ export const products = pgTable("products", {
   availableSizes: json("available_sizes"), // Array of available sizes if enabled
   isActive: boolean("is_active").default(true),
   displayOrder: integer("display_order").default(999),
+  productCategoryId: integer("product_category_id"), // Reference to product_categories table
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
@@ -1804,6 +1805,25 @@ export const insertProductSchema = createInsertSchema(products).omit({
   createdAt: true,
   updatedAt: true,
 });
+
+// Product Categories schema (for retail businesses - max 4 per business)
+export const productCategories = pgTable("product_categories", {
+  id: serial("id").primaryKey(),
+  businessId: integer("business_id").notNull(),
+  name: text("name").notNull(),
+  displayOrder: integer("display_order").default(0),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertProductCategorySchema = createInsertSchema(productCategories).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type ProductCategory = typeof productCategories.$inferSelect;
+export type InsertProductCategory = z.infer<typeof insertProductCategorySchema>;
 
 // Media Analytics
 export const mediaAnalytics = pgTable("media_analytics", {
