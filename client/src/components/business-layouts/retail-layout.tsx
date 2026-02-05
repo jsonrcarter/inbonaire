@@ -559,73 +559,97 @@ export function RetailLayout({
         <div className="order-4 sm:order-5 mt-6">
           <div className="space-y-4">
             {/* Category Tabs */}
-            <div className="flex flex-wrap items-center gap-2">
-              {/* All Products tab (always visible) */}
-              <Button
-                variant={selectedCategory === "all" ? "default" : "outline"}
-                size="sm"
-                onClick={() => setSelectedCategory("all")}
-                className="whitespace-nowrap"
-              >
-                All Products
-              </Button>
-              
-              {/* Custom category tabs */}
-              {categories.map(cat => (
-                <div key={cat.id} className="flex items-center gap-1">
-                  {editingCategoryId === cat.id ? (
-                    <div className="flex items-center gap-1">
-                      <Input
-                        value={editingCategoryName}
-                        onChange={(e) => setEditingCategoryName(e.target.value)}
-                        className="h-8 w-28 text-sm"
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') {
-                            updateCategoryMutation.mutate({ id: cat.id, name: editingCategoryName });
-                          } else if (e.key === 'Escape') {
-                            setEditingCategoryId(null);
-                          }
-                        }}
-                      />
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        className="h-8 w-8 p-0"
-                        onClick={() => updateCategoryMutation.mutate({ id: cat.id, name: editingCategoryName })}
-                        disabled={updateCategoryMutation.isPending}
-                      >
-                        <CheckCircle className="h-4 w-4 text-green-600" />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        className="h-8 w-8 p-0"
-                        onClick={() => setEditingCategoryId(null)}
-                      >
-                        <X className="h-4 w-4" />
-                      </Button>
-                    </div>
-                  ) : (
-                    <>
-                      <Button
-                        variant={selectedCategory === `cat_${cat.id}` ? "default" : "outline"}
-                        size="sm"
-                        onClick={() => setSelectedCategory(`cat_${cat.id}`)}
-                        className="whitespace-nowrap"
-                      >
-                        {cat.name}
-                      </Button>
-                      {isOwner && (
-                        <div className="flex items-center">
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            className="h-6 w-6 p-0"
-                            onClick={() => {
-                              setEditingCategoryId(cat.id);
-                              setEditingCategoryName(cat.name);
-                            }}
-                          >
+            <div className="flex justify-center items-center w-full">
+              <div className="flex border rounded-lg overflow-hidden bg-background">
+                {/* All Products tab (always visible) */}
+                <button
+                  onClick={() => setSelectedCategory("all")}
+                  className={`px-4 py-2 text-sm font-medium transition-colors whitespace-nowrap ${
+                    selectedCategory === "all" 
+                    ? "bg-yellow-500 text-white" 
+                    : "bg-white text-gray-700 hover:bg-yellow-50"
+                  }`}
+                >
+                  All Products
+                </button>
+                
+                {/* Custom category tabs */}
+                {categories.map((cat, index) => (
+                  <div key={cat.id} className="flex items-center border-l">
+                    {editingCategoryId === cat.id ? (
+                      <div className="flex items-center gap-1 p-1">
+                        <Input
+                          value={editingCategoryName}
+                          onChange={(e) => setEditingCategoryName(e.target.value)}
+                          className="h-8 w-28 text-sm"
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              updateCategoryMutation.mutate({ id: cat.id, name: editingCategoryName });
+                            } else if (e.key === 'Escape') {
+                              setEditingCategoryId(null);
+                            }
+                          }}
+                        />
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="h-8 w-8 p-0"
+                          onClick={() => updateCategoryMutation.mutate({ id: cat.id, name: editingCategoryName })}
+                          disabled={updateCategoryMutation.isPending}
+                        >
+                          <CheckCircle className="h-4 w-4 text-green-600" />
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="h-8 w-8 p-0"
+                          onClick={() => setEditingCategoryId(null)}
+                        >
+                          <X className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    ) : (
+                      <div className="flex items-center">
+                        <button
+                          onClick={() => setSelectedCategory(`cat_${cat.id}`)}
+                          className={`px-4 py-2 text-sm font-medium transition-colors whitespace-nowrap ${
+                            selectedCategory === `cat_${cat.id}`
+                            ? "bg-yellow-500 text-white"
+                            : "bg-white text-gray-700 hover:bg-yellow-50"
+                          }`}
+                        >
+                          {cat.name}
+                        </button>
+                        {isOwner && (
+                          <div className="flex items-center pr-1 bg-white">
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              className="h-6 w-6 p-0 hover:text-yellow-600"
+                              onClick={() => {
+                                setEditingCategoryId(cat.id);
+                                setEditingCategoryName(cat.name);
+                              }}
+                            >
+                              <Pencil className="h-3 w-3" />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              className="h-6 w-6 p-0 text-red-500 hover:text-red-700"
+                              onClick={() => deleteCategoryMutation.mutate(cat.id)}
+                              disabled={deleteCategoryMutation.isPending}
+                            >
+                              <Trash2 className="h-3 w-3" />
+                            </Button>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
                             <Pencil className="h-3 w-3" />
                           </Button>
                           <Button
