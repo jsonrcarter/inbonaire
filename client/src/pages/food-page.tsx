@@ -518,7 +518,6 @@ export default function FoodPage() {
 
               <PaginatedGrid
                 items={filteredRestaurants}
-                itemsPerPage={20}
                 renderItem={(restaurant: any) => (
                   <BusinessCard 
                     key={restaurant.id} 
@@ -533,7 +532,7 @@ export default function FoodPage() {
                 isLoading={restaurantsLoading}
                 loadingSkeleton={
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                    <LoadingSkeleton type="card" rows={20} />
+                    <LoadingSkeleton type="card" rows={12} />
                   </div>
                 }
                 emptyMessage={
