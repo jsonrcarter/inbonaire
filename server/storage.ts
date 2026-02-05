@@ -10433,6 +10433,73 @@ export class DatabaseStorage implements IStorage {
       .returning();
     return updated || undefined;
   }
+
+  async getProducts(businessId: number): Promise<Product[]> {
+    return db.select().from(products)
+      .where(eq(products.businessId, businessId))
+      .orderBy(products.displayOrder);
+  }
+
+  async getProductsByCategory(businessId: number, category: string): Promise<Product[]> {
+    return db.select().from(products)
+      .where(and(eq(products.businessId, businessId), eq(products.category, category)))
+      .orderBy(products.displayOrder);
+  }
+
+  async getProduct(businessId: number, productId: number): Promise<Product | undefined> {
+    const [product] = await db.select().from(products)
+      .where(and(eq(products.id, productId), eq(products.businessId, businessId)));
+    return product || undefined;
+  }
+
+  async createProduct(product: InsertProduct): Promise<Product> {
+    const [created] = await db.insert(products).values(product).returning();
+    return created;
+  }
+
+  async updateProduct(id: number, data: Partial<InsertProduct>): Promise<Product> {
+    const [updated] = await db.update(products)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(products.id, id))
+      .returning();
+    return updated;
+  }
+
+  async deleteProduct(businessId: number, productId: number): Promise<boolean> {
+    await db.delete(products)
+      .where(and(eq(products.id, productId), eq(products.businessId, businessId)));
+    return true;
+  }
+
+  async getInventoryItems(businessId: number): Promise<InventoryItem[]> {
+    return db.select().from(inventoryItems)
+      .where(eq(inventoryItems.businessId, businessId));
+  }
+
+  async getInventoryItem(businessId: number, itemId: number): Promise<InventoryItem | undefined> {
+    const [item] = await db.select().from(inventoryItems)
+      .where(and(eq(inventoryItems.id, itemId), eq(inventoryItems.businessId, businessId)));
+    return item || undefined;
+  }
+
+  async createInventoryItem(item: InsertInventoryItem): Promise<InventoryItem> {
+    const [created] = await db.insert(inventoryItems).values(item).returning();
+    return created;
+  }
+
+  async updateInventoryItem(id: number, data: Partial<InsertInventoryItem>): Promise<InventoryItem | undefined> {
+    const [updated] = await db.update(inventoryItems)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(inventoryItems.id, id))
+      .returning();
+    return updated || undefined;
+  }
+
+  async deleteInventoryItem(businessId: number, itemId: number): Promise<boolean> {
+    await db.delete(inventoryItems)
+      .where(and(eq(inventoryItems.id, itemId), eq(inventoryItems.businessId, businessId)));
+    return true;
+  }
 }
 
 // Using DatabaseStorage for persistent data storage

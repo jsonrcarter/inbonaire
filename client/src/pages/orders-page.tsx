@@ -535,7 +535,7 @@ export default function OrdersPage() {
       );
     }
 
-    if (businessType === 'retail' || businessType === 'shopping') {
+    if (businessType === 'shop' || businessType === 'retail' || businessType === 'shopping') {
       return (
         <Tabs defaultValue="retail-pos" className="w-full">
           <TabsList className="grid w-full grid-cols-2 h-auto p-1">

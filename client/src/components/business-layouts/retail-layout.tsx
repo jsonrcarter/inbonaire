@@ -586,7 +586,6 @@ export function RetailLayout({
                             setEditingCategoryId(null);
                           }
                         }}
-                        autoFocus
                       />
                       <Button
                         variant="ghost"
@@ -662,7 +661,6 @@ export function RetailLayout({
                           setNewCategoryName("");
                         }
                       }}
-                      autoFocus
                     />
                     <Button
                       variant="ghost"

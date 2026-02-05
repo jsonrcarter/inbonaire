@@ -220,7 +220,6 @@ export function ProfileView({
                   onChange={(e) => setEditName(e.target.value)}
                   className="max-w-xs"
                   maxLength={50}
-                  autoFocus
                   data-testid="input-display-name"
                 />
                 <Button
@@ -284,7 +283,6 @@ export function ProfileView({
                   placeholder="Tell others about yourself..."
                   className="resize-none"
                   rows={2}
-                  autoFocus
                   data-testid="input-bio"
                 />
                 <div className="flex items-center justify-between">

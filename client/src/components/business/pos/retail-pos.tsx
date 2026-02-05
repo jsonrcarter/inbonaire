@@ -352,7 +352,6 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
               onKeyDown={handleBarcodeScan}
               placeholder="Scan barcode or enter manually..."
               className="pl-10 text-lg"
-              autoFocus
             />
           </div>
           <Button variant="outline" onClick={() => barcodeInputRef.current?.focus()}>
@@ -628,7 +627,6 @@ export function RetailPOS({ businessAccount, business }: RetailPOSProps) {
                 value={weightValue}
                 onChange={(e) => setWeightValue(e.target.value)}
                 placeholder="0.00"
-                autoFocus
               />
             </div>
             {weightValue && parseFloat(weightValue) > 0 && (

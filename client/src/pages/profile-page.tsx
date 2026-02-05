@@ -946,7 +946,6 @@ export default function ProfilePage() {
                     onChange={(e) => setEditedDisplayName(e.target.value)}
                     className="h-8 w-40 text-lg font-bold"
                     maxLength={50}
-                    autoFocus
                     onKeyDown={(e) => {
                       if (e.key === 'Enter') {
                         saveDisplayNameMutation.mutate(editedDisplayName);

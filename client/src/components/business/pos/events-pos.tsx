@@ -795,7 +795,6 @@ export function EventsPOS({ businessAccount, business }: EventsPOSProps) {
                       onKeyDown={(e) => e.key === 'Enter' && handleScanTicket()}
                       placeholder="Scan QR code or enter ticket ID..."
                       className="pl-10 text-lg"
-                      autoFocus
                     />
                   </div>
                   <Button onClick={handleScanTicket} size="lg">

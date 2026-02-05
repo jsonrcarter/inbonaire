@@ -113,7 +113,7 @@ export default function BusinessProfilePage() {
             onReserveTable={() => setIsBookingOpen(true)}
           />
         );
-      case "RETAIL":
+      case "SHOP":
         return (
           <RetailLayout 
             business={business} 

@@ -433,7 +433,6 @@ export function FloatingCartSummary({
                 placeholder="e.g., My favorite order, Weekend brunch..."
                 value={saveCartName}
                 onChange={(e) => setSaveCartName(e.target.value)}
-                autoFocus
               />
             </div>
             <p className="text-sm text-muted-foreground">
