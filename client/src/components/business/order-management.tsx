@@ -446,7 +446,7 @@ export function OrderManagement({ businessId, businessType }: OrderManagementPro
         </TabsContent>
 
         <TabsContent value="bookings" className="mt-4">
-          {mockBookings.length === 0 ? (
+          {serverBookings.length === 0 ? (
             <Card>
               <CardContent className="flex flex-col items-center justify-center py-12">
                 <CalendarCheck className="h-12 w-12 text-muted-foreground mb-4" />
@@ -465,7 +465,7 @@ export function OrderManagement({ businessId, businessType }: OrderManagementPro
                 </Badge>
               </div>
               
-              {mockBookings.map((booking) => {
+              {serverBookings.map((booking) => {
                 const getBookingIcon = () => {
                   if (businessType === 'restaurant') return Utensils;
                   if (booking.serviceType.toLowerCase().includes('car') || booking.serviceType.toLowerCase().includes('rental')) return Car;
