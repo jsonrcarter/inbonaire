@@ -564,6 +564,7 @@ export function RetailLayout({
                 {/* All Products tab (always visible) */}
                 <button
                   onClick={() => setSelectedCategory("all")}
+                  type="button"
                   className={`px-4 py-2 text-sm font-medium transition-colors whitespace-nowrap ${
                     selectedCategory === "all" 
                     ? "bg-yellow-500 text-white" 
@@ -574,10 +575,10 @@ export function RetailLayout({
                 </button>
                 
                 {/* Custom category tabs */}
-                {categories.map((cat, index) => (
+                {categories.map((cat) => (
                   <div key={cat.id} className="flex items-center border-l">
                     {editingCategoryId === cat.id ? (
-                      <div className="flex items-center gap-1 p-1">
+                      <div className="flex items-center gap-1 p-1 bg-white">
                         <Input
                           value={editingCategoryName}
                           onChange={(e) => setEditingCategoryName(e.target.value)}
@@ -612,6 +613,7 @@ export function RetailLayout({
                       <div className="flex items-center">
                         <button
                           onClick={() => setSelectedCategory(`cat_${cat.id}`)}
+                          type="button"
                           className={`px-4 py-2 text-sm font-medium transition-colors whitespace-nowrap ${
                             selectedCategory === `cat_${cat.id}`
                             ? "bg-yellow-500 text-white"
@@ -621,11 +623,11 @@ export function RetailLayout({
                           {cat.name}
                         </button>
                         {isOwner && (
-                          <div className="flex items-center pr-1 bg-white">
+                          <div className="flex items-center pr-1 bg-white border-l">
                             <Button
                               variant="ghost"
                               size="sm"
-                              className="h-6 w-6 p-0 hover:text-yellow-600"
+                              className="h-8 w-8 p-0 hover:text-yellow-600"
                               onClick={() => {
                                 setEditingCategoryId(cat.id);
                                 setEditingCategoryName(cat.name);
@@ -636,7 +638,7 @@ export function RetailLayout({
                             <Button
                               variant="ghost"
                               size="sm"
-                              className="h-6 w-6 p-0 text-red-500 hover:text-red-700"
+                              className="h-8 w-8 p-0 text-red-500 hover:text-red-700"
                               onClick={() => deleteCategoryMutation.mutate(cat.id)}
                               disabled={deleteCategoryMutation.isPending}
                             >
@@ -649,79 +651,60 @@ export function RetailLayout({
                   </div>
                 ))}
               </div>
-            </div>
-                            <Pencil className="h-3 w-3" />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            className="h-6 w-6 p-0 text-destructive hover:text-destructive"
-                            onClick={() => deleteCategoryMutation.mutate(cat.id)}
-                            disabled={deleteCategoryMutation.isPending}
-                          >
-                            <Trash2 className="h-3 w-3" />
-                          </Button>
-                        </div>
-                      )}
-                    </>
-                  )}
-                </div>
-              ))}
 
               {/* Add new category button (owner only, max 4) */}
               {isOwner && categories.length < 4 && (
-                isAddingCategory ? (
-                  <div className="flex items-center gap-1">
-                    <Input
-                      value={newCategoryName}
-                      onChange={(e) => setNewCategoryName(e.target.value)}
-                      placeholder="Category name"
-                      className="h-8 w-28 text-sm"
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter' && newCategoryName.trim()) {
-                          createCategoryMutation.mutate(newCategoryName.trim());
-                        } else if (e.key === 'Escape') {
-                          setIsAddingCategory(false);
-                          setNewCategoryName("");
-                        }
-                      }}
-                    />
+                <div className="ml-2">
+                  {isAddingCategory ? (
+                    <div className="flex items-center gap-1 bg-background p-1 border rounded-lg">
+                      <Input
+                        value={newCategoryName}
+                        onChange={(e) => setNewCategoryName(e.target.value)}
+                        placeholder="Name"
+                        className="h-8 w-28 text-sm"
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' && newCategoryName.trim()) {
+                            createCategoryMutation.mutate(newCategoryName.trim());
+                          } else if (e.key === 'Escape') {
+                            setIsAddingCategory(false);
+                            setNewCategoryName("");
+                          }
+                        }}
+                      />
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="h-8 w-8 p-0"
+                        onClick={() => {
+                          if (newCategoryName.trim()) {
+                            createCategoryMutation.mutate(newCategoryName.trim());
+                          }
+                        }}
+                        disabled={createCategoryMutation.isPending || !newCategoryName.trim()}
+                      >
+                        <CheckCircle className="h-4 w-4 text-green-600" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="h-8 w-8 p-0"
+                        onClick={() => setIsAddingCategory(false)}
+                      >
+                        <X className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  ) : (
                     <Button
-                      variant="ghost"
+                      variant="outline"
                       size="sm"
-                      className="h-8 w-8 p-0"
-                      onClick={() => {
-                        if (newCategoryName.trim()) {
-                          createCategoryMutation.mutate(newCategoryName.trim());
-                        }
-                      }}
-                      disabled={createCategoryMutation.isPending || !newCategoryName.trim()}
+                      onClick={() => setIsAddingCategory(true)}
+                      className="h-10 px-3 bg-white"
                     >
-                      <CheckCircle className="h-4 w-4 text-green-600" />
+                      <Plus className="h-4 w-4 mr-1" />
+                      Add Category
                     </Button>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className="h-8 w-8 p-0"
-                      onClick={() => {
-                        setIsAddingCategory(false);
-                        setNewCategoryName("");
-                      }}
-                    >
-                      <X className="h-4 w-4" />
-                    </Button>
-                  </div>
-                ) : (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setIsAddingCategory(true)}
-                    className="whitespace-nowrap"
-                  >
-                    <Plus className="h-3 w-3 mr-1" />
-                    Add Category
-                  </Button>
-                )
+                  )}
+                </div>
               )}
             </div>
 
