@@ -332,53 +332,6 @@ export function RetailLayout({
 
       {/* Mobile-Responsive Sections Container */}
       <div className="flex flex-col">
-        {/* Order Types Banner - Order 0 (appears first on all screen sizes) */}
-        <div className="order-0 mt-6">
-          {(() => {
-            const orderTypes: { icon: any; label: string; available: boolean }[] = [
-              { icon: Store, label: 'In-Store', available: business.dineInEnabled === true },
-              { icon: ShoppingBag, label: 'Pickup', available: business.pickupEnabled === true || business.takeoutEnabled === true },
-              { icon: Package, label: 'Delivery', available: business.deliveryEnabled === true },
-              { icon: Gift, label: 'Gift', available: business.giftsEnabled === true },
-            ];
-            const availableTypes = orderTypes.filter(t => t.available);
-            
-            if (availableTypes.length === 0 && !isOwner) return null;
-            
-            return (
-              <Card className="bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-blue-950/30 dark:to-indigo-950/30 border-blue-200 dark:border-blue-800">
-                <CardContent className="py-4">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <span className="text-sm font-medium text-muted-foreground">Order Options:</span>
-                      {isOwner && onEditOrderTypes && (
-                        <Button variant="ghost" size="sm" onClick={onEditOrderTypes} className="h-6 px-2" data-testid="button-edit-order-types">
-                          <Pencil className="h-3 w-3" />
-                        </Button>
-                      )}
-                    </div>
-                    <div className="flex items-center gap-3">
-                      {availableTypes.length > 0 ? (
-                        availableTypes.map(({ icon: Icon, label }) => (
-                          <div 
-                            key={label}
-                            className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white dark:bg-gray-800 shadow-sm border"
-                          >
-                            <Icon className="h-4 w-4 text-blue-600 dark:text-blue-400" />
-                            <span className="text-sm font-medium">{label}</span>
-                          </div>
-                        ))
-                      ) : (
-                        <span className="text-sm text-muted-foreground">No order options configured</span>
-                      )}
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-            );
-          })()}
-        </div>
-
         {/* Special Offers Section - Order 1 on mobile */}
         <div className="order-1 sm:order-2">
           <SpecialOfferSection
@@ -739,6 +692,48 @@ export function RetailLayout({
             <p className="text-muted-foreground leading-relaxed">
               {business.description || "Your trusted local shop offering quality products and exceptional customer service. We pride ourselves on bringing the best selection to the Bonaire community."}
             </p>
+            
+            {/* Order Options inside About Us */}
+            {(() => {
+              const orderTypes: { icon: any; label: string; available: boolean }[] = [
+                { icon: Store, label: 'In-Store', available: business.dineInEnabled === true },
+                { icon: ShoppingBag, label: 'Pickup', available: business.pickupEnabled === true || business.takeoutEnabled === true },
+                { icon: Package, label: 'Delivery', available: business.deliveryEnabled === true },
+                { icon: Gift, label: 'Gift', available: business.giftsEnabled === true },
+              ];
+              const availableTypes = orderTypes.filter(t => t.available);
+              
+              if (availableTypes.length === 0 && !isOwner) return null;
+              
+              return (
+                <div className="bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-blue-950/30 dark:to-indigo-950/30 border border-blue-200 dark:border-blue-800 rounded-lg p-3">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-sm font-medium text-muted-foreground">Order Options:</span>
+                    {isOwner && onEditOrderTypes && (
+                      <Button variant="ghost" size="sm" onClick={onEditOrderTypes} className="h-6 px-2" data-testid="button-edit-order-types">
+                        <Pencil className="h-3 w-3" />
+                      </Button>
+                    )}
+                    <div className="flex flex-wrap items-center gap-2 ml-auto">
+                      {availableTypes.length > 0 ? (
+                        availableTypes.map(({ icon: Icon, label }) => (
+                          <div 
+                            key={label}
+                            className="flex items-center gap-1.5 px-2 py-1 rounded-full bg-white dark:bg-gray-800 shadow-sm border text-xs"
+                          >
+                            <Icon className="h-3 w-3 text-blue-600 dark:text-blue-400" />
+                            <span className="font-medium">{label}</span>
+                          </div>
+                        ))
+                      ) : (
+                        <span className="text-sm text-muted-foreground">No order options configured</span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
+            
             <div className="space-y-2">
               <div className="flex items-center gap-2">
                 <CheckCircle className="h-4 w-4 text-green-500" />
