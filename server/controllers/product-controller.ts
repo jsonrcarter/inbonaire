@@ -23,6 +23,7 @@ const productSchema = z.object({
   price: z.string().refine((val) => !isNaN(Number(val)) && Number(val) >= 0, "Price must be a valid non-negative number"),
   imageUrl: z.string().optional().nullable(),
   category: z.string().optional(),
+  productCategoryId: z.number().int().optional().nullable(), // Custom product category ID
   sku: z.string().optional().nullable(),
   stockQuantity: z.number().int().optional().default(0),
   lowStockThreshold: z.number().int().optional().default(5),

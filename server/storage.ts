@@ -10325,6 +10325,46 @@ export class DatabaseStorage implements IStorage {
   async deleteSavedCart(id: number): Promise<void> {
     await db.delete(savedCarts).where(eq(savedCarts.id, id));
   }
+
+  // Product Category methods for DatabaseStorage
+  async getProductCategories(businessId: number): Promise<ProductCategory[]> {
+    return db.select().from(productCategories)
+      .where(eq(productCategories.businessId, businessId))
+      .orderBy(productCategories.displayOrder);
+  }
+
+  async createProductCategory(category: InsertProductCategory): Promise<ProductCategory> {
+    const [created] = await db.insert(productCategories).values(category).returning();
+    return created;
+  }
+
+  async updateProductCategory(categoryId: number, businessId: number, data: Partial<InsertProductCategory>): Promise<ProductCategory | undefined> {
+    const [updated] = await db.update(productCategories)
+      .set({ ...data, updatedAt: new Date() })
+      .where(and(eq(productCategories.id, categoryId), eq(productCategories.businessId, businessId)))
+      .returning();
+    return updated || undefined;
+  }
+
+  async deleteProductCategory(categoryId: number, businessId: number): Promise<boolean> {
+    const result = await db.delete(productCategories)
+      .where(and(eq(productCategories.id, categoryId), eq(productCategories.businessId, businessId)));
+    return true;
+  }
+
+  async clearProductCategoryAssignments(categoryId: number, businessId: number): Promise<void> {
+    await db.update(products)
+      .set({ productCategoryId: null })
+      .where(and(eq(products.businessId, businessId), eq(products.productCategoryId, categoryId)));
+  }
+
+  async updateProductCategoryAssignment(productId: number, categoryId: number | null): Promise<Product | undefined> {
+    const [updated] = await db.update(products)
+      .set({ productCategoryId: categoryId })
+      .where(eq(products.id, productId))
+      .returning();
+    return updated || undefined;
+  }
 }
 
 // Using DatabaseStorage for persistent data storage
