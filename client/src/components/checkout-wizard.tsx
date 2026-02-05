@@ -497,7 +497,6 @@ export function CheckoutWizard({
     } else if (capabilities.businessType === 'SHOP') {
       types.push(
         { value: 'pickup', label: 'Pick Up', icon: Store, available: !!capabilities.enablePickup },
-        { value: 'pool-sharing', label: 'Pool Sharing', icon: Users, available: true },
         { value: 'open-tab', label: 'Open Tab', icon: Clock, available: !!capabilities.tabsEnabled },
         { value: 'gift', label: 'Send Gift', icon: Gift, available: giftAvailable }
       );
@@ -2145,22 +2144,25 @@ TOTAL: ${formatCurrency(total)}
                   
                   {orderType !== 'gift' && (
                     <div className="flex gap-2">
-                      <Button variant="outline" className="flex-1" onClick={() => {
-                          if (activePoolData) {
-                            setShowConsumerPoolWindow(true);
-                          } else {
-                            createPoolMutation.mutate();
-                          }
-                        }}
-                        disabled={createPoolMutation.isPending}
-                        data-testid="btn-pool-payment">
-                        {createPoolMutation.isPending ? (
-                          <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                        ) : (
-                          <Users className="h-4 w-4 mr-2" />
-                        )}
-                        {activePoolData ? 'View Pool' : 'Pool Share'}
-                      </Button>
+                      {/* Pool Share - only for restaurants, not shops */}
+                      {capabilities.businessType !== 'SHOP' && (
+                        <Button variant="outline" className="flex-1" onClick={() => {
+                            if (activePoolData) {
+                              setShowConsumerPoolWindow(true);
+                            } else {
+                              createPoolMutation.mutate();
+                            }
+                          }}
+                          disabled={createPoolMutation.isPending}
+                          data-testid="btn-pool-payment">
+                          {createPoolMutation.isPending ? (
+                            <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                          ) : (
+                            <Users className="h-4 w-4 mr-2" />
+                          )}
+                          {activePoolData ? 'View Pool' : 'Pool Share'}
+                        </Button>
+                      )}
                       <Button variant="outline" className="flex-1" onClick={() => setShowSplitPayment(true)}
                         data-testid="btn-split-payment">
                         <CreditCard className="h-4 w-4 mr-2" />
