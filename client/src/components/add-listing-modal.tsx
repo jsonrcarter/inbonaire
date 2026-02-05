@@ -5,6 +5,7 @@ import {
   DialogContent,
   DialogHeader,
   DialogTitle,
+  DialogDescription,
   DialogFooter,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -187,6 +188,9 @@ export function AddListingModal({ isOpen, onClose, businessId, businessType }: A
             <Plus className="h-5 w-5" />
             {getTitle()}
           </DialogTitle>
+          <DialogDescription>
+            Fill in the details below to add a new item to your catalog
+          </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-4">

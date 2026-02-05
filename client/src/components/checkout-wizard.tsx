@@ -253,7 +253,7 @@ export function CheckoutWizard({
   const [memberAccountNumber, setMemberAccountNumber] = useState('');
   const [memberGuestName, setMemberGuestName] = useState('');
   const [isLookingUpMember, setIsLookingUpMember] = useState(false);
-  const [lookupResult, setLookupResult] = useState<{id: number; displayName: string; profileNumber: string; hasWallet: boolean} | null>(null);
+  const [lookupResult, setLookupResult] = useState<{id: number; displayName: string; profileNumber: string; hasWallet: boolean; profilePhoto?: string | null} | null>(null);
   const [showConsumerPoolWindow, setShowConsumerPoolWindow] = useState(false);
   const [activePoolData, setActivePoolData] = useState<any>(null);
 
@@ -475,9 +475,9 @@ export function CheckoutWizard({
     
     const types: { value: OrderType; label: string; icon: any; available: boolean }[] = [];
     
-    // Employees/staff cannot send gifts
-    const isEmployee = user?.role === 'MANAGER' || user?.role === 'STAFF' || user?.role === 'EMPLOYEE';
-    const giftAvailable = !!capabilities.enableGifts && !isEmployee && !isBusinessPOS;
+    // Managers cannot send gifts (staff are managed separately through the staff system)
+    const isManager = user?.role === 'MANAGER';
+    const giftAvailable = !!capabilities.enableGifts && !isManager && !isBusinessPOS;
     
     if (capabilities.businessType === 'RESTAURANT') {
       types.push(
@@ -567,7 +567,7 @@ export function CheckoutWizard({
         setPoolCreationInitiated(true);
         createPoolMutation.mutate();
       }
-    } else if (orderType !== 'pool-sharing' && showPoolMode) {
+    } else if (orderType && (orderType as string) !== 'pool-sharing' && showPoolMode) {
       // Reset pool state when switching away from pool-sharing
       setShowPoolMode(false);
       setPoolCode('');
@@ -701,6 +701,7 @@ export function CheckoutWizard({
             businessId: businessId as number,
             businessName,
             items: items.map(item => ({
+              id: item.id,
               name: item.name,
               quantity: item.quantity,
               price: item.price
@@ -745,7 +746,7 @@ export function CheckoutWizard({
             price: item.price.toString(),
             specialInstructions: itemNotes[item.id] || item.note
           })),
-          serviceType: mapOrderTypeToServiceType(orderType),
+          serviceType: orderType ? mapOrderTypeToServiceType(orderType) : 'PICKUP',
           specialInstructions: orderNotes,
           paymentMethod: effectivePaymentMethod,
           poolMembers: showPoolMode ? poolMembers.map(m => ({

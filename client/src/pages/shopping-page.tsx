@@ -6,7 +6,7 @@ import { PaginatedGrid } from "@/components/paginated-grid";
 import { useState, useMemo } from "react";
 import { useCartVisibility } from "@/hooks/use-cart-visibility";
 import { 
-  MapPin, ChevronUp, ShoppingBag,
+  MapPin, ChevronUp, ShoppingBag, Store,
   Shirt, Apple, Gift, Sofa, Wrench, Laptop, Heart, Home, DollarSign, Sparkles
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -39,10 +39,15 @@ export default function ShoppingPage() {
 
   useCartVisibility({ isBusinessPage: false });
 
-  const mockFavorites = [
-    { id: 101, name: "Healthy Life Store", imageUrl: "/api/placeholder/100/100", categories: ["HEALTH"] },
-    { id: 102, name: "Island Home Goods", imageUrl: "/api/placeholder/100/100", categories: ["HOME_SHOP"] }
-  ];
+  // Fetch user's favorite shops
+  const { data: favoriteShops = [] } = useQuery<any[]>({
+    queryKey: ["/api/favorites"],
+    enabled: !!user,
+    select: (data) => {
+      // Filter to only SHOP type businesses (businessType field from API)
+      return (data || []).filter((fav: any) => fav.businessType === 'SHOP');
+    }
+  });
 
   useSwipeRegistration({
     type: 'page',
@@ -350,24 +355,30 @@ export default function ShoppingPage() {
             />
           </div>
 
-          {/* Favorites Section - Visible only to logged-in users */}
-          {user && (
+          {/* Favorites Section - Visible only to logged-in users with favorites */}
+          {user && favoriteShops.length > 0 && (
             <section className="mb-8">
               <h2 className="text-lg font-bold mb-3">{t('shopping.favorites', 'Your Favorite Shops')}</h2>
               <div className="overflow-x-auto pb-2 -mx-4 px-4">
                 <div className="flex space-x-3" style={{ minWidth: "max-content" }}>
-                  {mockFavorites.map((fav) => (
+                  {favoriteShops.map((fav) => (
                     <div
                       key={fav.id}
                       className="w-32 flex-shrink-0 cursor-pointer hover:opacity-90 transition-opacity"
                       onClick={() => navigate(`/business/${fav.id}`)}
                     >
-                      <div className="aspect-square rounded-lg overflow-hidden mb-2 border border-border">
-                        <img
-                          src={fav.imageUrl}
-                          alt={fav.name}
-                          className="w-full h-full object-cover"
-                        />
+                      <div className="aspect-square rounded-lg overflow-hidden mb-2 border border-border bg-muted">
+                        {fav.logo || fav.heroImage ? (
+                          <img
+                            src={fav.logo || fav.heroImage}
+                            alt={fav.name}
+                            className="w-full h-full object-cover"
+                          />
+                        ) : (
+                          <div className="w-full h-full flex items-center justify-center">
+                            <Store className="h-8 w-8 text-muted-foreground" />
+                          </div>
+                        )}
                       </div>
                       <p className="text-sm font-medium text-center line-clamp-2">{fav.name}</p>
                     </div>

@@ -358,7 +358,9 @@
         "analytics": "Analíticas",
         "profile": "Perfil",
         "settings": "Configuración",
-        "qredits": "Advertisement Credits"
+        "qredits": "Advertisement Credits",
+        "myPeople": "Mi Equipo",
+        "myBusiness": "Mi Negocio"
       },
       "recentOrders": "Pedidos Recientes",
       "recentOrdersDescription": "Gestione sus pedidos de clientes más recientes",
@@ -390,6 +392,7 @@
         "lowStockAlerts": "Alertas de Stock Bajo",
         "adCredits": "Créditos de Publicidad",
         "qredits": "Advertisement Credits",
+        "businessCredits": "Créditos del Negocio",
         "viewAll": "Ver Todo"
       },
       "staff": {

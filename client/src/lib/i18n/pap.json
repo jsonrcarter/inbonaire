@@ -358,7 +358,9 @@
         "analytics": "Análisis",
         "profile": "Perfil",
         "settings": "Konfigurashon",
-        "qredits": "Advertisement Credits"
+        "qredits": "Advertisement Credits",
+        "myPeople": "Mi Hendenan",
+        "myBusiness": "Mi Negoshi"
       },
       "recentOrders": "Pedidonan Resiente",
       "recentOrdersDescription": "Manehá bo pedidonan di klientenan mas resiente",
@@ -390,6 +392,7 @@
         "lowStockAlerts": "Alertanan di Inventario Bou",
         "adCredits": "Kréditonan di Anunsia",
         "qredits": "Advertisement Credits",
+        "businessCredits": "Kréditonan di Negoshi",
         "viewAll": "Mira Tur"
       },
       "staff": {

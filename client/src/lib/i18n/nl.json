@@ -358,7 +358,9 @@
         "analytics": "Analyses",
         "profile": "Profiel",
         "settings": "Instellingen",
-        "qredits": "Advertisement Credits"
+        "qredits": "Advertisement Credits",
+        "myPeople": "Mijn Mensen",
+        "myBusiness": "Mijn Bedrijf"
       },
       "recentOrders": "Recente Bestellingen",
       "recentOrdersDescription": "Beheer uw meest recente klantbestellingen",
@@ -390,6 +392,7 @@
         "lowStockAlerts": "Lage Voorraad Meldingen",
         "adCredits": "Advertentie Tegoeden",
         "qredits": "Advertisement Credits",
+        "businessCredits": "Bedrijfstegoeden",
         "viewAll": "Alles Bekijken"
       },
       "staff": {
