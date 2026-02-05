@@ -2,8 +2,18 @@ import { Request, Response } from 'express';
 import { storage } from '../storage';
 import { logger } from '../logger';
 import { z } from 'zod';
-import { insertProductSchema } from '@shared/schema';
+import { insertProductSchema, insertProductCategorySchema } from '@shared/schema';
 import { syncManager } from '../sync-manager';
+
+// Product Category validation schema
+const productCategorySchema = z.object({
+  businessId: z.number(),
+  name: z.string().min(1, "Category name is required").max(50, "Category name must be 50 characters or less"),
+  displayOrder: z.number().int().optional().default(0),
+});
+
+// Max categories per business
+const MAX_CATEGORIES_PER_BUSINESS = 4;
 
 // Product validation schema
 const productSchema = z.object({
@@ -276,5 +286,204 @@ export const updateProductStock = async (req: Request, res: Response): Promise<v
   } catch (error) {
     logger.error('Error updating product stock:', error);
     res.status(500).json({ error: 'Failed to update product stock' });
+  }
+};
+
+// ===== Product Category CRUD Operations =====
+
+/**
+ * Get all product categories for a business
+ */
+export const getProductCategories = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const businessId = Number(req.params.businessId);
+    
+    if (isNaN(businessId)) {
+      res.status(400).json({ error: 'Invalid business ID' });
+      return;
+    }
+    
+    const categories = await storage.getProductCategories(businessId);
+    res.status(200).json(categories);
+  } catch (error) {
+    logger.error('Error fetching product categories:', error);
+    res.status(500).json({ error: 'Failed to fetch product categories' });
+  }
+};
+
+/**
+ * Create a new product category (max 4 per business)
+ */
+export const createProductCategory = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const businessId = Number(req.params.businessId);
+    
+    if (isNaN(businessId)) {
+      res.status(400).json({ error: 'Invalid business ID' });
+      return;
+    }
+    
+    const validationResult = productCategorySchema.safeParse({
+      ...req.body,
+      businessId
+    });
+    
+    if (!validationResult.success) {
+      res.status(400).json({ errors: validationResult.error.format() });
+      return;
+    }
+    
+    // Check existing category count (max 4)
+    const existingCategories = await storage.getProductCategories(businessId);
+    if (existingCategories.length >= MAX_CATEGORIES_PER_BUSINESS) {
+      res.status(400).json({ error: `Maximum ${MAX_CATEGORIES_PER_BUSINESS} categories allowed per business` });
+      return;
+    }
+    
+    // Check for duplicate name
+    const duplicateName = existingCategories.find(
+      c => c.name.toLowerCase() === validationResult.data.name.toLowerCase()
+    );
+    if (duplicateName) {
+      res.status(400).json({ error: 'A category with this name already exists' });
+      return;
+    }
+    
+    const categoryData = validationResult.data;
+    const newCategory = await storage.createProductCategory(categoryData);
+    
+    logger.info(`Product category created: ${newCategory.name} for business ${businessId}`);
+    res.status(201).json(newCategory);
+  } catch (error) {
+    logger.error('Error creating product category:', error);
+    res.status(500).json({ error: 'Failed to create product category' });
+  }
+};
+
+/**
+ * Update a product category
+ */
+export const updateProductCategory = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const businessId = Number(req.params.businessId);
+    const categoryId = Number(req.params.categoryId);
+    
+    if (isNaN(businessId) || isNaN(categoryId)) {
+      res.status(400).json({ error: 'Invalid ID parameters' });
+      return;
+    }
+    
+    const { name, displayOrder } = req.body;
+    
+    if (name !== undefined && (typeof name !== 'string' || name.trim().length === 0)) {
+      res.status(400).json({ error: 'Category name cannot be empty' });
+      return;
+    }
+    
+    // Check for duplicate name if updating name
+    if (name) {
+      const existingCategories = await storage.getProductCategories(businessId);
+      const duplicateName = existingCategories.find(
+        c => c.id !== categoryId && c.name.toLowerCase() === name.toLowerCase()
+      );
+      if (duplicateName) {
+        res.status(400).json({ error: 'A category with this name already exists' });
+        return;
+      }
+    }
+    
+    const updatedCategory = await storage.updateProductCategory(categoryId, businessId, {
+      name: name?.trim(),
+      displayOrder
+    });
+    
+    if (!updatedCategory) {
+      res.status(404).json({ error: 'Product category not found' });
+      return;
+    }
+    
+    logger.info(`Product category updated: ${updatedCategory.name}`);
+    res.status(200).json(updatedCategory);
+  } catch (error) {
+    logger.error('Error updating product category:', error);
+    res.status(500).json({ error: 'Failed to update product category' });
+  }
+};
+
+/**
+ * Delete a product category
+ */
+export const deleteProductCategory = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const businessId = Number(req.params.businessId);
+    const categoryId = Number(req.params.categoryId);
+    
+    if (isNaN(businessId) || isNaN(categoryId)) {
+      res.status(400).json({ error: 'Invalid ID parameters' });
+      return;
+    }
+    
+    // Remove category assignment from products in this category
+    await storage.clearProductCategoryAssignments(categoryId, businessId);
+    
+    const deleted = await storage.deleteProductCategory(categoryId, businessId);
+    
+    if (!deleted) {
+      res.status(404).json({ error: 'Product category not found' });
+      return;
+    }
+    
+    logger.info(`Product category deleted: ID ${categoryId}`);
+    res.status(200).json({ success: true });
+  } catch (error) {
+    logger.error('Error deleting product category:', error);
+    res.status(500).json({ error: 'Failed to delete product category' });
+  }
+};
+
+/**
+ * Assign a product to a category
+ */
+export const assignProductToCategory = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const businessId = Number(req.params.businessId);
+    const productId = Number(req.params.productId);
+    const { categoryId } = req.body;
+    
+    if (isNaN(businessId) || isNaN(productId)) {
+      res.status(400).json({ error: 'Invalid ID parameters' });
+      return;
+    }
+    
+    // Allow null/undefined to unassign from category
+    const parsedCategoryId = categoryId ? Number(categoryId) : null;
+    
+    if (parsedCategoryId !== null && isNaN(parsedCategoryId)) {
+      res.status(400).json({ error: 'Invalid category ID' });
+      return;
+    }
+    
+    // Verify category belongs to business if assigning
+    if (parsedCategoryId !== null) {
+      const categories = await storage.getProductCategories(businessId);
+      const categoryExists = categories.find(c => c.id === parsedCategoryId);
+      if (!categoryExists) {
+        res.status(404).json({ error: 'Category not found' });
+        return;
+      }
+    }
+    
+    const updatedProduct = await storage.updateProductCategoryAssignment(productId, parsedCategoryId);
+    
+    if (!updatedProduct) {
+      res.status(404).json({ error: 'Product not found' });
+      return;
+    }
+    
+    logger.info(`Product ${productId} assigned to category ${parsedCategoryId}`);
+    res.status(200).json(updatedProduct);
+  } catch (error) {
+    logger.error('Error assigning product to category:', error);
+    res.status(500).json({ error: 'Failed to assign product to category' });
   }
 };

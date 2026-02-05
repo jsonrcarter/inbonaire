@@ -10349,6 +10349,40 @@ app.post("/api/business/setup", async (req, res) => {
     productController.updateProductStock
   );
 
+  // ===== Product Category API Routes (max 4 per business) =====
+  // Get all product categories for a business (public access)
+  app.get('/api/business/:businessId/product-categories', 
+    productController.getProductCategories
+  );
+  
+  // Create new product category
+  app.post('/api/business/:businessId/product-categories', 
+    authMiddleware, 
+    rbacMiddleware(['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN']), 
+    productController.createProductCategory
+  );
+  
+  // Update product category
+  app.put('/api/business/:businessId/product-categories/:categoryId', 
+    authMiddleware, 
+    rbacMiddleware(['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN']), 
+    productController.updateProductCategory
+  );
+  
+  // Delete product category
+  app.delete('/api/business/:businessId/product-categories/:categoryId', 
+    authMiddleware, 
+    rbacMiddleware(['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN']), 
+    productController.deleteProductCategory
+  );
+  
+  // Assign product to category
+  app.patch('/api/business/:businessId/products/:productId/category', 
+    authMiddleware, 
+    rbacMiddleware(['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN']), 
+    productController.assignProductToCategory
+  );
+
   // ===== Booking System API Routes =====
   // Get all bookings for a business
   app.get('/api/bookings/business/:businessId', async (req, res) => {

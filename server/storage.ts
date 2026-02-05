@@ -60,6 +60,7 @@ import {
   friendGifts, InsertFriendGift,
   // Products (retail)
   products, Product, InsertProduct,
+  productCategories, ProductCategory, InsertProductCategory,
   // Event Tickets
   eventTicketTypes, EventTicketType, InsertEventTicketType,
   tickets, Ticket, InsertTicket,
@@ -555,6 +556,14 @@ export interface IStorage {
   createProduct(product: InsertProduct): Promise<Product>;
   updateProduct(id: number, data: Partial<InsertProduct>): Promise<Product>;
   deleteProduct(businessId: number, productId: number): Promise<boolean>;
+  
+  // Product Category methods (for retail businesses - max 4 per business)
+  getProductCategories(businessId: number): Promise<ProductCategory[]>;
+  createProductCategory(category: InsertProductCategory): Promise<ProductCategory>;
+  updateProductCategory(categoryId: number, businessId: number, data: Partial<InsertProductCategory>): Promise<ProductCategory | undefined>;
+  deleteProductCategory(categoryId: number, businessId: number): Promise<boolean>;
+  clearProductCategoryAssignments(categoryId: number, businessId: number): Promise<void>;
+  updateProductCategoryAssignment(productId: number, categoryId: number | null): Promise<Product | undefined>;
 
   // Menu Item Dietary Tag methods
   getMenuItemDietaryTags(menuItemId: number): Promise<MenuItemDietaryTag[]>;
@@ -3969,6 +3978,72 @@ export class MemStorage implements IStorage {
     }
     this.products.delete(productId);
     return true;
+  }
+
+  // Product Category methods (max 4 per business)
+  private productCategories: Map<number, ProductCategory> = new Map();
+  private productCategoryCurrentId = 1;
+
+  async getProductCategories(businessId: number): Promise<ProductCategory[]> {
+    return Array.from(this.productCategories.values())
+      .filter(cat => cat.businessId === businessId)
+      .sort((a, b) => (a.displayOrder || 0) - (b.displayOrder || 0));
+  }
+
+  async createProductCategory(category: InsertProductCategory): Promise<ProductCategory> {
+    const id = this.productCategoryCurrentId++;
+    const now = new Date();
+    const newCategory: ProductCategory = {
+      id,
+      businessId: category.businessId,
+      name: category.name,
+      displayOrder: category.displayOrder ?? 0,
+      createdAt: now,
+      updatedAt: now,
+    };
+    this.productCategories.set(id, newCategory);
+    return newCategory;
+  }
+
+  async updateProductCategory(categoryId: number, businessId: number, data: Partial<InsertProductCategory>): Promise<ProductCategory | undefined> {
+    const category = this.productCategories.get(categoryId);
+    if (!category || category.businessId !== businessId) {
+      return undefined;
+    }
+    const updatedCategory: ProductCategory = {
+      ...category,
+      ...data,
+      updatedAt: new Date(),
+    };
+    this.productCategories.set(categoryId, updatedCategory);
+    return updatedCategory;
+  }
+
+  async deleteProductCategory(categoryId: number, businessId: number): Promise<boolean> {
+    const category = this.productCategories.get(categoryId);
+    if (!category || category.businessId !== businessId) {
+      return false;
+    }
+    this.productCategories.delete(categoryId);
+    return true;
+  }
+
+  async clearProductCategoryAssignments(categoryId: number, businessId: number): Promise<void> {
+    for (const [id, product] of this.products) {
+      if (product.businessId === businessId && product.productCategoryId === categoryId) {
+        this.products.set(id, { ...product, productCategoryId: null });
+      }
+    }
+  }
+
+  async updateProductCategoryAssignment(productId: number, categoryId: number | null): Promise<Product | undefined> {
+    const product = this.products.get(productId);
+    if (!product) {
+      return undefined;
+    }
+    const updatedProduct = { ...product, productCategoryId: categoryId };
+    this.products.set(productId, updatedProduct);
+    return updatedProduct;
   }
 
   // Menu Item Dietary Tag methods
