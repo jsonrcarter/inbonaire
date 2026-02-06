@@ -215,12 +215,22 @@ export function AddTourListingModal({ open, onOpenChange, isAdmin, isFounder }: 
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="thumbnail">Photo URL (optional)</Label>
+                <Label htmlFor="thumbnail">Photo (optional)</Label>
                 <Input
                   id="thumbnail"
-                  value={thumbnail}
-                  onChange={(e) => setThumbnail(e.target.value)}
-                  placeholder="https://example.com/image.jpg"
+                  type="file"
+                  accept="image/*"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) {
+                      const reader = new FileReader();
+                      reader.onloadend = () => {
+                        setThumbnail(reader.result as string);
+                      };
+                      reader.readAsDataURL(file);
+                    }
+                  }}
+                  className="cursor-pointer"
                 />
                 {thumbnail && (
                   <div className="relative h-32 rounded-lg overflow-hidden bg-muted">

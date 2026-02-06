@@ -313,16 +313,7 @@ export function SpecialOfferEditorModal({
                   onChange={handleImageChange}
                   className="cursor-pointer"
                 />
-                <p className="text-xs text-muted-foreground mt-1">Or enter image URL below</p>
-                <Input
-                  placeholder="https://..."
-                  value={imageUrl}
-                  onChange={(e) => {
-                    setImageUrl(e.target.value);
-                    if (e.target.value) setImagePreview(e.target.value);
-                  }}
-                  className="mt-1"
-                />
+                <p className="text-xs text-muted-foreground mt-1">Upload a photo for your offer</p>
               </div>
             </div>
           </div>

@@ -368,7 +368,6 @@ export function GalleryEditor({
 }: GalleryEditorProps) {
   const { toast } = useToast();
   const [images, setImages] = useState<string[]>(currentImages || []);
-  const [newImageUrl, setNewImageUrl] = useState("");
   const [isSaving, setIsSaving] = useState(false);
   const fileInputRef = { current: null as HTMLInputElement | null };
 
@@ -385,13 +384,6 @@ export function GalleryEditor({
   useEffect(() => {
     setImages(currentImages || []);
   }, [currentImages, open]);
-
-  const addImage = () => {
-    if (newImageUrl.trim()) {
-      setImages(prev => [...prev, newImageUrl.trim()]);
-      setNewImageUrl("");
-    }
-  };
 
   const removeImage = (index: number) => {
     setImages(prev => prev.filter((_, i) => i !== index));
@@ -433,18 +425,6 @@ export function GalleryEditor({
           <DialogTitle>Edit Photo Gallery</DialogTitle>
         </DialogHeader>
         <div className="space-y-4 py-4">
-          <div className="flex gap-2">
-            <Input
-              value={newImageUrl}
-              onChange={(e) => setNewImageUrl(e.target.value)}
-              placeholder="Paste image URL..."
-              className="flex-1"
-              data-testid="input-gallery-url"
-            />
-            <Button onClick={addImage} size="icon" data-testid="button-add-gallery-image">
-              <Plus className="h-4 w-4" />
-            </Button>
-          </div>
           <div className="flex justify-center">
             <input
               type="file"
@@ -492,7 +472,7 @@ export function GalleryEditor({
           {images.length === 0 && (
             <div className="text-center py-8 text-muted-foreground">
               <Upload className="h-8 w-8 mx-auto mb-2 opacity-50" />
-              <p>No images yet. Upload photos or paste URLs to showcase your business.</p>
+              <p>No images yet. Upload photos to showcase your business.</p>
             </div>
           )}
         </div>
@@ -717,13 +697,6 @@ export function HeroImageEditor({
           <div>
             <Label>Hero Banner Image</Label>
             <p className="text-sm text-muted-foreground mb-2">This is the large banner image at the top of your profile</p>
-            <Input
-              value={heroImage}
-              onChange={(e) => setHeroImage(e.target.value)}
-              placeholder="Paste image URL..."
-              className="mb-2"
-              data-testid="input-hero-image"
-            />
             <input
               type="file"
               accept="image/*"
@@ -760,13 +733,6 @@ export function HeroImageEditor({
           <div>
             <Label>Profile Photo</Label>
             <p className="text-sm text-muted-foreground mb-2">This circular photo appears in the center of your hero</p>
-            <Input
-              value={profileImage}
-              onChange={(e) => setProfileImage(e.target.value)}
-              placeholder="Paste image URL..."
-              className="mb-2"
-              data-testid="input-profile-image"
-            />
             <input
               type="file"
               accept="image/*"
@@ -1158,12 +1124,6 @@ export function ChefProfileEditor({
           </div>
           <div>
             <Label>Chef Photo</Label>
-            <Input
-              value={chefPhoto}
-              onChange={(e) => setChefPhoto(e.target.value)}
-              placeholder="Paste image URL..."
-              className="mt-1.5 mb-2"
-            />
             <input
               type="file"
               accept="image/*"
@@ -1945,16 +1905,6 @@ export function LogoEditor({
                 </>
               )}
             </Button>
-          </div>
-          <div>
-            <Label htmlFor="logo-url">Or paste image URL</Label>
-            <Input
-              id="logo-url"
-              value={logoUrl}
-              onChange={(e) => setLogoUrl(e.target.value)}
-              placeholder="https://example.com/logo.jpg"
-              className="mt-1.5"
-            />
           </div>
         </div>
         <DialogFooter>

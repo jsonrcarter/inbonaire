@@ -60,7 +60,7 @@ const challengeSchema = z.object({
   prize: z.string().min(3, "Prize description is required"),
   requirements: z.string().optional(),
   maxParticipants: z.number().min(1, "Must allow at least 1 participant").optional(),
-  imageUrl: z.string().url("Please enter a valid image URL").optional().or(z.literal("")),
+  imageUrl: z.string().optional().or(z.literal("")),
 });
 
 type ChallengeFormData = z.infer<typeof challengeSchema>;
@@ -619,15 +619,7 @@ function ChallengeForm({
             <FormItem>
               <FormLabel>Challenge Image (Optional)</FormLabel>
               <div className="space-y-3">
-                <div className="flex gap-2">
-                  <FormControl>
-                    <Input 
-                      placeholder="https://example.com/challenge-image.jpg" 
-                      {...field} 
-                      className="flex-1"
-                      data-testid="input-challenge-image-url"
-                    />
-                  </FormControl>
+                <div className="flex gap-2 items-center">
                   <input
                     ref={fileInputRef}
                     type="file"
@@ -636,18 +628,23 @@ function ChallengeForm({
                     className="hidden"
                     data-testid="input-challenge-image-file"
                   />
+                  <FormControl>
+                    <Input type="hidden" {...field} />
+                  </FormControl>
                   <Button 
                     type="button"
                     variant="outline"
                     onClick={() => fileInputRef.current?.click()}
                     disabled={isUploading}
+                    className="w-full"
                     data-testid="button-upload-challenge-image"
                   >
                     {isUploading ? (
-                      <span className="animate-spin">...</span>
+                      <span className="animate-spin mr-2">...</span>
                     ) : (
-                      <Upload className="h-4 w-4" />
+                      <Upload className="h-4 w-4 mr-2" />
                     )}
+                    Upload Photo
                   </Button>
                 </div>
                 {field.value && (
@@ -661,7 +658,7 @@ function ChallengeForm({
                   </div>
                 )}
                 <p className="text-xs text-muted-foreground">
-                  Upload an image or paste a URL. Max 5MB for uploads.
+                  Upload a photo. Max 5MB.
                 </p>
               </div>
               <FormMessage />

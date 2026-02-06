@@ -61,8 +61,6 @@ export function ProfileView({
   // Form values
   const [editName, setEditName] = React.useState(displayName || username);
   const [editBio, setEditBio] = React.useState(bio || "");
-  const [bannerUrl, setBannerUrl] = React.useState("");
-  const [photoUrl, setPhotoUrl] = React.useState("");
 
   // Update profile mutation
   const updateProfileMutation = useMutation({
@@ -136,21 +134,6 @@ export function ProfileView({
     }
   };
 
-  const handleBannerUrlSubmit = () => {
-    if (bannerUrl.trim()) {
-      updateProfileMutation.mutate({ bannerImage: bannerUrl.trim() });
-      setShowBannerDialog(false);
-      setBannerUrl("");
-    }
-  };
-
-  const handlePhotoUrlSubmit = () => {
-    if (photoUrl.trim()) {
-      updateProfileMutation.mutate({ profilePicture: photoUrl.trim() });
-      setShowPhotoDialog(false);
-      setPhotoUrl("");
-    }
-  };
 
   return (
     <div className="w-full">
@@ -355,36 +338,6 @@ export function ProfileView({
                 data-testid="input-banner-file"
               />
             </div>
-            <div className="relative">
-              <div className="absolute inset-0 flex items-center">
-                <span className="w-full border-t" />
-              </div>
-              <div className="relative flex justify-center text-xs uppercase">
-                <span className="bg-background px-2 text-muted-foreground">or</span>
-              </div>
-            </div>
-            <div className="space-y-2">
-              <Label>Enter image URL</Label>
-              <div className="flex gap-2">
-                <Input
-                  placeholder="https://..."
-                  value={bannerUrl}
-                  onChange={(e) => setBannerUrl(e.target.value)}
-                  data-testid="input-banner-url"
-                />
-                <Button
-                  onClick={handleBannerUrlSubmit}
-                  disabled={!bannerUrl.trim() || updateProfileMutation.isPending}
-                  data-testid="button-submit-banner-url"
-                >
-                  {updateProfileMutation.isPending ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : (
-                    <Check className="h-4 w-4" />
-                  )}
-                </Button>
-              </div>
-            </div>
           </div>
         </DialogContent>
       </Dialog>
@@ -405,36 +358,6 @@ export function ProfileView({
                 disabled={uploadFileMutation.isPending}
                 data-testid="input-photo-file"
               />
-            </div>
-            <div className="relative">
-              <div className="absolute inset-0 flex items-center">
-                <span className="w-full border-t" />
-              </div>
-              <div className="relative flex justify-center text-xs uppercase">
-                <span className="bg-background px-2 text-muted-foreground">or</span>
-              </div>
-            </div>
-            <div className="space-y-2">
-              <Label>Enter image URL</Label>
-              <div className="flex gap-2">
-                <Input
-                  placeholder="https://..."
-                  value={photoUrl}
-                  onChange={(e) => setPhotoUrl(e.target.value)}
-                  data-testid="input-photo-url"
-                />
-                <Button
-                  onClick={handlePhotoUrlSubmit}
-                  disabled={!photoUrl.trim() || updateProfileMutation.isPending}
-                  data-testid="button-submit-photo-url"
-                >
-                  {updateProfileMutation.isPending ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : (
-                    <Check className="h-4 w-4" />
-                  )}
-                </Button>
-              </div>
             </div>
           </div>
         </DialogContent>

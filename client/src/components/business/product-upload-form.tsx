@@ -33,7 +33,7 @@ const productSchema = z.object({
   description: z.string().min(1, "Description is required"),
   basePrice: z.coerce.number().min(0, "Price must be a positive number"),
   category: z.string().min(1, "Category is required"),
-  images: z.array(z.string().url()).default([]),
+  images: z.array(z.string()).default([]),
   inStock: z.boolean().default(true),
   stockQuantity: z.coerce.number().int().min(0, "Stock quantity must be positive").default(0),
   sizes: z.array(z.object({
@@ -65,7 +65,7 @@ interface ProductUploadFormProps {
 
 export function ProductUploadForm({ businessId }: ProductUploadFormProps) {
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [newImageUrl, setNewImageUrl] = useState("");
+  const [imageUploadKey, setImageUploadKey] = useState(0);
   const [newSpecKey, setNewSpecKey] = useState("");
   const [newSpecValue, setNewSpecValue] = useState("");
   const { toast } = useToast();
@@ -131,11 +131,16 @@ export function ProductUploadForm({ businessId }: ProductUploadFormProps) {
     }
   };
 
-  const addImage = () => {
-    if (newImageUrl) {
-      const currentImages = form.getValues("images");
-      form.setValue("images", [...currentImages, newImageUrl]);
-      setNewImageUrl("");
+  const handleImageFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        const currentImages = form.getValues("images");
+        form.setValue("images", [...currentImages, reader.result as string]);
+        setImageUploadKey(prev => prev + 1);
+      };
+      reader.readAsDataURL(file);
     }
   };
 
@@ -312,17 +317,14 @@ export function ProductUploadForm({ businessId }: ProductUploadFormProps) {
 
         {/* Product Images */}
         <div className="space-y-3">
-          <FormLabel>Product Images</FormLabel>
-          <div className="flex gap-2">
-            <Input
-              placeholder="https://example.com/product-image.jpg"
-              value={newImageUrl}
-              onChange={(e) => setNewImageUrl(e.target.value)}
-            />
-            <Button type="button" onClick={addImage} disabled={!newImageUrl}>
-              <Plus className="h-4 w-4" />
-            </Button>
-          </div>
+          <FormLabel>Product Photos</FormLabel>
+          <Input
+            key={imageUploadKey}
+            type="file"
+            accept="image/*"
+            onChange={handleImageFileUpload}
+            className="cursor-pointer"
+          />
           {form.watch("images").length > 0 && (
             <div className="space-y-2">
               {form.watch("images").map((image, index) => (

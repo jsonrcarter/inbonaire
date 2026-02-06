@@ -272,13 +272,28 @@ export function AddListingModal({ isOpen, onClose, businessId, businessType }: A
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="imageUrl">Image URL</Label>
+            <Label htmlFor="imageUpload">Photo</Label>
             <Input
-              id="imageUrl"
-              value={formData.imageUrl}
-              onChange={(e) => setFormData({ ...formData, imageUrl: e.target.value })}
-              placeholder="https://example.com/image.jpg"
+              id="imageUpload"
+              type="file"
+              accept="image/*"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file) {
+                  const reader = new FileReader();
+                  reader.onloadend = () => {
+                    setFormData({ ...formData, imageUrl: reader.result as string });
+                  };
+                  reader.readAsDataURL(file);
+                }
+              }}
+              className="cursor-pointer"
             />
+            {formData.imageUrl && (
+              <div className="relative w-20 h-20 rounded-md overflow-hidden">
+                <img src={formData.imageUrl} alt="Preview" className="w-full h-full object-cover" />
+              </div>
+            )}
           </div>
 
           {businessType === 'SERVICE' && (
