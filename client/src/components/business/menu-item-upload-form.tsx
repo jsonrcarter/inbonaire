@@ -68,54 +68,88 @@ const CATEGORIES = [
   "SALADS", "SOUPS", "SIDES", "SPECIALS"
 ];
 
-interface MenuItemUploadFormProps {
-  businessId: number;
+interface EditMenuItem {
+  id: number;
+  name: string;
+  description: string;
+  price: number | string;
+  category: string;
+  imageUrl?: string;
+  isAvailable?: boolean;
+  budgetEligible?: boolean;
+  itemType?: string;
+  dietaryTags?: string[];
+  preparationTime?: number;
+  calories?: number;
+  spiceLevel?: string;
+  allergens?: string[];
+  ingredients?: string;
+  sizeKidsAvailable?: boolean;
+  sizeSmallAvailable?: boolean;
+  sizeLargeAvailable?: boolean;
+  isSeasonal?: boolean;
+  isSpecial?: boolean;
+  hasVideo?: boolean;
+  videoUrl?: string;
 }
 
-export function MenuItemUploadForm({ businessId }: MenuItemUploadFormProps) {
+interface MenuItemUploadFormProps {
+  businessId: number;
+  editItem?: EditMenuItem | null;
+  onSuccess?: () => void;
+}
+
+export function MenuItemUploadForm({ businessId, editItem, onSuccess }: MenuItemUploadFormProps) {
+  const isEditing = !!editItem;
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [imageFile, setImageFile] = useState<File | null>(null);
-  const [imagePreview, setImagePreview] = useState<string | null>(null);
+  const [imagePreview, setImagePreview] = useState<string | null>(editItem?.imageUrl || null);
   const [uploadedImageUrl, setUploadedImageUrl] = useState<string | null>(null);
 
   const form = useForm<z.infer<typeof menuItemSchema>>({
     resolver: zodResolver(menuItemSchema),
     defaultValues: {
-      name: "",
-      description: "",
-      price: 0,
-      category: "",
-      imageUrl: "",
-      isAvailable: true,
-      budgetEligible: true,
-      itemType: "MEAL",
-      dietaryTags: [],
-      preparationTime: undefined,
-      calories: undefined,
-      spiceLevel: undefined,
-      allergens: [],
-      ingredients: "",
-      sizeKidsAvailable: false,
-      sizeSmallAvailable: true,
-      sizeLargeAvailable: true,
-      isSeasonal: false,
-      isSpecial: false,
-      hasVideo: false,
-      videoUrl: "",
+      name: editItem?.name || "",
+      description: editItem?.description || "",
+      price: editItem?.price ? Number(editItem.price) : 0,
+      category: editItem?.category || "",
+      imageUrl: editItem?.imageUrl || "",
+      isAvailable: editItem?.isAvailable ?? true,
+      budgetEligible: editItem?.budgetEligible ?? true,
+      itemType: (editItem?.itemType as any) || "MEAL",
+      dietaryTags: editItem?.dietaryTags || [],
+      preparationTime: editItem?.preparationTime ?? undefined,
+      calories: editItem?.calories ?? undefined,
+      spiceLevel: (editItem?.spiceLevel as any) ?? undefined,
+      allergens: editItem?.allergens || [],
+      ingredients: editItem?.ingredients || "",
+      sizeKidsAvailable: editItem?.sizeKidsAvailable ?? false,
+      sizeSmallAvailable: editItem?.sizeSmallAvailable ?? true,
+      sizeLargeAvailable: editItem?.sizeLargeAvailable ?? true,
+      isSeasonal: editItem?.isSeasonal ?? false,
+      isSpecial: editItem?.isSpecial ?? false,
+      hasVideo: editItem?.hasVideo ?? false,
+      videoUrl: editItem?.videoUrl || "",
     },
   });
 
   const [showVideoPreview, setShowVideoPreview] = useState(false);
 
-  const createMenuItemMutation = useMutation({
+  const menuItemMutation = useMutation({
     mutationFn: async (data: z.infer<typeof menuItemSchema>) => {
       const menuItemData = {
         ...data,
         businessId,
-        displayOrder: 0, // Set default display order
+        displayOrder: 0,
       };
+      if (isEditing && editItem) {
+        return apiRequest(`/api/business/menu-items/${editItem.id}`, {
+          method: "PUT",
+          body: JSON.stringify(menuItemData),
+        });
+      }
       return apiRequest(`/api/business/${businessId}/menu-items`, {
         method: "POST",
         body: JSON.stringify(menuItemData),
@@ -123,19 +157,24 @@ export function MenuItemUploadForm({ businessId }: MenuItemUploadFormProps) {
     },
     onSuccess: () => {
       toast({
-        title: "Menu Item Added",
-        description: "Your menu item has been successfully added to your restaurant.",
+        title: isEditing ? "Menu Item Updated" : "Menu Item Added",
+        description: isEditing 
+          ? "Your menu item has been successfully updated."
+          : "Your menu item has been successfully added to your restaurant.",
       });
-      form.reset();
+      if (!isEditing) form.reset();
       queryClient.invalidateQueries({ queryKey: ["/api/business", businessId, "menu-items"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/menu-items"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/business/menu-items"] });
       setImageFile(null);
       setImagePreview(null);
       setUploadedImageUrl(null);
+      onSuccess?.();
     },
     onError: (error: any) => {
       toast({
         title: "Error",
-        description: error.message || "Failed to add menu item. Please try again.",
+        description: error.message || `Failed to ${isEditing ? 'update' : 'add'} menu item. Please try again.`,
         variant: "destructive",
       });
     },
@@ -195,7 +234,7 @@ export function MenuItemUploadForm({ businessId }: MenuItemUploadFormProps) {
         imageUrl: imageUrl || values.imageUrl, // Use uploaded image URL or existing one
         displayOrder: 0,
       };
-      await createMenuItemMutation.mutateAsync(menuItemData);
+      await menuItemMutation.mutateAsync(menuItemData);
     } finally {
       setIsSubmitting(false);
     }
@@ -788,39 +827,41 @@ export function MenuItemUploadForm({ businessId }: MenuItemUploadFormProps) {
         <div className="flex gap-4">
           <Button
             type="submit"
-            disabled={isSubmitting || createMenuItemMutation.isPending || !imageFile} // Disable if no image is selected and no existing image URL
+            disabled={isSubmitting || menuItemMutation.isPending || (!imageFile && !isEditing && !editItem?.imageUrl)}
             className="flex-1"
           >
-            {(isSubmitting || createMenuItemMutation.isPending) && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-            Add Menu Item
+            {(isSubmitting || menuItemMutation.isPending) && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            {isEditing ? "Update Menu Item" : "Add Menu Item"}
           </Button>
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => {
-              form.reset({
-                name: "",
-                description: "",
-                price: 0,
-                category: "",
-                imageUrl: "",
-                isAvailable: true,
-                budgetEligible: true,
-                itemType: "MEAL",
-                dietaryTags: [],
-                preparationTime: undefined,
-                calories: undefined,
-                spiceLevel: undefined,
-                allergens: [],
-              });
-              setImageFile(null);
-              setImagePreview(null);
-              setUploadedImageUrl(null);
-            }}
-            disabled={isSubmitting || createMenuItemMutation.isPending}
-          >
-            Clear Form
-          </Button>
+          {!isEditing && (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                form.reset({
+                  name: "",
+                  description: "",
+                  price: 0,
+                  category: "",
+                  imageUrl: "",
+                  isAvailable: true,
+                  budgetEligible: true,
+                  itemType: "MEAL",
+                  dietaryTags: [],
+                  preparationTime: undefined,
+                  calories: undefined,
+                  spiceLevel: undefined,
+                  allergens: [],
+                });
+                setImageFile(null);
+                setImagePreview(null);
+                setUploadedImageUrl(null);
+              }}
+              disabled={isSubmitting || menuItemMutation.isPending}
+            >
+              Clear Form
+            </Button>
+          )}
         </div>
       </form>
     </Form>

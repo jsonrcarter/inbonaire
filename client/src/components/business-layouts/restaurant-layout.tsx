@@ -59,6 +59,10 @@ import { FullscreenGalleryPopup } from "@/components/fullscreen-gallery-popup";
 import { SendGiftPopup } from "@/components/send-gift-popup";
 import { GoogleMapsButton } from "@/components/google-maps-button";
 import { ProductShareButton } from "@/components/product-share-button";
+import { MenuItemUploadForm } from "@/components/business/menu-item-upload-form";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+import { Switch } from "@/components/ui/switch";
+import { Trash2, Eye, EyeOff } from "lucide-react";
 
 interface MenuItem {
   id: number;
@@ -353,6 +357,46 @@ export function RestaurantLayout({
   const [giftItem, setGiftItem] = useState<{name: string; price: string; imageUrl?: string; id: number; type: 'menu_item' | 'service' | 'product'} | null>(null);
   const [popupQuantity, setPopupQuantity] = useState(1);
   const [specialRequests, setSpecialRequests] = useState<string>("");
+
+  const [editingMenuItem, setEditingMenuItem] = useState<any | null>(null);
+  const [showEditMenuItemDialog, setShowEditMenuItemDialog] = useState(false);
+  const [deletingMenuItemId, setDeletingMenuItemId] = useState<number | null>(null);
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+
+  const deleteMenuItemMutation = useMutation({
+    mutationFn: async (menuItemId: number) => {
+      return apiRequest(`/api/business/menu-items/${menuItemId}`, {
+        method: "DELETE",
+      });
+    },
+    onSuccess: () => {
+      toast({ title: "Menu Item Deleted", description: "The menu item has been removed." });
+      queryClient.invalidateQueries({ queryKey: ['/api/menu-items'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/business/menu-items'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/business', business.id, 'menu-items'] });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to delete menu item.", variant: "destructive" });
+    },
+  });
+
+  const toggleAvailabilityMutation = useMutation({
+    mutationFn: async ({ menuItemId, isAvailable }: { menuItemId: number; isAvailable: boolean }) => {
+      return apiRequest(`/api/business/menu-items/${menuItemId}`, {
+        method: "PUT",
+        body: JSON.stringify({ isAvailable }),
+      });
+    },
+    onSuccess: () => {
+      toast({ title: "Availability Updated" });
+      queryClient.invalidateQueries({ queryKey: ['/api/menu-items'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/business/menu-items'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/business', business.id, 'menu-items'] });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to update availability.", variant: "destructive" });
+    },
+  });
 
   // Check for checkout query param to auto-open checkout wizard
   useEffect(() => {
@@ -1539,6 +1583,67 @@ export function RestaurantLayout({
                               </div>
                             </div>
                           </div>
+                          {ownerVerified && (
+                            <div className="flex items-center justify-between mt-3 pt-3 border-t border-border" onClick={(e) => e.stopPropagation()}>
+                              <div className="flex items-center gap-2">
+                                <Switch
+                                  checked={(item as any).isAvailable !== false}
+                                  onCheckedChange={(checked) => {
+                                    toggleAvailabilityMutation.mutate({ menuItemId: item.id, isAvailable: checked });
+                                  }}
+                                />
+                                <span className="text-xs text-muted-foreground">
+                                  {(item as any).isAvailable !== false ? "Available" : "Unavailable"}
+                                </span>
+                              </div>
+                              <div className="flex items-center gap-2">
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() => {
+                                    setEditingMenuItem({
+                                      id: item.id,
+                                      name: item.name,
+                                      description: item.description,
+                                      price: Number(item.price),
+                                      category: item.category,
+                                      imageUrl: item.image,
+                                      isAvailable: (item as any).isAvailable ?? true,
+                                      dietaryTags: item.dietary || [],
+                                      isSeasonal: item.isSeasonal,
+                                      isSpecial: item.isSpecial,
+                                      sizeKidsAvailable: item.sizeKidsAvailable,
+                                      sizeSmallAvailable: item.sizeSmallAvailable,
+                                      sizeLargeAvailable: item.sizeLargeAvailable,
+                                      budgetEligible: (item as any).budgetEligible,
+                                      itemType: (item as any).itemType,
+                                      preparationTime: (item as any).preparationTime,
+                                      calories: (item as any).calories,
+                                      spiceLevel: (item as any).spiceLevel,
+                                      allergens: (item as any).allergens,
+                                      ingredients: (item as any).ingredients,
+                                    });
+                                    setShowEditMenuItemDialog(true);
+                                  }}
+                                >
+                                  <Pencil className="h-3 w-3 mr-1" />
+                                  Edit
+                                </Button>
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  className="text-destructive hover:text-destructive"
+                                  onClick={() => {
+                                    setDeletingMenuItemId(item.id);
+                                    setShowDeleteConfirm(true);
+                                  }}
+                                >
+                                  <Trash2 className="h-3 w-3 mr-1" />
+                                  Delete
+                                </Button>
+                              </div>
+                            </div>
+                          )}
                         </div>
                       ))}
                   </div>
@@ -1547,6 +1652,52 @@ export function RestaurantLayout({
             </Tabs>
           </CardContent>
         </Card>
+      )}
+
+      {ownerVerified && (
+        <Dialog open={showEditMenuItemDialog} onOpenChange={setShowEditMenuItemDialog}>
+          <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+            <DialogHeader>
+              <DialogTitle>Edit Menu Item</DialogTitle>
+            </DialogHeader>
+            <MenuItemUploadForm
+              businessId={business.id}
+              editItem={editingMenuItem}
+              onSuccess={() => {
+                setShowEditMenuItemDialog(false);
+                setEditingMenuItem(null);
+              }}
+            />
+          </DialogContent>
+        </Dialog>
+      )}
+
+      {ownerVerified && (
+        <AlertDialog open={showDeleteConfirm} onOpenChange={setShowDeleteConfirm}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Delete Menu Item</AlertDialogTitle>
+              <AlertDialogDescription>
+                Are you sure you want to delete this menu item? This action cannot be undone.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Cancel</AlertDialogCancel>
+              <AlertDialogAction
+                className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                onClick={() => {
+                  if (deletingMenuItemId) {
+                    deleteMenuItemMutation.mutate(deletingMenuItemId);
+                  }
+                  setShowDeleteConfirm(false);
+                  setDeletingMenuItemId(null);
+                }}
+              >
+                Delete
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       )}
 
       {/* Chef & Manager Cards */}

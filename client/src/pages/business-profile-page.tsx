@@ -55,6 +55,19 @@ export default function BusinessProfilePage() {
     enabled: !!user,
   });
 
+  const businessId = businessData?.business?.id;
+  const businessType = businessData?.business?.businessType;
+
+  const { data: menuItems = [] } = useQuery<any[]>({
+    queryKey: ['/api/menu-items', businessId],
+    queryFn: async () => {
+      const res = await fetch(`/api/menu-items/${businessId}`);
+      if (!res.ok) return [];
+      return res.json();
+    },
+    enabled: !!businessId && businessType === 'RESTAURANT',
+  });
+
   if (isLoading) {
     return (
       <div className="min-h-screen bg-background">
@@ -86,7 +99,6 @@ export default function BusinessProfilePage() {
   }
 
   const { business } = businessData;
-  const businessType = business.businessType;
 
   const renderProfileLayout = () => {
     switch (businessType) {
@@ -94,6 +106,7 @@ export default function BusinessProfilePage() {
         return (
           <RestaurantLayout 
             business={business} 
+            menuItems={menuItems}
             isOwner={true}
             onEditAbout={() => setIsAboutEditorOpen(true)}
             onEditHours={() => setIsHoursEditorOpen(true)}
