@@ -365,12 +365,11 @@ export function RestaurantLayout({
 
   const deleteMenuItemMutation = useMutation({
     mutationFn: async (menuItemId: number) => {
-      return apiRequest(`/api/business/menu-items/${menuItemId}`, {
-        method: "DELETE",
-      });
+      return apiRequest("DELETE", `/api/business/menu-items/${menuItemId}`);
     },
     onSuccess: () => {
       toast({ title: "Menu Item Deleted", description: "The menu item has been removed." });
+      queryClient.invalidateQueries({ queryKey: ['/api/menu-items', business.id] });
       queryClient.invalidateQueries({ queryKey: ['/api/menu-items'] });
       queryClient.invalidateQueries({ queryKey: ['/api/business/menu-items'] });
       queryClient.invalidateQueries({ queryKey: ['/api/business', business.id, 'menu-items'] });
@@ -382,13 +381,11 @@ export function RestaurantLayout({
 
   const toggleAvailabilityMutation = useMutation({
     mutationFn: async ({ menuItemId, isAvailable }: { menuItemId: number; isAvailable: boolean }) => {
-      return apiRequest(`/api/business/menu-items/${menuItemId}`, {
-        method: "PUT",
-        body: JSON.stringify({ isAvailable }),
-      });
+      return apiRequest("PUT", `/api/business/menu-items/${menuItemId}`, { isAvailable });
     },
     onSuccess: () => {
       toast({ title: "Availability Updated" });
+      queryClient.invalidateQueries({ queryKey: ['/api/menu-items', business.id] });
       queryClient.invalidateQueries({ queryKey: ['/api/menu-items'] });
       queryClient.invalidateQueries({ queryKey: ['/api/business/menu-items'] });
       queryClient.invalidateQueries({ queryKey: ['/api/business', business.id, 'menu-items'] });

@@ -145,15 +145,9 @@ export function MenuItemUploadForm({ businessId, editItem, onSuccess }: MenuItem
         displayOrder: 0,
       };
       if (isEditing && editItem) {
-        return apiRequest(`/api/business/menu-items/${editItem.id}`, {
-          method: "PUT",
-          body: JSON.stringify(menuItemData),
-        });
+        return apiRequest("PUT", `/api/business/menu-items/${editItem.id}`, menuItemData);
       }
-      return apiRequest(`/api/business/${businessId}/menu-items`, {
-        method: "POST",
-        body: JSON.stringify(menuItemData),
-      });
+      return apiRequest("POST", `/api/business/${businessId}/menu-items`, menuItemData);
     },
     onSuccess: () => {
       toast({
@@ -163,6 +157,7 @@ export function MenuItemUploadForm({ businessId, editItem, onSuccess }: MenuItem
           : "Your menu item has been successfully added to your restaurant.",
       });
       if (!isEditing) form.reset();
+      queryClient.invalidateQueries({ queryKey: ['/api/menu-items', businessId] });
       queryClient.invalidateQueries({ queryKey: ["/api/business", businessId, "menu-items"] });
       queryClient.invalidateQueries({ queryKey: ["/api/menu-items"] });
       queryClient.invalidateQueries({ queryKey: ["/api/business/menu-items"] });
@@ -224,14 +219,24 @@ export function MenuItemUploadForm({ businessId, editItem, onSuccess }: MenuItem
     try {
       let imageUrl = uploadedImageUrl;
       if (imageFile && !uploadedImageUrl) {
-        imageUrl = await handleImageUpload();
-        setUploadedImageUrl(imageUrl);
+        try {
+          imageUrl = await handleImageUpload();
+          setUploadedImageUrl(imageUrl);
+        } catch (uploadError: any) {
+          toast({
+            title: "Image Upload Failed",
+            description: uploadError.message || "Could not upload the image. Please try again.",
+            variant: "destructive",
+          });
+          setIsSubmitting(false);
+          return;
+        }
       }
 
       const menuItemData = {
         ...values,
         businessId,
-        imageUrl: imageUrl || values.imageUrl, // Use uploaded image URL or existing one
+        imageUrl: imageUrl || values.imageUrl,
         displayOrder: 0,
       };
       await menuItemMutation.mutateAsync(menuItemData);
