@@ -312,14 +312,22 @@ export default function ServicesPage() {
           if (price > BUDGET_LIMIT || price === 0) return false;
         }
       } else if (activeTab === 'SPECIALISTS') {
-        // Specialist categories
-        const specialistCategories = ['TECHNICIAN', 'EDUCATION', 'LAW_FINANCE', 'MEDIA', 'OTHER'];
-        const hasSpecialistCategory = service.categories?.some((cat: string) => specialistCategories.includes(cat));
-        if (!hasSpecialistCategory) return false;
+        const specialistMainCategories = ['SPECIALISTS', 'TECHNICIANS'];
+        const specialistSubCategories = ['TECHNICIAN', 'EDUCATION', 'LAW_FINANCE', 'MEDIA', 'OTHER', 'TECHNICIANS', 'BUILDERS'];
+        const specialistCategoryTags = ['TECHNICIAN', 'EDUCATION', 'LAW_FINANCE', 'MEDIA', 'OTHER'];
+        const isSpecialist = specialistMainCategories.includes(service.mainCategory) ||
+          specialistSubCategories.includes(service.subCategory) ||
+          service.categories?.some((cat: string) => specialistCategoryTags.includes(cat));
+        if (!isSpecialist) return false;
         
-        // Category filter for selected specialist category
         if (selectedCategory) {
-          if (!service.categories?.includes(selectedCategory)) return false;
+          const matchesCategory = service.subCategory === selectedCategory ||
+            service.mainCategory === selectedCategory ||
+            service.categories?.includes(selectedCategory);
+          const technicianAliases = ['TECHNICIAN', 'TECHNICIANS', 'BUILDERS'];
+          if (selectedCategory === 'TECHNICIAN') {
+            if (!technicianAliases.includes(service.subCategory) && !technicianAliases.includes(service.mainCategory) && !service.categories?.some((c: string) => technicianAliases.includes(c))) return false;
+          } else if (!matchesCategory) return false;
         }
       }
       // RENTAL tab doesn't show services, it shows mock rentals
@@ -556,8 +564,9 @@ export default function ServicesPage() {
                     renderItem={(service: any) => (
                       <Card 
                         key={service.id} 
-                        className="overflow-hidden flex flex-col h-full hover:shadow-lg transition-shadow"
+                        className="overflow-hidden flex flex-col h-full hover:shadow-lg transition-shadow cursor-pointer"
                         data-testid={`card-service-${service.id}`}
+                        onClick={() => navigate(`/business/${service.id}`)}
                       >
                         <div className="h-40 relative">
                           <img 
@@ -926,65 +935,120 @@ export default function ServicesPage() {
                   </div>
                 </div>
 
-                {/* Mock Specialist Data for Demo */}
                 <div className="mb-12">
                   <PaginatedGrid
-                    items={[
-                      { id: 1, name: "Tech Solutions Bonaire", category: "TECHNICIAN", description: "IT support, computer repair, and network setup", price: "$50/hr", location: "Kralendijk", hasBooking: true, imageUrl: "/api/placeholder/300/200" },
-                      { id: 2, name: "Island Electric Co.", category: "TECHNICIAN", description: "Residential and commercial electrical services", price: "$65/hr", location: "Rincon", hasBooking: true, imageUrl: "/api/placeholder/300/200" },
-                      { id: 3, name: "Bonaire Tutoring Center", category: "EDUCATION", description: "Math, science, and language tutoring", price: "$35/hr", location: "Kralendijk", hasBooking: true, imageUrl: "/api/placeholder/300/200" },
-                      { id: 4, name: "Caribbean Law Office", category: "LAW_FINANCE", description: "Legal consultation and business law", price: "$150/hr", location: "Downtown", hasBooking: false, imageUrl: "/api/placeholder/300/200" },
-                      { id: 5, name: "Island Photos Studio", category: "MEDIA", description: "Professional photography and videography", price: "$100/session", location: "Kralendijk", hasBooking: true, imageUrl: "/api/placeholder/300/200" },
-                      { id: 6, name: "Bonaire Financial Services", category: "LAW_FINANCE", description: "Accounting, bookkeeping, and tax services", price: "$75/hr", location: "Kralendijk", hasBooking: true, imageUrl: "/api/placeholder/300/200" },
-                      { id: 7, name: "DJ Sunset Vibes", category: "MEDIA", description: "Event DJ and entertainment services", price: "$200/event", location: "Island-wide", hasMobile: true, imageUrl: "/api/placeholder/300/200" },
-                      { id: 8, name: "All-Purpose Repairs", category: "OTHER", description: "General handyman and repair services", price: "$40/hr", location: "North Bonaire", hasMobile: true, imageUrl: "/api/placeholder/300/200" }
-                    ].filter(s => !selectedCategory || s.category === selectedCategory)
-                    .filter(s => !searchQuery || s.name.toLowerCase().includes(searchQuery.toLowerCase()) || s.description.toLowerCase().includes(searchQuery.toLowerCase()))
-                    }
-                    renderItem={(specialist: any) => (
+                    items={filteredServices}
+                    renderItem={(service: any) => (
                       <Card 
-                        key={specialist.id} 
-                        className="overflow-hidden flex flex-col h-full hover:shadow-lg transition-shadow"
-                        data-testid={`card-specialist-${specialist.id}`}
+                        key={service.id} 
+                        className="overflow-hidden flex flex-col h-full hover:shadow-lg transition-shadow cursor-pointer"
+                        data-testid={`card-specialist-${service.id}`}
+                        onClick={() => navigate(`/business/${service.id}`)}
                       >
                         <div className="h-40 relative">
                           <img 
-                            src={specialist.imageUrl} 
-                            alt={specialist.name}
+                            src={service.imageUrl} 
+                            alt={service.name}
                             className="w-full h-full object-cover"
                           />
+                          {service.isPremium && (
+                            <div className="absolute top-2 right-2">
+                              <PremiumBadge size="sm" />
+                            </div>
+                          )}
                           <Badge className="absolute top-2 left-2 text-xs bg-purple-500">
-                            {formatCategory(specialist.category)}
+                            {formatCategory(service.subCategory || service.mainCategory || (service.categories?.[0] ?? ''))}
                           </Badge>
-                        </div>
-                        <CardContent className="p-3 flex-grow flex flex-col">
-                          <h3 className="font-medium text-sm line-clamp-1">{specialist.name}</h3>
-                          <p className="text-xs text-muted-foreground mb-2 line-clamp-2">{specialist.description}</p>
-                          <div className="font-bold text-green-600 mb-2">{specialist.price}</div>
-                          
-                          <div className="mb-2 flex flex-wrap items-center gap-1">
-                            {specialist.hasBooking && (
-                              <div className="flex items-center gap-0.5 px-1 py-0.5 rounded bg-muted/60 border border-border/50">
-                                <Calendar className="h-2.5 w-2.5 text-muted-foreground" />
-                                <span className="text-[9px] font-medium text-muted-foreground">Booking</span>
-                              </div>
-                            )}
-                            {specialist.hasMobile && (
-                              <div className="flex items-center gap-0.5 px-1 py-0.5 rounded bg-muted/60 border border-border/50">
-                                <Truck className="h-2.5 w-2.5 text-muted-foreground" />
-                                <span className="text-[9px] font-medium text-muted-foreground">Mobile</span>
-                              </div>
+                          <div className="absolute bottom-2 right-2 flex space-x-1">
+                            {isVerified(service) && (
+                              <Badge variant="secondary" className="bg-emerald-100 text-emerald-800 border-emerald-200 text-[10px]">
+                                <Award className="h-3 w-3 mr-1" />
+                                Verified
+                              </Badge>
                             )}
                           </div>
+                        </div>
+                        <CardContent className="p-3 flex-grow flex flex-col">
+                          <h3 className="font-medium text-sm line-clamp-1">{service.name}</h3>
+                          <p className="text-xs text-muted-foreground mb-2 line-clamp-2">{service.description}</p>
+                          <div className="mb-2">
+                            <InbonaireRating 
+                              rating={Math.round(service.avgRating || 0)} 
+                              showCount={true} 
+                              count={service.reviewCount || 0}
+                              size="sm"
+                            />
+                          </div>
+                          
+                          {((service.priceRangeMin !== null && service.priceRangeMax !== null) || service.priceRange) && (
+                            <div className="mb-2">
+                              <div
+                                className="inline-block font-bold text-sm"
+                                style={{ color: '#00A822' }}
+                              >
+                                {service.priceRangeMin !== null && service.priceRangeMax !== null
+                                  ? (service.priceRangeMin === service.priceRangeMax 
+                                      ? `$${service.priceRangeMin}` 
+                                      : `$${service.priceRangeMin} - $${service.priceRangeMax}`)
+                                  : service.priceRange === 'LOW' ? '$5 - $15'
+                                  : service.priceRange === 'MEDIUM' ? '$15 - $35'
+                                  : service.priceRange === 'HIGH' ? '$35 - $75'
+                                  : null
+                                }
+                              </div>
+                            </div>
+                          )}
+                          
+                          {service.isOpen !== undefined && (
+                            <div className="mb-1 flex items-center gap-2">
+                              <Badge 
+                                className={cn(
+                                  "text-xs font-semibold",
+                                  service.isOpen 
+                                    ? "bg-green-500 text-white" 
+                                    : "bg-orange-500 text-white"
+                                )}
+                              >
+                                {service.isOpen ? "Open" : "Closed"}
+                              </Badge>
+                            </div>
+                          )}
+                          
+                          {(() => {
+                            const indicators: { icon: any; label: string }[] = [];
+                            if (service.giftsEnabled) indicators.push({ icon: Gift, label: 'Gift' });
+                            if (service.mobileServiceAvailable) indicators.push({ icon: Truck, label: 'Mobile Service' });
+                            if (service.hasBookingCalendar) indicators.push({ icon: Calendar, label: 'Booking' });
+                            if (indicators.length === 0) return null;
+                            return (
+                              <div className="mb-2 flex flex-wrap items-center gap-1">
+                                {indicators.map(({ icon: Icon, label }) => (
+                                  <div 
+                                    key={label}
+                                    className="flex items-center gap-0.5 px-1 py-0.5 rounded bg-muted/60 border border-border/50"
+                                    title={label}
+                                  >
+                                    <Icon className="h-2.5 w-2.5 text-muted-foreground" />
+                                    <span className="text-[9px] font-medium text-muted-foreground">{label}</span>
+                                  </div>
+                                ))}
+                              </div>
+                            );
+                          })()}
                           
                           <div className="flex items-center text-xs text-muted-foreground mb-2">
                             <MapPin className="mr-1 h-3 w-3 flex-shrink-0" />
-                            <p className="line-clamp-1">{specialist.location}</p>
+                            <p className="line-clamp-1">{service.address}</p>
                           </div>
                           
                           <Button
                             size="sm"
                             className="w-full mt-auto bg-[#FFA600] hover:bg-[#E69500] text-white"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setSelectedServiceBusiness(service);
+                              setShowServicesPopup(true);
+                            }}
                           >
                             View Services
                           </Button>
@@ -999,7 +1063,7 @@ export default function ServicesPage() {
                         ))}
                       </div>
                     }
-                    emptyMessage="No specialists found"
+                    emptyMessage="No specialists found in this category"
                   />
                 </div>
               </TabsContent>

@@ -946,7 +946,7 @@ async function seedDatabase() {
       category: "DIGITAL"
     });
 
-    // SPECIALISTS - Media
+    // SPECIALISTS - Media (Photography)
     const caribbeanPhoto = await storage.createBusiness({
       name: "Caribbean Photography Studio",
       description: "Professional photography services for weddings, events, portraits, and commercial projects.",
@@ -985,7 +985,7 @@ async function seedDatabase() {
       businessType: "SERVICE",
       isPremium: false,
       mainCategory: "SPECIALISTS",
-      subCategory: "LAW_FINANCE"
+      subCategory: "OTHER"
     });
 
     await storage.createBusinessCategory({
@@ -1007,12 +1007,178 @@ async function seedDatabase() {
       businessType: "SERVICE",
       isPremium: true,
       mainCategory: "SPECIALISTS",
-      subCategory: "LAW_FINANCE"
+      subCategory: "OTHER"
     });
 
     await storage.createBusinessCategory({
       businessId: spotlessCleaningServices.id,
       category: "CLEANING"
+    });
+
+    // SPECIALISTS - Law & Finance (Legal)
+    const caribbeanLawOffice = await storage.createBusiness({
+      name: "Caribbean Law Office",
+      description: "Legal consultation, business law, immigration assistance, and notary services for Bonaire residents and businesses.",
+      address: "Kaya Grandi 112, Kralendijk",
+      phone: "+599 717-2233",
+      website: "https://caribbeanlaw.example.com",
+      email: "legal@caribbeanlaw.example.com",
+      imageUrl: "https://images.unsplash.com/photo-1589829545856-d10d557cf95f",
+      latitude: "12.1510",
+      longitude: "-68.2765",
+      priceRange: "HIGH",
+      businessType: "SERVICE",
+      isPremium: true,
+      mainCategory: "SPECIALISTS",
+      subCategory: "LAW_FINANCE",
+      verificationStatus: "VERIFIED"
+    });
+
+    await storage.createBusinessCategory({
+      businessId: caribbeanLawOffice.id,
+      category: "OTHER_SERVICES"
+    });
+
+    // SPECIALISTS - Law & Finance (Accounting)
+    const bonaireFinancial = await storage.createBusiness({
+      name: "Bonaire Financial Services",
+      description: "Professional accounting, bookkeeping, tax preparation, and financial advisory for individuals and businesses.",
+      address: "Kaya Korona 45, Kralendijk",
+      phone: "+599 717-3344",
+      website: "https://bonairefinancial.example.com",
+      email: "info@bonairefinancial.example.com",
+      imageUrl: "https://images.unsplash.com/photo-1554224155-6726b3ff858f",
+      latitude: "12.1498",
+      longitude: "-68.2772",
+      priceRange: "MEDIUM",
+      businessType: "SERVICE",
+      isPremium: false,
+      mainCategory: "SPECIALISTS",
+      subCategory: "LAW_FINANCE"
+    });
+
+    await storage.createBusinessCategory({
+      businessId: bonaireFinancial.id,
+      category: "OTHER_SERVICES"
+    });
+
+    // SPECIALISTS - Media (DJ & Entertainment)
+    const djSunsetVibes = await storage.createBusiness({
+      name: "DJ Sunset Vibes",
+      description: "Event DJ, live entertainment, sound system rental, and party hosting for weddings, corporate events, and private parties.",
+      address: "Kaya Isla Riba 22, Kralendijk",
+      phone: "+599 717-4455",
+      website: "https://djsunsetvibes.example.com",
+      email: "book@djsunsetvibes.example.com",
+      imageUrl: "https://images.unsplash.com/photo-1571266028243-e4733b0f0bb0",
+      latitude: "12.1525",
+      longitude: "-68.2750",
+      priceRange: "HIGH",
+      businessType: "SERVICE",
+      isPremium: false,
+      mainCategory: "SPECIALISTS",
+      subCategory: "MEDIA",
+      mobileServiceAvailable: true
+    });
+
+    await storage.createBusinessCategory({
+      businessId: djSunsetVibes.id,
+      category: "PHOTOGRAPHY"
+    });
+
+    // SPECIALISTS - Other (Handyman)
+    const allPurposeRepairs = await storage.createBusiness({
+      name: "All-Purpose Repairs & Maintenance",
+      description: "General handyman services including plumbing, carpentry, painting, and home maintenance for residential and commercial properties.",
+      address: "Kaya Nikiboko Noord 88, Kralendijk",
+      phone: "+599 717-5566",
+      website: "https://allpurposerepairs.example.com",
+      email: "fix@allpurposerepairs.example.com",
+      imageUrl: "https://images.unsplash.com/photo-1581783898377-1c85bf937427",
+      latitude: "12.1475",
+      longitude: "-68.2800",
+      priceRange: "LOW",
+      businessType: "SERVICE",
+      isPremium: false,
+      mainCategory: "SPECIALISTS",
+      subCategory: "OTHER",
+      mobileServiceAvailable: true,
+      verificationStatus: "VERIFIED"
+    });
+
+    await storage.createBusinessCategory({
+      businessId: allPurposeRepairs.id,
+      category: "REPAIR"
+    });
+
+    // SPECIALISTS - Technician (IT Support)
+    const techSolutionsBonaire = await storage.createBusiness({
+      name: "Tech Solutions Bonaire",
+      description: "IT support, computer repair, network setup, website development, and cybersecurity consulting for homes and businesses.",
+      address: "Kaya Amsterdam 30, Kralendijk",
+      phone: "+599 717-6688",
+      website: "https://techsolutions.example.com",
+      email: "support@techsolutions.example.com",
+      imageUrl: "https://images.unsplash.com/photo-1531297484001-80022131f5a1",
+      latitude: "12.1492",
+      longitude: "-68.2785",
+      priceRange: "MEDIUM",
+      businessType: "SERVICE",
+      isPremium: true,
+      mainCategory: "SPECIALISTS",
+      subCategory: "TECHNICIAN"
+    });
+
+    await storage.createBusinessCategory({
+      businessId: techSolutionsBonaire.id,
+      category: "DIGITAL"
+    });
+
+    // SPECIALISTS - Education (Language School)
+    const bonaireLanguageSchool = await storage.createBusiness({
+      name: "Bonaire Language School",
+      description: "Language courses in Papiamento, Dutch, English, and Spanish for tourists, expats, and locals. Group and private lessons available.",
+      address: "Kaya Grandi 58, Kralendijk",
+      phone: "+599 717-7799",
+      website: "https://bonairelanguage.example.com",
+      email: "learn@bonairelanguage.example.com",
+      imageUrl: "https://images.unsplash.com/photo-1546410531-bb4caa6b424d",
+      latitude: "12.1508",
+      longitude: "-68.2770",
+      priceRange: "MEDIUM",
+      businessType: "SERVICE",
+      isPremium: false,
+      mainCategory: "SPECIALISTS",
+      subCategory: "EDUCATION"
+    });
+
+    await storage.createBusinessCategory({
+      businessId: bonaireLanguageSchool.id,
+      category: "DIGITAL"
+    });
+
+    // SPECIALISTS - Other (Pet Services)
+    const islandPetCare = await storage.createBusiness({
+      name: "Island Pet Care & Grooming",
+      description: "Professional pet grooming, dog walking, pet sitting, and veterinary referral services. Caring for Bonaire's furry friends.",
+      address: "Kaya Industria 15, Kralendijk",
+      phone: "+599 717-8811",
+      website: "https://islandpetcare.example.com",
+      email: "pets@islandpetcare.example.com",
+      imageUrl: "https://images.unsplash.com/photo-1516734212186-a967f81ad0d7",
+      latitude: "12.1465",
+      longitude: "-68.2810",
+      priceRange: "MEDIUM",
+      businessType: "SERVICE",
+      isPremium: false,
+      mainCategory: "SPECIALISTS",
+      subCategory: "OTHER",
+      mobileServiceAvailable: true
+    });
+
+    await storage.createBusinessCategory({
+      businessId: islandPetCare.id,
+      category: "PETCARE"
     });
 
     // Seed special offers (deals) with full enhancement fields for proper display

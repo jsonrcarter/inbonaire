@@ -187,6 +187,7 @@ export const businesses = pgTable("businesses", {
   createdAt: timestamp("created_at").defaultNow(),
   // New fields
   mainCategory: text("main_category"), // SPA_WELLNESS, RENTAL, REPAIR, OTHER_SERVICES
+  subCategory: text("sub_category"), // TECHNICIAN, EDUCATION, LAW_FINANCE, MEDIA, OTHER, BUILDERS, etc.
   verificationStatus: verificationStatusEnum("verification_status").default('PENDING'),
   verifiedAt: timestamp("verified_at"),
   safetyCertified: boolean("safety_certified").default(false),
