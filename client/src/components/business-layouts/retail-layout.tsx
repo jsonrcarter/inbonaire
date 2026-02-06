@@ -146,6 +146,8 @@ interface RetailLayoutProps {
   onEditLocation?: () => void;
   onEditLogo?: () => void;
   onEditManager?: () => void;
+  onEditFeatures?: () => void;
+  onEditSocialMedia?: () => void;
 }
 
 export function RetailLayout({ 

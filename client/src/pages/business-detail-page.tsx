@@ -38,7 +38,7 @@ import {
 } from "@/lib/demo-data";
 import { SocialShare } from "@/components/social-share";
 import { ReviewCard } from "@/components/review-card";
-import { PostReviewModal } from "@/components/post-review-modal";
+import PostReviewModal from "@/components/post-review-modal";
 import { InbonaireRating } from "@/components/inbonaire-rating";
 import { PremiumTag } from "@/components/premium-tag";
 import { AddListingModal } from "@/components/add-listing-modal";
@@ -111,8 +111,8 @@ export default function BusinessDetailPage() {
   const { addItem, updateQuantity, removeItem, clearBusinessItems } = useCartStore();
   
   // Cart handlers using global store
-  const handleAddToCart = (product: { id: number; name: string; price?: number; basePrice?: number; image?: string; images?: string[] }) => {
-    const price = product.price || product.basePrice || 0;
+  const handleAddToCart = (product: { id: number; name: string; price?: number | string; basePrice?: number; image?: string; images?: string[] }) => {
+    const price = Number(product.price) || product.basePrice || 0;
     const imageUrl = product.image || (product.images && product.images[0]) || undefined;
     addItem({
       menuItemId: product.id,
@@ -304,7 +304,7 @@ export default function BusinessDetailPage() {
   // Normalize types for comparison (user.businessId may be string, business.id is number)
   const isOwner = user && business && (
     user.role === 'SUPERADMIN' || 
-    (user.role === 'BUSINESS' && Number(user.businessId) === Number(business.id))
+    (user.role === 'BUSINESS' && Number((user as any).businessId) === Number(business.id))
   );
 
   if (isLoading) {
@@ -460,8 +460,9 @@ export default function BusinessDetailPage() {
         return (
           <RetailLayout
             business={businessData}
-            products={dbMenuItems ? dbMenuItems.map(item => ({
+            products={dbMenuItems ? dbMenuItems.map((item: any) => ({
               id: item.id,
+              businessId: businessId,
               name: item.name,
               description: item.description || '',
               basePrice: Number(item.price) || 0,
@@ -469,19 +470,24 @@ export default function BusinessDetailPage() {
               images: [item.imageUrl || 'https://images.unsplash.com/photo-1441986300917-64674bd600d8?w=400&h=400&fit=crop&auto=format&q=80'],
               image: item.imageUrl,
               category: item.categoryName || item.category || 'Products',
+              productCategoryId: item.productCategoryId || null,
               inStock: item.isAvailable !== false,
               stockQuantity: item.availableQuantity || 0,
               isSpecial: item.isSpecial || false,
               isPopular: item.isPopular || false,
               tags: item.dietaryTags || []
-            })) : retailProducts.map(item => ({
+            })) : retailProducts.map((item: any) => ({
               id: item.id,
+              businessId: businessId,
               name: item.name,
               description: item.description,
+              basePrice: Number(item.price) || 0,
               price: item.price,
               image: item.image,
+              images: [item.image],
               category: item.category,
-              inStock: item.inStock,
+              inStock: item.inStock !== false,
+              stockQuantity: item.stockQuantity || 10,
               rating: item.rating,
               tags: item.tags || []
             }))}

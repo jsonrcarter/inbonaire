@@ -3,7 +3,7 @@ import { AppHeader } from "@/components/app-header";
 import { AdBanner } from "@/components/ad-banner";
 import { SpecialOfferCard } from "@/components/special-offer-card";
 import { PaginatedGrid } from "@/components/paginated-grid";
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { useCartVisibility } from "@/hooks/use-cart-visibility";
 import { 
   MapPin, ChevronUp, ShoppingBag, Store,
@@ -81,15 +81,14 @@ export default function ShoppingPage() {
     return [...realDeals].sort((a, b) => b.id - a.id);
   }, [realDeals]);
 
-  // Check scroll position for "Back to Top" button
-  useState(() => {
+  useEffect(() => {
     const handleScroll = () => {
       setShowBackToTop(window.scrollY > 300);
     };
 
     window.addEventListener("scroll", handleScroll);
     return () => window.removeEventListener("scroll", handleScroll);
-  });
+  }, []);
 
   // Filter and sort shops based on selected category, budget, and product filters
   const filteredShops = useMemo(() => {

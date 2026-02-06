@@ -86,11 +86,12 @@ export default function WishlistPage() {
     }
 
     addItem({
-      id: item.itemId,
+      menuItemId: item.itemId,
       name: item.itemName,
       price: item.itemPrice || 0,
       quantity: 1,
       businessId: item.businessId,
+      businessName: item.business?.name || 'Shop',
       imageUrl: item.itemImageUrl || undefined,
     });
 
