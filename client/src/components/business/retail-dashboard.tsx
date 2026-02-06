@@ -125,7 +125,6 @@ export function RetailDashboard({ businessAccount, business, initialTab = "overv
   const [isContactEditorOpen, setIsContactEditorOpen] = useState(false);
   const [isHoursEditorOpen, setIsHoursEditorOpen] = useState(false);
   const [isGalleryEditorOpen, setIsGalleryEditorOpen] = useState(false);
-  const [isAddListingOpen, setIsAddListingOpen] = useState(false);
   const [isHeroEditorOpen, setIsHeroEditorOpen] = useState(false);
   const [isFeaturesEditorOpen, setIsFeaturesEditorOpen] = useState(false);
   const [isOrderTypesEditorOpen, setIsOrderTypesEditorOpen] = useState(false);
@@ -282,10 +281,6 @@ export function RetailDashboard({ businessAccount, business, initialTab = "overv
               <Home className="h-4 w-4" />
               {t("business.dashboard.tabs.overview")}
             </TabsTrigger>
-            <TabsTrigger value="products" className="flex items-center gap-2">
-              <Package className="h-4 w-4" />
-              {t("business.dashboard.tabs.products")}
-            </TabsTrigger>
             <TabsTrigger value="inventory" className="flex items-center gap-2">
               <Package className="h-4 w-4" />
               {t("business.dashboard.tabs.inventory")}
@@ -424,72 +419,6 @@ export function RetailDashboard({ businessAccount, business, initialTab = "overv
               </Card>
             </div>
           </div>
-        </TabsContent>
-
-        <TabsContent value="products">
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between">
-              <div>
-                <CardTitle>Products Catalog</CardTitle>
-                <CardDescription>Manage your product inventory and listings</CardDescription>
-              </div>
-              <Button size="sm" onClick={() => setIsAddListingOpen(true)}>
-                <Plus className="h-4 w-4 mr-1" />
-                Add Product
-              </Button>
-            </CardHeader>
-            <CardContent>
-              {products.length === 0 ? (
-                <div className="text-center py-12">
-                  <Package className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
-                  <p className="text-muted-foreground mb-4">No products added yet</p>
-                  <Button onClick={() => setIsAddListingOpen(true)}>
-                    <Plus className="h-4 w-4 mr-2" />
-                    Add Your First Product
-                  </Button>
-                </div>
-              ) : (
-                <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-                  {products.map((product) => (
-                    <Card key={product.id} className="overflow-hidden">
-                      {product.imageUrl && (
-                        <div className="aspect-video bg-muted">
-                          <img src={product.imageUrl} alt={product.name} className="w-full h-full object-cover" />
-                        </div>
-                      )}
-                      <CardContent className="p-4">
-                        <div className="flex justify-between items-start">
-                          <div>
-                            <h4 className="font-medium">{product.name}</h4>
-                            {product.category && (
-                              <Badge variant="secondary" className="mt-1">{product.category}</Badge>
-                            )}
-                          </div>
-                          <span className="font-bold text-primary">${product.price}</span>
-                        </div>
-                        {product.description && (
-                          <p className="text-sm text-muted-foreground mt-2 line-clamp-2">{product.description}</p>
-                        )}
-                        <div className="flex items-center justify-between mt-3">
-                          <Badge variant={product.inStock ? "default" : "destructive"}>
-                            {product.inStock ? "In Stock" : "Out of Stock"}
-                          </Badge>
-                          <div className="flex gap-1">
-                            <Button variant="ghost" size="sm">
-                              <Edit className="h-4 w-4" />
-                            </Button>
-                            <Button variant="ghost" size="sm">
-                              <Trash2 className="h-4 w-4" />
-                            </Button>
-                          </div>
-                        </div>
-                      </CardContent>
-                    </Card>
-                  ))}
-                </div>
-              )}
-            </CardContent>
-          </Card>
         </TabsContent>
 
         <TabsContent value="inventory">
