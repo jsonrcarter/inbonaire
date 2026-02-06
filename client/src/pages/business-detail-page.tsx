@@ -31,10 +31,7 @@ import {
   TakeoutEditor
 } from "@/components/profile-editors";
 import { 
-  businessHeroImages, 
-  restaurantMenuItems, 
-  retailProducts, 
-  serviceOfferings 
+  businessHeroImages
 } from "@/lib/demo-data";
 import { SocialShare } from "@/components/social-share";
 import { ReviewCard } from "@/components/review-card";
@@ -104,6 +101,8 @@ export default function BusinessDetailPage() {
   const [isLocationEditorOpen, setIsLocationEditorOpen] = useState(false);
   const [isSocialMediaEditorOpen, setIsSocialMediaEditorOpen] = useState(false);
   const [isTakeoutEditorOpen, setIsTakeoutEditorOpen] = useState(false);
+  const [isLogoEditorOpen, setIsLogoEditorOpen] = useState(false);
+  const [isManagerEditorOpen, setIsManagerEditorOpen] = useState(false);
   
   // Use global cart store with reactive subscription for all business types (unified cart system)
   const allCartItems = useCartStore(state => state.items);
@@ -166,12 +165,12 @@ export default function BusinessDetailPage() {
   const getBusinessCapabilities = (): BusinessCapabilities => {
     return {
       businessType: business?.businessType || 'SHOP',
-      enablePickup: true,
-      enableDineIn: false,
-      enableTakeout: false,
-      enableGifts: true,
-      onlineOrderingEnabled: true,
-      tabsEnabled: false,
+      enablePickup: business?.pickupEnabled ?? true,
+      enableDineIn: business?.dineInEnabled ?? false,
+      enableTakeout: business?.takeoutAvailable ?? false,
+      enableGifts: business?.giftsEnabled ?? true,
+      onlineOrderingEnabled: business?.onlineOrderingEnabled ?? true,
+      tabsEnabled: business?.tabsEnabled ?? false,
       businessHours: business?.hours || []
     };
   };
@@ -403,16 +402,7 @@ export default function BusinessDetailPage() {
           availableQuantity: item.availableQuantity,
           quantityMode: item.quantityMode
         }))
-      : restaurantMenuItems.map(item => ({
-          id: item.id,
-          name: item.name,
-          description: item.description,
-          price: item.price,
-          image: item.image,
-          category: item.category,
-          dietary: item.dietary || [],
-          popular: item.popular || false
-        }));
+      : [];
 
     switch (business.businessType) {
       case 'RESTAURANT':
@@ -476,21 +466,7 @@ export default function BusinessDetailPage() {
               isSpecial: item.isSpecial || false,
               isPopular: item.isPopular || false,
               tags: item.dietaryTags || []
-            })) : retailProducts.map((item: any) => ({
-              id: item.id,
-              businessId: businessId,
-              name: item.name,
-              description: item.description,
-              basePrice: Number(item.price) || 0,
-              price: item.price,
-              image: item.image,
-              images: [item.image],
-              category: item.category,
-              inStock: item.inStock !== false,
-              stockQuantity: item.stockQuantity || 10,
-              rating: item.rating,
-              tags: item.tags || []
-            }))}
+            })) : []}
             onAddToCart={handleAddToCart}
             onAddToWishlist={(product) => {
               if (!user) {
@@ -523,6 +499,8 @@ export default function BusinessDetailPage() {
             onEditPriceRange={() => setIsPriceRangeEditorOpen(true)}
             onEditLocation={() => setIsLocationEditorOpen(true)}
             onEditSocialMedia={() => setIsSocialMediaEditorOpen(true)}
+            onEditLogo={() => setIsLogoEditorOpen(true)}
+            onEditManager={() => setIsManagerEditorOpen(true)}
           />
         );
 
@@ -530,16 +508,7 @@ export default function BusinessDetailPage() {
         return (
           <ServiceLayout
             business={businessData}
-            services={serviceOfferings.map(item => ({
-              id: item.id,
-              name: item.name,
-              description: item.description,
-              price: item.price,
-              duration: item.duration,
-              category: item.category,
-              staff: item.staff,
-              popular: item.popular || false
-            }))}
+            services={[]}
             onBookService={() => setIsBookingOpen(true)}
             onViewCalendar={() => setIsBookingOpen(true)}
             onStartTab={() => navigate(`/start-tab/${business.id}`)}
@@ -555,6 +524,8 @@ export default function BusinessDetailPage() {
             onEditPriceRange={() => setIsPriceRangeEditorOpen(true)}
             onEditLocation={() => setIsLocationEditorOpen(true)}
             onEditSocialMedia={() => setIsSocialMediaEditorOpen(true)}
+            onEditLogo={() => setIsLogoEditorOpen(true)}
+            onEditManager={() => setIsManagerEditorOpen(true)}
           />
         );
 
@@ -576,8 +547,8 @@ export default function BusinessDetailPage() {
       {/* Render business type-specific layout */}
       {renderBusinessLayout()}
 
-      {/* Reviews Section for Restaurant and Service businesses */}
-      {business && (business.businessType === 'RESTAURANT' || business.businessType === 'SERVICE') && (
+      {/* Reviews Section for all business types */}
+      {business && (
         <div className="container mx-auto px-4 py-4">
           <BusinessReviewsSection 
             businessId={business.id}

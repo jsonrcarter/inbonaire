@@ -147,7 +147,7 @@ export function MenuItemUploadForm({ businessId, editItem, onSuccess }: MenuItem
       if (isEditing && editItem) {
         return apiRequest("PUT", `/api/business/menu-items/${editItem.id}`, menuItemData);
       }
-      return apiRequest("POST", `/api/business/${businessId}/menu-items`, menuItemData);
+      return apiRequest("POST", `/api/business/menu-items`, menuItemData);
     },
     onSuccess: () => {
       toast({
