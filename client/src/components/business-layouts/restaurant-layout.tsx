@@ -434,24 +434,9 @@ export function RestaurantLayout({
   
   const photoGallery = galleryPhotos.length > 0 ? galleryPhotos : defaultPhotos;
   
-  const defaultDeals: Deal[] = [
-    { id: 1, title: "New Menu Launch", description: "Try our new seasonal menu featuring fresh lobster and local catch specials!", type: "new", validUntil: "Available now", color: "primary" },
-    { id: 2, title: "Seafood Special", description: "20% off all seafood dishes every Tuesday. Fresh catch of the day included!", type: "discount", validUntil: "Every Tuesday", color: "green" },
-    { id: 3, title: "Happy Hour", description: "Sunset cocktails and appetizers at 30% off. Perfect for watching the Caribbean sunset!", type: "happy_hour", validUntil: "5:00 PM - 7:00 PM daily", color: "orange" }
-  ];
+  const displayDeals = deals;
   
-  const displayDeals = deals.length > 0 ? deals : defaultDeals;
-  
-  const defaultMenuItems: MenuItem[] = [
-    { id: 1, name: "Grilled Caribbean Lobster", description: "Fresh local lobster grilled with garlic butter, served with seasonal vegetables and rice", price: "45.00", category: "Seafood", image: "https://images.unsplash.com/photo-1559737558-2f5a35f4523b?w=400&h=300&fit=crop", dietary: ["gluten-free"], isSeasonal: true },
-    { id: 2, name: "Coconut Shrimp", description: "Crispy coconut-crusted shrimp with mango dipping sauce and fresh greens", price: "18.50", category: "Appetizers", image: "https://images.unsplash.com/photo-1565680018093-ebb6b9e6e9b0?w=400&h=300&fit=crop", dietary: [], popular: true },
-    { id: 3, name: "Island Garden Salad", description: "Fresh mixed greens with tropical fruits, avocado, and passion fruit vinaigrette", price: "14.00", category: "Salads", image: "https://images.unsplash.com/photo-1512621776951-a57141f2eefd?w=400&h=300&fit=crop", dietary: ["vegan", "gluten-free"] },
-    { id: 4, name: "Catch of the Day", description: "Fresh local fish prepared your way - grilled, pan-seared, or blackened with Caribbean spices", price: "32.00", category: "Seafood", image: "https://images.unsplash.com/photo-1519708227418-c8fd9a32b7a2?w=400&h=300&fit=crop", dietary: ["gluten-free"], isSpecial: true },
-    { id: 5, name: "Jerk Chicken", description: "Traditional Caribbean jerk-spiced chicken with plantains and rice & peas", price: "24.00", category: "Main Course", image: "https://images.unsplash.com/photo-1598515214211-89d3c73ae83b?w=400&h=300&fit=crop", dietary: ["gluten-free"] },
-    { id: 6, name: "Tropical Fruit Plate", description: "Assortment of fresh local fruits with coconut cream and honey drizzle", price: "12.00", category: "Desserts", image: "https://images.unsplash.com/photo-1490474418585-ba9bad8fd0ea?w=400&h=300&fit=crop", dietary: ["vegan", "gluten-free"] }
-  ];
-  
-  const displayMenuItems = menuItems.length > 0 ? menuItems : defaultMenuItems;
+  const displayMenuItems = menuItems;
   
   const getDealStyles = (color: string = 'primary') => {
     switch (color) {
