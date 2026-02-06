@@ -82,13 +82,13 @@ const NOTIFICATION_ICONS: Record<string, React.ElementType> = {
 
 function resolveDeepLink(type: string, senderId?: string | number): string {
   const typeRoutes: Record<string, string> = {
-    message: '/profile?tab=dashboard',
-    order: '/orders',
-    event: '/events',
-    gift: '/profile?tab=inwallet',
-    payment: '/profile?tab=inwallet',
-    social: '/profile?tab=dashboard',
-    review: '/profile?tab=dashboard',
+    message: '/profile?tab=messages',
+    order: '/profile?tab=dashboard&section=recent-orders-card',
+    event: '/profile?tab=dashboard&section=events-card',
+    gift: '/profile?tab=dashboard&section=gift-requests-card',
+    payment: '/profile?tab=wallet',
+    social: '/profile?tab=dashboard&section=friends-card',
+    review: '/profile?tab=dashboard&section=reviews-card',
     alert: '/profile?tab=dashboard',
     success: '/profile?tab=dashboard',
     info: '/profile?tab=dashboard',
@@ -96,12 +96,19 @@ function resolveDeepLink(type: string, senderId?: string | number): string {
     'Welcome / Test Notification': '/admin-dashboard',
   };
   
-  if (type.toLowerCase().includes('order')) return '/orders';
-  if (type.toLowerCase().includes('message') || type.toLowerCase().includes('chat')) return '/profile?tab=dashboard';
-  if (type.toLowerCase().includes('event')) return '/events';
-  if (type.toLowerCase().includes('payment') || type.toLowerCase().includes('wallet')) return '/profile?tab=inwallet';
-  if (type.toLowerCase().includes('review')) return '/profile?tab=dashboard';
-  if (type.toLowerCase().includes('booking')) return '/profile?tab=dashboard';
+  const lowerType = type.toLowerCase();
+  if (lowerType.includes('order')) return '/profile?tab=dashboard&section=recent-orders-card';
+  if (lowerType.includes('message') || lowerType.includes('chat')) return '/profile?tab=messages';
+  if (lowerType.includes('event')) return '/profile?tab=dashboard&section=events-card';
+  if (lowerType.includes('gift') || lowerType.includes('invite')) return '/profile?tab=dashboard&section=gift-requests-card';
+  if (lowerType.includes('payment') || lowerType.includes('wallet')) return '/profile?tab=wallet';
+  if (lowerType.includes('review')) return '/profile?tab=dashboard&section=reviews-card';
+  if (lowerType.includes('booking') || lowerType.includes('reservation')) return '/profile?tab=dashboard&section=bookings-card';
+  if (lowerType.includes('ticket')) return '/profile?tab=dashboard&section=tickets-card';
+  if (lowerType.includes('friend request') || lowerType.includes('friend invite')) return '/profile?tab=dashboard&section=friend-requests-card';
+  if (lowerType.includes('friend')) return '/profile?tab=dashboard&section=friends-card';
+  if (lowerType.includes('pool')) return '/profile?tab=dashboard&section=pool-shares-card';
+  if (lowerType.includes('challenge')) return '/profile?tab=dashboard&section=challenges-card';
   
   return typeRoutes[type] || '/profile?tab=dashboard';
 }

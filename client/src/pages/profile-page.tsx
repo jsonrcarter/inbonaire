@@ -105,6 +105,24 @@ export default function ProfilePage() {
       setActiveTab(urlTab);
     }
   }, [location, getTabFromUrl]);
+
+  React.useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const section = params.get('section');
+    if (section) {
+      const timer = setTimeout(() => {
+        const el = document.querySelector(`[data-testid="${section}"]`);
+        if (el) {
+          el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          el.classList.add('ring-2', 'ring-primary', 'ring-offset-2');
+          setTimeout(() => {
+            el.classList.remove('ring-2', 'ring-primary', 'ring-offset-2');
+          }, 2000);
+        }
+      }, 300);
+      return () => clearTimeout(timer);
+    }
+  }, [location]);
   
   // Update URL when tab changes via UI using Wouter's navigate
   const handleTabChange = React.useCallback((newTab: string) => {
@@ -1545,10 +1563,12 @@ export default function ProfilePage() {
 
             {/* My Reviews Section */}
             {user && (
-              <MyReviewsSection 
-                userId={user.id} 
-                isOwnProfile={true}
-              />
+              <div data-testid="reviews-card">
+                <MyReviewsSection 
+                  userId={user.id} 
+                  isOwnProfile={true}
+                />
+              </div>
             )}
 
             {/* Friends List */}
