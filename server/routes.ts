@@ -4,9 +4,9 @@ import { storage } from "./storage";
 import { setupAuth, hashPassword } from "./auth";
 import { format, addDays, subDays, addHours } from "date-fns";
 import { z } from "zod";
-import { BusinessCategory, InsertReview, insertUserFeedbackSchema, insertSupportTicketSchema, insertDealSchema, insertCommunityChallengeSchema, floorPlanTables, menuItems } from "@shared/schema";
+import { BusinessCategory, InsertReview, insertUserFeedbackSchema, insertSupportTicketSchema, insertDealSchema, insertCommunityChallengeSchema, floorPlanTables, menuItems, products as productsTable } from "@shared/schema";
 import { db } from "./db";
-import { eq } from "drizzle-orm";
+import { eq, and } from "drizzle-orm";
 import { getVapidPublicKey, sendNewDealNotification, sendNewEventNotification, sendOrderStatusNotification } from "./push-notifications";
 import { initializePermissions, authMiddleware, rbacMiddleware } from "./rbac";
 import { initializeFirebase, verifyFirebaseToken } from "./firebase";
@@ -74,9 +74,10 @@ const stripe = process.env.STRIPE_SECRET_KEY
 // NOTE: Only runs in development OR when database is empty (new deployment)
 async function seedDatabase() {
   try {
-    // Check if superadmin already exists by username - skip seeding if so (preserves user data)
+    // Check if superadmin already exists by username or email - skip seeding if so (preserves user data)
     const existingSuperadmin = await storage.getUserByUsername("The.Founder");
-    if (existingSuperadmin) {
+    const existingSuperadminByEmail = await storage.getUserByEmail("j-soncarter@hotmail.com");
+    if (existingSuperadmin || existingSuperadminByEmail) {
       console.log("Database already seeded, skipping...");
       return;
     }
@@ -10469,7 +10470,23 @@ app.post("/api/business/setup", async (req, res) => {
   );
 
   // ===== Product Management API Routes =====
-  // Get all products for a business
+
+  // Public: Get all products for a business (for storefront display)
+  app.get('/api/businesses/:businessId/products', async (req, res) => {
+    try {
+      const businessId = parseInt(req.params.businessId);
+      if (isNaN(businessId)) {
+        return res.status(400).json({ error: "Invalid business ID" });
+      }
+      const products = await db.select().from(productsTable).where(and(eq(productsTable.businessId, businessId), eq(productsTable.isActive, true)));
+      res.json(products);
+    } catch (error) {
+      console.error("Error fetching business products:", error);
+      res.status(500).json({ error: "Failed to fetch products" });
+    }
+  });
+
+  // Get all products for a business (owner/manager only)
   app.get('/api/business/:businessId/products', 
     authMiddleware, 
     rbacMiddleware(['BUSINESS', 'MANAGER', 'ADMIN', 'SUPERADMIN']), 

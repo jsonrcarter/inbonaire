@@ -213,6 +213,28 @@ export default function BusinessDetailPage() {
     enabled: !!id && (business?.businessType === 'RESTAURANT' || business?.businessType === 'SHOP')
   });
 
+  // Fetch products/services for SERVICE businesses (public endpoint)
+  const { data: businessProducts = [] } = useQuery<any[]>({
+    queryKey: ['/api/businesses', id, 'products'],
+    queryFn: async () => {
+      const res = await fetch(`/api/businesses/${id}/products`);
+      if (!res.ok) return [];
+      return res.json();
+    },
+    enabled: !!id && business?.businessType === 'SERVICE'
+  });
+
+  const serviceItems = businessProducts.map((p: any) => ({
+    id: p.id,
+    name: p.name,
+    description: p.description || '',
+    price: String(p.price),
+    duration: '60 min',
+    category: p.category || 'General',
+    imageUrl: p.imageUrl,
+    popular: p.isPopular || false,
+  }));
+
   // Fetch active special offers for this business
   const { data: businessDeals = [] } = useQuery<any[]>({
     queryKey: ['/api/businesses', id, 'deals'],
@@ -508,7 +530,7 @@ export default function BusinessDetailPage() {
         return (
           <ServiceLayout
             business={businessData}
-            services={[]}
+            services={serviceItems}
             onBookService={() => setIsBookingOpen(true)}
             onViewCalendar={() => setIsBookingOpen(true)}
             onStartTab={() => navigate(`/start-tab/${business.id}`)}
