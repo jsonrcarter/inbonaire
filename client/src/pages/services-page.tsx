@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { AppHeader } from "@/components/app-header";
 import { AdBanner } from "@/components/ad-banner";
-import { DealCard } from "@/components/deal-card";
+import { SpecialOfferCard } from "@/components/special-offer-card";
 import { AnimatedLoadingScreen } from "@/components/loading-fallback";
 import { PaginatedGrid } from "@/components/paginated-grid";
 import { useState, useMemo, useEffect } from "react";
@@ -400,30 +400,33 @@ export default function ServicesPage() {
           </div>
 
           {/* Special Offers Section */}
-          <section className="mb-6">
-            <div className="flex justify-between items-center mb-3">
-              <h2 className="text-lg font-bold">{t('services.specialOffers')}</h2>
+          <section className="mb-6 py-4">
+            <div className="flex items-center gap-2 mb-3">
+              <Sparkles className="w-5 h-5 text-primary" />
+              <h3 className="font-bold text-lg">{t('services.specialOffers')}</h3>
             </div>
 
-            <div className="overflow-x-auto pb-2 -mx-4 px-4">
-              <div className="flex space-x-3" style={{ minWidth: "max-content" }}>
-                {dealsLoading ? (
-                  <div className="w-full py-8 text-center text-muted-foreground">
-                    {t('services.loadingOffers')}
-                  </div>
-                ) : serviceDeals.length > 0 ? (
-                  serviceDeals.slice(0, 4).map((deal: any) => (
-                    <DealCard
-                      key={deal.id}
+            <div className="flex gap-3 overflow-x-auto pb-2 -mx-4 px-4 scrollbar-thin scrollbar-thumb-muted-foreground/20 scrollbar-track-transparent">
+              {dealsLoading ? (
+                <div className="w-full py-8 text-center text-muted-foreground">
+                  {t('services.loadingOffers')}
+                </div>
+              ) : serviceDeals.length > 0 ? (
+                serviceDeals.slice(0, 4).map((deal: any) => (
+                  <div key={deal.id} className="flex-shrink-0">
+                    <SpecialOfferCard
                       deal={deal}
+                      businessType="SERVICE"
+                      isExpired={deal.isActive === false}
+                      onClick={() => navigate(`/business/${deal.business?.id || deal.businessId}`)}
                     />
-                  ))
-                ) : (
-                  <div className="w-full py-8 text-center text-muted-foreground">
-                    {t('services.noOffersAvailable')}
                   </div>
-                )}
-              </div>
+                ))
+              ) : (
+                <div className="w-full py-8 text-center text-muted-foreground">
+                  {t('services.noOffersAvailable')}
+                </div>
+              )}
             </div>
           </section>
 
