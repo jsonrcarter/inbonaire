@@ -839,40 +839,7 @@ export default function BusinessDashboardPage() {
                   </TabsContent>
 
                   <TabsContent value="bookings">
-                    <Card>
-                      <CardHeader>
-                        <CardTitle>Bookings & Reservations</CardTitle>
-                        <CardDescription>Manage table bookings and appointments</CardDescription>
-                      </CardHeader>
-                      <CardContent className="space-y-6">
-                        <div className="grid md:grid-cols-2 gap-4">
-                          <Button variant="outline" className="h-20 flex flex-col gap-2">
-                            <Users className="h-6 w-6" />
-                            Table Management
-                          </Button>
-                          <Button variant="outline" className="h-20 flex flex-col gap-2">
-                            <Calendar className="h-6 w-6" />
-                            Booking Calendar
-                          </Button>
-                          <Button variant="outline" className="h-20 flex flex-col gap-2">
-                            <Clock className="h-6 w-6" />
-                            Availability Settings
-                          </Button>
-                          <Button variant="outline" className="h-20 flex flex-col gap-2">
-                            <FileText className="h-6 w-6" />
-                            Cancellation Policy
-                          </Button>
-                        </div>
-                        <Separator />
-                        <div>
-                          <h4 className="font-semibold mb-3">Recent Bookings</h4>
-                          <div className="text-center py-8 text-muted-foreground">
-                            <Calendar className="h-12 w-12 mx-auto mb-2 opacity-50" />
-                            <p>No recent bookings</p>
-                          </div>
-                        </div>
-                      </CardContent>
-                    </Card>
+                    <BusinessBookingsPanel businessId={business?.id} />
                   </TabsContent>
 
                   <TabsContent value="insights">
@@ -919,6 +886,241 @@ export default function BusinessDashboardPage() {
         </div>
       )}
     </div>
+  );
+}
+
+function BusinessBookingsPanel({ businessId }: { businessId?: number }) {
+  const [statusFilter, setStatusFilter] = React.useState<string>('ALL');
+  const { toast } = useToast();
+  
+  const { data: bookings = [], isLoading } = useQuery<any[]>({
+    queryKey: ['/api/bookings/business', businessId],
+    queryFn: async () => {
+      if (!businessId) return [];
+      const res = await fetch(`/api/bookings/business/${businessId}`, { credentials: 'include' });
+      if (!res.ok) throw new Error('Failed to fetch bookings');
+      return res.json();
+    },
+    enabled: !!businessId,
+  });
+
+  const filteredBookings = statusFilter === 'ALL' 
+    ? bookings 
+    : bookings.filter((b: any) => b.status === statusFilter);
+
+  const pendingCount = bookings.filter((b: any) => b.status === 'PENDING').length;
+  const confirmedCount = bookings.filter((b: any) => b.status === 'CONFIRMED').length;
+  const completedCount = bookings.filter((b: any) => b.status === 'COMPLETED').length;
+  const cancelledCount = bookings.filter((b: any) => b.status === 'CANCELLED').length;
+
+  const handleStatusUpdate = async (bookingId: number, newStatus: string) => {
+    try {
+      await apiRequest("PATCH", `/api/bookings/${bookingId}/status`, { status: newStatus });
+      queryClient.invalidateQueries({ queryKey: ['/api/bookings/business', businessId] });
+      toast({
+        title: `Booking ${newStatus.toLowerCase()}`,
+        description: `The appointment has been ${newStatus.toLowerCase()}.`,
+      });
+    } catch (err) {
+      toast({
+        title: "Update Failed",
+        description: "Could not update the booking status.",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const formatBookingDate = (booking: any) => {
+    const dateStr = booking.startTime;
+    if (!dateStr) return 'Date TBD';
+    const d = new Date(dateStr);
+    return d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
+  };
+
+  const formatBookingTime = (booking: any) => {
+    const dateStr = booking.startTime;
+    if (!dateStr) return 'Time TBD';
+    const d = new Date(dateStr);
+    return d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true });
+  };
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Bookings & Appointments</CardTitle>
+        <CardDescription>Manage incoming bookings and appointment requests</CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-6">
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+          <div className="p-3 rounded-lg bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800 text-center">
+            <p className="text-2xl font-bold text-yellow-600">{pendingCount}</p>
+            <p className="text-xs text-yellow-600 font-medium">Pending</p>
+          </div>
+          <div className="p-3 rounded-lg bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 text-center">
+            <p className="text-2xl font-bold text-green-600">{confirmedCount}</p>
+            <p className="text-xs text-green-600 font-medium">Confirmed</p>
+          </div>
+          <div className="p-3 rounded-lg bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 text-center">
+            <p className="text-2xl font-bold text-blue-600">{completedCount}</p>
+            <p className="text-xs text-blue-600 font-medium">Completed</p>
+          </div>
+          <div className="p-3 rounded-lg bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 text-center">
+            <p className="text-2xl font-bold text-red-600">{cancelledCount}</p>
+            <p className="text-xs text-red-600 font-medium">Cancelled</p>
+          </div>
+        </div>
+
+        <div className="flex gap-2 flex-wrap">
+          {['ALL', 'PENDING', 'CONFIRMED', 'COMPLETED', 'CANCELLED'].map((status) => (
+            <Button
+              key={status}
+              size="sm"
+              variant={statusFilter === status ? 'default' : 'outline'}
+              onClick={() => setStatusFilter(status)}
+              className="text-xs"
+            >
+              {status === 'ALL' ? 'All' : status.charAt(0) + status.slice(1).toLowerCase()}
+              {status === 'PENDING' && pendingCount > 0 && (
+                <Badge className="ml-1 h-5 px-1.5 text-xs" variant="secondary">{pendingCount}</Badge>
+              )}
+            </Button>
+          ))}
+        </div>
+
+        <Separator />
+
+        {isLoading ? (
+          <div className="space-y-3">
+            {[1, 2, 3].map((i) => (
+              <div key={i} className="p-4 border rounded-lg animate-pulse">
+                <div className="h-4 bg-muted rounded w-3/4 mb-2"></div>
+                <div className="h-3 bg-muted rounded w-1/2"></div>
+              </div>
+            ))}
+          </div>
+        ) : filteredBookings.length === 0 ? (
+          <div className="text-center py-12 text-muted-foreground">
+            <Calendar className="h-12 w-12 mx-auto mb-3 opacity-20" />
+            <p className="text-sm font-medium">
+              {statusFilter === 'ALL' ? 'No bookings yet' : `No ${statusFilter.toLowerCase()} bookings`}
+            </p>
+            <p className="text-xs mt-1">Bookings from customers will appear here</p>
+          </div>
+        ) : (
+          <div className="space-y-3 max-h-[600px] overflow-y-auto">
+            {filteredBookings.map((booking: any) => {
+              const isPast = booking.startTime ? new Date(booking.startTime) < new Date() : false;
+              
+              return (
+                <div 
+                  key={booking.id}
+                  className={`p-4 border rounded-lg ${isPast ? 'opacity-70' : ''} ${
+                    booking.status === 'PENDING' ? 'border-yellow-300 bg-yellow-50/50 dark:bg-yellow-900/10' : ''
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2 mb-1">
+                        <p className="font-semibold text-sm">{booking.fullName}</p>
+                        <Badge 
+                          variant={
+                            booking.status === 'CONFIRMED' ? 'default' : 
+                            booking.status === 'PENDING' ? 'secondary' : 
+                            booking.status === 'CANCELLED' ? 'destructive' : 'outline'
+                          }
+                          className="text-[10px] h-5"
+                        >
+                          {booking.status}
+                        </Badge>
+                      </div>
+                      
+                      {booking.serviceName && (
+                        <p className="text-xs font-medium text-primary mb-1">{booking.serviceName}</p>
+                      )}
+                      
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+                        <span className="flex items-center gap-1">
+                          <Calendar className="h-3 w-3" />
+                          {formatBookingDate(booking)}
+                        </span>
+                        <span className="flex items-center gap-1">
+                          <Clock className="h-3 w-3" />
+                          {formatBookingTime(booking)}
+                        </span>
+                        {booking.staffName && (
+                          <span className="flex items-center gap-1">
+                            <Users className="h-3 w-3" />
+                            {booking.staffName}
+                          </span>
+                        )}
+                        {booking.phone && (
+                          <span className="flex items-center gap-1">
+                            <Phone className="h-3 w-3" />
+                            {booking.phone}
+                          </span>
+                        )}
+                      </div>
+
+                      {booking.totalAmount && Number(booking.totalAmount) > 0 && (
+                        <p className="text-xs font-medium text-green-600 mt-1">
+                          ${Number(booking.totalAmount).toFixed(2)}
+                        </p>
+                      )}
+
+                      {booking.notes && (
+                        <p className="text-xs text-muted-foreground mt-1 italic">"{booking.notes}"</p>
+                      )}
+                    </div>
+
+                    {booking.status === 'PENDING' && (
+                      <div className="flex gap-2 shrink-0">
+                        <Button
+                          size="sm"
+                          variant="default"
+                          className="h-8 text-xs bg-green-600 hover:bg-green-700"
+                          onClick={() => handleStatusUpdate(booking.id, 'CONFIRMED')}
+                        >
+                          Confirm
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="destructive"
+                          className="h-8 text-xs"
+                          onClick={() => handleStatusUpdate(booking.id, 'CANCELLED')}
+                        >
+                          Reject
+                        </Button>
+                      </div>
+                    )}
+
+                    {booking.status === 'CONFIRMED' && !isPast && (
+                      <div className="flex gap-2 shrink-0">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="h-8 text-xs"
+                          onClick={() => handleStatusUpdate(booking.id, 'COMPLETED')}
+                        >
+                          Complete
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="h-8 text-xs text-destructive hover:text-destructive"
+                          onClick={() => handleStatusUpdate(booking.id, 'CANCELLED')}
+                        >
+                          Cancel
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </CardContent>
+    </Card>
   );
 }
 

@@ -42,6 +42,7 @@ import { format, addDays, isBefore, startOfToday } from "date-fns";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/use-auth";
 import { useToast } from "@/hooks/use-toast";
+import { apiRequest, queryClient } from "@/lib/queryClient";
 
 interface Service {
   id: number;
@@ -191,10 +192,44 @@ export function ServiceAppointment({
       return;
     }
 
+    if (!user) {
+      toast({
+        title: "Sign in Required",
+        description: "Please sign in to book an appointment.",
+        variant: "destructive",
+      });
+      return;
+    }
+
     setIsSubmitting(true);
     
     try {
-      await new Promise(resolve => setTimeout(resolve, 1500));
+      const [hours, minutes] = selectedTime.split(":").map(Number);
+      const startDateTime = new Date(selectedDate);
+      startDateTime.setHours(hours, minutes, 0, 0);
+      
+      const endDateTime = new Date(startDateTime);
+      endDateTime.setMinutes(endDateTime.getMinutes() + selectedService.duration);
+
+      const bookingPayload = {
+        businessId: businessId,
+        serviceId: selectedService.id,
+        staffId: selectedStaff?.id || null,
+        fullName: formData.name,
+        phone: formData.phone,
+        email: formData.email || null,
+        startTime: startDateTime.toISOString(),
+        endTime: endDateTime.toISOString(),
+        notes: formData.notes || null,
+        totalAmount: String(selectedService.price),
+        status: 'PENDING',
+        paymentStatus: paymentMethod === "now" ? 'PAID' : 'PENDING',
+      };
+
+      const res = await apiRequest("POST", "/api/bookings", bookingPayload);
+      const savedBooking = await res.json();
+      
+      queryClient.invalidateQueries({ queryKey: ['/api/bookings'] });
       
       const appointment: AppointmentDetails = {
         serviceId: selectedService.id,
@@ -219,10 +254,10 @@ export function ServiceAppointment({
         title: "Appointment Booked!",
         description: `${selectedService.name} on ${format(selectedDate, "MMM d")} at ${selectedTime}`,
       });
-    } catch (error) {
+    } catch (error: any) {
       toast({
         title: "Booking Failed",
-        description: "Please try again or call the business directly.",
+        description: error?.message || "Please try again or call the business directly.",
         variant: "destructive",
       });
     } finally {

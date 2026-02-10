@@ -693,11 +693,11 @@ export default function DashboardPage() {
                   </div>
                 </div>
 
-                {/* MY RESERVATIONS SECTION */}
+                {/* MY RESERVATIONS & APPOINTMENTS SECTION */}
                 <div className="space-y-4">
                   <h2 className="text-xl font-semibold flex items-center gap-2">
                     <Calendar className="h-5 w-5 text-primary" />
-                    My Reservations
+                    My Bookings & Appointments
                   </h2>
                   <Card className="hover:shadow-lg transition-shadow">
                     <CardContent className="pt-6">
@@ -716,59 +716,96 @@ export default function DashboardPage() {
                       ) : bookings.length === 0 ? (
                         <div className="text-center py-8 text-muted-foreground">
                           <Calendar className="h-12 w-12 mx-auto mb-3 opacity-20" />
-                          <p className="text-sm">No upcoming reservations</p>
-                          <p className="text-xs mt-1">Book a table at your favorite restaurant!</p>
+                          <p className="text-sm">No upcoming bookings</p>
+                          <p className="text-xs mt-1">Book a service or make a reservation!</p>
                         </div>
                       ) : (
-                        <div className="space-y-3 max-h-80 overflow-y-auto">
+                        <div className="space-y-3 max-h-[500px] overflow-y-auto">
                           {bookings.map((booking: any) => {
-                            const bookingDate = booking.bookingDate || booking.dateTime;
+                            const bookingDate = booking.startTime || booking.bookingDate || booking.dateTime;
                             const formattedDate = bookingDate ? format(new Date(bookingDate), 'EEEE, MMM d, yyyy') : 'Date TBD';
-                            const formattedTime = booking.startTime || 'Time TBD';
+                            const formattedTime = bookingDate ? format(new Date(bookingDate), 'h:mm a') : 'Time TBD';
                             const statusColor = booking.status === 'CONFIRMED' ? 'default' : 
                                                booking.status === 'PENDING' ? 'secondary' : 
-                                               booking.status === 'CANCELLED' ? 'destructive' : 'outline';
+                                               booking.status === 'CANCELLED' ? 'destructive' : 
+                                               booking.status === 'COMPLETED' ? 'outline' : 'outline';
+                            const isPast = bookingDate ? new Date(bookingDate) < new Date() : false;
+                            const canCancel = !isPast && booking.status !== 'CANCELLED' && booking.status !== 'COMPLETED';
                             
                             return (
                               <div 
                                 key={booking.id} 
-                                className="flex items-center justify-between p-4 bg-muted/50 rounded-lg hover:bg-muted transition-colors"
+                                className={cn(
+                                  "p-4 rounded-lg border transition-colors",
+                                  isPast ? "bg-muted/30 opacity-75" : "bg-muted/50 hover:bg-muted"
+                                )}
                                 data-testid={`booking-item-${booking.id}`}
                               >
-                                <div className="flex items-center gap-4 flex-1">
-                                  <div className="w-12 h-12 rounded-lg bg-primary/10 flex items-center justify-center">
-                                    <Calendar className="h-6 w-6 text-primary" />
-                                  </div>
-                                  <div>
-                                    <p className="font-medium text-sm">{booking.businessName || 'Restaurant Reservation'}</p>
-                                    <div className="flex items-center gap-2 mt-1">
-                                      <Clock className="h-3 w-3 text-muted-foreground" />
-                                      <span className="text-xs text-muted-foreground">
-                                        {formattedDate} at {formattedTime}
-                                      </span>
+                                <div className="flex items-start justify-between gap-3">
+                                  <div className="flex items-start gap-3 flex-1 min-w-0">
+                                    <div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center shrink-0 mt-0.5">
+                                      <Calendar className="h-5 w-5 text-primary" />
                                     </div>
-                                    {booking.partySize && (
+                                    <div className="min-w-0">
+                                      <p className="font-semibold text-sm truncate">{booking.businessName || 'Appointment'}</p>
+                                      {booking.serviceName && (
+                                        <p className="text-xs text-primary font-medium mt-0.5">{booking.serviceName}</p>
+                                      )}
                                       <div className="flex items-center gap-2 mt-1">
-                                        <Users className="h-3 w-3 text-muted-foreground" />
+                                        <Clock className="h-3 w-3 text-muted-foreground shrink-0" />
                                         <span className="text-xs text-muted-foreground">
-                                          {booking.partySize} {booking.partySize === 1 ? 'guest' : 'guests'}
+                                          {formattedDate} at {formattedTime}
                                         </span>
                                       </div>
-                                    )}
+                                      {booking.staffName && (
+                                        <div className="flex items-center gap-2 mt-1">
+                                          <User className="h-3 w-3 text-muted-foreground shrink-0" />
+                                          <span className="text-xs text-muted-foreground">
+                                            with {booking.staffName}
+                                          </span>
+                                        </div>
+                                      )}
+                                      {booking.totalAmount && Number(booking.totalAmount) > 0 && (
+                                        <p className="text-xs font-medium text-green-600 mt-1">
+                                          ${Number(booking.totalAmount).toFixed(2)}
+                                        </p>
+                                      )}
+                                    </div>
                                   </div>
-                                </div>
-                                <div className="flex items-center gap-2">
-                                  <Badge variant={statusColor}>
-                                    {booking.status === 'CONFIRMED' && <CheckCircle2 className="h-3 w-3 mr-1" />}
-                                    {booking.status}
-                                  </Badge>
-                                  <Button 
-                                    size="sm" 
-                                    variant="outline"
-                                    onClick={() => navigate(`/businesses/${booking.businessId}`)}
-                                  >
-                                    View
-                                  </Button>
+                                  <div className="flex flex-col items-end gap-2 shrink-0">
+                                    <Badge variant={statusColor}>
+                                      {booking.status === 'CONFIRMED' && <CheckCircle2 className="h-3 w-3 mr-1" />}
+                                      {booking.status === 'CANCELLED' && <XCircle className="h-3 w-3 mr-1" />}
+                                      {booking.status}
+                                    </Badge>
+                                    <div className="flex gap-1">
+                                      <Button 
+                                        size="sm" 
+                                        variant="outline"
+                                        className="h-7 text-xs px-2"
+                                        onClick={() => navigate(`/businesses/${booking.businessId}`)}
+                                      >
+                                        View
+                                      </Button>
+                                      {canCancel && (
+                                        <Button 
+                                          size="sm" 
+                                          variant="ghost"
+                                          className="h-7 text-xs px-2 text-destructive hover:text-destructive"
+                                          onClick={async () => {
+                                            try {
+                                              await apiRequest("POST", `/api/bookings/${booking.id}/cancel`, { reason: "Cancelled by customer" });
+                                              queryClient.invalidateQueries({ queryKey: ['/api/bookings'] });
+                                            } catch (err) {
+                                              console.error('Failed to cancel booking:', err);
+                                            }
+                                          }}
+                                        >
+                                          Cancel
+                                        </Button>
+                                      )}
+                                    </div>
+                                  </div>
                                 </div>
                               </div>
                             );

@@ -7245,12 +7245,26 @@ app.post("/api/business/setup", async (req, res) => {
 
   // Update booking status
   app.patch("/api/bookings/:id/status", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "Authentication required" });
+    }
+
     try {
       const id = parseInt(req.params.id);
       const { status } = req.body;
       
       if (!status) {
         return res.status(400).json({ message: "Status is required" });
+      }
+
+      const validStatuses = ['PENDING', 'CONFIRMED', 'CANCELLED', 'COMPLETED', 'NO_SHOW'];
+      if (!validStatuses.includes(status)) {
+        return res.status(400).json({ message: "Invalid status" });
+      }
+
+      const booking = await storage.getBooking(id);
+      if (!booking) {
+        return res.status(404).json({ message: "Booking not found" });
       }
 
       const updated = await storage.updateBookingStatus(id, status);
@@ -9088,15 +9102,17 @@ app.post("/api/business/setup", async (req, res) => {
       const userId = req.user.id;
       const userBookings = await storage.getBookingsByCustomer(userId);
       
-      // Enrich bookings with business info
+      // Enrich bookings with business, service, and staff info
       const enrichedBookings = await Promise.all(userBookings.map(async (booking) => {
         const business = await storage.getBusiness(booking.businessId);
         const service = booking.serviceId ? await storage.getBusinessService(booking.serviceId) : null;
+        const staffMember = booking.staffId ? await storage.getBusinessStaffMember(booking.staffId) : null;
         return {
           ...booking,
           businessName: business?.name || 'Unknown Business',
-          businessType: business?.type || 'unknown',
+          businessType: business?.businessType || business?.type || 'unknown',
           serviceName: service?.name || null,
+          staffName: staffMember?.name || null,
           dateTime: booking.startTime
         };
       }));
@@ -10571,11 +10587,23 @@ app.post("/api/business/setup", async (req, res) => {
 
   // ===== Booking System API Routes =====
   // Get all bookings for a business
-  app.get('/api/bookings/business/:businessId', async (req, res) => {
+  app.get('/api/bookings/business/:businessId', authMiddleware, async (req, res) => {
     try {
       const businessId = parseInt(req.params.businessId);
-      const bookings = await storage.getBookingsByBusiness(businessId);
-      res.json(bookings);
+      const businessBookings = await storage.getBookingsByBusiness(businessId);
+      
+      const enrichedBookings = await Promise.all(businessBookings.map(async (booking) => {
+        const service = booking.serviceId ? await storage.getBusinessService(booking.serviceId) : null;
+        const staffMember = booking.staffId ? await storage.getBusinessStaffMember(booking.staffId) : null;
+        return {
+          ...booking,
+          serviceName: service?.name || null,
+          serviceDuration: service?.duration || null,
+          staffName: staffMember?.name || null,
+        };
+      }));
+      
+      res.json(enrichedBookings);
     } catch (error) {
       console.error('Error fetching business bookings:', error);
       res.status(500).json({ error: 'Failed to fetch bookings' });
@@ -10583,7 +10611,7 @@ app.post("/api/business/setup", async (req, res) => {
   });
 
   // Get all bookings for a customer
-  app.get('/api/bookings/customer/:customerId', async (req, res) => {
+  app.get('/api/bookings/customer/:customerId', authMiddleware, async (req, res) => {
     try {
       const customerId = parseInt(req.params.customerId);
       const bookings = await storage.getBookingsByCustomer(customerId);
@@ -10594,29 +10622,17 @@ app.post("/api/business/setup", async (req, res) => {
     }
   });
 
-  // Create a new booking
-  app.post('/api/bookings', async (req, res) => {
-    try {
-      const booking = await storage.createBooking(req.body);
-      
-      // Increment service request count for Popular tag
-      if (booking.serviceId) {
-        await storage.incrementServiceRequestCount(booking.serviceId);
-        await storage.recalculatePopularItems(booking.businessId);
-      }
-
-      res.status(201).json(booking);
-    } catch (error) {
-      console.error('Error creating booking:', error);
-      res.status(500).json({ error: 'Failed to create booking' });
-    }
-  });
-
-  // Update booking status
-  app.put('/api/bookings/:id/status', async (req, res) => {
+  // Update booking status (PUT variant)
+  app.put('/api/bookings/:id/status', authMiddleware, async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       const { status } = req.body;
+
+      const validStatuses = ['PENDING', 'CONFIRMED', 'CANCELLED', 'COMPLETED', 'NO_SHOW'];
+      if (!status || !validStatuses.includes(status)) {
+        return res.status(400).json({ error: 'Invalid or missing status' });
+      }
+
       const booking = await storage.updateBookingStatus(id, status);
       res.json(booking);
     } catch (error) {
