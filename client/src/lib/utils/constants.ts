@@ -47,26 +47,26 @@ export const WELLNESS_SUB_TABS = [
   { id: "FITNESS", label: "Fitness" }
 ];
 
-// Wellness - Beauty Categories (Spa, Salon, Barber, Cosmetics, Tailor)
+// Wellness - Beauty Categories (using actual DB enum values)
 export const BEAUTY_CATEGORIES = [
-  { id: "SPA", label: "Spa" },
-  { id: "SALON", label: "Salon" },
-  { id: "BARBER", label: "Barber" },
-  { id: "COSMETICS", label: "Cosmetics" },
-  { id: "TAILOR", label: "Tailor" }
+  { id: "SPA_WELLNESS", label: "Spa & Wellness" },
+  { id: "BEAUTY", label: "Beauty & Salon" },
+  { id: "MASSAGE", label: "Massage" },
+  { id: "TAILORING", label: "Tailor" }
 ];
 
-// Wellness - Care Categories (Clinic, Gym, Special Care)
+// Wellness - Care Categories (using actual DB enum values)
 export const CARE_CATEGORIES = [
-  { id: "CLINIC", label: "Clinic" },
-  { id: "GYM", label: "Gym" },
-  { id: "SPECIAL_CARE", label: "Special Care" }
+  { id: "OTHER_SERVICES", label: "Health & Clinic" },
+  { id: "CHILDCARE", label: "Childcare" },
+  { id: "PETCARE", label: "Pet Care" }
 ];
 
-// Wellness - Fitness Categories (Gym, Sports)
+// Wellness - Fitness Categories (using actual DB enum values)
 export const FITNESS_CATEGORIES = [
-  { id: "GYM", label: "Gym" },
-  { id: "SPORTS", label: "Sports" }
+  { id: "FITNESS", label: "Gym & Fitness" },
+  { id: "YOGA", label: "Yoga & Sports" },
+  { id: "DIVE_SHOPS", label: "Dive & Water Sports" }
 ];
 
 // Rentals Sub-tabs (Vehicles and Housing only per spec)

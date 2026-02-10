@@ -215,18 +215,19 @@ export default function ServicesPage() {
   // Get icon for category
   const getCategoryIcon = (categoryId: string) => {
     const iconMap: Record<string, any> = {
-      // Beauty (new structure)
-      'SPA': Heart,
-      'SALON': Scissors,
-      'BARBER': Scissors,
-      'COSMETICS': Sparkles,
-      'TAILOR': Shirt,
-      // Care (new structure)
-      'CLINIC': Stethoscope,
-      'SPECIAL_CARE': Heart,
-      // Fitness (new structure)
-      'GYM': Dumbbell,
-      'SPORTS': Activity,
+      // Beauty (DB enum values)
+      'SPA_WELLNESS': Heart,
+      'BEAUTY': Scissors,
+      'MASSAGE': Sparkles,
+      'TAILORING': Shirt,
+      // Care (DB enum values)
+      'OTHER_SERVICES': Stethoscope,
+      'CHILDCARE': Heart,
+      'PETCARE': Activity,
+      // Fitness (DB enum values)
+      'FITNESS': Dumbbell,
+      'YOGA': Activity,
+      'DIVE_SHOPS': Activity,
       // Vehicles
       'CAR_RENTAL': Car,
       'MOTORBIKE_RENTAL': Bike,
@@ -291,17 +292,17 @@ export default function ServicesPage() {
       
       // Tab-specific filtering
       if (activeTab === 'WELLNESS') {
-        // Wellness sub-tab category filtering
+        // Wellness sub-tab category filtering using actual DB enum values
         const wellnessCategories = {
-          'BEAUTY': ['SPA', 'SALON', 'BARBER', 'COSMETICS', 'TAILOR'],
-          'CARE': ['CLINIC', 'GYM', 'SPECIAL_CARE'],
-          'FITNESS': ['GYM', 'SPORTS']
+          'BEAUTY': ['SPA_WELLNESS', 'BEAUTY', 'TAILORING', 'MASSAGE'],
+          'CARE': ['CHILDCARE', 'PETCARE', 'OTHER_SERVICES'],
+          'FITNESS': ['FITNESS', 'YOGA', 'DIVE_SHOPS']
         };
         const validCategories = wellnessCategories[activeSubTab as keyof typeof wellnessCategories] || [];
         const hasWellnessCategory = service.categories?.some((cat: string) => validCategories.includes(cat));
         if (!hasWellnessCategory && validCategories.length > 0) return false;
         
-        // Category filter for selected category within wellness
+        // Category filter for selected category within wellness (IDs now match DB enums directly)
         if (selectedCategory) {
           if (!service.categories?.includes(selectedCategory)) return false;
         }
