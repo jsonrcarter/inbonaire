@@ -1295,11 +1295,12 @@ function ServiceCard({ service, onBook, onViewDetails }: ServiceCardProps) {
           <Button 
             onClick={(e) => {
               e.stopPropagation();
-              onBook();
+              onViewDetails();
             }}
-            data-testid={`service-book-${service.id}`}
+            data-testid={`service-add-cart-${service.id}`}
           >
-            Book Now
+            <ShoppingCart className="h-4 w-4 mr-2" />
+            Add to Cart
           </Button>
         </div>
       </div>

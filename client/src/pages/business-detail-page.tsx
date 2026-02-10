@@ -11,6 +11,7 @@ import { usePremiumStatus } from "@/hooks/use-premium-status";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { Heart } from "lucide-react";
 import { BookingCalendar } from "@/components/booking-calendar";
+import { ServiceAppointment } from "@/components/service-appointment";
 import { RestaurantLayout } from "@/components/business-layouts/restaurant-layout";
 import { RetailLayout } from "@/components/business-layouts/retail-layout";
 import { ServiceLayout } from "@/components/business-layouts/service-layout";
@@ -581,20 +582,30 @@ export default function BusinessDetailPage() {
         </div>
       )}
 
-      {/* Booking Dialog */}
-      <Dialog open={isBookingOpen} onOpenChange={setIsBookingOpen}>
-        <DialogContent className="max-w-4xl max-h-[90vh] overflow-auto">
-          <DialogHeader>
-            <DialogTitle>Book with {business?.name}</DialogTitle>
-          </DialogHeader>
-          <BookingCalendar
-            businessId={parseInt(id || '0')}
-            businessName={business?.name || ''}
-            isOpen={isBookingOpen}
-            onClose={() => setIsBookingOpen(false)}
-          />
-        </DialogContent>
-      </Dialog>
+      {/* Booking Dialog - Use ServiceAppointment wizard for SERVICE businesses, BookingCalendar for others */}
+      {business?.businessType === 'SERVICE' ? (
+        <ServiceAppointment
+          businessId={parseInt(id || '0')}
+          businessName={business?.name || ''}
+          isOpen={isBookingOpen}
+          onClose={() => setIsBookingOpen(false)}
+          allowPayment={true}
+        />
+      ) : (
+        <Dialog open={isBookingOpen} onOpenChange={setIsBookingOpen}>
+          <DialogContent className="max-w-4xl max-h-[90vh] overflow-auto">
+            <DialogHeader>
+              <DialogTitle>Book with {business?.name}</DialogTitle>
+            </DialogHeader>
+            <BookingCalendar
+              businessId={parseInt(id || '0')}
+              businessName={business?.name || ''}
+              isOpen={isBookingOpen}
+              onClose={() => setIsBookingOpen(false)}
+            />
+          </DialogContent>
+        </Dialog>
+      )}
 
       {/* Editor Modals - Only rendered for owners */}
       {isOwner && business && (
