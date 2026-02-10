@@ -70,6 +70,17 @@ interface TimeSlot {
   staffId?: number;
 }
 
+export interface ScheduleResult {
+  serviceId: number;
+  serviceName: string;
+  staffId?: number;
+  staffName?: string;
+  date: string;
+  time: string;
+  duration: number;
+  price: number;
+}
+
 interface ServiceAppointmentProps {
   businessId: number;
   businessName: string;
@@ -78,9 +89,12 @@ interface ServiceAppointmentProps {
   services?: Service[];
   staff?: StaffMember[];
   onSuccess?: (appointment: AppointmentDetails) => void;
+  onScheduleComplete?: (result: ScheduleResult) => void;
+  mode?: 'book' | 'schedule';
   allowPayment?: boolean;
   depositRequired?: boolean;
   depositAmount?: number;
+  preselectedServiceId?: number;
 }
 
 interface AppointmentDetails {
@@ -122,9 +136,12 @@ export function ServiceAppointment({
   services = DEFAULT_SERVICES,
   staff = DEFAULT_STAFF,
   onSuccess,
+  onScheduleComplete,
+  mode = 'book',
   allowPayment = true,
   depositRequired = false,
   depositAmount = 20,
+  preselectedServiceId,
 }: ServiceAppointmentProps) {
   const { user } = useAuth();
   const { toast } = useToast();
@@ -155,6 +172,16 @@ export function ServiceAppointment({
       }));
     }
   }, [isOpen, user]);
+
+  useEffect(() => {
+    if (isOpen && preselectedServiceId && services.length > 0) {
+      const svc = services.find(s => s.id === preselectedServiceId);
+      if (svc) {
+        setSelectedService(svc);
+        setStep(2);
+      }
+    }
+  }, [isOpen, preselectedServiceId, services]);
 
   const categories = Array.from(new Set(services.map(s => s.category).filter((c): c is string => Boolean(c))));
 
@@ -349,12 +376,14 @@ export function ServiceAppointment({
     <Dialog open={isOpen} onOpenChange={handleClose}>
       <DialogContent className="max-w-xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Book an Appointment</DialogTitle>
+          <DialogTitle>{mode === 'schedule' ? 'Schedule Service' : 'Book an Appointment'}</DialogTitle>
           <DialogDescription>{businessName}</DialogDescription>
         </DialogHeader>
 
         <div className="flex items-center justify-between mb-4">
-          {["Service", "Staff", "Time", "Details"].map((label, i) => (
+          {(mode === 'schedule' ? ["Service", "Staff", "Time"] : ["Service", "Staff", "Time", "Details"]).map((label, i) => {
+            const stepLabels = mode === 'schedule' ? ["Service", "Staff", "Time"] : ["Service", "Staff", "Time", "Details"];
+            return (
             <div key={label} className="flex items-center">
               <div
                 className={cn(
@@ -368,11 +397,12 @@ export function ServiceAppointment({
               >
                 {step > i + 1 ? <CheckCircle2 className="w-4 h-4" /> : i + 1}
               </div>
-              {i < 3 && (
+              {i < stepLabels.length - 1 && (
                 <div className={cn("w-8 h-0.5 mx-1", step > i + 1 ? "bg-green-500" : "bg-muted")} />
               )}
             </div>
-          ))}
+            );
+          })}
         </div>
 
         {step === 1 && (
@@ -580,11 +610,32 @@ export function ServiceAppointment({
                 Back
               </Button>
               <Button
-                onClick={() => setStep(4)}
+                onClick={() => {
+                  if (mode === 'schedule' && selectedService && selectedDate && selectedTime) {
+                    const result: ScheduleResult = {
+                      serviceId: selectedService.id,
+                      serviceName: selectedService.name,
+                      staffId: selectedStaff?.id,
+                      staffName: selectedStaff?.name,
+                      date: format(selectedDate, "yyyy-MM-dd"),
+                      time: selectedTime,
+                      duration: selectedService.duration,
+                      price: selectedService.price,
+                    };
+                    onScheduleComplete?.(result);
+                    handleClose();
+                    toast({
+                      title: "Added to Cart",
+                      description: `${selectedService.name} on ${format(selectedDate, "MMM d")} at ${selectedTime}`,
+                    });
+                  } else {
+                    setStep(4);
+                  }
+                }}
                 disabled={!selectedDate || !selectedTime}
                 className="flex-1"
               >
-                Continue <ChevronRight className="w-4 h-4 ml-1" />
+                {mode === 'schedule' ? 'Add to Cart' : 'Continue'} <ChevronRight className="w-4 h-4 ml-1" />
               </Button>
             </div>
           </div>

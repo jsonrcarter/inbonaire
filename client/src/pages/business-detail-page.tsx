@@ -159,7 +159,8 @@ export default function BusinessDetailPage() {
       id: item.id,
       name: item.name,
       price: Number(item.price),
-      quantity: item.quantity
+      quantity: item.quantity,
+      appointment: item.appointment,
     }));
   };
 

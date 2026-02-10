@@ -48,6 +48,14 @@ export interface CheckoutItem {
   price: number;
   quantity: number;
   note?: string;
+  appointment?: {
+    date: string;
+    time: string;
+    staffId?: number;
+    staffName?: string;
+    duration: number;
+    serviceId: number;
+  };
 }
 
 export interface PoolMember {
@@ -491,7 +499,6 @@ export function CheckoutWizard({
       types.push(
         { value: 'online-booking', label: 'Online Booking', icon: CalendarIcon, available: !!capabilities.enableOnlineBooking },
         { value: 'mobile-service', label: 'Mobile Service', icon: Wrench, available: !!capabilities.enableMobileService },
-        { value: 'pool-sharing', label: 'Pool Sharing', icon: Users, available: true },
         { value: 'gift', label: 'Send Gift', icon: Gift, available: giftAvailable }
       );
     } else if (capabilities.businessType === 'SHOP') {
@@ -765,6 +772,34 @@ export function CheckoutWizard({
         transactionId = apiOrder.order?.orderNumber || apiOrder.orderNumber || transactionId;
         
         queryClient.invalidateQueries({ queryKey: ['/api/user/orders'] });
+        
+        const appointmentItems = items.filter(item => item.appointment);
+        for (const item of appointmentItems) {
+          try {
+            const appt = item.appointment!;
+            const [hours, minutes] = appt.time.split(':').map(Number);
+            const startDate = new Date(appt.date);
+            startDate.setHours(hours || 0, minutes || 0, 0, 0);
+            const endDate = new Date(startDate.getTime() + appt.duration * 60 * 1000);
+
+            await apiRequest('POST', '/api/bookings', {
+              businessId: businessId,
+              serviceId: appt.serviceId,
+              staffId: appt.staffId || null,
+              startTime: startDate.toISOString(),
+              endTime: endDate.toISOString(),
+              status: 'PENDING',
+              notes: orderNotes || '',
+              fullName: customerName || user?.fullName || user?.username || '',
+              phone: customerPhone || user?.phoneNumber || '',
+              email: user?.email || '',
+              totalAmount: item.price.toString(),
+            });
+          } catch (bookingError) {
+            console.error('Failed to create booking:', bookingError);
+          }
+        }
+        queryClient.invalidateQueries({ queryKey: ['/api/bookings'] });
         
         if (showPoolMode && apiOrder.poolShare) {
           toast({ title: "Pool Order Created", description: `Share code ${apiOrder.poolShare.code} with friends to split the bill` });
@@ -1070,6 +1105,22 @@ TOTAL: ${formatCurrency(total)}
                           <div className="flex-1">
                             <p className="font-medium text-sm">{item.name}</p>
                             <p className="text-sm text-muted-foreground">{formatCurrency(item.price)} each</p>
+                            {item.appointment && (
+                              <div className="text-xs text-muted-foreground mt-1 space-y-0.5">
+                                <div className="flex items-center gap-1">
+                                  <CalendarIcon className="h-3 w-3" />
+                                  <span>{item.appointment.date}</span>
+                                  <Clock className="h-3 w-3 ml-1" />
+                                  <span>{item.appointment.time}</span>
+                                </div>
+                                {item.appointment.staffName && (
+                                  <div className="flex items-center gap-1">
+                                    <span>Staff: {item.appointment.staffName}</span>
+                                  </div>
+                                )}
+                                <div className="text-xs">{item.appointment.duration} min</div>
+                              </div>
+                            )}
                             {/* Show note preview if exists */}
                             {(itemNotes[item.id] || item.note) && !expandedNotes.has(item.id) && (
                               <p className="text-xs text-muted-foreground mt-1 italic truncate max-w-[180px]">

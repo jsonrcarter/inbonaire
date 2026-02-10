@@ -1,6 +1,15 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 
+export interface AppointmentMeta {
+  date: string;
+  time: string;
+  staffId?: number;
+  staffName?: string;
+  duration: number;
+  serviceId: number;
+}
+
 export interface CartItem {
   id: string;
   menuItemId: number;
@@ -12,6 +21,7 @@ export interface CartItem {
   imageUrl?: string;
   modifiers?: Array<{ name: string; price: number }>;
   notes?: string;
+  appointment?: AppointmentMeta;
 }
 
 interface CartStore {
@@ -44,10 +54,19 @@ export const useCartStore = create<CartStore>()(
       
       addItem: (item) => {
         const id = `${item.menuItemId}-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+        
+        if (item.appointment) {
+          set(state => ({
+            items: [...state.items, { ...item, id, quantity: 1 }]
+          }));
+          return;
+        }
+        
         const existingItem = get().items.find(
           i => i.menuItemId === item.menuItemId && 
                i.businessId === item.businessId &&
-               JSON.stringify(i.modifiers) === JSON.stringify(item.modifiers)
+               JSON.stringify(i.modifiers) === JSON.stringify(item.modifiers) &&
+               !i.appointment
         );
         
         if (existingItem) {

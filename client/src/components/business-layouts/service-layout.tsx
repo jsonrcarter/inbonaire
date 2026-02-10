@@ -13,6 +13,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/use-auth";
 import { SpecialOfferSection } from "@/components/special-offer-section";
 import { SendGiftPopup } from "@/components/send-gift-popup";
+import { ServiceAppointment, ScheduleResult } from "@/components/service-appointment";
 import { 
   Calendar, 
   Clock, 
@@ -209,6 +210,8 @@ export function ServiceLayout({
   const [serviceQuantity, setServiceQuantity] = useState(1);
   const [showGiftPopup, setShowGiftPopup] = useState(false);
   const [giftItem, setGiftItem] = useState<{name: string; price: string; imageUrl?: string; id: number; type: 'service' | 'product'} | null>(null);
+  const [showScheduleWizard, setShowScheduleWizard] = useState(false);
+  const [scheduleServiceId, setScheduleServiceId] = useState<number | undefined>(undefined);
   
   // Business switch warning state
   const [showBusinessSwitchWarning, setShowBusinessSwitchWarning] = useState(false);
@@ -981,23 +984,14 @@ export function ServiceLayout({
                           });
                           return;
                         }
-                        handleAddToCartWithWarning(() => {
-                          cartStore.addItem({
-                            menuItemId: selectedService.id,
-                            name: selectedService.name,
-                            price: parseFloat(selectedService.price),
-                            quantity: serviceQuantity,
-                            businessId: business.id,
-                            businessName: business.name,
-                            imageUrl: selectedService.imageUrl,
-                          });
-                          setShowServiceDetails(false);
-                        });
+                        setScheduleServiceId(selectedService.id);
+                        setShowServiceDetails(false);
+                        setShowScheduleWizard(true);
                       }}
                       data-testid="service-add-to-cart-button"
                     >
-                      <ShoppingCart className="h-4 w-4 mr-2" />
-                      Add to Cart
+                      <Calendar className="h-4 w-4 mr-2" />
+                      Schedule & Add to Cart
                     </Button>
                     <Button
                       variant="outline"
@@ -1232,6 +1226,39 @@ export function ServiceLayout({
         onCancel={() => {
           setShowBusinessSwitchWarning(false);
           setPendingCartAction(null);
+        }}
+      />
+
+      <ServiceAppointment
+        businessId={business.id}
+        businessName={business.name}
+        isOpen={showScheduleWizard}
+        onClose={() => {
+          setShowScheduleWizard(false);
+          setScheduleServiceId(undefined);
+        }}
+        mode="schedule"
+        preselectedServiceId={scheduleServiceId}
+        onScheduleComplete={(result: ScheduleResult) => {
+          handleAddToCartWithWarning(() => {
+            cartStore.addItem({
+              menuItemId: result.serviceId,
+              name: result.serviceName,
+              price: result.price,
+              quantity: 1,
+              businessId: business.id,
+              businessName: business.name,
+              imageUrl: selectedService?.imageUrl,
+              appointment: {
+                date: result.date,
+                time: result.time,
+                staffId: result.staffId,
+                staffName: result.staffName,
+                duration: result.duration,
+                serviceId: result.serviceId,
+              },
+            });
+          });
         }}
       />
     </div>
