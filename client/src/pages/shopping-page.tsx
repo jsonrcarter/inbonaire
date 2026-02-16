@@ -181,7 +181,7 @@ export default function ShoppingPage() {
               
               <div className="flex gap-3 overflow-x-auto pb-2 -mx-4 px-4 scrollbar-thin scrollbar-thumb-muted-foreground/20 scrollbar-track-transparent">
                 {sortedRealDeals.map((deal: any) => (
-                  <div key={deal.id} className="flex-shrink-0">
+                  <div key={deal.id} className="flex-shrink-0 w-[240px] sm:w-[280px] lg:w-[320px]">
                     <SpecialOfferCard
                       deal={deal}
                       businessType="SHOP"

@@ -414,7 +414,7 @@ export default function ServicesPage() {
                 </div>
               ) : serviceDeals.length > 0 ? (
                 serviceDeals.slice(0, 4).map((deal: any) => (
-                  <div key={deal.id} className="flex-shrink-0">
+                  <div key={deal.id} className="flex-shrink-0 w-[240px] sm:w-[280px] lg:w-[320px]">
                     <SpecialOfferCard
                       deal={deal}
                       businessType="SERVICE"
