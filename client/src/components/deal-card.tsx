@@ -131,28 +131,28 @@ export function DealCard({ deal, hideDietaryFilters = false, usePopup = true, bu
           </div>
         )}
 
-        <div className="absolute bottom-2 left-2 flex items-center gap-1.5">
+      </div>
+
+      <div className="p-3 bg-card">
+        <div className="flex items-center gap-2 mb-2">
           {deal.business.logo ? (
             <img
               src={deal.business.logo}
               alt={deal.business.name}
-              className="w-7 h-7 rounded-full object-cover border-2 border-white/80 shadow-sm"
+              className="w-7 h-7 rounded-full object-cover border-2 border-border shadow-sm flex-shrink-0"
             />
           ) : (
-            <div className="w-7 h-7 rounded-full bg-white/90 flex items-center justify-center text-xs font-bold text-purple-600 border-2 border-white/80 shadow-sm">
+            <div className="w-7 h-7 rounded-full bg-primary/10 flex items-center justify-center text-xs font-bold text-primary border-2 border-border shadow-sm flex-shrink-0">
               {deal.business.name.charAt(0)}
             </div>
           )}
-          <span className="text-white text-xs font-semibold drop-shadow-md truncate max-w-[140px]">
+          <span className="text-sm font-semibold text-card-foreground truncate">
             {deal.business.name}
           </span>
           {deal.business.isPremium && (
             <PremiumTag isPremium={true} size="sm" />
           )}
         </div>
-      </div>
-
-      <div className="p-3 bg-card">
         <h4 className="font-bold text-sm text-card-foreground line-clamp-1">{deal.title}</h4>
         {deal.description && (
           <p className="text-xs text-muted-foreground line-clamp-1 mt-0.5">

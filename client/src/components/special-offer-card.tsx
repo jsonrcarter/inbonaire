@@ -46,6 +46,13 @@ interface Deal {
   colorTheme?: string;
   durationDays?: number;
   isActive?: boolean;
+  business?: {
+    id: number;
+    name: string;
+    isPremium?: boolean;
+    logo?: string;
+  };
+  businessId?: number;
 }
 
 interface SpecialOfferCardProps {
@@ -87,6 +94,8 @@ export function SpecialOfferCard({
   const image = offer?.image ?? deal?.imageUrl;
   const validUntil = offer?.validUntil ?? deal?.validUntil;
   const colorTheme = deal?.colorTheme;
+  const businessName = deal?.business?.name || offer?.businessName;
+  const businessLogo = deal?.business?.logo;
   
   // Calculate prices
   const originalTotal = offer?.originalTotalPrice ?? 
@@ -179,6 +188,18 @@ export function SpecialOfferCard({
           )}
         </div>
         <CardContent className="p-3 bg-card">
+          {businessName && (
+            <div className="flex items-center gap-1.5 mb-1.5">
+              {businessLogo ? (
+                <img src={businessLogo} alt={businessName} className="w-5 h-5 rounded-full object-cover border border-border flex-shrink-0" />
+              ) : (
+                <div className="w-5 h-5 rounded-full bg-primary/10 flex items-center justify-center text-[10px] font-bold text-primary border border-border flex-shrink-0">
+                  {businessName.charAt(0)}
+                </div>
+              )}
+              <span className="text-xs font-medium text-muted-foreground truncate">{businessName}</span>
+            </div>
+          )}
           <h4 className="font-bold text-sm line-clamp-1">{name}</h4>
           <div className="flex items-center gap-2 mt-1">
             {originalTotal > 0 && (
@@ -266,6 +287,18 @@ export function SpecialOfferCard({
       </div>
       
       <CardContent className="p-3 bg-card">
+        {businessName && (
+          <div className="flex items-center gap-2 mb-2">
+            {businessLogo ? (
+              <img src={businessLogo} alt={businessName} className="w-6 h-6 rounded-full object-cover border border-border flex-shrink-0" />
+            ) : (
+              <div className="w-6 h-6 rounded-full bg-primary/10 flex items-center justify-center text-xs font-bold text-primary border border-border flex-shrink-0">
+                {businessName.charAt(0)}
+              </div>
+            )}
+            <span className="text-sm font-medium text-card-foreground truncate">{businessName}</span>
+          </div>
+        )}
         <div className="mb-2">
           <h3 className="font-bold text-base text-card-foreground line-clamp-1">{name}</h3>
           {description && (
