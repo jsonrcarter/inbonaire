@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -16,7 +16,9 @@ import {
   ChevronLeft,
   ChevronRight,
   ExternalLink,
-  Trash2
+  Trash2,
+  ImageIcon,
+  Users
 } from "lucide-react";
 import { format } from "date-fns";
 import { useLocation } from "wouter";
@@ -60,6 +62,8 @@ interface AlbumDetails {
   status: string;
   averageRating?: number;
   ratingCount?: number;
+  bannerGradient?: string;
+  organizerImageUrl?: string;
   event: {
     id: number;
     title: string;
@@ -81,6 +85,8 @@ const DEMO_ALBUM_DATA: Record<number, AlbumDetails> = {
     status: "ACTIVE",
     averageRating: 4.7,
     ratingCount: 32,
+    bannerGradient: "from-orange-400 via-rose-400 to-pink-500",
+    organizerImageUrl: "",
     event: {
       id: -1,
       title: "Bonaire Beach Festival",
@@ -105,6 +111,8 @@ const DEMO_ALBUM_DATA: Record<number, AlbumDetails> = {
     status: "ACTIVE",
     averageRating: 4.9,
     ratingCount: 56,
+    bannerGradient: "from-violet-500 via-purple-500 to-indigo-600",
+    organizerImageUrl: "",
     event: {
       id: -2,
       title: "Carnival Parade Bonaire",
@@ -129,6 +137,8 @@ const DEMO_ALBUM_DATA: Record<number, AlbumDetails> = {
     status: "ACTIVE",
     averageRating: 4.5,
     ratingCount: 18,
+    bannerGradient: "from-emerald-400 via-teal-400 to-cyan-500",
+    organizerImageUrl: "",
     event: {
       id: -3,
       title: "Sunset Yoga Gathering",
@@ -222,10 +232,14 @@ export function VibesAlbumModal({ open, onOpenChange, albumId, eventTitle, isDem
 
   const selectedPhoto = selectedPhotoIndex !== null && album?.photos ? album.photos[selectedPhotoIndex] : null;
 
+  const totalLikes = album?.photos.reduce((sum, p) => sum + p.likeCount, 0) || 0;
+  const totalViews = album?.photos.reduce((sum, p) => sum + p.viewCount, 0) || 0;
+
   return (
     <>
       <Dialog open={open && selectedPhotoIndex === null} onOpenChange={onOpenChange}>
-        <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto" data-testid="dialog-vibes-album">
+        <DialogContent className="max-w-5xl max-h-[90vh] overflow-y-auto p-0" data-testid="dialog-vibes-album">
+          <DialogTitle className="sr-only">{eventTitle}</DialogTitle>
           {!isDemo && isLoading ? (
             <div className="flex items-center justify-center py-12">
               <div className="text-center">
@@ -234,117 +248,178 @@ export function VibesAlbumModal({ open, onOpenChange, albumId, eventTitle, isDem
               </div>
             </div>
           ) : album && album.event ? (
-            <div className="space-y-6">
-              <Card className="p-4 bg-gradient-to-r from-orange-50 to-orange-100 dark:from-orange-950 dark:to-orange-900">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <Avatar className="h-12 w-12">
-                      <AvatarFallback className="bg-orange-200 text-orange-800">
-                        {album.event.organizer.charAt(0).toUpperCase()}
-                      </AvatarFallback>
-                    </Avatar>
-                    <div>
-                      <h3 className="font-semibold">{album.event.organizer}</h3>
-                      <p className="text-sm text-muted-foreground">Event Organizer</p>
+            <div>
+              {/* EVENT BANNER */}
+              <div className={`relative w-full aspect-[21/9] md:aspect-[3/1] bg-gradient-to-br ${album.bannerGradient || 'from-orange-400 via-rose-400 to-pink-500'} overflow-hidden`}>
+                {album.coverPhotoUrl ? (
+                  <img
+                    src={album.coverPhotoUrl}
+                    alt={album.event.title}
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  <div className="absolute inset-0 flex items-center justify-center">
+                    <div className="text-center text-white">
+                      <ImageIcon className="h-10 w-10 mx-auto mb-3 opacity-40" />
+                      <h1 className="text-2xl sm:text-3xl md:text-4xl font-bold drop-shadow-lg px-4">
+                        {album.event.title}
+                      </h1>
+                      <div className="flex items-center justify-center gap-2 mt-2 text-white/80 text-sm">
+                        <Calendar className="h-4 w-4" />
+                        <span>{format(new Date(album.event.startDate), 'MMMM d, yyyy')}</span>
+                      </div>
                     </div>
                   </div>
-                  {album.event.businessId && (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => navigate(`/business/${album.event.businessId}`)}
-                      data-testid="button-view-organizer-profile"
-                    >
-                      <ExternalLink className="h-4 w-4 mr-2" />
-                      View Profile
-                    </Button>
-                  )}
-                </div>
-              </Card>
-
-              <div>
-                <h2 className="text-2xl font-bold mb-2">{album.event.title}</h2>
-                <div className="flex flex-wrap gap-4 text-sm text-muted-foreground mb-2">
-                  <div className="flex items-center gap-1">
-                    <Calendar className="h-4 w-4" />
-                    <span>{format(new Date(album.event.startDate), 'MMMM d, yyyy')}</span>
-                  </div>
-                  <div className="flex items-center gap-1">
-                    <MapPin className="h-4 w-4" />
-                    <span>{album.event.location}</span>
-                  </div>
-                </div>
-                
-                <div className="flex items-center gap-2">
-                  <div className="flex items-center">
-                    {[1, 2, 3, 4, 5].map((star) => (
-                      <Star
-                        key={star}
-                        className={`h-4 w-4 ${
-                          star <= (album.averageRating || 0)
-                            ? 'fill-yellow-400 text-yellow-400'
-                            : 'fill-muted text-muted-foreground'
-                        }`}
-                      />
-                    ))}
-                  </div>
-                  <span className="text-sm text-muted-foreground">
-                    {album.averageRating ? album.averageRating.toFixed(1) : '—'} ({album.ratingCount || 0} ratings)
-                  </span>
+                )}
+                <Badge className="absolute top-3 right-3 bg-black/60 text-white border-none text-xs">
+                  {album.event.category}
+                </Badge>
+                <div className="absolute bottom-3 left-3 flex items-center gap-3">
+                  <Badge variant="secondary" className="bg-black/60 text-white border-none gap-1">
+                    <ImageIcon className="h-3 w-3" />
+                    {album.photoCount} photos
+                  </Badge>
+                  <Badge variant="secondary" className="bg-black/60 text-white border-none gap-1">
+                    <Heart className="h-3 w-3" />
+                    {totalLikes}
+                  </Badge>
+                  <Badge variant="secondary" className="bg-black/60 text-white border-none gap-1">
+                    <Eye className="h-3 w-3" />
+                    {totalViews}
+                  </Badge>
                 </div>
               </div>
 
-              <div>
-                <h3 className="text-lg font-semibold mb-3">
-                  Photos ({album.photos.length})
-                </h3>
-                {album.photos.length === 0 ? (
-                  <div className="text-center py-12 text-muted-foreground">
-                    <p>No photos uploaded yet</p>
+              {/* ORGANIZER + EVENT DETAILS - responsive 2-column on md+ */}
+              <div className="p-4 md:p-6">
+                <div className="flex flex-col md:flex-row gap-6">
+                  {/* LEFT: Event Info (on desktop this is the larger column) */}
+                  <div className="flex-1 md:order-1 order-2">
+                    <h2 className="text-xl sm:text-2xl font-bold mb-3">{album.event.title}</h2>
+                    <div className="space-y-2 text-sm text-muted-foreground mb-4">
+                      <div className="flex items-center gap-2">
+                        <Calendar className="h-4 w-4 text-orange-500" />
+                        <span>{format(new Date(album.event.startDate), 'EEEE, MMMM d, yyyy')}</span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <MapPin className="h-4 w-4 text-orange-500" />
+                        <span>{album.event.location}</span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <Users className="h-4 w-4 text-orange-500" />
+                        <span>{album.ratingCount || 0} attendees rated this event</span>
+                      </div>
+                    </div>
+                    
+                    <div className="flex items-center gap-2 mb-4">
+                      <div className="flex items-center">
+                        {[1, 2, 3, 4, 5].map((star) => (
+                          <Star
+                            key={star}
+                            className={`h-4 w-4 ${
+                              star <= (album.averageRating || 0)
+                                ? 'fill-yellow-400 text-yellow-400'
+                                : 'fill-muted text-muted-foreground'
+                            }`}
+                          />
+                        ))}
+                      </div>
+                      <span className="text-sm text-muted-foreground">
+                        {album.averageRating ? album.averageRating.toFixed(1) : '—'} ({album.ratingCount || 0} ratings)
+                      </span>
+                    </div>
                   </div>
-                ) : (
-                  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
-                    {album.photos.map((photo, index) => {
-                      const isDemoPhoto = photo.id < 0;
-                      const gradient = DEMO_GRADIENTS[index % DEMO_GRADIENTS.length];
-                      return (
-                        <div
-                          key={photo.id}
-                          className="relative aspect-square cursor-pointer group overflow-hidden rounded-lg"
-                          onClick={() => handlePhotoClick(index)}
-                          data-testid={`photo-thumbnail-${photo.id}`}
-                        >
-                          {isDemoPhoto ? (
-                            <div className={`w-full h-full bg-gradient-to-br ${gradient} flex items-center justify-center`}>
-                              <span className="text-white/80 text-xs text-center px-2 font-medium drop-shadow">
-                                {photo.caption || "Demo photo"}
-                              </span>
-                            </div>
+
+                  {/* RIGHT: Organizer Card */}
+                  <div className="md:w-72 md:order-2 order-1">
+                    <Card className="p-4 bg-gradient-to-r from-orange-50 to-orange-100 dark:from-orange-950 dark:to-orange-900">
+                      <div className="flex items-center gap-4">
+                        <Avatar className="h-20 w-20 shrink-0 border-2 border-orange-300">
+                          {album.organizerImageUrl ? (
+                            <AvatarImage src={album.organizerImageUrl} alt={album.event.organizer} />
+                          ) : null}
+                          <AvatarFallback className="bg-orange-200 text-orange-800 text-2xl font-bold">
+                            {album.event.organizer.charAt(0).toUpperCase()}
+                          </AvatarFallback>
+                        </Avatar>
+                        <div className="min-w-0 flex-1">
+                          <h3 className="font-semibold text-base truncate">{album.event.organizer}</h3>
+                          <p className="text-xs text-muted-foreground mb-2">Event Organizer</p>
+                          {album.event.businessId ? (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              className="w-full text-xs"
+                              onClick={() => navigate(`/business/${album.event.businessId}`)}
+                              data-testid="button-view-organizer-profile"
+                            >
+                              <ExternalLink className="h-3 w-3 mr-1" />
+                              View Profile
+                            </Button>
                           ) : (
-                            <img
-                              src={photo.thumbnailKey ? (photo.thumbnailKey.startsWith('http') ? photo.thumbnailKey : `/uploads/${photo.thumbnailKey}`) : `/api/placeholder/300/300`}
-                              alt={photo.caption || 'Event photo'}
-                              className="w-full h-full object-cover transition-transform group-hover:scale-110"
-                            />
+                            <Badge variant="secondary" className="text-xs">
+                              Host
+                            </Badge>
                           )}
-                          
-                          <div className="absolute inset-0 bg-black/0 group-hover:bg-black/40 transition-colors flex items-end p-2">
-                            <div className="flex gap-3 text-white text-xs opacity-0 group-hover:opacity-100 transition-opacity">
-                              <div className="flex items-center gap-1">
-                                <Heart className="h-3 w-3" />
-                                {photo.likeCount}
+                        </div>
+                      </div>
+                    </Card>
+                  </div>
+                </div>
+
+                {/* PHOTO GALLERY */}
+                <div className="mt-6">
+                  <h3 className="text-lg font-semibold mb-3">
+                    Photos ({album.photos.length})
+                  </h3>
+                  {album.photos.length === 0 ? (
+                    <div className="text-center py-12 text-muted-foreground">
+                      <p>No photos uploaded yet</p>
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3">
+                      {album.photos.map((photo, index) => {
+                        const isDemoPhoto = photo.id < 0;
+                        const gradient = DEMO_GRADIENTS[index % DEMO_GRADIENTS.length];
+                        return (
+                          <div
+                            key={photo.id}
+                            className="relative aspect-square cursor-pointer group overflow-hidden rounded-lg"
+                            onClick={() => handlePhotoClick(index)}
+                            data-testid={`photo-thumbnail-${photo.id}`}
+                          >
+                            {isDemoPhoto ? (
+                              <div className={`w-full h-full bg-gradient-to-br ${gradient} flex items-center justify-center`}>
+                                <span className="text-white/80 text-xs text-center px-2 font-medium drop-shadow">
+                                  {photo.caption || "Demo photo"}
+                                </span>
                               </div>
-                              <div className="flex items-center gap-1">
-                                <Eye className="h-3 w-3" />
-                                {photo.viewCount}
+                            ) : (
+                              <img
+                                src={photo.thumbnailKey ? (photo.thumbnailKey.startsWith('http') ? photo.thumbnailKey : `/uploads/${photo.thumbnailKey}`) : `/api/placeholder/300/300`}
+                                alt={photo.caption || 'Event photo'}
+                                className="w-full h-full object-cover transition-transform group-hover:scale-110"
+                              />
+                            )}
+                            
+                            <div className="absolute inset-0 bg-black/0 group-hover:bg-black/40 transition-colors flex items-end p-2">
+                              <div className="flex gap-3 text-white text-xs opacity-0 group-hover:opacity-100 transition-opacity">
+                                <div className="flex items-center gap-1">
+                                  <Heart className="h-3 w-3" />
+                                  {photo.likeCount}
+                                </div>
+                                <div className="flex items-center gap-1">
+                                  <Eye className="h-3 w-3" />
+                                  {photo.viewCount}
+                                </div>
                               </div>
                             </div>
                           </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
               </div>
             </div>
           ) : (
@@ -355,10 +430,12 @@ export function VibesAlbumModal({ open, onOpenChange, albumId, eventTitle, isDem
         </DialogContent>
       </Dialog>
 
+      {/* FULL SCREEN PHOTO VIEWER - caption and info below the photo */}
       {selectedPhoto && (
         <Dialog open={true} onOpenChange={handleClosePhotoViewer}>
-          <DialogContent className="max-w-[95vw] max-h-[95vh] p-0 bg-black/95" data-testid="dialog-photo-viewer">
-            <div className="relative h-[95vh] flex flex-col">
+          <DialogContent className="max-w-[95vw] max-h-[95vh] p-0 bg-black/95 overflow-y-auto" data-testid="dialog-photo-viewer">
+            <DialogTitle className="sr-only">Photo Viewer</DialogTitle>
+            <div className="relative flex flex-col min-h-[60vh]">
               <Button
                 variant="ghost"
                 size="icon"
@@ -369,10 +446,11 @@ export function VibesAlbumModal({ open, onOpenChange, albumId, eventTitle, isDem
                 <X className="h-6 w-6" />
               </Button>
 
-              <div className="flex-1 flex items-center justify-center p-4">
+              {/* Photo Display Area */}
+              <div className="relative flex items-center justify-center p-4 pt-12 min-h-[50vh] md:min-h-[60vh]">
                 {selectedPhoto.id < 0 ? (
-                  <div className={`w-full max-w-lg aspect-square rounded-xl bg-gradient-to-br ${DEMO_GRADIENTS[(selectedPhotoIndex ?? 0) % DEMO_GRADIENTS.length]} flex items-center justify-center`}>
-                    <span className="text-white text-lg font-medium drop-shadow-lg text-center px-6">
+                  <div className={`w-full max-w-2xl aspect-[4/3] rounded-xl bg-gradient-to-br ${DEMO_GRADIENTS[(selectedPhotoIndex ?? 0) % DEMO_GRADIENTS.length]} flex items-center justify-center`}>
+                    <span className="text-white text-xl font-medium drop-shadow-lg text-center px-6">
                       {selectedPhoto.caption || "Demo photo"}
                     </span>
                   </div>
@@ -380,37 +458,61 @@ export function VibesAlbumModal({ open, onOpenChange, albumId, eventTitle, isDem
                   <img
                     src={selectedPhoto.storageKey ? (selectedPhoto.storageKey.startsWith('http') ? selectedPhoto.storageKey : `/uploads/${selectedPhoto.storageKey}`) : `/api/placeholder/800/800`}
                     alt={selectedPhoto.caption || 'Event photo'}
-                    className="max-w-full max-h-full object-contain"
+                    className="max-w-full max-h-[65vh] object-contain rounded-lg"
                   />
+                )}
+
+                {/* Navigation Arrows */}
+                {album && album.photos.length > 1 && (
+                  <>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="absolute left-2 sm:left-4 top-1/2 -translate-y-1/2 text-white hover:bg-white/20 h-10 w-10 sm:h-12 sm:w-12"
+                      onClick={handlePreviousPhoto}
+                      data-testid="button-previous-photo"
+                    >
+                      <ChevronLeft className="h-6 w-6 sm:h-8 sm:w-8" />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="absolute right-2 sm:right-4 top-1/2 -translate-y-1/2 text-white hover:bg-white/20 h-10 w-10 sm:h-12 sm:w-12"
+                      onClick={handleNextPhoto}
+                      data-testid="button-next-photo"
+                    >
+                      <ChevronRight className="h-6 w-6 sm:h-8 sm:w-8" />
+                    </Button>
+                  </>
                 )}
               </div>
 
-              <div className="bg-black/80 text-white p-4 space-y-3">
+              {/* Caption and Info - BELOW the photo */}
+              <div className="px-4 sm:px-6 pb-6 pt-2 max-w-2xl mx-auto w-full space-y-3">
                 {selectedPhoto.caption && (
-                  <p className="text-sm">{selectedPhoto.caption}</p>
+                  <p className="text-white text-base sm:text-lg font-medium text-center">
+                    {selectedPhoto.caption}
+                  </p>
                 )}
-                
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-4 text-sm">
-                    <div className="flex items-center gap-1">
-                      <Heart className="h-4 w-4" />
-                      {selectedPhoto.likeCount}
-                    </div>
-                    <div className="flex items-center gap-1">
-                      <Eye className="h-4 w-4" />
-                      {selectedPhoto.viewCount}
-                    </div>
+
+                <div className="flex items-center justify-center gap-6 text-white/80 text-sm">
+                  <div className="flex items-center gap-1.5">
+                    <Heart className="h-4 w-4" />
+                    <span>{selectedPhoto.likeCount} likes</span>
                   </div>
-                  
-                  <div className="text-sm text-muted-foreground">
+                  <div className="flex items-center gap-1.5">
+                    <Eye className="h-4 w-4" />
+                    <span>{selectedPhoto.viewCount} views</span>
+                  </div>
+                  <div className="text-white/50">
                     {selectedPhotoIndex !== null && album?.photos && 
-                      `${selectedPhotoIndex + 1} / ${album.photos.length}`
+                      `${selectedPhotoIndex + 1} of ${album.photos.length}`
                     }
                   </div>
                 </div>
 
                 {selectedPhoto.id >= 0 && (
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center justify-center gap-2 pt-1">
                     <Button
                       variant="outline"
                       size="sm"
@@ -419,7 +521,7 @@ export function VibesAlbumModal({ open, onOpenChange, albumId, eventTitle, isDem
                       className="bg-white/10 hover:bg-white/20 border-white/30 text-white"
                       data-testid={`button-like-photo-${selectedPhoto.id}`}
                     >
-                      <Heart className="h-4 w-4 mr-2" />
+                      <Heart className="h-4 w-4 mr-1.5" />
                       Like
                     </Button>
                     <Button
@@ -430,7 +532,7 @@ export function VibesAlbumModal({ open, onOpenChange, albumId, eventTitle, isDem
                       className="bg-white/10 hover:bg-white/20 border-white/30 text-white"
                       data-testid={`button-flag-photo-${selectedPhoto.id}`}
                     >
-                      <Flag className="h-4 w-4 mr-2" />
+                      <Flag className="h-4 w-4 mr-1.5" />
                       Flag
                     </Button>
                     <Button
@@ -441,39 +543,16 @@ export function VibesAlbumModal({ open, onOpenChange, albumId, eventTitle, isDem
                       className="bg-white/10 hover:bg-white/20 border-white/30 text-white"
                       data-testid={`button-delete-photo-${selectedPhoto.id}`}
                     >
-                      <Trash2 className="h-4 w-4 mr-2" />
+                      <Trash2 className="h-4 w-4 mr-1.5" />
                       Delete
                     </Button>
                   </div>
                 )}
 
-                <div className="text-xs text-muted-foreground">
+                <p className="text-xs text-white/40 text-center">
                   {selectedPhoto.id < 0 ? "Demo content" : "Uploaded by Event Attendee"}
-                </div>
+                </p>
               </div>
-
-              {album && album.photos.length > 1 && (
-                <>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="absolute left-4 top-1/2 -translate-y-1/2 text-white hover:bg-white/20 h-12 w-12"
-                    onClick={handlePreviousPhoto}
-                    data-testid="button-previous-photo"
-                  >
-                    <ChevronLeft className="h-8 w-8" />
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="absolute right-4 top-1/2 -translate-y-1/2 text-white hover:bg-white/20 h-12 w-12"
-                    onClick={handleNextPhoto}
-                    data-testid="button-next-photo"
-                  >
-                    <ChevronRight className="h-8 w-8" />
-                  </Button>
-                </>
-              )}
             </div>
           </DialogContent>
         </Dialog>
