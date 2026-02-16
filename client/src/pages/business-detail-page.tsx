@@ -509,7 +509,8 @@ export default function BusinessDetailPage() {
                 isPopular: p.isPopular || false,
                 tags: p.tags || []
               }));
-              return menuMapped.length > 0 ? menuMapped : productsMapped;
+              const merged = [...menuMapped, ...productsMapped.filter(p => !menuMapped.some(m => m.name === p.name))];
+              return merged;
             })()}
             onAddToCart={handleAddToCart}
             onAddToWishlist={(product) => {
