@@ -215,7 +215,7 @@ export default function BusinessDetailPage() {
     enabled: !!id && (business?.businessType === 'RESTAURANT' || business?.businessType === 'SHOP')
   });
 
-  // Fetch products/services for SERVICE businesses (public endpoint)
+  // Fetch products for SERVICE and SHOP businesses (public endpoint)
   const { data: businessProducts = [] } = useQuery<any[]>({
     queryKey: ['/api/businesses', id, 'products'],
     queryFn: async () => {
@@ -223,7 +223,7 @@ export default function BusinessDetailPage() {
       if (!res.ok) return [];
       return res.json();
     },
-    enabled: !!id && business?.businessType === 'SERVICE'
+    enabled: !!id && (business?.businessType === 'SERVICE' || business?.businessType === 'SHOP')
   });
 
   const serviceItems = businessProducts.map((p: any) => ({
@@ -474,23 +474,43 @@ export default function BusinessDetailPage() {
         return (
           <RetailLayout
             business={businessData}
-            products={dbMenuItems ? dbMenuItems.map((item: any) => ({
-              id: item.id,
-              businessId: businessId,
-              name: item.name,
-              description: item.description || '',
-              basePrice: Number(item.price) || 0,
-              price: item.price?.toString() || '0',
-              images: [item.imageUrl || 'https://images.unsplash.com/photo-1441986300917-64674bd600d8?w=400&h=400&fit=crop&auto=format&q=80'],
-              image: item.imageUrl,
-              category: item.categoryName || item.category || 'Products',
-              productCategoryId: item.productCategoryId || null,
-              inStock: item.isAvailable !== false,
-              stockQuantity: item.availableQuantity || 0,
-              isSpecial: item.isSpecial || false,
-              isPopular: item.isPopular || false,
-              tags: item.dietaryTags || []
-            })) : []}
+            products={(() => {
+              const menuMapped = (dbMenuItems && dbMenuItems.length > 0) ? dbMenuItems.map((item: any) => ({
+                id: item.id,
+                businessId: businessId,
+                name: item.name,
+                description: item.description || '',
+                basePrice: Number(item.price) || 0,
+                price: item.price?.toString() || '0',
+                images: [item.imageUrl || 'https://images.unsplash.com/photo-1441986300917-64674bd600d8?w=400&h=400&fit=crop&auto=format&q=80'],
+                image: item.imageUrl,
+                category: item.categoryName || item.category || 'Products',
+                productCategoryId: item.productCategoryId || null,
+                inStock: item.isAvailable !== false,
+                stockQuantity: item.availableQuantity || 0,
+                isSpecial: item.isSpecial || false,
+                isPopular: item.isPopular || false,
+                tags: item.dietaryTags || []
+              })) : [];
+              const productsMapped = businessProducts.map((p: any) => ({
+                id: p.id,
+                businessId: businessId,
+                name: p.name,
+                description: p.description || '',
+                basePrice: Number(p.price) || 0,
+                price: p.price?.toString() || '0',
+                images: [p.imageUrl || 'https://images.unsplash.com/photo-1441986300917-64674bd600d8?w=400&h=400&fit=crop&auto=format&q=80'],
+                image: p.imageUrl,
+                category: p.category || 'Products',
+                productCategoryId: null,
+                inStock: p.inStock !== false,
+                stockQuantity: p.stockQuantity || 0,
+                isSpecial: p.isSpecial || false,
+                isPopular: p.isPopular || false,
+                tags: p.tags || []
+              }));
+              return menuMapped.length > 0 ? menuMapped : productsMapped;
+            })()}
             onAddToCart={handleAddToCart}
             onAddToWishlist={(product) => {
               if (!user) {
