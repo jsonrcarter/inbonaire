@@ -111,6 +111,7 @@ import {
   qrTokens, QrToken, InsertQrToken,
   // Tour Listings
   tourListings, TourListing, InsertTourListing,
+  tourListingReviews, TourListingReview, InsertTourListingReview,
   // Staff Management
   businessEmployees, BusinessEmployee, InsertBusinessEmployee,
   employeeTimeRecords, EmployeeTimeRecord, InsertEmployeeTimeRecord,
@@ -849,6 +850,8 @@ export interface IStorage {
   createTourListing(listing: InsertTourListing): Promise<TourListing>;
   updateTourListing(id: number, data: Partial<InsertTourListing>): Promise<TourListing>;
   deleteTourListing(id: number): Promise<void>;
+  getTourListingReviews(tourListingId: number): Promise<TourListingReview[]>;
+  createTourListingReview(review: InsertTourListingReview): Promise<TourListingReview>;
 
   // ============================================================================
   // DELIVERY TRACKING SYSTEM
@@ -5464,7 +5467,14 @@ export class MemStorage implements IStorage {
   }
 
   async deleteTourListing(id: number): Promise<void> {
-    // No-op for MemStorage
+  }
+
+  async getTourListingReviews(tourListingId: number): Promise<TourListingReview[]> {
+    return [];
+  }
+
+  async createTourListingReview(review: InsertTourListingReview): Promise<TourListingReview> {
+    throw new Error("Tour listing reviews not implemented in MemStorage");
   }
 
   // ============================================================================
@@ -9554,6 +9564,20 @@ export class DatabaseStorage implements IStorage {
 
   async deleteTourListing(id: number): Promise<void> {
     await db.delete(tourListings).where(eq(tourListings.id, id));
+  }
+
+  async getTourListingReviews(tourListingId: number): Promise<TourListingReview[]> {
+    return await db.select().from(tourListingReviews)
+      .where(eq(tourListingReviews.tourListingId, tourListingId))
+      .orderBy(desc(tourListingReviews.createdAt));
+  }
+
+  async createTourListingReview(review: InsertTourListingReview): Promise<TourListingReview> {
+    const [newReview] = await db.insert(tourListingReviews).values({
+      ...review,
+      createdAt: new Date(),
+    }).returning();
+    return newReview;
   }
 
   // ==================== STAFF MANAGEMENT ====================

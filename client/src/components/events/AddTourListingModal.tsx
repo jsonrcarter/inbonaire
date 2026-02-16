@@ -11,7 +11,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
 import { apiRequest, queryClient } from '@/lib/queryClient';
-import { Loader2, Plus, Pencil, Trash2, Pause, Play, DollarSign, ImageIcon } from 'lucide-react';
+import { Loader2, Plus, Pencil, Trash2, Pause, Play, DollarSign, ImageIcon, MapPin, Link2 } from 'lucide-react';
 
 const LISTING_TYPES = [
   { value: 'TOURS', label: 'Tours' },
@@ -24,6 +24,14 @@ const LISTING_TYPES = [
   { value: 'OTHER_EXPERIENCES', label: 'Other Experiences' },
 ];
 
+const TOUR_TYPE_VALUES = ['TOURS', 'ISLAND_TOURS', 'DIVE_SITES', 'OTHER_EXPERIENCES'];
+
+interface ServiceBusiness {
+  id: number;
+  name: string;
+  logo: string | null;
+}
+
 interface TourListing {
   id: number;
   businessId: number;
@@ -32,6 +40,10 @@ interface TourListing {
   description: string;
   thumbnail: string | null;
   listingType: string;
+  location: string | null;
+  locationLat: string | null;
+  locationLng: string | null;
+  linkedBusinessId: number | null;
   isActive: boolean;
   isPaused: boolean;
   costPerDay: string;
@@ -55,10 +67,18 @@ export function AddTourListingModal({ open, onOpenChange, isAdmin, isFounder, ed
   const [description, setDescription] = useState('');
   const [thumbnail, setThumbnail] = useState('');
   const [listingType, setListingType] = useState('');
+  const [location, setLocation] = useState('');
+  const [linkedBusinessId, setLinkedBusinessId] = useState<string>('');
 
   const isFree = isAdmin || isFounder;
   const costPerDay = isFree ? 0 : 0.20;
   const isEditing = !!editListing;
+  const isTourType = TOUR_TYPE_VALUES.includes(listingType);
+
+  const { data: serviceBusinesses } = useQuery<ServiceBusiness[]>({
+    queryKey: ['/api/service-businesses'],
+    enabled: open && (isAdmin || isFounder),
+  });
 
   useEffect(() => {
     if (editListing) {
@@ -66,6 +86,8 @@ export function AddTourListingModal({ open, onOpenChange, isAdmin, isFounder, ed
       setDescription(editListing.description);
       setThumbnail(editListing.thumbnail || '');
       setListingType(editListing.listingType);
+      setLocation(editListing.location || '');
+      setLinkedBusinessId(editListing.linkedBusinessId ? String(editListing.linkedBusinessId) : '');
       setActiveTab('create');
     } else {
       resetForm();
@@ -134,6 +156,8 @@ export function AddTourListingModal({ open, onOpenChange, isAdmin, isFounder, ed
     setDescription('');
     setThumbnail('');
     setListingType('');
+    setLocation('');
+    setLinkedBusinessId('');
   };
 
   const handleSubmit = () => {
@@ -142,23 +166,22 @@ export function AddTourListingModal({ open, onOpenChange, isAdmin, isFounder, ed
       return;
     }
 
+    const payload: any = {
+      title: title.trim(),
+      description: description.trim(),
+      thumbnail: thumbnail.trim() || null,
+      listingType,
+      location: location.trim() || null,
+      linkedBusinessId: linkedBusinessId && linkedBusinessId !== 'none' ? parseInt(linkedBusinessId) : null,
+    };
+
     if (isEditing && editListing) {
       updateMutation.mutate({
         id: editListing.id,
-        data: {
-          title: title.trim(),
-          description: description.trim(),
-          thumbnail: thumbnail.trim() || null,
-          listingType,
-        },
+        data: payload,
       });
     } else {
-      createMutation.mutate({
-        title: title.trim(),
-        description: description.trim(),
-        thumbnail: thumbnail.trim() || null,
-        listingType,
-      });
+      createMutation.mutate(payload);
     }
   };
 
@@ -228,6 +251,41 @@ export function AddTourListingModal({ open, onOpenChange, isAdmin, isFounder, ed
                 </SelectContent>
               </Select>
             </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="edit-location">
+                <MapPin className="h-3 w-3 inline mr-1" />
+                Location (optional)
+              </Label>
+              <Input
+                id="edit-location"
+                value={location}
+                onChange={(e) => setLocation(e.target.value)}
+                placeholder="e.g., Kralendijk, Bonaire"
+              />
+            </div>
+
+            {(isAdmin || isFounder) && isTourType && serviceBusinesses && serviceBusinesses.length > 0 && (
+              <div className="space-y-2">
+                <Label htmlFor="edit-linkedBusiness">
+                  <Link2 className="h-3 w-3 inline mr-1" />
+                  Link to Service Business (optional)
+                </Label>
+                <Select value={linkedBusinessId} onValueChange={setLinkedBusinessId}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select a business to link" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">No linked business</SelectItem>
+                    {serviceBusinesses.map(biz => (
+                      <SelectItem key={biz.id} value={String(biz.id)}>
+                        {biz.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
 
             <div className="space-y-2">
               <Label htmlFor="edit-thumbnail">Thumbnail URL (optional)</Label>
@@ -329,6 +387,41 @@ export function AddTourListingModal({ open, onOpenChange, isAdmin, isFounder, ed
                   </SelectContent>
                 </Select>
               </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="location">
+                  <MapPin className="h-3 w-3 inline mr-1" />
+                  Location (optional)
+                </Label>
+                <Input
+                  id="location"
+                  value={location}
+                  onChange={(e) => setLocation(e.target.value)}
+                  placeholder="e.g., Kralendijk, Bonaire"
+                />
+              </div>
+
+              {(isAdmin || isFounder) && isTourType && serviceBusinesses && serviceBusinesses.length > 0 && (
+                <div className="space-y-2">
+                  <Label htmlFor="linkedBusiness">
+                    <Link2 className="h-3 w-3 inline mr-1" />
+                    Link to Service Business (optional)
+                  </Label>
+                  <Select value={linkedBusinessId} onValueChange={setLinkedBusinessId}>
+                    <SelectTrigger>
+                      <SelectValue placeholder="Select a business to link" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">No linked business</SelectItem>
+                      {serviceBusinesses.map(biz => (
+                        <SelectItem key={biz.id} value={String(biz.id)}>
+                          {biz.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
 
               <div className="space-y-2">
                 <Label htmlFor="thumbnail">Photo (optional)</Label>

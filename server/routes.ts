@@ -7155,23 +7155,20 @@ app.post("/api/business/setup", async (req, res) => {
         });
       }
 
-      const { title, description, thumbnail, listingType, businessId } = req.body;
+      const { title, description, thumbnail, listingType, businessId, location, locationLat, locationLng, linkedBusinessId } = req.body;
       
       if (!title || !description || !listingType) {
         return res.status(400).json({ message: "Title, description, and listing type are required" });
       }
 
-      // Determine cost per day (free for Founder/Admin)
       const costPerDay = (isAdmin || isFounder) ? '0.00' : '0.20';
       
-      // Use provided businessId or find user's SERVICE business
       let targetBusinessId = businessId;
       if (!targetBusinessId && hasServiceBusiness) {
         const serviceBusiness = userBusinesses.find(b => b.businessType === 'SERVICE');
         targetBusinessId = serviceBusiness?.id;
       }
       
-      // For admins/founders without a business, use 0
       if (!targetBusinessId) {
         targetBusinessId = 0;
       }
@@ -7183,6 +7180,10 @@ app.post("/api/business/setup", async (req, res) => {
         description,
         thumbnail: thumbnail || null,
         listingType,
+        location: location || null,
+        locationLat: locationLat || null,
+        locationLng: locationLng || null,
+        linkedBusinessId: linkedBusinessId || null,
         isActive: true,
         isPaused: false,
         costPerDay
@@ -7214,7 +7215,7 @@ app.post("/api/business/setup", async (req, res) => {
         return res.status(403).json({ message: "Not authorized to update this listing" });
       }
 
-      const { title, description, thumbnail, listingType, isActive, isPaused } = req.body;
+      const { title, description, thumbnail, listingType, isActive, isPaused, location, locationLat, locationLng, linkedBusinessId } = req.body;
       
       const updateData: any = {};
       if (title !== undefined) updateData.title = title;
@@ -7223,6 +7224,10 @@ app.post("/api/business/setup", async (req, res) => {
       if (listingType !== undefined) updateData.listingType = listingType;
       if (isActive !== undefined) updateData.isActive = isActive;
       if (isPaused !== undefined) updateData.isPaused = isPaused;
+      if (location !== undefined) updateData.location = location;
+      if (locationLat !== undefined) updateData.locationLat = locationLat;
+      if (locationLng !== undefined) updateData.locationLng = locationLng;
+      if (linkedBusinessId !== undefined) updateData.linkedBusinessId = linkedBusinessId;
 
       const updated = await storage.updateTourListing(listingId, updateData);
       res.json(updated);
@@ -7256,6 +7261,81 @@ app.post("/api/business/setup", async (req, res) => {
     } catch (error) {
       console.error("Error deleting tour listing:", error);
       res.status(500).json({ message: "Failed to delete tour listing" });
+    }
+  });
+
+  // Get reviews for a tour listing (public)
+  app.get("/api/tour-listings/:id/reviews", async (req, res) => {
+    try {
+      const tourListingId = parseInt(req.params.id);
+      const reviews = await storage.getTourListingReviews(tourListingId);
+      const reviewsWithUser = await Promise.all(
+        reviews.map(async (review) => {
+          const user = await storage.getUser(review.userId);
+          return {
+            ...review,
+            user: user ? {
+              firstName: user.fullName?.split(' ')[0] || user.username || 'User',
+              lastName: user.fullName?.split(' ').slice(1).join(' ') || '',
+              profileImageUrl: user.profilePicture || null,
+            } : null,
+          };
+        })
+      );
+      res.json(reviewsWithUser);
+    } catch (error) {
+      console.error("Error fetching tour listing reviews:", error);
+      res.status(500).json({ message: "Failed to fetch reviews" });
+    }
+  });
+
+  // Post a review for a tour listing (logged-in consumers only)
+  app.post("/api/tour-listings/:id/reviews", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "You must be logged in to post a review" });
+    }
+
+    try {
+      const user = req.user;
+      if (user.role !== 'CONSUMER' && user.role !== 'CUSTOMER') {
+        return res.status(403).json({ message: "Only consumers can post reviews" });
+      }
+
+      const tourListingId = parseInt(req.params.id);
+      const { rating, comment } = req.body;
+
+      if (!rating || rating < 1 || rating > 5) {
+        return res.status(400).json({ message: "Rating must be between 1 and 5" });
+      }
+
+      const existingReviews = await storage.getTourListingReviews(tourListingId);
+      const alreadyReviewed = existingReviews.some(r => r.userId === user.id);
+      if (alreadyReviewed) {
+        return res.status(400).json({ message: "You have already reviewed this listing" });
+      }
+
+      const review = await storage.createTourListingReview({
+        tourListingId,
+        userId: user.id,
+        rating,
+        comment: comment || null,
+      });
+
+      res.status(201).json(review);
+    } catch (error) {
+      console.error("Error creating tour listing review:", error);
+      res.status(500).json({ message: "Failed to create review" });
+    }
+  });
+
+  // Get SERVICE type businesses for linking to tours (admin/support)
+  app.get("/api/service-businesses", async (req, res) => {
+    try {
+      const businesses = await storage.getBusinessesByType('SERVICE');
+      res.json(businesses.map(b => ({ id: b.id, name: b.name, logo: b.logo })));
+    } catch (error) {
+      console.error("Error fetching service businesses:", error);
+      res.status(500).json({ message: "Failed to fetch service businesses" });
     }
   });
 

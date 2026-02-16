@@ -3256,16 +3256,20 @@ export const tourListingTypeEnum = pgEnum('tour_listing_type', [
 // Tour Listings for Tours & Attractions tab
 export const tourListings = pgTable("tour_listings", {
   id: serial("id").primaryKey(),
-  businessId: integer("business_id").notNull(), // Business that owns this listing
-  userId: integer("user_id").notNull(), // User who created (for Founder/SuperAdmin)
+  businessId: integer("business_id").notNull(),
+  userId: integer("user_id").notNull(),
   title: text("title").notNull(),
   description: text("description").notNull(),
-  thumbnail: text("thumbnail"), // Photo URL
+  thumbnail: text("thumbnail"),
   listingType: tourListingTypeEnum("listing_type").notNull(),
+  location: text("location"),
+  locationLat: decimal("location_lat", { precision: 10, scale: 7 }),
+  locationLng: decimal("location_lng", { precision: 10, scale: 7 }),
+  linkedBusinessId: integer("linked_business_id"),
   isActive: boolean("is_active").default(true),
   isPaused: boolean("is_paused").default(false),
   costPerDay: decimal("cost_per_day", { precision: 10, scale: 2 }).default('0.20'),
-  totalCost: decimal("total_cost", { precision: 10, scale: 2 }).default('0.00'), // Running total
+  totalCost: decimal("total_cost", { precision: 10, scale: 2 }).default('0.00'),
   lastBilledAt: timestamp("last_billed_at"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
@@ -3281,6 +3285,23 @@ export const insertTourListingSchema = createInsertSchema(tourListings).omit({
 
 export type TourListing = typeof tourListings.$inferSelect;
 export type InsertTourListing = z.infer<typeof insertTourListingSchema>;
+
+export const tourListingReviews = pgTable("tour_listing_reviews", {
+  id: serial("id").primaryKey(),
+  tourListingId: integer("tour_listing_id").notNull(),
+  userId: integer("user_id").notNull(),
+  rating: integer("rating").notNull(),
+  comment: text("comment"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertTourListingReviewSchema = createInsertSchema(tourListingReviews).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type TourListingReview = typeof tourListingReviews.$inferSelect;
+export type InsertTourListingReview = z.infer<typeof insertTourListingReviewSchema>;
 
 // ==================== STAFF MANAGEMENT ====================
 

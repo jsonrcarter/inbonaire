@@ -17,6 +17,7 @@ import {
 import { Compass, MapPin, Mountain, Waves, Trees, Building2, Camera, Plus, Loader2, Settings, Trash2, Pencil, Eye, EyeOff, Pause, Play, ChevronDown, ChevronUp } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { AddTourListingModal } from './AddTourListingModal';
+import { TourListingDetailModal } from './TourListingDetailModal';
 import { apiRequest, queryClient } from '@/lib/queryClient';
 import { useToast } from '@/hooks/use-toast';
 
@@ -53,6 +54,10 @@ interface TourListing {
   description: string;
   thumbnail: string | null;
   listingType: string;
+  location: string | null;
+  locationLat: string | null;
+  locationLng: string | null;
+  linkedBusinessId: number | null;
   isActive: boolean;
   isPaused: boolean;
   costPerDay: string;
@@ -62,6 +67,7 @@ interface TourListing {
 
 interface TourListingCardProps {
   listing: TourListing;
+  onClick?: () => void;
 }
 
 const DEMO_ATTRACTIONS: TourListing[] = [
@@ -73,6 +79,8 @@ const DEMO_ATTRACTIONS: TourListing[] = [
     description: 'Stunning limestone staircase leading to pristine beach, great for snorkeling.',
     thumbnail: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=400&h=250&fit=crop',
     listingType: 'BEACHES',
+    location: 'North Coast, Bonaire',
+    locationLat: null, locationLng: null, linkedBusinessId: null,
     isActive: true,
     isPaused: false,
     costPerDay: '0',
@@ -87,181 +95,144 @@ const DEMO_ATTRACTIONS: TourListing[] = [
     description: "Bonaire's largest nature reserve with hiking trails, flamingos, and scenic views.",
     thumbnail: 'https://images.unsplash.com/photo-1441974231531-c6227db76b6e?w=400&h=250&fit=crop',
     listingType: 'PARKS',
-    isActive: true,
-    isPaused: false,
-    costPerDay: '0',
-    totalCost: '0',
+    location: 'Northwest Bonaire',
+    locationLat: null, locationLng: null, linkedBusinessId: null,
+    isActive: true, isPaused: false, costPerDay: '0', totalCost: '0',
     createdAt: new Date().toISOString(),
   },
   {
-    id: -3,
-    businessId: 0,
-    userId: 0,
+    id: -3, businessId: 0, userId: 0,
     title: 'Fort Oranje',
     description: 'Historic Dutch colonial fort overlooking Kralendijk harbor, built in 1639.',
     thumbnail: 'https://images.unsplash.com/photo-1564497800265-1cbbf9aad9cf?w=400&h=250&fit=crop',
     listingType: 'LOCAL_MONUMENTS',
-    isActive: true,
-    isPaused: false,
-    costPerDay: '0',
-    totalCost: '0',
+    location: 'Kralendijk, Bonaire',
+    locationLat: null, locationLng: null, linkedBusinessId: null,
+    isActive: true, isPaused: false, costPerDay: '0', totalCost: '0',
     createdAt: new Date().toISOString(),
   },
   {
-    id: -4,
-    businessId: 0,
-    userId: 0,
+    id: -4, businessId: 0, userId: 0,
     title: 'Lac Bay',
     description: 'World-famous shallow bay perfect for windsurfing and kayaking with mangrove forests.',
     thumbnail: 'https://images.unsplash.com/photo-1519046904884-53103b34b206?w=400&h=250&fit=crop',
     listingType: 'BEACHES',
-    isActive: true,
-    isPaused: false,
-    costPerDay: '0',
-    totalCost: '0',
+    location: 'Southeast Bonaire',
+    locationLat: null, locationLng: null, linkedBusinessId: null,
+    isActive: true, isPaused: false, costPerDay: '0', totalCost: '0',
     createdAt: new Date().toISOString(),
   },
   {
-    id: -5,
-    businessId: 0,
-    userId: 0,
+    id: -5, businessId: 0, userId: 0,
     title: 'Donkey Sanctuary',
     description: 'Rescue sanctuary home to over 700 donkeys, a beloved Bonaire landmark.',
     thumbnail: 'https://images.unsplash.com/photo-1598974357801-cbca100e65d3?w=400&h=250&fit=crop',
     listingType: 'TOURISTIC_ATTRACTIONS',
-    isActive: true,
-    isPaused: false,
-    costPerDay: '0',
-    totalCost: '0',
+    location: 'South Bonaire',
+    locationLat: null, locationLng: null, linkedBusinessId: null,
+    isActive: true, isPaused: false, costPerDay: '0', totalCost: '0',
     createdAt: new Date().toISOString(),
   },
   {
-    id: -6,
-    businessId: 0,
-    userId: 0,
+    id: -6, businessId: 0, userId: 0,
     title: 'Goto Lake',
     description: 'Saltwater lagoon famous for its flamingo colony and breathtaking sunset views.',
     thumbnail: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?w=400&h=250&fit=crop',
     listingType: 'PARKS',
-    isActive: true,
-    isPaused: false,
-    costPerDay: '0',
-    totalCost: '0',
+    location: 'Northwest Bonaire',
+    locationLat: null, locationLng: null, linkedBusinessId: null,
+    isActive: true, isPaused: false, costPerDay: '0', totalCost: '0',
     createdAt: new Date().toISOString(),
   },
   {
-    id: -7,
-    businessId: 0,
-    userId: 0,
+    id: -7, businessId: 0, userId: 0,
     title: 'Slave Huts',
     description: "Historic 19th-century stone huts near the salt flats, a poignant reminder of Bonaire's history.",
     thumbnail: 'https://images.unsplash.com/photo-1582407947092-50c0e3fc46a6?w=400&h=250&fit=crop',
     listingType: 'LOCAL_MONUMENTS',
-    isActive: true,
-    isPaused: false,
-    costPerDay: '0',
-    totalCost: '0',
+    location: 'South Bonaire',
+    locationLat: null, locationLng: null, linkedBusinessId: null,
+    isActive: true, isPaused: false, costPerDay: '0', totalCost: '0',
     createdAt: new Date().toISOString(),
   },
   {
-    id: -8,
-    businessId: 0,
-    userId: 0,
+    id: -8, businessId: 0, userId: 0,
     title: 'Kralendijk Waterfront',
     description: 'Colorful downtown promenade with shops, restaurants, and ocean views.',
     thumbnail: 'https://images.unsplash.com/photo-1559827260-dc66d52bef19?w=400&h=250&fit=crop',
     listingType: 'TOURISTIC_ATTRACTIONS',
-    isActive: true,
-    isPaused: false,
-    costPerDay: '0',
-    totalCost: '0',
+    location: 'Kralendijk, Bonaire',
+    locationLat: null, locationLng: null, linkedBusinessId: null,
+    isActive: true, isPaused: false, costPerDay: '0', totalCost: '0',
     createdAt: new Date().toISOString(),
   },
 ];
 
 const DEMO_TOURS: TourListing[] = [
   {
-    id: -9,
-    businessId: 0,
-    userId: 0,
+    id: -9, businessId: 0, userId: 0,
     title: 'Island Discovery Bus Tour',
     description: "Full-day guided bus tour covering Bonaire's highlights including Rincon, salt flats, and scenic coastline.",
     thumbnail: 'https://images.unsplash.com/photo-1544620347-c4fd4a3d5957?w=400&h=250&fit=crop',
     listingType: 'ISLAND_TOURS',
-    isActive: true,
-    isPaused: false,
-    costPerDay: '0',
-    totalCost: '0',
+    location: 'Kralendijk, Bonaire',
+    locationLat: null, locationLng: null, linkedBusinessId: null,
+    isActive: true, isPaused: false, costPerDay: '0', totalCost: '0',
     createdAt: new Date().toISOString(),
   },
   {
-    id: -10,
-    businessId: 0,
-    userId: 0,
+    id: -10, businessId: 0, userId: 0,
     title: 'Off-Road Adventure Safari',
     description: "4x4 off-road tour through Bonaire's rugged terrain, caves, and hidden beaches.",
     thumbnail: 'https://images.unsplash.com/photo-1533591380348-14193f1de18f?w=400&h=250&fit=crop',
     listingType: 'TOURS',
-    isActive: true,
-    isPaused: false,
-    costPerDay: '0',
-    totalCost: '0',
+    location: 'Bonaire',
+    locationLat: null, locationLng: null, linkedBusinessId: null,
+    isActive: true, isPaused: false, costPerDay: '0', totalCost: '0',
     createdAt: new Date().toISOString(),
   },
   {
-    id: -11,
-    businessId: 0,
-    userId: 0,
+    id: -11, businessId: 0, userId: 0,
     title: 'Guided Reef Dive Tour',
     description: "Professional guided scuba diving tour of Bonaire's famous coral reefs with equipment included.",
     thumbnail: 'https://images.unsplash.com/photo-1544551763-46a013bb70d5?w=400&h=250&fit=crop',
     listingType: 'DIVE_SITES',
-    isActive: true,
-    isPaused: false,
-    costPerDay: '0',
-    totalCost: '0',
+    location: 'West Coast, Bonaire',
+    locationLat: null, locationLng: null, linkedBusinessId: null,
+    isActive: true, isPaused: false, costPerDay: '0', totalCost: '0',
     createdAt: new Date().toISOString(),
   },
   {
-    id: -12,
-    businessId: 0,
-    userId: 0,
+    id: -12, businessId: 0, userId: 0,
     title: 'Sunset Sailing Cruise',
     description: 'Evening catamaran cruise along the coast with drinks and snacks included.',
     thumbnail: 'https://images.unsplash.com/photo-1500514966906-fe245eea9344?w=400&h=250&fit=crop',
     listingType: 'OTHER_EXPERIENCES',
-    isActive: true,
-    isPaused: false,
-    costPerDay: '0',
-    totalCost: '0',
+    location: 'Kralendijk Harbor, Bonaire',
+    locationLat: null, locationLng: null, linkedBusinessId: null,
+    isActive: true, isPaused: false, costPerDay: '0', totalCost: '0',
     createdAt: new Date().toISOString(),
   },
   {
-    id: -13,
-    businessId: 0,
-    userId: 0,
+    id: -13, businessId: 0, userId: 0,
     title: 'Mangrove Kayak Tour',
     description: "Guided kayak tour through Lac Bay's beautiful mangrove forests with nature guide.",
     thumbnail: 'https://images.unsplash.com/photo-1472745942893-4b9f730c7668?w=400&h=250&fit=crop',
     listingType: 'OTHER_EXPERIENCES',
-    isActive: true,
-    isPaused: false,
-    costPerDay: '0',
-    totalCost: '0',
+    location: 'Lac Bay, Bonaire',
+    locationLat: null, locationLng: null, linkedBusinessId: null,
+    isActive: true, isPaused: false, costPerDay: '0', totalCost: '0',
     createdAt: new Date().toISOString(),
   },
   {
-    id: -14,
-    businessId: 0,
-    userId: 0,
+    id: -14, businessId: 0, userId: 0,
     title: 'Night Snorkeling Experience',
     description: 'Unique guided night snorkeling adventure to see bioluminescent marine life.',
     thumbnail: 'https://images.unsplash.com/photo-1682687220742-aba13b6e50ba?w=400&h=250&fit=crop',
     listingType: 'DIVE_SITES',
-    isActive: true,
-    isPaused: false,
-    costPerDay: '0',
-    totalCost: '0',
+    location: 'West Coast, Bonaire',
+    locationLat: null, locationLng: null, linkedBusinessId: null,
+    isActive: true, isPaused: false, costPerDay: '0', totalCost: '0',
     createdAt: new Date().toISOString(),
   },
 ];
@@ -270,12 +241,12 @@ const ALL_DEMO_DATA: TourListing[] = [...DEMO_ATTRACTIONS, ...DEMO_TOURS];
 
 type CategoryFilter = 'all' | 'attractions' | 'tours';
 
-function TourListingCard({ listing }: TourListingCardProps) {
+function TourListingCard({ listing, onClick }: TourListingCardProps) {
   const IconComponent = LISTING_TYPE_ICONS[listing.listingType] || Compass;
   const typeLabel = LISTING_TYPE_LABELS[listing.listingType] || listing.listingType;
   
   return (
-    <Card className="overflow-hidden hover:shadow-lg transition-shadow cursor-pointer">
+    <Card className="overflow-hidden hover:shadow-lg transition-shadow cursor-pointer" onClick={onClick}>
       <div className="relative h-40 bg-muted">
         {listing.thumbnail ? (
           <img 
@@ -565,6 +536,7 @@ export function ToursAttractionsTab() {
   const { user } = useAuth();
   const [showAddModal, setShowAddModal] = useState(false);
   const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>('all');
+  const [selectedListing, setSelectedListing] = useState<TourListing | null>(null);
   
   const { data: listings, isLoading } = useQuery<TourListing[]>({
     queryKey: ['/api/tour-listings'],
@@ -648,7 +620,11 @@ export function ToursAttractionsTab() {
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {filteredListings.map((listing) => (
-            <TourListingCard key={listing.id} listing={listing} />
+            <TourListingCard 
+              key={listing.id} 
+              listing={listing} 
+              onClick={() => setSelectedListing(listing)}
+            />
           ))}
         </div>
       )}
@@ -661,6 +637,12 @@ export function ToursAttractionsTab() {
           isFounder={isFounder}
         />
       )}
+
+      <TourListingDetailModal
+        open={!!selectedListing}
+        onOpenChange={(open) => !open && setSelectedListing(null)}
+        listing={selectedListing}
+      />
     </div>
   );
 }
