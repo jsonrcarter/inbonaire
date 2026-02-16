@@ -4746,7 +4746,68 @@ app.post("/api/business/setup", async (req, res) => {
     }
   });
 
+  const EVENT_POSTING_FEE = 20; // $20 per event post
+  const usedEventPaymentIntents = new Set<string>();
+
+  // Create payment intent for event posting ($20 fee)
+  app.post("/api/events/create-payment-intent", authMiddleware, async (req, res) => {
+    try {
+      const user = req.user!;
+      const isAdmin = user.role === 'SUPERADMIN' || user.role === 'ADMIN';
+
+      if (isAdmin) {
+        return res.json({ skipPayment: true });
+      }
+
+      const bizAccount = await storage.getBusinessAccountByUserId(user.id);
+      if (!bizAccount) return res.status(403).json({ message: "Business account required" });
+      const biz = await storage.getBusiness(bizAccount.businessId);
+      if (!biz || biz.businessType !== 'SERVICE') {
+        return res.status(403).json({ message: "Only SERVICE business owners can create events" });
+      }
+
+      if (!stripe) {
+        return res.status(500).json({ message: "Payment system not configured" });
+      }
+
+      const fullUser = await storage.getUser(user.id);
+      let customerId = fullUser?.stripeCustomerId;
+
+      if (!customerId) {
+        const customer = await stripe.customers.create({
+          email: fullUser?.email || '',
+          name: fullUser?.fullName || fullUser?.username || '',
+          metadata: { userId: user.id.toString() }
+        });
+        customerId = customer.id;
+        await storage.updateUser(user.id, { stripeCustomerId: customerId });
+      }
+
+      const paymentIntent = await stripe.paymentIntents.create({
+        amount: EVENT_POSTING_FEE * 100,
+        currency: 'usd',
+        customer: customerId,
+        metadata: {
+          businessId: biz.id.toString(),
+          userId: user.id.toString(),
+          type: 'event_posting_fee'
+        }
+      });
+
+      res.json({
+        clientSecret: paymentIntent.client_secret,
+        paymentIntentId: paymentIntent.id,
+        amount: EVENT_POSTING_FEE,
+        skipPayment: false
+      });
+    } catch (error) {
+      console.error("Error creating event payment intent:", error);
+      res.status(500).json({ message: "Failed to create payment intent" });
+    }
+  });
+
   // Create event (auth required, SERVICE business owner or SUPERADMIN/ADMIN)
+  // Requires paymentIntentId for non-admin users
   app.post("/api/events", async (req, res) => {
     if (!req.isAuthenticated()) {
       return res.status(401).json({ message: "Authentication required" });
@@ -4761,9 +4822,54 @@ app.post("/api/business/setup", async (req, res) => {
         if (!biz || biz.businessType !== 'SERVICE') {
           return res.status(403).json({ message: "Only SERVICE business owners can create events" });
         }
+
+        const { paymentIntentId } = req.body;
+        if (!paymentIntentId) {
+          return res.status(400).json({ message: "Payment is required to post an event ($20)" });
+        }
+
+        if (!stripe) {
+          return res.status(500).json({ message: "Payment system not configured" });
+        }
+
+        if (usedEventPaymentIntents.has(paymentIntentId)) {
+          return res.status(400).json({ message: "This payment has already been used" });
+        }
+
+        const paymentIntent = await stripe.paymentIntents.retrieve(paymentIntentId);
+        if (paymentIntent.status !== 'succeeded') {
+          return res.status(400).json({ message: "Payment has not been completed" });
+        }
+
+        if (paymentIntent.amount !== EVENT_POSTING_FEE * 100) {
+          return res.status(400).json({ message: "Invalid payment amount" });
+        }
+
+        const metaType = paymentIntent.metadata?.type;
+        if (metaType !== 'event_posting_fee') {
+          return res.status(400).json({ message: "Invalid payment type" });
+        }
+
+        if (paymentIntent.metadata?.userId !== user.id.toString()) {
+          return res.status(403).json({ message: "Payment does not belong to this user" });
+        }
+
+        if (paymentIntent.metadata?.businessId !== biz.id.toString()) {
+          return res.status(403).json({ message: "Payment does not match this business" });
+        }
+
+        usedEventPaymentIntents.add(paymentIntentId);
       }
-      const eventData = req.body;
+
+      const eventData = { ...req.body };
+      delete eventData.paymentIntentId;
       eventData.createdBy = user.id;
+      if (!isAdmin) {
+        const bizAccount = await storage.getBusinessAccountByUserId(user.id);
+        if (bizAccount) {
+          eventData.businessId = bizAccount.businessId;
+        }
+      }
       const newEvent = await storage.createEvent(eventData);
       res.status(201).json(newEvent);
     } catch (error) {
