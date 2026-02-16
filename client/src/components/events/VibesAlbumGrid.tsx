@@ -5,6 +5,11 @@ import { ImageIcon, Star, Calendar, MapPin } from "lucide-react";
 import { format } from "date-fns";
 import { VibesAlbumModal } from "./VibesAlbumModal";
 
+import demoBeachFestival from "@assets/images/demo-beach-festival.jpg";
+import demoCarnival from "@assets/images/demo-carnival.jpg";
+import demoSunsetYoga from "@assets/images/demo-sunset-yoga.jpg";
+
+
 interface VibesAlbum {
   id: number;
   eventId: number;
@@ -27,7 +32,7 @@ const DEMO_ALBUMS: VibesAlbum[] = [
   {
     id: -1,
     eventId: -1,
-    coverPhotoUrl: null,
+    coverPhotoUrl: demoBeachFestival,
     photoCount: 5,
     averageRating: 4.7,
     ratingCount: 32,
@@ -44,7 +49,7 @@ const DEMO_ALBUMS: VibesAlbum[] = [
   {
     id: -2,
     eventId: -2,
-    coverPhotoUrl: null,
+    coverPhotoUrl: demoCarnival,
     photoCount: 5,
     averageRating: 4.9,
     ratingCount: 56,
@@ -61,7 +66,7 @@ const DEMO_ALBUMS: VibesAlbum[] = [
   {
     id: -3,
     eventId: -3,
-    coverPhotoUrl: null,
+    coverPhotoUrl: demoSunsetYoga,
     photoCount: 5,
     averageRating: 4.5,
     ratingCount: 18,

@@ -25,6 +25,20 @@ import { useLocation } from "wouter";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 
+import demoBeachFestival from "@assets/images/demo-beach-festival.jpg";
+import demoCarnival from "@assets/images/demo-carnival.jpg";
+import demoSunsetYoga from "@assets/images/demo-sunset-yoga.jpg";
+import demoBeachPhoto1 from "@assets/images/demo-beach-photo_1.jpg";
+import demoBeachPhoto2 from "@assets/images/demo-beach-photo_2.jpg";
+import demoBeachPhoto3 from "@assets/images/demo-beach-photo_3.jpg";
+import demoCarnivalPhoto1 from "@assets/images/demo-carnival-photo_1.jpg";
+import demoCarnivalPhoto2 from "@assets/images/demo-carnival-photo_2.jpg";
+import demoCarnivalPhoto3 from "@assets/images/demo-carnival-photo_3.jpg";
+import demoYogaPhoto1 from "@assets/images/demo-yoga-photo_1.jpg";
+import demoYogaPhoto2 from "@assets/images/demo-yoga-photo_2.jpg";
+import demoYogaPhoto3 from "@assets/images/demo-yoga-photo_3.jpg";
+
+
 interface VibesAlbumModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -46,6 +60,7 @@ interface Photo {
   viewCount: number;
   flagCount: number;
   createdAt: string;
+  demoImageUrl?: string;
   uploader?: {
     id: number;
     username: string;
@@ -80,7 +95,7 @@ const DEMO_ALBUM_DATA: Record<number, AlbumDetails> = {
   [-1]: {
     id: -1,
     eventId: -1,
-    coverPhotoUrl: null,
+    coverPhotoUrl: demoBeachFestival,
     photoCount: 5,
     status: "ACTIVE",
     averageRating: 4.7,
@@ -96,9 +111,9 @@ const DEMO_ALBUM_DATA: Record<number, AlbumDetails> = {
       organizer: "Island Events Bonaire",
     },
     photos: [
-      { id: -101, albumId: -1, eventId: -1, userId: 0, storageKey: "", thumbnailKey: "", caption: "Beach stage at sunset", isHidden: false, likeCount: 24, viewCount: 130, flagCount: 0, createdAt: "2025-12-15T19:00:00Z" },
-      { id: -102, albumId: -1, eventId: -1, userId: 0, storageKey: "", thumbnailKey: "", caption: "Live band performing", isHidden: false, likeCount: 18, viewCount: 95, flagCount: 0, createdAt: "2025-12-15T20:00:00Z" },
-      { id: -103, albumId: -1, eventId: -1, userId: 0, storageKey: "", thumbnailKey: "", caption: "Crowd dancing on the sand", isHidden: false, likeCount: 31, viewCount: 150, flagCount: 0, createdAt: "2025-12-15T21:00:00Z" },
+      { id: -101, albumId: -1, eventId: -1, userId: 0, storageKey: "", thumbnailKey: "", caption: "Beach stage at sunset", isHidden: false, likeCount: 24, viewCount: 130, flagCount: 0, createdAt: "2025-12-15T19:00:00Z", demoImageUrl: demoBeachPhoto1 },
+      { id: -102, albumId: -1, eventId: -1, userId: 0, storageKey: "", thumbnailKey: "", caption: "Live band performing", isHidden: false, likeCount: 18, viewCount: 95, flagCount: 0, createdAt: "2025-12-15T20:00:00Z", demoImageUrl: demoBeachPhoto2 },
+      { id: -103, albumId: -1, eventId: -1, userId: 0, storageKey: "", thumbnailKey: "", caption: "Crowd dancing on the sand", isHidden: false, likeCount: 31, viewCount: 150, flagCount: 0, createdAt: "2025-12-15T21:00:00Z", demoImageUrl: demoBeachPhoto3 },
       { id: -104, albumId: -1, eventId: -1, userId: 0, storageKey: "", thumbnailKey: "", caption: "Food vendors by the shore", isHidden: false, likeCount: 12, viewCount: 78, flagCount: 0, createdAt: "2025-12-15T19:30:00Z" },
       { id: -105, albumId: -1, eventId: -1, userId: 0, storageKey: "", thumbnailKey: "", caption: "Fireworks over the water", isHidden: false, likeCount: 42, viewCount: 210, flagCount: 0, createdAt: "2025-12-15T23:00:00Z" },
     ],
@@ -106,7 +121,7 @@ const DEMO_ALBUM_DATA: Record<number, AlbumDetails> = {
   [-2]: {
     id: -2,
     eventId: -2,
-    coverPhotoUrl: null,
+    coverPhotoUrl: demoCarnival,
     photoCount: 5,
     status: "ACTIVE",
     averageRating: 4.9,
@@ -122,9 +137,9 @@ const DEMO_ALBUM_DATA: Record<number, AlbumDetails> = {
       organizer: "Bonaire Carnival Foundation",
     },
     photos: [
-      { id: -201, albumId: -2, eventId: -2, userId: 0, storageKey: "", thumbnailKey: "", caption: "Colorful parade floats", isHidden: false, likeCount: 55, viewCount: 280, flagCount: 0, createdAt: "2026-01-20T11:00:00Z" },
-      { id: -202, albumId: -2, eventId: -2, userId: 0, storageKey: "", thumbnailKey: "", caption: "Traditional costumes", isHidden: false, likeCount: 48, viewCount: 245, flagCount: 0, createdAt: "2026-01-20T12:00:00Z" },
-      { id: -203, albumId: -2, eventId: -2, userId: 0, storageKey: "", thumbnailKey: "", caption: "Steel drum musicians", isHidden: false, likeCount: 33, viewCount: 190, flagCount: 0, createdAt: "2026-01-20T13:00:00Z" },
+      { id: -201, albumId: -2, eventId: -2, userId: 0, storageKey: "", thumbnailKey: "", caption: "Colorful parade floats", isHidden: false, likeCount: 55, viewCount: 280, flagCount: 0, createdAt: "2026-01-20T11:00:00Z", demoImageUrl: demoCarnivalPhoto1 },
+      { id: -202, albumId: -2, eventId: -2, userId: 0, storageKey: "", thumbnailKey: "", caption: "Traditional costumes", isHidden: false, likeCount: 48, viewCount: 245, flagCount: 0, createdAt: "2026-01-20T12:00:00Z", demoImageUrl: demoCarnivalPhoto2 },
+      { id: -203, albumId: -2, eventId: -2, userId: 0, storageKey: "", thumbnailKey: "", caption: "Steel drum musicians", isHidden: false, likeCount: 33, viewCount: 190, flagCount: 0, createdAt: "2026-01-20T13:00:00Z", demoImageUrl: demoCarnivalPhoto3 },
       { id: -204, albumId: -2, eventId: -2, userId: 0, storageKey: "", thumbnailKey: "", caption: "Kids dance group", isHidden: false, likeCount: 61, viewCount: 320, flagCount: 0, createdAt: "2026-01-20T14:00:00Z" },
       { id: -205, albumId: -2, eventId: -2, userId: 0, storageKey: "", thumbnailKey: "", caption: "Street celebration at dusk", isHidden: false, likeCount: 39, viewCount: 200, flagCount: 0, createdAt: "2026-01-20T18:00:00Z" },
     ],
@@ -132,7 +147,7 @@ const DEMO_ALBUM_DATA: Record<number, AlbumDetails> = {
   [-3]: {
     id: -3,
     eventId: -3,
-    coverPhotoUrl: null,
+    coverPhotoUrl: demoSunsetYoga,
     photoCount: 5,
     status: "ACTIVE",
     averageRating: 4.5,
@@ -148,9 +163,9 @@ const DEMO_ALBUM_DATA: Record<number, AlbumDetails> = {
       organizer: "Bonaire Wellness Co.",
     },
     photos: [
-      { id: -301, albumId: -3, eventId: -3, userId: 0, storageKey: "", thumbnailKey: "", caption: "Group yoga at golden hour", isHidden: false, likeCount: 15, viewCount: 82, flagCount: 0, createdAt: "2026-02-08T17:30:00Z" },
-      { id: -302, albumId: -3, eventId: -3, userId: 0, storageKey: "", thumbnailKey: "", caption: "Meditation by the waves", isHidden: false, likeCount: 20, viewCount: 105, flagCount: 0, createdAt: "2026-02-08T18:00:00Z" },
-      { id: -303, albumId: -3, eventId: -3, userId: 0, storageKey: "", thumbnailKey: "", caption: "Sunset stretch session", isHidden: false, likeCount: 11, viewCount: 68, flagCount: 0, createdAt: "2026-02-08T18:15:00Z" },
+      { id: -301, albumId: -3, eventId: -3, userId: 0, storageKey: "", thumbnailKey: "", caption: "Group yoga at golden hour", isHidden: false, likeCount: 15, viewCount: 82, flagCount: 0, createdAt: "2026-02-08T17:30:00Z", demoImageUrl: demoYogaPhoto1 },
+      { id: -302, albumId: -3, eventId: -3, userId: 0, storageKey: "", thumbnailKey: "", caption: "Meditation by the waves", isHidden: false, likeCount: 20, viewCount: 105, flagCount: 0, createdAt: "2026-02-08T18:00:00Z", demoImageUrl: demoYogaPhoto2 },
+      { id: -303, albumId: -3, eventId: -3, userId: 0, storageKey: "", thumbnailKey: "", caption: "Sunset stretch session", isHidden: false, likeCount: 11, viewCount: 68, flagCount: 0, createdAt: "2026-02-08T18:15:00Z", demoImageUrl: demoYogaPhoto3 },
       { id: -304, albumId: -3, eventId: -3, userId: 0, storageKey: "", thumbnailKey: "", caption: "Healthy smoothie bar", isHidden: false, likeCount: 8, viewCount: 52, flagCount: 0, createdAt: "2026-02-08T18:30:00Z" },
       { id: -305, albumId: -3, eventId: -3, userId: 0, storageKey: "", thumbnailKey: "", caption: "Bonaire sunset from the beach", isHidden: false, likeCount: 27, viewCount: 140, flagCount: 0, createdAt: "2026-02-08T18:45:00Z" },
     ],
@@ -235,6 +250,22 @@ export function VibesAlbumModal({ open, onOpenChange, albumId, eventTitle, isDem
   const totalLikes = album?.photos.reduce((sum, p) => sum + p.likeCount, 0) || 0;
   const totalViews = album?.photos.reduce((sum, p) => sum + p.viewCount, 0) || 0;
 
+  const getPhotoSrc = (photo: Photo) => {
+    if (photo.demoImageUrl) return photo.demoImageUrl;
+    if (photo.thumbnailKey) {
+      return photo.thumbnailKey.startsWith('http') ? photo.thumbnailKey : `/uploads/${photo.thumbnailKey}`;
+    }
+    return null;
+  };
+
+  const getFullPhotoSrc = (photo: Photo) => {
+    if (photo.demoImageUrl) return photo.demoImageUrl;
+    if (photo.storageKey) {
+      return photo.storageKey.startsWith('http') ? photo.storageKey : `/uploads/${photo.storageKey}`;
+    }
+    return null;
+  };
+
   return (
     <>
       <Dialog open={open && selectedPhotoIndex === null} onOpenChange={onOpenChange}>
@@ -249,14 +280,25 @@ export function VibesAlbumModal({ open, onOpenChange, albumId, eventTitle, isDem
             </div>
           ) : album && album.event ? (
             <div>
-              {/* EVENT BANNER */}
+              {/* EVENT BANNER - clean image/gradient only, no overlays */}
               <div className={`relative w-full aspect-[21/9] md:aspect-[3/1] bg-gradient-to-br ${album.bannerGradient || 'from-orange-400 via-rose-400 to-pink-500'} overflow-hidden`}>
                 {album.coverPhotoUrl ? (
-                  <img
-                    src={album.coverPhotoUrl}
-                    alt={album.event.title}
-                    className="w-full h-full object-cover"
-                  />
+                  <>
+                    <img
+                      src={album.coverPhotoUrl}
+                      alt={album.event.title}
+                      className="w-full h-full object-cover"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent" />
+                    <div className="absolute bottom-3 left-4 sm:bottom-4 sm:left-6">
+                      <h1 className="text-xl sm:text-2xl md:text-3xl font-bold text-white drop-shadow-lg">
+                        {album.event.title}
+                      </h1>
+                    </div>
+                    <Badge className="absolute top-3 right-3 bg-black/60 text-white border-none text-xs">
+                      {album.event.category}
+                    </Badge>
+                  </>
                 ) : (
                   <div className="absolute inset-0 flex items-center justify-center">
                     <div className="text-center text-white">
@@ -264,36 +306,18 @@ export function VibesAlbumModal({ open, onOpenChange, albumId, eventTitle, isDem
                       <h1 className="text-2xl sm:text-3xl md:text-4xl font-bold drop-shadow-lg px-4">
                         {album.event.title}
                       </h1>
-                      <div className="flex items-center justify-center gap-2 mt-2 text-white/80 text-sm">
-                        <Calendar className="h-4 w-4" />
-                        <span>{format(new Date(album.event.startDate), 'MMMM d, yyyy')}</span>
-                      </div>
                     </div>
+                    <Badge className="absolute top-3 right-3 bg-black/60 text-white border-none text-xs">
+                      {album.event.category}
+                    </Badge>
                   </div>
                 )}
-                <Badge className="absolute top-3 right-3 bg-black/60 text-white border-none text-xs">
-                  {album.event.category}
-                </Badge>
-                <div className="absolute bottom-3 left-3 flex items-center gap-3">
-                  <Badge variant="secondary" className="bg-black/60 text-white border-none gap-1">
-                    <ImageIcon className="h-3 w-3" />
-                    {album.photoCount} photos
-                  </Badge>
-                  <Badge variant="secondary" className="bg-black/60 text-white border-none gap-1">
-                    <Heart className="h-3 w-3" />
-                    {totalLikes}
-                  </Badge>
-                  <Badge variant="secondary" className="bg-black/60 text-white border-none gap-1">
-                    <Eye className="h-3 w-3" />
-                    {totalViews}
-                  </Badge>
-                </div>
               </div>
 
               {/* ORGANIZER + EVENT DETAILS - responsive 2-column on md+ */}
               <div className="p-4 md:p-6">
                 <div className="flex flex-col md:flex-row gap-6">
-                  {/* LEFT: Event Info (on desktop this is the larger column) */}
+                  {/* LEFT: Event Info */}
                   <div className="flex-1 md:order-1 order-2">
                     <h2 className="text-xl sm:text-2xl font-bold mb-3">{album.event.title}</h2>
                     <div className="space-y-2 text-sm text-muted-foreground mb-4">
@@ -327,6 +351,22 @@ export function VibesAlbumModal({ open, onOpenChange, albumId, eventTitle, isDem
                       <span className="text-sm text-muted-foreground">
                         {album.averageRating ? album.averageRating.toFixed(1) : '—'} ({album.ratingCount || 0} ratings)
                       </span>
+                    </div>
+
+                    {/* Stats moved here from banner */}
+                    <div className="flex items-center gap-4 text-sm text-muted-foreground">
+                      <div className="flex items-center gap-1.5">
+                        <ImageIcon className="h-4 w-4 text-blue-500" />
+                        <span className="font-medium">{album.photoCount}</span> photos
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <Heart className="h-4 w-4 text-red-500" />
+                        <span className="font-medium">{totalLikes}</span> likes
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <Eye className="h-4 w-4 text-green-500" />
+                        <span className="font-medium">{totalViews}</span> views
+                      </div>
                     </div>
                   </div>
 
@@ -379,7 +419,7 @@ export function VibesAlbumModal({ open, onOpenChange, albumId, eventTitle, isDem
                   ) : (
                     <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3">
                       {album.photos.map((photo, index) => {
-                        const isDemoPhoto = photo.id < 0;
+                        const photoSrc = getPhotoSrc(photo);
                         const gradient = DEMO_GRADIENTS[index % DEMO_GRADIENTS.length];
                         return (
                           <div
@@ -388,18 +428,18 @@ export function VibesAlbumModal({ open, onOpenChange, albumId, eventTitle, isDem
                             onClick={() => handlePhotoClick(index)}
                             data-testid={`photo-thumbnail-${photo.id}`}
                           >
-                            {isDemoPhoto ? (
+                            {photoSrc ? (
+                              <img
+                                src={photoSrc}
+                                alt={photo.caption || 'Event photo'}
+                                className="w-full h-full object-cover transition-transform group-hover:scale-110"
+                              />
+                            ) : (
                               <div className={`w-full h-full bg-gradient-to-br ${gradient} flex items-center justify-center`}>
                                 <span className="text-white/80 text-xs text-center px-2 font-medium drop-shadow">
                                   {photo.caption || "Demo photo"}
                                 </span>
                               </div>
-                            ) : (
-                              <img
-                                src={photo.thumbnailKey ? (photo.thumbnailKey.startsWith('http') ? photo.thumbnailKey : `/uploads/${photo.thumbnailKey}`) : `/api/placeholder/300/300`}
-                                alt={photo.caption || 'Event photo'}
-                                className="w-full h-full object-cover transition-transform group-hover:scale-110"
-                              />
                             )}
                             
                             <div className="absolute inset-0 bg-black/0 group-hover:bg-black/40 transition-colors flex items-end p-2">
@@ -448,19 +488,26 @@ export function VibesAlbumModal({ open, onOpenChange, albumId, eventTitle, isDem
 
               {/* Photo Display Area */}
               <div className="relative flex items-center justify-center p-4 pt-12 min-h-[50vh] md:min-h-[60vh]">
-                {selectedPhoto.id < 0 ? (
-                  <div className={`w-full max-w-2xl aspect-[4/3] rounded-xl bg-gradient-to-br ${DEMO_GRADIENTS[(selectedPhotoIndex ?? 0) % DEMO_GRADIENTS.length]} flex items-center justify-center`}>
-                    <span className="text-white text-xl font-medium drop-shadow-lg text-center px-6">
-                      {selectedPhoto.caption || "Demo photo"}
-                    </span>
-                  </div>
-                ) : (
-                  <img
-                    src={selectedPhoto.storageKey ? (selectedPhoto.storageKey.startsWith('http') ? selectedPhoto.storageKey : `/uploads/${selectedPhoto.storageKey}`) : `/api/placeholder/800/800`}
-                    alt={selectedPhoto.caption || 'Event photo'}
-                    className="max-w-full max-h-[65vh] object-contain rounded-lg"
-                  />
-                )}
+                {(() => {
+                  const fullSrc = getFullPhotoSrc(selectedPhoto);
+                  if (fullSrc) {
+                    return (
+                      <img
+                        src={fullSrc}
+                        alt={selectedPhoto.caption || 'Event photo'}
+                        className="max-w-full max-h-[65vh] object-contain rounded-lg"
+                      />
+                    );
+                  }
+                  const gradient = DEMO_GRADIENTS[(selectedPhotoIndex ?? 0) % DEMO_GRADIENTS.length];
+                  return (
+                    <div className={`w-full max-w-2xl aspect-[4/3] rounded-xl bg-gradient-to-br ${gradient} flex items-center justify-center`}>
+                      <span className="text-white text-xl font-medium drop-shadow-lg text-center px-6">
+                        {selectedPhoto.caption || "Demo photo"}
+                      </span>
+                    </div>
+                  );
+                })()}
 
                 {/* Navigation Arrows */}
                 {album && album.photos.length > 1 && (
@@ -550,7 +597,7 @@ export function VibesAlbumModal({ open, onOpenChange, albumId, eventTitle, isDem
                 )}
 
                 <p className="text-xs text-white/40 text-center">
-                  {selectedPhoto.id < 0 ? "Demo content" : "Uploaded by Event Attendee"}
+                  {!getFullPhotoSrc(selectedPhoto) ? "Demo content" : "Uploaded by Event Attendee"}
                 </p>
               </div>
             </div>
