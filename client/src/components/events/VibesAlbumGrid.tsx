@@ -1,8 +1,7 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { ImageIcon, Heart, Star, Calendar, MapPin } from "lucide-react";
+import { ImageIcon, Star, Calendar, MapPin } from "lucide-react";
 import { format } from "date-fns";
 import { VibesAlbumModal } from "./VibesAlbumModal";
 
@@ -81,28 +80,7 @@ const DEMO_ALBUMS: VibesAlbum[] = [
 export function VibesAlbumGrid() {
   const [selectedAlbum, setSelectedAlbum] = useState<{ id: number; title: string } | null>(null);
   
-  const { data: apiAlbums = [], isLoading } = useQuery<VibesAlbum[]>({
-    queryKey: ['/api/vibes']
-  });
-
-  const albums = apiAlbums.length > 0 ? apiAlbums : DEMO_ALBUMS;
-  const isDemo = apiAlbums.length === 0;
-
-  if (isLoading) {
-    return (
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-        {[1, 2, 3].map((i) => (
-          <Card key={i} className="animate-pulse">
-            <div className="aspect-video bg-muted" />
-            <CardContent className="p-4">
-              <div className="h-4 bg-muted rounded mb-2" />
-              <div className="h-3 bg-muted rounded w-2/3" />
-            </CardContent>
-          </Card>
-        ))}
-      </div>
-    );
-  }
+  const albums = DEMO_ALBUMS;
 
   return (
     <div>
@@ -204,7 +182,7 @@ export function VibesAlbumGrid() {
           onOpenChange={(open) => !open && setSelectedAlbum(null)}
           albumId={selectedAlbum.id}
           eventTitle={selectedAlbum.title}
-          isDemo={isDemo && selectedAlbum.id < 0}
+          isDemo={true}
         />
       )}
     </div>
