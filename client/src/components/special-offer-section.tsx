@@ -117,7 +117,7 @@ export function SpecialOfferSection({
         </div>
         <div className="flex gap-3 overflow-x-auto pb-2">
           {[1, 2].map(i => (
-            <div key={i} className="w-[240px] h-[120px] bg-muted animate-pulse rounded-xl flex-shrink-0" />
+            <div key={i} className="w-[280px] sm:w-[320px] h-[120px] bg-muted animate-pulse rounded-xl flex-shrink-0" />
           ))}
         </div>
       </div>
@@ -148,7 +148,7 @@ export function SpecialOfferSection({
       {sortedDeals.length > 0 ? (
         <div className="flex gap-3 overflow-x-auto pb-2 -mx-4 px-4 scrollbar-thin scrollbar-thumb-muted-foreground/20 scrollbar-track-transparent">
           {sortedDeals.map(deal => (
-            <div key={deal.id} className="relative flex-shrink-0 w-[240px]">
+            <div key={deal.id} className="relative flex-shrink-0">
               <SpecialOfferCard
                 deal={deal}
                 businessType={businessType}
