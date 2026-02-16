@@ -47,6 +47,7 @@ The platform uses a modern web stack. The Frontend is built with React 18, TypeS
 -   **Order Item Modification**: Ability to modify order items (adjust quantities, remove items) for PENDING/CONFIRMED/PREPARING orders.
 -   **Stock Validation**: Pre-order validation to prevent overselling, with automatic stock decrement when orders are placed.
 -   **REJECTED Order Status**: Full support for order rejection including notifications and push alerts.
+-   **Event Posting Fee**: SERVICE business owners pay a $20 Stripe fee per event post. Integrated directly into the event creation workflow with Stripe Elements payment form. Admins bypass payment. Server-side validation includes payment intent metadata verification, amount check, and replay prevention.
 
 ## External Dependencies
 -   **Stripe**: Payment processing, subscriptions, and contactless payments.
