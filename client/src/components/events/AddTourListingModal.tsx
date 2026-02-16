@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -9,7 +9,6 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Switch } from '@/components/ui/switch';
 import { useToast } from '@/hooks/use-toast';
 import { apiRequest, queryClient } from '@/lib/queryClient';
 import { Loader2, Plus, Pencil, Trash2, Pause, Play, DollarSign, ImageIcon } from 'lucide-react';
@@ -45,12 +44,12 @@ interface AddTourListingModalProps {
   onOpenChange: (open: boolean) => void;
   isAdmin: boolean;
   isFounder: boolean;
+  editListing?: TourListing | null;
 }
 
-export function AddTourListingModal({ open, onOpenChange, isAdmin, isFounder }: AddTourListingModalProps) {
+export function AddTourListingModal({ open, onOpenChange, isAdmin, isFounder, editListing }: AddTourListingModalProps) {
   const { toast } = useToast();
   const [activeTab, setActiveTab] = useState('create');
-  const [editingListing, setEditingListing] = useState<TourListing | null>(null);
   
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
@@ -59,10 +58,23 @@ export function AddTourListingModal({ open, onOpenChange, isAdmin, isFounder }: 
 
   const isFree = isAdmin || isFounder;
   const costPerDay = isFree ? 0 : 0.20;
+  const isEditing = !!editListing;
+
+  useEffect(() => {
+    if (editListing) {
+      setTitle(editListing.title);
+      setDescription(editListing.description);
+      setThumbnail(editListing.thumbnail || '');
+      setListingType(editListing.listingType);
+      setActiveTab('create');
+    } else {
+      resetForm();
+    }
+  }, [editListing]);
 
   const { data: myListings, isLoading: loadingListings } = useQuery<TourListing[]>({
     queryKey: ['/api/my-tour-listings'],
-    enabled: open,
+    enabled: open && !isEditing,
   });
 
   const createMutation = useMutation({
@@ -74,8 +86,9 @@ export function AddTourListingModal({ open, onOpenChange, isAdmin, isFounder }: 
       toast({ title: 'Success', description: 'Tour listing created successfully' });
       queryClient.invalidateQueries({ queryKey: ['/api/tour-listings'] });
       queryClient.invalidateQueries({ queryKey: ['/api/my-tour-listings'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/tour-listings'] });
       resetForm();
-      setActiveTab('manage');
+      if (!isEditing) setActiveTab('manage');
     },
     onError: (error: Error) => {
       toast({ title: 'Error', description: error.message, variant: 'destructive' });
@@ -91,7 +104,10 @@ export function AddTourListingModal({ open, onOpenChange, isAdmin, isFounder }: 
       toast({ title: 'Success', description: 'Listing updated successfully' });
       queryClient.invalidateQueries({ queryKey: ['/api/tour-listings'] });
       queryClient.invalidateQueries({ queryKey: ['/api/my-tour-listings'] });
-      setEditingListing(null);
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/tour-listings'] });
+      if (isEditing) {
+        onOpenChange(false);
+      }
     },
     onError: (error: Error) => {
       toast({ title: 'Error', description: error.message, variant: 'destructive' });
@@ -106,6 +122,7 @@ export function AddTourListingModal({ open, onOpenChange, isAdmin, isFounder }: 
       toast({ title: 'Success', description: 'Listing deleted successfully' });
       queryClient.invalidateQueries({ queryKey: ['/api/tour-listings'] });
       queryClient.invalidateQueries({ queryKey: ['/api/my-tour-listings'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/tour-listings'] });
     },
     onError: (error: Error) => {
       toast({ title: 'Error', description: error.message, variant: 'destructive' });
@@ -119,17 +136,30 @@ export function AddTourListingModal({ open, onOpenChange, isAdmin, isFounder }: 
     setListingType('');
   };
 
-  const handleCreate = () => {
+  const handleSubmit = () => {
     if (!title.trim() || !description.trim() || !listingType) {
       toast({ title: 'Error', description: 'Please fill all required fields', variant: 'destructive' });
       return;
     }
-    createMutation.mutate({
-      title: title.trim(),
-      description: description.trim(),
-      thumbnail: thumbnail.trim() || null,
-      listingType,
-    });
+
+    if (isEditing && editListing) {
+      updateMutation.mutate({
+        id: editListing.id,
+        data: {
+          title: title.trim(),
+          description: description.trim(),
+          thumbnail: thumbnail.trim() || null,
+          listingType,
+        },
+      });
+    } else {
+      createMutation.mutate({
+        title: title.trim(),
+        description: description.trim(),
+        thumbnail: thumbnail.trim() || null,
+        listingType,
+      });
+    }
   };
 
   const handleTogglePause = (listing: TourListing) => {
@@ -149,6 +179,92 @@ export function AddTourListingModal({ open, onOpenChange, isAdmin, isFounder }: 
   const totalDailyCost = activeListings
     .filter(l => !l.isPaused)
     .reduce((sum, l) => sum + parseFloat(l.costPerDay), 0);
+
+  const isPending = createMutation.isPending || updateMutation.isPending;
+
+  if (isEditing) {
+    return (
+      <Dialog open={open} onOpenChange={onOpenChange}>
+        <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Edit Listing</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="edit-title">Title *</Label>
+              <Input
+                id="edit-title"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                placeholder="e.g., Island Adventure Tour"
+                maxLength={100}
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="edit-description">Description *</Label>
+              <Textarea
+                id="edit-description"
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                placeholder="Describe your tour or attraction..."
+                rows={4}
+                maxLength={500}
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="edit-listingType">Category *</Label>
+              <Select value={listingType} onValueChange={setListingType}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Select a category" />
+                </SelectTrigger>
+                <SelectContent>
+                  {LISTING_TYPES.map(type => (
+                    <SelectItem key={type.value} value={type.value}>
+                      {type.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="edit-thumbnail">Thumbnail URL (optional)</Label>
+              <Input
+                id="edit-thumbnail"
+                value={thumbnail}
+                onChange={(e) => setThumbnail(e.target.value)}
+                placeholder="https://..."
+              />
+              {thumbnail && (
+                <div className="relative h-32 rounded-lg overflow-hidden bg-muted">
+                  <img 
+                    src={thumbnail} 
+                    alt="Preview" 
+                    className="w-full h-full object-cover"
+                    onError={(e) => {
+                      (e.target as HTMLImageElement).style.display = 'none';
+                    }}
+                  />
+                </div>
+              )}
+            </div>
+
+            <div className="flex gap-2">
+              <Button variant="outline" onClick={() => onOpenChange(false)} className="flex-1">
+                Cancel
+              </Button>
+              <Button onClick={handleSubmit} disabled={isPending} className="flex-1">
+                {isPending ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Pencil className="h-4 w-4 mr-2" />}
+                Save Changes
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+    );
+  }
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -258,11 +374,11 @@ export function AddTourListingModal({ open, onOpenChange, isAdmin, isFounder }: 
               </div>
 
               <Button 
-                onClick={handleCreate} 
-                disabled={createMutation.isPending}
+                onClick={handleSubmit} 
+                disabled={isPending}
                 className="w-full"
               >
-                {createMutation.isPending ? (
+                {isPending ? (
                   <Loader2 className="h-4 w-4 mr-2 animate-spin" />
                 ) : (
                   <Plus className="h-4 w-4 mr-2" />

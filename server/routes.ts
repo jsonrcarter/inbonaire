@@ -7076,6 +7076,24 @@ app.post("/api/business/setup", async (req, res) => {
     }
   });
 
+  // Get ALL tour listings for admin management (admin/superadmin/support only)
+  app.get("/api/admin/tour-listings", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "You must be logged in" });
+    }
+    try {
+      const isAdmin = req.user.role === 'ADMIN' || req.user.role === 'SUPERADMIN' || req.user.role === 'SUPPORT';
+      if (!isAdmin) {
+        return res.status(403).json({ message: "Admin access required" });
+      }
+      const listings = await storage.getTourListings(false);
+      res.json(listings);
+    } catch (error) {
+      console.error("Error fetching all tour listings:", error);
+      res.status(500).json({ message: "Failed to fetch tour listings" });
+    }
+  });
+
   // Get tour listing by ID (public)
   app.get("/api/tour-listings/:id", async (req, res) => {
     try {
@@ -7124,7 +7142,7 @@ app.post("/api/business/setup", async (req, res) => {
 
     try {
       const user = req.user;
-      const isAdmin = user.role === 'ADMIN' || user.role === 'SUPERADMIN';
+      const isAdmin = user.role === 'ADMIN' || user.role === 'SUPERADMIN' || user.role === 'SUPPORT';
       const isFounder = user.id === 1; // Account #1 is Founder
       
       // Get user's businesses to check if they have a SERVICE business
@@ -7191,7 +7209,7 @@ app.post("/api/business/setup", async (req, res) => {
         return res.status(404).json({ message: "Tour listing not found" });
       }
 
-      const isAdmin = req.user.role === 'ADMIN' || req.user.role === 'SUPERADMIN';
+      const isAdmin = req.user.role === 'ADMIN' || req.user.role === 'SUPERADMIN' || req.user.role === 'SUPPORT';
       if (listing.userId !== req.user.id && !isAdmin) {
         return res.status(403).json({ message: "Not authorized to update this listing" });
       }
@@ -7228,7 +7246,7 @@ app.post("/api/business/setup", async (req, res) => {
         return res.status(404).json({ message: "Tour listing not found" });
       }
 
-      const isAdmin = req.user.role === 'ADMIN' || req.user.role === 'SUPERADMIN';
+      const isAdmin = req.user.role === 'ADMIN' || req.user.role === 'SUPERADMIN' || req.user.role === 'SUPPORT';
       if (listing.userId !== req.user.id && !isAdmin) {
         return res.status(403).json({ message: "Not authorized to delete this listing" });
       }
