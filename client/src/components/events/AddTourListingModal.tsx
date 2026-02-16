@@ -1,5 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useQuery, useMutation } from '@tanstack/react-query';
+import { loadStripe } from '@stripe/stripe-js';
+import { Elements, PaymentElement, useStripe, useElements } from '@stripe/react-stripe-js';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
@@ -11,7 +13,11 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
 import { apiRequest, queryClient } from '@/lib/queryClient';
-import { Loader2, Plus, Pencil, Trash2, Pause, Play, DollarSign, ImageIcon, MapPin, Link2 } from 'lucide-react';
+import { Loader2, Plus, Pencil, Trash2, Pause, Play, DollarSign, ImageIcon, MapPin, Link2, X, CreditCard, Upload } from 'lucide-react';
+
+const stripePromise = import.meta.env.VITE_STRIPE_PUBLIC_KEY
+  ? loadStripe(import.meta.env.VITE_STRIPE_PUBLIC_KEY)
+  : null;
 
 const LISTING_TYPES = [
   { value: 'TOURS', label: 'Tours' },
@@ -26,6 +32,8 @@ const LISTING_TYPES = [
 
 const TOUR_TYPE_VALUES = ['TOURS', 'ISLAND_TOURS', 'DIVE_SITES', 'OTHER_EXPERIENCES'];
 
+const TOUR_LISTING_FEE = 80;
+
 interface ServiceBusiness {
   id: number;
   name: string;
@@ -39,6 +47,7 @@ interface TourListing {
   title: string;
   description: string;
   thumbnail: string | null;
+  photos: string[] | null;
   listingType: string;
   location: string | null;
   locationLat: string | null;
@@ -48,6 +57,7 @@ interface TourListing {
   isPaused: boolean;
   costPerDay: string;
   totalCost: string;
+  monthlyFee: string;
   createdAt: string;
 }
 
@@ -59,32 +69,200 @@ interface AddTourListingModalProps {
   editListing?: TourListing | null;
 }
 
+function TourListingPaymentForm({
+  onPaymentSuccess,
+  onCancel,
+  amount,
+}: {
+  onPaymentSuccess: (paymentIntentId: string) => void;
+  onCancel: () => void;
+  amount: number;
+}) {
+  const stripe = useStripe();
+  const elements = useElements();
+  const [processing, setProcessing] = useState(false);
+  const [errorMessage, setErrorMessage] = useState("");
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!stripe || !elements) return;
+
+    setProcessing(true);
+    setErrorMessage("");
+
+    try {
+      const { error, paymentIntent } = await stripe.confirmPayment({
+        elements,
+        redirect: "if_required",
+      });
+
+      if (error) {
+        setErrorMessage(error.message || "Payment failed. Please try again.");
+      } else if (paymentIntent && paymentIntent.status === "succeeded") {
+        onPaymentSuccess(paymentIntent.id);
+      }
+    } catch (err: any) {
+      setErrorMessage(err.message || "An unexpected error occurred.");
+    } finally {
+      setProcessing(false);
+    }
+  };
+
+  return (
+    <form onSubmit={handleSubmit} className="space-y-4">
+      <div className="p-4 bg-blue-50 dark:bg-blue-950/30 rounded-lg border border-blue-200 dark:border-blue-800">
+        <div className="flex items-center gap-2 mb-2">
+          <DollarSign className="h-5 w-5 text-blue-600" />
+          <h4 className="font-semibold text-blue-800 dark:text-blue-200">Tour Listing Fee</h4>
+        </div>
+        <p className="text-sm text-blue-700 dark:text-blue-300">
+          Linking your business to a tour listing costs <strong>${amount}/month</strong>. Complete payment below to activate the listing.
+        </p>
+      </div>
+
+      <PaymentElement />
+
+      {errorMessage && (
+        <div className="bg-red-50 dark:bg-red-950/30 text-red-600 dark:text-red-400 p-3 rounded-md text-sm">
+          {errorMessage}
+        </div>
+      )}
+
+      <div className="flex gap-2">
+        <Button type="button" variant="outline" onClick={onCancel} className="flex-1">
+          Back
+        </Button>
+        <Button type="submit" disabled={!stripe || processing} className="flex-1">
+          {processing ? (
+            <>
+              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              Processing...
+            </>
+          ) : (
+            <>
+              <CreditCard className="mr-2 h-4 w-4" />
+              Pay ${amount} & Create Listing
+            </>
+          )}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+function PhotoUploader({ photos, onPhotosChange, maxPhotos = 4 }: {
+  photos: string[];
+  onPhotosChange: (photos: string[]) => void;
+  maxPhotos?: number;
+}) {
+  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    if (!files) return;
+
+    const remainingSlots = maxPhotos - photos.length;
+    const filesToProcess = Array.from(files).slice(0, remainingSlots);
+    const newPhotos: string[] = [];
+    let processed = 0;
+
+    filesToProcess.forEach((file) => {
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        newPhotos.push(reader.result as string);
+        processed++;
+        if (processed === filesToProcess.length) {
+          onPhotosChange([...photos, ...newPhotos].slice(0, maxPhotos));
+        }
+      };
+      reader.readAsDataURL(file);
+    });
+    e.target.value = '';
+  };
+
+  const removePhoto = (index: number) => {
+    const newPhotos = photos.filter((_, i) => i !== index);
+    onPhotosChange(newPhotos);
+  };
+
+  return (
+    <div className="space-y-2">
+      <Label>
+        <ImageIcon className="h-3 w-3 inline mr-1" />
+        Photos (up to {maxPhotos})
+      </Label>
+      
+      <div className="grid grid-cols-2 gap-2">
+        {photos.map((photo, index) => (
+          <div key={index} className="relative h-24 rounded-lg overflow-hidden bg-muted group">
+            <img 
+              src={photo} 
+              alt={`Photo ${index + 1}`}
+              className="w-full h-full object-cover"
+              onError={(e) => {
+                (e.target as HTMLImageElement).style.display = 'none';
+              }}
+            />
+            <button
+              type="button"
+              onClick={() => removePhoto(index)}
+              className="absolute top-1 right-1 bg-black/60 text-white rounded-full p-0.5 opacity-0 group-hover:opacity-100 transition-opacity"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+            {index === 0 && (
+              <Badge className="absolute bottom-1 left-1 text-[10px] h-5 bg-primary/80">Main</Badge>
+            )}
+          </div>
+        ))}
+        
+        {photos.length < maxPhotos && (
+          <label className="h-24 rounded-lg border-2 border-dashed border-muted-foreground/30 flex flex-col items-center justify-center cursor-pointer hover:border-primary/50 hover:bg-muted/50 transition-colors">
+            <Upload className="h-5 w-5 text-muted-foreground mb-1" />
+            <span className="text-xs text-muted-foreground">Add Photo</span>
+            <input
+              type="file"
+              accept="image/*"
+              multiple
+              onChange={handleFileUpload}
+              className="hidden"
+            />
+          </label>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export function AddTourListingModal({ open, onOpenChange, isAdmin, isFounder, editListing }: AddTourListingModalProps) {
   const { toast } = useToast();
   const [activeTab, setActiveTab] = useState('create');
   
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
-  const [thumbnail, setThumbnail] = useState('');
+  const [photos, setPhotos] = useState<string[]>([]);
   const [listingType, setListingType] = useState('');
   const [location, setLocation] = useState('');
   const [linkedBusinessId, setLinkedBusinessId] = useState<string>('');
+  
+  const [showPaymentStep, setShowPaymentStep] = useState(false);
+  const [paymentClientSecret, setPaymentClientSecret] = useState<string | null>(null);
+  const [pendingPaymentIntentId, setPendingPaymentIntentId] = useState<string | null>(null);
 
   const isFree = isAdmin || isFounder;
   const costPerDay = isFree ? 0 : 0.20;
   const isEditing = !!editListing;
   const isTourType = TOUR_TYPE_VALUES.includes(listingType);
+  const hasLinkedBusiness = linkedBusinessId && linkedBusinessId !== 'none';
 
   const { data: serviceBusinesses } = useQuery<ServiceBusiness[]>({
     queryKey: ['/api/service-businesses'],
-    enabled: open && (isAdmin || isFounder),
+    enabled: open,
   });
 
   useEffect(() => {
     if (editListing) {
       setTitle(editListing.title);
       setDescription(editListing.description);
-      setThumbnail(editListing.thumbnail || '');
+      setPhotos(editListing.photos || (editListing.thumbnail ? [editListing.thumbnail] : []));
       setListingType(editListing.listingType);
       setLocation(editListing.location || '');
       setLinkedBusinessId(editListing.linkedBusinessId ? String(editListing.linkedBusinessId) : '');
@@ -97,6 +275,24 @@ export function AddTourListingModal({ open, onOpenChange, isAdmin, isFounder, ed
   const { data: myListings, isLoading: loadingListings } = useQuery<TourListing[]>({
     queryKey: ['/api/my-tour-listings'],
     enabled: open && !isEditing,
+  });
+
+  const createPaymentMutation = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest('POST', '/api/tour-listings/create-payment-intent');
+      return res.json();
+    },
+    onSuccess: (data) => {
+      if (data.skipPayment) {
+        submitListing(null);
+      } else {
+        setPaymentClientSecret(data.clientSecret);
+        setShowPaymentStep(true);
+      }
+    },
+    onError: (error: Error) => {
+      toast({ title: 'Error', description: error.message, variant: 'destructive' });
+    },
   });
 
   const createMutation = useMutation({
@@ -154,10 +350,34 @@ export function AddTourListingModal({ open, onOpenChange, isAdmin, isFounder, ed
   const resetForm = () => {
     setTitle('');
     setDescription('');
-    setThumbnail('');
+    setPhotos([]);
     setListingType('');
     setLocation('');
     setLinkedBusinessId('');
+    setShowPaymentStep(false);
+    setPaymentClientSecret(null);
+    setPendingPaymentIntentId(null);
+  };
+
+  const submitListing = (paymentIntentId: string | null) => {
+    const payload: any = {
+      title: title.trim(),
+      description: description.trim(),
+      thumbnail: photos.length > 0 ? photos[0] : null,
+      photos: photos.length > 0 ? photos : null,
+      listingType,
+      location: location.trim() || null,
+      linkedBusinessId: hasLinkedBusiness ? parseInt(linkedBusinessId) : null,
+      paymentIntentId,
+      monthlyFee: hasLinkedBusiness ? '80.00' : '0.00',
+    };
+
+    if (isEditing && editListing) {
+      updateMutation.mutate({ id: editListing.id, data: payload });
+    } else {
+      createMutation.mutate(payload);
+    }
+    setShowPaymentStep(false);
   };
 
   const handleSubmit = () => {
@@ -166,23 +386,16 @@ export function AddTourListingModal({ open, onOpenChange, isAdmin, isFounder, ed
       return;
     }
 
-    const payload: any = {
-      title: title.trim(),
-      description: description.trim(),
-      thumbnail: thumbnail.trim() || null,
-      listingType,
-      location: location.trim() || null,
-      linkedBusinessId: linkedBusinessId && linkedBusinessId !== 'none' ? parseInt(linkedBusinessId) : null,
-    };
-
-    if (isEditing && editListing) {
-      updateMutation.mutate({
-        id: editListing.id,
-        data: payload,
-      });
+    if (hasLinkedBusiness && !isFree && !isEditing) {
+      createPaymentMutation.mutate();
     } else {
-      createMutation.mutate(payload);
+      submitListing(null);
     }
+  };
+
+  const handlePaymentSuccess = (paymentIntentId: string) => {
+    setPendingPaymentIntentId(paymentIntentId);
+    submitListing(paymentIntentId);
   };
 
   const handleTogglePause = (listing: TourListing) => {
@@ -203,7 +416,106 @@ export function AddTourListingModal({ open, onOpenChange, isAdmin, isFounder, ed
     .filter(l => !l.isPaused)
     .reduce((sum, l) => sum + parseFloat(l.costPerDay), 0);
 
-  const isPending = createMutation.isPending || updateMutation.isPending;
+  const isPending = createMutation.isPending || updateMutation.isPending || createPaymentMutation.isPending;
+
+  const renderFormFields = () => (
+    <div className="space-y-4">
+      <div className="space-y-2">
+        <Label htmlFor="title">Title *</Label>
+        <Input
+          id="title"
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          placeholder="e.g., Island Adventure Tour"
+          maxLength={100}
+        />
+      </div>
+
+      <div className="space-y-2">
+        <Label htmlFor="description">Description *</Label>
+        <Textarea
+          id="description"
+          value={description}
+          onChange={(e) => setDescription(e.target.value)}
+          placeholder="Describe your tour or attraction..."
+          rows={4}
+          maxLength={500}
+        />
+      </div>
+
+      <div className="space-y-2">
+        <Label htmlFor="listingType">Category *</Label>
+        <Select value={listingType} onValueChange={setListingType}>
+          <SelectTrigger>
+            <SelectValue placeholder="Select a category" />
+          </SelectTrigger>
+          <SelectContent>
+            {LISTING_TYPES.map(type => (
+              <SelectItem key={type.value} value={type.value}>
+                {type.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+
+      <div className="space-y-2">
+        <Label htmlFor="location">
+          <MapPin className="h-3 w-3 inline mr-1" />
+          Location (optional)
+        </Label>
+        <Input
+          id="location"
+          value={location}
+          onChange={(e) => setLocation(e.target.value)}
+          placeholder="e.g., Kralendijk, Bonaire"
+        />
+      </div>
+
+      {serviceBusinesses && serviceBusinesses.length > 0 && (
+        <div className="space-y-2">
+          <Label htmlFor="linkedBusiness">
+            <Link2 className="h-3 w-3 inline mr-1" />
+            Link to Service Business
+          </Label>
+          <Select value={linkedBusinessId} onValueChange={setLinkedBusinessId}>
+            <SelectTrigger>
+              <SelectValue placeholder="Select a business to link" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="none">No linked business</SelectItem>
+              {serviceBusinesses.map(biz => (
+                <SelectItem key={biz.id} value={String(biz.id)}>
+                  {biz.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          {hasLinkedBusiness && !isFree && (
+            <div className="p-3 bg-blue-50 dark:bg-blue-950/30 rounded-lg border border-blue-200 dark:border-blue-800">
+              <p className="text-xs text-blue-700 dark:text-blue-300">
+                <DollarSign className="h-3 w-3 inline mr-1" />
+                Linking a business costs <strong>${TOUR_LISTING_FEE}/month</strong>. Payment will be required to create this listing.
+              </p>
+            </div>
+          )}
+          {hasLinkedBusiness && isFree && (
+            <div className="p-3 bg-green-50 dark:bg-green-950/30 rounded-lg border border-green-200 dark:border-green-800">
+              <p className="text-xs text-green-700 dark:text-green-300">
+                Admin/Founder - Business linking is free.
+              </p>
+            </div>
+          )}
+        </div>
+      )}
+
+      <PhotoUploader
+        photos={photos}
+        onPhotosChange={setPhotos}
+        maxPhotos={4}
+      />
+    </div>
+  );
 
   if (isEditing) {
     return (
@@ -212,112 +524,15 @@ export function AddTourListingModal({ open, onOpenChange, isAdmin, isFounder, ed
           <DialogHeader>
             <DialogTitle>Edit Listing</DialogTitle>
           </DialogHeader>
-          <div className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="edit-title">Title *</Label>
-              <Input
-                id="edit-title"
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                placeholder="e.g., Island Adventure Tour"
-                maxLength={100}
-              />
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="edit-description">Description *</Label>
-              <Textarea
-                id="edit-description"
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                placeholder="Describe your tour or attraction..."
-                rows={4}
-                maxLength={500}
-              />
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="edit-listingType">Category *</Label>
-              <Select value={listingType} onValueChange={setListingType}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Select a category" />
-                </SelectTrigger>
-                <SelectContent>
-                  {LISTING_TYPES.map(type => (
-                    <SelectItem key={type.value} value={type.value}>
-                      {type.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="edit-location">
-                <MapPin className="h-3 w-3 inline mr-1" />
-                Location (optional)
-              </Label>
-              <Input
-                id="edit-location"
-                value={location}
-                onChange={(e) => setLocation(e.target.value)}
-                placeholder="e.g., Kralendijk, Bonaire"
-              />
-            </div>
-
-            {(isAdmin || isFounder) && isTourType && serviceBusinesses && serviceBusinesses.length > 0 && (
-              <div className="space-y-2">
-                <Label htmlFor="edit-linkedBusiness">
-                  <Link2 className="h-3 w-3 inline mr-1" />
-                  Link to Service Business (optional)
-                </Label>
-                <Select value={linkedBusinessId} onValueChange={setLinkedBusinessId}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Select a business to link" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="none">No linked business</SelectItem>
-                    {serviceBusinesses.map(biz => (
-                      <SelectItem key={biz.id} value={String(biz.id)}>
-                        {biz.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            )}
-
-            <div className="space-y-2">
-              <Label htmlFor="edit-thumbnail">Thumbnail URL (optional)</Label>
-              <Input
-                id="edit-thumbnail"
-                value={thumbnail}
-                onChange={(e) => setThumbnail(e.target.value)}
-                placeholder="https://..."
-              />
-              {thumbnail && (
-                <div className="relative h-32 rounded-lg overflow-hidden bg-muted">
-                  <img 
-                    src={thumbnail} 
-                    alt="Preview" 
-                    className="w-full h-full object-cover"
-                    onError={(e) => {
-                      (e.target as HTMLImageElement).style.display = 'none';
-                    }}
-                  />
-                </div>
-              )}
-            </div>
-
-            <div className="flex gap-2">
-              <Button variant="outline" onClick={() => onOpenChange(false)} className="flex-1">
-                Cancel
-              </Button>
-              <Button onClick={handleSubmit} disabled={isPending} className="flex-1">
-                {isPending ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Pencil className="h-4 w-4 mr-2" />}
-                Save Changes
-              </Button>
-            </div>
+          {renderFormFields()}
+          <div className="flex gap-2 mt-4">
+            <Button variant="outline" onClick={() => onOpenChange(false)} className="flex-1">
+              Cancel
+            </Button>
+            <Button onClick={handleSubmit} disabled={isPending} className="flex-1">
+              {isPending ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Pencil className="h-4 w-4 mr-2" />}
+              Save Changes
+            </Button>
           </div>
         </DialogContent>
       </Dialog>
@@ -325,135 +540,48 @@ export function AddTourListingModal({ open, onOpenChange, isAdmin, isFounder, ed
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={(open) => {
+      if (!open) {
+        setShowPaymentStep(false);
+        setPaymentClientSecret(null);
+      }
+      onOpenChange(open);
+    }}>
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Tours & Attractions Listings</DialogTitle>
         </DialogHeader>
 
-        <Tabs value={activeTab} onValueChange={setActiveTab}>
-          <TabsList className="grid w-full grid-cols-3">
-            <TabsTrigger value="create">
-              <Plus className="h-4 w-4 mr-1" />
-              Create
-            </TabsTrigger>
-            <TabsTrigger value="manage">
-              <Pencil className="h-4 w-4 mr-1" />
-              Manage
-            </TabsTrigger>
-            <TabsTrigger value="billing">
-              <DollarSign className="h-4 w-4 mr-1" />
-              Billing
-            </TabsTrigger>
-          </TabsList>
+        {showPaymentStep && paymentClientSecret && stripePromise ? (
+          <Elements stripe={stripePromise} options={{ clientSecret: paymentClientSecret }}>
+            <TourListingPaymentForm
+              onPaymentSuccess={handlePaymentSuccess}
+              onCancel={() => {
+                setShowPaymentStep(false);
+                setPaymentClientSecret(null);
+              }}
+              amount={TOUR_LISTING_FEE}
+            />
+          </Elements>
+        ) : (
+          <Tabs value={activeTab} onValueChange={setActiveTab}>
+            <TabsList className="grid w-full grid-cols-3">
+              <TabsTrigger value="create">
+                <Plus className="h-4 w-4 mr-1" />
+                Create
+              </TabsTrigger>
+              <TabsTrigger value="manage">
+                <Pencil className="h-4 w-4 mr-1" />
+                Manage
+              </TabsTrigger>
+              <TabsTrigger value="billing">
+                <DollarSign className="h-4 w-4 mr-1" />
+                Billing
+              </TabsTrigger>
+            </TabsList>
 
-          <TabsContent value="create" className="space-y-4 mt-4">
-            <div className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="title">Title *</Label>
-                <Input
-                  id="title"
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  placeholder="e.g., Island Adventure Tour"
-                  maxLength={100}
-                />
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="description">Description *</Label>
-                <Textarea
-                  id="description"
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  placeholder="Describe your tour or attraction..."
-                  rows={4}
-                  maxLength={500}
-                />
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="listingType">Category *</Label>
-                <Select value={listingType} onValueChange={setListingType}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Select a category" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {LISTING_TYPES.map(type => (
-                      <SelectItem key={type.value} value={type.value}>
-                        {type.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="location">
-                  <MapPin className="h-3 w-3 inline mr-1" />
-                  Location (optional)
-                </Label>
-                <Input
-                  id="location"
-                  value={location}
-                  onChange={(e) => setLocation(e.target.value)}
-                  placeholder="e.g., Kralendijk, Bonaire"
-                />
-              </div>
-
-              {(isAdmin || isFounder) && isTourType && serviceBusinesses && serviceBusinesses.length > 0 && (
-                <div className="space-y-2">
-                  <Label htmlFor="linkedBusiness">
-                    <Link2 className="h-3 w-3 inline mr-1" />
-                    Link to Service Business (optional)
-                  </Label>
-                  <Select value={linkedBusinessId} onValueChange={setLinkedBusinessId}>
-                    <SelectTrigger>
-                      <SelectValue placeholder="Select a business to link" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="none">No linked business</SelectItem>
-                      {serviceBusinesses.map(biz => (
-                        <SelectItem key={biz.id} value={String(biz.id)}>
-                          {biz.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-              )}
-
-              <div className="space-y-2">
-                <Label htmlFor="thumbnail">Photo (optional)</Label>
-                <Input
-                  id="thumbnail"
-                  type="file"
-                  accept="image/*"
-                  onChange={(e) => {
-                    const file = e.target.files?.[0];
-                    if (file) {
-                      const reader = new FileReader();
-                      reader.onloadend = () => {
-                        setThumbnail(reader.result as string);
-                      };
-                      reader.readAsDataURL(file);
-                    }
-                  }}
-                  className="cursor-pointer"
-                />
-                {thumbnail && (
-                  <div className="relative h-32 rounded-lg overflow-hidden bg-muted">
-                    <img 
-                      src={thumbnail} 
-                      alt="Preview" 
-                      className="w-full h-full object-cover"
-                      onError={(e) => {
-                        (e.target as HTMLImageElement).style.display = 'none';
-                      }}
-                    />
-                  </div>
-                )}
-              </div>
+            <TabsContent value="create" className="space-y-4 mt-4">
+              {renderFormFields()}
 
               <div className="p-4 bg-muted rounded-lg">
                 <div className="flex items-center justify-between">
@@ -464,6 +592,16 @@ export function AddTourListingModal({ open, onOpenChange, isAdmin, isFounder, ed
                     <span className="font-medium">${costPerDay.toFixed(2)}/day</span>
                   )}
                 </div>
+                {hasLinkedBusiness && (
+                  <div className="flex items-center justify-between mt-2">
+                    <span className="text-sm text-muted-foreground">Business linking fee:</span>
+                    {isFree ? (
+                      <Badge variant="secondary" className="bg-green-100 text-green-800">FREE</Badge>
+                    ) : (
+                      <span className="font-medium text-blue-600">${TOUR_LISTING_FEE}/month</span>
+                    )}
+                  </div>
+                )}
               </div>
 
               <Button 
@@ -473,136 +611,162 @@ export function AddTourListingModal({ open, onOpenChange, isAdmin, isFounder, ed
               >
                 {isPending ? (
                   <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                ) : hasLinkedBusiness && !isFree ? (
+                  <CreditCard className="h-4 w-4 mr-2" />
                 ) : (
                   <Plus className="h-4 w-4 mr-2" />
                 )}
-                Create Listing
+                {hasLinkedBusiness && !isFree ? `Pay $${TOUR_LISTING_FEE} & Create Listing` : 'Create Listing'}
               </Button>
-            </div>
-          </TabsContent>
+            </TabsContent>
 
-          <TabsContent value="manage" className="space-y-4 mt-4">
-            {loadingListings ? (
-              <div className="flex items-center justify-center py-8">
-                <Loader2 className="h-6 w-6 animate-spin text-primary" />
-              </div>
-            ) : myListings && myListings.length > 0 ? (
-              <div className="space-y-3">
-                {myListings.map(listing => (
-                  <Card key={listing.id} className={listing.isPaused ? 'opacity-60' : ''}>
-                    <CardContent className="p-4">
-                      <div className="flex items-start gap-3">
-                        <div className="w-16 h-16 rounded-lg bg-muted flex-shrink-0 overflow-hidden">
-                          {listing.thumbnail ? (
-                            <img 
-                              src={listing.thumbnail} 
-                              alt={listing.title}
-                              className="w-full h-full object-cover"
-                            />
-                          ) : (
-                            <div className="w-full h-full flex items-center justify-center">
-                              <ImageIcon className="h-6 w-6 text-muted-foreground" />
-                            </div>
-                          )}
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-center gap-2 mb-1">
-                            <h4 className="font-medium text-foreground truncate">{listing.title}</h4>
-                            {listing.isPaused && (
-                              <Badge variant="outline" className="text-yellow-600 border-yellow-300">
-                                Paused
-                              </Badge>
+            <TabsContent value="manage" className="space-y-4 mt-4">
+              {loadingListings ? (
+                <div className="flex items-center justify-center py-8">
+                  <Loader2 className="h-6 w-6 animate-spin text-primary" />
+                </div>
+              ) : myListings && myListings.length > 0 ? (
+                <div className="space-y-3">
+                  {myListings.map(listing => (
+                    <Card key={listing.id} className={listing.isPaused ? 'opacity-60' : ''}>
+                      <CardContent className="p-4">
+                        <div className="flex items-start gap-3">
+                          <div className="w-16 h-16 rounded-lg bg-muted flex-shrink-0 overflow-hidden">
+                            {listing.thumbnail ? (
+                              <img 
+                                src={listing.thumbnail} 
+                                alt={listing.title}
+                                className="w-full h-full object-cover"
+                              />
+                            ) : (
+                              <div className="w-full h-full flex items-center justify-center">
+                                <ImageIcon className="h-6 w-6 text-muted-foreground" />
+                              </div>
                             )}
                           </div>
-                          <p className="text-sm text-muted-foreground line-clamp-1">
-                            {listing.description}
-                          </p>
-                          <p className="text-xs text-muted-foreground mt-1">
-                            ${parseFloat(listing.costPerDay).toFixed(2)}/day
-                          </p>
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-center gap-2 mb-1">
+                              <h4 className="font-medium text-foreground truncate">{listing.title}</h4>
+                              {listing.isPaused && (
+                                <Badge variant="outline" className="text-yellow-600 border-yellow-300">
+                                  Paused
+                                </Badge>
+                              )}
+                              {listing.linkedBusinessId && (
+                                <Badge variant="outline" className="text-blue-600 border-blue-300 text-xs">
+                                  <Link2 className="h-3 w-3 mr-0.5" />
+                                  Linked
+                                </Badge>
+                              )}
+                            </div>
+                            <p className="text-sm text-muted-foreground line-clamp-1">
+                              {listing.description}
+                            </p>
+                            <div className="flex items-center gap-2 mt-1">
+                              <p className="text-xs text-muted-foreground">
+                                ${parseFloat(listing.costPerDay).toFixed(2)}/day
+                              </p>
+                              {listing.linkedBusinessId && parseFloat(listing.monthlyFee || '0') > 0 && (
+                                <p className="text-xs text-blue-600">
+                                  + ${parseFloat(listing.monthlyFee).toFixed(0)}/mo
+                                </p>
+                              )}
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-1">
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => handleTogglePause(listing)}
+                              disabled={updateMutation.isPending}
+                            >
+                              {listing.isPaused ? (
+                                <Play className="h-4 w-4" />
+                              ) : (
+                                <Pause className="h-4 w-4" />
+                              )}
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => handleDelete(listing.id)}
+                              disabled={deleteMutation.isPending}
+                              className="text-destructive hover:text-destructive"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          </div>
                         </div>
-                        <div className="flex items-center gap-1">
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => handleTogglePause(listing)}
-                            disabled={updateMutation.isPending}
-                          >
-                            {listing.isPaused ? (
-                              <Play className="h-4 w-4" />
-                            ) : (
-                              <Pause className="h-4 w-4" />
-                            )}
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => handleDelete(listing.id)}
-                            disabled={deleteMutation.isPending}
-                            className="text-destructive hover:text-destructive"
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
-                        </div>
-                      </div>
-                    </CardContent>
-                  </Card>
-                ))}
-              </div>
-            ) : (
-              <div className="text-center py-8 text-muted-foreground">
-                <p>You haven't created any listings yet</p>
-                <Button 
-                  variant="link" 
-                  onClick={() => setActiveTab('create')}
-                  className="mt-2"
-                >
-                  Create your first listing
-                </Button>
-              </div>
-            )}
-          </TabsContent>
-
-          <TabsContent value="billing" className="space-y-4 mt-4">
-            <Card>
-              <CardContent className="p-6 space-y-4">
-                <div className="flex items-center justify-between">
-                  <span className="text-muted-foreground">Account Type:</span>
-                  <Badge variant={isFree ? 'secondary' : 'default'}>
-                    {isFree ? 'Free (Admin/Founder)' : 'Service Business'}
-                  </Badge>
+                      </CardContent>
+                    </Card>
+                  ))}
                 </div>
-
-                <div className="flex items-center justify-between">
-                  <span className="text-muted-foreground">Active Listings:</span>
-                  <span className="font-medium">{activeListings.filter(l => !l.isPaused).length}</span>
+              ) : (
+                <div className="text-center py-8 text-muted-foreground">
+                  <p>You haven't created any listings yet</p>
+                  <Button 
+                    variant="link" 
+                    onClick={() => setActiveTab('create')}
+                    className="mt-2"
+                  >
+                    Create your first listing
+                  </Button>
                 </div>
+              )}
+            </TabsContent>
 
-                <div className="flex items-center justify-between">
-                  <span className="text-muted-foreground">Paused Listings:</span>
-                  <span className="font-medium">{activeListings.filter(l => l.isPaused).length}</span>
-                </div>
-
-                <div className="border-t pt-4">
+            <TabsContent value="billing" className="space-y-4 mt-4">
+              <Card>
+                <CardContent className="p-6 space-y-4">
                   <div className="flex items-center justify-between">
-                    <span className="text-foreground font-medium">Daily Cost:</span>
-                    {isFree ? (
-                      <Badge variant="secondary" className="bg-green-100 text-green-800">FREE</Badge>
-                    ) : (
-                      <span className="font-bold text-lg">${totalDailyCost.toFixed(2)}/day</span>
-                    )}
+                    <span className="text-muted-foreground">Account Type:</span>
+                    <Badge variant={isFree ? 'secondary' : 'default'}>
+                      {isFree ? 'Free (Admin/Founder)' : 'Service Business'}
+                    </Badge>
                   </div>
-                </div>
 
-                {!isFree && (
-                  <div className="bg-muted p-4 rounded-lg text-sm text-muted-foreground">
-                    <p>Billing is continuous while listings are active. Pause listings to stop charges.</p>
+                  <div className="flex items-center justify-between">
+                    <span className="text-muted-foreground">Active Listings:</span>
+                    <span className="font-medium">{activeListings.filter(l => !l.isPaused).length}</span>
                   </div>
-                )}
-              </CardContent>
-            </Card>
-          </TabsContent>
-        </Tabs>
+
+                  <div className="flex items-center justify-between">
+                    <span className="text-muted-foreground">Paused Listings:</span>
+                    <span className="font-medium">{activeListings.filter(l => l.isPaused).length}</span>
+                  </div>
+
+                  <div className="border-t pt-4">
+                    <div className="flex items-center justify-between">
+                      <span className="text-foreground font-medium">Daily Cost:</span>
+                      {isFree ? (
+                        <Badge variant="secondary" className="bg-green-100 text-green-800">FREE</Badge>
+                      ) : (
+                        <span className="font-bold text-primary">${totalDailyCost.toFixed(2)}/day</span>
+                      )}
+                    </div>
+                  </div>
+
+                  {!isFree && activeListings.some(l => l.linkedBusinessId) && (
+                    <div className="border-t pt-4">
+                      <div className="flex items-center justify-between">
+                        <span className="text-foreground font-medium">Monthly Linking Fees:</span>
+                        <span className="font-bold text-blue-600">
+                          ${activeListings.filter(l => l.linkedBusinessId && !l.isPaused).length * TOUR_LISTING_FEE}/month
+                        </span>
+                      </div>
+                    </div>
+                  )}
+
+                  {!isFree && (
+                    <div className="bg-muted p-4 rounded-lg text-sm text-muted-foreground">
+                      <p>Listings cost $0.20/day. Linking a business to a tour costs ${TOUR_LISTING_FEE}/month. Admin and Founder accounts are free.</p>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            </TabsContent>
+          </Tabs>
+        )}
       </DialogContent>
     </Dialog>
   );

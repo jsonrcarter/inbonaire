@@ -7135,6 +7135,61 @@ app.post("/api/business/setup", async (req, res) => {
   });
 
   // Create tour listing (authenticated - SERVICE business, ADMIN, SUPERADMIN only)
+  app.post("/api/tour-listings/create-payment-intent", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "Authentication required" });
+    }
+
+    try {
+      const user = req.user!;
+      const isAdmin = user.role === 'SUPERADMIN' || user.role === 'ADMIN' || user.role === 'SUPPORT';
+      const isFounder = user.id === 1;
+
+      if (isAdmin || isFounder) {
+        return res.json({ skipPayment: true });
+      }
+
+      if (!stripe) {
+        return res.status(500).json({ message: "Payment system not configured" });
+      }
+
+      const fullUser = await storage.getUser(user.id);
+      let customerId = fullUser?.stripeCustomerId;
+
+      if (!customerId) {
+        const customer = await stripe.customers.create({
+          email: fullUser?.email || '',
+          name: fullUser?.fullName || fullUser?.username || '',
+          metadata: { userId: user.id.toString() }
+        });
+        customerId = customer.id;
+        await storage.updateUser(user.id, { stripeCustomerId: customerId });
+      }
+
+      const TOUR_LISTING_FEE = 80;
+
+      const paymentIntent = await stripe.paymentIntents.create({
+        amount: TOUR_LISTING_FEE * 100,
+        currency: 'usd',
+        customer: customerId,
+        metadata: {
+          userId: user.id.toString(),
+          type: 'tour_listing_fee'
+        }
+      });
+
+      res.json({
+        clientSecret: paymentIntent.client_secret,
+        paymentIntentId: paymentIntent.id,
+        amount: TOUR_LISTING_FEE,
+        skipPayment: false
+      });
+    } catch (error) {
+      console.error("Error creating tour listing payment intent:", error);
+      res.status(500).json({ message: "Failed to create payment intent" });
+    }
+  });
+
   app.post("/api/tour-listings", async (req, res) => {
     if (!req.isAuthenticated()) {
       return res.status(401).json({ message: "You must be logged in" });
@@ -7155,10 +7210,22 @@ app.post("/api/business/setup", async (req, res) => {
         });
       }
 
-      const { title, description, thumbnail, listingType, businessId, location, locationLat, locationLng, linkedBusinessId } = req.body;
+      const { title, description, thumbnail, photos, listingType, businessId, location, locationLat, locationLng, linkedBusinessId, paymentIntentId, monthlyFee } = req.body;
       
       if (!title || !description || !listingType) {
         return res.status(400).json({ message: "Title, description, and listing type are required" });
+      }
+
+      if (linkedBusinessId && !isAdmin && !isFounder) {
+        if (paymentIntentId && stripe) {
+          const pi = await stripe.paymentIntents.retrieve(paymentIntentId);
+          if (pi.status !== 'succeeded') {
+            return res.status(400).json({ message: "Payment has not been completed" });
+          }
+          if (pi.metadata.type !== 'tour_listing_fee' || parseInt(pi.amount.toString()) !== 8000) {
+            return res.status(400).json({ message: "Invalid payment for tour listing" });
+          }
+        }
       }
 
       const costPerDay = (isAdmin || isFounder) ? '0.00' : '0.20';
@@ -7173,12 +7240,15 @@ app.post("/api/business/setup", async (req, res) => {
         targetBusinessId = 0;
       }
 
+      const cleanPhotos = Array.isArray(photos) ? photos.filter((p: string) => p && p.trim()).slice(0, 4) : [];
+
       const listing = await storage.createTourListing({
         businessId: targetBusinessId,
         userId: user.id,
         title,
         description,
-        thumbnail: thumbnail || null,
+        thumbnail: thumbnail || (cleanPhotos.length > 0 ? cleanPhotos[0] : null),
+        photos: cleanPhotos.length > 0 ? cleanPhotos : null,
         listingType,
         location: location || null,
         locationLat: locationLat || null,
@@ -7186,7 +7256,9 @@ app.post("/api/business/setup", async (req, res) => {
         linkedBusinessId: linkedBusinessId || null,
         isActive: true,
         isPaused: false,
-        costPerDay
+        costPerDay,
+        stripePaymentIntentId: paymentIntentId || null,
+        monthlyFee: linkedBusinessId ? '80.00' : '0.00',
       });
 
       res.status(201).json(listing);
@@ -7215,12 +7287,19 @@ app.post("/api/business/setup", async (req, res) => {
         return res.status(403).json({ message: "Not authorized to update this listing" });
       }
 
-      const { title, description, thumbnail, listingType, isActive, isPaused, location, locationLat, locationLng, linkedBusinessId } = req.body;
+      const { title, description, thumbnail, photos, listingType, isActive, isPaused, location, locationLat, locationLng, linkedBusinessId } = req.body;
       
       const updateData: any = {};
       if (title !== undefined) updateData.title = title;
       if (description !== undefined) updateData.description = description;
       if (thumbnail !== undefined) updateData.thumbnail = thumbnail;
+      if (photos !== undefined) {
+        const cleanPhotos = Array.isArray(photos) ? photos.filter((p: string) => p && p.trim()).slice(0, 4) : [];
+        updateData.photos = cleanPhotos.length > 0 ? cleanPhotos : null;
+        if (!thumbnail && cleanPhotos.length > 0) {
+          updateData.thumbnail = cleanPhotos[0];
+        }
+      }
       if (listingType !== undefined) updateData.listingType = listingType;
       if (isActive !== undefined) updateData.isActive = isActive;
       if (isPaused !== undefined) updateData.isPaused = isPaused;

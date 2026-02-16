@@ -3261,6 +3261,7 @@ export const tourListings = pgTable("tour_listings", {
   title: text("title").notNull(),
   description: text("description").notNull(),
   thumbnail: text("thumbnail"),
+  photos: text("photos").array(),
   listingType: tourListingTypeEnum("listing_type").notNull(),
   location: text("location"),
   locationLat: decimal("location_lat", { precision: 10, scale: 7 }),
@@ -3271,6 +3272,8 @@ export const tourListings = pgTable("tour_listings", {
   costPerDay: decimal("cost_per_day", { precision: 10, scale: 2 }).default('0.20'),
   totalCost: decimal("total_cost", { precision: 10, scale: 2 }).default('0.00'),
   lastBilledAt: timestamp("last_billed_at"),
+  stripePaymentIntentId: text("stripe_payment_intent_id"),
+  monthlyFee: decimal("monthly_fee", { precision: 10, scale: 2 }).default('0.00'),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
