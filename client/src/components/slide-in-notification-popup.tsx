@@ -1,5 +1,4 @@
 import { useState, useEffect, useCallback, useRef, createContext, useContext, useReducer } from 'react';
-import { useLocation } from 'wouter';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { cn } from '@/lib/utils';
 import { Bell, MessageCircle, ShoppingCart, Calendar, Gift, CreditCard, Users, Star, AlertCircle, CheckCircle, Info } from 'lucide-react';
@@ -203,7 +202,6 @@ export function NotificationProvider({
     isAnimatingOut: false,
   });
   
-  const [, navigate] = useLocation();
   const dismissTimerRef = useRef<number | null>(null);
   
   const clearDismissTimer = useCallback(() => {
@@ -256,16 +254,8 @@ export function NotificationProvider({
   
   const handleClick = useCallback(() => {
     clearDismissTimer();
-    const notification = state.activeNotification;
     dispatch({ type: 'START_EXIT' });
-    
-    if (notification) {
-      const deepLink = notification.deepLink || resolveDeepLink(notification.type, notification.sender.displayName);
-      setTimeout(() => {
-        navigate(deepLink);
-      }, 300);
-    }
-  }, [clearDismissTimer, navigate, state.activeNotification]);
+  }, [clearDismissTimer]);
   
   return (
     <NotificationContext.Provider value={{ enqueue, clearAll }}>
