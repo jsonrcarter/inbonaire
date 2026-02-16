@@ -4,7 +4,7 @@ import { storage } from "./storage";
 import { setupAuth, hashPassword } from "./auth";
 import { format, addDays, subDays, addHours } from "date-fns";
 import { z } from "zod";
-import { BusinessCategory, InsertReview, insertUserFeedbackSchema, insertSupportTicketSchema, insertDealSchema, insertCommunityChallengeSchema, floorPlanTables, menuItems, products as productsTable } from "@shared/schema";
+import { BusinessCategory, InsertReview, insertUserFeedbackSchema, insertSupportTicketSchema, insertDealSchema, insertCommunityChallengeSchema, floorPlanTables, menuItems, products as productsTable, happyHourListings, businesses, insertHappyHourListingSchema, insertEventSchema } from "@shared/schema";
 import { db } from "./db";
 import { eq, and } from "drizzle-orm";
 import { getVapidPublicKey, sendNewDealNotification, sendNewEventNotification, sendOrderStatusNotification } from "./push-notifications";
@@ -4730,6 +4730,252 @@ app.post("/api/business/setup", async (req, res) => {
     } catch (error) {
       console.error("Error fetching events:", error);
       res.status(500).json({ message: "Failed to fetch events" });
+    }
+  });
+
+  // Get events by business ID
+  app.get("/api/events/business/:businessId", async (req, res) => {
+    try {
+      const businessId = parseInt(req.params.businessId);
+      if (isNaN(businessId)) return res.status(400).json({ message: "Invalid business ID" });
+      const eventsList = await storage.getEventsByBusiness(businessId);
+      res.json(eventsList);
+    } catch (error) {
+      console.error("Error fetching events by business:", error);
+      res.status(500).json({ message: "Failed to fetch events" });
+    }
+  });
+
+  // Create event (auth required, SERVICE business owner or SUPERADMIN/ADMIN)
+  app.post("/api/events", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "Authentication required" });
+    }
+    try {
+      const user = req.user!;
+      const isAdmin = user.role === 'SUPERADMIN' || user.role === 'ADMIN';
+      if (!isAdmin) {
+        const bizAccount = await storage.getBusinessAccountByUserId(user.id);
+        if (!bizAccount) return res.status(403).json({ message: "Business account required" });
+        const biz = await storage.getBusiness(bizAccount.businessId);
+        if (!biz || biz.businessType !== 'SERVICE') {
+          return res.status(403).json({ message: "Only SERVICE business owners can create events" });
+        }
+      }
+      const eventData = req.body;
+      eventData.createdBy = user.id;
+      const newEvent = await storage.createEvent(eventData);
+      res.status(201).json(newEvent);
+    } catch (error) {
+      console.error("Error creating event:", error);
+      res.status(500).json({ message: "Failed to create event" });
+    }
+  });
+
+  // Update event (auth required, owner or SUPERADMIN/ADMIN)
+  app.patch("/api/events/:id", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "Authentication required" });
+    }
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) return res.status(400).json({ message: "Invalid event ID" });
+      const user = req.user!;
+      const isAdmin = user.role === 'SUPERADMIN' || user.role === 'ADMIN';
+      if (!isAdmin) {
+        const event = await storage.getEvent(id);
+        if (!event) return res.status(404).json({ message: "Event not found" });
+        if (event.createdBy !== user.id) {
+          return res.status(403).json({ message: "Not authorized to update this event" });
+        }
+      }
+      const updated = await storage.updateEvent(id, req.body);
+      res.json(updated);
+    } catch (error) {
+      console.error("Error updating event:", error);
+      res.status(500).json({ message: "Failed to update event" });
+    }
+  });
+
+  // Delete event (auth required, owner or SUPERADMIN/ADMIN)
+  app.delete("/api/events/:id", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "Authentication required" });
+    }
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) return res.status(400).json({ message: "Invalid event ID" });
+      const user = req.user!;
+      const isAdmin = user.role === 'SUPERADMIN' || user.role === 'ADMIN';
+      if (!isAdmin) {
+        const event = await storage.getEvent(id);
+        if (!event) return res.status(404).json({ message: "Event not found" });
+        if (event.createdBy !== user.id) {
+          return res.status(403).json({ message: "Not authorized to delete this event" });
+        }
+      }
+      await storage.deleteEvent(id);
+      res.json({ message: "Event deleted successfully" });
+    } catch (error) {
+      console.error("Error deleting event:", error);
+      res.status(500).json({ message: "Failed to delete event" });
+    }
+  });
+
+  // Happy Hour Listing routes
+
+  // Get all active happy hour listings (public) - joined with business info
+  app.get("/api/happy-hour", async (req, res) => {
+    try {
+      const listings = await db.select({
+        id: happyHourListings.id,
+        businessId: happyHourListings.businessId,
+        createdBy: happyHourListings.createdBy,
+        title: happyHourListings.title,
+        description: happyHourListings.description,
+        imageUrl: happyHourListings.imageUrl,
+        startTime: happyHourListings.startTime,
+        endTime: happyHourListings.endTime,
+        daysOfWeek: happyHourListings.daysOfWeek,
+        drinkSpecials: happyHourListings.drinkSpecials,
+        foodSpecials: happyHourListings.foodSpecials,
+        discountPercentage: happyHourListings.discountPercentage,
+        location: happyHourListings.location,
+        status: happyHourListings.status,
+        validFrom: happyHourListings.validFrom,
+        validUntil: happyHourListings.validUntil,
+        createdAt: happyHourListings.createdAt,
+        updatedAt: happyHourListings.updatedAt,
+        businessName: businesses.name,
+        businessAddress: businesses.address,
+        businessImageUrl: businesses.imageUrl,
+        businessType: businesses.businessType,
+      }).from(happyHourListings)
+        .innerJoin(businesses, eq(happyHourListings.businessId, businesses.id))
+        .where(eq(happyHourListings.status, 'active'));
+      res.json(listings);
+    } catch (error) {
+      console.error("Error fetching happy hour listings:", error);
+      res.status(500).json({ message: "Failed to fetch happy hour listings" });
+    }
+  });
+
+  // Get happy hour listings by business (joined with business info)
+  app.get("/api/happy-hour/business/:businessId", async (req, res) => {
+    try {
+      const businessId = parseInt(req.params.businessId);
+      if (isNaN(businessId)) return res.status(400).json({ message: "Invalid business ID" });
+      const listings = await db.select({
+        id: happyHourListings.id,
+        businessId: happyHourListings.businessId,
+        createdBy: happyHourListings.createdBy,
+        title: happyHourListings.title,
+        description: happyHourListings.description,
+        imageUrl: happyHourListings.imageUrl,
+        startTime: happyHourListings.startTime,
+        endTime: happyHourListings.endTime,
+        daysOfWeek: happyHourListings.daysOfWeek,
+        drinkSpecials: happyHourListings.drinkSpecials,
+        foodSpecials: happyHourListings.foodSpecials,
+        discountPercentage: happyHourListings.discountPercentage,
+        location: happyHourListings.location,
+        status: happyHourListings.status,
+        validFrom: happyHourListings.validFrom,
+        validUntil: happyHourListings.validUntil,
+        createdAt: happyHourListings.createdAt,
+        updatedAt: happyHourListings.updatedAt,
+        businessName: businesses.name,
+        businessAddress: businesses.address,
+        businessImageUrl: businesses.imageUrl,
+        businessType: businesses.businessType,
+      }).from(happyHourListings)
+        .innerJoin(businesses, eq(happyHourListings.businessId, businesses.id))
+        .where(eq(happyHourListings.businessId, businessId));
+      res.json(listings);
+    } catch (error) {
+      console.error("Error fetching happy hour listings for business:", error);
+      res.status(500).json({ message: "Failed to fetch happy hour listings" });
+    }
+  });
+
+  // Create happy hour listing (auth required, RESTAURANT business owner or SUPERADMIN/ADMIN)
+  app.post("/api/happy-hour", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "Authentication required" });
+    }
+    try {
+      const user = req.user!;
+      const isAdmin = user.role === 'SUPERADMIN' || user.role === 'ADMIN';
+      let businessId = req.body.businessId;
+      if (!isAdmin) {
+        const bizAccount = await storage.getBusinessAccountByUserId(user.id);
+        if (!bizAccount) return res.status(403).json({ message: "Business account required" });
+        const biz = await storage.getBusiness(bizAccount.businessId);
+        if (!biz || biz.businessType !== 'RESTAURANT') {
+          return res.status(403).json({ message: "Only RESTAURANT business owners can create happy hour listings" });
+        }
+        businessId = bizAccount.businessId;
+      }
+      const listingData = {
+        ...req.body,
+        businessId,
+        createdBy: user.id
+      };
+      const newListing = await storage.createHappyHourListing(listingData);
+      res.status(201).json(newListing);
+    } catch (error) {
+      console.error("Error creating happy hour listing:", error);
+      res.status(500).json({ message: "Failed to create happy hour listing" });
+    }
+  });
+
+  // Update happy hour listing (auth required, owner or SUPERADMIN/ADMIN)
+  app.patch("/api/happy-hour/:id", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "Authentication required" });
+    }
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) return res.status(400).json({ message: "Invalid listing ID" });
+      const user = req.user!;
+      const isAdmin = user.role === 'SUPERADMIN' || user.role === 'ADMIN';
+      if (!isAdmin) {
+        const listing = await storage.getHappyHourListing(id);
+        if (!listing) return res.status(404).json({ message: "Happy hour listing not found" });
+        if (listing.createdBy !== user.id) {
+          return res.status(403).json({ message: "Not authorized to update this listing" });
+        }
+      }
+      const updated = await storage.updateHappyHourListing(id, req.body);
+      res.json(updated);
+    } catch (error) {
+      console.error("Error updating happy hour listing:", error);
+      res.status(500).json({ message: "Failed to update happy hour listing" });
+    }
+  });
+
+  // Delete happy hour listing (auth required, owner or SUPERADMIN/ADMIN)
+  app.delete("/api/happy-hour/:id", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "Authentication required" });
+    }
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) return res.status(400).json({ message: "Invalid listing ID" });
+      const user = req.user!;
+      const isAdmin = user.role === 'SUPERADMIN' || user.role === 'ADMIN';
+      if (!isAdmin) {
+        const listing = await storage.getHappyHourListing(id);
+        if (!listing) return res.status(404).json({ message: "Happy hour listing not found" });
+        if (listing.createdBy !== user.id) {
+          return res.status(403).json({ message: "Not authorized to delete this listing" });
+        }
+      }
+      await storage.deleteHappyHourListing(id);
+      res.json({ message: "Happy hour listing deleted successfully" });
+    } catch (error) {
+      console.error("Error deleting happy hour listing:", error);
+      res.status(500).json({ message: "Failed to delete happy hour listing" });
     }
   });
 

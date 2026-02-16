@@ -362,16 +362,53 @@ export const events = pgTable("events", {
   location: text("location"),
   startDate: timestamp("start_date").notNull(),
   endDate: timestamp("end_date"),
-  category: text("category"), // Food, Music, Sport, etc.
+  category: text("category"),
   organizer: text("organizer"),
   ticketLink: text("ticket_link"),
+  businessId: integer("business_id"),
+  createdBy: integer("created_by"),
+  status: text("status").default("active"),
   createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
 });
 
 export const insertEventSchema = createInsertSchema(events).omit({
   id: true,
   createdAt: true,
+  updatedAt: true,
 });
+
+export const happyHourStatusEnum = pgEnum('happy_hour_status', ['active', 'paused', 'expired']);
+
+export const happyHourListings = pgTable("happy_hour_listings", {
+  id: serial("id").primaryKey(),
+  businessId: integer("business_id").notNull(),
+  createdBy: integer("created_by").notNull(),
+  title: text("title").notNull(),
+  description: text("description"),
+  imageUrl: text("image_url"),
+  startTime: text("start_time").notNull(),
+  endTime: text("end_time").notNull(),
+  daysOfWeek: text("days_of_week").array().notNull(),
+  drinkSpecials: text("drink_specials"),
+  foodSpecials: text("food_specials"),
+  discountPercentage: integer("discount_percentage"),
+  location: text("location"),
+  status: happyHourStatusEnum("status").default("active").notNull(),
+  validFrom: timestamp("valid_from"),
+  validUntil: timestamp("valid_until"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertHappyHourListingSchema = createInsertSchema(happyHourListings).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type HappyHourListing = typeof happyHourListings.$inferSelect;
+export type InsertHappyHourListing = z.infer<typeof insertHappyHourListingSchema>;
 
 // Event Ticket Types
 export const ticketTypeEnum = pgEnum('ticket_type', ['EARLY_BIRD', 'GENERAL', 'VIP']);

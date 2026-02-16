@@ -66,6 +66,7 @@ import { BusinessChallengesTab } from "@/components/business/business-challenges
 import { EnhancedStaffManagement } from "@/components/business/enhanced-staff-management";
 import { KitchenDisplaySystem } from "@/components/business/kitchen-display-system";
 import { EnhancedFloorPlan } from "@/components/business/enhanced-floor-plan";
+import { HappyHourManagementTab } from "@/components/business/happy-hour-management-tab";
 import { RestaurantLayout } from "@/components/business-layouts/restaurant-layout";
 import { 
   AboutEditor,
@@ -82,7 +83,7 @@ import { AddListingModal } from "@/components/add-listing-modal";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { useLanguage } from "@/hooks/use-language";
-import { ShoppingCart, Store, UtensilsCrossed } from "lucide-react";
+import { ShoppingCart, Store, UtensilsCrossed, Beer } from "lucide-react";
 
 interface RestaurantDashboardProps {
   businessAccount: any;
@@ -331,6 +332,10 @@ export function RestaurantDashboard({ businessAccount, business, initialTab = "o
               <TrendingUp className="h-4 w-4" />
               My Challenges
             </TabsTrigger>
+            <TabsTrigger value="happyhour" className="flex items-center gap-2">
+              <Beer className="h-4 w-4" />
+              Happy Hour
+            </TabsTrigger>
             <TabsTrigger value="kitchen" className="flex items-center gap-2">
               <ChefHat className="h-4 w-4" />
               Kitchen Display
@@ -352,6 +357,10 @@ export function RestaurantDashboard({ businessAccount, business, initialTab = "o
             businessId={business?.id} 
             businessName={business?.name || ""}
           />
+        </TabsContent>
+
+        <TabsContent value="happyhour">
+          <HappyHourManagementTab business={business} businessAccount={businessAccount} />
         </TabsContent>
 
         <TabsContent value="overview">

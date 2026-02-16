@@ -58,6 +58,7 @@ import { InventoryTabContent } from "@/components/business/inventory-tab-content
 import { QreditManagement } from "@/components/business/qredit-management";
 import { BusinessChallengesTab } from "@/components/business/business-challenges-tab";
 import { StaffManagementTab } from "@/components/business/staff-management-tab";
+import { EventsManagementTab } from "@/components/business/events-management-tab";
 import { ServiceLayout } from "@/components/business-layouts/service-layout";
 import { 
   AboutEditor,
@@ -339,6 +340,10 @@ export function ServiceDashboard({ businessAccount, business, initialTab = "over
               <ClipboardList className="h-4 w-4" />
               My Challenges
             </TabsTrigger>
+            <TabsTrigger value="events" className="flex items-center gap-2">
+              <Calendar className="h-4 w-4" />
+              Events
+            </TabsTrigger>
             <TabsTrigger value="settings" className="flex items-center gap-2">
               <Building2 className="h-4 w-4" />
               {t("business.dashboard.tabs.myBusiness", "My Business")}
@@ -352,6 +357,10 @@ export function ServiceDashboard({ businessAccount, business, initialTab = "over
             businessId={business?.id} 
             businessName={business?.name || ""}
           />
+        </TabsContent>
+
+        <TabsContent value="events">
+          <EventsManagementTab business={business} businessAccount={businessAccount} />
         </TabsContent>
 
         <TabsContent value="overview">

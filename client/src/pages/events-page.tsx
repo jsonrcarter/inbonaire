@@ -226,6 +226,10 @@ export default function EventsPage() {
   });
 
   // Fetch friends with upcoming birthdays
+  const { data: happyHourListings = [], isLoading: loadingHappyHour } = useQuery<any[]>({
+    queryKey: ["/api/happy-hour"],
+  });
+
   const { data: apiFriends = [] } = useQuery<any[]>({
     queryKey: ["/api/friends"],
     enabled: !!user,
@@ -465,35 +469,42 @@ export default function EventsPage() {
     return R * c;
   };
 
-  // Fallback happy hour events
-  const mockHappyHourEvents = [
+  const fallbackHappyHourEvents = [
     {
-      id: 1,
+      id: -1,
       title: "Sunset Happy Hour",
       description: "Enjoy discounted cocktails and appetizers while watching the beautiful Bonaire sunset.",
-      date: new Date(),
-      time: "5:00 PM - 7:00 PM",
+      startTime: "5:00 PM",
+      endTime: "7:00 PM",
+      daysOfWeek: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"],
       location: "Ocean View Bar",
       imageUrl: "https://images.unsplash.com/photo-1514362545857-3bc16c447b1b?w=400&h=250&fit=crop",
-      category: "Happy Hour",
+      drinkSpecials: "2-for-1 cocktails, $3 local beers",
+      foodSpecials: "50% off appetizer menu",
+      discountPercentage: 50,
       businessName: "Ocean View Restaurant",
-      isFavorite: false,
-      businessId: 1
+      businessId: 1,
+      status: "active" as const,
     },
     {
-      id: 2,
+      id: -2,
       title: "Taco Tuesday Special",
       description: "Half-price tacos and $3 margaritas every Tuesday at our beachfront location.",
-      date: new Date(Date.now() + 1 * 24 * 60 * 60 * 1000),
-      time: "4:00 PM - 8:00 PM",
+      startTime: "4:00 PM",
+      endTime: "8:00 PM",
+      daysOfWeek: ["Tuesday"],
       location: "Beach Cantina",
       imageUrl: "https://images.unsplash.com/photo-1551504734-5ee1c4a1479b?w=400&h=250&fit=crop",
-      category: "Happy Hour",
+      drinkSpecials: "$3 margaritas, $2 draft beers",
+      foodSpecials: "Half-price tacos, free chips & salsa",
+      discountPercentage: 50,
       businessName: "Beach Cantina",
-      isFavorite: true,
-      businessId: 2
+      businessId: 2,
+      status: "active" as const,
     }
   ];
+
+  const happyHourEvents = happyHourListings.length > 0 ? happyHourListings : fallbackHappyHourEvents;
 
   // Mock friends list
   const friendsList = [
@@ -1321,48 +1332,86 @@ export default function EventsPage() {
             {/* HAPPY HOUR TAB */}
             <TabsContent value="happyhour">
               <div className="mb-3">
-                <h2 className="text-xl font-bold">Happy Hour Events</h2>
+                <h2 className="text-xl font-bold">Happy Hour Club</h2>
+                <p className="text-sm text-muted-foreground">Discover the best happy hour deals on Bonaire</p>
               </div>
 
-              <div className="grid grid-cols-1 gap-4">
-                {mockHappyHourEvents.map((event, index) => (
-
+              {loadingHappyHour ? (
+                <div className="flex items-center justify-center py-12">
+                  <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 gap-4">
+                  {happyHourEvents.map((listing: any, index: number) => (
                     <Card 
-                      key={event.id || index} 
+                      key={listing.id || index} 
                       className="overflow-hidden min-h-fit cursor-pointer hover:shadow-lg transition-all duration-300"
                       onClick={() => {
-                        setSelectedHappyHour(event);
+                        setSelectedHappyHour(listing);
                         setShowHappyHourDetails(true);
                       }}
                     >
                       <CardContent className="p-0">
                         <div className="relative">
-                          {/* Image */}
                           <div className="h-32 relative overflow-hidden">
-                            <img 
-                              src={event.imageUrl} 
-                              alt={event.title}
-                              className="w-full h-full object-cover"
-                            />
+                            {listing.imageUrl ? (
+                              <img 
+                                src={listing.imageUrl} 
+                                alt={listing.title}
+                                className="w-full h-full object-cover"
+                              />
+                            ) : (
+                              <div className="w-full h-full bg-gradient-to-br from-amber-400 via-orange-400 to-red-400 flex items-center justify-center">
+                                <Beer className="h-12 w-12 text-white/60" />
+                              </div>
+                            )}
                             <div className="absolute inset-0 bg-gradient-to-r from-transparent via-transparent to-black/20"></div>
                           </div>
 
-                          {/* Content */}
                           <div className="p-4">
                             <div className="flex justify-between items-start mb-2">
                               <div className="flex-1">
-                                <h3 className="font-semibold text-sm mb-1">{event.title}</h3>
-                                <p className="text-xs text-muted-foreground line-clamp-2 mb-2">{event.description}</p>
+                                <h3 className="font-semibold text-sm mb-1">{listing.title}</h3>
+                                <p className="text-xs text-muted-foreground mb-1">
+                                  {listing.businessName || "Local Restaurant"}
+                                </p>
+                                <p className="text-xs text-muted-foreground line-clamp-2">{listing.description}</p>
                               </div>
-                              <div className="flex flex-col items-end gap-2">
-                                <Badge variant="secondary" className="text-xs">
-                                  {event.category}
+                              <div className="flex flex-col items-end gap-1">
+                                <Badge className="text-xs bg-amber-500 text-white border-none">
+                                  Happy Hour
                                 </Badge>
-
+                                {listing.discountPercentage && (
+                                  <Badge variant="outline" className="text-xs text-green-600 border-green-300">
+                                    {listing.discountPercentage}% off
+                                  </Badge>
+                                )}
                               </div>
                             </div>
 
-                            {/* Buttons Row */}
+                            <div className="flex items-center gap-3 text-xs text-muted-foreground mt-2">
+                              <div className="flex items-center gap-1">
+                                <Clock className="h-3 w-3" />
+                                {listing.startTime} - {listing.endTime}
+                              </div>
+                              {listing.location && (
+                                <div className="flex items-center gap-1">
+                                  <MapPin className="h-3 w-3" />
+                                  <span className="truncate max-w-[120px]">{listing.location}</span>
+                                </div>
+                              )}
+                            </div>
+
+                            {listing.daysOfWeek && listing.daysOfWeek.length > 0 && (
+                              <div className="flex flex-wrap gap-1 mt-2">
+                                {listing.daysOfWeek.map((day: string) => (
+                                  <Badge key={day} variant="secondary" className="text-[10px] px-1.5 py-0">
+                                    {day.substring(0, 3)}
+                                  </Badge>
+                                ))}
+                              </div>
+                            )}
+
                             <div className="flex gap-2 mt-3">
                               <Button 
                                 size="sm" 
@@ -1370,24 +1419,7 @@ export default function EventsPage() {
                                 className="text-xs"
                                 onClick={(e) => {
                                   e.stopPropagation();
-                                  toast({
-                                    title: event.isFavorite ? "Removed from favorites" : "Added to favorites",
-                                    description: event.isFavorite ? 
-                                      `${event.title} removed from your favorites` : 
-                                      `${event.title} added to your favorites`
-                                  });
-                                }}
-                              >
-                                <Heart className={cn("h-3 w-3 mr-1", event.isFavorite ? "fill-red-500 text-red-500" : "")} />
-                                Like
-                              </Button>
-                              <Button 
-                                size="sm" 
-                                variant="outline" 
-                                className="text-xs"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  setSelectedEventTitle(event.title);
+                                  setSelectedEventTitle(listing.title);
                                   setShowInviteDialog(true);
                                 }}
                               >
@@ -1398,7 +1430,10 @@ export default function EventsPage() {
                                 size="sm" 
                                 variant="outline" 
                                 className="text-xs"
-                                onClick={() => navigate(`/business/${event.businessId || 1}`)}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  navigate(`/business/${listing.businessId || 1}`);
+                                }}
                               >
                                 Visit Page
                               </Button>
@@ -1407,9 +1442,17 @@ export default function EventsPage() {
                         </div>
                       </CardContent>
                     </Card>
+                  ))}
 
-                ))}
-              </div>
+                  {happyHourEvents.length === 0 && (
+                    <div className="text-center py-12 text-muted-foreground">
+                      <Beer className="h-12 w-12 mx-auto mb-3 opacity-40" />
+                      <p>No happy hour listings yet</p>
+                      <p className="text-sm mt-1">Check back soon for deals from local restaurants!</p>
+                    </div>
+                  )}
+                </div>
+              )}
             </TabsContent>
 
             {/* CHALLENGES TAB */}
@@ -1521,26 +1564,33 @@ export default function EventsPage() {
               </DialogHeader>
 
               <div className="flex flex-col md:flex-row gap-6">
-                {/* Left Side - Image (with fade-out on right edge for md+ screens) */}
                 <div className="relative h-48 md:h-auto md:w-80 md:flex-shrink-0 rounded-lg overflow-hidden">
-                  <img 
-                    src={selectedHappyHour.imageUrl} 
-                    alt={selectedHappyHour.title}
-                    className="w-full h-full object-cover"
-                  />
-                  {/* Fade-out gradient on right edge (only on md+ screens) */}
+                  {selectedHappyHour.imageUrl ? (
+                    <img 
+                      src={selectedHappyHour.imageUrl} 
+                      alt={selectedHappyHour.title}
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <div className="w-full h-full bg-gradient-to-br from-amber-400 via-orange-400 to-red-400 flex items-center justify-center min-h-[200px]">
+                      <Beer className="h-16 w-16 text-white/60" />
+                    </div>
+                  )}
                   <div className="hidden md:block absolute inset-y-0 right-0 w-16 bg-gradient-to-l from-background to-transparent pointer-events-none"></div>
                   <div className="absolute top-3 left-3">
-                    <Badge 
-                      variant="secondary"
-                      className="text-sm px-3 py-1"
-                    >
-                      {selectedHappyHour.category}
+                    <Badge className="text-sm px-3 py-1 bg-amber-500 text-white border-none">
+                      Happy Hour
                     </Badge>
                   </div>
+                  {selectedHappyHour.discountPercentage && (
+                    <div className="absolute top-3 right-3">
+                      <Badge variant="secondary" className="text-sm px-3 py-1 bg-green-500 text-white border-none">
+                        {selectedHappyHour.discountPercentage}% off
+                      </Badge>
+                    </div>
+                  )}
                 </div>
 
-                {/* Right Side - All Details */}
                 <div className="flex-1 space-y-6">
                   <div>
                     <h3 className="font-semibold mb-2 text-foreground">About This Happy Hour</h3>
@@ -1549,7 +1599,7 @@ export default function EventsPage() {
 
                   <div className="p-4 bg-muted/50 rounded-lg border">
                     <div className="flex items-center gap-3 mb-2">
-                      <div className="text-foreground font-medium">{selectedHappyHour.businessName}</div>
+                      <div className="text-foreground font-medium">{selectedHappyHour.businessName || "Local Restaurant"}</div>
                     </div>
                     <Button 
                       variant="outline" 
@@ -1557,7 +1607,8 @@ export default function EventsPage() {
                       className="border-border text-foreground hover:bg-muted mt-2"
                       onClick={() => {
                         if (selectedHappyHour.businessId) {
-                          window.location.href = `/business/${selectedHappyHour.businessId}`;
+                          setShowHappyHourDetails(false);
+                          navigate(`/business/${selectedHappyHour.businessId}`);
                         }
                       }}
                     >
@@ -1571,30 +1622,46 @@ export default function EventsPage() {
                         <h4 className="font-medium text-sm text-foreground">Time</h4>
                         <p className="text-sm text-muted-foreground flex items-center gap-1">
                           <Clock className="h-4 w-4" />
-                          {selectedHappyHour.time}
+                          {selectedHappyHour.startTime} - {selectedHappyHour.endTime}
                         </p>
                       </div>
                       <div>
                         <h4 className="font-medium text-sm text-foreground">Location</h4>
                         <p className="text-sm text-muted-foreground flex items-center gap-1">
                           <MapPin className="h-4 w-4" />
-                          {selectedHappyHour.location}
+                          {selectedHappyHour.location || selectedHappyHour.businessAddress || "See business page"}
                         </p>
                       </div>
                     </div>
                     <div className="space-y-3">
-                      <div>
-                        <h4 className="font-medium text-sm text-foreground">Special</h4>
-                        <p className="text-sm font-medium text-green-600 dark:text-green-400">
-                          Happy Hour Prices!
-                        </p>
-                      </div>
-                      <div>
-                        <h4 className="font-medium text-sm text-foreground">Day</h4>
-                        <p className="text-sm text-muted-foreground">
-                          {format(selectedHappyHour.date, "EEEE, MMM d")}
-                        </p>
-                      </div>
+                      {selectedHappyHour.drinkSpecials && (
+                        <div>
+                          <h4 className="font-medium text-sm text-foreground">Drink Specials</h4>
+                          <p className="text-sm text-green-600 dark:text-green-400">
+                            {selectedHappyHour.drinkSpecials}
+                          </p>
+                        </div>
+                      )}
+                      {selectedHappyHour.foodSpecials && (
+                        <div>
+                          <h4 className="font-medium text-sm text-foreground">Food Specials</h4>
+                          <p className="text-sm text-green-600 dark:text-green-400">
+                            {selectedHappyHour.foodSpecials}
+                          </p>
+                        </div>
+                      )}
+                      {selectedHappyHour.daysOfWeek && selectedHappyHour.daysOfWeek.length > 0 && (
+                        <div>
+                          <h4 className="font-medium text-sm text-foreground">Days</h4>
+                          <div className="flex flex-wrap gap-1 mt-1">
+                            {selectedHappyHour.daysOfWeek.map((day: string) => (
+                              <Badge key={day} variant="secondary" className="text-xs">
+                                {day}
+                              </Badge>
+                            ))}
+                          </div>
+                        </div>
+                      )}
                     </div>
                   </div>
 
@@ -1604,7 +1671,7 @@ export default function EventsPage() {
                       onClick={() => {
                         if (selectedHappyHour.businessId) {
                           setShowHappyHourDetails(false);
-                          window.location.href = `/business/${selectedHappyHour.businessId}`;
+                          navigate(`/business/${selectedHappyHour.businessId}`);
                         }
                       }}
                     >

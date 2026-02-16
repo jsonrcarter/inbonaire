@@ -138,7 +138,9 @@ import {
   // Saved Carts
   savedCarts, SavedCart, InsertSavedCart,
   // Advertisements
-  advertisements, Advertisement, InsertAdvertisement
+  advertisements, Advertisement, InsertAdvertisement,
+  // Happy Hour Listings
+  happyHourListings, HappyHourListing, InsertHappyHourListing
 } from "@shared/schema";
 import expressSession from "express-session";
 import createMemoryStore from "memorystore";
@@ -220,9 +222,18 @@ export interface IStorage {
   // Event methods
   getEvent(id: number): Promise<Event | undefined>;
   getEvents(limit?: number): Promise<Event[]>;
+  getEventsByBusiness(businessId: number): Promise<Event[]>;
   createEvent(event: InsertEvent): Promise<Event>;
   updateEvent(id: number, data: Partial<InsertEvent>): Promise<Event>;
   deleteEvent(id: number): Promise<void>;
+
+  // Happy Hour Listing methods
+  getHappyHourListings(): Promise<HappyHourListing[]>;
+  getHappyHourListingsByBusiness(businessId: number): Promise<HappyHourListing[]>;
+  getHappyHourListing(id: number): Promise<HappyHourListing | undefined>;
+  createHappyHourListing(listing: InsertHappyHourListing): Promise<HappyHourListing>;
+  updateHappyHourListing(id: number, data: Partial<InsertHappyHourListing>): Promise<HappyHourListing>;
+  deleteHappyHourListing(id: number): Promise<void>;
 
   // Event Ticket Type methods
   getEventTicketTypes(eventId: number): Promise<EventTicketType[]>;
@@ -982,6 +993,9 @@ export class MemStorage implements IStorage {
   private businessCreditsMap: Map<number, BusinessCredit>;
   private businessCreditTransactionsMap: Map<number, BusinessCreditTransaction>;
 
+  // Happy Hour Listings
+  private happyHourListingsMap: Map<number, HappyHourListing>;
+
   sessionStore: any; // MemoryStore instance
 
   private userCurrentId: number;
@@ -1051,6 +1065,9 @@ export class MemStorage implements IStorage {
   // Business Credits IDs
   private businessCreditCurrentId: number;
   private businessCreditTransactionCurrentId: number;
+
+  // Happy Hour Listings ID
+  private happyHourListingCurrentId: number;
 
   constructor() {
     // Use PostgreSQL for persistent session storage
@@ -1132,6 +1149,9 @@ export class MemStorage implements IStorage {
     this.businessCreditsMap = new Map();
     this.businessCreditTransactionsMap = new Map();
 
+    // Happy Hour Listings
+    this.happyHourListingsMap = new Map();
+
     this.userCurrentId = 1;
     this.businessCurrentId = 1;
     this.businessCategoryCurrentId = 1;
@@ -1204,6 +1224,9 @@ export class MemStorage implements IStorage {
     // Business Credits IDs
     this.businessCreditCurrentId = 1;
     this.businessCreditTransactionCurrentId = 1;
+
+    // Happy Hour Listings ID
+    this.happyHourListingCurrentId = 1;
 
     // Sample initialization with default data will happen in routes.ts
   }
@@ -1776,6 +1799,66 @@ export class MemStorage implements IStorage {
   async deleteEvent(id: number): Promise<void> {
     if (!this.events.has(id)) throw new Error(`Event not found: ${id}`);
     this.events.delete(id);
+  }
+
+  async getEventsByBusiness(businessId: number): Promise<Event[]> {
+    return Array.from(this.events.values())
+      .filter(e => e.businessId === businessId)
+      .sort((a, b) => a.startDate.getTime() - b.startDate.getTime());
+  }
+
+  // Happy Hour Listing methods
+  async getHappyHourListings(): Promise<HappyHourListing[]> {
+    return Array.from(this.happyHourListingsMap.values())
+      .filter(l => l.status === 'active');
+  }
+
+  async getHappyHourListingsByBusiness(businessId: number): Promise<HappyHourListing[]> {
+    return Array.from(this.happyHourListingsMap.values())
+      .filter(l => l.businessId === businessId);
+  }
+
+  async getHappyHourListing(id: number): Promise<HappyHourListing | undefined> {
+    return this.happyHourListingsMap.get(id);
+  }
+
+  async createHappyHourListing(listing: InsertHappyHourListing): Promise<HappyHourListing> {
+    const id = this.happyHourListingCurrentId++;
+    const now = new Date();
+    const newListing: HappyHourListing = {
+      ...listing,
+      id,
+      description: listing.description || null,
+      imageUrl: listing.imageUrl || null,
+      drinkSpecials: listing.drinkSpecials || null,
+      foodSpecials: listing.foodSpecials || null,
+      discountPercentage: listing.discountPercentage || null,
+      location: listing.location || null,
+      status: listing.status || 'active',
+      validFrom: listing.validFrom || null,
+      validUntil: listing.validUntil || null,
+      createdAt: now,
+      updatedAt: now
+    };
+    this.happyHourListingsMap.set(id, newListing);
+    return newListing;
+  }
+
+  async updateHappyHourListing(id: number, data: Partial<InsertHappyHourListing>): Promise<HappyHourListing> {
+    const listing = this.happyHourListingsMap.get(id);
+    if (!listing) throw new Error(`Happy hour listing not found: ${id}`);
+    const updated: HappyHourListing = {
+      ...listing,
+      ...data,
+      updatedAt: new Date()
+    };
+    this.happyHourListingsMap.set(id, updated);
+    return updated;
+  }
+
+  async deleteHappyHourListing(id: number): Promise<void> {
+    if (!this.happyHourListingsMap.has(id)) throw new Error(`Happy hour listing not found: ${id}`);
+    this.happyHourListingsMap.delete(id);
   }
 
   // Event Ticket Type methods
@@ -5773,6 +5856,45 @@ export class DatabaseStorage implements IStorage {
 
   async deleteEvent(id: number): Promise<void> {
     await db.delete(events).where(eq(events.id, id));
+  }
+
+  async getEventsByBusiness(businessId: number): Promise<Event[]> {
+    return await db.select().from(events).where(eq(events.businessId, businessId)).orderBy(desc(events.startDate));
+  }
+
+  // Happy Hour Listing methods
+  async getHappyHourListings(): Promise<HappyHourListing[]> {
+    return await db.select().from(happyHourListings).where(eq(happyHourListings.status, 'active')).orderBy(desc(happyHourListings.createdAt));
+  }
+
+  async getHappyHourListingsByBusiness(businessId: number): Promise<HappyHourListing[]> {
+    return await db.select().from(happyHourListings).where(eq(happyHourListings.businessId, businessId)).orderBy(desc(happyHourListings.createdAt));
+  }
+
+  async getHappyHourListing(id: number): Promise<HappyHourListing | undefined> {
+    const [listing] = await db.select().from(happyHourListings).where(eq(happyHourListings.id, id));
+    return listing || undefined;
+  }
+
+  async createHappyHourListing(listing: InsertHappyHourListing): Promise<HappyHourListing> {
+    const [newListing] = await db.insert(happyHourListings).values({
+      ...listing,
+      createdAt: new Date(),
+      updatedAt: new Date()
+    }).returning();
+    return newListing;
+  }
+
+  async updateHappyHourListing(id: number, data: Partial<InsertHappyHourListing>): Promise<HappyHourListing> {
+    const [listing] = await db.update(happyHourListings).set({
+      ...data,
+      updatedAt: new Date()
+    }).where(eq(happyHourListings.id, id)).returning();
+    return listing;
+  }
+
+  async deleteHappyHourListing(id: number): Promise<void> {
+    await db.delete(happyHourListings).where(eq(happyHourListings.id, id));
   }
 
   // Event Ticket Type methods
