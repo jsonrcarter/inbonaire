@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
 import { 
   X, 
   Heart, 
@@ -18,7 +19,9 @@ import {
   ExternalLink,
   Trash2,
   ImageIcon,
-  Users
+  Users,
+  Camera,
+  Upload
 } from "lucide-react";
 import { format } from "date-fns";
 import { useLocation } from "wouter";
@@ -183,6 +186,10 @@ const DEMO_GRADIENTS = [
 export function VibesAlbumModal({ open, onOpenChange, albumId, eventTitle, isDemo }: VibesAlbumModalProps) {
   const [, navigate] = useLocation();
   const [selectedPhotoIndex, setSelectedPhotoIndex] = useState<number | null>(null);
+  const [showUploadForm, setShowUploadForm] = useState(false);
+  const [uploadFileState, setUploadFileState] = useState<File | null>(null);
+  const [uploadCaption, setUploadCaption] = useState('');
+  const [uploadPreview, setUploadPreview] = useState<string | null>(null);
   const { toast } = useToast();
 
   const { data: apiAlbum, isLoading } = useQuery<AlbumDetails>({
@@ -190,7 +197,61 @@ export function VibesAlbumModal({ open, onOpenChange, albumId, eventTitle, isDem
     enabled: open && !isDemo
   });
 
+  const { data: photoCountData } = useQuery<{ count: number; max: number }>({
+    queryKey: ['/api/vibes', albumId, 'my-photo-count'],
+    enabled: open && !isDemo
+  });
+
   const album = isDemo ? DEMO_ALBUM_DATA[albumId] || null : apiAlbum;
+
+  const uploadMutation = useMutation({
+    mutationFn: async ({ file, caption }: { file: File; caption: string }) => {
+      const formData = new FormData();
+      formData.append('photo', file);
+      formData.append('caption', caption);
+      const res = await fetch(`/api/vibes/${albumId}/photos`, {
+        method: 'POST',
+        body: formData,
+        credentials: 'include',
+      });
+      if (!res.ok) {
+        const err = await res.json();
+        throw new Error(err.message || 'Upload failed');
+      }
+      return res.json();
+    },
+    onSuccess: () => {
+      toast({ title: "Photo uploaded!", description: "Your photo has been added to the album" });
+      queryClient.invalidateQueries({ queryKey: ['/api/vibes', albumId] });
+      queryClient.invalidateQueries({ queryKey: ['/api/vibes', albumId, 'my-photo-count'] });
+      setShowUploadForm(false);
+      setUploadFileState(null);
+      setUploadCaption('');
+      setUploadPreview(null);
+    },
+    onError: (error: Error) => {
+      toast({ title: "Upload failed", description: error.message, variant: "destructive" });
+    }
+  });
+
+  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      setUploadFileState(file);
+      const reader = new FileReader();
+      reader.onload = (ev) => setUploadPreview(ev.target?.result as string);
+      reader.readAsDataURL(file);
+    }
+  };
+
+  const handleUploadSubmit = () => {
+    if (uploadFileState) {
+      uploadMutation.mutate({ file: uploadFileState, caption: uploadCaption });
+    }
+  };
+
+  const remainingUploads = photoCountData ? photoCountData.max - photoCountData.count : 3;
+  const canUpload = !isDemo && remainingUploads > 0;
 
   const likeMutation = useMutation({
     mutationFn: async (photoId: number) => {
@@ -409,9 +470,80 @@ export function VibesAlbumModal({ open, onOpenChange, albumId, eventTitle, isDem
 
                 {/* PHOTO GALLERY */}
                 <div className="mt-6">
-                  <h3 className="text-lg font-semibold mb-3">
-                    Photos ({album.photos.length})
-                  </h3>
+                  <div className="flex items-center justify-between mb-3">
+                    <h3 className="text-lg font-semibold">
+                      Photos ({album.photos.length})
+                    </h3>
+                    {canUpload && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setShowUploadForm(!showUploadForm)}
+                        className="gap-1.5"
+                      >
+                        <Camera className="h-4 w-4" />
+                        Add Photo
+                      </Button>
+                    )}
+                  </div>
+
+                  {showUploadForm && (
+                    <Card className="p-4 mb-4 space-y-3 border-dashed border-2">
+                      <div className="flex items-center justify-between">
+                        <p className="text-sm font-medium">Upload a Photo</p>
+                        <Badge variant="secondary" className="text-xs">
+                          {remainingUploads} of {photoCountData?.max || 3} uploads remaining
+                        </Badge>
+                      </div>
+                      
+                      {uploadPreview ? (
+                        <div className="relative">
+                          <img src={uploadPreview} alt="Preview" className="w-full max-h-48 object-contain rounded-lg bg-muted" />
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="absolute top-1 right-1 h-6 w-6 bg-black/50 hover:bg-black/70 text-white"
+                            onClick={() => { setUploadFileState(null); setUploadPreview(null); }}
+                          >
+                            <X className="h-3 w-3" />
+                          </Button>
+                        </div>
+                      ) : (
+                        <label className="flex flex-col items-center justify-center w-full h-32 border-2 border-dashed rounded-lg cursor-pointer hover:bg-muted/50 transition-colors">
+                          <Upload className="h-8 w-8 text-muted-foreground mb-2" />
+                          <span className="text-sm text-muted-foreground">Click to select an image</span>
+                          <span className="text-xs text-muted-foreground mt-1">Max 10MB</span>
+                          <input type="file" className="hidden" accept="image/*" onChange={handleFileSelect} />
+                        </label>
+                      )}
+
+                      <Input
+                        placeholder="Add a caption (optional, max 50 chars)"
+                        value={uploadCaption}
+                        onChange={(e) => setUploadCaption(e.target.value.slice(0, 50))}
+                        maxLength={50}
+                      />
+                      <p className="text-xs text-muted-foreground text-right">{uploadCaption.length}/50</p>
+
+                      <div className="flex gap-2 justify-end">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => { setShowUploadForm(false); setUploadFileState(null); setUploadCaption(''); setUploadPreview(null); }}
+                        >
+                          Cancel
+                        </Button>
+                        <Button
+                          size="sm"
+                          disabled={!uploadFileState || uploadMutation.isPending}
+                          onClick={handleUploadSubmit}
+                        >
+                          {uploadMutation.isPending ? 'Uploading...' : 'Upload Photo'}
+                        </Button>
+                      </div>
+                    </Card>
+                  )}
+
                   {album.photos.length === 0 ? (
                     <div className="text-center py-12 text-muted-foreground">
                       <p>No photos uploaded yet</p>
@@ -442,15 +574,22 @@ export function VibesAlbumModal({ open, onOpenChange, albumId, eventTitle, isDem
                               </div>
                             )}
                             
-                            <div className="absolute inset-0 bg-black/0 group-hover:bg-black/40 transition-colors flex items-end p-2">
-                              <div className="flex gap-3 text-white text-xs opacity-0 group-hover:opacity-100 transition-opacity">
-                                <div className="flex items-center gap-1">
-                                  <Heart className="h-3 w-3" />
-                                  {photo.likeCount}
-                                </div>
-                                <div className="flex items-center gap-1">
-                                  <Eye className="h-3 w-3" />
-                                  {photo.viewCount}
+                            <div className="absolute inset-0 bg-black/0 group-hover:bg-black/40 transition-colors flex flex-col justify-end p-2">
+                              <div className="opacity-0 group-hover:opacity-100 transition-opacity space-y-1">
+                                {photo.uploader && (
+                                  <p className="text-white text-[10px] truncate font-medium">
+                                    {photo.uploader.fullName || photo.uploader.username}
+                                  </p>
+                                )}
+                                <div className="flex gap-3 text-white text-xs">
+                                  <div className="flex items-center gap-1">
+                                    <Heart className="h-3 w-3" />
+                                    {photo.likeCount}
+                                  </div>
+                                  <div className="flex items-center gap-1">
+                                    <Eye className="h-3 w-3" />
+                                    {photo.viewCount}
+                                  </div>
                                 </div>
                               </div>
                             </div>
@@ -596,9 +735,25 @@ export function VibesAlbumModal({ open, onOpenChange, albumId, eventTitle, isDem
                   </div>
                 )}
 
-                <p className="text-xs text-white/40 text-center">
-                  {!getFullPhotoSrc(selectedPhoto) ? "Demo content" : "Uploaded by Event Attendee"}
-                </p>
+                {selectedPhoto.uploader ? (
+                  <div className="flex items-center justify-center gap-2 pt-1">
+                    <Avatar className="h-6 w-6 border border-white/30">
+                      {selectedPhoto.uploader.profilePhotoUrl && (
+                        <AvatarImage src={selectedPhoto.uploader.profilePhotoUrl} alt={selectedPhoto.uploader.username} />
+                      )}
+                      <AvatarFallback className="text-[10px] bg-white/20 text-white">
+                        {(selectedPhoto.uploader.fullName || selectedPhoto.uploader.username).charAt(0).toUpperCase()}
+                      </AvatarFallback>
+                    </Avatar>
+                    <span className="text-xs text-white/70">
+                      {selectedPhoto.uploader.fullName || selectedPhoto.uploader.username}
+                    </span>
+                  </div>
+                ) : (
+                  <p className="text-xs text-white/40 text-center">
+                    {!getFullPhotoSrc(selectedPhoto) ? "Demo content" : "Event Attendee"}
+                  </p>
+                )}
               </div>
             </div>
           </DialogContent>

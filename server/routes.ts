@@ -4,9 +4,11 @@ import { storage } from "./storage";
 import { setupAuth, hashPassword } from "./auth";
 import { format, addDays, subDays, addHours } from "date-fns";
 import { z } from "zod";
-import { BusinessCategory, InsertReview, insertUserFeedbackSchema, insertSupportTicketSchema, insertDealSchema, insertCommunityChallengeSchema, floorPlanTables, menuItems, products as productsTable, happyHourListings, businesses, insertHappyHourListingSchema, insertEventSchema } from "@shared/schema";
+import { BusinessCategory, InsertReview, insertUserFeedbackSchema, insertSupportTicketSchema, insertDealSchema, insertCommunityChallengeSchema, floorPlanTables, menuItems, products as productsTable, happyHourListings, businesses, insertHappyHourListingSchema, insertEventSchema, eventPhotos, insertEventPhotoSchema } from "@shared/schema";
 import { db } from "./db";
-import { eq, and } from "drizzle-orm";
+import { eq, and, count } from "drizzle-orm";
+import multer from 'multer';
+import { uploadFile } from './cloud-storage';
 import { getVapidPublicKey, sendNewDealNotification, sendNewEventNotification, sendOrderStatusNotification } from "./push-notifications";
 import { initializePermissions, authMiddleware, rbacMiddleware } from "./rbac";
 import { initializeFirebase, verifyFirebaseToken } from "./firebase";
@@ -4887,7 +4889,7 @@ app.post("/api/business/setup", async (req, res) => {
       const id = parseInt(req.params.id);
       if (isNaN(id)) return res.status(400).json({ message: "Invalid event ID" });
       const user = req.user!;
-      const isAdmin = user.role === 'SUPERADMIN' || user.role === 'ADMIN';
+      const isAdmin = user.role === 'SUPERADMIN' || user.role === 'ADMIN' || user.role === 'SUPPORT';
       if (!isAdmin) {
         const event = await storage.getEvent(id);
         if (!event) return res.status(404).json({ message: "Event not found" });
@@ -5004,14 +5006,51 @@ app.post("/api/business/setup", async (req, res) => {
     }
   });
 
-  // Create happy hour listing (auth required, RESTAURANT business owner or SUPERADMIN/ADMIN)
+  // Get user's own happy hour listings (auth required)
+  app.get("/api/happy-hour/my", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "Authentication required" });
+    }
+    try {
+      const user = req.user!;
+      const isAdmin = user.role === 'SUPERADMIN' || user.role === 'ADMIN' || user.role === 'SUPPORT';
+      if (isAdmin) {
+        const allListings = await storage.getHappyHourListings();
+        return res.json(allListings);
+      }
+      const bizAccount = await storage.getBusinessAccountByUserId(user.id);
+      if (!bizAccount) return res.json([]);
+      const listings = await storage.getHappyHourListingsByBusiness(bizAccount.businessId);
+      res.json(listings);
+    } catch (error) {
+      console.error("Error fetching user happy hour listings:", error);
+      res.status(500).json({ message: "Failed to fetch listings" });
+    }
+  });
+
+  // Get restaurant businesses list (for admin happy hour creation)
+  app.get("/api/restaurant-businesses", async (req, res) => {
+    try {
+      const allBiz = await db.select({
+        id: businesses.id,
+        name: businesses.name,
+        imageUrl: businesses.imageUrl,
+      }).from(businesses).where(eq(businesses.businessType, 'RESTAURANT'));
+      res.json(allBiz);
+    } catch (error) {
+      console.error("Error fetching restaurant businesses:", error);
+      res.status(500).json({ message: "Failed to fetch restaurants" });
+    }
+  });
+
+  // Create happy hour listing (auth required, RESTAURANT business owner or SUPERADMIN/ADMIN/SUPPORT)
   app.post("/api/happy-hour", async (req, res) => {
     if (!req.isAuthenticated()) {
       return res.status(401).json({ message: "Authentication required" });
     }
     try {
       const user = req.user!;
-      const isAdmin = user.role === 'SUPERADMIN' || user.role === 'ADMIN';
+      const isAdmin = user.role === 'SUPERADMIN' || user.role === 'ADMIN' || user.role === 'SUPPORT';
       let businessId = req.body.businessId;
       if (!isAdmin) {
         const bizAccount = await storage.getBusinessAccountByUserId(user.id);
@@ -5035,7 +5074,7 @@ app.post("/api/business/setup", async (req, res) => {
     }
   });
 
-  // Update happy hour listing (auth required, owner or SUPERADMIN/ADMIN)
+  // Update happy hour listing (auth required, owner or SUPERADMIN/ADMIN/SUPPORT)
   app.patch("/api/happy-hour/:id", async (req, res) => {
     if (!req.isAuthenticated()) {
       return res.status(401).json({ message: "Authentication required" });
@@ -5044,7 +5083,7 @@ app.post("/api/business/setup", async (req, res) => {
       const id = parseInt(req.params.id);
       if (isNaN(id)) return res.status(400).json({ message: "Invalid listing ID" });
       const user = req.user!;
-      const isAdmin = user.role === 'SUPERADMIN' || user.role === 'ADMIN';
+      const isAdmin = user.role === 'SUPERADMIN' || user.role === 'ADMIN' || user.role === 'SUPPORT';
       if (!isAdmin) {
         const listing = await storage.getHappyHourListing(id);
         if (!listing) return res.status(404).json({ message: "Happy hour listing not found" });
@@ -5060,7 +5099,7 @@ app.post("/api/business/setup", async (req, res) => {
     }
   });
 
-  // Delete happy hour listing (auth required, owner or SUPERADMIN/ADMIN)
+  // Delete happy hour listing (auth required, owner or SUPERADMIN/ADMIN/SUPPORT)
   app.delete("/api/happy-hour/:id", async (req, res) => {
     if (!req.isAuthenticated()) {
       return res.status(401).json({ message: "Authentication required" });
@@ -5069,7 +5108,7 @@ app.post("/api/business/setup", async (req, res) => {
       const id = parseInt(req.params.id);
       if (isNaN(id)) return res.status(400).json({ message: "Invalid listing ID" });
       const user = req.user!;
-      const isAdmin = user.role === 'SUPERADMIN' || user.role === 'ADMIN';
+      const isAdmin = user.role === 'SUPERADMIN' || user.role === 'ADMIN' || user.role === 'SUPPORT';
       if (!isAdmin) {
         const listing = await storage.getHappyHourListing(id);
         if (!listing) return res.status(404).json({ message: "Happy hour listing not found" });
@@ -5409,6 +5448,19 @@ app.post("/api/business/setup", async (req, res) => {
     }
   });
 
+  const MAX_PHOTOS_PER_USER = 3;
+  const vibesUpload = multer({
+    storage: multer.memoryStorage(),
+    limits: { fileSize: 10 * 1024 * 1024 },
+    fileFilter: (req: any, file: any, cb: any) => {
+      if (!file.mimetype.startsWith('image/')) {
+        cb(new Error('Only image files are allowed'));
+        return;
+      }
+      cb(null, true);
+    },
+  });
+
   // Vibes routes (Event Photo Albums)
   app.get("/api/vibes", async (req, res) => {
     try {
@@ -5429,20 +5481,91 @@ app.post("/api/business/setup", async (req, res) => {
         return res.status(404).json({ message: "Vibes album not found" });
       }
 
-      // Get event information
       const event = await storage.getEvent(album.eventId);
       
-      // Get photos for this album
       const photos = await storage.listEventPhotos(albumId);
+      
+      const photosWithUploader = await Promise.all(
+        (photos || []).map(async (photo: any) => {
+          try {
+            const user = await storage.getUser(photo.userId);
+            return {
+              ...photo,
+              uploader: user ? {
+                id: user.id,
+                username: user.username,
+                fullName: user.fullName,
+                profilePhotoUrl: user.profilePicture || null,
+              } : null,
+            };
+          } catch {
+            return { ...photo, uploader: null };
+          }
+        })
+      );
       
       res.json({
         ...album,
         event: event || null,
-        photos: photos || []
+        photos: photosWithUploader
       });
     } catch (error) {
       console.error("Error fetching Vibes album:", error);
       res.status(500).json({ message: "Failed to fetch Vibes album" });
+    }
+  });
+
+  app.get("/api/vibes/:albumId/my-photo-count", async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "You must be logged in" });
+    }
+    try {
+      const albumId = parseInt(req.params.albumId);
+      const [result] = await db.select({ count: count() }).from(eventPhotos).where(and(eq(eventPhotos.albumId, albumId), eq(eventPhotos.userId, req.user.id)));
+      res.json({ count: result.count, max: MAX_PHOTOS_PER_USER });
+    } catch (error) {
+      console.error("Error fetching photo count:", error);
+      res.status(500).json({ message: "Failed to fetch photo count" });
+    }
+  });
+
+  app.post("/api/vibes/:albumId/photos", vibesUpload.single('photo'), async (req, res) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "You must be logged in to upload photos" });
+    }
+    try {
+      const albumId = parseInt(req.params.albumId);
+      const album = await storage.getEventAlbum(albumId);
+      if (!album) {
+        return res.status(404).json({ message: "Album not found" });
+      }
+
+      const [userCount] = await db.select({ count: count() }).from(eventPhotos).where(and(eq(eventPhotos.albumId, albumId), eq(eventPhotos.userId, req.user.id)));
+      if (userCount.count >= MAX_PHOTOS_PER_USER) {
+        return res.status(403).json({ message: `You can only upload ${MAX_PHOTOS_PER_USER} photos per album` });
+      }
+
+      if (!req.file) {
+        return res.status(400).json({ message: "No photo file provided" });
+      }
+
+      const filePath = `vibes/${albumId}/${Date.now()}-${req.file.originalname}`;
+      const fileUrl = await uploadFile(filePath, req.file.buffer);
+
+      const photo = await storage.createEventPhoto({
+        albumId,
+        eventId: album.eventId,
+        userId: req.user.id,
+        storageKey: fileUrl,
+        thumbnailKey: fileUrl,
+        caption: req.body.caption || null,
+        isHidden: false,
+      });
+
+      res.status(201).json(photo);
+    } catch (error) {
+      console.error("Error uploading photo:", error);
+      res.status(500).json({ message: "Failed to upload photo" });
     }
   });
 
@@ -7200,13 +7323,9 @@ app.post("/api/business/setup", async (req, res) => {
       const isAdmin = user.role === 'ADMIN' || user.role === 'SUPERADMIN' || user.role === 'SUPPORT';
       const isFounder = user.id === 1; // Account #1 is Founder
       
-      // Get user's businesses to check if they have a SERVICE business
-      const userBusinesses = await storage.getBusinessesByOwner(user.id);
-      const hasServiceBusiness = userBusinesses.some(b => b.businessType === 'SERVICE');
-      
-      if (!isAdmin && !isFounder && !hasServiceBusiness) {
+      if (!isAdmin && !isFounder) {
         return res.status(403).json({ 
-          message: "Only Service businesses, Admins, and Founders can create tour listings" 
+          message: "Only Admins, Support, and Founders can create tour listings" 
         });
       }
 
@@ -7230,15 +7349,7 @@ app.post("/api/business/setup", async (req, res) => {
 
       const costPerDay = (isAdmin || isFounder) ? '0.00' : '0.20';
       
-      let targetBusinessId = businessId;
-      if (!targetBusinessId && hasServiceBusiness) {
-        const serviceBusiness = userBusinesses.find(b => b.businessType === 'SERVICE');
-        targetBusinessId = serviceBusiness?.id;
-      }
-      
-      if (!targetBusinessId) {
-        targetBusinessId = 0;
-      }
+      let targetBusinessId = businessId || 0;
 
       const cleanPhotos = Array.isArray(photos) ? photos.filter((p: string) => p && p.trim()).slice(0, 4) : [];
 

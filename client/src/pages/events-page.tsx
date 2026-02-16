@@ -26,7 +26,10 @@ import {
   UserPlus,
   Gift,
   ImageIcon,
-  Compass
+  Compass,
+  Pencil,
+  Loader2,
+  Save
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -34,6 +37,8 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useAuth } from "@/hooks/use-auth";
@@ -48,6 +53,7 @@ import { TicketPurchaseModal } from "@/components/events/TicketPurchaseModal";
 import { VibesAlbumGrid } from "@/components/events/VibesAlbumGrid";
 import { ToursAttractionsTab } from "@/components/events/ToursAttractionsTab";
 import { useSwipeRegistration } from "@/hooks/use-swipe-registration";
+import { AddHappyHourModal } from '@/components/events/AddHappyHourModal';
 import { NavigationStep } from "@/lib/navigation-sequence";
 import { useSwipeNavigation } from "@/contexts/swipe-navigation-context";
 import { useLanguage } from '@/hooks/use-language';
@@ -103,6 +109,18 @@ export default function EventsPage() {
   const [activeEventsSubTab, setActiveEventsSubTab] = useState('upcoming');
   const [showTicketPurchaseModal, setShowTicketPurchaseModal] = useState(false);
   const [eventForPurchase, setEventForPurchase] = useState<any>(null);
+  const [showAddHappyHour, setShowAddHappyHour] = useState(false);
+  const [editingEvent, setEditingEvent] = useState(false);
+  const [editEventData, setEditEventData] = useState<{
+    title: string;
+    description: string;
+    location: string;
+    category: string;
+    imageUrl: string;
+    startDate: string;
+    ticketLink: string;
+    price: string;
+  }>({ title: '', description: '', location: '', category: '', imageUrl: '', startDate: '', ticketLink: '', price: '0' });
 
   useSwipeRegistration({
     type: 'event-tab',
@@ -230,6 +248,13 @@ export default function EventsPage() {
     queryKey: ["/api/happy-hour"],
   });
 
+  const { data: userBusinessData } = useQuery<{ business: any; businessAccount: any }>({
+    queryKey: ['/api/user/business'],
+    enabled: !!user,
+  });
+  const isAdminOrSupport = user?.role === 'SUPERADMIN' || user?.role === 'ADMIN' || user?.role === 'SUPPORT';
+  const isRestaurantOwner = userBusinessData?.business?.businessType === 'RESTAURANT';
+
   const { data: apiFriends = [] } = useQuery<any[]>({
     queryKey: ["/api/friends"],
     enabled: !!user,
@@ -258,7 +283,12 @@ export default function EventsPage() {
           price: event.price || 0,
           ticketsAvailable: event.ticketsAvailable !== false,
           businessName: event.businessName || event.organizerName || 'Local Business',
+          businessId: event.businessId,
+          createdBy: event.createdBy,
           isFavorite: event.isFavorite || false,
+          ticketLink: event.ticketLink || null,
+          organizer: event.organizer || null,
+          startDate: event.startDate || event.date || event.eventDate,
         };
       });
     }
@@ -603,6 +633,64 @@ export default function EventsPage() {
       });
     }
   });
+
+  const updateEventMutation = useMutation({
+    mutationFn: async ({ id, data }: { id: number; data: any }) => {
+      const response = await apiRequest("PATCH", `/api/events/${id}`, data);
+      return response.json();
+    },
+    onSuccess: () => {
+      toast({ title: "Event Updated", description: "Your event has been updated successfully." });
+      queryClient.invalidateQueries({ queryKey: ["/api/events"] });
+      setEditingEvent(false);
+      setShowEventDetails(false);
+    },
+    onError: (error: Error) => {
+      toast({ title: "Update Failed", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const canEditEvent = (event: any) => {
+    if (!user) return false;
+    const isAdmin = user.role === 'SUPERADMIN' || user.role === 'ADMIN' || user.role === 'SUPPORT';
+    return isAdmin || event.createdBy === user.id;
+  };
+
+  const startEditEvent = (event: any) => {
+    const dateVal = event.startDate ? new Date(event.startDate) : event.date;
+    const dateStr = dateVal instanceof Date && !isNaN(dateVal.getTime()) ? format(dateVal, "yyyy-MM-dd'T'HH:mm") : '';
+    setEditEventData({
+      title: event.title || '',
+      description: event.description || '',
+      location: event.location || '',
+      category: event.category || '',
+      imageUrl: event.imageUrl || '',
+      startDate: dateStr,
+      ticketLink: event.ticketLink || '',
+      price: event.price !== undefined && event.price !== null ? String(event.price) : '0',
+    });
+    setEditingEvent(true);
+  };
+
+  const handleSaveEvent = () => {
+    if (!selectedEvent || !editEventData.title.trim()) {
+      toast({ title: "Error", description: "Title is required", variant: "destructive" });
+      return;
+    }
+    const payload: any = {
+      title: editEventData.title.trim(),
+      description: editEventData.description.trim() || null,
+      location: editEventData.location.trim() || null,
+      category: editEventData.category.trim() || null,
+      imageUrl: editEventData.imageUrl.trim() || null,
+      ticketLink: editEventData.ticketLink.trim() || null,
+      price: editEventData.price ? parseFloat(editEventData.price) : 0,
+    };
+    if (editEventData.startDate) {
+      payload.startDate = new Date(editEventData.startDate).toISOString();
+    }
+    updateEventMutation.mutate({ id: selectedEvent.id, data: payload });
+  };
 
   const handleJoinFreeEvent = (event: any) => {
     if (!user) {
@@ -1331,9 +1419,17 @@ export default function EventsPage() {
 
             {/* HAPPY HOUR TAB */}
             <TabsContent value="happyhour">
-              <div className="mb-3">
-                <h2 className="text-xl font-bold">Happy Hour Club</h2>
-                <p className="text-sm text-muted-foreground">Discover the best happy hour deals on Bonaire</p>
+              <div className="mb-3 flex items-start justify-between">
+                <div>
+                  <h2 className="text-xl font-bold">Happy Hour Club</h2>
+                  <p className="text-sm text-muted-foreground">Discover the best happy hour deals on Bonaire</p>
+                </div>
+                {(isAdminOrSupport || isRestaurantOwner) && (
+                  <Button onClick={() => setShowAddHappyHour(true)} size="sm">
+                    <Plus className="h-4 w-4 mr-1" />
+                    Add Listing
+                  </Button>
+                )}
               </div>
 
               {loadingHappyHour ? (
@@ -1453,6 +1549,12 @@ export default function EventsPage() {
                   )}
                 </div>
               )}
+
+              <AddHappyHourModal
+                open={showAddHappyHour}
+                onOpenChange={setShowAddHappyHour}
+                isAdmin={!!isAdminOrSupport}
+              />
             </TabsContent>
 
             {/* CHALLENGES TAB */}
@@ -1698,25 +1800,78 @@ export default function EventsPage() {
       </Dialog>
 
       {/* Event Details Modal */}
-      <Dialog open={showEventDetails} onOpenChange={setShowEventDetails}>
+      <Dialog open={showEventDetails} onOpenChange={(open) => { setShowEventDetails(open); if (!open) setEditingEvent(false); }}>
         <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto bg-background text-foreground border">
           {selectedEvent && (
             <>
               <DialogHeader>
-                <DialogTitle className="text-xl text-foreground font-bold">
-                  {selectedEvent.title}
-                </DialogTitle>
+                <div className="flex items-center justify-between">
+                  <DialogTitle className="text-xl text-foreground font-bold">
+                    {editingEvent ? 'Edit Event' : selectedEvent.title}
+                  </DialogTitle>
+                  {canEditEvent(selectedEvent) && !editingEvent && (
+                    <Button variant="outline" size="sm" onClick={() => startEditEvent(selectedEvent)}>
+                      <Pencil className="h-4 w-4 mr-1" />
+                      Edit
+                    </Button>
+                  )}
+                </div>
               </DialogHeader>
 
+              {editingEvent ? (
+                <div className="space-y-4">
+                  <div className="space-y-2">
+                    <Label>Title *</Label>
+                    <Input value={editEventData.title} onChange={(e) => setEditEventData(prev => ({ ...prev, title: e.target.value }))} maxLength={200} />
+                  </div>
+                  <div className="space-y-2">
+                    <Label>Description</Label>
+                    <Textarea value={editEventData.description} onChange={(e) => setEditEventData(prev => ({ ...prev, description: e.target.value }))} rows={4} maxLength={2000} />
+                  </div>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <Label>Date & Time</Label>
+                      <Input type="datetime-local" value={editEventData.startDate} onChange={(e) => setEditEventData(prev => ({ ...prev, startDate: e.target.value }))} />
+                    </div>
+                    <div className="space-y-2">
+                      <Label>Category</Label>
+                      <Input value={editEventData.category} onChange={(e) => setEditEventData(prev => ({ ...prev, category: e.target.value }))} placeholder="e.g., Music, Food, Sports" />
+                    </div>
+                  </div>
+                  <div className="space-y-2">
+                    <Label>Location</Label>
+                    <Input value={editEventData.location} onChange={(e) => setEditEventData(prev => ({ ...prev, location: e.target.value }))} />
+                  </div>
+                  <div className="space-y-2">
+                    <Label>Image URL</Label>
+                    <Input value={editEventData.imageUrl} onChange={(e) => setEditEventData(prev => ({ ...prev, imageUrl: e.target.value }))} placeholder="https://..." />
+                  </div>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <Label>Price ($)</Label>
+                      <Input type="number" min="0" step="0.01" value={editEventData.price} onChange={(e) => setEditEventData(prev => ({ ...prev, price: e.target.value }))} placeholder="0 for free" />
+                    </div>
+                    <div className="space-y-2">
+                      <Label>Ticket Link</Label>
+                      <Input value={editEventData.ticketLink} onChange={(e) => setEditEventData(prev => ({ ...prev, ticketLink: e.target.value }))} placeholder="https://..." />
+                    </div>
+                  </div>
+                  <div className="flex gap-2 pt-2">
+                    <Button variant="outline" onClick={() => setEditingEvent(false)} className="flex-1">Cancel</Button>
+                    <Button onClick={handleSaveEvent} disabled={updateEventMutation.isPending} className="flex-1">
+                      {updateEventMutation.isPending ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Save className="h-4 w-4 mr-2" />}
+                      Save Changes
+                    </Button>
+                  </div>
+                </div>
+              ) : (
               <div className="flex flex-col md:flex-row gap-6">
-                {/* Left Side - Image (with fade-out on right edge for md+ screens) */}
                 <div className="relative h-48 md:h-auto md:w-80 md:flex-shrink-0 rounded-lg overflow-hidden">
                   <img 
                     src={selectedEvent.imageUrl} 
                     alt={selectedEvent.title}
                     className="w-full h-full object-cover"
                   />
-                  {/* Fade-out gradient on right edge (only on md+ screens) */}
                   <div className="hidden md:block absolute inset-y-0 right-0 w-16 bg-gradient-to-l from-background to-transparent pointer-events-none"></div>
                   <div className="absolute top-3 left-3">
                     <Badge 
@@ -1728,7 +1883,6 @@ export default function EventsPage() {
                   </div>
                 </div>
 
-                {/* Right Side - All Details */}
                 <div className="flex-1 space-y-6">
                   <div>
                     <h3 className="font-semibold mb-2 text-foreground">About This Event</h3>
@@ -1866,6 +2020,7 @@ export default function EventsPage() {
                   </div>
                 </div>
               </div>
+              )}
             </>
           )}
         </DialogContent>

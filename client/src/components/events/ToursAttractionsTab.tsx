@@ -14,7 +14,8 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { Compass, MapPin, Mountain, Waves, Trees, Building2, Camera, Plus, Loader2, Settings, Trash2, Pencil, Eye, EyeOff, Pause, Play, ChevronDown, ChevronUp } from 'lucide-react';
+import { Compass, MapPin, Mountain, Waves, Trees, Building2, Camera, Plus, Loader2, Settings, Trash2, Pencil, Eye, EyeOff, Pause, Play, ChevronDown, ChevronUp, ExternalLink } from 'lucide-react';
+import { useLocation } from 'wouter';
 import { cn } from '@/lib/utils';
 import { AddTourListingModal } from './AddTourListingModal';
 import { TourListingDetailModal } from './TourListingDetailModal';
@@ -283,6 +284,7 @@ const ALL_DEMO_DATA: TourListing[] = [...DEMO_ATTRACTIONS, ...DEMO_TOURS];
 type CategoryFilter = 'all' | 'attractions' | 'tours';
 
 function TourListingCard({ listing, onClick }: TourListingCardProps) {
+  const [, navigate] = useLocation();
   const IconComponent = LISTING_TYPE_ICONS[listing.listingType] || Compass;
   const typeLabel = LISTING_TYPE_LABELS[listing.listingType] || listing.listingType;
   
@@ -315,6 +317,20 @@ function TourListingCard({ listing, onClick }: TourListingCardProps) {
         <p className="text-sm text-muted-foreground line-clamp-2">
           {listing.description}
         </p>
+        {listing.linkedBusinessId && (
+          <Button
+            variant="outline"
+            size="sm"
+            className="mt-3 w-full text-xs"
+            onClick={(e) => {
+              e.stopPropagation();
+              navigate(`/business/${listing.linkedBusinessId}`);
+            }}
+          >
+            <ExternalLink className="h-3 w-3 mr-1" />
+            Visit Page
+          </Button>
+        )}
       </CardContent>
     </Card>
   );
@@ -590,10 +606,8 @@ export function ToursAttractionsTab() {
 
   const isAdmin = user?.role === 'ADMIN' || user?.role === 'SUPERADMIN' || user?.role === 'SUPPORT';
   const isFounder = user?.id === 1;
-  const hasServiceBusiness = Array.isArray(userBusinesses) && 
-    userBusinesses.some((b: any) => b.businessType === 'SERVICE');
   
-  const canAddListing = isAdmin || isFounder || hasServiceBusiness;
+  const canAddListing = isAdmin || isFounder;
 
   if (isLoading) {
     return (
@@ -624,12 +638,7 @@ export function ToursAttractionsTab() {
             Discover local tours, dive sites, beaches, and attractions
           </p>
         </div>
-        {canAddListing && !isAdmin && (
-          <Button onClick={() => setShowAddModal(true)} size="sm">
-            <Plus className="h-4 w-4 mr-1" />
-            Add Listing
-          </Button>
-        )}
+        
       </div>
 
       <div className="flex gap-2">
@@ -670,14 +679,7 @@ export function ToursAttractionsTab() {
         </div>
       )}
 
-      {!isAdmin && (
-        <AddTourListingModal 
-          open={showAddModal} 
-          onOpenChange={setShowAddModal}
-          isAdmin={isAdmin}
-          isFounder={isFounder}
-        />
-      )}
+      
 
       <TourListingDetailModal
         open={!!selectedListing}
