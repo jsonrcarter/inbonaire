@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, Suspense, lazy, ComponentType, Component, ErrorInfo, ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
@@ -11,71 +11,114 @@ import {
 } from "lucide-react";
 import { motion } from "framer-motion";
 import logoImage from "@assets/inBonaire -05.png";
-import desktopBackgroundImage from "@assets/ChatGPT_Image_Dec_5,_2025,_08_45_10_PM_1764964418082.jpg";
-import mobileBackgroundImage from "@assets/ChatGPT_Image_Dec_5,_2025,_09_15_12_PM_1764965852210.png";
 
-// Animated loading screen with spinning rings and flamingo logo
+class ShaderErrorBoundary extends Component<{ children: ReactNode }, { hasError: boolean }> {
+  constructor(props: { children: ReactNode }) {
+    super(props);
+    this.state = { hasError: false };
+  }
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+  componentDidCatch(error: Error, info: ErrorInfo) {
+    console.warn('ShaderGradient failed to load:', error.message);
+  }
+  render() {
+    if (this.state.hasError) return null;
+    return this.props.children;
+  }
+}
+
+const LazyShaderGradient = lazy(() =>
+  import("@shadergradient/react").then((mod) => ({
+    default: mod.ShaderGradient as ComponentType<any>,
+  }))
+);
+
+function ShaderBackground() {
+  return (
+    <LazyShaderGradient
+      animate="on"
+      axesHelper="off"
+      brightness={1.3}
+      cAzimuthAngle={180}
+      cDistance={4.7}
+      cPolarAngle={90}
+      cameraZoom={1}
+      color1="#ff892e"
+      color2="#dbc099"
+      color3="#e1a863"
+      destination="onCanvas"
+      embedMode="off"
+      envPreset="lobby"
+      format="gif"
+      fov={45}
+      frameRate={10}
+      gizmoHelper="hide"
+      grain="on"
+      lightType="3d"
+      pixelDensity={1.4}
+      positionX={-1.4}
+      positionY={0}
+      positionZ={0}
+      range="disabled"
+      rangeEnd={40}
+      rangeStart={0}
+      reflection={0.5}
+      rotationX={0}
+      rotationY={10}
+      rotationZ={50}
+      shader="defaults"
+      type="waterPlane"
+      uAmplitude={1}
+      uDensity={0.8}
+      uFrequency={5.5}
+      uSpeed={0.5}
+      uStrength={2.5}
+      uTime={0}
+      wireframe={false}
+    />
+  );
+}
+
 export function AnimatedLoadingScreen() {
-  const [isMobile, setIsMobile] = useState(false);
-  const [minLoadTime, setMinLoadTime] = useState(true);
+  const [shaderReady, setShaderReady] = useState(false);
 
   useEffect(() => {
-    const checkMobile = () => {
-      // Use mobile background for mobile and tablet vertical orientation
-      setIsMobile(window.innerWidth < 1024);
-    };
-    
-    checkMobile();
-    window.addEventListener('resize', checkMobile);
-    return () => window.removeEventListener('resize', checkMobile);
-  }, []);
-
-  useEffect(() => {
-    // Ensure loading screen displays for minimum 3.5 seconds
-    const timer = setTimeout(() => {
-      setMinLoadTime(false);
-    }, 3500);
-    
+    const timer = setTimeout(() => setShaderReady(true), 100);
     return () => clearTimeout(timer);
   }, []);
 
-  const backgroundImage = isMobile ? mobileBackgroundImage : desktopBackgroundImage;
-
   return (
-    <div 
-      className="min-h-screen flex items-center justify-center relative overflow-hidden bg-cover bg-center bg-no-repeat"
-      style={{ backgroundImage: `url(${backgroundImage})` }}
-    >
-      {/* Metallic shine effect overlay */}
-      <div className="absolute inset-0 bg-gradient-to-r from-transparent via-yellow-400/10 to-transparent animate-pulse opacity-50"></div>
-      
+    <div className="fixed inset-0 z-[9999] flex items-center justify-center overflow-hidden" style={{ backgroundColor: '#e8a44a' }}>
+      {shaderReady && (
+        <div className="absolute inset-0">
+          <ShaderErrorBoundary>
+            <Suspense fallback={null}>
+              <ShaderBackground />
+            </Suspense>
+          </ShaderErrorBoundary>
+        </div>
+      )}
+
       <div className="relative z-10 flex flex-col items-center justify-center">
         <div className="flex flex-col items-center space-y-8">
-          {/* Animated ring around logo */}
           <div className="relative">
-            {/* Outer ring */}
-            <div className="w-32 h-32 border-4 rounded-full animate-spin" style={{ borderColor: 'rgba(255, 198, 0, 0.3)', borderTopColor: '#ffc600' }}></div>
-            {/* Inner ring */}
+            <div className="w-32 h-32 border-4 rounded-full animate-spin" style={{ borderColor: 'rgba(255, 255, 255, 0.2)', borderTopColor: 'rgba(255, 255, 255, 0.8)' }}></div>
             <div 
               className="absolute top-2 left-2 w-28 h-28 border-4 border-transparent rounded-full animate-spin" 
-              style={{ borderTopColor: '#ffdf6f', borderRightColor: '#ffc600', animationDirection: 'reverse', animationDuration: '3s' }}
+              style={{ borderTopColor: 'rgba(255, 255, 255, 0.6)', borderRightColor: 'rgba(255, 255, 255, 0.3)', animationDirection: 'reverse', animationDuration: '3s' }}
             ></div>
-            {/* Logo in center */}
             <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2">
-              <img src={logoImage} alt="InBonaire Logo" className="w-20 h-20 object-contain" />
+              <img src={logoImage} alt="InBonaire Logo" className="w-20 h-20 object-contain drop-shadow-lg" />
             </div>
           </div>
           
-          {/* App title */}
-          <div className="text-center">
-          </div>
-          
-          {/* Loading dots animation */}
           <div className="flex items-center space-x-2">
-            <div className="w-2 h-2 rounded-full animate-bounce" style={{ backgroundColor: '#ffc600' }}></div>
-            <div className="w-2 h-2 rounded-full animate-bounce" style={{ backgroundColor: '#ffc600', animationDelay: '0.1s' }}></div>
-            <div className="w-2 h-2 rounded-full animate-bounce" style={{ backgroundColor: '#ffc600', animationDelay: '0.2s' }}></div>
-            <span className="ml-2 text-gray-800 font-medium">Loading...</span>
+            <div className="w-2 h-2 rounded-full animate-bounce" style={{ backgroundColor: 'rgba(255, 255, 255, 0.9)' }}></div>
+            <div className="w-2 h-2 rounded-full animate-bounce" style={{ backgroundColor: 'rgba(255, 255, 255, 0.9)', animationDelay: '0.1s' }}></div>
+            <div className="w-2 h-2 rounded-full animate-bounce" style={{ backgroundColor: 'rgba(255, 255, 255, 0.9)', animationDelay: '0.2s' }}></div>
+            <span className="ml-2 text-white font-medium drop-shadow-md">Loading...</span>
           </div>
         </div>
       </div>
