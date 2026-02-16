@@ -24,12 +24,69 @@ interface VibesAlbum {
   } | null;
 }
 
+const DEMO_ALBUMS: VibesAlbum[] = [
+  {
+    id: -1,
+    eventId: -1,
+    coverPhotoUrl: null,
+    photoCount: 5,
+    averageRating: 4.7,
+    ratingCount: 32,
+    createdAt: new Date('2025-12-15'),
+    updatedAt: new Date('2025-12-15'),
+    event: {
+      id: -1,
+      title: "Bonaire Beach Festival",
+      startDate: "2025-12-15T18:00:00Z",
+      location: "Te Amo Beach, Kralendijk",
+      category: "FESTIVAL",
+    },
+  },
+  {
+    id: -2,
+    eventId: -2,
+    coverPhotoUrl: null,
+    photoCount: 5,
+    averageRating: 4.9,
+    ratingCount: 56,
+    createdAt: new Date('2026-01-20'),
+    updatedAt: new Date('2026-01-20'),
+    event: {
+      id: -2,
+      title: "Carnival Parade Bonaire",
+      startDate: "2026-01-20T10:00:00Z",
+      location: "Kaya Grandi, Kralendijk",
+      category: "CULTURAL",
+    },
+  },
+  {
+    id: -3,
+    eventId: -3,
+    coverPhotoUrl: null,
+    photoCount: 5,
+    averageRating: 4.5,
+    ratingCount: 18,
+    createdAt: new Date('2026-02-08'),
+    updatedAt: new Date('2026-02-08'),
+    event: {
+      id: -3,
+      title: "Sunset Yoga Gathering",
+      startDate: "2026-02-08T17:00:00Z",
+      location: "Donkey Beach, Bonaire",
+      category: "WELLNESS",
+    },
+  },
+];
+
 export function VibesAlbumGrid() {
   const [selectedAlbum, setSelectedAlbum] = useState<{ id: number; title: string } | null>(null);
   
-  const { data: albums = [], isLoading } = useQuery<VibesAlbum[]>({
+  const { data: apiAlbums = [], isLoading } = useQuery<VibesAlbum[]>({
     queryKey: ['/api/vibes']
   });
+
+  const albums = apiAlbums.length > 0 ? apiAlbums : DEMO_ALBUMS;
+  const isDemo = apiAlbums.length === 0;
 
   if (isLoading) {
     return (
@@ -44,18 +101,6 @@ export function VibesAlbumGrid() {
           </Card>
         ))}
       </div>
-    );
-  }
-
-  if (albums.length === 0) {
-    return (
-      <Card className="p-8 text-center">
-        <ImageIcon className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
-        <h3 className="text-lg font-semibold mb-2">No Vibes Yet</h3>
-        <p className="text-sm text-muted-foreground">
-          Event photo albums will appear here once they're created
-        </p>
-      </Card>
     );
   }
 
@@ -81,7 +126,6 @@ export function VibesAlbumGrid() {
             onClick={() => album.event && setSelectedAlbum({ id: album.id, title: album.event.title })}
             data-testid={`vibes-album-${album.id}`}
           >
-            {/* Cover Photo */}
             <div className="aspect-video bg-gradient-to-br from-orange-100 to-orange-200 dark:from-orange-900 dark:to-orange-800 relative overflow-hidden">
               {album.coverPhotoUrl ? (
                 <img
@@ -95,14 +139,12 @@ export function VibesAlbumGrid() {
                 </div>
               )}
               
-              {/* Photo Count Badge */}
               <div className="absolute bottom-2 right-2 bg-black/90 text-white px-3 py-1.5 rounded-full text-sm font-semibold flex items-center gap-1.5 shadow-lg">
                 <ImageIcon className="h-3.5 w-3.5" />
                 {album.photoCount}
               </div>
             </div>
 
-            {/* Album Info */}
             <CardContent className="p-4">
               {album.event && (
                 <>
@@ -119,21 +161,20 @@ export function VibesAlbumGrid() {
                       <MapPin className="h-3 w-3" />
                       <span className="line-clamp-1">{album.event.location}</span>
                     </div>
-                    {/* Star Rating */}
                     <div className="flex items-center gap-2">
                       <div className="flex items-center">
                         {[1, 2, 3, 4, 5].map((star) => (
                           <Star
                             key={star}
                             className={`h-3 w-3 ${
-                              star <= (album.averageRating || 4.8)
+                              star <= (album.averageRating || 0)
                                 ? 'fill-yellow-400 text-yellow-400'
                                 : 'fill-muted text-muted-foreground'
                             }`}
                           />
                         ))}
                       </div>
-                      <span className="text-xs">({album.ratingCount || 48} ratings)</span>
+                      <span className="text-xs">({album.ratingCount || 0} ratings)</span>
                     </div>
                   </div>
 
@@ -143,7 +184,7 @@ export function VibesAlbumGrid() {
                     className="w-full"
                     onClick={(e) => {
                       e.stopPropagation();
-                      setSelectedAlbum({ id: album.id, title: album.event.title });
+                      setSelectedAlbum({ id: album.id, title: album.event!.title });
                     }}
                     data-testid={`button-view-album-${album.id}`}
                   >
@@ -157,13 +198,13 @@ export function VibesAlbumGrid() {
         ))}
       </div>
 
-      {/* Album Modal */}
       {selectedAlbum && (
         <VibesAlbumModal
           open={true}
           onOpenChange={(open) => !open && setSelectedAlbum(null)}
           albumId={selectedAlbum.id}
           eventTitle={selectedAlbum.title}
+          isDemo={isDemo && selectedAlbum.id < 0}
         />
       )}
     </div>
