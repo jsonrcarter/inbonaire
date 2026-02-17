@@ -4,7 +4,7 @@ import { storage } from "./storage";
 import { setupAuth, hashPassword } from "./auth";
 import { format, addDays, subDays, addHours } from "date-fns";
 import { z } from "zod";
-import { BusinessCategory, InsertReview, insertUserFeedbackSchema, insertSupportTicketSchema, insertDealSchema, insertCommunityChallengeSchema, floorPlanTables, menuItems, products as productsTable, happyHourListings, businesses, insertHappyHourListingSchema, insertEventSchema, eventPhotos, insertEventPhotoSchema, rentalListings, rentalBookings } from "@shared/schema";
+import { BusinessCategory, InsertReview, insertUserFeedbackSchema, insertSupportTicketSchema, insertDealSchema, insertCommunityChallengeSchema, floorPlanTables, menuItems, products as productsTable, happyHourListings, businesses, insertHappyHourListingSchema, insertEventSchema, eventPhotos, insertEventPhotoSchema, rentalListings, rentalBookings, insertRentalListingSchema, insertRentalBookingSchema } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, count, inArray } from "drizzle-orm";
 import multer from 'multer';
@@ -18286,7 +18286,10 @@ app.post("/api/business/setup", async (req, res) => {
 
   app.post("/api/rental-listings", async (req, res) => {
     try {
-      const [listing] = await db.insert(rentalListings).values(req.body).returning();
+      if (!req.isAuthenticated()) return res.status(401).json({ message: "Unauthorized" });
+      const parsed = insertRentalListingSchema.safeParse(req.body);
+      if (!parsed.success) return res.status(400).json({ message: "Invalid data", errors: parsed.error.errors });
+      const [listing] = await db.insert(rentalListings).values(parsed.data).returning();
       res.status(201).json(listing);
     } catch (error) {
       res.status(500).json({ message: "Failed to create rental listing" });
@@ -18295,6 +18298,7 @@ app.post("/api/business/setup", async (req, res) => {
 
   app.patch("/api/rental-listings/:id", async (req, res) => {
     try {
+      if (!req.isAuthenticated()) return res.status(401).json({ message: "Unauthorized" });
       const [listing] = await db.update(rentalListings)
         .set({ ...req.body, updatedAt: new Date() })
         .where(eq(rentalListings.id, parseInt(req.params.id)))
@@ -18308,6 +18312,7 @@ app.post("/api/business/setup", async (req, res) => {
 
   app.delete("/api/rental-listings/:id", async (req, res) => {
     try {
+      if (!req.isAuthenticated()) return res.status(401).json({ message: "Unauthorized" });
       await db.delete(rentalListings).where(eq(rentalListings.id, parseInt(req.params.id)));
       res.json({ success: true });
     } catch (error) {
@@ -18357,13 +18362,18 @@ app.post("/api/business/setup", async (req, res) => {
 
   app.post("/api/rental-bookings", async (req, res) => {
     try {
-      const [booking] = await db.insert(rentalBookings).values(req.body).returning();
-      const [listing] = await db.select().from(rentalListings).where(eq(rentalListings.id, req.body.rentalListingId));
-      if (listing && listing.availableQuantity && listing.availableQuantity > 0) {
-        await db.update(rentalListings)
-          .set({ availableQuantity: listing.availableQuantity - 1 })
-          .where(eq(rentalListings.id, req.body.rentalListingId));
+      if (!req.isAuthenticated()) return res.status(401).json({ message: "Unauthorized" });
+      const userId = (req.user as any).id;
+      const bookingData = { ...req.body, userId };
+      const [listing] = await db.select().from(rentalListings).where(eq(rentalListings.id, bookingData.rentalListingId));
+      if (!listing) return res.status(404).json({ message: "Rental listing not found" });
+      if (!listing.isAvailable || !listing.availableQuantity || listing.availableQuantity <= 0) {
+        return res.status(400).json({ message: "This rental is currently unavailable" });
       }
+      const [booking] = await db.insert(rentalBookings).values(bookingData).returning();
+      await db.update(rentalListings)
+        .set({ availableQuantity: listing.availableQuantity - 1 })
+        .where(eq(rentalListings.id, bookingData.rentalListingId));
       res.status(201).json(booking);
     } catch (error) {
       res.status(500).json({ message: "Failed to create rental booking" });

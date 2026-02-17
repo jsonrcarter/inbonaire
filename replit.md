@@ -48,6 +48,7 @@ The platform uses a modern web stack. The Frontend is built with React 18, TypeS
 -   **Stock Validation**: Pre-order validation to prevent overselling, with automatic stock decrement when orders are placed.
 -   **REJECTED Order Status**: Full support for order rejection including notifications and push alerts.
 -   **Event Posting Fee**: SERVICE business owners pay a $20 Stripe fee per event post. Integrated directly into the event creation workflow with Stripe Elements payment form. Admins bypass payment. Server-side validation includes payment intent metadata verification, amount check, and replay prevention.
+-   **Rental Listing System**: SERVICE businesses can list rental items (vehicles, housing, equipment, water sports, tools) with daily/weekly/monthly pricing, deposit management, insurance options, and quantity tracking. Consumers can browse and book rentals from business profile pages with date selection and cost estimation. Consumer "My Rentals" tab on orders page tracks booking status. Business dashboard includes RentalManagementPanel for listing management and booking confirmations with full status lifecycle (PENDING→CONFIRMED→ACTIVE→COMPLETED/CANCELLED) and automatic stock quantity management.
 
 ## External Dependencies
 -   **Stripe**: Payment processing, subscriptions, and contactless payments.
