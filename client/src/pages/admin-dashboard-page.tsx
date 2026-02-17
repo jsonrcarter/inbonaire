@@ -41,7 +41,8 @@ import {
   ShoppingCart,
   Loader2
 } from "lucide-react";
-import { format } from "date-fns";
+import { format, formatDistanceToNow } from "date-fns";
+import { UserPlus, Zap, ShoppingBag } from "lucide-react";
 
 interface AdminUser {
   id: number;
@@ -151,6 +152,33 @@ export default function AdminDashboardPage() {
   const { toast } = useToast();
   const [activeTab, setActiveTab] = useState("users");
 
+  const { data: usersOverview } = useQuery<{ users: AdminUser[], total: number } | AdminUser[]>({
+    queryKey: ['/api/admin/users'],
+    enabled: !authLoading && !!user && ['ADMIN', 'SUPERADMIN'].includes(user?.role || ''),
+  });
+  const totalUsers = Array.isArray(usersOverview) ? usersOverview.length : (usersOverview?.total || usersOverview?.users?.length || 0);
+
+  const { data: businessesOverview = [] } = useQuery<AdminBusiness[]>({
+    queryKey: ['/api/admin/businesses'],
+    enabled: !authLoading && !!user && ['ADMIN', 'SUPERADMIN'].includes(user?.role || ''),
+  });
+
+  const { data: financialOverview } = useQuery<FinancialSummary>({
+    queryKey: ['/api/admin/financial/summary'],
+    enabled: !authLoading && !!user && ['ADMIN', 'SUPERADMIN'].includes(user?.role || ''),
+  });
+
+  const { data: disputesOverview = [] } = useQuery<Dispute[]>({
+    queryKey: ['/api/admin/disputes'],
+    enabled: !authLoading && !!user && ['ADMIN', 'SUPERADMIN'].includes(user?.role || ''),
+  });
+  const activeDisputes = disputesOverview.filter(d => d.status === 'OPEN' || d.status === 'IN_PROGRESS').length;
+
+  const { data: healthOverview } = useQuery<SystemHealth>({
+    queryKey: ['/api/admin/system/health'],
+    enabled: !authLoading && !!user && ['ADMIN', 'SUPERADMIN'].includes(user?.role || ''),
+  });
+
   if (authLoading) {
     return (
       <div className="flex items-center justify-center min-h-screen">
@@ -181,8 +209,66 @@ export default function AdminDashboardPage() {
           </div>
         </div>
 
+        <div className="grid grid-cols-2 md:grid-cols-5 gap-4 mb-6">
+          <Card className="p-4">
+            <div className="flex items-center gap-3">
+              <div className="p-2 rounded-lg bg-blue-100 dark:bg-blue-900">
+                <Users className="h-4 w-4 text-blue-600 dark:text-blue-300" />
+              </div>
+              <div>
+                <p className="text-xs text-muted-foreground">Total Users</p>
+                <p className="text-xl font-bold">{totalUsers}</p>
+              </div>
+            </div>
+          </Card>
+          <Card className="p-4">
+            <div className="flex items-center gap-3">
+              <div className="p-2 rounded-lg bg-purple-100 dark:bg-purple-900">
+                <Building2 className="h-4 w-4 text-purple-600 dark:text-purple-300" />
+              </div>
+              <div>
+                <p className="text-xs text-muted-foreground">Total Businesses</p>
+                <p className="text-xl font-bold">{businessesOverview.length}</p>
+              </div>
+            </div>
+          </Card>
+          <Card className="p-4">
+            <div className="flex items-center gap-3">
+              <div className="p-2 rounded-lg bg-green-100 dark:bg-green-900">
+                <DollarSign className="h-4 w-4 text-green-600 dark:text-green-300" />
+              </div>
+              <div>
+                <p className="text-xs text-muted-foreground">Total Revenue</p>
+                <p className="text-xl font-bold">${parseFloat(financialOverview?.totalRevenue || '0').toFixed(0)}</p>
+              </div>
+            </div>
+          </Card>
+          <Card className="p-4">
+            <div className="flex items-center gap-3">
+              <div className="p-2 rounded-lg bg-yellow-100 dark:bg-yellow-900">
+                <AlertTriangle className="h-4 w-4 text-yellow-600 dark:text-yellow-300" />
+              </div>
+              <div>
+                <p className="text-xs text-muted-foreground">Active Disputes</p>
+                <p className="text-xl font-bold">{activeDisputes}</p>
+              </div>
+            </div>
+          </Card>
+          <Card className="p-4">
+            <div className="flex items-center gap-3">
+              <div className="p-2 rounded-lg bg-emerald-100 dark:bg-emerald-900">
+                <Server className="h-4 w-4 text-emerald-600 dark:text-emerald-300" />
+              </div>
+              <div>
+                <p className="text-xs text-muted-foreground">System Status</p>
+                <p className="text-xl font-bold capitalize">{healthOverview?.status || 'Unknown'}</p>
+              </div>
+            </div>
+          </Card>
+        </div>
+
         <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-          <TabsList className="grid w-full grid-cols-5">
+          <TabsList className="grid w-full grid-cols-6">
             <TabsTrigger value="users" className="flex items-center gap-2">
               <Users className="h-4 w-4" />
               <span className="hidden sm:inline">Users</span>
@@ -202,6 +288,10 @@ export default function AdminDashboardPage() {
             <TabsTrigger value="disputes" className="flex items-center gap-2">
               <AlertTriangle className="h-4 w-4" />
               <span className="hidden sm:inline">Disputes</span>
+            </TabsTrigger>
+            <TabsTrigger value="activity" className="flex items-center gap-2">
+              <Clock className="h-4 w-4" />
+              <span className="hidden sm:inline">Activity</span>
             </TabsTrigger>
           </TabsList>
 
@@ -223,6 +313,10 @@ export default function AdminDashboardPage() {
 
           <TabsContent value="disputes">
             <DisputeResolutionTab />
+          </TabsContent>
+
+          <TabsContent value="activity">
+            <ActivityFeedTab />
           </TabsContent>
         </Tabs>
       </div>
@@ -1267,6 +1361,110 @@ function DisputeResolutionTab() {
             </DialogFooter>
           </DialogContent>
         </Dialog>
+      </CardContent>
+    </Card>
+  );
+}
+
+interface ActivityLogEntry {
+  id: number;
+  action: string;
+  entityType: string;
+  entityId: number | null;
+  adminId: number | null;
+  adminName: string | null;
+  details: string | null;
+  createdAt: string;
+}
+
+function getActivityIcon(entityType: string, action: string) {
+  if (entityType === 'USER' || action.includes('register') || action.includes('signup')) {
+    return <UserPlus className="h-4 w-4 text-blue-500" />;
+  }
+  if (entityType === 'BUSINESS' || action.includes('business')) {
+    return <Building2 className="h-4 w-4 text-purple-500" />;
+  }
+  if (entityType === 'ORDER' || action.includes('order')) {
+    return <ShoppingCart className="h-4 w-4 text-green-500" />;
+  }
+  if (entityType === 'DISPUTE' || action.includes('dispute')) {
+    return <AlertTriangle className="h-4 w-4 text-yellow-500" />;
+  }
+  if (action.includes('role') || action.includes('suspend') || action.includes('approve')) {
+    return <Shield className="h-4 w-4 text-orange-500" />;
+  }
+  return <Zap className="h-4 w-4 text-gray-500" />;
+}
+
+function ActivityFeedTab() {
+  const { data: activities = [], isLoading } = useQuery<ActivityLogEntry[]>({
+    queryKey: ['/api/admin/activity-log'],
+  });
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Recent Activity</CardTitle>
+        <CardDescription>Chronological feed of platform-wide actions</CardDescription>
+      </CardHeader>
+      <CardContent>
+        {isLoading ? (
+          <div className="space-y-4">
+            {[...Array(8)].map((_, i) => (
+              <div key={i} className="flex items-start gap-4">
+                <Skeleton className="h-8 w-8 rounded-full shrink-0" />
+                <div className="flex-1 space-y-2">
+                  <Skeleton className="h-4 w-3/4" />
+                  <Skeleton className="h-3 w-1/3" />
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : activities.length === 0 ? (
+          <div className="flex flex-col items-center justify-center py-16 text-center">
+            <Clock className="h-12 w-12 text-muted-foreground/30 mb-4" />
+            <p className="text-lg font-medium text-muted-foreground">No recent activity</p>
+            <p className="text-sm text-muted-foreground/70">Platform activity will appear here as actions are performed</p>
+          </div>
+        ) : (
+          <ScrollArea className="h-[500px]">
+            <div className="relative pl-8">
+              <div className="absolute left-3 top-0 bottom-0 w-px bg-border" />
+              {activities.map((activity) => (
+                <div key={activity.id} className="relative mb-6 last:mb-0">
+                  <div className="absolute -left-5 top-1 flex h-6 w-6 items-center justify-center rounded-full bg-background border-2 border-border">
+                    {getActivityIcon(activity.entityType, activity.action)}
+                  </div>
+                  <div className="ml-4">
+                    <p className="text-sm font-medium">
+                      {activity.action}
+                      {activity.details && (
+                        <span className="text-muted-foreground font-normal"> — {activity.details}</span>
+                      )}
+                    </p>
+                    <div className="flex items-center gap-2 mt-1">
+                      {activity.adminName && (
+                        <Badge variant="outline" className="text-xs">
+                          {activity.adminName}
+                        </Badge>
+                      )}
+                      <span className="text-xs text-muted-foreground">
+                        {activity.createdAt
+                          ? formatDistanceToNow(new Date(activity.createdAt), { addSuffix: true })
+                          : 'Unknown time'}
+                      </span>
+                      {activity.entityType && (
+                        <Badge variant="secondary" className="text-xs">
+                          {activity.entityType}
+                        </Badge>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </ScrollArea>
+        )}
       </CardContent>
     </Card>
   );

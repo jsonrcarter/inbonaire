@@ -65,6 +65,7 @@ import { ServiceDashboard } from "@/components/business/service-dashboard";
 import { RestaurantDashboard } from "@/components/business/restaurant-dashboard";
 import { RetailDashboard } from "@/components/business/retail-dashboard";
 import { RestaurantPOS } from "@/components/business/pos/restaurant-pos-new";
+import { format, subDays, startOfDay, isToday } from "date-fns";
 
 interface Reservation {
   id: number;
@@ -112,6 +113,218 @@ interface Challenge {
   imageUrl?: string;
   requirements?: string;
   createdAt: Date;
+}
+
+function BusinessAnalyticsTab({ businessId }: { businessId: number }) {
+  const { data: orders = [] } = useQuery<any[]>({
+    queryKey: ['/api/business/orders', businessId],
+    queryFn: async () => {
+      const res = await fetch(`/api/business/orders/${businessId}`, { credentials: 'include' });
+      if (!res.ok) return [];
+      return res.json();
+    },
+    enabled: !!businessId
+  });
+
+  const totalRevenue = orders.reduce((sum: number, o: any) => sum + (Number(o.total) || Number(o.totalAmount) || 0), 0);
+  const totalOrders = orders.length;
+  const avgOrderValue = totalOrders > 0 ? totalRevenue / totalOrders : 0;
+  const customerCount = new Set(orders.map((o: any) => o.customerId || o.userId).filter(Boolean)).size;
+
+  const statusCounts: Record<string, number> = {
+    PENDING: 0, CONFIRMED: 0, PREPARING: 0, READY: 0, COMPLETED: 0, CANCELLED: 0,
+  };
+  orders.forEach((o: any) => {
+    if (o.status && statusCounts[o.status] !== undefined) {
+      statusCounts[o.status]++;
+    }
+  });
+
+  const statusColors: Record<string, string> = {
+    PENDING: "bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-300",
+    CONFIRMED: "bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300",
+    PREPARING: "bg-purple-100 text-purple-800 dark:bg-purple-900/30 dark:text-purple-300",
+    READY: "bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300",
+    COMPLETED: "bg-gray-100 text-gray-800 dark:bg-gray-900/30 dark:text-gray-300",
+    CANCELLED: "bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-300",
+  };
+
+  const recentOrders = [...orders]
+    .sort((a: any, b: any) => new Date(b.createdAt || b.orderDate || 0).getTime() - new Date(a.createdAt || a.orderDate || 0).getTime())
+    .slice(0, 10);
+
+  const last7Days = React.useMemo(() => {
+    const days: { label: string; revenue: number }[] = [];
+    for (let i = 6; i >= 0; i--) {
+      const day = subDays(new Date(), i);
+      const dayStart = startOfDay(day);
+      const dayEnd = new Date(dayStart.getTime() + 86400000);
+      const dayRevenue = orders
+        .filter((o: any) => {
+          const d = new Date(o.createdAt || o.orderDate || 0);
+          return d >= dayStart && d < dayEnd;
+        })
+        .reduce((sum: number, o: any) => sum + (Number(o.total) || Number(o.totalAmount) || 0), 0);
+      days.push({ label: format(day, "EEE MM/dd"), revenue: dayRevenue });
+    }
+    return days;
+  }, [orders]);
+
+  const maxDayRevenue = Math.max(...last7Days.map(d => d.revenue), 1);
+
+  return (
+    <div className="space-y-6">
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+        <Card>
+          <CardContent className="p-6">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm text-muted-foreground font-medium">Total Revenue</p>
+                <p className="text-2xl font-bold">${totalRevenue.toFixed(2)}</p>
+                <p className="text-xs text-muted-foreground mt-1">All time</p>
+              </div>
+              <div className="w-12 h-12 rounded-lg bg-green-100 dark:bg-green-900/30 flex items-center justify-center">
+                <DollarSign className="h-6 w-6 text-green-600 dark:text-green-400" />
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="p-6">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm text-muted-foreground font-medium">Total Orders</p>
+                <p className="text-2xl font-bold">{totalOrders}</p>
+                <p className="text-xs text-muted-foreground mt-1">All time</p>
+              </div>
+              <div className="w-12 h-12 rounded-lg bg-blue-100 dark:bg-blue-900/30 flex items-center justify-center">
+                <ShoppingCart className="h-6 w-6 text-blue-600 dark:text-blue-400" />
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="p-6">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm text-muted-foreground font-medium">Avg Order Value</p>
+                <p className="text-2xl font-bold">${avgOrderValue.toFixed(2)}</p>
+                <p className="text-xs text-muted-foreground mt-1">Per order</p>
+              </div>
+              <div className="w-12 h-12 rounded-lg bg-orange-100 dark:bg-orange-900/30 flex items-center justify-center">
+                <TrendingUp className="h-6 w-6 text-orange-600 dark:text-orange-400" />
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="p-6">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm text-muted-foreground font-medium">Customer Count</p>
+                <p className="text-2xl font-bold">{customerCount}</p>
+                <p className="text-xs text-muted-foreground mt-1">Unique customers</p>
+              </div>
+              <div className="w-12 h-12 rounded-lg bg-purple-100 dark:bg-purple-900/30 flex items-center justify-center">
+                <Users className="h-6 w-6 text-purple-600 dark:text-purple-400" />
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Orders by Status</CardTitle>
+          <CardDescription>Breakdown of all orders by their current status</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="flex flex-wrap gap-3">
+            {Object.entries(statusCounts).map(([status, count]) => (
+              <div key={status} className="flex items-center gap-2">
+                <span className={`inline-flex items-center px-3 py-1.5 rounded-full text-sm font-medium ${statusColors[status]}`}>
+                  {status}: {count}
+                </span>
+              </div>
+            ))}
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Recent Orders</CardTitle>
+          <CardDescription>Latest 10 orders</CardDescription>
+        </CardHeader>
+        <CardContent>
+          {recentOrders.length === 0 ? (
+            <div className="text-center py-12 text-muted-foreground">
+              <ShoppingCart className="h-12 w-12 mx-auto mb-2 opacity-20" />
+              <p>No orders yet</p>
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead className="bg-muted/50 border-b">
+                  <tr>
+                    <th className="text-left p-3 font-medium">Order #</th>
+                    <th className="text-left p-3 font-medium">Customer</th>
+                    <th className="text-left p-3 font-medium">Items</th>
+                    <th className="text-left p-3 font-medium">Total</th>
+                    <th className="text-left p-3 font-medium">Status</th>
+                    <th className="text-left p-3 font-medium">Date</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y">
+                  {recentOrders.map((order: any) => (
+                    <tr key={order.id}>
+                      <td className="p-3 font-mono text-xs">#{order.id}</td>
+                      <td className="p-3">{order.customerName || order.customerId || "—"}</td>
+                      <td className="p-3">{order.items?.length || order.itemCount || "—"}</td>
+                      <td className="p-3 font-medium">${(Number(order.total) || Number(order.totalAmount) || 0).toFixed(2)}</td>
+                      <td className="p-3">
+                        <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${statusColors[order.status] || "bg-gray-100 text-gray-800"}`}>
+                          {order.status}
+                        </span>
+                      </td>
+                      <td className="p-3 text-muted-foreground text-xs">
+                        {order.createdAt || order.orderDate
+                          ? format(new Date(order.createdAt || order.orderDate), "MMM dd, yyyy")
+                          : "—"}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Revenue by Day</CardTitle>
+          <CardDescription>Last 7 days of revenue</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="space-y-3">
+            {last7Days.map((day, idx) => (
+              <div key={idx} className="flex items-center gap-3">
+                <span className="text-xs text-muted-foreground w-24 shrink-0">{day.label}</span>
+                <div className="flex-1 h-6 bg-muted/30 rounded-full overflow-hidden">
+                  <div
+                    className="h-full bg-primary/80 rounded-full transition-all"
+                    style={{ width: `${Math.max((day.revenue / maxDayRevenue) * 100, day.revenue > 0 ? 3 : 0)}%` }}
+                  />
+                </div>
+                <span className="text-xs font-medium w-20 text-right">${day.revenue.toFixed(2)}</span>
+              </div>
+            ))}
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  );
 }
 
 function CustomerQRCodeSection({ businessId, businessName }: { businessId?: number, businessName?: string }) {
@@ -197,6 +410,33 @@ export default function BusinessDashboardPage() {
   const [activeTab, setActiveTab] = React.useState("overview");
   const { toast } = useToast();
   const [challenges, setChallenges] = React.useState<Challenge[]>([]);
+
+  const { data: businessOrders = [] } = useQuery<any[]>({
+    queryKey: ['/api/business/orders', business?.id],
+    queryFn: async () => {
+      const res = await fetch(`/api/business/orders/${business!.id}`, { credentials: 'include' });
+      if (!res.ok) return [];
+      return res.json();
+    },
+    enabled: !!business?.id
+  });
+
+  const todaysRevenue = React.useMemo(() => {
+    return businessOrders
+      .filter((o: any) => {
+        try { return isToday(new Date(o.createdAt || o.orderDate)); } catch { return false; }
+      })
+      .reduce((sum: number, o: any) => sum + (Number(o.total) || Number(o.totalAmount) || 0), 0);
+  }, [businessOrders]);
+
+  const activeCustomerCount = React.useMemo(() => {
+    const ids = new Set(businessOrders.map((o: any) => o.customerId || o.userId).filter(Boolean));
+    return ids.size;
+  }, [businessOrders]);
+
+  const pendingOrderCount = React.useMemo(() => {
+    return businessOrders.filter((o: any) => o.status === 'PENDING').length;
+  }, [businessOrders]);
 
   const [chefName, setChefName] = React.useState(business?.chefName || "");
   const [chefBio, setChefBio] = React.useState(business?.chefBio || "");
@@ -525,13 +765,13 @@ export default function BusinessDashboardPage() {
               {/* OVERVIEW TAB */}
               <TabsContent value="overview" className="space-y-6 mt-0">
                 {/* Stats Cards Row */}
-                <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+                <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
                   <Card>
                     <CardContent className="p-6">
                       <div className="flex items-center justify-between">
                         <div>
                           <p className="text-sm text-muted-foreground font-medium">Today's Revenue</p>
-                          <p className="text-2xl font-bold">$0.00</p>
+                          <p className="text-2xl font-bold">${todaysRevenue.toFixed(2)}</p>
                           <p className="text-xs text-muted-foreground mt-1">Updated just now</p>
                         </div>
                         <div className="w-12 h-12 rounded-lg bg-green-100 dark:bg-green-900/30 flex items-center justify-center">
@@ -546,8 +786,8 @@ export default function BusinessDashboardPage() {
                       <div className="flex items-center justify-between">
                         <div>
                           <p className="text-sm text-muted-foreground font-medium">Active Customers</p>
-                          <p className="text-2xl font-bold">0</p>
-                          <p className="text-xs text-muted-foreground mt-1">This month</p>
+                          <p className="text-2xl font-bold">{activeCustomerCount}</p>
+                          <p className="text-xs text-muted-foreground mt-1">From orders</p>
                         </div>
                         <div className="w-12 h-12 rounded-lg bg-purple-100 dark:bg-purple-900/30 flex items-center justify-center">
                           <Users className="h-6 w-6 text-purple-600 dark:text-purple-400" />
@@ -566,6 +806,21 @@ export default function BusinessDashboardPage() {
                         </div>
                         <div className="w-12 h-12 rounded-lg bg-amber-100 dark:bg-amber-900/30 flex items-center justify-center">
                           <AlertTriangle className="h-6 w-6 text-amber-600 dark:text-amber-400" />
+                        </div>
+                      </div>
+                    </CardContent>
+                  </Card>
+
+                  <Card>
+                    <CardContent className="p-6">
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <p className="text-sm text-muted-foreground font-medium">Pending Orders</p>
+                          <p className="text-2xl font-bold">{pendingOrderCount}</p>
+                          <p className="text-xs text-muted-foreground mt-1">Awaiting action</p>
+                        </div>
+                        <div className="w-12 h-12 rounded-lg bg-blue-100 dark:bg-blue-900/30 flex items-center justify-center">
+                          <ShoppingCart className="h-6 w-6 text-blue-600 dark:text-blue-400" />
                         </div>
                       </div>
                     </CardContent>
@@ -881,6 +1136,17 @@ export default function BusinessDashboardPage() {
               {/* MY TEAM TAB - Staff Management for all business types */}
               <TabsContent value="staff" className="space-y-6 mt-6">
                 <StaffManagementTab />
+              </TabsContent>
+
+              <TabsContent value="analytics" className="space-y-6 mt-6">
+                {business?.id ? (
+                  <BusinessAnalyticsTab businessId={business.id} />
+                ) : (
+                  <div className="text-center py-12 text-muted-foreground">
+                    <BarChart3 className="h-12 w-12 mx-auto mb-2 opacity-20" />
+                    <p>No business data available</p>
+                  </div>
+                )}
               </TabsContent>
 
               {/* SETTINGS TAB */}

@@ -53,7 +53,11 @@ import {
   X,
   CreditCard,
   Plus,
-  Trash2
+  Trash2,
+  ArrowUpRight,
+  ArrowDownRight,
+  TrendingUp,
+  ShoppingBag
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { TicketDetailsPopup } from "@/components/events/TicketDetailsPopup";
@@ -446,6 +450,23 @@ export default function DashboardPage() {
     enabled: !!user
   });
 
+  const { data: walletData, isLoading: loadingWallet } = useQuery<{ balance: number; hasAutoTopUp: boolean }>({
+    queryKey: ['/api/wallet/balance'],
+    enabled: !!user
+  });
+
+  const { data: transactions = [], isLoading: loadingTransactions } = useQuery<any[]>({
+    queryKey: ['/api/wallet/transactions', user?.id],
+    queryFn: async () => {
+      const res = await fetch(`/api/wallet/transactions/${user?.id}`, { credentials: 'include' });
+      if (!res.ok) throw new Error('Failed');
+      return res.json();
+    },
+    enabled: !!user
+  });
+
+  const [showAllTransactions, setShowAllTransactions] = useState(false);
+
   // Check for upcoming bookings within 12 hours and show reminder
   useEffect(() => {
     if (!bookings || bookings.length === 0) return;
@@ -615,10 +636,71 @@ export default function DashboardPage() {
               </Card>
             ) : (
               <>
-                {/* SECTION 0: NOTIFICATIONS */}
                 <NotificationsSection />
                 
-                {/* SECTION 1: QUICK LISTS */}
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                  <Card>
+                    <CardContent className="pt-6">
+                      <div className="flex items-center gap-3">
+                        <div className="h-10 w-10 rounded-lg bg-blue-100 flex items-center justify-center">
+                          <ShoppingBag className="h-5 w-5 text-blue-600" />
+                        </div>
+                        <div>
+                          <p className="text-xs text-muted-foreground">Total Orders</p>
+                          <p className="text-xl font-bold">{loadingOrders ? '—' : orders.length}</p>
+                        </div>
+                      </div>
+                    </CardContent>
+                  </Card>
+                  <Card>
+                    <CardContent className="pt-6">
+                      <div className="flex items-center gap-3">
+                        <div className="h-10 w-10 rounded-lg bg-red-100 flex items-center justify-center">
+                          <Heart className="h-5 w-5 text-red-600" />
+                        </div>
+                        <div>
+                          <p className="text-xs text-muted-foreground">Favorites</p>
+                          <p className="text-xl font-bold">{loadingFavorites ? '—' : favorites.length}</p>
+                        </div>
+                      </div>
+                    </CardContent>
+                  </Card>
+                  <Card>
+                    <CardContent className="pt-6">
+                      <div className="flex items-center gap-3">
+                        <div className="h-10 w-10 rounded-lg bg-green-100 flex items-center justify-center">
+                          <Wallet className="h-5 w-5 text-green-600" />
+                        </div>
+                        <div>
+                          <p className="text-xs text-muted-foreground">Wallet Balance</p>
+                          <p className="text-xl font-bold">
+                            {loadingWallet ? '—' : `$${(walletData?.balance ?? 0).toFixed(2)}`}
+                          </p>
+                        </div>
+                      </div>
+                    </CardContent>
+                  </Card>
+                  <Card>
+                    <CardContent className="pt-6">
+                      <div className="flex items-center gap-3">
+                        <div className="h-10 w-10 rounded-lg bg-purple-100 flex items-center justify-center">
+                          <Calendar className="h-5 w-5 text-purple-600" />
+                        </div>
+                        <div>
+                          <p className="text-xs text-muted-foreground">Upcoming Bookings</p>
+                          <p className="text-xl font-bold">
+                            {loadingBookings ? '—' : bookings.filter((b: any) => {
+                              const d = b.startTime || b.bookingDate || b.dateTime;
+                              return d && new Date(d) > new Date() && b.status !== 'CANCELLED';
+                            }).length}
+                          </p>
+                        </div>
+                      </div>
+                    </CardContent>
+                  </Card>
+                </div>
+
+
                 <div className="space-y-4">
                   <h2 className="text-xl font-semibold">Quick Lists</h2>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -1471,7 +1553,13 @@ export default function DashboardPage() {
                   <div className="flex items-center justify-between">
                     <div>
                       <p className="text-sm text-muted-foreground">Available Balance</p>
-                      <h2 className="text-3xl font-bold">$0.00</h2>
+                      <h2 className="text-3xl font-bold">
+                        {loadingWallet ? (
+                          <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                        ) : (
+                          `$${(walletData?.balance ?? 0).toFixed(2)}`
+                        )}
+                      </h2>
                     </div>
                     <Wallet className="h-12 w-12 text-primary opacity-80" />
                   </div>
@@ -1489,11 +1577,60 @@ export default function DashboardPage() {
 
                 <div className="space-y-4">
                   <h3 className="font-semibold">Transaction History</h3>
-                  <div className="text-center py-8 text-muted-foreground">
-                    <Wallet className="h-12 w-12 mx-auto mb-3 opacity-20" />
-                    <p className="text-sm">No transactions yet</p>
-                    <p className="text-xs mt-1">Your transaction history will appear here</p>
-                  </div>
+                  {loadingTransactions ? (
+                    <div className="flex items-center justify-center py-8">
+                      <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+                    </div>
+                  ) : transactions.length === 0 ? (
+                    <div className="text-center py-8 text-muted-foreground">
+                      <Wallet className="h-12 w-12 mx-auto mb-3 opacity-20" />
+                      <p className="text-sm">No transactions yet</p>
+                      <p className="text-xs mt-1">Your transaction history will appear here</p>
+                    </div>
+                  ) : (
+                    <div className="space-y-2">
+                      {(showAllTransactions ? transactions : transactions.slice(0, 10)).map((tx: any) => {
+                        const isCredit = tx.type === 'CREDIT' || tx.type === 'TOP_UP' || tx.type === 'REFUND' || tx.type === 'credit' || tx.type === 'top_up' || tx.type === 'refund';
+                        return (
+                          <div key={tx.id} className="flex items-center justify-between p-3 rounded-lg border">
+                            <div className="flex items-center gap-3">
+                              <div className={cn(
+                                "h-9 w-9 rounded-full flex items-center justify-center",
+                                isCredit ? "bg-green-100" : "bg-red-100"
+                              )}>
+                                {isCredit ? (
+                                  <ArrowDownRight className="h-4 w-4 text-green-600" />
+                                ) : (
+                                  <ArrowUpRight className="h-4 w-4 text-red-600" />
+                                )}
+                              </div>
+                              <div>
+                                <p className="text-sm font-medium">{tx.description || tx.type}</p>
+                                <p className="text-xs text-muted-foreground">
+                                  {tx.createdAt && formatDistanceToNow(new Date(tx.createdAt), { addSuffix: true })}
+                                </p>
+                              </div>
+                            </div>
+                            <span className={cn(
+                              "text-sm font-semibold",
+                              isCredit ? "text-green-600" : "text-red-600"
+                            )}>
+                              {isCredit ? '+' : '-'}${Math.abs(tx.amount).toFixed(2)}
+                            </span>
+                          </div>
+                        );
+                      })}
+                      {!showAllTransactions && transactions.length > 10 && (
+                        <Button
+                          variant="outline"
+                          className="w-full"
+                          onClick={() => setShowAllTransactions(true)}
+                        >
+                          View All ({transactions.length} transactions)
+                        </Button>
+                      )}
+                    </div>
+                  )}
                 </div>
 
                 <Separator />
