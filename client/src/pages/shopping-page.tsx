@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { AppHeader } from "@/components/app-header";
 import { AdBanner } from "@/components/ad-banner";
-import { SpecialOfferCard } from "@/components/special-offer-card";
+import { DealCard } from "@/components/deal-card";
 import { PaginatedGrid } from "@/components/paginated-grid";
 import { useState, useMemo, useEffect } from "react";
 import { useCartVisibility } from "@/hooks/use-cart-visibility";
@@ -181,13 +181,11 @@ export default function ShoppingPage() {
               
               <div className="flex gap-3 overflow-x-auto pb-2 -mx-4 px-4 scrollbar-thin scrollbar-thumb-muted-foreground/20 scrollbar-track-transparent">
                 {sortedRealDeals.map((deal: any) => (
-                  <div key={deal.id} className="flex-shrink-0 w-[240px] sm:w-[280px] lg:w-[320px]">
-                    <SpecialOfferCard
-                      deal={deal}
-                      businessType="SHOP"
-                      isExpired={deal.isActive === false}
-                    />
-                  </div>
+                  <DealCard
+                    key={deal.id}
+                    deal={deal}
+                    businessType="SHOP"
+                  />
                 ))}
               </div>
             </section>

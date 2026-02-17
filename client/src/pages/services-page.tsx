@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { AppHeader } from "@/components/app-header";
 import { AdBanner } from "@/components/ad-banner";
-import { SpecialOfferCard } from "@/components/special-offer-card";
+import { DealCard } from "@/components/deal-card";
 import { AnimatedLoadingScreen } from "@/components/loading-fallback";
 import { PaginatedGrid } from "@/components/paginated-grid";
 import { useState, useMemo, useEffect } from "react";
@@ -414,14 +414,11 @@ export default function ServicesPage() {
                 </div>
               ) : serviceDeals.length > 0 ? (
                 serviceDeals.slice(0, 4).map((deal: any) => (
-                  <div key={deal.id} className="flex-shrink-0 w-[240px] sm:w-[280px] lg:w-[320px]">
-                    <SpecialOfferCard
-                      deal={deal}
-                      businessType="SERVICE"
-                      isExpired={deal.isActive === false}
-                      onClick={() => navigate(`/business/${deal.business?.id || deal.businessId}`)}
-                    />
-                  </div>
+                  <DealCard
+                    key={deal.id}
+                    deal={deal}
+                    businessType="SERVICE"
+                  />
                 ))
               ) : (
                 <div className="w-full py-8 text-center text-muted-foreground">
