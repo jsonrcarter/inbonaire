@@ -13,7 +13,8 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Progress } from "@/components/ui/progress";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import {
@@ -49,7 +50,10 @@ import {
   Database,
   Shield,
   ExternalLink,
-  X
+  X,
+  CreditCard,
+  Plus,
+  Trash2
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { TicketDetailsPopup } from "@/components/events/TicketDetailsPopup";
@@ -308,6 +312,63 @@ export default function DashboardPage() {
   // Expandable card states
   const [favoritesExpanded, setFavoritesExpanded] = useState(false);
   const [friendsExpanded, setFriendsExpanded] = useState(false);
+
+  // Payment method state
+  const [showAddPaymentMethod, setShowAddPaymentMethod] = useState(false);
+  const [pmCardType, setPmCardType] = useState("visa");
+  const [pmLast4, setPmLast4] = useState("");
+  const [pmCardholderName, setPmCardholderName] = useState("");
+  const [pmExpiryMonth, setPmExpiryMonth] = useState("");
+  const [pmExpiryYear, setPmExpiryYear] = useState("");
+  const [pmNickname, setPmNickname] = useState("");
+
+  const { data: paymentMethods = [], isLoading: loadingPaymentMethods } = useQuery<any[]>({
+    queryKey: ["/api/payment-methods"],
+    enabled: !!user
+  });
+
+  const addPaymentMethodMutation = useMutation({
+    mutationFn: async (data: any) => {
+      return apiRequest("POST", "/api/payment-methods", data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/payment-methods"] });
+      setShowAddPaymentMethod(false);
+      setPmCardType("visa");
+      setPmLast4("");
+      setPmCardholderName("");
+      setPmExpiryMonth("");
+      setPmExpiryYear("");
+      setPmNickname("");
+      toast({ title: "Payment method added successfully" });
+    },
+    onError: () => {
+      toast({ title: "Failed to add payment method", variant: "destructive" });
+    }
+  });
+
+  const deletePaymentMethodMutation = useMutation({
+    mutationFn: async (id: number) => {
+      return apiRequest("DELETE", `/api/payment-methods/${id}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/payment-methods"] });
+      toast({ title: "Payment method removed" });
+    },
+    onError: () => {
+      toast({ title: "Failed to remove payment method", variant: "destructive" });
+    }
+  });
+
+  const setDefaultPaymentMethodMutation = useMutation({
+    mutationFn: async (id: number) => {
+      return apiRequest("PATCH", `/api/payment-methods/${id}/default`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/payment-methods"] });
+      toast({ title: "Default payment method updated" });
+    }
+  });
 
   // Popup states
   const [showGiftRequestsPopup, setShowGiftRequestsPopup] = useState(false);
@@ -1438,17 +1499,57 @@ export default function DashboardPage() {
                 <Separator />
 
                 <div className="space-y-4">
-                  <h3 className="font-semibold">Payment Methods</h3>
-                  <div className="text-center py-8 text-muted-foreground">
-                    <Card className="h-12 w-12 mx-auto mb-3 opacity-20 flex items-center justify-center">
-                      <span className="text-2xl">💳</span>
-                    </Card>
-                    <p className="text-sm">No payment methods added</p>
-                    <p className="text-xs mt-1">Add a credit or debit card to use with inWallet</p>
-                    <Button variant="outline" className="mt-4" data-testid="button-add-payment-method" onClick={() => toast({ title: "Add Payment Method", description: "Payment method setup coming soon. Stay tuned!" })}>
-                      Add Payment Method
+                  <div className="flex items-center justify-between">
+                    <h3 className="font-semibold">Payment Methods</h3>
+                    <Button variant="outline" size="sm" data-testid="button-add-payment-method" onClick={() => setShowAddPaymentMethod(true)}>
+                      <Plus className="h-4 w-4 mr-1" />
+                      Add
                     </Button>
                   </div>
+                  {loadingPaymentMethods ? (
+                    <div className="flex items-center justify-center py-8">
+                      <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+                    </div>
+                  ) : paymentMethods.length === 0 ? (
+                    <div className="text-center py-8 text-muted-foreground">
+                      <CreditCard className="h-12 w-12 mx-auto mb-3 opacity-20" />
+                      <p className="text-sm">No payment methods added</p>
+                      <p className="text-xs mt-1">Add a credit or debit card to use with inWallet</p>
+                      <Button variant="outline" className="mt-4" onClick={() => setShowAddPaymentMethod(true)}>
+                        <Plus className="h-4 w-4 mr-1" />
+                        Add Payment Method
+                      </Button>
+                    </div>
+                  ) : (
+                    <div className="space-y-3">
+                      {paymentMethods.map((pm: any) => (
+                        <div key={pm.id} className="flex items-center justify-between p-3 border rounded-lg">
+                          <div className="flex items-center gap-3">
+                            <CreditCard className="h-5 w-5 text-muted-foreground" />
+                            <div>
+                              <p className="text-sm font-medium">
+                                {pm.nickname || `${(pm.cardType || 'card').charAt(0).toUpperCase() + (pm.cardType || 'card').slice(1)} ****${pm.last4}`}
+                              </p>
+                              <p className="text-xs text-muted-foreground">
+                                {pm.expiryMonth && pm.expiryYear ? `Expires ${pm.expiryMonth}/${pm.expiryYear}` : pm.cardType}
+                              </p>
+                            </div>
+                            {pm.isDefault && <Badge variant="secondary" className="text-xs">Default</Badge>}
+                          </div>
+                          <div className="flex items-center gap-1">
+                            {!pm.isDefault && (
+                              <Button variant="ghost" size="sm" className="text-xs" onClick={() => setDefaultPaymentMethodMutation.mutate(pm.id)}>
+                                Set Default
+                              </Button>
+                            )}
+                            <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => deletePaymentMethodMutation.mutate(pm.id)}>
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
 
                 <Separator />
@@ -1708,6 +1809,109 @@ export default function DashboardPage() {
         onOpenChange={setShowTicketDetails}
         ticket={selectedTicket}
       />
+
+      {/* Add Payment Method Dialog */}
+      <Dialog open={showAddPaymentMethod} onOpenChange={setShowAddPaymentMethod}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Add Payment Method</DialogTitle>
+            <DialogDescription>Add a credit or debit card to your inWallet</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <div className="space-y-2">
+              <Label>Card Type</Label>
+              <Select value={pmCardType} onValueChange={setPmCardType}>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="visa">Visa</SelectItem>
+                  <SelectItem value="mastercard">Mastercard</SelectItem>
+                  <SelectItem value="amex">American Express</SelectItem>
+                  <SelectItem value="discover">Discover</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label>Cardholder Name</Label>
+              <Input
+                value={pmCardholderName}
+                onChange={(e) => setPmCardholderName(e.target.value)}
+                placeholder="Name on card"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>Last 4 Digits</Label>
+              <Input
+                value={pmLast4}
+                onChange={(e) => {
+                  const val = e.target.value.replace(/\D/g, '').slice(0, 4);
+                  setPmLast4(val);
+                }}
+                placeholder="1234"
+                maxLength={4}
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label>Expiry Month</Label>
+                <Select value={pmExpiryMonth} onValueChange={setPmExpiryMonth}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Month" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {Array.from({ length: 12 }, (_, i) => {
+                      const month = String(i + 1).padStart(2, '0');
+                      return <SelectItem key={month} value={month}>{month}</SelectItem>;
+                    })}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label>Expiry Year</Label>
+                <Select value={pmExpiryYear} onValueChange={setPmExpiryYear}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Year" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {Array.from({ length: 10 }, (_, i) => {
+                      const year = String(new Date().getFullYear() + i);
+                      return <SelectItem key={year} value={year}>{year}</SelectItem>;
+                    })}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            <div className="space-y-2">
+              <Label>Nickname (optional)</Label>
+              <Input
+                value={pmNickname}
+                onChange={(e) => setPmNickname(e.target.value)}
+                placeholder="e.g., Personal Card"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowAddPaymentMethod(false)}>Cancel</Button>
+            <Button
+              disabled={!pmLast4 || pmLast4.length !== 4 || !pmCardholderName || !pmExpiryMonth || !pmExpiryYear || addPaymentMethodMutation.isPending}
+              onClick={() => {
+                addPaymentMethodMutation.mutate({
+                  cardType: pmCardType,
+                  last4: pmLast4,
+                  cardholderName: pmCardholderName,
+                  expiryMonth: pmExpiryMonth,
+                  expiryYear: pmExpiryYear,
+                  nickname: pmNickname || undefined,
+                  isDefault: paymentMethods.length === 0
+                });
+              }}
+            >
+              {addPaymentMethodMutation.isPending ? "Adding..." : "Add Card"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
     </div>
   );

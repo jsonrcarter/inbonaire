@@ -10,7 +10,7 @@ import { eq, and, count, inArray } from "drizzle-orm";
 import multer from 'multer';
 import { uploadFile } from './cloud-storage';
 import { getVapidPublicKey, sendNewDealNotification, sendNewEventNotification, sendOrderStatusNotification, sendNotificationToUser } from "./push-notifications";
-import { sendEmail } from "./gmail";
+import { sendEmail, sendPasswordResetEmail } from "./gmail";
 import { initializePermissions, authMiddleware, rbacMiddleware } from "./rbac";
 import { initializeFirebase, verifyFirebaseToken } from "./firebase";
 import { logger, logSystemHealth, logSecurityEvent } from "./logger";
@@ -29,6 +29,19 @@ import { registerObjectStorageRoutes } from './replit_integrations/object_storag
 
 // Module-level WebSocket server reference for broadcasting from route handlers
 let globalWss: WebSocketServer | null = null;
+
+// In-memory password reset token store (tokens expire in 1 hour)
+const passwordResetTokens = new Map<string, { userId: number; email: string; expiresAt: Date }>();
+
+function cleanExpiredResetTokens() {
+  const now = new Date();
+  for (const [token, data] of passwordResetTokens.entries()) {
+    if (data.expiresAt < now) {
+      passwordResetTokens.delete(token);
+    }
+  }
+}
+setInterval(cleanExpiredResetTokens, 10 * 60 * 1000);
 
 function broadcastPoolUpdate(poolId: number, poolCode: string | null, eventType: string, data: any) {
   if (!globalWss) return;
@@ -18678,6 +18691,118 @@ app.post("/api/business/setup", async (req, res) => {
       res.json(booking);
     } catch (error) {
       res.status(500).json({ message: "Failed to update rental booking" });
+    }
+  });
+
+  // ============ PASSWORD RESET FLOW ============
+
+  app.post("/api/forgot-password", async (req, res) => {
+    try {
+      const { email } = req.body;
+      if (!email) {
+        return res.status(400).json({ message: "Email is required" });
+      }
+
+      const user = await storage.getUserByEmail(email);
+
+      // Always return success to prevent email enumeration
+      if (!user) {
+        return res.json({ message: "If an account exists with that email, a reset link has been sent." });
+      }
+
+      // Remove any existing tokens for this user
+      for (const [token, data] of passwordResetTokens.entries()) {
+        if (data.userId === user.id) {
+          passwordResetTokens.delete(token);
+        }
+      }
+
+      const token = randomUUID();
+      passwordResetTokens.set(token, {
+        userId: user.id,
+        email: user.email,
+        expiresAt: new Date(Date.now() + 60 * 60 * 1000) // 1 hour
+      });
+
+      const baseUrl = `${req.protocol}://${req.get('host')}`;
+      const resetUrl = `${baseUrl}/reset-password?token=${token}`;
+
+      const emailSent = await sendPasswordResetEmail(user.email, resetUrl, user.fullName || user.username);
+
+      if (!emailSent) {
+        console.error("Failed to send password reset email to:", user.email);
+      }
+
+      res.json({ message: "If an account exists with that email, a reset link has been sent." });
+    } catch (error) {
+      console.error("Error in forgot-password:", error);
+      res.status(500).json({ message: "An error occurred. Please try again later." });
+    }
+  });
+
+  app.get("/api/validate-reset-token", async (req, res) => {
+    try {
+      const token = req.query.token as string;
+      if (!token) {
+        return res.json({ valid: false, message: "No token provided" });
+      }
+
+      const tokenData = passwordResetTokens.get(token);
+      if (!tokenData) {
+        return res.json({ valid: false, message: "Invalid or expired reset link" });
+      }
+
+      if (tokenData.expiresAt < new Date()) {
+        passwordResetTokens.delete(token);
+        return res.json({ valid: false, message: "This reset link has expired. Please request a new one." });
+      }
+
+      const maskedEmail = tokenData.email.replace(/(.{2})(.*)(@.*)/, '$1***$3');
+      res.json({ valid: true, email: maskedEmail });
+    } catch (error) {
+      console.error("Error validating reset token:", error);
+      res.json({ valid: false, message: "Failed to validate reset link" });
+    }
+  });
+
+  app.post("/api/reset-password", async (req, res) => {
+    try {
+      const { token, password } = req.body;
+      if (!token || !password) {
+        return res.status(400).json({ message: "Token and password are required" });
+      }
+
+      if (password.length < 6) {
+        return res.status(400).json({ message: "Password must be at least 6 characters" });
+      }
+
+      const tokenData = passwordResetTokens.get(token);
+      if (!tokenData) {
+        return res.status(400).json({ message: "Invalid or expired reset link. Please request a new one." });
+      }
+
+      if (tokenData.expiresAt < new Date()) {
+        passwordResetTokens.delete(token);
+        return res.status(400).json({ message: "This reset link has expired. Please request a new one." });
+      }
+
+      const hashedPassword = await hashPassword(password);
+      await storage.updateUser(tokenData.userId, { password: hashedPassword });
+
+      // Invalidate the token
+      passwordResetTokens.delete(token);
+
+      // Also remove any other tokens for this user
+      for (const [t, data] of passwordResetTokens.entries()) {
+        if (data.userId === tokenData.userId) {
+          passwordResetTokens.delete(t);
+        }
+      }
+
+      res.json({ message: "Password has been reset successfully" });
+    } catch (error) {
+      console.error("Error resetting password:", error);
+      res.status(500).json({ message: "Failed to reset password. Please try again." });
     }
   });
 
