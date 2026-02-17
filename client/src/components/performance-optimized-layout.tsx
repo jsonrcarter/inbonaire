@@ -2,10 +2,7 @@ import React, { Suspense, lazy, memo } from 'react';
 import { ErrorBoundary } from 'react-error-boundary';
 import { AnimatedLoadingScreen } from '@/components/loading-fallback';
 
-// Lazy load heavy components for faster initial load
-const LazyNewspaperPage = lazy(() => import('@/pages/newspaper-page'));
 const LazyBusinessDashboard = lazy(() => import('@/pages/business-dashboard-page'));
-const LazyBusinessInventory = lazy(() => import('@/pages/business-inventory-page'));
 
 // Lightweight error fallback
 const ErrorFallback = memo(({ error, resetErrorBoundary }: any) => (
@@ -37,22 +34,9 @@ export const OptimizedWrapper = memo(({
   </ErrorBoundary>
 ));
 
-// Pre-optimized lazy components
-export const OptimizedNewspaperPage = memo(() => (
-  <OptimizedWrapper>
-    <LazyNewspaperPage />
-  </OptimizedWrapper>
-));
-
 export const OptimizedBusinessDashboard = memo(() => (
   <OptimizedWrapper>
     <LazyBusinessDashboard />
-  </OptimizedWrapper>
-));
-
-export const OptimizedBusinessInventory = memo(() => (
-  <OptimizedWrapper>
-    <LazyBusinessInventory />
   </OptimizedWrapper>
 ));
 
