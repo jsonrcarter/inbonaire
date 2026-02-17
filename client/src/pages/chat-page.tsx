@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState } from 'react';
 import { useLocation } from 'wouter';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Badge } from '@/components/ui/badge';
+import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
 import { 
   MessageCircle, 
   Search, 
@@ -14,7 +15,6 @@ import {
   Video, 
   MoreHorizontal,
   Send,
-  Paperclip,
   Smile,
   ArrowLeft,
   Users,
@@ -22,11 +22,6 @@ import {
   Plus,
   Star,
   Clock,
-  Image,
-  FileText,
-  Download,
-  Loader2,
-  X,
   PhoneOff
 } from 'lucide-react';
 import { useAuth } from '@/hooks/use-auth';
@@ -48,9 +43,6 @@ interface APIMessage {
   senderName?: string;
   businessName?: string;
   messageType?: string;
-  fileUrl?: string;
-  fileType?: string;
-  fileSize?: number;
 }
 
 interface ConversationChat {
@@ -74,10 +66,8 @@ export default function ChatPage() {
   const [selectedChat, setSelectedChat] = useState<number | null>(null);
   const [message, setMessage] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
-  const [attachmentPreview, setAttachmentPreview] = useState<{ file: File; url: string } | null>(null);
-  const [isUploading, setIsUploading] = useState(false);
   const [showCallDialog, setShowCallDialog] = useState<'voice' | 'video' | null>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [stickerPickerOpen, setStickerPickerOpen] = useState(false);
 
   // Fetch real messages from API - returns an array of messages directly
   const { data: messagesData, isLoading: messagesLoading } = useQuery<APIMessage[]>({
@@ -183,9 +173,6 @@ export default function ChatPage() {
         sender: msg.senderId === user.id ? 'me' : 'other',
         timestamp: new Date(msg.createdAt),
         messageType: msg.messageType || 'TEXT',
-        fileUrl: msg.fileUrl,
-        fileType: msg.fileType,
-        fileSize: msg.fileSize,
       }))
       .sort((a, b) => a.timestamp.getTime() - b.timestamp.getTime());
   }, [messagesData, selectedChat, user]);
@@ -236,55 +223,31 @@ export default function ChatPage() {
     chat.name.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
-  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  const stickerCategories = [
+    { name: 'Smileys', emojis: ['😀', '😂', '🤣', '😍', '🥰', '😎', '🤩', '😢', '😤', '🤯'] },
+    { name: 'Animals', emojis: ['🐶', '🐱', '🦁', '🐸', '🦋', '🐠', '🦜', '🐢', '🦩', '🐾'] },
+    { name: 'Food', emojis: ['🍕', '🍔', '🌮', '🍣', '🍩', '🍦', '🥑', '🍍', '🥥', '🍹'] },
+    { name: 'Hearts', emojis: ['❤️', '🧡', '💛', '💚', '💙', '💜', '🖤', '🤍', '💕', '💖'] },
+    { name: 'Hands', emojis: ['👋', '👍', '👎', '🤝', '✌️', '🤞', '💪', '👏', '🙌', '🤙'] },
+  ];
 
-    const maxSize = 10 * 1024 * 1024;
-    if (file.size > maxSize) {
-      toast({ title: "File too large", description: "Maximum file size is 10MB", variant: "destructive" });
-      return;
-    }
+  const [activeStickerCategory, setActiveStickerCategory] = useState('Smileys');
 
-    const url = URL.createObjectURL(file);
-    setAttachmentPreview({ file, url });
-    if (fileInputRef.current) fileInputRef.current.value = '';
-  };
-
-  const clearAttachment = () => {
-    if (attachmentPreview) {
-      URL.revokeObjectURL(attachmentPreview.url);
-      setAttachmentPreview(null);
-    }
+  const handleSendSticker = (emoji: string) => {
+    if (selectedChat == null) return;
+    sendMessageMutation.mutate({
+      content: emoji,
+      recipientId: selectedChat,
+    });
+    setStickerPickerOpen(false);
   };
 
   const handleSendMessage = async () => {
-    if ((!message.trim() && !attachmentPreview) || !selectedChat) return;
-
-    if (attachmentPreview) {
-      setIsUploading(true);
-      const isImage = attachmentPreview.file.type.startsWith('image/');
-      const content = message.trim() || (isImage ? '📷 Image' : `📎 ${attachmentPreview.file.name}`);
-      
-      sendMessageMutation.mutate({
-        content,
-        recipientId: selectedChat,
-      });
-      clearAttachment();
-      setIsUploading(false);
-    } else {
-      sendMessageMutation.mutate({
-        content: message.trim(),
-        recipientId: selectedChat,
-      });
-    }
-  };
-
-  const formatFileSize = (bytes?: number) => {
-    if (!bytes) return '';
-    if (bytes < 1024) return `${bytes}B`;
-    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)}KB`;
-    return `${(bytes / (1024 * 1024)).toFixed(1)}MB`;
+    if (!message.trim() || selectedChat == null) return;
+    sendMessageMutation.mutate({
+      content: message.trim(),
+      recipientId: selectedChat,
+    });
   };
 
   const ChatList = () => (
@@ -478,29 +441,6 @@ export default function ChatPage() {
                         : 'bg-muted'
                     )}
                   >
-                    {msg.messageType === 'IMAGE' && msg.fileUrl && (
-                      <div className="mb-2 rounded overflow-hidden">
-                        <img src={msg.fileUrl} alt="Shared image" className="max-w-full rounded" />
-                      </div>
-                    )}
-                    {msg.messageType === 'FILE' && msg.fileUrl && (
-                      <a
-                        href={msg.fileUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className={cn(
-                          "flex items-center gap-2 p-2 rounded mb-2",
-                          msg.sender === 'me' ? 'bg-primary-foreground/10' : 'bg-background'
-                        )}
-                      >
-                        <FileText className="h-5 w-5 flex-shrink-0" />
-                        <div className="min-w-0 flex-1">
-                          <p className="text-xs truncate">{msg.text}</p>
-                          {msg.fileSize && <p className="text-xs opacity-70">{formatFileSize(msg.fileSize)}</p>}
-                        </div>
-                        <Download className="h-4 w-4 flex-shrink-0" />
-                      </a>
-                    )}
                     <p>{msg.text}</p>
                     <p className={cn(
                       "text-xs mt-1",
@@ -517,38 +457,44 @@ export default function ChatPage() {
 
         {/* Message Input */}
         <div className="p-4 border-t dark:border-gray-700">
-          {attachmentPreview && (
-            <div className="mb-2 p-2 bg-muted rounded-lg flex items-center gap-2">
-              {attachmentPreview.file.type.startsWith('image/') ? (
-                <img src={attachmentPreview.url} alt="Preview" className="h-16 w-16 object-cover rounded" />
-              ) : (
-                <div className="h-16 w-16 bg-background rounded flex items-center justify-center">
-                  <FileText className="h-6 w-6 text-muted-foreground" />
-                </div>
-              )}
-              <div className="flex-1 min-w-0">
-                <p className="text-sm font-medium truncate">{attachmentPreview.file.name}</p>
-                <p className="text-xs text-muted-foreground">{formatFileSize(attachmentPreview.file.size)}</p>
-              </div>
-              <Button variant="ghost" size="icon" className="h-8 w-8" onClick={clearAttachment}>
-                <X className="h-4 w-4" />
-              </Button>
-            </div>
-          )}
           <div className="flex gap-2">
-            <input
-              ref={fileInputRef}
-              type="file"
-              className="hidden"
-              accept="image/*,.pdf,.doc,.docx,.txt,.zip"
-              onChange={handleFileSelect}
-            />
-            <Button variant="ghost" size="sm" onClick={() => fileInputRef.current?.click()}>
-              <Paperclip className="h-4 w-4" />
-            </Button>
-            <Button variant="ghost" size="sm" onClick={() => fileInputRef.current?.click()}>
-              <Image className="h-4 w-4" />
-            </Button>
+            <Popover open={stickerPickerOpen} onOpenChange={setStickerPickerOpen}>
+              <PopoverTrigger asChild>
+                <Button variant="ghost" size="sm">
+                  <Smile className="h-4 w-4" />
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-80 p-0" side="top" align="start">
+                <div className="p-2 border-b">
+                  <div className="flex gap-1 overflow-x-auto">
+                    {stickerCategories.map((cat) => (
+                      <Button
+                        key={cat.name}
+                        variant={activeStickerCategory === cat.name ? 'default' : 'ghost'}
+                        size="sm"
+                        className="text-xs whitespace-nowrap"
+                        onClick={() => setActiveStickerCategory(cat.name)}
+                      >
+                        {cat.name}
+                      </Button>
+                    ))}
+                  </div>
+                </div>
+                <div className="p-3 grid grid-cols-5 gap-2">
+                  {stickerCategories
+                    .find((cat) => cat.name === activeStickerCategory)
+                    ?.emojis.map((emoji) => (
+                      <button
+                        key={emoji}
+                        className="text-2xl h-10 w-10 flex items-center justify-center rounded hover:bg-accent transition-colors"
+                        onClick={() => handleSendSticker(emoji)}
+                      >
+                        {emoji}
+                      </button>
+                    ))}
+                </div>
+              </PopoverContent>
+            </Popover>
             <div className="flex-1 relative">
               <Input
                 placeholder={t('messages.typeMessage') || 'Type a message...'}
@@ -559,13 +505,9 @@ export default function ChatPage() {
             </div>
             <Button 
               onClick={handleSendMessage} 
-              disabled={(!message.trim() && !attachmentPreview) || sendMessageMutation.isPending || isUploading}
+              disabled={!message.trim() || sendMessageMutation.isPending}
             >
-              {sendMessageMutation.isPending || isUploading ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <Send className="h-4 w-4" />
-              )}
+              <Send className="h-4 w-4" />
             </Button>
           </div>
         </div>

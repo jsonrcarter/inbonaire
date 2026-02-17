@@ -1,11 +1,13 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { AppHeader } from "@/components/app-header";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Card, CardContent } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
 import { BusinessCard } from "@/components/business-card";
-import { Search, MapPin, Loader2 } from "lucide-react";
+import { Search, Loader2, Calendar, MapPin, Store, Briefcase, Utensils, Tag } from "lucide-react";
 import { useLocation } from "wouter";
 import { useLanguage } from "@/hooks/use-language";
 
@@ -13,156 +15,267 @@ export default function SearchPage() {
   const [, navigate] = useLocation();
   const { t } = useLanguage();
   const [searchQuery, setSearchQuery] = useState("");
-  const [activeTab, setActiveTab] = useState("restaurants");
+  const [activeTab, setActiveTab] = useState("all");
   const [debouncedQuery, setDebouncedQuery] = useState("");
-  
-  // Debounce search query
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    inputRef.current?.focus();
+  }, []);
+
   useEffect(() => {
     const timerId = setTimeout(() => {
       setDebouncedQuery(searchQuery);
     }, 300);
-    
-    return () => {
-      clearTimeout(timerId);
-    };
+    return () => clearTimeout(timerId);
   }, [searchQuery]);
-  
-  // Fetch restaurants
-  const { data: restaurants = [], isLoading: restaurantsLoading } = useQuery({
-    queryKey: ["/api/businesses", { type: "RESTAURANT" }],
-    queryFn: async () => {
-      const res = await fetch("/api/businesses?type=RESTAURANT");
-      if (!res.ok) throw new Error("Failed to fetch restaurants");
-      return res.json();
-    }
+
+  const { data: allBusinesses = [], isLoading: businessesLoading } = useQuery<any[]>({
+    queryKey: ["/api/businesses"],
   });
-  
-  // Fetch shops
-  const { data: shops = [], isLoading: shopsLoading } = useQuery({
-    queryKey: ["/api/businesses", { type: "SHOP" }],
-    queryFn: async () => {
-      const res = await fetch("/api/businesses?type=SHOP");
-      if (!res.ok) throw new Error("Failed to fetch shops");
-      return res.json();
-    }
+
+  const { data: allEvents = [], isLoading: eventsLoading } = useQuery<any[]>({
+    queryKey: ["/api/events"],
   });
-  
-  // Fetch services
-  const { data: services = [], isLoading: servicesLoading } = useQuery({
-    queryKey: ["/api/businesses", { type: "SERVICE" }],
-    queryFn: async () => {
-      const res = await fetch("/api/businesses?type=SERVICE");
-      if (!res.ok) throw new Error("Failed to fetch services");
-      return res.json();
+
+  const matchesQuery = useCallback((text: string | undefined | null) => {
+    if (!debouncedQuery || !text) return !debouncedQuery;
+    return text.toLowerCase().includes(debouncedQuery.toLowerCase());
+  }, [debouncedQuery]);
+
+  const filterBusinesses = useCallback((businesses: any[], type?: string) => {
+    const typed = type ? businesses.filter(b => b.businessType === type) : businesses;
+    if (!debouncedQuery) return typed;
+    return typed.filter(b =>
+      matchesQuery(b.name) ||
+      matchesQuery(b.description) ||
+      (b.categories && b.categories.some((c: string) => matchesQuery(c)))
+    );
+  }, [debouncedQuery, matchesQuery]);
+
+  const filterEvents = useCallback((events: any[]) => {
+    if (!debouncedQuery) return events;
+    return events.filter(e =>
+      matchesQuery(e.title) ||
+      matchesQuery(e.description) ||
+      matchesQuery(e.location) ||
+      matchesQuery(e.category) ||
+      matchesQuery(e.organizer)
+    );
+  }, [debouncedQuery, matchesQuery]);
+
+  const filteredRestaurants = filterBusinesses(allBusinesses, "RESTAURANT");
+  const filteredShops = filterBusinesses(allBusinesses, "SHOP");
+  const filteredServices = filterBusinesses(allBusinesses, "SERVICE");
+  const filteredEvents = filterEvents(allEvents);
+
+  const allResultsCount = filteredRestaurants.length + filteredShops.length + filteredServices.length + filteredEvents.length;
+  const isLoading = businessesLoading || eventsLoading;
+
+  const formatDate = (dateStr: string) => {
+    try {
+      const date = new Date(dateStr);
+      return date.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+    } catch {
+      return dateStr;
     }
-  });
-  
-  // Filter businesses based on search query
-  const filterBusinesses = (businesses: any[]) => {
-    if (!debouncedQuery) return businesses;
-    
-    return businesses.filter(business => 
-      business.name.toLowerCase().includes(debouncedQuery.toLowerCase()) ||
-      (business.description && business.description.toLowerCase().includes(debouncedQuery.toLowerCase())) ||
-      (business.categories && business.categories.some((category: string) => 
-        category.toLowerCase().includes(debouncedQuery.toLowerCase())
-      ))
+  };
+
+  const renderEmptyState = (label: string) => (
+    <div className="text-center py-12">
+      <Search className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
+      <h3 className="text-lg font-medium mb-2 text-foreground">No {label} found</h3>
+      <p className="text-muted-foreground mb-6">{t('search.adjustSearchTerms') || "Try adjusting your search terms"}</p>
+      <Button variant="outline" onClick={() => setSearchQuery("")}>
+        {t('search.clearSearch') || "Clear search"}
+      </Button>
+    </div>
+  );
+
+  const renderLoading = () => (
+    <div className="flex justify-center py-12">
+      <Loader2 className="h-8 w-8 animate-spin text-primary" />
+    </div>
+  );
+
+  const renderBusinessGrid = (businesses: any[]) => (
+    <div className="grid grid-cols-2 gap-4">
+      {businesses.map((business: any) => (
+        <BusinessCard key={business.id} business={business} />
+      ))}
+    </div>
+  );
+
+  const renderEventCard = (event: any) => (
+    <Card
+      key={event.id}
+      className="cursor-pointer transition-all duration-200 hover:shadow-lg border border-border bg-card text-card-foreground hover:bg-accent/50"
+      onClick={() => navigate("/events")}
+    >
+      {event.imageUrl && (
+        <div className="relative">
+          <img
+            src={event.imageUrl}
+            alt={event.title}
+            className="w-full h-40 object-cover rounded-t-lg"
+          />
+          {event.category && (
+            <div className="absolute top-2 right-2">
+              <Badge className="bg-primary text-primary-foreground text-xs">
+                {event.category}
+              </Badge>
+            </div>
+          )}
+        </div>
+      )}
+      <CardContent className="p-4">
+        <h3 className="font-semibold text-base line-clamp-1 text-card-foreground">{event.title}</h3>
+        {event.description && (
+          <p className="text-sm text-muted-foreground line-clamp-2 mt-1">{event.description}</p>
+        )}
+        <div className="flex flex-col gap-1.5 mt-3">
+          {event.startDate && (
+            <div className="flex items-center gap-1.5 text-sm text-muted-foreground">
+              <Calendar className="h-3.5 w-3.5" />
+              <span>{formatDate(event.startDate)}</span>
+            </div>
+          )}
+          {event.location && (
+            <div className="flex items-center gap-1.5 text-sm text-muted-foreground">
+              <MapPin className="h-3.5 w-3.5" />
+              <span className="line-clamp-1">{event.location}</span>
+            </div>
+          )}
+        </div>
+        {!event.imageUrl && event.category && (
+          <div className="mt-2">
+            <Badge variant="secondary" className="text-xs bg-muted text-muted-foreground">
+              {event.category}
+            </Badge>
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+
+  const renderEventsGrid = (events: any[]) => (
+    <div className="grid grid-cols-2 gap-4">
+      {events.map(renderEventCard)}
+    </div>
+  );
+
+  const renderSectionHeader = (icon: any, label: string, count: number) => {
+    const Icon = icon;
+    return (
+      <div className="flex items-center gap-2 mb-3 mt-6 first:mt-0">
+        <Icon className="h-5 w-5 text-primary" />
+        <h2 className="text-lg font-semibold text-foreground">{label}</h2>
+        <Badge variant="secondary" className="text-xs">{count}</Badge>
+      </div>
     );
   };
-  
-  const filteredRestaurants = filterBusinesses(restaurants);
-  const filteredShops = filterBusinesses(shops);
-  const filteredServices = filterBusinesses(services);
-  
+
+  const renderAllTab = () => {
+    if (isLoading) return renderLoading();
+    if (allResultsCount === 0) return renderEmptyState("results");
+
+    return (
+      <div>
+        {filteredRestaurants.length > 0 && (
+          <div>
+            {renderSectionHeader(Utensils, t('search.restaurants') || "Restaurants", filteredRestaurants.length)}
+            {renderBusinessGrid(filteredRestaurants)}
+          </div>
+        )}
+        {filteredShops.length > 0 && (
+          <div>
+            {renderSectionHeader(Store, t('search.shops') || "Shops", filteredShops.length)}
+            {renderBusinessGrid(filteredShops)}
+          </div>
+        )}
+        {filteredServices.length > 0 && (
+          <div>
+            {renderSectionHeader(Briefcase, t('search.services') || "Services", filteredServices.length)}
+            {renderBusinessGrid(filteredServices)}
+          </div>
+        )}
+        {filteredEvents.length > 0 && (
+          <div>
+            {renderSectionHeader(Calendar, "Events", filteredEvents.length)}
+            {renderEventsGrid(filteredEvents)}
+          </div>
+        )}
+      </div>
+    );
+  };
+
   return (
-    <div className="min-h-screen bg-gray-50 pb-20">
+    <div className="min-h-screen bg-background pb-20">
       <AppHeader showSearch={false} showBackButton={true} title={t('common.search')} />
-      
+
       <div className="container mx-auto px-4 pb-20">
         <div className="my-4 relative max-w-xs mx-auto">
           <Input
+            ref={inputRef}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder={t('search.searchPlaceholder')}
+            placeholder={t('search.searchPlaceholder') || "Search everything..."}
             className="w-full rounded-full pl-10"
           />
           <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-5 w-5 text-muted-foreground" />
         </div>
-        
-        <Tabs defaultValue="restaurants" value={activeTab} onValueChange={setActiveTab}>
-          <TabsList className="grid w-full grid-cols-3 mb-6">
-            <TabsTrigger value="restaurants">{t('search.restaurants')}</TabsTrigger>
-            <TabsTrigger value="shops">{t('search.shops')}</TabsTrigger>
-            <TabsTrigger value="services">{t('search.services')}</TabsTrigger>
-          </TabsList>
-          
+
+        <Tabs defaultValue="all" value={activeTab} onValueChange={setActiveTab}>
+          <div className="overflow-x-auto -mx-4 px-4">
+            <TabsList className="inline-flex w-auto min-w-full mb-6">
+              <TabsTrigger value="all" className="flex-shrink-0">
+                All {allResultsCount > 0 && <span className="ml-1 text-xs">({allResultsCount})</span>}
+              </TabsTrigger>
+              <TabsTrigger value="restaurants" className="flex-shrink-0">
+                <Utensils className="h-3.5 w-3.5 mr-1" />
+                {t('search.restaurants') || "Restaurants"} {filteredRestaurants.length > 0 && <span className="ml-1 text-xs">({filteredRestaurants.length})</span>}
+              </TabsTrigger>
+              <TabsTrigger value="shops" className="flex-shrink-0">
+                <Store className="h-3.5 w-3.5 mr-1" />
+                {t('search.shops') || "Shops"} {filteredShops.length > 0 && <span className="ml-1 text-xs">({filteredShops.length})</span>}
+              </TabsTrigger>
+              <TabsTrigger value="services" className="flex-shrink-0">
+                <Briefcase className="h-3.5 w-3.5 mr-1" />
+                {t('search.services') || "Services"} {filteredServices.length > 0 && <span className="ml-1 text-xs">({filteredServices.length})</span>}
+              </TabsTrigger>
+              <TabsTrigger value="events" className="flex-shrink-0">
+                <Calendar className="h-3.5 w-3.5 mr-1" />
+                Events {filteredEvents.length > 0 && <span className="ml-1 text-xs">({filteredEvents.length})</span>}
+              </TabsTrigger>
+            </TabsList>
+          </div>
+
+          <TabsContent value="all">
+            {renderAllTab()}
+          </TabsContent>
+
           <TabsContent value="restaurants">
-            {restaurantsLoading ? (
-              <div className="flex justify-center py-12">
-                <Loader2 className="h-8 w-8 animate-spin text-primary" />
-              </div>
-            ) : filteredRestaurants.length > 0 ? (
-              <div className="grid grid-cols-2 gap-4">
-                {filteredRestaurants.map(restaurant => (
-                  <BusinessCard key={restaurant.id} business={restaurant} />
-                ))}
-              </div>
-            ) : (
-              <div className="text-center py-12">
-                <Search className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
-                <h3 className="text-lg font-medium mb-2">{t('search.noRestaurantsFound')}</h3>
-                <p className="text-muted-foreground mb-6">{t('search.adjustSearchTerms')}</p>
-                <Button variant="outline" onClick={() => setSearchQuery("")}>
-                  {t('search.clearSearch')}
-                </Button>
-              </div>
-            )}
+            {businessesLoading ? renderLoading() :
+              filteredRestaurants.length > 0 ? renderBusinessGrid(filteredRestaurants) :
+              renderEmptyState(t('search.restaurants') || "restaurants")}
           </TabsContent>
-          
+
           <TabsContent value="shops">
-            {shopsLoading ? (
-              <div className="flex justify-center py-12">
-                <Loader2 className="h-8 w-8 animate-spin text-primary" />
-              </div>
-            ) : filteredShops.length > 0 ? (
-              <div className="grid grid-cols-2 gap-4">
-                {filteredShops.map(shop => (
-                  <BusinessCard key={shop.id} business={shop} />
-                ))}
-              </div>
-            ) : (
-              <div className="text-center py-12">
-                <Search className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
-                <h3 className="text-lg font-medium mb-2">{t('search.noShopsFound')}</h3>
-                <p className="text-muted-foreground mb-6">{t('search.adjustSearchTerms')}</p>
-                <Button variant="outline" onClick={() => setSearchQuery("")}>
-                  {t('search.clearSearch')}
-                </Button>
-              </div>
-            )}
+            {businessesLoading ? renderLoading() :
+              filteredShops.length > 0 ? renderBusinessGrid(filteredShops) :
+              renderEmptyState(t('search.shops') || "shops")}
           </TabsContent>
-          
+
           <TabsContent value="services">
-            {servicesLoading ? (
-              <div className="flex justify-center py-12">
-                <Loader2 className="h-8 w-8 animate-spin text-primary" />
-              </div>
-            ) : filteredServices.length > 0 ? (
-              <div className="grid grid-cols-2 gap-4">
-                {filteredServices.map(service => (
-                  <BusinessCard key={service.id} business={service} />
-                ))}
-              </div>
-            ) : (
-              <div className="text-center py-12">
-                <Search className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
-                <h3 className="text-lg font-medium mb-2">{t('search.noServicesFound')}</h3>
-                <p className="text-muted-foreground mb-6">{t('search.adjustSearchTerms')}</p>
-                <Button variant="outline" onClick={() => setSearchQuery("")}>
-                  {t('search.clearSearch')}
-                </Button>
-              </div>
-            )}
+            {businessesLoading ? renderLoading() :
+              filteredServices.length > 0 ? renderBusinessGrid(filteredServices) :
+              renderEmptyState(t('search.services') || "services")}
+          </TabsContent>
+
+          <TabsContent value="events">
+            {eventsLoading ? renderLoading() :
+              filteredEvents.length > 0 ? renderEventsGrid(filteredEvents) :
+              renderEmptyState("events")}
           </TabsContent>
         </Tabs>
       </div>
