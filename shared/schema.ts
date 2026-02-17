@@ -1972,8 +1972,10 @@ export const supportTickets = pgTable("support_tickets", {
   userId: integer("user_id").references(() => users.id).notNull(),
   userName: text("user_name").notNull(),
   userEmail: text("user_email").notNull(),
+  subject: text("subject"),
+  category: text("category").default('GENERAL'),
   message: text("message").notNull(),
-  status: text("status").default('OPEN').notNull(), // OPEN, IN_PROGRESS, RESOLVED
+  status: text("status").default('OPEN').notNull(),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
@@ -1985,6 +1987,8 @@ export const insertSupportTicketSchema = createInsertSchema(supportTickets).omit
   updatedAt: true,
 }).extend({
   message: z.string().min(1).max(500),
+  subject: z.string().min(1).max(200).optional(),
+  category: z.enum(['GENERAL', 'ORDERS', 'PAYMENTS', 'ACCOUNT', 'BUSINESSES']).optional(),
 });
 
 export type SupportTicket = typeof supportTickets.$inferSelect;

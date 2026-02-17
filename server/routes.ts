@@ -26,6 +26,7 @@ import { SubscriptionService } from './subscription-service';
 import { TRANSACTION_FEES, PRICING } from '@shared/pricing';
 import firestoreRoutes from './firestore/routes';
 import { registerObjectStorageRoutes } from './replit_integrations/object_storage';
+import { translateText, detectLanguage, getTranslationCacheStats, clearTranslationCache, SUPPORTED_LANGUAGES } from './translation';
 
 // Module-level WebSocket server reference for broadcasting from route handlers
 let globalWss: WebSocketServer | null = null;
@@ -2493,6 +2494,37 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // Register Object Storage routes for file uploads
   registerObjectStorageRoutes(app);
+
+  app.post("/api/translation/translate", async (req, res) => {
+    try {
+      const { text, targetLanguage, sourceLanguage, context } = req.body;
+      if (!text || !targetLanguage) {
+        return res.status(400).json({ message: "text and targetLanguage are required" });
+      }
+      const detectedSource = sourceLanguage || await detectLanguage(text);
+      const translatedText = await translateText(text, targetLanguage, detectedSource, context);
+      res.json({ translatedText, sourceLanguage: detectedSource, targetLanguage });
+    } catch (error) {
+      res.status(500).json({ message: "Translation failed" });
+    }
+  });
+
+  app.get("/api/translation/stats", async (_req, res) => {
+    try {
+      const stats = getTranslationCacheStats();
+      res.json({ cacheSize: stats.size, supportedLanguages: stats.languages });
+    } catch (error) {
+      res.status(500).json({ message: "Failed to get translation stats" });
+    }
+  });
+
+  app.get("/api/translation/languages", (_req, res) => {
+    try {
+      res.json(SUPPORTED_LANGUAGES);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to get supported languages" });
+    }
+  });
 
   // Business routes
   app.get("/api/user/business", async (req, res) => {
@@ -8699,6 +8731,8 @@ app.post("/api/business/setup", async (req, res) => {
         userId: req.user.id,
         userName: req.user.fullName || req.user.username,
         userEmail: req.user.email,
+        subject: req.body.subject || null,
+        category: req.body.category || 'GENERAL',
         message: req.body.message
       };
       

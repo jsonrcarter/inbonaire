@@ -17,6 +17,8 @@ import { LocationProvider } from '@/hooks/use-location';
 import { TourProvider } from '@/hooks/use-user-tour';
 import { SwipeNavigationProvider } from '@/contexts/swipe-navigation-context';
 import { NotificationProvider as SlideInNotificationProvider, useMockNotificationTrigger, useBookingReminderNotifications } from '@/components/slide-in-notification-popup';
+import { WebSocketProvider } from '@/hooks/use-websocket';
+import { WebSocketOrderListener } from '@/components/websocket-order-listener';
 
 // Import pages
 import HomePage from '@/pages/home-page';
@@ -125,7 +127,9 @@ export default function App() {
                     <TourProvider>
                       <SwipeNavigationProvider>
                         <SlideInNotificationProvider visibleDurationMs={2000}>
+                          <WebSocketProvider>
                           <MockNotificationTriggerWrapper />
+                          <WebSocketOrderListener />
                           <Router>
                             <div className="min-h-screen bg-background text-foreground">
                               <Switch>
@@ -177,6 +181,7 @@ export default function App() {
                             <Toaster />
                             </div>
                           </Router>
+                          </WebSocketProvider>
                         </SlideInNotificationProvider>
                       </SwipeNavigationProvider>
                     </TourProvider>

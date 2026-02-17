@@ -15,7 +15,8 @@ import { PasswordInput } from "@/components/ui/password-input";
 import { Progress } from "@/components/ui/progress";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription, DialogTrigger } from "@/components/ui/dialog";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useLocation } from "wouter";
@@ -69,7 +70,10 @@ import {
   Search,
   XCircle,
   CreditCard,
-  QrCode
+  QrCode,
+  HelpCircle,
+  LifeBuoy,
+  Send
 } from "lucide-react";
 
 export default function ProfilePage() {
@@ -187,6 +191,11 @@ export default function ProfilePage() {
   const [editedDisplayName, setEditedDisplayName] = React.useState((user as any)?.displayName || user?.fullName || '');
   const [isUploadingBanner, setIsUploadingBanner] = React.useState(false);
   const bannerInputRef = React.useRef<HTMLInputElement>(null);
+
+  const [showSupportDialog, setShowSupportDialog] = React.useState(false);
+  const [ticketSubject, setTicketSubject] = React.useState('');
+  const [ticketCategory, setTicketCategory] = React.useState('GENERAL');
+  const [ticketMessage, setTicketMessage] = React.useState('');
 
   // Bio editor state
   const [bio, setBio] = React.useState(user?.bio || '');
@@ -321,6 +330,29 @@ export default function ProfilePage() {
       sent: []
     };
   }, [pendingGifts, sentGifts]);
+
+  const { data: supportTickets = [], isLoading: loadingSupportTickets } = useQuery<any[]>({
+    queryKey: ["/api/support/my-tickets"],
+    enabled: !!user
+  });
+
+  const submitTicketMutation = useMutation({
+    mutationFn: async (data: { subject: string; category: string; message: string }) => {
+      const res = await apiRequest('POST', '/api/support/tickets', data);
+      return res.json();
+    },
+    onSuccess: () => {
+      toast({ title: "Ticket Submitted", description: "Your support ticket has been submitted successfully." });
+      queryClient.invalidateQueries({ queryKey: ["/api/support/my-tickets"] });
+      setShowSupportDialog(false);
+      setTicketSubject('');
+      setTicketCategory('GENERAL');
+      setTicketMessage('');
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to submit support ticket. Please try again.", variant: "destructive" });
+    }
+  });
 
   // Fetch active pool shares
   const { data: poolShares = [], isLoading: loadingPools } = useQuery<any[]>({
@@ -2058,6 +2090,129 @@ export default function ProfilePage() {
                 </Button>
               </CardContent>
             </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <LifeBuoy className="h-5 w-5" />
+                  Help & Support
+                </CardTitle>
+                <CardDescription>Submit a support ticket or view your existing tickets</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <Button
+                  variant="outline"
+                  className="w-full justify-start text-left"
+                  onClick={() => setShowSupportDialog(true)}
+                  data-testid="button-submit-ticket"
+                >
+                  <HelpCircle className="mr-2 h-4 w-4" />
+                  Submit Support Ticket
+                </Button>
+
+                {loadingSupportTickets ? (
+                  <div className="space-y-2">
+                    <Skeleton className="h-12 w-full" />
+                    <Skeleton className="h-12 w-full" />
+                  </div>
+                ) : supportTickets.length > 0 ? (
+                  <div className="space-y-2">
+                    <h4 className="text-sm font-medium text-muted-foreground">My Tickets</h4>
+                    {supportTickets.map((ticket: any) => (
+                      <div key={ticket.id} className="flex items-center justify-between p-3 rounded-lg border">
+                        <div className="flex-1 min-w-0">
+                          <p className="text-sm font-medium truncate">{ticket.subject || ticket.message?.substring(0, 50)}</p>
+                          <p className="text-xs text-muted-foreground">
+                            {ticket.category && <span className="mr-2">{ticket.category}</span>}
+                            {ticket.createdAt && format(new Date(ticket.createdAt), 'MMM d, yyyy')}
+                          </p>
+                        </div>
+                        <Badge variant={
+                          ticket.status === 'OPEN' ? 'default' :
+                          ticket.status === 'IN_PROGRESS' ? 'secondary' :
+                          ticket.status === 'RESOLVED' ? 'outline' :
+                          'destructive'
+                        }>
+                          {ticket.status === 'IN_PROGRESS' ? 'In Progress' : ticket.status?.charAt(0) + ticket.status?.slice(1).toLowerCase()}
+                        </Badge>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-sm text-muted-foreground text-center py-2">No tickets submitted yet</p>
+                )}
+              </CardContent>
+            </Card>
+
+            <Dialog open={showSupportDialog} onOpenChange={setShowSupportDialog}>
+              <DialogContent className="sm:max-w-[425px]">
+                <DialogHeader>
+                  <DialogTitle>Submit Support Ticket</DialogTitle>
+                  <DialogDescription>Describe your issue and we'll get back to you as soon as possible.</DialogDescription>
+                </DialogHeader>
+                <div className="space-y-4 py-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="ticket-subject">Subject</Label>
+                    <Input
+                      id="ticket-subject"
+                      placeholder="Brief description of your issue"
+                      value={ticketSubject}
+                      onChange={(e) => setTicketSubject(e.target.value)}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="ticket-category">Category</Label>
+                    <Select value={ticketCategory} onValueChange={setTicketCategory}>
+                      <SelectTrigger>
+                        <SelectValue placeholder="Select a category" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="GENERAL">General</SelectItem>
+                        <SelectItem value="ORDERS">Orders</SelectItem>
+                        <SelectItem value="PAYMENTS">Payments</SelectItem>
+                        <SelectItem value="ACCOUNT">Account</SelectItem>
+                        <SelectItem value="BUSINESSES">Businesses</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="ticket-message">Message</Label>
+                    <Textarea
+                      id="ticket-message"
+                      placeholder="Describe your issue in detail..."
+                      rows={4}
+                      value={ticketMessage}
+                      onChange={(e) => setTicketMessage(e.target.value)}
+                      maxLength={500}
+                    />
+                    <p className="text-xs text-muted-foreground text-right">{ticketMessage.length}/500</p>
+                  </div>
+                </div>
+                <DialogFooter>
+                  <Button
+                    onClick={() => {
+                      if (!ticketMessage.trim()) {
+                        toast({ title: "Error", description: "Please enter a message.", variant: "destructive" });
+                        return;
+                      }
+                      submitTicketMutation.mutate({
+                        subject: ticketSubject.trim() || undefined,
+                        category: ticketCategory,
+                        message: ticketMessage
+                      });
+                    }}
+                    disabled={submitTicketMutation.isPending}
+                  >
+                    {submitTicketMutation.isPending ? (
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    ) : (
+                      <Send className="mr-2 h-4 w-4" />
+                    )}
+                    Submit Ticket
+                  </Button>
+                </DialogFooter>
+              </DialogContent>
+            </Dialog>
 
             {/* Session Card - Logout */}
             <Card>

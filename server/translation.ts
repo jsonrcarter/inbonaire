@@ -1,10 +1,9 @@
 import OpenAI from 'openai';
 import { logger } from './logger';
 
-// Initialize OpenAI client
-const openai = new OpenAI({
-  apiKey: process.env.OPENAI_API_KEY,
-});
+const openai = process.env.OPENAI_API_KEY
+  ? new OpenAI({ apiKey: process.env.OPENAI_API_KEY })
+  : null;
 
 // Supported languages with their codes and native names
 export const SUPPORTED_LANGUAGES = {
@@ -46,6 +45,7 @@ function getCacheKey(text: string, targetLanguage: string): string {
 export async function detectLanguage(text: string): Promise<string> {
   try {
     if (!text?.trim()) return 'en';
+    if (!openai) return 'en';
 
     const response = await openai.chat.completions.create({
       model: "gpt-3.5-turbo",
@@ -108,20 +108,19 @@ export async function translateText(
       }
     }
 
-    // Detect source language if not provided
     if (!sourceLanguage) {
       sourceLanguage = await detectLanguage(text);
     }
 
-    // Return original text if source and target are the same
     if (sourceLanguage === targetLanguage) {
       return text;
     }
 
+    if (!openai) return text;
+
     const targetLangInfo = SUPPORTED_LANGUAGES[targetLanguage as keyof typeof SUPPORTED_LANGUAGES];
     const sourceLangInfo = SUPPORTED_LANGUAGES[sourceLanguage as keyof typeof SUPPORTED_LANGUAGES];
 
-    // Create translation prompt with context
     let systemPrompt = `You are a professional translator specializing in business and tourism content. 
     Translate the following text from ${sourceLangInfo?.name || sourceLanguage} to ${targetLangInfo?.name || targetLanguage}.
     
