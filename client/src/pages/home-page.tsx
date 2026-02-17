@@ -159,7 +159,7 @@ export default function HomePage() {
           <section className="mb-4">
             <div className="flex justify-between items-center mb-3">
               <h2 className="text-lg font-bold">Deals of the Week</h2>
-              <a href="#" className="text-sm text-primary font-medium">View All</a>
+              <a href="/shopping" className="text-sm text-primary font-medium">View All</a>
             </div>
 
             <div className="overflow-x-auto pb-2 -mx-4 px-4">

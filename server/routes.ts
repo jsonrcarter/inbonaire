@@ -9,7 +9,8 @@ import { db } from "./db";
 import { eq, and, count, inArray } from "drizzle-orm";
 import multer from 'multer';
 import { uploadFile } from './cloud-storage';
-import { getVapidPublicKey, sendNewDealNotification, sendNewEventNotification, sendOrderStatusNotification } from "./push-notifications";
+import { getVapidPublicKey, sendNewDealNotification, sendNewEventNotification, sendOrderStatusNotification, sendNotificationToUser } from "./push-notifications";
+import { sendEmail } from "./gmail";
 import { initializePermissions, authMiddleware, rbacMiddleware } from "./rbac";
 import { initializeFirebase, verifyFirebaseToken } from "./firebase";
 import { logger, logSystemHealth, logSecurityEvent } from "./logger";
@@ -2717,11 +2718,40 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Store the code
       verificationCodes.set(userId, { code, action, expires });
 
-      // In production, send email here. For now, log it for testing
-      console.log(`[SECURITY] Verification code for user ${userId} (${user.email}): ${code}`);
-      
-      // TODO: Integrate with email service to send the code
-      // For development, the code is logged to console
+      // Send verification code via Gmail
+      const emailHtml = `
+        <!DOCTYPE html>
+        <html>
+        <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"></head>
+        <body style="font-family: Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px;">
+          <div style="text-align: center; margin-bottom: 30px;">
+            <h1 style="color: #f59e0b; margin: 0;">inBonaire</h1>
+            <p style="color: #666; margin: 5px 0;">Your Local Marketplace</p>
+          </div>
+          <div style="background-color: #f9fafb; border-radius: 8px; padding: 30px; margin-bottom: 20px;">
+            <h2 style="color: #1f2937; margin-top: 0;">Your Verification Code</h2>
+            <p>Hi ${user.username || 'there'},</p>
+            <p>Your verification code for <strong>${action || 'account verification'}</strong> is:</p>
+            <div style="text-align: center; margin: 30px 0;">
+              <span style="background-color: #f59e0b; color: white; font-size: 32px; font-weight: bold; letter-spacing: 8px; padding: 16px 32px; border-radius: 8px; display: inline-block;">${code}</span>
+            </div>
+            <p style="color: #666; font-size: 14px;">This code will expire in <strong>10 minutes</strong>.</p>
+            <p style="color: #666; font-size: 14px;">If you didn't request this code, you can safely ignore this email.</p>
+          </div>
+          <div style="text-align: center; color: #9ca3af; font-size: 12px; border-top: 1px solid #e5e7eb; padding-top: 20px;">
+            <p>&copy; ${new Date().getFullYear()} inBonaire. All rights reserved.</p>
+          </div>
+        </body>
+        </html>
+      `;
+
+      try {
+        await sendEmail(user.email, `inBonaire Verification Code: ${code}`, emailHtml);
+        logger.info(`Verification code sent to ${user.email} for action: ${action}`);
+      } catch (emailError) {
+        logger.error('Failed to send verification email, falling back to console:', emailError);
+        console.log(`[SECURITY] Verification code for user ${userId} (${user.email}): ${code}`);
+      }
 
       res.json({ success: true, message: "Verification code sent to your email" });
     } catch (error) {
@@ -17419,7 +17449,17 @@ app.post("/api/business/setup", async (req, res) => {
         isRead: false
       });
 
-      // TODO: Send push notification to customer
+      // Send push notification to customer about the order message
+      if (order.userId) {
+        const business = await storage.getBusiness(session.businessId);
+        const businessName = business?.name || 'Business';
+        sendNotificationToUser(
+          order.userId,
+          `Message from ${businessName}`,
+          content.length > 100 ? content.substring(0, 100) + '...' : content,
+          `/orders/${orderId}`
+        ).catch(err => logger.error('Failed to send order message push notification:', err));
+      }
 
       res.json({ success: true, message });
     } catch (error: any) {

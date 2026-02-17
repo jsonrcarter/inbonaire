@@ -132,7 +132,7 @@ export default function FoodPage() {
         <section className="mb-4">
           <div className="flex justify-between items-center mb-3">
             <h2 className="text-lg font-bold">{t('food.specialDeals', 'Special Deals')}</h2>
-            <a href="#" className="text-sm text-primary font-medium">{t('common.viewAll')}</a>
+            <a href="/shopping" className="text-sm text-primary font-medium">{t('common.viewAll')}</a>
           </div>
           
           <div className="overflow-x-auto pb-2 -mx-4 px-4">
