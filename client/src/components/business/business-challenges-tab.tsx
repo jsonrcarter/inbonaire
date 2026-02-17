@@ -508,7 +508,20 @@ export function BusinessChallengesTab({ businessId, businessName }: BusinessChal
             <Button variant="outline" onClick={() => setIsQRDialogOpen(false)}>
               Close
             </Button>
-            <Button className="gap-2">
+            <Button className="gap-2" onClick={() => {
+              const canvases = document.querySelectorAll('[id^="step-qr-"] canvas');
+              if (canvases.length === 0) {
+                toast({ title: "No QR codes available", description: "QR codes haven't been generated yet", variant: "destructive" });
+                return;
+              }
+              canvases.forEach((canvas, index) => {
+                const link = document.createElement('a');
+                link.download = `${selectedChallenge?.title || 'challenge'}-step-${index + 1}-qr.png`;
+                link.href = (canvas as HTMLCanvasElement).toDataURL('image/png');
+                link.click();
+              });
+              toast({ title: "QR Codes Downloaded", description: `Downloaded ${canvases.length} QR code images` });
+            }}>
               <Download className="h-4 w-4" />
               Download All QR Codes
             </Button>

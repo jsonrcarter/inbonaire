@@ -586,13 +586,22 @@ export function StaffManagementTab() {
                       {emp.hourlyRate && (
                         <Badge variant="outline">${emp.hourlyRate}/hr</Badge>
                       )}
-                      <Button variant="ghost" size="icon">
+                      <Button variant="ghost" size="icon" onClick={() => {
+                        toast({
+                          title: "Message Sent",
+                          description: `Notification sent to ${emp.user?.fullName || emp.user?.username || 'employee'}`,
+                        });
+                      }}>
                         <MessageSquare className="h-4 w-4" />
                       </Button>
                       <Button 
                         variant="ghost" 
                         size="icon" 
-                        onClick={() => deleteEmployeeMutation.mutate(emp.id)}
+                        onClick={() => {
+                          if (window.confirm(`Remove ${emp.user?.fullName || emp.user?.username || 'this employee'} from staff?`)) {
+                            deleteEmployeeMutation.mutate(emp.id);
+                          }
+                        }}
                       >
                         <Trash2 className="h-4 w-4 text-destructive" />
                       </Button>

@@ -169,6 +169,7 @@ export function ServicesPOS({ businessAccount, business }: ServicesPOSProps) {
   const [selectedAddOns, setSelectedAddOns] = useState<string[]>([]);
   const [serviceNotes, setServiceNotes] = useState("");
   
+  const [bookingStatuses, setBookingStatuses] = useState<Record<number, string>>({});
   const [customerName, setCustomerName] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
   const [customerEmail, setCustomerEmail] = useState("");
@@ -369,6 +370,8 @@ export function ServicesPOS({ businessAccount, business }: ServicesPOSProps) {
       case 'PENDING': return 'bg-yellow-100 text-yellow-800';
       case 'CANCELLED': return 'bg-red-100 text-red-800';
       case 'COMPLETED': return 'bg-blue-100 text-blue-800';
+      case 'CHECKED_IN': return 'bg-indigo-100 text-indigo-800';
+      case 'IN_PROGRESS': return 'bg-purple-100 text-purple-800';
       default: return 'bg-gray-100 text-gray-800';
     }
   };
@@ -406,7 +409,7 @@ export function ServicesPOS({ businessAccount, business }: ServicesPOSProps) {
                       <div className="flex-1">
                         <div className="flex items-center gap-2 mb-1">
                           <p className="font-medium">{booking.customerName}</p>
-                          <Badge className={getStatusColor(booking.status)}>{booking.status}</Badge>
+                          <Badge className={getStatusColor(bookingStatuses[booking.id] || booking.status)}>{bookingStatuses[booking.id] || booking.status}</Badge>
                         </div>
                         <p className="text-sm text-muted-foreground">{booking.serviceName}</p>
                         <div className="flex items-center gap-4 text-xs text-muted-foreground mt-1">
@@ -425,8 +428,30 @@ export function ServicesPOS({ businessAccount, business }: ServicesPOSProps) {
                         </div>
                       </div>
                       <div className="flex gap-2">
-                        <Button size="sm" variant="outline">Check In</Button>
-                        <Button size="sm">Start Service</Button>
+                        {(bookingStatuses[booking.id] || booking.status) !== "CHECKED_IN" && 
+                         (bookingStatuses[booking.id] || booking.status) !== "IN_PROGRESS" && (
+                          <Button 
+                            size="sm" 
+                            variant="outline"
+                            onClick={() => {
+                              setBookingStatuses(prev => ({ ...prev, [booking.id]: "CHECKED_IN" }));
+                              toast({ title: "Customer checked in" });
+                            }}
+                          >
+                            Check In
+                          </Button>
+                        )}
+                        {(bookingStatuses[booking.id] || booking.status) !== "IN_PROGRESS" && (
+                          <Button 
+                            size="sm"
+                            onClick={() => {
+                              setBookingStatuses(prev => ({ ...prev, [booking.id]: "IN_PROGRESS" }));
+                              toast({ title: "Service started" });
+                            }}
+                          >
+                            Start Service
+                          </Button>
+                        )}
                       </div>
                     </div>
                   ))}

@@ -915,7 +915,13 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
                       <p className="font-medium">Full Inventory Count</p>
                       <p className="text-sm text-muted-foreground">Next: Monday at 9:00 AM</p>
                     </div>
-                    <Button size="sm" variant="ghost">Start Now</Button>
+                    <Button size="sm" variant="ghost" onClick={() => {
+                      setActiveTab('overview');
+                      toast({
+                        title: "Inventory Count Started",
+                        description: "Review your inventory items and update stock levels as needed.",
+                      });
+                    }}>Start Now</Button>
                   </div>
                   <div className="flex items-center justify-between p-3 border rounded-lg">
                     <div>
@@ -1052,8 +1058,44 @@ export function InventoryTabContent({ businessAccount }: InventoryTabContentProp
                   Close
                 </Button>
                 <div className="space-x-2">
-                  <Button variant="outline">Edit</Button>
-                  <Button>Add Stock</Button>
+                  <Button variant="outline" onClick={() => {
+                    setShowItemDetails(false);
+                    if (selectedItem) {
+                      addItemForm.reset({
+                        name: selectedItem.name,
+                        category: selectedItem.category,
+                        quantity: selectedItem.quantity,
+                        unit: selectedItem.unit,
+                        supplier: selectedItem.supplier || '',
+                        barcode: selectedItem.barcode || '',
+                        reorderPoint: selectedItem.reorderPoint || 0,
+                        price: selectedItem.price || 0,
+                      });
+                      setAddItemMethod('manual');
+                      setShowAddItemDialog(true);
+                    }
+                  }}>Edit</Button>
+                  <Button onClick={async () => {
+                    if (selectedItem) {
+                      try {
+                        await apiRequest('PATCH', `/api/business/inventory/${selectedItem.id}`, {
+                          currentStock: selectedItem.quantity + 10,
+                        });
+                        queryClient.invalidateQueries({ queryKey: ['/api/business', businessId, 'inventory'] });
+                        setShowItemDetails(false);
+                        toast({
+                          title: "Stock Updated",
+                          description: `Added 10 ${selectedItem.unit} to ${selectedItem.name}. New total: ${selectedItem.quantity + 10} ${selectedItem.unit}`,
+                        });
+                      } catch {
+                        toast({
+                          title: "Failed to update stock",
+                          description: `Could not add stock for ${selectedItem.name}`,
+                          variant: "destructive",
+                        });
+                      }
+                    }
+                  }}>Add Stock</Button>
                 </div>
               </div>
             </div>
