@@ -464,6 +464,62 @@ async function seedDatabase() {
         }
       }
     }
+
+    // Add mock special offers for food
+    const foodDeals = [
+      {
+        businessId: oceanViewRestaurant.id,
+        title: "Sunset Seafood Special",
+        description: "Get 20% off all seafood platters during sunset hours (5 PM - 7 PM). Enjoy the catch of the day with a stunning view.",
+        discountPercentage: 20,
+        price: "45.00",
+        originalPrice: "56.25",
+        imageUrl: "https://images.unsplash.com/photo-1551489186-cf8726f514f8",
+        isActive: true,
+        paymentStatus: "PAID",
+        validUntil: addDays(new Date(), 30)
+      },
+      {
+        businessId: veganOasis.id,
+        title: "Healthy Lunch Combo",
+        description: "Our signature Buddha Bowl paired with a fresh green juice for a special price. The perfect midday energy boost!",
+        discountPercentage: 15,
+        price: "18.50",
+        originalPrice: "22.00",
+        imageUrl: "https://images.unsplash.com/photo-1512621776951-a57141f2eefd",
+        isActive: true,
+        paymentStatus: "PAID",
+        validUntil: addDays(new Date(), 14)
+      },
+      {
+        businessId: bonaireBBQ.id,
+        title: "Family BBQ Feast",
+        description: "Massive platter with ribs, chicken, and brisket plus 4 sides. Perfect for sharing with the whole family.",
+        discountPercentage: 10,
+        price: "65.00",
+        originalPrice: "72.00",
+        imageUrl: "https://images.unsplash.com/photo-1529193591184-b1d58069ecdd",
+        isActive: true,
+        paymentStatus: "PAID",
+        validUntil: addDays(new Date(), 7)
+      },
+      {
+        businessId: flamingoBistro.id,
+        title: "Wine & Dine Night",
+        description: "Enjoy a 3-course dinner for two with a complimentary bottle of house wine. Every Wednesday night.",
+        discountPercentage: 25,
+        price: "85.00",
+        originalPrice: "115.00",
+        imageUrl: "https://images.unsplash.com/photo-1506377247377-2a5b3b0ca7df",
+        isActive: true,
+        paymentStatus: "PAID",
+        validUntil: addDays(new Date(), 21)
+      }
+    ];
+
+    for (const dealData of foodDeals) {
+      await storage.createDeal(dealData);
+    }
     // ---------------------------
 
     // Vegan Oasis - Open 11AM-9PM, closed Tuesdays
