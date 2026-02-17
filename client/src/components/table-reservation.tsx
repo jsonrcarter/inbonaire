@@ -11,7 +11,6 @@ import {
   DialogHeader,
   DialogTitle,
   DialogDescription,
-  DialogFooter,
 } from "@/components/ui/dialog";
 import {
   Select,
@@ -22,24 +21,22 @@ import {
 } from "@/components/ui/select";
 import { Calendar } from "@/components/ui/calendar";
 import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
-import {
   CalendarIcon,
   Clock,
   Users,
   Utensils,
   Baby,
   Accessibility,
-  PartyPopper,
   CheckCircle2,
-  AlertCircle,
   ChevronLeft,
   ChevronRight,
+  MapPin,
+  Loader2,
+  Armchair,
+  Sun,
+  TreePine,
 } from "lucide-react";
-import { format, addDays, isSameDay, isAfter, isBefore, startOfToday } from "date-fns";
+import { format, addDays, isBefore, startOfToday } from "date-fns";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/use-auth";
 import { useToast } from "@/hooks/use-toast";
@@ -47,7 +44,16 @@ import { useToast } from "@/hooks/use-toast";
 interface TimeSlot {
   time: string;
   available: boolean;
-  tablesAvailable?: number;
+  tablesAvailable: number;
+  label: string;
+}
+
+interface DiningArea {
+  id: string;
+  name: string;
+  icon: any;
+  description: string;
+  available: boolean;
 }
 
 interface TableReservationProps {
@@ -73,17 +79,21 @@ interface ReservationDetails {
   occasion?: string;
   highChair?: boolean;
   wheelchairAccessible?: boolean;
+  diningArea?: string;
 }
 
 const OCCASIONS = [
-  { value: "none", label: "No special occasion" },
-  { value: "birthday", label: "Birthday" },
-  { value: "anniversary", label: "Anniversary" },
-  { value: "date", label: "Date Night" },
-  { value: "business", label: "Business Meal" },
-  { value: "celebration", label: "Celebration" },
-  { value: "other", label: "Other" },
+  { value: "none", label: "No special occasion", emoji: "" },
+  { value: "birthday", label: "Birthday", emoji: "🎂" },
+  { value: "anniversary", label: "Anniversary", emoji: "💍" },
+  { value: "date", label: "Date Night", emoji: "❤️" },
+  { value: "business", label: "Business Meal", emoji: "💼" },
+  { value: "celebration", label: "Celebration", emoji: "🎉" },
+  { value: "family", label: "Family Gathering", emoji: "👨‍👩‍👧‍👦" },
+  { value: "other", label: "Other", emoji: "✨" },
 ];
+
+const QUICK_PARTY_SIZES = [1, 2, 3, 4, 5, 6, 8, 10];
 
 export function TableReservation({
   businessId,
@@ -100,11 +110,14 @@ export function TableReservation({
   const { toast } = useToast();
   
   const [step, setStep] = useState(1);
+  const totalSteps = 4;
   const [selectedDate, setSelectedDate] = useState<Date | undefined>(undefined);
   const [selectedTime, setSelectedTime] = useState("");
   const [partySize, setPartySize] = useState(2);
+  const [selectedArea, setSelectedArea] = useState<string>("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [reservationComplete, setReservationComplete] = useState(false);
+  const [confirmationCode, setConfirmationCode] = useState("");
   
   const [formData, setFormData] = useState({
     name: "",
@@ -127,6 +140,13 @@ export function TableReservation({
     }
   }, [isOpen, user]);
 
+  const diningAreas: DiningArea[] = [
+    { id: "indoor", name: "Indoor", icon: Armchair, description: "Air-conditioned dining room", available: true },
+    { id: "outdoor", name: "Patio / Terrace", icon: Sun, description: "Open-air seating", available: true },
+    { id: "garden", name: "Garden", icon: TreePine, description: "Lush garden seating", available: partySize <= 8 },
+    { id: "bar", name: "Bar Area", icon: Utensils, description: "Casual bar seating", available: partySize <= 4 },
+  ];
+
   const generateTimeSlots = (date: Date | undefined): TimeSlot[] => {
     if (!date) return [];
     const slots: TimeSlot[] = [];
@@ -141,11 +161,22 @@ export function TableReservation({
     
     while (currentHour < closeHour || (currentHour === closeHour && currentMin < closeMin)) {
       const timeStr = `${currentHour.toString().padStart(2, "0")}:${currentMin.toString().padStart(2, "0")}`;
-      const hash = (seed + slotIndex * 17) % 10;
+      const hash = (seed + slotIndex * 17 + partySize * 3) % 10;
+      const tablesLeft = Math.max(0, (hash % 6));
+      const isAvail = tablesLeft > 0 && !(currentHour >= closeHour - 1 && hash < 4);
+
+      let label = "Available";
+      if (!isAvail) {
+        label = "Full";
+      } else if (tablesLeft <= 2) {
+        label = `${tablesLeft} left`;
+      }
+
       slots.push({
         time: timeStr,
-        available: hash > 2,
-        tablesAvailable: (hash % 5) + 1,
+        available: isAvail,
+        tablesAvailable: tablesLeft,
+        label,
       });
       
       currentMin += slotDuration;
@@ -160,6 +191,18 @@ export function TableReservation({
   };
 
   const timeSlots = generateTimeSlots(selectedDate);
+  const mealPeriods = [
+    { label: "Lunch", startHour: 11, endHour: 14 },
+    { label: "Afternoon", startHour: 14, endHour: 17 },
+    { label: "Dinner", startHour: 17, endHour: 23 },
+  ];
+
+  const getTimeSlotsForPeriod = (startHour: number, endHour: number) => {
+    return timeSlots.filter(slot => {
+      const hour = parseInt(slot.time.split(":")[0]);
+      return hour >= startHour && hour < endHour;
+    });
+  };
 
   const handleSubmit = async () => {
     if (!selectedDate || !selectedTime || !formData.name || !formData.phone) {
@@ -176,6 +219,9 @@ export function TableReservation({
     try {
       await new Promise(resolve => setTimeout(resolve, 1500));
       
+      const code = Math.random().toString(36).substring(2, 8).toUpperCase();
+      setConfirmationCode(code);
+      
       const reservation: ReservationDetails = {
         date: selectedDate,
         time: selectedTime,
@@ -187,6 +233,7 @@ export function TableReservation({
         occasion: formData.occasion !== "none" ? formData.occasion : undefined,
         highChair: formData.highChair,
         wheelchairAccessible: formData.wheelchairAccessible,
+        diningArea: selectedArea || undefined,
       };
       
       setReservationComplete(true);
@@ -212,40 +259,69 @@ export function TableReservation({
     setSelectedDate(undefined);
     setSelectedTime("");
     setPartySize(2);
+    setSelectedArea("");
     setReservationComplete(false);
+    setConfirmationCode("");
     onClose();
   };
+
+  const stepLabels = ["Party & Date", "Time Slot", "Preferences", "Confirm"];
 
   if (reservationComplete) {
     return (
       <Dialog open={isOpen} onOpenChange={handleClose}>
         <DialogContent className="max-w-md">
           <div className="text-center py-6">
-            <div className="w-16 h-16 bg-green-100 dark:bg-green-900/30 rounded-full flex items-center justify-center mx-auto mb-4">
-              <CheckCircle2 className="w-10 h-10 text-green-600" />
+            <div className="w-20 h-20 bg-green-100 dark:bg-green-900/30 rounded-full flex items-center justify-center mx-auto mb-4">
+              <CheckCircle2 className="w-12 h-12 text-green-600" />
             </div>
-            <h3 className="text-xl font-semibold mb-2">Reservation Confirmed!</h3>
+            <h3 className="text-xl font-semibold mb-1">Reservation Confirmed!</h3>
             <p className="text-muted-foreground mb-4">
-              Your table at {businessName} has been reserved.
+              Your table at <span className="font-medium">{businessName}</span> is reserved.
             </p>
             
-            <Card className="text-left mb-4">
-              <CardContent className="pt-4 space-y-2 text-sm">
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">Date</span>
+            <Card className="text-left mb-4 border-green-200 dark:border-green-800">
+              <CardContent className="pt-4 space-y-3 text-sm">
+                <div className="flex justify-between items-center">
+                  <span className="text-muted-foreground flex items-center gap-1.5">
+                    <CalendarIcon className="h-3.5 w-3.5" /> Date
+                  </span>
                   <span className="font-medium">{selectedDate && format(selectedDate, "EEEE, MMMM d, yyyy")}</span>
                 </div>
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">Time</span>
+                <div className="flex justify-between items-center">
+                  <span className="text-muted-foreground flex items-center gap-1.5">
+                    <Clock className="h-3.5 w-3.5" /> Time
+                  </span>
                   <span className="font-medium">{selectedTime}</span>
                 </div>
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">Party Size</span>
-                  <span className="font-medium">{partySize} guests</span>
+                <div className="flex justify-between items-center">
+                  <span className="text-muted-foreground flex items-center gap-1.5">
+                    <Users className="h-3.5 w-3.5" /> Party Size
+                  </span>
+                  <span className="font-medium">{partySize} {partySize === 1 ? "guest" : "guests"}</span>
                 </div>
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">Confirmation</span>
-                  <span className="font-medium text-primary">#{Math.random().toString(36).substring(2, 8).toUpperCase()}</span>
+                {selectedArea && (
+                  <div className="flex justify-between items-center">
+                    <span className="text-muted-foreground flex items-center gap-1.5">
+                      <MapPin className="h-3.5 w-3.5" /> Seating
+                    </span>
+                    <span className="font-medium">{diningAreas.find(a => a.id === selectedArea)?.name}</span>
+                  </div>
+                )}
+                {formData.occasion !== "none" && (
+                  <div className="flex justify-between items-center">
+                    <span className="text-muted-foreground">Occasion</span>
+                    <span className="font-medium">
+                      {OCCASIONS.find(o => o.value === formData.occasion)?.emoji}{" "}
+                      {OCCASIONS.find(o => o.value === formData.occasion)?.label}
+                    </span>
+                  </div>
+                )}
+                <div className="border-t pt-2 mt-2">
+                  <div className="flex justify-between items-center">
+                    <span className="text-muted-foreground">Confirmation #</span>
+                    <span className="font-bold text-primary text-base">#{confirmationCode}</span>
+                  </div>
                 </div>
               </CardContent>
             </Card>
@@ -265,7 +341,7 @@ export function TableReservation({
 
   return (
     <Dialog open={isOpen} onOpenChange={handleClose}>
-      <DialogContent className="max-w-lg">
+      <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Utensils className="w-5 h-5 text-primary" />
@@ -276,44 +352,76 @@ export function TableReservation({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="flex items-center justify-center gap-2 mb-4">
-          {[1, 2, 3].map((s) => (
-            <div
-              key={s}
-              className={cn(
-                "w-8 h-8 rounded-full flex items-center justify-center text-sm font-medium transition-colors",
-                step >= s
-                  ? "bg-primary text-primary-foreground"
-                  : "bg-muted text-muted-foreground"
-              )}
-            >
-              {s}
-            </div>
-          ))}
+        <div className="flex items-center justify-between mb-4 px-2">
+          {stepLabels.map((label, index) => {
+            const s = index + 1;
+            return (
+              <div key={s} className="flex items-center gap-1">
+                <div
+                  className={cn(
+                    "w-8 h-8 rounded-full flex items-center justify-center text-sm font-medium transition-colors",
+                    step > s
+                      ? "bg-green-500 text-white"
+                      : step === s
+                        ? "bg-primary text-primary-foreground"
+                        : "bg-muted text-muted-foreground"
+                  )}
+                >
+                  {step > s ? <CheckCircle2 className="w-4 h-4" /> : s}
+                </div>
+                <span className={cn(
+                  "text-xs hidden sm:inline",
+                  step === s ? "text-foreground font-medium" : "text-muted-foreground"
+                )}>
+                  {label}
+                </span>
+                {s < totalSteps && (
+                  <div className={cn(
+                    "w-4 sm:w-8 h-0.5 mx-1",
+                    step > s ? "bg-green-500" : "bg-muted"
+                  )} />
+                )}
+              </div>
+            );
+          })}
         </div>
 
         {step === 1 && (
-          <div className="space-y-4">
-            <div className="space-y-2">
-              <Label>Party Size</Label>
-              <div className="flex items-center gap-2">
+          <div className="space-y-5">
+            <div className="space-y-3">
+              <Label className="text-base font-semibold flex items-center gap-2">
+                <Users className="h-4 w-4" />
+                How many guests?
+              </Label>
+              <div className="flex flex-wrap gap-2">
+                {QUICK_PARTY_SIZES.map((size) => (
+                  <Button
+                    key={size}
+                    variant={partySize === size ? "default" : "outline"}
+                    size="sm"
+                    onClick={() => setPartySize(size)}
+                    className="min-w-[48px]"
+                  >
+                    {size}
+                  </Button>
+                ))}
+              </div>
+              <div className="flex items-center gap-2 mt-2">
+                <span className="text-sm text-muted-foreground">Custom:</span>
                 <Button
                   variant="outline"
                   size="icon"
+                  className="h-8 w-8"
                   onClick={() => setPartySize(Math.max(1, partySize - 1))}
                   disabled={partySize <= 1}
                 >
                   <ChevronLeft className="w-4 h-4" />
                 </Button>
-                <div className="flex-1 text-center">
-                  <span className="text-2xl font-bold">{partySize}</span>
-                  <span className="text-muted-foreground ml-2">
-                    {partySize === 1 ? "guest" : "guests"}
-                  </span>
-                </div>
+                <span className="text-lg font-bold w-8 text-center">{partySize}</span>
                 <Button
                   variant="outline"
                   size="icon"
+                  className="h-8 w-8"
                   onClick={() => setPartySize(Math.min(maxPartySize, partySize + 1))}
                   disabled={partySize >= maxPartySize}
                 >
@@ -321,92 +429,119 @@ export function TableReservation({
                 </Button>
               </div>
               {partySize >= 8 && (
-                <p className="text-xs text-muted-foreground text-center">
-                  For large parties, please call ahead for availability
+                <p className="text-xs text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/30 p-2 rounded">
+                  Large parties may have limited availability. We recommend calling ahead.
                 </p>
               )}
             </div>
 
-            <div className="space-y-2">
-              <Label>Select Date</Label>
-              <Popover>
-                <PopoverTrigger asChild>
-                  <Button
-                    variant="outline"
-                    className={cn(
-                      "w-full justify-start text-left font-normal",
-                      !selectedDate && "text-muted-foreground"
-                    )}
-                  >
-                    <CalendarIcon className="mr-2 h-4 w-4" />
-                    {selectedDate ? format(selectedDate, "PPP") : "Pick a date"}
-                  </Button>
-                </PopoverTrigger>
-                <PopoverContent className="w-auto p-0" align="start">
-                  <Calendar
-                    mode="single"
-                    selected={selectedDate}
-                    onSelect={setSelectedDate}
-                    disabled={(date) =>
-                      isBefore(date, startOfToday()) ||
-                      isAfter(date, addDays(new Date(), 30))
-                    }
-                    initialFocus
-                  />
-                </PopoverContent>
-              </Popover>
+            <div className="space-y-3">
+              <Label className="text-base font-semibold flex items-center gap-2">
+                <CalendarIcon className="h-4 w-4" />
+                Select a date
+              </Label>
+              <div className="flex gap-2 mb-2 overflow-x-auto pb-1">
+                {[0, 1, 2, 3, 4, 5, 6].map((offset) => {
+                  const date = addDays(new Date(), offset);
+                  const isSelected = selectedDate && format(selectedDate, "yyyy-MM-dd") === format(date, "yyyy-MM-dd");
+                  return (
+                    <Button
+                      key={offset}
+                      variant={isSelected ? "default" : "outline"}
+                      size="sm"
+                      className="flex flex-col items-center py-2 px-3 min-w-[60px] h-auto"
+                      onClick={() => setSelectedDate(date)}
+                    >
+                      <span className="text-[10px] uppercase">{format(date, "EEE")}</span>
+                      <span className="text-sm font-bold">{format(date, "d")}</span>
+                      <span className="text-[10px]">{format(date, "MMM")}</span>
+                    </Button>
+                  );
+                })}
+              </div>
+              <Calendar
+                mode="single"
+                selected={selectedDate}
+                onSelect={setSelectedDate}
+                disabled={(date) =>
+                  isBefore(date, startOfToday()) ||
+                  isBefore(addDays(new Date(), 60), date)
+                }
+                className="rounded-md border w-full"
+              />
             </div>
 
             <Button
               className="w-full"
               onClick={() => setStep(2)}
               disabled={!selectedDate}
+              size="lg"
             >
-              Continue
+              Choose Time Slot
+              <ChevronRight className="ml-2 h-4 w-4" />
             </Button>
           </div>
         )}
 
         {step === 2 && (
           <div className="space-y-4">
-            <div className="flex items-center gap-2 mb-2">
-              <Badge variant="outline">
-                <Users className="w-3 h-3 mr-1" />
-                {partySize} guests
+            <div className="flex items-center gap-2 mb-2 flex-wrap">
+              <Badge variant="secondary" className="gap-1">
+                <Users className="w-3 h-3" />
+                {partySize} {partySize === 1 ? "guest" : "guests"}
               </Badge>
-              <Badge variant="outline">
-                <CalendarIcon className="w-3 h-3 mr-1" />
-                {selectedDate && format(selectedDate, "MMM d")}
+              <Badge variant="secondary" className="gap-1">
+                <CalendarIcon className="w-3 h-3" />
+                {selectedDate && format(selectedDate, "EEE, MMM d")}
               </Badge>
             </div>
 
-            <div className="space-y-2">
-              <Label>Select Time</Label>
-              <div className="grid grid-cols-4 gap-2 max-h-48 overflow-y-auto">
-                {timeSlots.map((slot) => (
-                  <Button
-                    key={slot.time}
-                    variant={selectedTime === slot.time ? "default" : "outline"}
-                    size="sm"
-                    className={cn(
-                      "text-xs",
-                      !slot.available && "opacity-50 cursor-not-allowed"
-                    )}
-                    disabled={!slot.available}
-                    onClick={() => setSelectedTime(slot.time)}
-                  >
-                    {slot.time}
-                  </Button>
-                ))}
-              </div>
+            <div className="space-y-4">
+              <Label className="text-base font-semibold flex items-center gap-2">
+                <Clock className="h-4 w-4" />
+                Available Time Slots
+              </Label>
+
+              {mealPeriods.map(period => {
+                const slots = getTimeSlotsForPeriod(period.startHour, period.endHour);
+                if (slots.length === 0) return null;
+                
+                return (
+                  <div key={period.label}>
+                    <p className="text-sm font-medium text-muted-foreground mb-2">{period.label}</p>
+                    <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
+                      {slots.map((slot) => (
+                        <Button
+                          key={slot.time}
+                          variant={selectedTime === slot.time ? "default" : "outline"}
+                          size="sm"
+                          className={cn(
+                            "flex flex-col items-center py-2 h-auto relative",
+                            !slot.available && "opacity-40 cursor-not-allowed line-through",
+                            slot.available && slot.tablesAvailable <= 2 && selectedTime !== slot.time && "border-amber-400 text-amber-700 dark:text-amber-400"
+                          )}
+                          disabled={!slot.available}
+                          onClick={() => setSelectedTime(slot.time)}
+                        >
+                          <span className="text-sm font-medium">{slot.time}</span>
+                          {slot.available && slot.tablesAvailable <= 2 && (
+                            <span className="text-[10px] text-amber-600 dark:text-amber-400">{slot.label}</span>
+                          )}
+                        </Button>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })}
             </div>
 
             <div className="flex gap-2">
               <Button
                 variant="outline"
-                onClick={() => setStep(1)}
+                onClick={() => { setStep(1); setSelectedTime(""); }}
                 className="flex-1"
               >
+                <ChevronLeft className="mr-1 h-4 w-4" />
                 Back
               </Button>
               <Button
@@ -415,6 +550,7 @@ export function TableReservation({
                 className="flex-1"
               >
                 Continue
+                <ChevronRight className="ml-1 h-4 w-4" />
               </Button>
             </div>
           </div>
@@ -423,80 +559,58 @@ export function TableReservation({
         {step === 3 && (
           <div className="space-y-4">
             <div className="flex items-center gap-2 mb-2 flex-wrap">
-              <Badge variant="outline">
-                <Users className="w-3 h-3 mr-1" />
-                {partySize} guests
+              <Badge variant="secondary" className="gap-1">
+                <Users className="w-3 h-3" />
+                {partySize} {partySize === 1 ? "guest" : "guests"}
               </Badge>
-              <Badge variant="outline">
-                <CalendarIcon className="w-3 h-3 mr-1" />
-                {selectedDate && format(selectedDate, "MMM d")}
+              <Badge variant="secondary" className="gap-1">
+                <CalendarIcon className="w-3 h-3" />
+                {selectedDate && format(selectedDate, "EEE, MMM d")}
               </Badge>
-              <Badge variant="outline">
-                <Clock className="w-3 h-3 mr-1" />
+              <Badge variant="secondary" className="gap-1">
+                <Clock className="w-3 h-3" />
                 {selectedTime}
               </Badge>
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1.5">
-                <Label htmlFor="name">Name *</Label>
-                <Input
-                  id="name"
-                  value={formData.name}
-                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                  placeholder="Your name"
-                />
+            <div className="space-y-3">
+              <Label className="text-sm font-semibold">Preferred Seating Area</Label>
+              <div className="grid grid-cols-2 gap-2">
+                {diningAreas.filter(a => a.available).map((area) => {
+                  const Icon = area.icon;
+                  return (
+                    <Button
+                      key={area.id}
+                      variant={selectedArea === area.id ? "default" : "outline"}
+                      className="flex flex-col items-center gap-1 h-auto py-3"
+                      onClick={() => setSelectedArea(selectedArea === area.id ? "" : area.id)}
+                    >
+                      <Icon className="h-5 w-5" />
+                      <span className="text-xs font-medium">{area.name}</span>
+                      <span className="text-[10px] text-muted-foreground">{area.description}</span>
+                    </Button>
+                  );
+                })}
               </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="phone">Phone *</Label>
-                <Input
-                  id="phone"
-                  value={formData.phone}
-                  onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                  placeholder="Phone number"
-                />
+              <p className="text-xs text-muted-foreground">Optional — seating is subject to availability</p>
+            </div>
+
+            <div className="space-y-3">
+              <Label className="text-sm font-semibold">Special Occasion</Label>
+              <div className="flex flex-wrap gap-2">
+                {OCCASIONS.map((occ) => (
+                  <Button
+                    key={occ.value}
+                    variant={formData.occasion === occ.value ? "default" : "outline"}
+                    size="sm"
+                    onClick={() => setFormData({ ...formData, occasion: occ.value })}
+                    className="text-xs"
+                  >
+                    {occ.emoji && <span className="mr-1">{occ.emoji}</span>}
+                    {occ.label}
+                  </Button>
+                ))}
               </div>
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="email">Email</Label>
-              <Input
-                id="email"
-                type="email"
-                value={formData.email}
-                onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                placeholder="email@example.com"
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label>Special Occasion</Label>
-              <Select
-                value={formData.occasion}
-                onValueChange={(v) => setFormData({ ...formData, occasion: v })}
-              >
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {OCCASIONS.map((occ) => (
-                    <SelectItem key={occ.value} value={occ.value}>
-                      {occ.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="requests">Special Requests</Label>
-              <Textarea
-                id="requests"
-                value={formData.specialRequests}
-                onChange={(e) => setFormData({ ...formData, specialRequests: e.target.value })}
-                placeholder="Dietary restrictions, seating preferences..."
-                rows={2}
-              />
             </div>
 
             <div className="flex items-center gap-4">
@@ -508,7 +622,7 @@ export function TableReservation({
                   className="rounded"
                 />
                 <Baby className="w-4 h-4 text-muted-foreground" />
-                <span className="text-sm">High chair</span>
+                <span className="text-sm">High chair needed</span>
               </label>
               <label className="flex items-center gap-2 cursor-pointer">
                 <input
@@ -518,8 +632,19 @@ export function TableReservation({
                   className="rounded"
                 />
                 <Accessibility className="w-4 h-4 text-muted-foreground" />
-                <span className="text-sm">Wheelchair accessible</span>
+                <span className="text-sm">Wheelchair access</span>
               </label>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="requests" className="text-sm">Special Requests</Label>
+              <Textarea
+                id="requests"
+                value={formData.specialRequests}
+                onChange={(e) => setFormData({ ...formData, specialRequests: e.target.value })}
+                placeholder="Dietary restrictions, seating preferences, allergies..."
+                rows={2}
+              />
             </div>
 
             <div className="flex gap-2">
@@ -528,14 +653,144 @@ export function TableReservation({
                 onClick={() => setStep(2)}
                 className="flex-1"
               >
+                <ChevronLeft className="mr-1 h-4 w-4" />
+                Back
+              </Button>
+              <Button
+                onClick={() => setStep(4)}
+                className="flex-1"
+              >
+                Review & Confirm
+                <ChevronRight className="ml-1 h-4 w-4" />
+              </Button>
+            </div>
+          </div>
+        )}
+
+        {step === 4 && (
+          <div className="space-y-4">
+            <Card className="border-primary/20">
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm">Reservation Summary</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-2 text-sm">
+                <div className="flex justify-between items-center">
+                  <span className="text-muted-foreground flex items-center gap-1.5">
+                    <Utensils className="h-3.5 w-3.5" /> Restaurant
+                  </span>
+                  <span className="font-medium">{businessName}</span>
+                </div>
+                <div className="flex justify-between items-center">
+                  <span className="text-muted-foreground flex items-center gap-1.5">
+                    <CalendarIcon className="h-3.5 w-3.5" /> Date
+                  </span>
+                  <span className="font-medium">{selectedDate && format(selectedDate, "EEE, MMM d, yyyy")}</span>
+                </div>
+                <div className="flex justify-between items-center">
+                  <span className="text-muted-foreground flex items-center gap-1.5">
+                    <Clock className="h-3.5 w-3.5" /> Time
+                  </span>
+                  <span className="font-medium">{selectedTime}</span>
+                </div>
+                <div className="flex justify-between items-center">
+                  <span className="text-muted-foreground flex items-center gap-1.5">
+                    <Users className="h-3.5 w-3.5" /> Party Size
+                  </span>
+                  <span className="font-medium">{partySize} {partySize === 1 ? "guest" : "guests"}</span>
+                </div>
+                {selectedArea && (
+                  <div className="flex justify-between items-center">
+                    <span className="text-muted-foreground flex items-center gap-1.5">
+                      <MapPin className="h-3.5 w-3.5" /> Seating
+                    </span>
+                    <span className="font-medium">{diningAreas.find(a => a.id === selectedArea)?.name}</span>
+                  </div>
+                )}
+                {formData.occasion !== "none" && (
+                  <div className="flex justify-between items-center">
+                    <span className="text-muted-foreground">Occasion</span>
+                    <span className="font-medium">
+                      {OCCASIONS.find(o => o.value === formData.occasion)?.emoji}{" "}
+                      {OCCASIONS.find(o => o.value === formData.occasion)?.label}
+                    </span>
+                  </div>
+                )}
+                {formData.highChair && (
+                  <Badge variant="outline" className="gap-1 text-xs">
+                    <Baby className="h-3 w-3" /> High chair
+                  </Badge>
+                )}
+                {formData.wheelchairAccessible && (
+                  <Badge variant="outline" className="gap-1 text-xs">
+                    <Accessibility className="h-3 w-3" /> Wheelchair access
+                  </Badge>
+                )}
+                {formData.specialRequests && (
+                  <div className="pt-1 border-t">
+                    <span className="text-muted-foreground text-xs">Special requests:</span>
+                    <p className="text-xs mt-0.5">{formData.specialRequests}</p>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+
+            <div className="space-y-3">
+              <Label className="text-sm font-semibold">Your Contact Details</Label>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <Label htmlFor="name" className="text-xs">Name *</Label>
+                  <Input
+                    id="name"
+                    value={formData.name}
+                    onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                    placeholder="Your name"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="phone" className="text-xs">Phone *</Label>
+                  <Input
+                    id="phone"
+                    value={formData.phone}
+                    onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
+                    placeholder="Phone number"
+                  />
+                </div>
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="email" className="text-xs">Email</Label>
+                <Input
+                  id="email"
+                  type="email"
+                  value={formData.email}
+                  onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                  placeholder="email@example.com"
+                />
+              </div>
+            </div>
+
+            <div className="flex gap-2">
+              <Button
+                variant="outline"
+                onClick={() => setStep(3)}
+                className="flex-1"
+              >
+                <ChevronLeft className="mr-1 h-4 w-4" />
                 Back
               </Button>
               <Button
                 onClick={handleSubmit}
                 disabled={isSubmitting || !formData.name || !formData.phone}
                 className="flex-1"
+                size="lg"
               >
-                {isSubmitting ? "Reserving..." : "Complete Reservation"}
+                {isSubmitting ? (
+                  <>
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    Reserving...
+                  </>
+                ) : (
+                  "Confirm Reservation"
+                )}
               </Button>
             </div>
           </div>

@@ -12,7 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useToast } from "@/hooks/use-toast";
 import { useUpload } from "@/hooks/use-upload";
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import { Loader2, X, Plus, Upload, Image, Calendar, Gift, Wrench, Camera, DollarSign, MapPin, Globe, Facebook, Instagram, Twitter, Lock } from "lucide-react";
+import { Loader2, X, Plus, Upload, Image, Calendar, Gift, Wrench, Camera, DollarSign, MapPin, Globe, Facebook, Instagram, Twitter, Lock, Store, ShoppingBag, Truck, Package } from "lucide-react";
 
 interface AboutEditorProps {
   open: boolean;
@@ -931,6 +931,11 @@ interface DeliverySettingsEditorProps {
     mobileServiceAvailable?: boolean;
     hasBookingCalendar?: boolean;
     giftsEnabled?: boolean;
+    hasTableReservation?: boolean;
+    acceptsOrders?: boolean;
+    takeoutAvailable?: boolean;
+    pickupEnabled?: boolean;
+    deliveryAvailable?: boolean;
   };
   businessType: string;
   onSaved?: () => void;
@@ -948,7 +953,12 @@ export function DeliverySettingsEditor({
   const defaultSettings = {
     mobileServiceAvailable: false,
     hasBookingCalendar: false,
-    giftsEnabled: false
+    giftsEnabled: false,
+    hasTableReservation: false,
+    acceptsOrders: false,
+    takeoutAvailable: false,
+    pickupEnabled: false,
+    deliveryAvailable: false,
   };
   const [settings, setSettings] = useState(currentSettings || defaultSettings);
   const [isSaving, setIsSaving] = useState(false);
@@ -974,6 +984,11 @@ export function DeliverySettingsEditor({
   };
 
   const settingsConfig = [
+    { key: 'hasTableReservation', label: 'Dine-In', icon: Store, desc: 'Allow table reservations for dine-in', show: businessType === 'RESTAURANT' },
+    { key: 'acceptsOrders', label: 'Online Orders', icon: ShoppingBag, desc: 'Accept orders through the app', show: businessType === 'RESTAURANT' || businessType === 'SHOP' },
+    { key: 'takeoutAvailable', label: 'Takeout', icon: Package, desc: 'Offer takeout for prepared orders', show: businessType === 'RESTAURANT' },
+    { key: 'pickupEnabled', label: 'Pickup', icon: ShoppingBag, desc: 'Allow customer pickup at your location', show: businessType === 'RESTAURANT' || businessType === 'SHOP' },
+    { key: 'deliveryAvailable', label: 'Delivery', icon: Truck, desc: 'Offer delivery to customer locations', show: businessType === 'RESTAURANT' || businessType === 'SHOP' },
     { key: 'hasBookingCalendar', label: 'Booking Calendar', icon: Calendar, desc: 'Allow customers to book appointments', show: businessType === 'SERVICE' || businessType === 'RESTAURANT' },
     { key: 'mobileServiceAvailable', label: 'Mobile Service', icon: Wrench, desc: 'Offer services at customer locations', show: businessType === 'SERVICE' },
     { key: 'giftsEnabled', label: 'Gift Orders', icon: Gift, desc: 'Allow gift purchases and vouchers', show: true },

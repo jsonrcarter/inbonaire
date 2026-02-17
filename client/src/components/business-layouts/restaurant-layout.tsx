@@ -50,11 +50,14 @@ import {
   Ban,
   Facebook,
   Instagram,
-  ExternalLink
+  ExternalLink,
+  Truck,
+  Package
 } from "lucide-react";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { PasswordVerificationModal } from "@/components/profile-editors";
 import { SpecialOfferSection } from "@/components/special-offer-section";
+import { cn } from "@/lib/utils";
 import { FullscreenGalleryPopup } from "@/components/fullscreen-gallery-popup";
 import { SendGiftPopup } from "@/components/send-gift-popup";
 import { GoogleMapsButton } from "@/components/google-maps-button";
@@ -1291,7 +1294,9 @@ export function RestaurantLayout({
       {(() => {
         const orderTypes: { icon: any; label: string; available: boolean }[] = [
           { icon: Store, label: 'Dine-In', available: (business as any).hasTableReservation === true || (business as any).dineInEnabled === true },
-          { icon: ShoppingBag, label: 'Takeout', available: (business as any).takeoutEnabled === true || (business as any).acceptsOrders === true },
+          { icon: Package, label: 'Takeout', available: (business as any).takeoutAvailable === true },
+          { icon: ShoppingBag, label: 'Pickup', available: (business as any).pickupEnabled === true },
+          { icon: Truck, label: 'Delivery', available: (business as any).deliveryAvailable === true },
           { icon: Gift, label: 'Gift', available: (business as any).giftsEnabled === true },
         ];
         const availableTypes = orderTypes.filter(t => t.available);
@@ -1310,11 +1315,15 @@ export function RestaurantLayout({
                     </Button>
                   )}
                 </div>
-                <div className="flex items-center gap-3">
+                <div className="flex items-center gap-3 flex-wrap">
                   {availableTypes.map(({ icon: Icon, label }) => (
                     <div 
                       key={label}
-                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white dark:bg-gray-800 shadow-sm border"
+                      className={cn(
+                        "flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white dark:bg-gray-800 shadow-sm border",
+                        label === 'Dine-In' && onReserveTable && "cursor-pointer hover:border-orange-400 hover:bg-orange-50 dark:hover:bg-orange-950/30 transition-colors"
+                      )}
+                      onClick={label === 'Dine-In' && onReserveTable ? onReserveTable : undefined}
                     >
                       <Icon className="h-4 w-4 text-orange-600 dark:text-orange-400" />
                       <span className="text-sm font-medium">{label}</span>

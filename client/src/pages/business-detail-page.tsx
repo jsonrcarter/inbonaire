@@ -12,6 +12,7 @@ import { queryClient, apiRequest } from "@/lib/queryClient";
 import { Heart } from "lucide-react";
 import { BookingCalendar } from "@/components/booking-calendar";
 import { ServiceAppointment } from "@/components/service-appointment";
+import { TableReservation } from "@/components/table-reservation";
 import { RestaurantLayout } from "@/components/business-layouts/restaurant-layout";
 import { RetailLayout } from "@/components/business-layouts/retail-layout";
 import { ServiceLayout } from "@/components/business-layouts/service-layout";
@@ -604,7 +605,6 @@ export default function BusinessDetailPage() {
         </div>
       )}
 
-      {/* Booking Dialog - Use ServiceAppointment wizard for SERVICE businesses, BookingCalendar for others */}
       {business?.businessType === 'SERVICE' ? (
         <ServiceAppointment
           businessId={parseInt(id || '0')}
@@ -612,6 +612,13 @@ export default function BusinessDetailPage() {
           isOpen={isBookingOpen}
           onClose={() => setIsBookingOpen(false)}
           allowPayment={true}
+        />
+      ) : business?.businessType === 'RESTAURANT' ? (
+        <TableReservation
+          businessId={parseInt(id || '0')}
+          businessName={business?.name || ''}
+          isOpen={isBookingOpen}
+          onClose={() => setIsBookingOpen(false)}
         />
       ) : (
         <Dialog open={isBookingOpen} onOpenChange={setIsBookingOpen}>
@@ -694,7 +701,12 @@ export default function BusinessDetailPage() {
             currentSettings={{
               mobileServiceAvailable: business.mobileServiceAvailable || false,
               hasBookingCalendar: business.hasBookingCalendar || false,
-              giftsEnabled: business.giftsEnabled || false
+              giftsEnabled: business.giftsEnabled || false,
+              hasTableReservation: business.hasTableReservation || false,
+              acceptsOrders: business.acceptsOrders || false,
+              takeoutAvailable: (business as any).takeoutAvailable || false,
+              pickupEnabled: business.pickupEnabled || false,
+              deliveryAvailable: business.deliveryAvailable || false
             }}
             businessType={business.businessType}
           />
