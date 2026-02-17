@@ -4,7 +4,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { useBusinessAccount } from "@/hooks/use-business-account";
 import { useUrlTab } from "@/hooks/use-url-tab";
 import { useToast } from "@/hooks/use-toast";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import jsQR from "jsqr";
 import QRCode from "qrcode";
 import { 
@@ -87,6 +87,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Switch } from "@/components/ui/switch";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 
 interface BusinessCreditInfo {
@@ -881,6 +882,63 @@ export default function BusinessDashboardPage() {
               <TabsContent value="staff" className="space-y-6 mt-6">
                 <StaffManagementTab />
               </TabsContent>
+
+              {/* SETTINGS TAB */}
+              <TabsContent value="settings" className="space-y-6 mt-6">
+                <div className="space-y-6">
+                  {/* Vacation Mode Card */}
+                  <Card>
+                    <CardHeader>
+                      <CardTitle className="flex items-center gap-2">
+                        <Calendar className="h-5 w-5" />
+                        Vacation Mode
+                      </CardTitle>
+                      <CardDescription>
+                        Temporarily mark your business as closed. Customers will see that you're on vacation.
+                      </CardDescription>
+                    </CardHeader>
+                    <CardContent className="space-y-4">
+                      <VacationModeControl businessId={businessAccount?.id} />
+                    </CardContent>
+                  </Card>
+
+                  {/* Business Info Card */}
+                  <Card>
+                    <CardHeader>
+                      <CardTitle className="flex items-center gap-2">
+                        <Building2 className="h-5 w-5" />
+                        Business Information
+                      </CardTitle>
+                      <CardDescription>
+                        Your business details and account information
+                      </CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                      <div className="space-y-4">
+                        <div>
+                          <Label className="text-sm font-medium text-muted-foreground">Business Name</Label>
+                          <p className="text-base font-medium">{business?.name || 'N/A'}</p>
+                        </div>
+                        <Separator />
+                        <div>
+                          <Label className="text-sm font-medium text-muted-foreground">Business Type</Label>
+                          <p className="text-base font-medium">{business?.businessType || 'N/A'}</p>
+                        </div>
+                        <Separator />
+                        <div>
+                          <Label className="text-sm font-medium text-muted-foreground">Created Date</Label>
+                          <p className="text-base font-medium">
+                            {business?.createdAt 
+                              ? new Date(business.createdAt).toLocaleDateString()
+                              : 'N/A'
+                            }
+                          </p>
+                        </div>
+                      </div>
+                    </CardContent>
+                  </Card>
+                </div>
+              </TabsContent>
             </div>
           </Tabs>
         </div>
@@ -1456,6 +1514,103 @@ function CreditTransactionHistory({ businessId }: { businessId: number }) {
             )}
           </tbody>
         </table>
+      </div>
+    </div>
+  );
+}
+
+function VacationModeControl({ businessId }: { businessId?: number }) {
+  const { toast } = useToast();
+
+  // Query to get current vacation status
+  const { data: vacationData, isLoading: isLoadingStatus } = useQuery({
+    queryKey: ['/api/business', businessId, 'vacation'],
+    queryFn: async () => {
+      const res = await fetch(`/api/business/${businessId}/vacation`);
+      if (!res.ok) throw new Error('Failed to fetch vacation status');
+      return res.json();
+    },
+    enabled: !!businessId,
+  });
+
+  // Mutation to update vacation status
+  const vacationMutation = useMutation({
+    mutationFn: async (isOnVacation: boolean) => {
+      return await apiRequest("POST", `/api/business/${businessId}/vacation`, {
+        isOnVacation,
+      });
+    },
+    onSuccess: (_data, isOnVacation) => {
+      queryClient.invalidateQueries({
+        queryKey: ['/api/business', businessId, 'vacation'],
+      });
+      toast({
+        title: "Vacation mode updated",
+        description: isOnVacation
+          ? "Your business is now marked as on vacation"
+          : "Your business is now visible to customers",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Failed to update vacation mode",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const handleToggleVacation = async (checked: boolean) => {
+    vacationMutation.mutate(checked);
+  };
+
+  if (isLoadingStatus) {
+    return (
+      <div className="flex items-center gap-4">
+        <div className="h-6 w-10 bg-muted rounded animate-pulse" />
+        <div className="h-4 w-48 bg-muted rounded animate-pulse" />
+      </div>
+    );
+  }
+
+  const isOnVacation = vacationData?.isOnVacation || false;
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-3">
+          <Switch
+            checked={isOnVacation}
+            onCheckedChange={handleToggleVacation}
+            disabled={vacationMutation.isPending}
+          />
+          <Label className="text-base font-medium">
+            {isOnVacation ? "On Vacation" : "Business Open"}
+          </Label>
+        </div>
+      </div>
+
+      <div className="p-4 rounded-lg border">
+        {isOnVacation ? (
+          <div className="flex items-start gap-3">
+            <Calendar className="h-5 w-5 text-amber-600 mt-0.5 flex-shrink-0" />
+            <div>
+              <p className="font-medium text-sm">Your business is currently marked as on vacation</p>
+              <p className="text-sm text-muted-foreground mt-1">
+                Customers will see that you're temporarily closed and won't be able to place new orders.
+              </p>
+            </div>
+          </div>
+        ) : (
+          <div className="flex items-start gap-3">
+            <Store className="h-5 w-5 text-green-600 mt-0.5 flex-shrink-0" />
+            <div>
+              <p className="font-medium text-sm">Your business is active and visible to customers</p>
+              <p className="text-sm text-muted-foreground mt-1">
+                Customers can browse your business and place orders.
+              </p>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

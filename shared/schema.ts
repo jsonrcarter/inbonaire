@@ -1552,57 +1552,6 @@ export const businessMedia = pgTable("business_media", {
   };
 });
 
-// Promotion type enum
-export const promotionTypeEnum = pgEnum('promotion_type', [
-  'DAILY_SPECIAL', // $5.50 for 1 day
-  'WEEKLY_SPECIAL', // $17.50 for 7 days
-  'PAID_PROMOTION' // $40.00 for 1 month
-]);
-
-// Business Featured Posts schema
-export const businessFeaturedPosts = pgTable("business_featured_posts", {
-  id: serial("id").primaryKey(),
-  businessId: integer("business_id").notNull(),
-  title: text("title").notNull(),
-  description: text("description"),
-  imageUrl: text("image_url").notNull(),
-  linkUrl: text("link_url"),
-  displayOrder: integer("display_order").default(1),
-  isActive: boolean("is_active").default(true),
-  expiryDate: timestamp("expiry_date"),
-  createdAt: timestamp("created_at").defaultNow(),
-  updatedAt: timestamp("updated_at").defaultNow(),
-});
-
-export const insertBusinessFeaturedPostSchema = createInsertSchema(businessFeaturedPosts).omit({
-  id: true,
-  createdAt: true,
-  updatedAt: true,
-});
-
-// Business Promotions schema
-export const businessPromotions = pgTable("business_promotions", {
-  id: serial("id").primaryKey(),
-  businessId: integer("business_id").notNull(),
-  title: text("title").notNull(),
-  description: text("description"),
-  imageUrl: text("image_url"),
-  type: promotionTypeEnum("type").notNull(),
-  startDate: timestamp("start_date").notNull(),
-  endDate: timestamp("end_date").notNull(),
-  amount: decimal("amount", { precision: 10, scale: 2 }).notNull(),
-  status: text("status").default("PENDING"), // PENDING, ACTIVE, COMPLETED, CANCELLED
-  targetLocation: text("target_location"), // e.g., "Shopping tab", "Events tab"
-  paymentId: integer("payment_id"), // Reference to stripe payment
-  createdAt: timestamp("created_at").defaultNow(),
-  updatedAt: timestamp("updated_at").defaultNow(),
-});
-
-export const insertBusinessPromotionSchema = createInsertSchema(businessPromotions).omit({
-  id: true,
-  createdAt: true,
-  updatedAt: true,
-});
 
 // ============================================================================
 // PROMO CODES - Discount codes for checkout
@@ -1755,27 +1704,6 @@ export const menuItemDietaryTags = pgTable("menu_item_dietary_tags", {
   tag: dietaryTagEnum("tag").notNull(),
   createdAt: timestamp("created_at").defaultNow(),
 });
-
-// Recipe Ingredients - links menu items to inventory items for cost tracking
-export const recipeIngredients = pgTable("recipe_ingredients", {
-  id: serial("id").primaryKey(),
-  menuItemId: integer("menu_item_id").notNull(),
-  inventoryItemId: integer("inventory_item_id").notNull(),
-  quantity: decimal("quantity", { precision: 10, scale: 3 }).notNull(),
-  unit: text("unit").notNull(),
-  costPerUnit: decimal("cost_per_unit", { precision: 10, scale: 4 }),
-  createdAt: timestamp("created_at").defaultNow(),
-  updatedAt: timestamp("updated_at").defaultNow(),
-});
-
-export const insertRecipeIngredientSchema = createInsertSchema(recipeIngredients).omit({
-  id: true,
-  createdAt: true,
-  updatedAt: true,
-});
-
-export type RecipeIngredient = typeof recipeIngredients.$inferSelect;
-export type InsertRecipeIngredient = z.infer<typeof insertRecipeIngredientSchema>;
 
 export const insertMenuItemDietaryTagSchema = createInsertSchema(menuItemDietaryTags).omit({
   id: true,
@@ -2143,11 +2071,6 @@ export type InsertPdfMenu = z.infer<typeof insertPdfMenuSchema>;
 export type MediaAnalytic = typeof mediaAnalytics.$inferSelect;
 export type InsertMediaAnalytic = z.infer<typeof insertMediaAnalyticsSchema>;
 
-export type BusinessFeaturedPost = typeof businessFeaturedPosts.$inferSelect;
-export type InsertBusinessFeaturedPost = z.infer<typeof insertBusinessFeaturedPostSchema>;
-
-export type BusinessPromotion = typeof businessPromotions.$inferSelect;
-export type InsertBusinessPromotion = z.infer<typeof insertBusinessPromotionSchema>;
 
 // New types for user profile and messaging system
 export type Conversation = typeof conversations.$inferSelect;
@@ -2802,71 +2725,6 @@ export const insertWishlistSchema = createInsertSchema(wishlists).omit({
 export type Wishlist = typeof wishlists.$inferSelect;
 export type InsertWishlist = z.infer<typeof insertWishlistSchema>;
 
-// Wallet request status enum
-export const walletRequestStatusEnum = pgEnum('wallet_request_status', [
-  'PENDING',
-  'PAID',
-  'DECLINED',
-  'CANCELLED',
-  'EXPIRED'
-]);
-
-// Wallet requests table - for requesting money from other users
-export const walletRequests = pgTable("wallet_requests", {
-  id: serial("id").primaryKey(),
-  requesterId: integer("requester_id").notNull(),
-  payerId: integer("payer_id").notNull(),
-  amount: decimal("amount", { precision: 10, scale: 2 }).notNull(),
-  description: text("description"),
-  status: walletRequestStatusEnum("status").default('PENDING').notNull(),
-  paidAt: timestamp("paid_at"),
-  expiresAt: timestamp("expires_at"),
-  createdAt: timestamp("created_at").defaultNow(),
-});
-
-export const insertWalletRequestSchema = createInsertSchema(walletRequests).omit({
-  id: true,
-  status: true,
-  paidAt: true,
-  createdAt: true,
-});
-
-export type WalletRequest = typeof walletRequests.$inferSelect;
-export type InsertWalletRequest = z.infer<typeof insertWalletRequestSchema>;
-
-// Wallet dispute status enum
-export const walletDisputeStatusEnum = pgEnum('wallet_dispute_status', [
-  'OPEN',
-  'UNDER_REVIEW',
-  'RESOLVED',
-  'REJECTED'
-]);
-
-// Wallet disputes table
-export const walletDisputes = pgTable("wallet_disputes", {
-  id: serial("id").primaryKey(),
-  userId: integer("user_id").notNull(),
-  transactionId: integer("transaction_id").notNull(),
-  reason: text("reason").notNull(),
-  description: text("description"),
-  status: walletDisputeStatusEnum("status").default('OPEN').notNull(),
-  resolution: text("resolution"),
-  resolvedBy: integer("resolved_by"),
-  resolvedAt: timestamp("resolved_at"),
-  createdAt: timestamp("created_at").defaultNow(),
-});
-
-export const insertWalletDisputeSchema = createInsertSchema(walletDisputes).omit({
-  id: true,
-  status: true,
-  resolution: true,
-  resolvedBy: true,
-  resolvedAt: true,
-  createdAt: true,
-});
-
-export type WalletDispute = typeof walletDisputes.$inferSelect;
-export type InsertWalletDispute = z.infer<typeof insertWalletDisputeSchema>;
 
 // Review responses table - for business owners to respond to reviews
 export const reviewResponses = pgTable("review_responses", {

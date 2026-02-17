@@ -14865,6 +14865,107 @@ app.post("/api/business/setup", async (req, res) => {
     }
   });
 
+  // POS Transaction Routes
+  app.post('/api/business/:businessId/pos/transactions', authMiddleware, async (req, res) => {
+    try {
+      const { businessId } = req.params;
+      const business = await storage.getBusiness(parseInt(businessId));
+      if (!business || business.ownerId !== req.user?.id) {
+        return res.status(403).json({ error: 'Not authorized to access this business' });
+      }
+
+      const { items, subtotal, taxAmount, total, paymentMethod, amountReceived, changeGiven, staffId, notes, receiptPrinted } = req.body;
+
+      if (!items || subtotal === undefined || taxAmount === undefined || total === undefined) {
+        return res.status(400).json({ error: 'Missing required fields: items, subtotal, taxAmount, total' });
+      }
+
+      const transactionNumber = `POS-${businessId}-${Date.now()}`;
+
+      const transaction = await storage.createPosTransaction({
+        businessId: parseInt(businessId),
+        staffId: staffId || null,
+        transactionNumber,
+        items,
+        subtotal: subtotal.toString(),
+        taxAmount: taxAmount.toString(),
+        total: total.toString(),
+        paymentMethod: paymentMethod || 'CASH',
+        amountReceived: amountReceived ? amountReceived.toString() : null,
+        changeGiven: changeGiven ? changeGiven.toString() : null,
+        notes: notes || null,
+        receiptPrinted: receiptPrinted || false,
+      });
+
+      res.status(201).json(transaction);
+    } catch (error: any) {
+      logger.error('Error creating POS transaction:', error);
+      res.status(500).json({ error: 'Failed to create POS transaction' });
+    }
+  });
+
+  app.get('/api/business/:businessId/pos/transactions', authMiddleware, async (req, res) => {
+    try {
+      const { businessId } = req.params;
+      const business = await storage.getBusiness(parseInt(businessId));
+      if (!business || business.ownerId !== req.user?.id) {
+        return res.status(403).json({ error: 'Not authorized to access this business' });
+      }
+
+      const transactions = await storage.getPosTransactionsByBusiness(parseInt(businessId));
+      res.json(transactions);
+    } catch (error: any) {
+      logger.error('Error fetching POS transactions:', error);
+      res.status(500).json({ error: 'Failed to fetch POS transactions' });
+    }
+  });
+
+  app.get('/api/business/:businessId/pos/transactions/:id', authMiddleware, async (req, res) => {
+    try {
+      const { businessId, id } = req.params;
+      const business = await storage.getBusiness(parseInt(businessId));
+      if (!business || business.ownerId !== req.user?.id) {
+        return res.status(403).json({ error: 'Not authorized to access this business' });
+      }
+
+      const transaction = await storage.getPosTransaction(parseInt(id));
+      if (!transaction || transaction.businessId !== parseInt(businessId)) {
+        return res.status(404).json({ error: 'Transaction not found' });
+      }
+
+      res.json(transaction);
+    } catch (error: any) {
+      logger.error('Error fetching POS transaction:', error);
+      res.status(500).json({ error: 'Failed to fetch POS transaction' });
+    }
+  });
+
+  app.patch('/api/business/:businessId/pos/transactions/:id/status', authMiddleware, async (req, res) => {
+    try {
+      const { businessId, id } = req.params;
+      const { status } = req.body;
+      const business = await storage.getBusiness(parseInt(businessId));
+      if (!business || business.ownerId !== req.user?.id) {
+        return res.status(403).json({ error: 'Not authorized to access this business' });
+      }
+
+      if (!status || !['PENDING', 'COMPLETED', 'CANCELLED', 'REFUNDED'].includes(status)) {
+        return res.status(400).json({ error: 'Invalid status. Must be one of: PENDING, COMPLETED, CANCELLED, REFUNDED' });
+      }
+
+      const transaction = await storage.getPosTransaction(parseInt(id));
+      if (!transaction || transaction.businessId !== parseInt(businessId)) {
+        return res.status(404).json({ error: 'Transaction not found' });
+      }
+
+      const updated = await storage.updatePosTransactionStatus(parseInt(id), status);
+      res.json(updated);
+    } catch (error: any) {
+      logger.error('Error updating POS transaction status:', error);
+      res.status(500).json({ error: 'Failed to update POS transaction status' });
+    }
+  });
+
   // Business QR code
   app.get('/api/business/:businessId/qrcode', authMiddleware, async (req, res) => {
     try {
@@ -14978,6 +15079,46 @@ app.post("/api/business/setup", async (req, res) => {
     }
   });
 
+  // Update canned response
+  app.put('/api/support/canned-responses/:id', authMiddleware, rbacMiddleware(['SUPERADMIN', 'ADMIN']), async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const { title, content, category, isActive } = req.body;
+      const updated = await storage.updateCannedResponse(id, { title, content, category, isActive });
+      if (!updated) {
+        return res.status(404).json({ error: 'Canned response not found' });
+      }
+      res.json(updated);
+    } catch (error: any) {
+      logger.error('Error updating canned response:', error);
+      res.status(500).json({ error: 'Failed to update canned response' });
+    }
+  });
+
+  // Delete canned response
+  app.delete('/api/support/canned-responses/:id', authMiddleware, rbacMiddleware(['SUPERADMIN', 'ADMIN']), async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      await storage.deleteCannedResponse(id);
+      res.json({ success: true });
+    } catch (error: any) {
+      logger.error('Error deleting canned response:', error);
+      res.status(500).json({ error: 'Failed to delete canned response' });
+    }
+  });
+
+  // Increment canned response usage count
+  app.post('/api/support/canned-responses/:id/use', authMiddleware, rbacMiddleware(['SUPERADMIN', 'ADMIN', 'SUPPORT_AGENT']), async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      await storage.incrementCannedResponseUsage(id);
+      res.json({ success: true });
+    } catch (error: any) {
+      logger.error('Error incrementing canned response usage:', error);
+      res.status(500).json({ error: 'Failed to increment usage count' });
+    }
+  });
+
   // 7. INVENTORY ENHANCEMENTS
   // Barcode lookup
   app.get('/api/inventory/barcode/:barcode', authMiddleware, async (req, res) => {
@@ -15011,6 +15152,13 @@ app.post("/api/business/setup", async (req, res) => {
   app.post('/api/business/:businessId/suppliers', authMiddleware, async (req, res) => {
     try {
       const { businessId } = req.params;
+      const userId = req.user?.id;
+      
+      const business = await storage.getBusiness(parseInt(businessId));
+      if (!business || business.ownerId !== userId) {
+        return res.status(403).json({ error: 'Not authorized to access this business' });
+      }
+
       const supplierData = req.body;
 
       if (!supplierData.name) {
@@ -15031,9 +15179,15 @@ app.post("/api/business/setup", async (req, res) => {
 
   app.patch('/api/business/:businessId/suppliers/:id', authMiddleware, async (req, res) => {
     try {
-      const { id } = req.params;
-      const updates = req.body;
+      const { businessId, id } = req.params;
+      const userId = req.user?.id;
+      
+      const business = await storage.getBusiness(parseInt(businessId));
+      if (!business || business.ownerId !== userId) {
+        return res.status(403).json({ error: 'Not authorized to access this business' });
+      }
 
+      const updates = req.body;
       const supplier = await storage.updateBusinessSupplier(parseInt(id), updates);
       res.json(supplier);
     } catch (error: any) {
@@ -15044,12 +15198,88 @@ app.post("/api/business/setup", async (req, res) => {
 
   app.delete('/api/business/:businessId/suppliers/:id', authMiddleware, async (req, res) => {
     try {
-      const { id } = req.params;
+      const { businessId, id } = req.params;
+      const userId = req.user?.id;
+      
+      const business = await storage.getBusiness(parseInt(businessId));
+      if (!business || business.ownerId !== userId) {
+        return res.status(403).json({ error: 'Not authorized to access this business' });
+      }
+
       await storage.deleteBusinessSupplier(parseInt(id));
       res.json({ success: true, message: 'Supplier deleted' });
     } catch (error: any) {
       logger.error('Error deleting supplier:', error);
       res.status(500).json({ error: 'Failed to delete supplier' });
+    }
+  });
+
+  // Barcode management
+  app.get('/api/business/:businessId/barcodes', authMiddleware, async (req, res) => {
+    try {
+      const { businessId } = req.params;
+      const userId = req.user?.id;
+      if (!userId) return res.status(401).json({ error: 'Unauthorized' });
+
+      const business = await storage.getBusiness(parseInt(businessId));
+      if (!business || business.ownerId !== userId) {
+        return res.status(403).json({ error: 'Access denied' });
+      }
+
+      const barcodes = await storage.getInventoryBarcodes(parseInt(businessId));
+      res.json(barcodes);
+    } catch (error: any) {
+      logger.error('Error getting barcodes:', error);
+      res.status(500).json({ error: 'Failed to get barcodes' });
+    }
+  });
+
+  app.post('/api/business/:businessId/barcodes', authMiddleware, async (req, res) => {
+    try {
+      const { businessId } = req.params;
+      const userId = req.user?.id;
+      if (!userId) return res.status(401).json({ error: 'Unauthorized' });
+
+      const business = await storage.getBusiness(parseInt(businessId));
+      if (!business || business.ownerId !== userId) {
+        return res.status(403).json({ error: 'Access denied' });
+      }
+
+      const { inventoryItemId, barcode, barcodeType } = req.body;
+      if (!inventoryItemId || !barcode) {
+        return res.status(400).json({ error: 'inventoryItemId and barcode are required' });
+      }
+
+      const created = await storage.createInventoryBarcode({
+        businessId: parseInt(businessId),
+        inventoryItemId,
+        barcode,
+        barcodeType: barcodeType || 'EAN13'
+      });
+
+      res.status(201).json(created);
+    } catch (error: any) {
+      logger.error('Error creating barcode:', error);
+      res.status(500).json({ error: 'Failed to create barcode' });
+    }
+  });
+
+  app.delete('/api/business/:businessId/barcodes/:id', authMiddleware, async (req, res) => {
+    try {
+      const { businessId, id } = req.params;
+      const userId = req.user?.id;
+      if (!userId) return res.status(401).json({ error: 'Unauthorized' });
+
+      const business = await storage.getBusiness(parseInt(businessId));
+      if (!business || business.ownerId !== userId) {
+        return res.status(403).json({ error: 'Access denied' });
+      }
+
+      await storage.deleteInventoryBarcode(parseInt(id));
+      res.json({ success: true, message: 'Barcode deleted' });
+    } catch (error: any) {
+      logger.error('Error deleting barcode:', error);
+      res.status(500).json({ error: 'Failed to delete barcode' });
     }
   });
 
@@ -15080,6 +15310,14 @@ app.post("/api/business/setup", async (req, res) => {
       const updatedReview = await storage.updateReview(parseInt(id), {
         ownerResponse: response,
         ownerResponseAt: new Date()
+      });
+
+      // Also insert into reviewResponses table for audit trail and detailed tracking
+      await storage.createReviewResponse({
+        reviewId: parseInt(id),
+        businessId: review.businessId,
+        responderId: userId!,
+        responseText: response
       });
 
       res.json(updatedReview);

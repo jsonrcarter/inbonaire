@@ -27,7 +27,9 @@ import {
   RefreshCw,
   BookOpen,
   Plus,
-  ArrowLeft
+  ArrowLeft,
+  Trash2,
+  Zap
 } from "lucide-react";
 import { format } from "date-fns";
 
@@ -89,6 +91,8 @@ export default function SupportDashboardPage() {
   const [newMessage, setNewMessage] = useState("");
   const [isArticleDialogOpen, setIsArticleDialogOpen] = useState(false);
   const [newArticle, setNewArticle] = useState({ title: "", content: "", category: "GENERAL", isPublished: true });
+  const [isCannedDialogOpen, setIsCannedDialogOpen] = useState(false);
+  const [newCannedResponse, setNewCannedResponse] = useState({ title: "", content: "", category: "general" });
 
   // Check access
   if (!user || !['SUPERADMIN', 'ADMIN', 'SUPPORT'].includes(user.role)) {
@@ -179,6 +183,41 @@ export default function SupportDashboardPage() {
     },
     onError: () => {
       toast({ title: "Failed to create article", variant: "destructive" });
+    }
+  });
+
+  // Fetch canned responses
+  const { data: cannedResponses = [], isLoading: cannedLoading } = useQuery<any[]>({
+    queryKey: ['/api/support/canned-responses']
+  });
+
+  // Create canned response mutation
+  const createCannedMutation = useMutation({
+    mutationFn: async (data: typeof newCannedResponse) => {
+      return await apiRequest('POST', '/api/support/canned-responses', data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/support/canned-responses'] });
+      setIsCannedDialogOpen(false);
+      setNewCannedResponse({ title: "", content: "", category: "general" });
+      toast({ title: "Canned response created" });
+    },
+    onError: () => {
+      toast({ title: "Failed to create canned response", variant: "destructive" });
+    }
+  });
+
+  // Delete canned response mutation
+  const deleteCannedMutation = useMutation({
+    mutationFn: async (id: number) => {
+      return await apiRequest('DELETE', `/api/support/canned-responses/${id}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/support/canned-responses'] });
+      toast({ title: "Canned response deleted" });
+    },
+    onError: () => {
+      toast({ title: "Failed to delete canned response", variant: "destructive" });
     }
   });
 
@@ -376,6 +415,7 @@ export default function SupportDashboardPage() {
                 <TabsList className="h-12">
                   <TabsTrigger value="overview" data-testid="tab-overview">Overview</TabsTrigger>
                   <TabsTrigger value="knowledge-base" data-testid="tab-knowledge-base">Knowledge Base</TabsTrigger>
+                  <TabsTrigger value="canned-responses" data-testid="tab-canned-responses">Canned Responses</TabsTrigger>
                 </TabsList>
               </div>
 
@@ -514,6 +554,114 @@ export default function SupportDashboardPage() {
                           <div className="flex items-center gap-4 mt-4 text-xs text-muted-foreground">
                             <span>{article.viewCount} views</span>
                             <span>{article.helpfulCount} helpful</span>
+                          </div>
+                        </CardContent>
+                      </Card>
+                    ))
+                  )}
+                </div>
+              </TabsContent>
+
+              <TabsContent value="canned-responses" className="flex-1 p-6">
+                <div className="flex items-center justify-between mb-6">
+                  <h2 className="text-xl font-semibold flex items-center gap-2">
+                    <Zap className="w-5 h-5" />
+                    Canned Responses
+                  </h2>
+                  <Dialog open={isCannedDialogOpen} onOpenChange={setIsCannedDialogOpen}>
+                    <DialogTrigger asChild>
+                      <Button data-testid="button-create-canned">
+                        <Plus className="w-4 h-4 mr-2" />
+                        Create Response
+                      </Button>
+                    </DialogTrigger>
+                    <DialogContent className="max-w-2xl">
+                      <DialogHeader>
+                        <DialogTitle>Create Canned Response</DialogTitle>
+                      </DialogHeader>
+                      <div className="space-y-4 py-4">
+                        <div>
+                          <label className="text-sm font-medium">Title</label>
+                          <Input
+                            value={newCannedResponse.title}
+                            onChange={(e) => setNewCannedResponse(prev => ({ ...prev, title: e.target.value }))}
+                            placeholder="Response title..."
+                            data-testid="input-canned-title"
+                          />
+                        </div>
+                        <div>
+                          <label className="text-sm font-medium">Category</label>
+                          <Select
+                            value={newCannedResponse.category}
+                            onValueChange={(value) => setNewCannedResponse(prev => ({ ...prev, category: value }))}
+                          >
+                            <SelectTrigger data-testid="select-canned-category">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="greeting">Greeting</SelectItem>
+                              <SelectItem value="closing">Closing</SelectItem>
+                              <SelectItem value="common-issue">Common Issue</SelectItem>
+                              <SelectItem value="billing">Billing</SelectItem>
+                              <SelectItem value="technical">Technical</SelectItem>
+                              <SelectItem value="general">General</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </div>
+                        <div>
+                          <label className="text-sm font-medium">Content</label>
+                          <Textarea
+                            value={newCannedResponse.content}
+                            onChange={(e) => setNewCannedResponse(prev => ({ ...prev, content: e.target.value }))}
+                            placeholder="Response content..."
+                            className="min-h-[150px]"
+                            data-testid="textarea-canned-content"
+                          />
+                        </div>
+                        <Button
+                          onClick={() => createCannedMutation.mutate(newCannedResponse)}
+                          disabled={!newCannedResponse.title || !newCannedResponse.content || createCannedMutation.isPending}
+                          className="w-full"
+                          data-testid="button-save-canned"
+                        >
+                          Create Response
+                        </Button>
+                      </div>
+                    </DialogContent>
+                  </Dialog>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {cannedLoading ? (
+                    <div className="col-span-full text-center text-muted-foreground py-8">Loading canned responses...</div>
+                  ) : cannedResponses.length === 0 ? (
+                    <div className="col-span-full text-center text-muted-foreground py-8">
+                      <Zap className="w-12 h-12 mx-auto mb-4 opacity-50" />
+                      <p>No canned responses yet. Create your first response to speed up support.</p>
+                    </div>
+                  ) : (
+                    cannedResponses.map((response: any) => (
+                      <Card key={response.id} data-testid={`canned-card-${response.id}`}>
+                        <CardHeader>
+                          <div className="flex items-center justify-between">
+                            <Badge variant="outline">{response.category}</Badge>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="text-destructive hover:text-destructive"
+                              onClick={() => deleteCannedMutation.mutate(response.id)}
+                              data-testid={`button-delete-canned-${response.id}`}
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </Button>
+                          </div>
+                          <CardTitle className="text-lg">{response.title}</CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                          <p className="text-sm text-muted-foreground line-clamp-3">{response.content}</p>
+                          <div className="flex items-center gap-2 mt-4 text-xs text-muted-foreground">
+                            <Zap className="w-3 h-3" />
+                            <span>{response.usageCount || 0} uses</span>
                           </div>
                         </CardContent>
                       </Card>

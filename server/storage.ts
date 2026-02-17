@@ -100,6 +100,8 @@ import {
   giftNotifications, GiftNotification, InsertGiftNotification,
   // Review Media
   reviewMedia, ReviewMedia, InsertReviewMedia,
+  // Review Responses
+  reviewResponses, ReviewResponse, InsertReviewResponse,
   // Admin Dashboard Tables
   disputes, Dispute, InsertDispute,
   disputeMessages, DisputeMessage, InsertDisputeMessage,
@@ -141,7 +143,14 @@ import {
   // Advertisements
   advertisements, Advertisement, InsertAdvertisement,
   // Happy Hour Listings
-  happyHourListings, HappyHourListing, InsertHappyHourListing
+  happyHourListings, HappyHourListing, InsertHappyHourListing,
+  // Support Canned Responses
+  supportCannedResponses,
+  // POS Transactions
+  posTransactions,
+  // Inventory Suppliers and Barcodes
+  inventorySuppliers,
+  inventoryBarcodes
 } from "@shared/schema";
 import expressSession from "express-session";
 import createMemoryStore from "memorystore";
@@ -258,6 +267,7 @@ export interface IStorage {
   getReviewsByBusiness(businessId: number): Promise<Review[]>;
   getBusinessAvgRating(businessId: number): Promise<number>;
   createReview(review: InsertReview): Promise<Review>;
+  createReviewResponse(reviewResponse: InsertReviewResponse): Promise<ReviewResponse>;
 
   // Favorite methods
   getFavoritesByUser(userId: number): Promise<Favorite[]>;
@@ -780,6 +790,15 @@ export interface IStorage {
   getAllSupportTickets(filters?: { status?: string; priority?: string; assignedTo?: number }): Promise<any[]>;
   getCannedResponses(): Promise<any[]>;
   createCannedResponse(response: any): Promise<any>;
+  updateCannedResponse(id: number, data: any): Promise<any>;
+  deleteCannedResponse(id: number): Promise<void>;
+  incrementCannedResponseUsage(id: number): Promise<void>;
+
+  // POS Transaction methods
+  createPosTransaction(transaction: any): Promise<any>;
+  getPosTransactionsByBusiness(businessId: number): Promise<any[]>;
+  getPosTransaction(id: number): Promise<any>;
+  updatePosTransactionStatus(id: number, status: string): Promise<any>;
 
   // Inventory enhancements
   getInventoryItemByBarcode(barcode: string): Promise<any>;
@@ -787,6 +806,9 @@ export interface IStorage {
   createBusinessSupplier(supplier: any): Promise<any>;
   updateBusinessSupplier(id: number, data: any): Promise<any>;
   deleteBusinessSupplier(id: number): Promise<void>;
+  getInventoryBarcodes(businessId: number): Promise<any[]>;
+  createInventoryBarcode(barcode: any): Promise<any>;
+  deleteInventoryBarcode(id: number): Promise<void>;
 
   // Review enhancements
   getReview(id: number): Promise<any>;
@@ -2040,6 +2062,11 @@ export class MemStorage implements IStorage {
     };
     this.reviews.set(id, newReview);
     return newReview;
+  }
+
+  async createReviewResponse(reviewResponse: InsertReviewResponse): Promise<ReviewResponse> {
+    // MemStorage doesn't support this advanced feature - should use database
+    throw new Error('createReviewResponse not implemented in MemStorage');
   }
 
   // Favorite methods
@@ -6017,6 +6044,14 @@ export class DatabaseStorage implements IStorage {
     return newReview;
   }
 
+  async createReviewResponse(reviewResponse: InsertReviewResponse): Promise<ReviewResponse> {
+    const [newResponse] = await db.insert(reviewResponses).values({
+      ...reviewResponse,
+      createdAt: new Date()
+    }).returning();
+    return newResponse;
+  }
+
   // Favorite methods
   async getFavoritesByUser(userId: number): Promise<Favorite[]> {
     return await db.select().from(favorites).where(eq(favorites.userId, userId));
@@ -8860,17 +8895,50 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getCannedResponses(): Promise<any[]> {
-    return db.select().from(knowledgeBaseArticles).where(eq(knowledgeBaseArticles.isPublished, true));
+    return db.select().from(supportCannedResponses).where(eq(supportCannedResponses.isActive, true)).orderBy(desc(supportCannedResponses.usageCount));
   }
 
   async createCannedResponse(response: any): Promise<any> {
-    const [created] = await db.insert(knowledgeBaseArticles).values({
+    const [created] = await db.insert(supportCannedResponses).values({
       title: response.title,
       content: response.content,
       category: response.category || 'general',
-      isPublished: true
+      createdBy: response.createdBy
     }).returning();
     return created;
+  }
+
+  async updateCannedResponse(id: number, data: any): Promise<any> {
+    const [updated] = await db.update(supportCannedResponses).set(data).where(eq(supportCannedResponses.id, id)).returning();
+    return updated;
+  }
+
+  async deleteCannedResponse(id: number): Promise<void> {
+    await db.delete(supportCannedResponses).where(eq(supportCannedResponses.id, id));
+  }
+
+  async incrementCannedResponseUsage(id: number): Promise<void> {
+    await db.update(supportCannedResponses).set({ usageCount: sql`${supportCannedResponses.usageCount} + 1` }).where(eq(supportCannedResponses.id, id));
+  }
+
+  // POS Transaction implementations
+  async createPosTransaction(transaction: any): Promise<any> {
+    const [created] = await db.insert(posTransactions).values(transaction).returning();
+    return created;
+  }
+
+  async getPosTransactionsByBusiness(businessId: number): Promise<any[]> {
+    return await db.select().from(posTransactions).where(eq(posTransactions.businessId, businessId)).orderBy(desc(posTransactions.createdAt));
+  }
+
+  async getPosTransaction(id: number): Promise<any> {
+    const [transaction] = await db.select().from(posTransactions).where(eq(posTransactions.id, id));
+    return transaction;
+  }
+
+  async updatePosTransactionStatus(id: number, status: string): Promise<any> {
+    const [updated] = await db.update(posTransactions).set({ status: status as any }).where(eq(posTransactions.id, id)).returning();
+    return updated;
   }
 
   // Inventory enhancements
@@ -8880,30 +8948,38 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getBusinessSuppliers(businessId: number): Promise<any[]> {
-    // Get unique suppliers from inventory items
-    const items = await db.select({
-      supplier: inventoryItems.supplier
-    }).from(inventoryItems)
-      .where(and(
-        eq(inventoryItems.businessId, businessId),
-        sql`${inventoryItems.supplier} IS NOT NULL`
-      ));
-    
-    const uniqueSuppliers = [...new Set(items.map(i => i.supplier).filter(Boolean))];
-    return uniqueSuppliers.map((name, index) => ({ id: index + 1, name, businessId }));
+    return db.select().from(inventorySuppliers)
+      .where(and(eq(inventorySuppliers.businessId, businessId), eq(inventorySuppliers.isActive, true)))
+      .orderBy(inventorySuppliers.name);
   }
 
   async createBusinessSupplier(supplier: any): Promise<any> {
-    // Since we don't have a dedicated suppliers table, we return a mock response
-    return { id: Date.now(), ...supplier };
+    const [created] = await db.insert(inventorySuppliers).values(supplier).returning();
+    return created;
   }
 
   async updateBusinessSupplier(id: number, data: any): Promise<any> {
-    return { id, ...data };
+    const [updated] = await db.update(inventorySuppliers).set(data).where(eq(inventorySuppliers.id, id)).returning();
+    return updated;
   }
 
   async deleteBusinessSupplier(id: number): Promise<void> {
-    // No-op since we don't have a dedicated suppliers table
+    await db.delete(inventorySuppliers).where(eq(inventorySuppliers.id, id));
+  }
+
+  async getInventoryBarcodes(businessId: number): Promise<any[]> {
+    return db.select().from(inventoryBarcodes)
+      .where(eq(inventoryBarcodes.businessId, businessId))
+      .orderBy(inventoryBarcodes.createdAt);
+  }
+
+  async createInventoryBarcode(barcode: any): Promise<any> {
+    const [created] = await db.insert(inventoryBarcodes).values(barcode).returning();
+    return created;
+  }
+
+  async deleteInventoryBarcode(id: number): Promise<void> {
+    await db.delete(inventoryBarcodes).where(eq(inventoryBarcodes.id, id));
   }
 
   // Product-Inventory Sync method
