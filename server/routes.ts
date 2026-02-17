@@ -4,9 +4,9 @@ import { storage } from "./storage";
 import { setupAuth, hashPassword } from "./auth";
 import { format, addDays, subDays, addHours } from "date-fns";
 import { z } from "zod";
-import { BusinessCategory, InsertReview, insertUserFeedbackSchema, insertSupportTicketSchema, insertDealSchema, insertCommunityChallengeSchema, floorPlanTables, menuItems, products as productsTable, happyHourListings, businesses, insertHappyHourListingSchema, insertEventSchema, eventPhotos, insertEventPhotoSchema } from "@shared/schema";
+import { BusinessCategory, InsertReview, insertUserFeedbackSchema, insertSupportTicketSchema, insertDealSchema, insertCommunityChallengeSchema, floorPlanTables, menuItems, products as productsTable, happyHourListings, businesses, insertHappyHourListingSchema, insertEventSchema, eventPhotos, insertEventPhotoSchema, rentalListings, rentalBookings } from "@shared/schema";
 import { db } from "./db";
-import { eq, and, count } from "drizzle-orm";
+import { eq, and, count, inArray } from "drizzle-orm";
 import multer from 'multer';
 import { uploadFile } from './cloud-storage';
 import { getVapidPublicKey, sendNewDealNotification, sendNewEventNotification, sendOrderStatusNotification } from "./push-notifications";
@@ -18252,6 +18252,144 @@ app.post("/api/business/setup", async (req, res) => {
     } catch (error: any) {
       logger.error('Error fetching business pools:', error);
       res.status(500).json({ error: 'Failed to fetch business pools' });
+    }
+  });
+
+  // ============ RENTAL LISTINGS ============
+
+  app.get("/api/rental-listings", async (req, res) => {
+    try {
+      const { businessId, category } = req.query;
+      const allListings = await db.select().from(rentalListings);
+      let filtered = allListings;
+      if (businessId) {
+        filtered = filtered.filter(l => l.businessId === parseInt(businessId as string));
+      }
+      if (category) {
+        filtered = filtered.filter(l => l.category === category);
+      }
+      res.json(filtered);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch rental listings" });
+    }
+  });
+
+  app.get("/api/rental-listings/:id", async (req, res) => {
+    try {
+      const [listing] = await db.select().from(rentalListings).where(eq(rentalListings.id, parseInt(req.params.id)));
+      if (!listing) return res.status(404).json({ message: "Rental listing not found" });
+      res.json(listing);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch rental listing" });
+    }
+  });
+
+  app.post("/api/rental-listings", async (req, res) => {
+    try {
+      const [listing] = await db.insert(rentalListings).values(req.body).returning();
+      res.status(201).json(listing);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to create rental listing" });
+    }
+  });
+
+  app.patch("/api/rental-listings/:id", async (req, res) => {
+    try {
+      const [listing] = await db.update(rentalListings)
+        .set({ ...req.body, updatedAt: new Date() })
+        .where(eq(rentalListings.id, parseInt(req.params.id)))
+        .returning();
+      if (!listing) return res.status(404).json({ message: "Rental listing not found" });
+      res.json(listing);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to update rental listing" });
+    }
+  });
+
+  app.delete("/api/rental-listings/:id", async (req, res) => {
+    try {
+      await db.delete(rentalListings).where(eq(rentalListings.id, parseInt(req.params.id)));
+      res.json({ success: true });
+    } catch (error) {
+      res.status(500).json({ message: "Failed to delete rental listing" });
+    }
+  });
+
+  // ============ RENTAL BOOKINGS ============
+
+  app.get("/api/rental-bookings/my", async (req, res) => {
+    try {
+      if (!req.isAuthenticated()) return res.status(401).json({ message: "Unauthorized" });
+      const userId = (req.user as any).id;
+      const bookings = await db.select().from(rentalBookings).where(eq(rentalBookings.userId, userId));
+      const listingIds = [...new Set(bookings.map(b => b.rentalListingId))];
+      const listings = listingIds.length > 0 
+        ? await db.select().from(rentalListings).where(inArray(rentalListings.id, listingIds))
+        : [];
+      const enriched = bookings.map(b => ({
+        ...b,
+        listing: listings.find(l => l.id === b.rentalListingId),
+      }));
+      res.json(enriched);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch rental bookings" });
+    }
+  });
+
+  app.get("/api/rental-bookings", async (req, res) => {
+    try {
+      const { businessId, userId, status } = req.query;
+      let allBookings = await db.select().from(rentalBookings);
+      if (businessId) {
+        allBookings = allBookings.filter(b => b.businessId === parseInt(businessId as string));
+      }
+      if (userId) {
+        allBookings = allBookings.filter(b => b.userId === parseInt(userId as string));
+      }
+      if (status) {
+        allBookings = allBookings.filter(b => b.status === status);
+      }
+      res.json(allBookings);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch rental bookings" });
+    }
+  });
+
+  app.post("/api/rental-bookings", async (req, res) => {
+    try {
+      const [booking] = await db.insert(rentalBookings).values(req.body).returning();
+      const [listing] = await db.select().from(rentalListings).where(eq(rentalListings.id, req.body.rentalListingId));
+      if (listing && listing.availableQuantity && listing.availableQuantity > 0) {
+        await db.update(rentalListings)
+          .set({ availableQuantity: listing.availableQuantity - 1 })
+          .where(eq(rentalListings.id, req.body.rentalListingId));
+      }
+      res.status(201).json(booking);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to create rental booking" });
+    }
+  });
+
+  app.patch("/api/rental-bookings/:id", async (req, res) => {
+    try {
+      const [booking] = await db.update(rentalBookings)
+        .set({ ...req.body, updatedAt: new Date() })
+        .where(eq(rentalBookings.id, parseInt(req.params.id)))
+        .returning();
+      if (req.body.status === 'COMPLETED' || req.body.status === 'CANCELLED') {
+        if (booking) {
+          const [listing] = await db.select().from(rentalListings).where(eq(rentalListings.id, booking.rentalListingId));
+          if (listing) {
+            await db.update(rentalListings)
+              .set({ availableQuantity: (listing.availableQuantity || 0) + 1 })
+              .where(eq(rentalListings.id, booking.rentalListingId));
+          }
+        }
+      }
+      if (!booking) return res.status(404).json({ message: "Rental booking not found" });
+      res.json(booking);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to update rental booking" });
     }
   });
 

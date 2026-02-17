@@ -12,7 +12,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Store, Clock, CheckCircle, XCircle, Package, ShoppingCart, Receipt, ClipboardList, UtensilsCrossed, Briefcase, Car, Ticket, CreditCard, Users, Plus, X, CalendarCheck, RefreshCcw, Pencil, Star, Minus, Trash2 } from "lucide-react";
+import { Store, Clock, CheckCircle, XCircle, Package, ShoppingCart, Receipt, ClipboardList, UtensilsCrossed, Briefcase, Car, Ticket, CreditCard, Users, Plus, X, CalendarCheck, RefreshCcw, Pencil, Star, Minus, Trash2, Key } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
@@ -246,6 +246,16 @@ export default function OrdersPage() {
 
   const { data: myBookings = [], isLoading: loadingBookings } = useQuery<any[]>({
     queryKey: ['/api/bookings'],
+    enabled: !!user,
+  });
+
+  const { data: myRentalBookings = [], isLoading: loadingRentals } = useQuery<any[]>({
+    queryKey: ['/api/rental-bookings/my'],
+    queryFn: async () => {
+      const res = await fetch('/api/rental-bookings/my', { credentials: 'include' });
+      if (!res.ok) return [];
+      return res.json();
+    },
     enabled: !!user,
   });
 
@@ -778,12 +788,12 @@ export default function OrdersPage() {
       
       <div className="container mx-auto px-4 py-6">
         <Tabs defaultValue="orders" className="w-full">
-          <TabsList className="grid w-full grid-cols-3 h-auto p-1 mb-4">
-            <TabsTrigger value="orders" className="flex items-center gap-2 py-3">
+          <TabsList className="grid w-full grid-cols-4 h-auto p-1 mb-4">
+            <TabsTrigger value="orders" className="flex items-center gap-1 py-3 text-xs">
               <ClipboardList className="h-4 w-4" />
-              <span>My Orders</span>
+              <span>Orders</span>
             </TabsTrigger>
-            <TabsTrigger value="bookings" className="flex items-center gap-2 py-3">
+            <TabsTrigger value="bookings" className="flex items-center gap-1 py-3 text-xs">
               <CalendarCheck className="h-4 w-4" />
               <span>Bookings</span>
               {myBookings.length > 0 && (
@@ -792,9 +802,18 @@ export default function OrdersPage() {
                 </Badge>
               )}
             </TabsTrigger>
-            <TabsTrigger value="tabs" className="flex items-center gap-2 py-3">
+            <TabsTrigger value="rentals" className="flex items-center gap-1 py-3 text-xs">
+              <Key className="h-4 w-4" />
+              <span>Rentals</span>
+              {myRentalBookings.length > 0 && (
+                <Badge variant="secondary" className="ml-1 h-5 w-5 p-0 flex items-center justify-center text-xs">
+                  {myRentalBookings.length}
+                </Badge>
+              )}
+            </TabsTrigger>
+            <TabsTrigger value="tabs" className="flex items-center gap-1 py-3 text-xs">
               <CreditCard className="h-4 w-4" />
-              <span>Open Tabs</span>
+              <span>Tabs</span>
               {allTabs.length > 0 && (
                 <Badge variant="secondary" className="ml-1 h-5 w-5 p-0 flex items-center justify-center text-xs">
                   {allTabs.length}
@@ -882,6 +901,104 @@ export default function OrdersPage() {
                     </CardContent>
                   </Card>
                 ))}
+              </div>
+            )}
+          </TabsContent>
+          
+          <TabsContent value="rentals">
+            {loadingRentals ? (
+              <div className="space-y-4">
+                {[1, 2].map((i) => (
+                  <Card key={i} className="animate-pulse">
+                    <CardContent className="p-4">
+                      <div className="h-4 bg-muted rounded w-3/4 mb-3"></div>
+                      <div className="h-3 bg-muted rounded w-1/2"></div>
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            ) : myRentalBookings.length === 0 ? (
+              <Card>
+                <CardContent className="text-center py-12">
+                  <Key className="h-16 w-16 mx-auto mb-4 opacity-20" />
+                  <p className="text-muted-foreground">No rentals yet</p>
+                  <p className="text-sm text-muted-foreground mt-1">
+                    Browse service businesses to rent vehicles, equipment, and more
+                  </p>
+                </CardContent>
+              </Card>
+            ) : (
+              <div className="space-y-4">
+                {myRentalBookings.map((rental: any) => {
+                  const statusColors: Record<string, string> = {
+                    PENDING: "bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400",
+                    CONFIRMED: "bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400",
+                    ACTIVE: "bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400",
+                    COMPLETED: "bg-gray-100 text-gray-800 dark:bg-gray-900/30 dark:text-gray-400",
+                    CANCELLED: "bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400",
+                  };
+                  const borderColor = rental.status === 'ACTIVE' ? 'border-l-green-500' : 
+                                      rental.status === 'CONFIRMED' ? 'border-l-blue-500' : 
+                                      rental.status === 'PENDING' ? 'border-l-yellow-500' : 'border-l-gray-300';
+                  return (
+                    <Card key={rental.id} className={`overflow-hidden border-l-4 ${borderColor}`}>
+                      <CardContent className="p-4">
+                        <div className="flex items-start justify-between mb-3">
+                          <div>
+                            <h3 className="font-semibold">{rental.listing?.name || `Rental #${rental.id}`}</h3>
+                            <p className="text-xs text-muted-foreground">
+                              {rental.listing?.category?.replace(/_/g, " ")}
+                            </p>
+                          </div>
+                          <Badge className={statusColors[rental.status] || ""}>
+                            {rental.status}
+                          </Badge>
+                        </div>
+                        <div className="grid grid-cols-2 gap-2 text-sm mb-3">
+                          <div>
+                            <span className="text-muted-foreground">Start:</span>{" "}
+                            <span className="font-medium">{new Date(rental.startDate).toLocaleDateString()}</span>
+                          </div>
+                          <div>
+                            <span className="text-muted-foreground">End:</span>{" "}
+                            <span className="font-medium">{new Date(rental.endDate).toLocaleDateString()}</span>
+                          </div>
+                        </div>
+                        <div className="flex items-center justify-between">
+                          <span className="text-lg font-bold text-primary">${rental.totalAmount}</span>
+                          {rental.depositAmount && (
+                            <span className="text-xs text-muted-foreground">Deposit: ${rental.depositAmount}</span>
+                          )}
+                        </div>
+                        {rental.pickupLocation && (
+                          <p className="text-xs text-muted-foreground mt-2">
+                            Pickup: {rental.pickupLocation}
+                          </p>
+                        )}
+                        {rental.notes && (
+                          <p className="text-xs text-muted-foreground mt-1 border-t pt-2">
+                            {rental.notes}
+                          </p>
+                        )}
+                        {rental.status === 'PENDING' && (
+                          <div className="bg-yellow-50 dark:bg-yellow-900/20 p-2 rounded mt-2">
+                            <p className="text-sm text-yellow-700 dark:text-yellow-400">
+                              Awaiting confirmation from the business
+                            </p>
+                          </div>
+                        )}
+                        {rental.status === 'ACTIVE' && (
+                          <div className="bg-green-50 dark:bg-green-900/20 p-2 rounded mt-2">
+                            <p className="text-sm text-green-700 dark:text-green-400 flex items-center gap-2">
+                              <CheckCircle className="h-4 w-4" />
+                              Currently rented - Return by {new Date(rental.endDate).toLocaleDateString()}
+                            </p>
+                          </div>
+                        )}
+                      </CardContent>
+                    </Card>
+                  );
+                })}
               </div>
             )}
           </TabsContent>

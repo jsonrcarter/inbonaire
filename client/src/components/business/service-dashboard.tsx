@@ -71,8 +71,9 @@ import {
 import { AddListingModal } from "@/components/add-listing-modal";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
-import { ShoppingCart, Car, Ticket } from "lucide-react";
+import { ShoppingCart, Car, Ticket, Key } from "lucide-react";
 import { useLanguage } from "@/hooks/use-language";
+import { RentalUploadForm } from "@/components/business/rental-upload-form";
 
 interface ServiceDashboardProps {
   businessAccount: any;
@@ -340,6 +341,10 @@ export function ServiceDashboard({ businessAccount, business, initialTab = "over
               <ClipboardList className="h-4 w-4" />
               My Challenges
             </TabsTrigger>
+            <TabsTrigger value="rentals" className="flex items-center gap-2">
+              <Key className="h-4 w-4" />
+              Rentals
+            </TabsTrigger>
             <TabsTrigger value="events" className="flex items-center gap-2">
               <Calendar className="h-4 w-4" />
               Events
@@ -357,6 +362,10 @@ export function ServiceDashboard({ businessAccount, business, initialTab = "over
             businessId={business?.id} 
             businessName={business?.name || ""}
           />
+        </TabsContent>
+
+        <TabsContent value="rentals">
+          <RentalManagementPanel businessId={business?.id} />
         </TabsContent>
 
         <TabsContent value="events">
@@ -878,6 +887,224 @@ export function ServiceDashboard({ businessAccount, business, initialTab = "over
           </DialogFooter>
         </DialogContent>
       </Dialog>
+    </div>
+  );
+}
+
+function RentalManagementPanel({ businessId }: { businessId: number }) {
+  const [showUploadForm, setShowUploadForm] = useState(false);
+  const { toast } = useToast();
+
+  const { data: rentals = [], isLoading } = useQuery<any[]>({
+    queryKey: ["/api/rental-listings", { businessId }],
+    queryFn: async () => {
+      const res = await fetch(`/api/rental-listings?businessId=${businessId}`);
+      if (!res.ok) throw new Error("Failed to fetch");
+      return res.json();
+    },
+    enabled: !!businessId,
+  });
+
+  const { data: rentalBookings = [] } = useQuery<any[]>({
+    queryKey: ["/api/rental-bookings", { businessId }],
+    queryFn: async () => {
+      const res = await fetch(`/api/rental-bookings?businessId=${businessId}`);
+      if (!res.ok) throw new Error("Failed to fetch");
+      return res.json();
+    },
+    enabled: !!businessId,
+  });
+
+  const toggleAvailabilityMutation = useMutation({
+    mutationFn: async ({ id, isAvailable }: { id: number; isAvailable: boolean }) => {
+      return apiRequest("PATCH", `/api/rental-listings/${id}`, { isAvailable });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/rental-listings", { businessId }] });
+      toast({ title: "Listing updated" });
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: async (id: number) => {
+      return apiRequest("DELETE", `/api/rental-listings/${id}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/rental-listings", { businessId }] });
+      toast({ title: "Listing removed" });
+    },
+  });
+
+  const updateBookingMutation = useMutation({
+    mutationFn: async ({ id, status }: { id: number; status: string }) => {
+      return apiRequest("PATCH", `/api/rental-bookings/${id}`, { status });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/rental-bookings", { businessId }] });
+      queryClient.invalidateQueries({ queryKey: ["/api/rental-listings", { businessId }] });
+      toast({ title: "Booking updated" });
+    },
+  });
+
+  const getStatusColor = (status: string) => {
+    const colors: Record<string, string> = {
+      PENDING: "bg-yellow-100 text-yellow-800",
+      CONFIRMED: "bg-blue-100 text-blue-800",
+      ACTIVE: "bg-green-100 text-green-800",
+      COMPLETED: "bg-gray-100 text-gray-800",
+      CANCELLED: "bg-red-100 text-red-800",
+    };
+    return colors[status] || "bg-gray-100 text-gray-800";
+  };
+
+  const activeBookings = rentalBookings.filter((b: any) => ["PENDING", "CONFIRMED", "ACTIVE"].includes(b.status));
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <div>
+          <h2 className="text-xl font-bold">Rental Listings</h2>
+          <p className="text-sm text-muted-foreground">{rentals.length} listings, {activeBookings.length} active bookings</p>
+        </div>
+        <Button onClick={() => setShowUploadForm(!showUploadForm)}>
+          {showUploadForm ? <XCircle className="h-4 w-4 mr-2" /> : <Plus className="h-4 w-4 mr-2" />}
+          {showUploadForm ? "Close Form" : "Add Rental"}
+        </Button>
+      </div>
+
+      {showUploadForm && (
+        <Card>
+          <CardHeader>
+            <CardTitle>New Rental Listing</CardTitle>
+            <CardDescription>Add a new item for rent</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <RentalUploadForm businessId={businessId} />
+          </CardContent>
+        </Card>
+      )}
+
+      {activeBookings.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Calendar className="h-5 w-5" />
+              Active Rental Bookings
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-3">
+              {activeBookings.map((booking: any) => {
+                const listing = rentals.find((r: any) => r.id === booking.rentalListingId);
+                return (
+                  <div key={booking.id} className="flex items-center justify-between p-4 border rounded-lg">
+                    <div className="flex-1">
+                      <p className="font-medium">{listing?.name || `Rental #${booking.rentalListingId}`}</p>
+                      <p className="text-sm text-muted-foreground">
+                        {new Date(booking.startDate).toLocaleDateString()} - {new Date(booking.endDate).toLocaleDateString()}
+                      </p>
+                      {booking.notes && <p className="text-xs text-muted-foreground mt-1">{booking.notes}</p>}
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <div className="text-right mr-2">
+                        <p className="font-medium">${booking.totalAmount}</p>
+                        <Badge className={getStatusColor(booking.status)}>{booking.status}</Badge>
+                      </div>
+                      {booking.status === "PENDING" && (
+                        <>
+                          <Button size="sm" variant="outline" onClick={() => updateBookingMutation.mutate({ id: booking.id, status: "CONFIRMED" })}>
+                            <CheckCircle className="h-4 w-4 mr-1" /> Confirm
+                          </Button>
+                          <Button size="sm" variant="outline" className="text-red-600" onClick={() => updateBookingMutation.mutate({ id: booking.id, status: "CANCELLED" })}>
+                            <XCircle className="h-4 w-4" />
+                          </Button>
+                        </>
+                      )}
+                      {booking.status === "CONFIRMED" && (
+                        <Button size="sm" onClick={() => updateBookingMutation.mutate({ id: booking.id, status: "ACTIVE" })}>
+                          Mark Active
+                        </Button>
+                      )}
+                      {booking.status === "ACTIVE" && (
+                        <Button size="sm" onClick={() => updateBookingMutation.mutate({ id: booking.id, status: "COMPLETED" })}>
+                          Mark Returned
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {isLoading ? (
+        <div className="text-center py-8 text-muted-foreground">Loading rentals...</div>
+      ) : rentals.length === 0 ? (
+        <Card>
+          <CardContent className="py-12 text-center">
+            <Key className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
+            <h3 className="font-medium mb-2">No Rental Listings</h3>
+            <p className="text-muted-foreground mb-4">Add your first rental item to get started</p>
+            <Button onClick={() => setShowUploadForm(true)}>
+              <Plus className="h-4 w-4 mr-2" /> Add Rental
+            </Button>
+          </CardContent>
+        </Card>
+      ) : (
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+          {rentals.map((rental: any) => (
+            <Card key={rental.id}>
+              <CardContent className="p-4">
+                <div className="flex items-start justify-between mb-2">
+                  <div>
+                    <p className="font-medium">{rental.name}</p>
+                    <p className="text-xs text-muted-foreground">{rental.category?.replace(/_/g, " ")}</p>
+                  </div>
+                  <Badge variant={rental.isAvailable ? "default" : "secondary"}>
+                    {rental.isAvailable ? "Available" : "Unavailable"}
+                  </Badge>
+                </div>
+                <div className="space-y-1 mb-3">
+                  <p className="text-lg font-bold">${rental.dailyRate}/day</p>
+                  {rental.weeklyRate && <p className="text-sm text-muted-foreground">${rental.weeklyRate}/week</p>}
+                  {rental.monthlyRate && <p className="text-sm text-muted-foreground">${rental.monthlyRate}/month</p>}
+                </div>
+                {rental.description && <p className="text-sm text-muted-foreground line-clamp-2 mb-3">{rental.description}</p>}
+                <div className="flex flex-wrap gap-1 mb-3">
+                  {rental.features?.slice(0, 4).map((f: string) => (
+                    <Badge key={f} variant="outline" className="text-xs">{f}</Badge>
+                  ))}
+                  {rental.features?.length > 4 && <Badge variant="outline" className="text-xs">+{rental.features.length - 4}</Badge>}
+                </div>
+                <div className="flex items-center justify-between text-xs text-muted-foreground mb-3">
+                  <span>Qty: {rental.availableQuantity}/{rental.quantity}</span>
+                  {rental.requiresDeposit && <span>Deposit: ${rental.depositAmount}</span>}
+                </div>
+                <div className="flex gap-2">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="flex-1"
+                    onClick={() => toggleAvailabilityMutation.mutate({ id: rental.id, isAvailable: !rental.isAvailable })}
+                  >
+                    {rental.isAvailable ? "Pause" : "Activate"}
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="text-red-600"
+                    onClick={() => deleteMutation.mutate(rental.id)}
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

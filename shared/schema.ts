@@ -3721,3 +3721,70 @@ export const insertTipAllocationSchema = createInsertSchema(tipAllocations).omit
 
 export type TipAllocation = typeof tipAllocations.$inferSelect;
 export type InsertTipAllocation = z.infer<typeof insertTipAllocationSchema>;
+
+// ==================== RENTAL LISTINGS ====================
+
+export const rentalListings = pgTable("rental_listings", {
+  id: serial("id").primaryKey(),
+  businessId: integer("business_id").notNull(),
+  name: text("name").notNull(),
+  description: text("description"),
+  category: text("category").notNull(),
+  dailyRate: decimal("daily_rate", { precision: 10, scale: 2 }).notNull(),
+  weeklyRate: decimal("weekly_rate", { precision: 10, scale: 2 }),
+  monthlyRate: decimal("monthly_rate", { precision: 10, scale: 2 }),
+  depositAmount: decimal("deposit_amount", { precision: 10, scale: 2 }),
+  isAvailable: boolean("is_available").default(true),
+  photos: text("photos").array(),
+  features: text("features").array(),
+  specifications: json("specifications"),
+  location: text("location"),
+  minRentalDays: integer("min_rental_days").default(1),
+  maxRentalDays: integer("max_rental_days"),
+  insuranceIncluded: boolean("insurance_included").default(false),
+  insuranceFee: decimal("insurance_fee", { precision: 10, scale: 2 }),
+  requiresDeposit: boolean("requires_deposit").default(true),
+  rules: text("rules"),
+  quantity: integer("quantity").default(1),
+  availableQuantity: integer("available_quantity").default(1),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertRentalListingSchema = createInsertSchema(rentalListings).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type RentalListing = typeof rentalListings.$inferSelect;
+export type InsertRentalListing = z.infer<typeof insertRentalListingSchema>;
+
+// ==================== RENTAL BOOKINGS ====================
+
+export const rentalBookings = pgTable("rental_bookings", {
+  id: serial("id").primaryKey(),
+  rentalListingId: integer("rental_listing_id").notNull(),
+  businessId: integer("business_id").notNull(),
+  userId: integer("user_id").notNull(),
+  startDate: timestamp("start_date").notNull(),
+  endDate: timestamp("end_date").notNull(),
+  totalAmount: decimal("total_amount", { precision: 10, scale: 2 }).notNull(),
+  depositAmount: decimal("deposit_amount", { precision: 10, scale: 2 }),
+  depositStatus: text("deposit_status").default("PENDING"),
+  status: text("status").default("PENDING"),
+  notes: text("notes"),
+  pickupLocation: text("pickup_location"),
+  returnLocation: text("return_location"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertRentalBookingSchema = createInsertSchema(rentalBookings).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type RentalBooking = typeof rentalBookings.$inferSelect;
+export type InsertRentalBooking = z.infer<typeof insertRentalBookingSchema>;

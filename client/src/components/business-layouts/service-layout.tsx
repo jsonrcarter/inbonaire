@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { useCartStore } from "@/lib/cart-store";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -214,6 +216,42 @@ export function ServiceLayout({
   const [scheduleServiceId, setScheduleServiceId] = useState<number | undefined>(undefined);
   const [scheduleDealPrice, setScheduleDealPrice] = useState<number | undefined>(undefined);
   const [scheduleDealName, setScheduleDealName] = useState<string | undefined>(undefined);
+  const [showRentalBooking, setShowRentalBooking] = useState(false);
+  const [selectedRental, setSelectedRental] = useState<any>(null);
+  const [rentalStartDate, setRentalStartDate] = useState("");
+  const [rentalEndDate, setRentalEndDate] = useState("");
+  const [rentalNotes, setRentalNotes] = useState("");
+
+  const { data: rentalListings = [] } = useQuery<any[]>({
+    queryKey: ["/api/rental-listings", { businessId: business.id }],
+    queryFn: async () => {
+      const res = await fetch(`/api/rental-listings?businessId=${business.id}`);
+      if (!res.ok) throw new Error("Failed to fetch");
+      return res.json();
+    },
+    enabled: !!business.id,
+  });
+
+  const availableRentals = rentalListings.filter((r: any) => r.isAvailable && (r.availableQuantity || 0) > 0);
+
+  const createRentalBookingMutation = useMutation({
+    mutationFn: async (data: any) => {
+      return apiRequest("POST", "/api/rental-bookings", data);
+    },
+    onSuccess: () => {
+      toast({ title: "Rental Booked!", description: "Your rental request has been submitted. The business will confirm shortly." });
+      setShowRentalBooking(false);
+      setSelectedRental(null);
+      setRentalStartDate("");
+      setRentalEndDate("");
+      setRentalNotes("");
+      queryClient.invalidateQueries({ queryKey: ["/api/rental-listings", { businessId: business.id }] });
+      queryClient.invalidateQueries({ queryKey: ["/api/rental-bookings"] });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to book rental. Please try again.", variant: "destructive" });
+    },
+  });
   
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -808,6 +846,180 @@ export function ServiceLayout({
           </CardContent>
         </Card>
       )}
+
+      {/* Rental Listings Section */}
+      {availableRentals.length > 0 && (
+        <Card>
+          <CardHeader>
+            <div className="flex items-center gap-2">
+              <Settings className="h-5 w-5" />
+              <CardTitle>Available Rentals</CardTitle>
+            </div>
+            <CardDescription>
+              Browse and book rental items
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="grid gap-4 md:grid-cols-2">
+              {availableRentals.map((rental: any) => (
+                <div
+                  key={rental.id}
+                  className="border rounded-lg p-4 hover:shadow-md transition-shadow"
+                >
+                  <div className="flex items-start justify-between mb-2">
+                    <div>
+                      <h4 className="font-semibold">{rental.name}</h4>
+                      <p className="text-xs text-muted-foreground">
+                        {rental.category?.replace(/_/g, " ")}
+                      </p>
+                    </div>
+                    <Badge variant="outline" className="text-green-600 border-green-300 bg-green-50 dark:bg-green-900/20">
+                      {rental.availableQuantity} available
+                    </Badge>
+                  </div>
+                  {rental.description && (
+                    <p className="text-sm text-muted-foreground mb-3 line-clamp-2">{rental.description}</p>
+                  )}
+                  <div className="flex items-baseline gap-3 mb-3">
+                    <span className="text-lg font-bold text-primary">${rental.dailyRate}/day</span>
+                    {rental.weeklyRate && (
+                      <span className="text-sm text-muted-foreground">${rental.weeklyRate}/week</span>
+                    )}
+                    {rental.monthlyRate && (
+                      <span className="text-sm text-muted-foreground">${rental.monthlyRate}/mo</span>
+                    )}
+                  </div>
+                  {rental.features && rental.features.length > 0 && (
+                    <div className="flex flex-wrap gap-1 mb-3">
+                      {rental.features.slice(0, 5).map((f: string) => (
+                        <Badge key={f} variant="secondary" className="text-xs">{f}</Badge>
+                      ))}
+                      {rental.features.length > 5 && (
+                        <Badge variant="secondary" className="text-xs">+{rental.features.length - 5}</Badge>
+                      )}
+                    </div>
+                  )}
+                  <div className="flex items-center gap-2 text-xs text-muted-foreground mb-3">
+                    {rental.minRentalDays > 1 && <span>Min: {rental.minRentalDays} days</span>}
+                    {rental.requiresDeposit && rental.depositAmount && (
+                      <span>Deposit: ${rental.depositAmount}</span>
+                    )}
+                    {rental.insuranceIncluded && <span>Insurance included</span>}
+                  </div>
+                  <Button
+                    className="w-full"
+                    onClick={() => {
+                      if (!user) {
+                        toast({ title: "Sign in Required", description: "Please sign in to book rentals", variant: "destructive" });
+                        return;
+                      }
+                      setSelectedRental(rental);
+                      setShowRentalBooking(true);
+                    }}
+                  >
+                    <Calendar className="h-4 w-4 mr-2" />
+                    Book This Rental
+                  </Button>
+                </div>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Rental Booking Dialog */}
+      <Dialog open={showRentalBooking} onOpenChange={setShowRentalBooking}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Book Rental</DialogTitle>
+          </DialogHeader>
+          {selectedRental && (
+            <div className="space-y-4">
+              <div className="p-3 bg-muted/50 rounded-lg">
+                <h4 className="font-semibold">{selectedRental.name}</h4>
+                <p className="text-sm text-muted-foreground">${selectedRental.dailyRate}/day</p>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <Label>Start Date</Label>
+                  <Input
+                    type="date"
+                    value={rentalStartDate}
+                    onChange={(e) => setRentalStartDate(e.target.value)}
+                    min={new Date().toISOString().split('T')[0]}
+                  />
+                </div>
+                <div>
+                  <Label>End Date</Label>
+                  <Input
+                    type="date"
+                    value={rentalEndDate}
+                    onChange={(e) => setRentalEndDate(e.target.value)}
+                    min={rentalStartDate || new Date().toISOString().split('T')[0]}
+                  />
+                </div>
+              </div>
+              {rentalStartDate && rentalEndDate && (
+                <div className="p-3 bg-blue-50 dark:bg-blue-950/30 rounded-lg text-sm">
+                  <div className="flex justify-between">
+                    <span>Duration:</span>
+                    <span className="font-medium">
+                      {Math.ceil((new Date(rentalEndDate).getTime() - new Date(rentalStartDate).getTime()) / (1000 * 60 * 60 * 24))} days
+                    </span>
+                  </div>
+                  <div className="flex justify-between mt-1">
+                    <span>Estimated Total:</span>
+                    <span className="font-bold text-primary">
+                      ${(Math.ceil((new Date(rentalEndDate).getTime() - new Date(rentalStartDate).getTime()) / (1000 * 60 * 60 * 24)) * Number(selectedRental.dailyRate)).toFixed(2)}
+                    </span>
+                  </div>
+                  {selectedRental.requiresDeposit && selectedRental.depositAmount && (
+                    <div className="flex justify-between mt-1 text-muted-foreground">
+                      <span>+ Security Deposit:</span>
+                      <span>${selectedRental.depositAmount}</span>
+                    </div>
+                  )}
+                </div>
+              )}
+              <div>
+                <Label>Notes (optional)</Label>
+                <Input
+                  placeholder="Any special requests..."
+                  value={rentalNotes}
+                  onChange={(e) => setRentalNotes(e.target.value)}
+                />
+              </div>
+              {selectedRental.rules && (
+                <div className="p-3 bg-amber-50 dark:bg-amber-950/30 rounded-lg">
+                  <p className="text-xs font-medium mb-1">Rental Terms:</p>
+                  <p className="text-xs text-muted-foreground">{selectedRental.rules}</p>
+                </div>
+              )}
+              <Button
+                className="w-full"
+                disabled={!rentalStartDate || !rentalEndDate || createRentalBookingMutation.isPending}
+                onClick={() => {
+                  const days = Math.ceil((new Date(rentalEndDate).getTime() - new Date(rentalStartDate).getTime()) / (1000 * 60 * 60 * 24));
+                  createRentalBookingMutation.mutate({
+                    rentalListingId: selectedRental.id,
+                    businessId: business.id,
+                    userId: user?.id,
+                    startDate: new Date(rentalStartDate).toISOString(),
+                    endDate: new Date(rentalEndDate).toISOString(),
+                    totalAmount: (days * Number(selectedRental.dailyRate)).toFixed(2),
+                    depositAmount: selectedRental.requiresDeposit ? selectedRental.depositAmount : null,
+                    notes: rentalNotes || null,
+                    pickupLocation: selectedRental.location || business.address,
+                    returnLocation: selectedRental.location || business.address,
+                  });
+                }}
+              >
+                {createRentalBookingMutation.isPending ? "Booking..." : "Confirm Booking"}
+              </Button>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
 
       {/* Photo Gallery */}
       <Card>
