@@ -2745,11 +2745,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
         </html>
       `;
 
-      try {
-        await sendEmail(user.email, `inBonaire Verification Code: ${code}`, emailHtml);
+      const emailSent = await sendEmail(user.email, `inBonaire Verification Code: ${code}`, emailHtml);
+      if (emailSent) {
         logger.info(`Verification code sent to ${user.email} for action: ${action}`);
-      } catch (emailError) {
-        logger.error('Failed to send verification email, falling back to console:', emailError);
+      } else {
+        logger.error(`Failed to send verification email to ${user.email}, falling back to console`);
         console.log(`[SECURITY] Verification code for user ${userId} (${user.email}): ${code}`);
       }
 
