@@ -35,7 +35,6 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { Loader2, Search, Send, Megaphone, DollarSign, Building2, RefreshCw, ArrowLeft, MessageSquare } from "lucide-react";
-import { Link } from "wouter";
 
 interface BusinessCredit {
   businessId: number;
@@ -190,12 +189,10 @@ export default function AdminCreditsPage() {
     <div className="min-h-screen bg-background">
       <div className="max-w-7xl mx-auto px-6 py-8">
         <div className="mb-8">
-          <Link href="/profile">
-            <Button variant="ghost" size="sm" className="mb-4" data-testid="link-back-profile">
-              <ArrowLeft className="h-4 w-4 mr-2" />
-              Back to Dashboard
-            </Button>
-          </Link>
+          <Button variant="ghost" size="sm" className="mb-4" data-testid="link-back-profile" onClick={() => window.history.back()}>
+            <ArrowLeft className="h-4 w-4 mr-2" />
+            Back to Dashboard
+          </Button>
           <div className="flex items-center justify-between">
             <div>
               <h1 className="text-3xl font-bold tracking-tight" data-testid="text-page-title">

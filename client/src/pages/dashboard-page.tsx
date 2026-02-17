@@ -57,6 +57,7 @@ import { OrderHistoryPopup } from "@/components/order-history-popup";
 import { format, formatDistanceToNow } from "date-fns";
 import { useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
 
 // Notifications Section Component
 function NotificationsSection() {
@@ -275,6 +276,7 @@ export default function DashboardPage() {
   const { user, isLoading, logoutMutation } = useAuth();
   const [, navigate] = useLocation();
   const { friends, isLoadingFriends } = useFriends();
+  const { toast } = useToast();
 
   // Check URL parameters for initial tab
   const urlParams = new URLSearchParams(window.location.search);
@@ -420,6 +422,32 @@ export default function DashboardPage() {
       }
     }
   }, [bookings]);
+
+  const acceptGiftMutation = useMutation({
+    mutationFn: async (giftId: number) => {
+      return apiRequest('POST', `/api/gifts/${giftId}/accept`);
+    },
+    onSuccess: () => {
+      toast({ title: "Gift Accepted", description: "The gift has been added to your account." });
+      queryClient.invalidateQueries({ queryKey: ['/api/gifts/pending'] });
+    },
+    onError: (error: any) => {
+      toast({ title: "Error", description: error.message || "Failed to accept gift.", variant: "destructive" });
+    },
+  });
+
+  const declineGiftMutation = useMutation({
+    mutationFn: async (giftId: number) => {
+      return apiRequest('POST', `/api/gifts/${giftId}/decline`);
+    },
+    onSuccess: () => {
+      toast({ title: "Gift Declined", description: "The gift has been declined." });
+      queryClient.invalidateQueries({ queryKey: ['/api/gifts/pending'] });
+    },
+    onError: (error: any) => {
+      toast({ title: "Error", description: error.message || "Failed to decline gift.", variant: "destructive" });
+    },
+  });
 
   const handleLogout = () => {
     logoutMutation.mutate(undefined, {
@@ -1387,10 +1415,10 @@ export default function DashboardPage() {
                     <Wallet className="h-12 w-12 text-primary opacity-80" />
                   </div>
                   <div className="flex gap-2">
-                    <Button className="flex-1" data-testid="button-add-funds">
+                    <Button className="flex-1" data-testid="button-add-funds" onClick={() => { navigate('/profile?tab=wallet'); toast({ title: "Add Funds", description: "Navigate to your wallet to add funds." }); }}>
                       Add Funds
                     </Button>
-                    <Button variant="outline" className="flex-1" data-testid="button-withdraw">
+                    <Button variant="outline" className="flex-1" data-testid="button-withdraw" onClick={() => toast({ title: "Withdraw", description: "Withdrawal feature coming soon. Please contact support for assistance." })}>
                       Withdraw
                     </Button>
                   </div>
@@ -1417,7 +1445,7 @@ export default function DashboardPage() {
                     </Card>
                     <p className="text-sm">No payment methods added</p>
                     <p className="text-xs mt-1">Add a credit or debit card to use with inWallet</p>
-                    <Button variant="outline" className="mt-4" data-testid="button-add-payment-method">
+                    <Button variant="outline" className="mt-4" data-testid="button-add-payment-method" onClick={() => toast({ title: "Add Payment Method", description: "Payment method setup coming soon. Stay tuned!" })}>
                       Add Payment Method
                     </Button>
                   </div>
@@ -1563,11 +1591,11 @@ export default function DashboardPage() {
                         <Badge variant="secondary" className="mt-2 text-xs">{gift.status || 'Pending'}</Badge>
                       </div>
                       <div className="flex gap-2">
-                        <Button size="sm" className="flex-1" data-testid={`accept-gift-${gift.id}`}>
+                        <Button size="sm" className="flex-1" data-testid={`accept-gift-${gift.id}`} onClick={() => acceptGiftMutation.mutate(gift.id)} disabled={acceptGiftMutation.isPending}>
                           <CheckCircle2 className="h-4 w-4 mr-1" />
                           Accept
                         </Button>
-                        <Button size="sm" variant="outline" className="flex-1" data-testid={`decline-gift-${gift.id}`}>
+                        <Button size="sm" variant="outline" className="flex-1" data-testid={`decline-gift-${gift.id}`} onClick={() => declineGiftMutation.mutate(gift.id)} disabled={declineGiftMutation.isPending}>
                           <XCircle className="h-4 w-4 mr-1" />
                           Decline
                         </Button>

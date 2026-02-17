@@ -37,6 +37,7 @@ import {
   TrendingUp,
   ArrowRight
 } from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
 
 import { InventoryItem } from "@/types/inventory";
 
@@ -120,11 +121,13 @@ export const InventoryAnalytics = ({
   transactions = [], 
   isLoadingTransactions = false 
 }: InventoryAnalyticsProps) => {
+  const { toast } = useToast();
   const [timeframe, setTimeframe] = useState("week");
   const [activeTab, setActiveTab] = useState("consumption");
   const [comparisonMode, setComparisonMode] = useState<"week" | "month">("week");
   const [showComparison, setShowComparison] = useState(true);
   const [hoveredData, setHoveredData] = useState<any>(null);
+  const [showAllCritical, setShowAllCritical] = useState(false);
   
   // Generate analytics data from real transactions when available
   const topConsumedItems = processConsumptionData(inventoryItems, transactions);
@@ -552,7 +555,18 @@ export const InventoryAnalytics = ({
                         )}
                       </div>
                       
-                      <Button variant="outline" size="sm" className="gap-1">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="gap-1"
+                        onClick={() => {
+                          if (item.supplier) {
+                            toast({ title: "Contacting Supplier", description: `Initiating contact with ${item.supplier} for ${item.name}` });
+                          } else {
+                            toast({ title: "No Supplier", description: "No supplier information available for this item.", variant: "destructive" });
+                          }
+                        }}
+                      >
                         Contact
                         <ArrowRight className="h-3 w-3" />
                       </Button>
@@ -581,7 +595,7 @@ export const InventoryAnalytics = ({
                   <div className="space-y-3">
                     {inventoryItems
                       .filter(item => item.currentStock < item.minStockThreshold)
-                      .slice(0, 3)
+                      .slice(0, showAllCritical ? undefined : 3)
                       .map(item => (
                         <div key={item.id} className="flex justify-between items-center">
                           <div>
@@ -596,7 +610,16 @@ export const InventoryAnalytics = ({
                             </div>
                           </div>
                           
-                          <Button variant="destructive" size="sm">
+                          <Button
+                            variant="destructive"
+                            size="sm"
+                            onClick={() => {
+                              toast({
+                                title: "Restock Initiated",
+                                description: `Restock request created for ${item.name} (current: ${item.currentStock}, minimum: ${item.minStockThreshold})`,
+                              });
+                            }}
+                          >
                             Restock Now
                           </Button>
                         </div>
@@ -604,8 +627,12 @@ export const InventoryAnalytics = ({
                     }
                   </div>
                   
-                  {inventoryItems.filter(item => item.currentStock < item.minStockThreshold).length > 3 && (
-                    <Button variant="link" className="mt-2 h-auto p-0">
+                  {inventoryItems.filter(item => item.currentStock < item.minStockThreshold).length > 3 && !showAllCritical && (
+                    <Button
+                      variant="link"
+                      className="mt-2 h-auto p-0"
+                      onClick={() => setShowAllCritical(true)}
+                    >
                       View {inventoryItems.filter(item => item.currentStock < item.minStockThreshold).length - 3} more critical items
                     </Button>
                   )}

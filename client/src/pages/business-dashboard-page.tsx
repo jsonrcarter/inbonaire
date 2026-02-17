@@ -697,7 +697,7 @@ export default function BusinessDashboardPage() {
                           <p className="text-sm text-muted-foreground mb-4">
                             Featured weekly promotion in deals section
                           </p>
-                          <Button variant="outline" className="w-full">Create Deal</Button>
+                          <Button variant="outline" className="w-full" onClick={() => setActiveTab("marketing")}>Create Deal</Button>
                         </CardContent>
                       </Card>
 
@@ -715,7 +715,7 @@ export default function BusinessDashboardPage() {
                           <p className="text-sm text-muted-foreground mb-4">
                             Time-based special offers and discounts
                           </p>
-                          <Button variant="outline" className="w-full">Set Happy Hour</Button>
+                          <Button variant="outline" className="w-full" onClick={() => setActiveTab("marketing")}>Set Happy Hour</Button>
                         </CardContent>
                       </Card>
 
@@ -733,7 +733,7 @@ export default function BusinessDashboardPage() {
                           <p className="text-sm text-muted-foreground mb-4">
                             Highlight your business in the feed
                           </p>
-                          <Button variant="outline" className="w-full">Create Post</Button>
+                          <Button variant="outline" className="w-full" onClick={() => setActiveTab("marketing")}>Create Post</Button>
                         </CardContent>
                       </Card>
                     </div>
@@ -750,7 +750,7 @@ export default function BusinessDashboardPage() {
                           <Image className="h-16 w-16 mx-auto mb-4 text-muted-foreground opacity-50" />
                           <h3 className="text-lg font-semibold mb-2">No Photos Yet</h3>
                           <p className="text-muted-foreground mb-4">Upload photos to showcase your business</p>
-                          <Button variant="outline">
+                          <Button variant="outline" onClick={() => setActiveTab("media")}>
                             <Upload className="h-4 w-4 mr-2" />
                             Upload Photos
                           </Button>
@@ -778,7 +778,7 @@ export default function BusinessDashboardPage() {
                               </div>
                               <h4 className="font-semibold mb-1">Logo / Profile</h4>
                               <p className="text-xs text-muted-foreground mb-3">Square image, 400x400px</p>
-                              <Button variant="outline" size="sm" className="w-full">Upload</Button>
+                              <Button variant="outline" size="sm" className="w-full" onClick={() => { toast({ title: "Upload Logo", description: "Use the Media tab to upload your logo" }); setActiveTab("media"); }}>Upload</Button>
                             </CardContent>
                           </Card>
                           <Card className="border">
@@ -788,7 +788,7 @@ export default function BusinessDashboardPage() {
                               </div>
                               <h4 className="font-semibold mb-1">Cover Image</h4>
                               <p className="text-xs text-muted-foreground mb-3">Wide image, 1200x400px</p>
-                              <Button variant="outline" size="sm" className="w-full">Upload</Button>
+                              <Button variant="outline" size="sm" className="w-full" onClick={() => { toast({ title: "Upload Cover Image", description: "Use the Media tab to upload your cover image" }); setActiveTab("media"); }}>Upload</Button>
                             </CardContent>
                           </Card>
                           <Card className="border">
@@ -798,7 +798,7 @@ export default function BusinessDashboardPage() {
                               </div>
                               <h4 className="font-semibold mb-1">Chef Photo</h4>
                               <p className="text-xs text-muted-foreground mb-3">Portrait image, 400x500px</p>
-                              <Button variant="outline" size="sm" className="w-full">Upload</Button>
+                              <Button variant="outline" size="sm" className="w-full" onClick={() => { toast({ title: "Upload Chef Photo", description: "Use the Media tab to upload the chef photo" }); setActiveTab("media"); }}>Upload</Button>
                             </CardContent>
                           </Card>
                         </div>

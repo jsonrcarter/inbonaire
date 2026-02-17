@@ -255,7 +255,7 @@ export default function HomePage() {
                 <p className="text-sm">Find local businesses across Bonaire</p>
               </div>
               <div className="absolute top-0 right-0 p-3">
-                <Button variant="default" size="sm" className="shadow-lg">
+                <Button variant="default" size="sm" className="shadow-lg" onClick={(e) => { e.stopPropagation(); openFullMap(); }}>
                   <Navigation className="mr-1 h-4 w-4" /> Open Full Map
                 </Button>
               </div>

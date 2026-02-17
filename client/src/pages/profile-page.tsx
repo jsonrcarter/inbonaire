@@ -1074,7 +1074,7 @@ export default function ProfilePage() {
                 <Heart className="h-6 w-6 mx-auto mb-2 text-red-500" />
                 <p className="text-2xl font-bold">{favorites.length}</p>
                 <p className="text-xs text-muted-foreground">{t('profile.favorites')}</p>
-                <Button variant="link" size="sm" className="mt-2 p-0 h-auto text-xs">
+                <Button variant="link" size="sm" className="mt-2 p-0 h-auto text-xs" onClick={(e) => { e.stopPropagation(); setShowFavoritesPopup(true); }}>
                   Open Favorites
                 </Button>
               </Card>
@@ -1086,7 +1086,7 @@ export default function ProfilePage() {
                 <Star className="h-6 w-6 mx-auto mb-2 text-amber-500" />
                 <p className="text-2xl font-bold">{wishlistItems.length}</p>
                 <p className="text-xs text-muted-foreground">Wishlist</p>
-                <Button variant="link" size="sm" className="mt-2 p-0 h-auto text-xs">
+                <Button variant="link" size="sm" className="mt-2 p-0 h-auto text-xs" onClick={(e) => { e.stopPropagation(); setShowWishlistPopup(true); }}>
                   Open Wishlist
                 </Button>
               </Card>
@@ -1098,7 +1098,7 @@ export default function ProfilePage() {
                 <Trophy className="h-6 w-6 mx-auto mb-2 text-yellow-500" />
                 <p className="text-2xl font-bold">{challenges.length}</p>
                 <p className="text-xs text-muted-foreground">Challenges</p>
-                <Button variant="link" size="sm" className="mt-2 p-0 h-auto text-xs">
+                <Button variant="link" size="sm" className="mt-2 p-0 h-auto text-xs" onClick={(e) => { e.stopPropagation(); setShowChallengesPopup(true); }}>
                   Browse Challenges
                 </Button>
               </Card>
@@ -1110,7 +1110,7 @@ export default function ProfilePage() {
                 <Calendar className="h-6 w-6 mx-auto mb-2 text-green-500" />
                 <p className="text-2xl font-bold">{confirmedEvents.length}</p>
                 <p className="text-xs text-muted-foreground">Confirmed Events</p>
-                <Button variant="link" size="sm" className="mt-2 p-0 h-auto text-xs">
+                <Button variant="link" size="sm" className="mt-2 p-0 h-auto text-xs" onClick={(e) => { e.stopPropagation(); setShowConfirmedEventsPopup(true); }}>
                   View Events
                 </Button>
               </Card>

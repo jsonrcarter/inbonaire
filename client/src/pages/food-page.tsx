@@ -756,7 +756,10 @@ export default function FoodPage() {
                   <p className="text-sm text-muted-foreground mb-2">{deal.description}</p>
                   <div className="flex justify-between items-center">
                     <Badge variant="secondary">{deal.businessName}</Badge>
-                    <Button size="sm">View Details</Button>
+                    <Button size="sm" onClick={() => {
+                      setShowSponsoredPopup(false);
+                      if (deal.businessId) navigate(`/business/${deal.businessId}`);
+                    }}>View Details</Button>
                   </div>
                 </div>
               ))}

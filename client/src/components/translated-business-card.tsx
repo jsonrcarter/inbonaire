@@ -17,6 +17,7 @@ import {
   Share2
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { useLocation } from 'wouter';
 
 interface Business {
   id: number;
@@ -48,6 +49,7 @@ export default function TranslatedBusinessCard({
   onShare,
   isFavorited = false
 }: TranslatedBusinessCardProps) {
+  const [, navigate] = useLocation();
   const [translatedDescription, setTranslatedDescription] = useState(business.description || '');
   const [translatedName, setTranslatedName] = useState(business.name);
   const [isTranslating, setIsTranslating] = useState(false);
@@ -276,10 +278,13 @@ export default function TranslatedBusinessCard({
 
         {/* Action Buttons */}
         <div className="flex gap-2 pt-2">
-          <Button size="sm" className="flex-1">
+          <Button size="sm" className="flex-1" onClick={() => navigate(`/business/${business.id}`)}>
             View Details
           </Button>
-          <Button variant="outline" size="sm" className="flex-1">
+          <Button variant="outline" size="sm" className="flex-1" onClick={() => {
+            const query = encodeURIComponent(business.address || business.name);
+            window.open(`https://www.google.com/maps/search/?api=1&query=${query}`, '_blank');
+          }}>
             Get Directions
           </Button>
         </div>

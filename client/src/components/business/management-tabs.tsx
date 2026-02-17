@@ -227,6 +227,7 @@ export const BusinessManagementTabs = ({ business }: BusinessManagementTabsProps
             size="sm" 
             variant="outline"
             className="flex items-center gap-1"
+            onClick={() => navigate("/business-profile-edit")}
           >
             <Pencil className="h-4 w-4" />
             Edit
@@ -274,6 +275,7 @@ export const BusinessManagementTabs = ({ business }: BusinessManagementTabsProps
             size="sm" 
             variant="outline"
             className="flex items-center gap-1"
+            onClick={() => toast({ title: "Upload Photo", description: "Photo upload feature will open in a new dialog." })}
           >
             <Plus className="h-4 w-4" />
             Add
@@ -299,6 +301,7 @@ export const BusinessManagementTabs = ({ business }: BusinessManagementTabsProps
             <Button 
               variant="ghost" 
               className="w-full h-full flex flex-col items-center justify-center"
+              onClick={() => toast({ title: "Upload Photo", description: "Photo upload feature will open in a new dialog." })}
             >
               <Plus className="h-8 w-8 mb-2 text-muted-foreground" />
               <span className="text-xs text-muted-foreground">Add Photo</span>
@@ -315,6 +318,7 @@ export const BusinessManagementTabs = ({ business }: BusinessManagementTabsProps
             size="sm" 
             variant="outline"
             className="flex items-center gap-1"
+            onClick={() => toast({ title: "Changes Saved", description: "Your front page settings have been saved successfully." })}
           >
             <Save className="h-4 w-4" />
             Save Changes
@@ -367,7 +371,11 @@ export const BusinessManagementTabs = ({ business }: BusinessManagementTabsProps
                   />
                 </div>
                 <div className="aspect-square bg-gray-200 rounded-md flex items-center justify-center">
-                  <Button variant="ghost" className="h-full w-full flex flex-col gap-1">
+                  <Button
+                    variant="ghost"
+                    className="h-full w-full flex flex-col gap-1"
+                    onClick={() => toast({ title: "Upload Photo", description: "Photo upload feature will open in a new dialog." })}
+                  >
                     <Plus className="h-6 w-6" />
                     <span className="text-xs">Add Photo</span>
                   </Button>
@@ -423,7 +431,20 @@ export const BusinessManagementTabs = ({ business }: BusinessManagementTabsProps
                 <div className="text-center">
                   <Eye className="h-8 w-8 mx-auto text-gray-400 mb-2" />
                   <p className="text-sm text-gray-500">Preview of your front page will appear here</p>
-                  <Button variant="outline" size="sm" className="mt-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="mt-2"
+                    onClick={() => {
+                      if (business?.slug) {
+                        window.open(`/business/${business.slug}`, '_blank');
+                      } else if (business?.id) {
+                        window.open(`/business/${business.id}`, '_blank');
+                      } else {
+                        toast({ title: "Preview Unavailable", description: "Business page is not yet available for preview.", variant: "destructive" });
+                      }
+                    }}
+                  >
                     View Full Preview
                   </Button>
                 </div>

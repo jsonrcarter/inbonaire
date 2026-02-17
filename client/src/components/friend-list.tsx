@@ -154,7 +154,7 @@ export function FriendList({ compact = false }: FriendListProps) {
                   {searchQuery ? "No friends found" : "No friends yet"}
                 </p>
                 {!searchQuery && (
-                  <Button variant="outline" size="sm" className="mt-2">
+                  <Button variant="outline" size="sm" className="mt-2" onClick={() => navigate('/my-people')}>
                     <UserPlus className="h-3 w-3 mr-1" />
                     Add Friends
                   </Button>
@@ -231,7 +231,7 @@ export function FriendList({ compact = false }: FriendListProps) {
           </ScrollArea>
           
           <div className="p-3 border-t">
-            <Button variant="outline" size="sm" className="w-full">
+            <Button variant="outline" size="sm" className="w-full" onClick={() => navigate('/my-people')}>
               <UserPlus className="h-4 w-4 mr-2" />
               Add Friends
             </Button>
@@ -254,7 +254,7 @@ export function FriendList({ compact = false }: FriendListProps) {
             </Badge>
           )}
         </div>
-        <Button variant="outline" size="sm">
+        <Button variant="outline" size="sm" onClick={() => navigate('/my-people')}>
           <UserPlus className="h-4 w-4 mr-2" />
           Add Friends
         </Button>
@@ -291,7 +291,7 @@ export function FriendList({ compact = false }: FriendListProps) {
                 }
               </p>
               {!searchQuery && (
-                <Button>
+                <Button onClick={() => navigate('/my-people')}>
                   <UserPlus className="h-4 w-4 mr-2" />
                   Add Your First Friend
                 </Button>

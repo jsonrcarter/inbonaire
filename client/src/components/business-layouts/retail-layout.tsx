@@ -527,6 +527,18 @@ export function RetailLayout({
                             size="sm" 
                             variant="outline"
                             className="h-7 px-2 text-xs"
+                            onClick={() => {
+                              if (onAddToCart) {
+                                handleAddToCartWithWarning(() => {
+                                  const legacyProduct = {
+                                    ...product,
+                                    price: product.price || product.basePrice.toString(),
+                                    image: product.image || product.images?.[0] || ""
+                                  };
+                                  onAddToCart(legacyProduct);
+                                });
+                              }
+                            }}
                           >
                             <ShoppingCart className="h-3 w-3" />
                           </Button>

@@ -295,7 +295,12 @@ export function PricingTable({ businessId, showSubscriptionActions = false }: Pr
                 </ul>
 
                 {showSubscriptionActions && (
-                  <Button className="w-full" variant="outline">
+                  <Button className="w-full" variant="outline" onClick={() => {
+                    toast({
+                      title: "Ad Purchase",
+                      description: `${ad.name} - ${ad.durationLabel} for ${formatCurrency(ad.cost)}. Contact support to complete your purchase.`,
+                    });
+                  }}>
                     Purchase Ad
                   </Button>
                 )}

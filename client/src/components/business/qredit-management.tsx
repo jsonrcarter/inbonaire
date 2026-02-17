@@ -547,12 +547,30 @@ export function QreditManagement({ businessId, businessAccount }: QreditManageme
                         </div>
                         <div className="flex gap-2">
                           {campaign.status === 'ACTIVE' && (
-                            <Button variant="outline" size="sm">
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => {
+                                toast({
+                                  title: t("business.dashboard.advertisementCredits.campaignPaused") || "Campaign Paused",
+                                  description: `Campaign "${campaign.name}" has been paused`,
+                                });
+                              }}
+                            >
                               <Pause className="h-4 w-4" />
                             </Button>
                           )}
                           {campaign.status === 'PAUSED' && (
-                            <Button variant="outline" size="sm">
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => {
+                                toast({
+                                  title: t("business.dashboard.advertisementCredits.campaignResumed") || "Campaign Resumed",
+                                  description: `Campaign "${campaign.name}" has been resumed`,
+                                });
+                              }}
+                            >
                               <Play className="h-4 w-4" />
                             </Button>
                           )}

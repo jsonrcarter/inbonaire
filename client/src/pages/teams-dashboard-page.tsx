@@ -643,7 +643,7 @@ export default function TeamsDashboardPage() {
                             <MessageSquare className="h-4 w-4" />
                           </Button>
                           {delivery.customer?.phone && (
-                            <Button size="icon" variant="ghost" className="h-8 w-8">
+                            <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => window.open(`tel:${delivery.customer.phone}`)}>
                               <Phone className="h-4 w-4" />
                             </Button>
                           )}

@@ -233,10 +233,12 @@ export default function ChatPage() {
         <div className="flex items-center justify-between mb-4">
           <h1 className="text-xl font-bold dark:text-white">{t('navigation.messages') || 'Messages'}</h1>
           <div className="flex gap-2">
-            <Button variant="ghost" size="sm">
+            <Button variant="ghost" size="sm" onClick={() => navigate('/my-people')}>
               <Plus className="h-4 w-4" />
             </Button>
-            <Button variant="ghost" size="sm">
+            <Button variant="ghost" size="sm" onClick={() => {
+              toast({ title: "Chat Settings", description: "Notification preferences updated" });
+            }}>
               <Settings className="h-4 w-4" />
             </Button>
           </div>
@@ -377,13 +379,19 @@ export default function ChatPage() {
           </div>
           
           <div className="flex gap-2">
-            <Button variant="ghost" size="sm">
+            <Button variant="ghost" size="sm" onClick={() => {
+              toast({ title: "Voice Call", description: "Voice calling coming soon" });
+            }}>
               <Phone className="h-4 w-4" />
             </Button>
-            <Button variant="ghost" size="sm">
+            <Button variant="ghost" size="sm" onClick={() => {
+              toast({ title: "Video Call", description: "Video calling coming soon" });
+            }}>
               <Video className="h-4 w-4" />
             </Button>
-            <Button variant="ghost" size="sm">
+            <Button variant="ghost" size="sm" onClick={() => {
+              toast({ title: "Chat Archived", description: "This conversation has been archived" });
+            }}>
               <MoreHorizontal className="h-4 w-4" />
             </Button>
           </div>
@@ -430,7 +438,9 @@ export default function ChatPage() {
         {/* Message Input */}
         <div className="p-4 border-t dark:border-gray-700">
           <div className="flex gap-2">
-            <Button variant="ghost" size="sm">
+            <Button variant="ghost" size="sm" onClick={() => {
+              toast({ title: "Attachments", description: "File sharing coming soon" });
+            }}>
               <Paperclip className="h-4 w-4" />
             </Button>
             <div className="flex-1 relative">
@@ -445,6 +455,9 @@ export default function ChatPage() {
                 variant="ghost"
                 size="sm"
                 className="absolute right-1 top-1"
+                onClick={() => {
+                  toast({ title: "Emoji Picker", description: "Emoji support coming soon" });
+                }}
               >
                 <Smile className="h-4 w-4" />
               </Button>

@@ -1,6 +1,8 @@
 import * as React from "react";
 import { useParams, useLocation } from "wouter";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
+import { useToast } from "@/hooks/use-toast";
+import { apiRequest } from "@/lib/queryClient";
 import { AppHeader } from "@/components/app-header";
 import { ProfileView, ProfileViewSkeleton } from "@/components/profile-view";
 import { Button } from "@/components/ui/button";
@@ -42,6 +44,7 @@ export default function PublicProfilePage() {
   const { userId } = useParams<{ userId: string }>();
   const [, navigate] = useLocation();
   const { user: currentUser } = useAuth();
+  const { toast } = useToast();
   const queryClient = useQueryClient();
   
   const numericUserId = userId ? parseInt(userId) : null;
@@ -294,7 +297,14 @@ export default function PublicProfilePage() {
         {/* Add Friend Button (if viewing someone else's profile) */}
         {currentUser && !profile.isOwner && (
           <div className="mt-4 flex justify-center">
-            <Button data-testid="button-add-friend">
+            <Button data-testid="button-add-friend" onClick={async () => {
+              try {
+                await apiRequest("POST", `/api/users/${numericUserId}/friend-request`);
+                toast({ title: "Friend Request Sent", description: `You sent a friend request to ${profile.displayName}.` });
+              } catch (error: any) {
+                toast({ title: "Error", description: error.message || "Failed to send friend request.", variant: "destructive" });
+              }
+            }}>
               <UserPlus className="h-4 w-4 mr-2" />
               Add Friend
             </Button>

@@ -1925,7 +1925,10 @@ export function RestaurantLayout({
                 <p className="text-sm font-medium">{business.address}</p>
                 <p className="text-xs text-muted-foreground">Bonaire, Caribbean Netherlands</p>
               </div>
-              <Button size="sm" variant="outline">
+              <Button size="sm" variant="outline" onClick={() => {
+                const lat = business.address ? encodeURIComponent(business.address) : '12.1784,-68.2385';
+                window.open(`https://www.google.com/maps/search/?api=1&query=${lat}`, '_blank');
+              }}>
                 <MapPin className="h-4 w-4 mr-1" />
                 View Map
               </Button>

@@ -498,7 +498,14 @@ export function KitchenDisplaySystem({ businessId }: KitchenDisplaySystemProps) 
               <Volume2 className={`h-4 w-4 ${soundEnabled ? 'text-green-600' : 'text-muted-foreground'}`} />
             </Label>
           </div>
-          <Button variant="outline" size="icon">
+          <Button
+            variant="outline"
+            size="icon"
+            onClick={() => {
+              queryClient.invalidateQueries({ queryKey: ['/api/business/orders'] });
+              toast({ title: "Refreshed", description: "Kitchen orders have been refreshed." });
+            }}
+          >
             <RefreshCw className="h-4 w-4" />
           </Button>
         </div>

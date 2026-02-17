@@ -216,10 +216,26 @@ export function MyPeopleTabContent({ businessAccount }: MyPeopleTabContentProps)
                     </div>
                   </div>
                   <div className="flex items-center gap-2">
-                    <Button variant="ghost" size="icon">
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => {
+                        if (selectedClient?.phone) {
+                          window.open(`tel:${selectedClient.phone}`, '_self');
+                        }
+                      }}
+                    >
                       <Phone className="h-4 w-4" />
                     </Button>
-                    <Button variant="ghost" size="icon">
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => {
+                        if (selectedClient?.email) {
+                          window.open(`mailto:${selectedClient.email}`, '_self');
+                        }
+                      }}
+                    >
                       <Mail className="h-4 w-4" />
                     </Button>
                   </div>

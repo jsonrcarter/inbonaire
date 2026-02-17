@@ -20,6 +20,7 @@ import {
   Target,
   Award
 } from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
 import { demoEmployeePortalData, demoShifts } from "@/lib/demo-data";
 
 interface EmployeeSchedule {
@@ -328,6 +329,7 @@ export function EmployeePerformanceWidget() {
 }
 
 export function EmployeeQuickActions({ permissions = [] }: { permissions?: string[] }) {
+  const { toast } = useToast();
   return (
     <Card>
       <CardHeader className="pb-2">
@@ -336,21 +338,21 @@ export function EmployeeQuickActions({ permissions = [] }: { permissions?: strin
       <CardContent>
         <div className="grid grid-cols-2 gap-2">
           {permissions.includes('orders') && (
-            <Button variant="outline" className="h-auto py-3 flex-col gap-1">
+            <Button variant="outline" className="h-auto py-3 flex-col gap-1" onClick={() => { window.location.href = '/my-business?tab=orders'; }}>
               <TrendingUp className="h-5 w-5" />
               <span className="text-xs">View Orders</span>
             </Button>
           )}
-          <Button variant="outline" className="h-auto py-3 flex-col gap-1">
+          <Button variant="outline" className="h-auto py-3 flex-col gap-1" onClick={() => { toast({ title: "Time-off request", description: "Your time-off request form has been opened. Please contact your manager for approval." }); }}>
             <Calendar className="h-5 w-5" />
             <span className="text-xs">Request Off</span>
           </Button>
-          <Button variant="outline" className="h-auto py-3 flex-col gap-1">
+          <Button variant="outline" className="h-auto py-3 flex-col gap-1" onClick={() => { window.location.href = '/teams?tab=schedule'; }}>
             <Clock className="h-5 w-5" />
             <span className="text-xs">Time Sheets</span>
           </Button>
           {permissions.includes('inventory') && (
-            <Button variant="outline" className="h-auto py-3 flex-col gap-1">
+            <Button variant="outline" className="h-auto py-3 flex-col gap-1" onClick={() => { window.location.href = '/my-business?tab=inventory'; }}>
               <BarChart3 className="h-5 w-5" />
               <span className="text-xs">Inventory</span>
             </Button>

@@ -1095,7 +1095,7 @@ export default function EnhancedRegistration({
                       <div className="space-y-1 leading-none">
                         <FormLabel className="text-sm">
                           I accept the{" "}
-                          <Button variant="link" className="p-0 h-auto text-primary underline">
+                          <Button variant="link" className="p-0 h-auto text-primary underline" onClick={(e) => { e.preventDefault(); window.open('/privacy', '_blank'); }}>
                             Privacy Policy
                           </Button>
                         </FormLabel>

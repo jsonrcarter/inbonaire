@@ -254,6 +254,26 @@ export function OrderManagement({ businessId, businessType }: OrderManagementPro
     }
   });
 
+  const updateBookingStatusMutation = useMutation({
+    mutationFn: async ({ bookingId, status }: { bookingId: number; status: string }) => {
+      return apiRequest('PATCH', `/api/bookings/${bookingId}/status`, { status });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/bookings/business', businessId] });
+      toast({
+        title: "Booking Updated",
+        description: "Booking status has been updated successfully.",
+      });
+    },
+    onError: (error: any) => {
+      toast({
+        title: t("common.error"),
+        description: error.message || "Failed to update booking status",
+        variant: "destructive",
+      });
+    }
+  });
+
   const activeOrders = orders.filter(order => 
     ['PENDING', 'CONFIRMED', 'PREPARING', 'READY'].includes(order.status)
   );
@@ -564,18 +584,38 @@ export function OrderManagement({ businessId, businessType }: OrderManagementPro
                         
                         <div className="flex gap-2 lg:flex-col">
                           {booking.status === 'PENDING' && (
-                            <Button size="sm" className="bg-green-600 hover:bg-green-700">
+                            <Button
+                              size="sm"
+                              className="bg-green-600 hover:bg-green-700"
+                              onClick={() => updateBookingStatusMutation.mutate({ bookingId: booking.id, status: 'CONFIRMED' })}
+                              disabled={updateBookingStatusMutation.isPending}
+                            >
                               <CheckCircle className="h-4 w-4 mr-1" />
                               Confirm
                             </Button>
                           )}
                           {booking.status === 'CONFIRMED' && (
-                            <Button size="sm" variant="outline">
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => updateBookingStatusMutation.mutate({ bookingId: booking.id, status: 'COMPLETED' })}
+                              disabled={updateBookingStatusMutation.isPending}
+                            >
                               <CheckCircle className="h-4 w-4 mr-1" />
                               Check In
                             </Button>
                           )}
-                          <Button size="sm" variant="ghost">
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => {
+                              if (booking.customerPhone) {
+                                window.open(`tel:${booking.customerPhone}`, '_self');
+                              } else {
+                                toast({ title: "No Phone Number", description: "This booking has no phone number on file.", variant: "destructive" });
+                              }
+                            }}
+                          >
                             <Phone className="h-4 w-4 mr-1" />
                             Call
                           </Button>

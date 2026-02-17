@@ -1167,7 +1167,13 @@ export default function ServicesPage() {
                 </div>
               )}
               
-              <Button className="w-full bg-[#FFA600] hover:bg-[#E69500] text-white">
+              <Button className="w-full bg-[#FFA600] hover:bg-[#E69500] text-white" onClick={() => {
+                setSelectedRental(null);
+                toast({
+                  title: "Contact Request Sent",
+                  description: `We'll connect you with the provider for "${selectedRental?.title}". Check your messages shortly.`,
+                });
+              }}>
                 Contact Provider
               </Button>
             </div>

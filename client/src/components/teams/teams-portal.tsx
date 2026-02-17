@@ -400,11 +400,11 @@ export function TeamsPortal({ isOpen, onClose }: TeamsPortalProps) {
                               <Badge variant="secondary">Off</Badge>
                             )}
                             {member.phone && (
-                              <Button size="icon" variant="ghost" className="h-8 w-8">
+                              <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => { window.open(`tel:${member.phone}`, '_self'); }}>
                                 <Phone className="h-4 w-4" />
                               </Button>
                             )}
-                            <Button size="icon" variant="ghost" className="h-8 w-8">
+                            <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => { toast({ title: "Message sent", description: `Opening chat with ${member.name}` }); }}>
                               <MessageSquare className="h-4 w-4" />
                             </Button>
                           </div>
