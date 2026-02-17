@@ -2,7 +2,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { format } from "date-fns";
-import { ShoppingCart, Gift, Tag, Clock, Store, ExternalLink } from "lucide-react";
+import { ShoppingCart, Gift, Tag, Clock, Store, ExternalLink, CalendarSearch } from "lucide-react";
 import { useLocation } from "wouter";
 
 interface SpecialOfferDetailModalProps {
@@ -28,6 +28,7 @@ interface SpecialOfferDetailModalProps {
   } | null;
   businessType?: string;
   onAddToCart?: () => void;
+  onCheckAvailability?: () => void;
   onSendGift?: () => void;
   onVisitPage?: () => void;
 }
@@ -76,6 +77,7 @@ export function SpecialOfferDetailModal({
   deal,
   businessType,
   onAddToCart,
+  onCheckAvailability,
   onSendGift,
   onVisitPage
 }: SpecialOfferDetailModalProps) {
@@ -180,13 +182,23 @@ export function SpecialOfferDetailModal({
               Visit Page
             </Button>
             <div className="flex gap-2">
-              <Button
-                onClick={onAddToCart}
-                className={`flex-1 ${theme.button} text-white`}
-              >
-                <ShoppingCart className="w-4 h-4 mr-2" />
-                Add to Cart
-              </Button>
+              {(businessType === "SERVICE" || deal.business?.businessType === "SERVICE") ? (
+                <Button
+                  onClick={onCheckAvailability || onAddToCart}
+                  className={`flex-1 ${theme.button} text-white`}
+                >
+                  <CalendarSearch className="w-4 h-4 mr-2" />
+                  Check Availability
+                </Button>
+              ) : (
+                <Button
+                  onClick={onAddToCart}
+                  className={`flex-1 ${theme.button} text-white`}
+                >
+                  <ShoppingCart className="w-4 h-4 mr-2" />
+                  Add to Cart
+                </Button>
+              )}
               {deal.isGiftable && (
                 <Button
                   onClick={onSendGift}

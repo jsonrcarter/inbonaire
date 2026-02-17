@@ -58,9 +58,16 @@ export function DealCard({ deal, hideDietaryFilters = false, usePopup = true, bu
     }
   };
 
+  const effectiveBusinessType = businessType || deal.business.businessType;
+
   const handleAddToCart = () => {
     setShowOfferModal(false);
-    navigate(`/business/${deal.business.id}?addToCart=${deal.id}`);
+    if (effectiveBusinessType === "SERVICE") {
+      const dealPrice = deal.business.dealPrice || '';
+      navigate(`/business/${deal.business.id}?checkAvailability=${deal.id}&dealPrice=${dealPrice}&dealName=${encodeURIComponent(deal.title)}`);
+    } else {
+      navigate(`/business/${deal.business.id}?addToCart=${deal.id}`);
+    }
   };
 
   const handleSendGift = () => {
@@ -198,8 +205,9 @@ export function DealCard({ deal, hideDietaryFilters = false, usePopup = true, bu
       isOpen={showOfferModal}
       onClose={() => setShowOfferModal(false)}
       deal={modalDeal}
-      businessType={businessType || deal.business.businessType}
+      businessType={effectiveBusinessType}
       onAddToCart={handleAddToCart}
+      onCheckAvailability={effectiveBusinessType === "SERVICE" ? handleAddToCart : undefined}
       onSendGift={handleSendGift}
     />
     </>

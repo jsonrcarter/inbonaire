@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useCartStore } from "@/lib/cart-store";
 import { apiRequest, queryClient } from "@/lib/queryClient";
@@ -212,7 +212,26 @@ export function ServiceLayout({
   const [giftItem, setGiftItem] = useState<{name: string; price: string; imageUrl?: string; id: number; type: 'service' | 'product'} | null>(null);
   const [showScheduleWizard, setShowScheduleWizard] = useState(false);
   const [scheduleServiceId, setScheduleServiceId] = useState<number | undefined>(undefined);
+  const [scheduleDealPrice, setScheduleDealPrice] = useState<number | undefined>(undefined);
+  const [scheduleDealName, setScheduleDealName] = useState<string | undefined>(undefined);
   
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const checkAvailabilityId = params.get('checkAvailability');
+    const dealPriceParam = params.get('dealPrice');
+    const dealNameParam = params.get('dealName');
+    
+    if (checkAvailabilityId) {
+      const price = dealPriceParam ? Number(dealPriceParam) : undefined;
+      const name = dealNameParam ? decodeURIComponent(dealNameParam) : undefined;
+      setScheduleDealPrice(price);
+      setScheduleDealName(name);
+      setScheduleServiceId(undefined);
+      setShowScheduleWizard(true);
+      window.history.replaceState({}, '', window.location.pathname);
+    }
+  }, []);
+
   // Business switch warning state
   const [showBusinessSwitchWarning, setShowBusinessSwitchWarning] = useState(false);
   const [pendingCartAction, setPendingCartAction] = useState<(() => void) | null>(null);
@@ -617,6 +636,13 @@ export function ServiceLayout({
         businessId={business.id}
         businessType="SERVICE"
         isOwner={isOwner}
+        onCheckAvailability={(deal) => {
+          const dealPrice = deal.dealPrice ? Number(deal.dealPrice) : undefined;
+          setScheduleDealPrice(dealPrice);
+          setScheduleDealName(deal.title);
+          setScheduleServiceId(undefined);
+          setShowScheduleWizard(true);
+        }}
       />
 
       {/* New Products/Services Card */}
@@ -1236,19 +1262,24 @@ export function ServiceLayout({
         onClose={() => {
           setShowScheduleWizard(false);
           setScheduleServiceId(undefined);
+          setScheduleDealPrice(undefined);
+          setScheduleDealName(undefined);
         }}
         mode="schedule"
         preselectedServiceId={scheduleServiceId}
         onScheduleComplete={(result: ScheduleResult) => {
+          const finalPrice = scheduleDealPrice !== undefined ? scheduleDealPrice : result.price;
+          const finalName = scheduleDealName ? `${result.serviceName} (${scheduleDealName})` : result.serviceName;
           handleAddToCartWithWarning(() => {
             cartStore.addItem({
               menuItemId: result.serviceId,
-              name: result.serviceName,
-              price: result.price,
+              name: finalName,
+              price: finalPrice,
               quantity: 1,
               businessId: business.id,
               businessName: business.name,
               imageUrl: selectedService?.imageUrl,
+              notes: scheduleDealName ? `Special Offer: ${scheduleDealName}` : undefined,
               appointment: {
                 date: result.date,
                 time: result.time,

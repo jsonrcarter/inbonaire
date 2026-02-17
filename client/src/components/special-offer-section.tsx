@@ -12,6 +12,7 @@ interface SpecialOfferSectionProps {
   businessId: number;
   businessType: string;
   isOwner?: boolean;
+  onCheckAvailability?: (deal: Deal) => void;
 }
 
 interface Deal {
@@ -38,7 +39,8 @@ interface Deal {
 export function SpecialOfferSection({
   businessId,
   businessType,
-  isOwner = false
+  isOwner = false,
+  onCheckAvailability
 }: SpecialOfferSectionProps) {
   const { toast } = useToast();
   const { user } = useAuth();
@@ -85,6 +87,13 @@ export function SpecialOfferSection({
 
   const handleAddToCart = () => {
     setIsDetailOpen(false);
+  };
+
+  const handleCheckAvailability = () => {
+    if (selectedDeal && onCheckAvailability) {
+      setIsDetailOpen(false);
+      onCheckAvailability(selectedDeal);
+    }
   };
 
   const handleSendGift = () => {
@@ -200,6 +209,7 @@ export function SpecialOfferSection({
         deal={selectedDeal}
         businessType={businessType}
         onAddToCart={handleAddToCart}
+        onCheckAvailability={onCheckAvailability ? handleCheckAvailability : undefined}
         onSendGift={handleSendGift}
       />
 
