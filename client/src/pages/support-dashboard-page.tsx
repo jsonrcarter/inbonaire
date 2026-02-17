@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -29,7 +29,17 @@ import {
   Plus,
   ArrowLeft,
   Trash2,
-  Zap
+  Zap,
+  Users,
+  ShoppingCart,
+  Building2,
+  Eye,
+  Phone,
+  Mail,
+  MapPin,
+  Star,
+  Hash,
+  DollarSign
 } from "lucide-react";
 import { format } from "date-fns";
 
@@ -67,6 +77,49 @@ interface KnowledgeBaseArticle {
   createdAt: string;
 }
 
+interface SupportStats {
+  totalTickets: number;
+  openTickets: number;
+  inProgressTickets: number;
+  resolvedToday: number;
+  totalResolved: number;
+  avgResponseHours: number;
+}
+
+interface LookupUser {
+  id: number;
+  username: string;
+  email: string;
+  fullName: string;
+  role: string;
+  profileNumber: string;
+  createdAt: string;
+  walletBalance: string;
+}
+
+interface UserDetail {
+  user: any;
+  orders: any[];
+  businesses: any[];
+  tickets: any[];
+}
+
+interface SupportBusiness {
+  id: number;
+  name: string;
+  type: string;
+  address: string;
+  phone: string;
+  email: string;
+  website: string;
+  description: string;
+  status: string;
+  ownerId: number;
+  rating: number;
+  reviewCount: number;
+  createdAt: string;
+}
+
 const statusColors: Record<string, string> = {
   OPEN: "bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200",
   IN_PROGRESS: "bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200",
@@ -79,6 +132,16 @@ const statusIcons: Record<string, any> = {
   IN_PROGRESS: Clock,
   RESOLVED: CheckCircle,
   CLOSED: CheckCircle
+};
+
+const orderStatusColors: Record<string, string> = {
+  PENDING: "bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200",
+  CONFIRMED: "bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200",
+  PREPARING: "bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-200",
+  READY: "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200",
+  COMPLETED: "bg-gray-100 text-gray-800 dark:bg-gray-900 dark:text-gray-200",
+  CANCELLED: "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200",
+  REJECTED: "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200"
 };
 
 export default function SupportDashboardPage() {
@@ -94,7 +157,20 @@ export default function SupportDashboardPage() {
   const [isCannedDialogOpen, setIsCannedDialogOpen] = useState(false);
   const [newCannedResponse, setNewCannedResponse] = useState({ title: "", content: "", category: "general" });
 
-  // Check access
+  const [userSearchQuery, setUserSearchQuery] = useState("");
+  const [debouncedUserSearch, setDebouncedUserSearch] = useState("");
+  const [selectedUserDetail, setSelectedUserDetail] = useState<number | null>(null);
+  const [orderSearchQuery, setOrderSearchQuery] = useState("");
+  const [orderStatusFilter, setOrderStatusFilter] = useState<string>("all");
+  const [businessSearchQuery, setBusinessSearchQuery] = useState("");
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedUserSearch(userSearchQuery);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [userSearchQuery]);
+
   if (!user || !['SUPERADMIN', 'ADMIN', 'SUPPORT'].includes(user.role)) {
     return (
       <div className="flex items-center justify-center h-screen">
@@ -110,7 +186,6 @@ export default function SupportDashboardPage() {
     );
   }
 
-  // Fetch tickets
   const { data: tickets = [], isLoading: ticketsLoading, refetch: refetchTickets } = useQuery<SupportTicket[]>({
     queryKey: ['/api/support/tickets', statusFilter],
     queryFn: async () => {
@@ -121,7 +196,6 @@ export default function SupportDashboardPage() {
     }
   });
 
-  // Fetch chat messages for selected ticket
   const { data: messages = [], refetch: refetchMessages } = useQuery<ChatMessage[]>({
     queryKey: ['/api/support/tickets', selectedTicket?.id, 'messages'],
     queryFn: async () => {
@@ -133,12 +207,62 @@ export default function SupportDashboardPage() {
     enabled: !!selectedTicket
   });
 
-  // Fetch knowledge base articles
   const { data: articles = [], isLoading: articlesLoading } = useQuery<KnowledgeBaseArticle[]>({
     queryKey: ['/api/knowledge-base/admin/articles']
   });
 
-  // Send message mutation
+  const { data: stats } = useQuery<SupportStats>({
+    queryKey: ['/api/support/stats'],
+    queryFn: async () => {
+      const res = await fetch('/api/support/stats', { credentials: 'include' });
+      if (!res.ok) throw new Error('Failed to fetch stats');
+      return res.json();
+    }
+  });
+
+  const { data: userSearchResults = [], isLoading: userSearchLoading } = useQuery<LookupUser[]>({
+    queryKey: ['/api/support/user-lookup', debouncedUserSearch],
+    queryFn: async () => {
+      const res = await fetch(`/api/support/user-lookup?q=${encodeURIComponent(debouncedUserSearch)}`, { credentials: 'include' });
+      if (!res.ok) throw new Error('Failed to search users');
+      return res.json();
+    },
+    enabled: debouncedUserSearch.length >= 2
+  });
+
+  const { data: userDetailData, isLoading: userDetailLoading } = useQuery<UserDetail>({
+    queryKey: ['/api/support/user', selectedUserDetail, 'details'],
+    queryFn: async () => {
+      const res = await fetch(`/api/support/user/${selectedUserDetail}/details`, { credentials: 'include' });
+      if (!res.ok) throw new Error('Failed to fetch user details');
+      return res.json();
+    },
+    enabled: !!selectedUserDetail
+  });
+
+  const { data: orders = [], isLoading: ordersLoading } = useQuery<any[]>({
+    queryKey: ['/api/support/orders', orderStatusFilter, orderSearchQuery],
+    queryFn: async () => {
+      const params = new URLSearchParams();
+      if (orderStatusFilter !== 'all') params.set('status', orderStatusFilter);
+      if (orderSearchQuery) params.set('search', orderSearchQuery);
+      const res = await fetch(`/api/support/orders?${params.toString()}`, { credentials: 'include' });
+      if (!res.ok) throw new Error('Failed to fetch orders');
+      return res.json();
+    }
+  });
+
+  const { data: businesses = [], isLoading: businessesLoading } = useQuery<SupportBusiness[]>({
+    queryKey: ['/api/support/businesses', businessSearchQuery],
+    queryFn: async () => {
+      const params = new URLSearchParams();
+      if (businessSearchQuery) params.set('search', businessSearchQuery);
+      const res = await fetch(`/api/support/businesses?${params.toString()}`, { credentials: 'include' });
+      if (!res.ok) throw new Error('Failed to fetch businesses');
+      return res.json();
+    }
+  });
+
   const sendMessageMutation = useMutation({
     mutationFn: async (message: string) => {
       if (!selectedTicket) throw new Error('No ticket selected');
@@ -155,7 +279,6 @@ export default function SupportDashboardPage() {
     }
   });
 
-  // Update ticket status mutation
   const updateStatusMutation = useMutation({
     mutationFn: async ({ ticketId, status }: { ticketId: number; status: string }) => {
       return await apiRequest('PATCH', `/api/support/tickets/${ticketId}/status`, { status });
@@ -170,7 +293,6 @@ export default function SupportDashboardPage() {
     }
   });
 
-  // Create article mutation
   const createArticleMutation = useMutation({
     mutationFn: async (article: typeof newArticle) => {
       return await apiRequest('POST', '/api/knowledge-base/articles', article);
@@ -186,12 +308,10 @@ export default function SupportDashboardPage() {
     }
   });
 
-  // Fetch canned responses
   const { data: cannedResponses = [], isLoading: cannedLoading } = useQuery<any[]>({
     queryKey: ['/api/support/canned-responses']
   });
 
-  // Create canned response mutation
   const createCannedMutation = useMutation({
     mutationFn: async (data: typeof newCannedResponse) => {
       return await apiRequest('POST', '/api/support/canned-responses', data);
@@ -207,7 +327,6 @@ export default function SupportDashboardPage() {
     }
   });
 
-  // Delete canned response mutation
   const deleteCannedMutation = useMutation({
     mutationFn: async (id: number) => {
       return await apiRequest('DELETE', `/api/support/canned-responses/${id}`);
@@ -234,10 +353,11 @@ export default function SupportDashboardPage() {
     RESOLVED: tickets.filter(t => t.status === 'RESOLVED').length
   };
 
+  const recentTickets = [...tickets].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()).slice(0, 5);
+
   return (
     <div className="min-h-screen bg-background">
       <div className="flex h-screen">
-        {/* Sidebar - Ticket List */}
         <div className="w-80 border-r flex flex-col bg-card">
           <div className="p-4 border-b">
             <div className="flex items-center justify-between mb-4">
@@ -262,7 +382,6 @@ export default function SupportDashboardPage() {
             </div>
           </div>
 
-          {/* Status Filter Tabs */}
           <div className="p-2 border-b">
             <div className="flex gap-1">
               {['all', 'OPEN', 'IN_PROGRESS', 'RESOLVED'].map((status) => (
@@ -283,7 +402,6 @@ export default function SupportDashboardPage() {
             </div>
           </div>
 
-          {/* Ticket List */}
           <ScrollArea className="flex-1">
             {ticketsLoading ? (
               <div className="p-4 text-center text-muted-foreground">Loading tickets...</div>
@@ -320,11 +438,9 @@ export default function SupportDashboardPage() {
           </ScrollArea>
         </div>
 
-        {/* Main Content Area */}
         <div className="flex-1 flex flex-col">
           {selectedTicket ? (
             <>
-              {/* Ticket Header */}
               <div className="p-4 border-b bg-card">
                 <div className="flex items-center justify-between">
                   <div>
@@ -360,13 +476,11 @@ export default function SupportDashboardPage() {
                 </div>
               </div>
 
-              {/* Original Message */}
               <div className="p-4 bg-muted/50 border-b">
                 <p className="text-sm font-medium mb-1">Original Message:</p>
                 <p className="text-sm">{selectedTicket.message}</p>
               </div>
 
-              {/* Chat Messages */}
               <ScrollArea className="flex-1 p-4">
                 <div className="space-y-4">
                   {messages.map((msg) => (
@@ -389,7 +503,6 @@ export default function SupportDashboardPage() {
                 </div>
               </ScrollArea>
 
-              {/* Message Input */}
               <div className="p-4 border-t bg-card">
                 <div className="flex gap-2">
                   <Textarea
@@ -412,42 +525,57 @@ export default function SupportDashboardPage() {
           ) : (
             <Tabs defaultValue="overview" className="flex-1 flex flex-col">
               <div className="border-b px-4">
-                <TabsList className="h-12">
+                <TabsList className="h-12 grid grid-cols-6 w-full">
                   <TabsTrigger value="overview" data-testid="tab-overview">Overview</TabsTrigger>
+                  <TabsTrigger value="users" data-testid="tab-users">Users</TabsTrigger>
+                  <TabsTrigger value="orders" data-testid="tab-orders">Orders</TabsTrigger>
+                  <TabsTrigger value="businesses" data-testid="tab-businesses">Businesses</TabsTrigger>
                   <TabsTrigger value="knowledge-base" data-testid="tab-knowledge-base">Knowledge Base</TabsTrigger>
                   <TabsTrigger value="canned-responses" data-testid="tab-canned-responses">Canned Responses</TabsTrigger>
                 </TabsList>
               </div>
 
-              <TabsContent value="overview" className="flex-1 p-6">
-                <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-8">
+              <TabsContent value="overview" className="flex-1 p-6 overflow-auto">
+                <div className="grid grid-cols-2 md:grid-cols-3 gap-4 mb-8">
                   <Card>
                     <CardHeader className="pb-2">
                       <CardDescription>Total Tickets</CardDescription>
-                      <CardTitle className="text-3xl">{ticketCounts.all}</CardTitle>
+                      <CardTitle className="text-3xl">{stats?.totalTickets ?? 0}</CardTitle>
                     </CardHeader>
                   </Card>
                   <Card>
                     <CardHeader className="pb-2">
                       <CardDescription>Open</CardDescription>
-                      <CardTitle className="text-3xl text-yellow-600">{ticketCounts.OPEN}</CardTitle>
+                      <CardTitle className="text-3xl text-yellow-600">{stats?.openTickets ?? 0}</CardTitle>
                     </CardHeader>
                   </Card>
                   <Card>
                     <CardHeader className="pb-2">
                       <CardDescription>In Progress</CardDescription>
-                      <CardTitle className="text-3xl text-blue-600">{ticketCounts.IN_PROGRESS}</CardTitle>
+                      <CardTitle className="text-3xl text-blue-600">{stats?.inProgressTickets ?? 0}</CardTitle>
                     </CardHeader>
                   </Card>
                   <Card>
                     <CardHeader className="pb-2">
-                      <CardDescription>Resolved</CardDescription>
-                      <CardTitle className="text-3xl text-green-600">{ticketCounts.RESOLVED}</CardTitle>
+                      <CardDescription>Resolved Today</CardDescription>
+                      <CardTitle className="text-3xl text-green-600">{stats?.resolvedToday ?? 0}</CardTitle>
+                    </CardHeader>
+                  </Card>
+                  <Card>
+                    <CardHeader className="pb-2">
+                      <CardDescription>Total Resolved</CardDescription>
+                      <CardTitle className="text-3xl text-green-700">{stats?.totalResolved ?? 0}</CardTitle>
+                    </CardHeader>
+                  </Card>
+                  <Card>
+                    <CardHeader className="pb-2">
+                      <CardDescription>Avg Response Time</CardDescription>
+                      <CardTitle className="text-3xl">{stats?.avgResponseHours?.toFixed(1) ?? '0.0'}h</CardTitle>
                     </CardHeader>
                   </Card>
                 </div>
 
-                <Card>
+                <Card className="mb-8">
                   <CardHeader>
                     <CardTitle>Quick Actions</CardTitle>
                   </CardHeader>
@@ -462,6 +590,366 @@ export default function SupportDashboardPage() {
                     </Button>
                   </CardContent>
                 </Card>
+
+                <Card>
+                  <CardHeader>
+                    <CardTitle>Recent Tickets</CardTitle>
+                    <CardDescription>Last 5 tickets</CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    {recentTickets.length === 0 ? (
+                      <p className="text-sm text-muted-foreground text-center py-4">No tickets yet</p>
+                    ) : (
+                      <div className="space-y-3">
+                        {recentTickets.map((ticket) => (
+                          <div
+                            key={ticket.id}
+                            className="flex items-center justify-between p-3 rounded-lg border cursor-pointer hover:bg-accent transition-colors"
+                            onClick={() => setSelectedTicket(ticket)}
+                          >
+                            <div className="flex items-center gap-3">
+                              <User className="w-4 h-4 text-muted-foreground" />
+                              <div>
+                                <p className="text-sm font-medium">{ticket.userName}</p>
+                                <p className="text-xs text-muted-foreground truncate max-w-[300px]">{ticket.message}</p>
+                              </div>
+                            </div>
+                            <div className="flex items-center gap-3">
+                              <Badge className={statusColors[ticket.status]}>{ticket.status}</Badge>
+                              <span className="text-xs text-muted-foreground">{format(new Date(ticket.createdAt), 'MMM d')}</span>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+              </TabsContent>
+
+              <TabsContent value="users" className="flex-1 p-6 overflow-auto">
+                {selectedUserDetail ? (
+                  <div>
+                    <Button variant="ghost" className="mb-4" onClick={() => setSelectedUserDetail(null)}>
+                      <ArrowLeft className="w-4 h-4 mr-2" />
+                      Back to Search
+                    </Button>
+                    {userDetailLoading ? (
+                      <p className="text-muted-foreground text-center py-8">Loading...</p>
+                    ) : userDetailData ? (
+                      <div className="space-y-6">
+                        <Card>
+                          <CardHeader>
+                            <CardTitle className="flex items-center gap-2">
+                              <User className="w-5 h-5" />
+                              {userDetailData.user?.fullName || userDetailData.user?.username}
+                            </CardTitle>
+                          </CardHeader>
+                          <CardContent>
+                            <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+                              <div className="flex items-center gap-2">
+                                <Mail className="w-4 h-4 text-muted-foreground" />
+                                <span className="text-sm">{userDetailData.user?.email || 'N/A'}</span>
+                              </div>
+                              <div className="flex items-center gap-2">
+                                <Phone className="w-4 h-4 text-muted-foreground" />
+                                <span className="text-sm">{userDetailData.user?.phone || 'N/A'}</span>
+                              </div>
+                              <div className="flex items-center gap-2">
+                                <Hash className="w-4 h-4 text-muted-foreground" />
+                                <span className="text-sm">Profile #{userDetailData.user?.profileNumber || 'N/A'}</span>
+                              </div>
+                              <div className="flex items-center gap-2">
+                                <User className="w-4 h-4 text-muted-foreground" />
+                                <Badge variant="outline">{userDetailData.user?.role || 'N/A'}</Badge>
+                              </div>
+                              <div className="flex items-center gap-2">
+                                <DollarSign className="w-4 h-4 text-muted-foreground" />
+                                <span className="text-sm">${parseFloat(userDetailData.user?.walletBalance || '0').toFixed(2)}</span>
+                              </div>
+                              <div className="flex items-center gap-2">
+                                <Clock className="w-4 h-4 text-muted-foreground" />
+                                <span className="text-sm">Joined {userDetailData.user?.createdAt ? format(new Date(userDetailData.user.createdAt), 'MMM d, yyyy') : 'N/A'}</span>
+                              </div>
+                            </div>
+                          </CardContent>
+                        </Card>
+
+                        <Card>
+                          <CardHeader>
+                            <CardTitle className="flex items-center gap-2">
+                              <ShoppingCart className="w-5 h-5" />
+                              Recent Orders
+                            </CardTitle>
+                            <CardDescription>{userDetailData.orders?.length || 0} orders</CardDescription>
+                          </CardHeader>
+                          <CardContent>
+                            {!userDetailData.orders?.length ? (
+                              <p className="text-sm text-muted-foreground text-center py-4">No orders found</p>
+                            ) : (
+                              <div className="space-y-2">
+                                {userDetailData.orders.slice(0, 10).map((order: any) => (
+                                  <div key={order.id} className="flex items-center justify-between p-2 rounded border">
+                                    <div>
+                                      <p className="text-sm font-medium">Order #{order.id}</p>
+                                      <p className="text-xs text-muted-foreground">{order.createdAt ? format(new Date(order.createdAt), 'MMM d, yyyy') : ''}</p>
+                                    </div>
+                                    <div className="flex items-center gap-2">
+                                      <span className="text-sm font-medium">${parseFloat(order.total || '0').toFixed(2)}</span>
+                                      <Badge className={orderStatusColors[order.status] || ''}>{order.status}</Badge>
+                                    </div>
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+                          </CardContent>
+                        </Card>
+
+                        {userDetailData.businesses?.length > 0 && (
+                          <Card>
+                            <CardHeader>
+                              <CardTitle className="flex items-center gap-2">
+                                <Building2 className="w-5 h-5" />
+                                Businesses Owned
+                              </CardTitle>
+                            </CardHeader>
+                            <CardContent>
+                              <div className="space-y-2">
+                                {userDetailData.businesses.map((biz: any) => (
+                                  <div key={biz.id} className="flex items-center justify-between p-2 rounded border">
+                                    <div>
+                                      <p className="text-sm font-medium">{biz.name}</p>
+                                      <p className="text-xs text-muted-foreground">{biz.type}</p>
+                                    </div>
+                                    <Badge variant="outline">{biz.status || 'active'}</Badge>
+                                  </div>
+                                ))}
+                              </div>
+                            </CardContent>
+                          </Card>
+                        )}
+
+                        {userDetailData.tickets?.length > 0 && (
+                          <Card>
+                            <CardHeader>
+                              <CardTitle className="flex items-center gap-2">
+                                <TicketIcon className="w-5 h-5" />
+                                Support Tickets
+                              </CardTitle>
+                            </CardHeader>
+                            <CardContent>
+                              <div className="space-y-2">
+                                {userDetailData.tickets.map((t: any) => (
+                                  <div key={t.id} className="flex items-center justify-between p-2 rounded border">
+                                    <div>
+                                      <p className="text-sm font-medium">Ticket #{t.id}</p>
+                                      <p className="text-xs text-muted-foreground truncate max-w-[300px]">{t.message}</p>
+                                    </div>
+                                    <Badge className={statusColors[t.status] || ''}>{t.status}</Badge>
+                                  </div>
+                                ))}
+                              </div>
+                            </CardContent>
+                          </Card>
+                        )}
+                      </div>
+                    ) : (
+                      <p className="text-muted-foreground text-center py-8">User not found</p>
+                    )}
+                  </div>
+                ) : (
+                  <div>
+                    <div className="flex items-center gap-2 mb-6">
+                      <Users className="w-5 h-5" />
+                      <h2 className="text-xl font-semibold">User Lookup</h2>
+                    </div>
+                    <div className="relative mb-6">
+                      <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground w-4 h-4" />
+                      <Input
+                        placeholder="Search by name, email, or username..."
+                        className="pl-9"
+                        value={userSearchQuery}
+                        onChange={(e) => setUserSearchQuery(e.target.value)}
+                      />
+                    </div>
+                    {userSearchLoading ? (
+                      <p className="text-muted-foreground text-center py-8">Loading...</p>
+                    ) : debouncedUserSearch.length < 2 ? (
+                      <div className="text-center py-12">
+                        <Users className="w-12 h-12 mx-auto mb-4 text-muted-foreground opacity-50" />
+                        <p className="text-muted-foreground">Enter at least 2 characters to search users</p>
+                      </div>
+                    ) : userSearchResults.length === 0 ? (
+                      <div className="text-center py-12">
+                        <Users className="w-12 h-12 mx-auto mb-4 text-muted-foreground opacity-50" />
+                        <p className="text-muted-foreground">No users found matching "{debouncedUserSearch}"</p>
+                      </div>
+                    ) : (
+                      <div className="border rounded-lg overflow-hidden">
+                        <table className="w-full">
+                          <thead className="bg-muted/50">
+                            <tr>
+                              <th className="text-left p-3 text-sm font-medium">Name</th>
+                              <th className="text-left p-3 text-sm font-medium">Username</th>
+                              <th className="text-left p-3 text-sm font-medium">Email</th>
+                              <th className="text-left p-3 text-sm font-medium">Profile #</th>
+                              <th className="text-left p-3 text-sm font-medium">Role</th>
+                              <th className="text-right p-3 text-sm font-medium">Wallet Balance</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {userSearchResults.map((u) => (
+                              <tr
+                                key={u.id}
+                                className="border-t cursor-pointer hover:bg-accent transition-colors"
+                                onClick={() => setSelectedUserDetail(u.id)}
+                              >
+                                <td className="p-3 text-sm">{u.fullName || '-'}</td>
+                                <td className="p-3 text-sm">{u.username}</td>
+                                <td className="p-3 text-sm">{u.email}</td>
+                                <td className="p-3 text-sm">{u.profileNumber || '-'}</td>
+                                <td className="p-3"><Badge variant="outline" className="text-xs">{u.role}</Badge></td>
+                                <td className="p-3 text-sm text-right">${parseFloat(u.walletBalance || '0').toFixed(2)}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </TabsContent>
+
+              <TabsContent value="orders" className="flex-1 p-6 overflow-auto">
+                <div className="flex items-center gap-2 mb-6">
+                  <ShoppingCart className="w-5 h-5" />
+                  <h2 className="text-xl font-semibold">Orders</h2>
+                </div>
+                <div className="flex gap-4 mb-6">
+                  <div className="relative flex-1">
+                    <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground w-4 h-4" />
+                    <Input
+                      placeholder="Search orders..."
+                      className="pl-9"
+                      value={orderSearchQuery}
+                      onChange={(e) => setOrderSearchQuery(e.target.value)}
+                    />
+                  </div>
+                  <Select value={orderStatusFilter} onValueChange={setOrderStatusFilter}>
+                    <SelectTrigger className="w-44">
+                      <SelectValue placeholder="Filter by status" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">All Statuses</SelectItem>
+                      <SelectItem value="PENDING">Pending</SelectItem>
+                      <SelectItem value="CONFIRMED">Confirmed</SelectItem>
+                      <SelectItem value="PREPARING">Preparing</SelectItem>
+                      <SelectItem value="READY">Ready</SelectItem>
+                      <SelectItem value="COMPLETED">Completed</SelectItem>
+                      <SelectItem value="CANCELLED">Cancelled</SelectItem>
+                      <SelectItem value="REJECTED">Rejected</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                {ordersLoading ? (
+                  <p className="text-muted-foreground text-center py-8">Loading...</p>
+                ) : orders.length === 0 ? (
+                  <div className="text-center py-12">
+                    <ShoppingCart className="w-12 h-12 mx-auto mb-4 text-muted-foreground opacity-50" />
+                    <p className="text-muted-foreground">No orders found</p>
+                  </div>
+                ) : (
+                  <div className="border rounded-lg overflow-hidden">
+                    <table className="w-full">
+                      <thead className="bg-muted/50">
+                        <tr>
+                          <th className="text-left p-3 text-sm font-medium">Order #</th>
+                          <th className="text-left p-3 text-sm font-medium">Customer</th>
+                          <th className="text-left p-3 text-sm font-medium">Business</th>
+                          <th className="text-left p-3 text-sm font-medium">Items</th>
+                          <th className="text-right p-3 text-sm font-medium">Total</th>
+                          <th className="text-left p-3 text-sm font-medium">Status</th>
+                          <th className="text-left p-3 text-sm font-medium">Date</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {orders.map((order: any) => (
+                          <tr key={order.id} className="border-t">
+                            <td className="p-3 text-sm font-medium">#{order.id}</td>
+                            <td className="p-3 text-sm">{order.customerName || order.userName || '-'}</td>
+                            <td className="p-3 text-sm">{order.businessName || '-'}</td>
+                            <td className="p-3 text-sm">{Array.isArray(order.items) ? order.items.length : order.itemCount || '-'}</td>
+                            <td className="p-3 text-sm text-right">${parseFloat(order.total || '0').toFixed(2)}</td>
+                            <td className="p-3"><Badge className={orderStatusColors[order.status] || ''}>{order.status}</Badge></td>
+                            <td className="p-3 text-sm text-muted-foreground">{order.createdAt ? format(new Date(order.createdAt), 'MMM d, yyyy') : '-'}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </TabsContent>
+
+              <TabsContent value="businesses" className="flex-1 p-6 overflow-auto">
+                <div className="flex items-center gap-2 mb-6">
+                  <Building2 className="w-5 h-5" />
+                  <h2 className="text-xl font-semibold">Businesses</h2>
+                </div>
+                <div className="relative mb-6">
+                  <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground w-4 h-4" />
+                  <Input
+                    placeholder="Search businesses..."
+                    className="pl-9"
+                    value={businessSearchQuery}
+                    onChange={(e) => setBusinessSearchQuery(e.target.value)}
+                  />
+                </div>
+                {businessesLoading ? (
+                  <p className="text-muted-foreground text-center py-8">Loading...</p>
+                ) : businesses.length === 0 ? (
+                  <div className="text-center py-12">
+                    <Building2 className="w-12 h-12 mx-auto mb-4 text-muted-foreground opacity-50" />
+                    <p className="text-muted-foreground">No businesses found</p>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                    {businesses.map((biz) => (
+                      <Card key={biz.id}>
+                        <CardHeader className="pb-2">
+                          <div className="flex items-center justify-between">
+                            <CardTitle className="text-lg">{biz.name}</CardTitle>
+                            <Badge variant="outline">{biz.status || 'active'}</Badge>
+                          </div>
+                          <Badge variant="secondary" className="w-fit">{biz.type}</Badge>
+                        </CardHeader>
+                        <CardContent>
+                          <div className="space-y-2">
+                            {biz.address && (
+                              <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                                <MapPin className="w-4 h-4 flex-shrink-0" />
+                                <span className="truncate">{biz.address}</span>
+                              </div>
+                            )}
+                            {biz.phone && (
+                              <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                                <Phone className="w-4 h-4 flex-shrink-0" />
+                                <span>{biz.phone}</span>
+                              </div>
+                            )}
+                            <div className="flex items-center gap-1 mt-2">
+                              {[1, 2, 3, 4, 5].map((s) => (
+                                <Star
+                                  key={s}
+                                  className={`w-4 h-4 ${s <= Math.round(biz.rating || 0) ? 'text-yellow-500 fill-yellow-500' : 'text-gray-300'}`}
+                                />
+                              ))}
+                              <span className="text-xs text-muted-foreground ml-1">({biz.reviewCount || 0})</span>
+                            </div>
+                          </div>
+                        </CardContent>
+                      </Card>
+                    ))}
+                  </div>
+                )}
               </TabsContent>
 
               <TabsContent value="knowledge-base" className="flex-1 p-6">

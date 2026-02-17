@@ -107,6 +107,18 @@ async function seedDatabase() {
       // Only proceed if this is a fresh deployment (no users exist)
     }
 
+    // Create support account - ID 0 = Profile Number 0 (reserved for tech support)
+    const supportPassword = await hashPassword("IloveBonaire123");
+    await storage.createUserWithId(0, {
+      username: "inBonaire_Support",
+      email: "support@inbonaire.com",
+      password: supportPassword,
+      fullName: "inBonaire Tech Support",
+      role: "SUPPORT",
+      emailVerified: true,
+      profileNumber: "0"
+    });
+
     // Create superadmin user - ID 1 = Profile Number 1 (reserved for founder)
     const adminPassword = await hashPassword("Bonaireishome01");
     await storage.createUserWithId(1, {
@@ -15193,6 +15205,175 @@ app.post("/api/business/setup", async (req, res) => {
     } catch (error: any) {
       logger.error('Error incrementing canned response usage:', error);
       res.status(500).json({ error: 'Failed to increment usage count' });
+    }
+  });
+
+  app.get('/api/support/user-lookup', authMiddleware, async (req, res) => {
+    try {
+      if (!req.user || !['SUPERADMIN', 'ADMIN', 'SUPPORT'].includes(req.user.role)) {
+        return res.status(403).json({ error: 'Access denied' });
+      }
+      const { q } = req.query;
+      if (!q || typeof q !== 'string' || q.trim().length < 2) {
+        return res.json([]);
+      }
+      const searchTerm = q.trim().toLowerCase();
+      const allUsers = await storage.getUsers(undefined, 500);
+      const results = allUsers.filter(u =>
+        u.username?.toLowerCase().includes(searchTerm) ||
+        u.email?.toLowerCase().includes(searchTerm) ||
+        u.fullName?.toLowerCase().includes(searchTerm) ||
+        u.profileNumber === searchTerm
+      ).slice(0, 20).map(u => ({
+        id: u.id,
+        username: u.username,
+        email: u.email,
+        fullName: u.fullName,
+        role: u.role,
+        profileNumber: u.profileNumber,
+        createdAt: u.createdAt,
+        walletBalance: u.walletBalance
+      }));
+      res.json(results);
+    } catch (error: any) {
+      logger.error('Error in user lookup:', error);
+      res.status(500).json({ error: 'Failed to search users' });
+    }
+  });
+
+  app.get('/api/support/user/:id/details', authMiddleware, async (req, res) => {
+    try {
+      if (!req.user || !['SUPERADMIN', 'ADMIN', 'SUPPORT'].includes(req.user.role)) {
+        return res.status(403).json({ error: 'Access denied' });
+      }
+      const userId = parseInt(req.params.id);
+      const user = await storage.getUser(userId);
+      if (!user) {
+        return res.status(404).json({ error: 'User not found' });
+      }
+      const orders = await storage.getOrdersByCustomer(userId, 20);
+      const businesses = await storage.getBusinessesByOwner(userId);
+      const tickets = await storage.getSupportTicketsByUser(userId).catch(() => []);
+      res.json({
+        user: {
+          id: user.id,
+          username: user.username,
+          email: user.email,
+          fullName: user.fullName,
+          role: user.role,
+          profileNumber: user.profileNumber,
+          phone: user.phone,
+          walletBalance: user.walletBalance,
+          createdAt: user.createdAt,
+          emailVerified: user.emailVerified
+        },
+        orders,
+        businesses,
+        tickets
+      });
+    } catch (error: any) {
+      logger.error('Error fetching user details:', error);
+      res.status(500).json({ error: 'Failed to fetch user details' });
+    }
+  });
+
+  app.get('/api/support/orders', authMiddleware, async (req, res) => {
+    try {
+      if (!req.user || !['SUPERADMIN', 'ADMIN', 'SUPPORT'].includes(req.user.role)) {
+        return res.status(403).json({ error: 'Access denied' });
+      }
+      const allOrders = await storage.getAllOrders();
+      const { status, search } = req.query;
+      let filtered = allOrders;
+      if (status && typeof status === 'string' && status !== 'all') {
+        filtered = filtered.filter((o: any) => o.status === status);
+      }
+      if (search && typeof search === 'string' && search.trim().length > 0) {
+        const s = search.trim().toLowerCase();
+        filtered = filtered.filter((o: any) =>
+          String(o.id).includes(s) ||
+          o.customerName?.toLowerCase().includes(s) ||
+          o.businessName?.toLowerCase().includes(s)
+        );
+      }
+      res.json(filtered.slice(0, 50));
+    } catch (error: any) {
+      logger.error('Error fetching support orders:', error);
+      res.status(500).json({ error: 'Failed to fetch orders' });
+    }
+  });
+
+  app.get('/api/support/businesses', authMiddleware, async (req, res) => {
+    try {
+      if (!req.user || !['SUPERADMIN', 'ADMIN', 'SUPPORT'].includes(req.user.role)) {
+        return res.status(403).json({ error: 'Access denied' });
+      }
+      const { search } = req.query;
+      const businesses = await storage.getBusinesses();
+      let filtered = businesses;
+      if (search && typeof search === 'string' && search.trim().length > 0) {
+        const s = search.trim().toLowerCase();
+        filtered = filtered.filter((b: any) =>
+          b.name?.toLowerCase().includes(s) ||
+          b.address?.toLowerCase().includes(s) ||
+          b.type?.toLowerCase().includes(s)
+        );
+      }
+      res.json(filtered.map((b: any) => ({
+        id: b.id,
+        name: b.name,
+        type: b.type,
+        address: b.address,
+        phone: b.phone,
+        email: b.email,
+        website: b.website,
+        description: b.description,
+        status: b.status,
+        ownerId: b.ownerId,
+        rating: b.rating,
+        reviewCount: b.reviewCount,
+        createdAt: b.createdAt
+      })));
+    } catch (error: any) {
+      logger.error('Error fetching support businesses:', error);
+      res.status(500).json({ error: 'Failed to fetch businesses' });
+    }
+  });
+
+  app.get('/api/support/stats', authMiddleware, async (req, res) => {
+    try {
+      if (!req.user || !['SUPERADMIN', 'ADMIN', 'SUPPORT'].includes(req.user.role)) {
+        return res.status(403).json({ error: 'Access denied' });
+      }
+      const tickets = await storage.getAllSupportTickets({}).catch(() => []);
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      const openTickets = tickets.filter((t: any) => t.status === 'OPEN').length;
+      const inProgressTickets = tickets.filter((t: any) => t.status === 'IN_PROGRESS').length;
+      const resolvedToday = tickets.filter((t: any) => {
+        if (t.status !== 'RESOLVED' && t.status !== 'CLOSED') return false;
+        const updated = new Date(t.updatedAt || t.createdAt);
+        return updated >= today;
+      }).length;
+      const totalResolved = tickets.filter((t: any) => t.status === 'RESOLVED' || t.status === 'CLOSED').length;
+      const avgResponseHours = tickets.length > 0 ? Math.round(
+        tickets.reduce((sum: number, t: any) => {
+          const created = new Date(t.createdAt).getTime();
+          const updated = new Date(t.updatedAt || t.createdAt).getTime();
+          return sum + (updated - created) / (1000 * 60 * 60);
+        }, 0) / tickets.length
+      ) : 0;
+      res.json({
+        totalTickets: tickets.length,
+        openTickets,
+        inProgressTickets,
+        resolvedToday,
+        totalResolved,
+        avgResponseHours
+      });
+    } catch (error: any) {
+      logger.error('Error fetching support stats:', error);
+      res.status(500).json({ error: 'Failed to fetch stats' });
     }
   });
 
