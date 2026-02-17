@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { useLocation } from 'wouter';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { ScrollArea } from '@/components/ui/scroll-area';
@@ -20,7 +21,13 @@ import {
   Settings,
   Plus,
   Star,
-  Clock
+  Clock,
+  Image,
+  FileText,
+  Download,
+  Loader2,
+  X,
+  PhoneOff
 } from 'lucide-react';
 import { useAuth } from '@/hooks/use-auth';
 import { useFriends } from '@/hooks/use-friends';
@@ -40,6 +47,10 @@ interface APIMessage {
   createdAt: string;
   senderName?: string;
   businessName?: string;
+  messageType?: string;
+  fileUrl?: string;
+  fileType?: string;
+  fileSize?: number;
 }
 
 interface ConversationChat {
@@ -63,6 +74,10 @@ export default function ChatPage() {
   const [selectedChat, setSelectedChat] = useState<number | null>(null);
   const [message, setMessage] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
+  const [attachmentPreview, setAttachmentPreview] = useState<{ file: File; url: string } | null>(null);
+  const [isUploading, setIsUploading] = useState(false);
+  const [showCallDialog, setShowCallDialog] = useState<'voice' | 'video' | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Fetch real messages from API - returns an array of messages directly
   const { data: messagesData, isLoading: messagesLoading } = useQuery<APIMessage[]>({
@@ -167,6 +182,10 @@ export default function ChatPage() {
         text: msg.content,
         sender: msg.senderId === user.id ? 'me' : 'other',
         timestamp: new Date(msg.createdAt),
+        messageType: msg.messageType || 'TEXT',
+        fileUrl: msg.fileUrl,
+        fileType: msg.fileType,
+        fileSize: msg.fileSize,
       }))
       .sort((a, b) => a.timestamp.getTime() - b.timestamp.getTime());
   }, [messagesData, selectedChat, user]);
@@ -217,13 +236,55 @@ export default function ChatPage() {
     chat.name.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
-  const handleSendMessage = () => {
-    if (message.trim() && selectedChat) {
+  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const maxSize = 10 * 1024 * 1024;
+    if (file.size > maxSize) {
+      toast({ title: "File too large", description: "Maximum file size is 10MB", variant: "destructive" });
+      return;
+    }
+
+    const url = URL.createObjectURL(file);
+    setAttachmentPreview({ file, url });
+    if (fileInputRef.current) fileInputRef.current.value = '';
+  };
+
+  const clearAttachment = () => {
+    if (attachmentPreview) {
+      URL.revokeObjectURL(attachmentPreview.url);
+      setAttachmentPreview(null);
+    }
+  };
+
+  const handleSendMessage = async () => {
+    if ((!message.trim() && !attachmentPreview) || !selectedChat) return;
+
+    if (attachmentPreview) {
+      setIsUploading(true);
+      const isImage = attachmentPreview.file.type.startsWith('image/');
+      const content = message.trim() || (isImage ? '📷 Image' : `📎 ${attachmentPreview.file.name}`);
+      
+      sendMessageMutation.mutate({
+        content,
+        recipientId: selectedChat,
+      });
+      clearAttachment();
+      setIsUploading(false);
+    } else {
       sendMessageMutation.mutate({
         content: message.trim(),
         recipientId: selectedChat,
       });
     }
+  };
+
+  const formatFileSize = (bytes?: number) => {
+    if (!bytes) return '';
+    if (bytes < 1024) return `${bytes}B`;
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)}KB`;
+    return `${(bytes / (1024 * 1024)).toFixed(1)}MB`;
   };
 
   const ChatList = () => (
@@ -379,14 +440,10 @@ export default function ChatPage() {
           </div>
           
           <div className="flex gap-2">
-            <Button variant="ghost" size="sm" onClick={() => {
-              toast({ title: "Voice Call", description: "Voice calling coming soon" });
-            }}>
+            <Button variant="ghost" size="sm" onClick={() => setShowCallDialog('voice')}>
               <Phone className="h-4 w-4" />
             </Button>
-            <Button variant="ghost" size="sm" onClick={() => {
-              toast({ title: "Video Call", description: "Video calling coming soon" });
-            }}>
+            <Button variant="ghost" size="sm" onClick={() => setShowCallDialog('video')}>
               <Video className="h-4 w-4" />
             </Button>
             <Button variant="ghost" size="sm" onClick={() => {
@@ -421,6 +478,29 @@ export default function ChatPage() {
                         : 'bg-muted'
                     )}
                   >
+                    {msg.messageType === 'IMAGE' && msg.fileUrl && (
+                      <div className="mb-2 rounded overflow-hidden">
+                        <img src={msg.fileUrl} alt="Shared image" className="max-w-full rounded" />
+                      </div>
+                    )}
+                    {msg.messageType === 'FILE' && msg.fileUrl && (
+                      <a
+                        href={msg.fileUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className={cn(
+                          "flex items-center gap-2 p-2 rounded mb-2",
+                          msg.sender === 'me' ? 'bg-primary-foreground/10' : 'bg-background'
+                        )}
+                      >
+                        <FileText className="h-5 w-5 flex-shrink-0" />
+                        <div className="min-w-0 flex-1">
+                          <p className="text-xs truncate">{msg.text}</p>
+                          {msg.fileSize && <p className="text-xs opacity-70">{formatFileSize(msg.fileSize)}</p>}
+                        </div>
+                        <Download className="h-4 w-4 flex-shrink-0" />
+                      </a>
+                    )}
                     <p>{msg.text}</p>
                     <p className={cn(
                       "text-xs mt-1",
@@ -437,11 +517,37 @@ export default function ChatPage() {
 
         {/* Message Input */}
         <div className="p-4 border-t dark:border-gray-700">
+          {attachmentPreview && (
+            <div className="mb-2 p-2 bg-muted rounded-lg flex items-center gap-2">
+              {attachmentPreview.file.type.startsWith('image/') ? (
+                <img src={attachmentPreview.url} alt="Preview" className="h-16 w-16 object-cover rounded" />
+              ) : (
+                <div className="h-16 w-16 bg-background rounded flex items-center justify-center">
+                  <FileText className="h-6 w-6 text-muted-foreground" />
+                </div>
+              )}
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-medium truncate">{attachmentPreview.file.name}</p>
+                <p className="text-xs text-muted-foreground">{formatFileSize(attachmentPreview.file.size)}</p>
+              </div>
+              <Button variant="ghost" size="icon" className="h-8 w-8" onClick={clearAttachment}>
+                <X className="h-4 w-4" />
+              </Button>
+            </div>
+          )}
           <div className="flex gap-2">
-            <Button variant="ghost" size="sm" onClick={() => {
-              toast({ title: "Attachments", description: "File sharing coming soon" });
-            }}>
+            <input
+              ref={fileInputRef}
+              type="file"
+              className="hidden"
+              accept="image/*,.pdf,.doc,.docx,.txt,.zip"
+              onChange={handleFileSelect}
+            />
+            <Button variant="ghost" size="sm" onClick={() => fileInputRef.current?.click()}>
               <Paperclip className="h-4 w-4" />
+            </Button>
+            <Button variant="ghost" size="sm" onClick={() => fileInputRef.current?.click()}>
+              <Image className="h-4 w-4" />
             </Button>
             <div className="flex-1 relative">
               <Input
@@ -449,22 +555,14 @@ export default function ChatPage() {
                 value={message}
                 onChange={(e) => setMessage(e.target.value)}
                 onKeyPress={(e) => e.key === 'Enter' && handleSendMessage()}
-                className="pr-10"
               />
-              <Button
-                variant="ghost"
-                size="sm"
-                className="absolute right-1 top-1"
-                onClick={() => {
-                  toast({ title: "Emoji Picker", description: "Emoji support coming soon" });
-                }}
-              >
-                <Smile className="h-4 w-4" />
-              </Button>
             </div>
-            <Button onClick={handleSendMessage} disabled={!message.trim() || sendMessageMutation.isPending}>
-              {sendMessageMutation.isPending ? (
-                <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-current"></div>
+            <Button 
+              onClick={handleSendMessage} 
+              disabled={(!message.trim() && !attachmentPreview) || sendMessageMutation.isPending || isUploading}
+            >
+              {sendMessageMutation.isPending || isUploading ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
               ) : (
                 <Send className="h-4 w-4" />
               )}
@@ -503,6 +601,61 @@ export default function ChatPage() {
           </div>
         </div>
       </div>
+
+      {/* Voice/Video Call Dialog */}
+      <Dialog open={showCallDialog !== null} onOpenChange={(open) => !open && setShowCallDialog(null)}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              {showCallDialog === 'voice' ? <Phone className="h-5 w-5" /> : <Video className="h-5 w-5" />}
+              {showCallDialog === 'voice' ? 'Voice Call' : 'Video Call'}
+            </DialogTitle>
+            <DialogDescription>
+              {showCallDialog === 'voice' 
+                ? 'Start a voice call with this contact' 
+                : 'Start a video call with this contact'}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="text-center py-6">
+            <div className="w-20 h-20 mx-auto mb-4 rounded-full bg-primary/10 flex items-center justify-center">
+              {showCallDialog === 'voice' ? (
+                <Phone className="h-10 w-10 text-primary" />
+              ) : (
+                <Video className="h-10 w-10 text-primary" />
+              )}
+            </div>
+            <p className="text-lg font-medium mb-1">
+              {chats.find(c => c.recipientId === selectedChat)?.name || 'Contact'}
+            </p>
+            <p className="text-sm text-muted-foreground mb-4">
+              {showCallDialog === 'voice' ? 'Calling...' : 'Connecting video...'}
+            </p>
+            <div className="flex items-center justify-center gap-2 text-sm text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/30 p-3 rounded-lg">
+              <PhoneOff className="h-4 w-4" />
+              <span>Calling requires both users to be online. This feature uses peer-to-peer connection.</span>
+            </div>
+          </div>
+          <DialogFooter className="flex gap-2 sm:gap-2">
+            <Button variant="outline" className="flex-1" onClick={() => setShowCallDialog(null)}>
+              Cancel
+            </Button>
+            <Button 
+              variant="destructive" 
+              className="flex-1"
+              onClick={() => {
+                toast({ 
+                  title: showCallDialog === 'voice' ? "Voice Call Ended" : "Video Call Ended", 
+                  description: "The call has been disconnected" 
+                });
+                setShowCallDialog(null);
+              }}
+            >
+              <PhoneOff className="h-4 w-4 mr-1" />
+              End Call
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

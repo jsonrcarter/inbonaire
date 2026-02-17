@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Calendar, Clock, User, Phone, CreditCard, CheckCircle } from "lucide-react";
+import { Calendar, Clock, User, Phone, CreditCard, CheckCircle, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -11,6 +11,8 @@ import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/use-auth";
 import { useToast } from "@/hooks/use-toast";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { apiRequest, queryClient } from "@/lib/queryClient";
 
 interface BookingCalendarProps {
   businessId: number;
@@ -19,21 +21,16 @@ interface BookingCalendarProps {
   onClose: () => void;
 }
 
-// Mock data for development - in production this would come from API
-const mockServices = [
-  { id: 1, name: "Massage Therapy", duration: 60, price: 75 },
-  { id: 2, name: "Facial Treatment", duration: 45, price: 65 },
-  { id: 3, name: "Hair Cut & Style", duration: 90, price: 85 },
-  { id: 4, name: "Manicure", duration: 30, price: 35 },
-];
+interface ServiceItem {
+  id: number;
+  name: string;
+  description?: string;
+  duration: number;
+  price?: string;
+  isActive?: boolean;
+}
 
-const mockAvailability = {
-  "2024-12-30": ["09:00", "10:00", "11:00", "14:00", "15:00", "16:00"],
-  "2024-12-31": ["09:00", "10:00", "13:00", "14:00", "15:00"],
-  "2025-01-01": [], // Closed
-  "2025-01-02": ["10:00", "11:00", "14:00", "15:00", "16:00", "17:00"],
-  "2025-01-03": ["09:00", "10:00", "11:00", "13:00", "14:00", "15:00"],
-};
+const DEFAULT_HOURS = ["09:00", "09:30", "10:00", "10:30", "11:00", "11:30", "13:00", "13:30", "14:00", "14:30", "15:00", "15:30", "16:00", "16:30", "17:00"];
 
 export function BookingCalendar({ businessId, businessName, isOpen, onClose }: BookingCalendarProps) {
   const { user } = useAuth();
@@ -57,10 +54,52 @@ export function BookingCalendar({ businessId, businessName, isOpen, onClose }: B
     }
   }, [isOpen, user]);
   const [currentView, setCurrentView] = useState<"month" | "week" | "day">("month");
-  const [isBooking, setIsBooking] = useState(false);
   const [bookingComplete, setBookingComplete] = useState(false);
 
-  // Get current date and next 30 days
+  const { data: services = [], isLoading: servicesLoading } = useQuery<ServiceItem[]>({
+    queryKey: ["/api/business", businessId, "services"],
+    queryFn: async () => {
+      const res = await fetch(`/api/business/${businessId}/services`, { credentials: "include" });
+      if (!res.ok) return [];
+      return res.json();
+    },
+    enabled: isOpen && !!businessId,
+  });
+
+  const activeServices = services.filter((s: ServiceItem) => s.isActive !== false);
+
+  const { data: existingBookings = [] } = useQuery<any[]>({
+    queryKey: ["/api/bookings/business", businessId],
+    queryFn: async () => {
+      const res = await fetch(`/api/bookings/business/${businessId}`, { credentials: "include" });
+      if (!res.ok) return [];
+      return res.json();
+    },
+    enabled: isOpen && !!businessId,
+  });
+
+  const createBookingMutation = useMutation({
+    mutationFn: async (data: any) => {
+      return apiRequest("POST", "/api/bookings", data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/bookings"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/bookings/business", businessId] });
+      setBookingComplete(true);
+      toast({
+        title: "Booking Confirmed",
+        description: `Your appointment has been scheduled for ${selectedDate} at ${selectedTime}.`,
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Booking Failed",
+        description: error.message || "Could not create booking. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+
   const today = new Date();
   const dates = Array.from({ length: 30 }, (_, i) => {
     const date = new Date(today);
@@ -69,13 +108,32 @@ export function BookingCalendar({ businessId, businessName, isOpen, onClose }: B
   });
 
   const getAvailableSlots = (date: string) => {
-    return mockAvailability[date] || [];
+    const dayOfWeek = new Date(date).getDay();
+    if (dayOfWeek === 0) return [];
+
+    const bookedTimes = new Set(
+      existingBookings
+        .filter((b: any) => {
+          const bookingDate = b.date || (b.startTime && new Date(b.startTime).toISOString().split('T')[0]);
+          return bookingDate === date && b.status !== 'CANCELLED';
+        })
+        .map((b: any) => {
+          if (b.startTime) {
+            const d = new Date(b.startTime);
+            return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+          }
+          return b.time;
+        })
+        .filter(Boolean)
+    );
+
+    return DEFAULT_HOURS.filter(time => !bookedTimes.has(time));
   };
 
   const getDateStatus = (date: string) => {
     const slots = getAvailableSlots(date);
     if (slots.length === 0) return "unavailable";
-    if (slots.length <= 2) return "limited";
+    if (slots.length <= 3) return "limited";
     return "available";
   };
 
@@ -85,7 +143,7 @@ export function BookingCalendar({ businessId, businessName, isOpen, onClose }: B
   };
 
   const handleBooking = async () => {
-    if (!selectedDate || !selectedTime || !selectedService || !formData.fullName || !formData.phone) {
+    if (!selectedDate || !selectedTime || !formData.fullName || !formData.phone) {
       toast({
         title: "Missing Information",
         description: "Please fill in all required fields.",
@@ -94,30 +152,47 @@ export function BookingCalendar({ businessId, businessName, isOpen, onClose }: B
       return;
     }
 
-    setIsBooking(true);
-    
-    // Simulate API call
-    await new Promise(resolve => setTimeout(resolve, 2000));
-    
-    setIsBooking(false);
-    setBookingComplete(true);
-    
-    toast({
-      title: "Booking Confirmed",
-      description: `Your appointment has been scheduled for ${selectedDate} at ${selectedTime}.`,
+    const selectedSvc = activeServices.find(s => s.id.toString() === selectedService);
+    const duration = selectedSvc?.duration || 60;
+    const startDateTime = new Date(`${selectedDate}T${selectedTime}:00`);
+    const endDateTime = new Date(startDateTime.getTime() + duration * 60000);
+
+    createBookingMutation.mutate({
+      businessId,
+      serviceId: selectedService ? parseInt(selectedService) : (activeServices[0]?.id || 1),
+      fullName: formData.fullName,
+      phone: formData.phone,
+      startTime: startDateTime.toISOString(),
+      endTime: endDateTime.toISOString(),
+      notes: formData.notes || undefined,
+      status: "PENDING",
+      totalAmount: selectedSvc?.price || undefined,
     });
   };
 
   const handlePayNow = () => {
     toast({
-      title: "Payment Integration",
-      description: "Payment gateway would open here.",
+      title: "Pay at Appointment",
+      description: "Payment will be collected at your appointment. Booking has been confirmed.",
     });
+    handleBooking();
+  };
+
+  const resetForm = () => {
+    setSelectedDate("");
+    setSelectedTime("");
+    setSelectedService("");
+    setFormData({
+      fullName: user?.fullName || user?.username || "",
+      phone: user?.phoneNumber || "",
+      notes: "",
+    });
+    setBookingComplete(false);
   };
 
   if (bookingComplete) {
     return (
-      <Dialog open={isOpen} onOpenChange={onClose}>
+      <Dialog open={isOpen} onOpenChange={() => { resetForm(); onClose(); }}>
         <DialogContent className="max-w-md">
           <div className="text-center py-6">
             <CheckCircle className="w-16 h-16 text-green-500 mx-auto mb-4" />
@@ -125,7 +200,7 @@ export function BookingCalendar({ businessId, businessName, isOpen, onClose }: B
             <p className="text-muted-foreground mb-4">
               Your appointment at {businessName} has been scheduled for {selectedDate} at {selectedTime}.
             </p>
-            <Button onClick={onClose} className="w-full">
+            <Button onClick={() => { resetForm(); onClose(); }} className="w-full">
               Close
             </Button>
           </div>
@@ -135,7 +210,7 @@ export function BookingCalendar({ businessId, businessName, isOpen, onClose }: B
   }
 
   return (
-    <Dialog open={isOpen} onOpenChange={onClose}>
+    <Dialog open={isOpen} onOpenChange={() => { resetForm(); onClose(); }}>
       <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
@@ -145,7 +220,6 @@ export function BookingCalendar({ businessId, businessName, isOpen, onClose }: B
         </DialogHeader>
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          {/* Calendar Section */}
           <div className="space-y-4">
             <div className="flex items-center justify-between">
               <h3 className="text-lg font-semibold">Select Date & Time</h3>
@@ -174,7 +248,6 @@ export function BookingCalendar({ businessId, businessName, isOpen, onClose }: B
               </div>
             </div>
 
-            {/* Calendar Grid */}
             <div className="grid grid-cols-7 gap-1 text-sm">
               {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map(day => (
                 <div key={day} className="p-2 text-center font-medium text-muted-foreground">
@@ -207,7 +280,6 @@ export function BookingCalendar({ businessId, businessName, isOpen, onClose }: B
               })}
             </div>
 
-            {/* Legend */}
             <div className="flex gap-4 text-xs">
               <div className="flex items-center gap-1">
                 <div className="w-3 h-3 bg-red-100 rounded"></div>
@@ -223,54 +295,64 @@ export function BookingCalendar({ businessId, businessName, isOpen, onClose }: B
               </div>
             </div>
 
-            {/* Time Slots */}
             {selectedDate && (
               <div className="space-y-2">
                 <h4 className="font-medium">Available Times</h4>
                 <div className="grid grid-cols-3 gap-2">
-                  {getAvailableSlots(selectedDate).map(time => (
-                    <Button
-                      key={time}
-                      variant={selectedTime === time ? "default" : "outline"}
-                      size="sm"
-                      onClick={() => setSelectedTime(time)}
-                      className="text-xs"
-                    >
-                      {time}
-                    </Button>
-                  ))}
+                  {getAvailableSlots(selectedDate).length === 0 ? (
+                    <p className="col-span-3 text-sm text-muted-foreground">No available slots for this date</p>
+                  ) : (
+                    getAvailableSlots(selectedDate).map(time => (
+                      <Button
+                        key={time}
+                        variant={selectedTime === time ? "default" : "outline"}
+                        size="sm"
+                        onClick={() => setSelectedTime(time)}
+                        className="text-xs"
+                      >
+                        {time}
+                      </Button>
+                    ))
+                  )}
                 </div>
               </div>
             )}
           </div>
 
-          {/* Booking Form */}
           <div className="space-y-4">
             <h3 className="text-lg font-semibold">Booking Details</h3>
             
-            {/* Service Selection */}
             <div className="space-y-2">
               <Label>Service</Label>
-              <Select value={selectedService} onValueChange={setSelectedService}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Select a service" />
-                </SelectTrigger>
-                <SelectContent>
-                  {mockServices.map(service => (
-                    <SelectItem key={service.id} value={service.id.toString()}>
-                      <div className="flex justify-between items-center w-full">
-                        <span>{service.name}</span>
-                        <span className="text-sm text-muted-foreground ml-2">
-                          {service.duration}min - ${service.price}
-                        </span>
-                      </div>
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              {servicesLoading ? (
+                <div className="flex items-center gap-2 text-sm text-muted-foreground p-2">
+                  <Loader2 className="h-4 w-4 animate-spin" /> Loading services...
+                </div>
+              ) : activeServices.length === 0 ? (
+                <div className="text-sm text-muted-foreground p-2">
+                  <p>General appointment booking</p>
+                </div>
+              ) : (
+                <Select value={selectedService} onValueChange={setSelectedService}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select a service" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {activeServices.map((service: ServiceItem) => (
+                      <SelectItem key={service.id} value={service.id.toString()}>
+                        <div className="flex justify-between items-center w-full">
+                          <span>{service.name}</span>
+                          <span className="text-sm text-muted-foreground ml-2">
+                            {service.duration}min{service.price ? ` - $${service.price}` : ''}
+                          </span>
+                        </div>
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
             </div>
 
-            {/* Contact Information */}
             <div className="grid grid-cols-1 gap-4">
               <div className="space-y-2">
                 <Label htmlFor="fullName">Full Name</Label>
@@ -308,8 +390,7 @@ export function BookingCalendar({ businessId, businessName, isOpen, onClose }: B
               </div>
             </div>
 
-            {/* Booking Summary */}
-            {selectedDate && selectedTime && selectedService && (
+            {selectedDate && selectedTime && (
               <Card>
                 <CardHeader>
                   <CardTitle className="text-sm">Booking Summary</CardTitle>
@@ -317,29 +398,34 @@ export function BookingCalendar({ businessId, businessName, isOpen, onClose }: B
                 <CardContent className="space-y-2 text-sm">
                   <div className="flex justify-between">
                     <span>Date:</span>
-                    <span>{selectedDate}</span>
+                    <span>{new Date(selectedDate).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}</span>
                   </div>
                   <div className="flex justify-between">
                     <span>Time:</span>
                     <span>{selectedTime}</span>
                   </div>
-                  <div className="flex justify-between">
-                    <span>Service:</span>
-                    <span>{mockServices.find(s => s.id.toString() === selectedService)?.name}</span>
-                  </div>
-                  <div className="flex justify-between font-medium">
-                    <span>Total:</span>
-                    <span>${mockServices.find(s => s.id.toString() === selectedService)?.price}</span>
-                  </div>
+                  {selectedService && activeServices.length > 0 && (
+                    <>
+                      <div className="flex justify-between">
+                        <span>Service:</span>
+                        <span>{activeServices.find(s => s.id.toString() === selectedService)?.name}</span>
+                      </div>
+                      {activeServices.find(s => s.id.toString() === selectedService)?.price && (
+                        <div className="flex justify-between font-medium">
+                          <span>Total:</span>
+                          <span>${activeServices.find(s => s.id.toString() === selectedService)?.price}</span>
+                        </div>
+                      )}
+                    </>
+                  )}
                 </CardContent>
               </Card>
             )}
 
-            {/* Action Buttons */}
             <div className="flex gap-2">
               <Button
                 onClick={handlePayNow}
-                disabled={!selectedDate || !selectedTime || !selectedService || !formData.fullName || !formData.phone}
+                disabled={!selectedDate || !selectedTime || !formData.fullName || !formData.phone || createBookingMutation.isPending}
                 className="flex-1"
                 variant="outline"
               >
@@ -348,10 +434,17 @@ export function BookingCalendar({ businessId, businessName, isOpen, onClose }: B
               </Button>
               <Button
                 onClick={handleBooking}
-                disabled={!selectedDate || !selectedTime || !selectedService || !formData.fullName || !formData.phone || isBooking}
+                disabled={!selectedDate || !selectedTime || !formData.fullName || !formData.phone || createBookingMutation.isPending}
                 className="flex-1"
               >
-                {isBooking ? "Booking..." : "Book Now"}
+                {createBookingMutation.isPending ? (
+                  <>
+                    <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                    Booking...
+                  </>
+                ) : (
+                  "Book Now"
+                )}
               </Button>
             </div>
           </div>
