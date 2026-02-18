@@ -1086,7 +1086,7 @@ export function RestaurantLayout({
         </div>
 
         <div className="grid grid-cols-2 gap-6">
-          {/* Card 3: Head Chef Profile (Left) */}
+          {/* Card 3: Head Chef Profile (Desktop) */}
           <Card>
             <CardHeader>
               <div className="flex items-center justify-between">
@@ -1691,109 +1691,6 @@ export function RestaurantLayout({
         </AlertDialog>
       )}
 
-      {/* Chef & Manager Cards */}
-      <div className="hidden lg:block space-y-6">
-        <div className="grid grid-cols-2 gap-6">
-          {/* Card 3: Head Chef Profile (Left) */}
-          <Card>
-            <CardHeader>
-              <div className="flex items-center justify-between">
-                <CardTitle>Meet Our Head Chef</CardTitle>
-                {ownerVerified && onEditChef && (
-                  <Button variant="ghost" size="sm" onClick={onEditChef} data-testid="button-edit-chef">
-                    <Pencil className="h-4 w-4 mr-1" />
-                    <span className="hidden sm:inline">Edit</span>
-                  </Button>
-                )}
-              </div>
-            </CardHeader>
-            <CardContent>
-              <div className="flex gap-4">
-                {/* Chef Photo (4x6 ratio - left side) */}
-                <div className="w-24 h-36 flex-shrink-0">
-                  <img 
-                    src="https://images.unsplash.com/photo-1583394838336-acd977736f90?w=200&h=300&fit=crop&auto=format&q=80"
-                    alt="Head Chef"
-                    className="w-full h-full object-cover rounded-lg"
-                  />
-                </div>
-
-                {/* Chef Bio (6x4 ratio - right side) */}
-                <div className="flex-1">
-                  <h4 className="font-semibold mb-2">Chef Carlos Rodriguez</h4>
-                  <p className="text-sm text-muted-foreground leading-relaxed">
-                    With over 15 years of culinary experience across the Caribbean, Chef Carlos brings authentic flavors and innovative techniques to every dish. Trained in Michelin-starred kitchens in Europe, he returned to his Caribbean roots to celebrate local ingredients and traditions.
-                  </p>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-
-          {/* Card 4: Meet Our Manager (Right) - similar to Chef but for Manager */}
-          {((business as any).managerName || (ownerVerified && onEditManager)) && (
-            <Card>
-              <CardHeader>
-                <div className="flex items-center justify-between">
-                  <CardTitle>Meet Our Manager</CardTitle>
-                  {ownerVerified && onEditManager && (
-                    <Button variant="ghost" size="sm" onClick={onEditManager} data-testid="button-edit-manager">
-                      <Pencil className="h-4 w-4 mr-1" />
-                      <span className="hidden sm:inline">Edit</span>
-                    </Button>
-                  )}
-                </div>
-              </CardHeader>
-              <CardContent>
-                <div className="flex gap-4">
-                  <div className="w-24 h-36 flex-shrink-0">
-                    <img 
-                      src={(business as any).managerPhotoUrl || "https://images.unsplash.com/photo-1560250097-0b93528c311a?w=200&h=300&fit=crop&auto=format&q=80"}
-                      alt="Restaurant Manager"
-                      className="w-full h-full object-cover rounded-lg"
-                    />
-                  </div>
-                  <div className="flex-1">
-                    <h4 className="font-semibold mb-2">{(business as any).managerName || "Restaurant Manager"}</h4>
-                    <p className="text-sm text-muted-foreground leading-relaxed">
-                      {(business as any).managerBio || "Our experienced manager ensures every guest receives exceptional service. With a passion for hospitality and attention to detail, they lead our team to create memorable dining experiences."}
-                    </p>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          )}
-        </div>
-
-        {/* Extra Row for Updates if Manager is shown */}
-        <div className="grid grid-cols-2 gap-6">
-          {/* Card 5: Latest Updates & Promos (spans full if no manager, else left) */}
-          <Card className={!((business as any).managerName || (ownerVerified && onEditManager)) ? "col-span-2" : ""}>
-            <CardHeader>
-              <CardTitle>Latest Updates & Deals</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="p-3 bg-primary/10 rounded-lg border-l-4 border-primary">
-                <h4 className="font-medium text-sm mb-1">🎉 New Menu Launch</h4>
-                <p className="text-xs text-muted-foreground">Try our new seasonal menu featuring fresh lobster and local catch specials!</p>
-                <p className="text-xs text-primary font-medium mt-1">Available now</p>
-              </div>
-
-              <div className="p-3 bg-green-50 rounded-lg border-l-4 border-green-500">
-                <h4 className="font-medium text-sm mb-1">🍤 Seafood Special</h4>
-                <p className="text-xs text-muted-foreground">20% off all seafood dishes every Tuesday. Fresh catch of the day included!</p>
-                <p className="text-xs text-green-600 font-medium mt-1">Every Tuesday</p>
-              </div>
-
-              <div className="p-3 bg-orange-50 rounded-lg border-l-4 border-orange-500">
-                <h4 className="font-medium text-sm mb-1">🌅 Happy Hour</h4>
-                <p className="text-xs text-muted-foreground">Sunset cocktails and appetizers at 30% off. Perfect for watching the Caribbean sunset!</p>
-                <p className="text-xs text-orange-600 font-medium mt-1">5:00 PM - 7:00 PM daily</p>
-              </div>
-            </CardContent>
-          </Card>
-        </div>
-      </div>
-
       {/* Mobile/Tablet Chef/Manager Cards */}
       <div className="lg:hidden space-y-6">
         {/* Card 3: Head Chef Profile (Mobile) */}
@@ -1979,75 +1876,6 @@ export function RestaurantLayout({
             </div>
           </CardContent>
         </Card>
-
-        {/* Card 3: Head Chef Profile (Mobile) */}
-        <Card>
-          <CardHeader>
-            <div className="flex items-center justify-between">
-              <CardTitle>Meet Our Head Chef</CardTitle>
-              {ownerVerified && onEditChef && (
-                <Button variant="ghost" size="sm" onClick={onEditChef} data-testid="button-edit-chef-mobile">
-                  <Pencil className="h-4 w-4 mr-1" />
-                  <span className="hidden sm:inline">Edit</span>
-                </Button>
-              )}
-            </div>
-          </CardHeader>
-          <CardContent>
-            <div className="flex gap-4">
-              {/* Chef Photo (4x6 ratio - left side) */}
-              <div className="w-24 h-36 flex-shrink-0">
-                <img 
-                  src="https://images.unsplash.com/photo-1583394838336-acd977736f90?w=200&h=300&fit=crop&auto=format&q=80"
-                  alt="Head Chef"
-                  className="w-full h-full object-cover rounded-lg"
-                />
-              </div>
-
-              {/* Chef Bio (6x4 ratio - right side) */}
-              <div className="flex-1">
-                <h4 className="font-semibold mb-2">Chef Carlos Rodriguez</h4>
-                <p className="text-sm text-muted-foreground leading-relaxed">
-                  With over 15 years of culinary experience across the Caribbean, Chef Carlos brings authentic flavors and innovative techniques to every dish. Trained in Michelin-starred kitchens in Europe, he returned to his Caribbean roots to celebrate local ingredients and traditions.
-                </p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Card 4: Meet Our Manager (Mobile) */}
-        {((business as any).managerName || (ownerVerified && onEditManager)) && (
-          <Card>
-            <CardHeader>
-              <div className="flex items-center justify-between">
-                <CardTitle>Meet Our Manager</CardTitle>
-                {ownerVerified && onEditManager && (
-                  <Button variant="ghost" size="sm" onClick={onEditManager} data-testid="button-edit-manager-mobile">
-                    <Pencil className="h-4 w-4 mr-1" />
-                    <span className="hidden sm:inline">Edit</span>
-                  </Button>
-                )}
-              </div>
-            </CardHeader>
-            <CardContent>
-              <div className="flex gap-4">
-                <div className="w-24 h-36 flex-shrink-0">
-                  <img 
-                    src={(business as any).managerPhotoUrl || "https://images.unsplash.com/photo-1560250097-0b93528c311a?w=200&h=300&fit=crop&auto=format&q=80"}
-                    alt="Restaurant Manager"
-                    className="w-full h-full object-cover rounded-lg"
-                  />
-                </div>
-                <div className="flex-1">
-                  <h4 className="font-semibold mb-2">{(business as any).managerName || "Restaurant Manager"}</h4>
-                  <p className="text-sm text-muted-foreground leading-relaxed">
-                    {(business as any).managerBio || "Our experienced manager ensures every guest receives exceptional service. With a passion for hospitality and attention to detail, they lead our team to create memorable dining experiences."}
-                  </p>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-        )}
       </div>
 
       {/* Customer Reviews - Mobile Only (hidden on tablet/desktop as it's combined in Location & Reviews) */}
