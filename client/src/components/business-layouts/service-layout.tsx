@@ -552,8 +552,45 @@ export function ServiceLayout({
       </div>
       </div>
 
-      {/* Location & Contact Info - Merged Card */}
+      {/* Manager/Owner + Location & Contact - Side by side on tablet/desktop */}
       <div className="order-8 md:order-3">
+      <div className="grid md:grid-cols-2 gap-6">
+      {/* Manager/Owner - Left side on desktop */}
+      <Card>
+        <CardHeader>
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <User className="h-5 w-5" />
+              <CardTitle>Meet Our Manager</CardTitle>
+            </div>
+            {isOwner && onEditManager && (
+              <Button variant="ghost" size="sm" onClick={onEditManager} data-testid="button-edit-manager">
+                <Pencil className="h-4 w-4 mr-1" />
+                <span className="hidden sm:inline">Edit</span>
+              </Button>
+            )}
+          </div>
+        </CardHeader>
+        <CardContent>
+          <div className="flex gap-4">
+            <div className="w-24 h-36 flex-shrink-0">
+              <img 
+                src={business.managerPhotoUrl || "https://images.unsplash.com/photo-1560250097-0b93528c311a?w=200&h=300&fit=crop&auto=format&q=80"}
+                alt="Manager"
+                className="w-full h-full object-cover rounded-lg"
+              />
+            </div>
+            <div className="flex-1">
+              <h4 className="font-semibold mb-2">{business.managerName || "Service Manager"}</h4>
+              <p className="text-sm text-muted-foreground leading-relaxed">
+                {business.managerBio || "Our experienced manager leads our dedicated team in providing exceptional service to every client. With years of industry experience, they ensure the highest standards of professionalism and customer satisfaction."}
+              </p>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Location & Contact Info - Right side on desktop */}
       <Card>
         <CardHeader>
           <div className="flex items-center justify-between">
@@ -631,42 +668,6 @@ export function ServiceLayout({
         </CardContent>
       </Card>
       </div>
-
-      {/* Manager/Owner */}
-      <div className="order-9 md:order-4">
-      <Card>
-        <CardHeader>
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <User className="h-5 w-5" />
-              <CardTitle>Meet Our Manager</CardTitle>
-            </div>
-            {isOwner && onEditManager && (
-              <Button variant="ghost" size="sm" onClick={onEditManager} data-testid="button-edit-manager">
-                <Pencil className="h-4 w-4 mr-1" />
-                <span className="hidden sm:inline">Edit</span>
-              </Button>
-            )}
-          </div>
-        </CardHeader>
-        <CardContent>
-          <div className="flex gap-4">
-            <div className="w-24 h-36 flex-shrink-0">
-              <img 
-                src={business.managerPhotoUrl || "https://images.unsplash.com/photo-1560250097-0b93528c311a?w=200&h=300&fit=crop&auto=format&q=80"}
-                alt="Manager"
-                className="w-full h-full object-cover rounded-lg"
-              />
-            </div>
-            <div className="flex-1">
-              <h4 className="font-semibold mb-2">{business.managerName || "Service Manager"}</h4>
-              <p className="text-sm text-muted-foreground leading-relaxed">
-                {business.managerBio || "Our experienced manager leads our dedicated team in providing exceptional service to every client. With years of industry experience, they ensure the highest standards of professionalism and customer satisfaction."}
-              </p>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
       </div>
 
       {/* Special Offers Section */}
@@ -764,7 +765,7 @@ export function ServiceLayout({
       </div>
 
       {/* Available Order Types Banner */}
-      <div className="order-4 md:order-8">
+      <div className="order-3 md:order-8">
       {(() => {
         const orderTypes: { icon: any; label: string; available: boolean }[] = [
           { icon: Calendar, label: 'Booking', available: (business as any).hasBookingCalendar === true },
@@ -806,7 +807,7 @@ export function ServiceLayout({
       </div>
 
       {/* Services Section */}
-      <div className="order-3 md:order-9">
+      <div className="order-4 md:order-9">
       {(services.length > 0 || isOwner) && (
         <Card>
           <CardHeader>
