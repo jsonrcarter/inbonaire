@@ -1121,45 +1121,10 @@ export function RestaurantLayout({
             </CardContent>
           </Card>
 
-          {/* Card 4: Meet Our Manager (Right) - similar to Chef but for Manager */}
-          {((business as any).managerName || (ownerVerified && onEditManager)) && (
-            <Card>
-              <CardHeader>
-                <div className="flex items-center justify-between">
-                  <CardTitle>Meet Our Manager</CardTitle>
-                  {ownerVerified && onEditManager && (
-                    <Button variant="ghost" size="sm" onClick={onEditManager} data-testid="button-edit-manager">
-                      <Pencil className="h-4 w-4 mr-1" />
-                      <span className="hidden sm:inline">Edit</span>
-                    </Button>
-                  )}
-                </div>
-              </CardHeader>
-              <CardContent>
-                <div className="flex gap-4">
-                  <div className="w-24 h-36 flex-shrink-0">
-                    <img 
-                      src={(business as any).managerPhotoUrl || "https://images.unsplash.com/photo-1560250097-0b93528c311a?w=200&h=300&fit=crop&auto=format&q=80"}
-                      alt="Restaurant Manager"
-                      className="w-full h-full object-cover rounded-lg"
-                    />
-                  </div>
-                  <div className="flex-1">
-                    <h4 className="font-semibold mb-2">{(business as any).managerName || "Restaurant Manager"}</h4>
-                    <p className="text-sm text-muted-foreground leading-relaxed">
-                      {(business as any).managerBio || "Our experienced manager ensures every guest receives exceptional service. With a passion for hospitality and attention to detail, they lead our team to create memorable dining experiences."}
-                    </p>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          )}
         </div>
 
-        {/* Extra Row for Updates if Manager is shown */}
         <div className="grid grid-cols-2 gap-6">
-          {/* Card 5: Latest Updates & Promos (spans full if no manager, else left) */}
-          <Card className={!((business as any).managerName || (ownerVerified && onEditManager)) ? "col-span-2" : ""}>
+          <Card className="col-span-2">
             <CardHeader>
               <CardTitle>Latest Updates & Deals</CardTitle>
             </CardHeader>
@@ -1728,39 +1693,6 @@ export function RestaurantLayout({
           </CardContent>
         </Card>
 
-        {/* Card 4: Meet Our Manager (Mobile) */}
-        {((business as any).managerName || (ownerVerified && onEditManager)) && (
-          <Card>
-            <CardHeader>
-              <div className="flex items-center justify-between">
-                <CardTitle>Meet Our Manager</CardTitle>
-                {ownerVerified && onEditManager && (
-                  <Button variant="ghost" size="sm" onClick={onEditManager} data-testid="button-edit-manager-mobile">
-                    <Pencil className="h-4 w-4 mr-1" />
-                    <span className="hidden sm:inline">Edit</span>
-                  </Button>
-                )}
-              </div>
-            </CardHeader>
-            <CardContent>
-              <div className="flex gap-4">
-                <div className="w-24 h-36 flex-shrink-0">
-                  <img 
-                    src={(business as any).managerPhotoUrl || "https://images.unsplash.com/photo-1560250097-0b93528c311a?w=200&h=300&fit=crop&auto=format&q=80"}
-                    alt="Restaurant Manager"
-                    className="w-full h-full object-cover rounded-lg"
-                  />
-                </div>
-                <div className="flex-1">
-                  <h4 className="font-semibold mb-2">{(business as any).managerName || "Restaurant Manager"}</h4>
-                  <p className="text-sm text-muted-foreground leading-relaxed">
-                    {(business as any).managerBio || "Our experienced manager ensures every guest receives exceptional service. With a passion for hospitality and attention to detail, they lead our team to create memorable dining experiences."}
-                  </p>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-        )}
       </div>
 
       {/* Photo Gallery */}
