@@ -13208,11 +13208,16 @@ app.post("/api/business/setup", async (req, res) => {
       const availableBalance = await storage.getUserAvailableBalance(userId);
       const activeHolds = await storage.getActiveWalletHolds(userId);
 
+      const totalBalance = parseFloat(user?.walletBalance || '0') || 0;
+      const heldAmount = activeHolds.reduce((sum, h) => sum + (parseFloat(h.amount) || 0), 0);
+
       res.json({
-        totalBalance: parseFloat(user?.walletBalance || '0') || 0,
+        balance: totalBalance,
+        totalBalance,
         availableBalance: availableBalance || 0,
-        heldAmount: activeHolds.reduce((sum, h) => sum + (parseFloat(h.amount) || 0), 0),
-        activeHolds
+        heldAmount,
+        activeHolds,
+        hasAutoTopUp: !!(user as any)?.autoTopUpEnabled
       });
     } catch (error) {
       console.error('Get wallet balance error:', error);
