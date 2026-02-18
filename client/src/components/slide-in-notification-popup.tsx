@@ -252,7 +252,8 @@ export function NotificationProvider({
     });
   }, []);
   
-  const handleClick = useCallback(() => {
+  const handleClick = useCallback((e: React.MouseEvent) => {
+    e.stopPropagation();
     clearDismissTimer();
     dispatch({ type: 'START_EXIT' });
   }, [clearDismissTimer]);
