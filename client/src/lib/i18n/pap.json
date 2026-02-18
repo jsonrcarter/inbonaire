@@ -65,6 +65,7 @@
     "cuisine": "Tipo di Kuminda",
     "vegan": "Vegano",
     "reservations": "Reservashonnan",
+    "favorites": "Favoritonan",
     "specialOffers": "Ofertonan Spesial",
     "loadingDeals": "Kargando ofertonan spesial...",
     "noDealsAvailable": "No tin oferta disponibel awor",
@@ -110,7 +111,11 @@
   "services": {
     "specialOffers": "Ofertonan Spesial",
     "loadingOffers": "Kargando ofertonan...",
-    "noOffersAvailable": "No tin ofertonan disponibel awor"
+    "noOffersAvailable": "No tin ofertonan disponibel awor",
+    "noServicesFound": "No a haña servisio",
+    "favorites": "Favoritonan",
+    "verified": "Verifiká",
+    "verifiedProvider": "Proveedor Verifiká"
   },
   "events": {
     "upcoming": "Próksimo Eventonan",

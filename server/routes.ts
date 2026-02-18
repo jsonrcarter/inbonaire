@@ -12065,6 +12065,10 @@ app.post("/api/business/setup", async (req, res) => {
     try {
       const userId = parseInt(req.params.userId);
       
+      if (isNaN(userId)) {
+        return res.status(400).json({ error: 'Invalid user ID' });
+      }
+      
       if (req.user?.id !== userId && req.user?.role !== 'ADMIN' && req.user?.role !== 'SUPERADMIN') {
         return res.status(403).json({ error: 'Access denied' });
       }
@@ -12076,7 +12080,7 @@ app.post("/api/business/setup", async (req, res) => {
       }
 
       const walletData = {
-        balance: parseFloat(user.walletBalance || '0'),
+        balance: parseFloat(user.walletBalance || '0') || 0,
         currency: 'USD',
         lastUpdated: user.updatedAt || new Date(),
         status: 'ACTIVE'
@@ -13205,9 +13209,9 @@ app.post("/api/business/setup", async (req, res) => {
       const activeHolds = await storage.getActiveWalletHolds(userId);
 
       res.json({
-        totalBalance: parseFloat(user?.walletBalance || '0'),
-        availableBalance,
-        heldAmount: activeHolds.reduce((sum, h) => sum + parseFloat(h.amount), 0),
+        totalBalance: parseFloat(user?.walletBalance || '0') || 0,
+        availableBalance: availableBalance || 0,
+        heldAmount: activeHolds.reduce((sum, h) => sum + (parseFloat(h.amount) || 0), 0),
         activeHolds
       });
     } catch (error) {

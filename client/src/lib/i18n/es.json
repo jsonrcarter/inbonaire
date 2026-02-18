@@ -65,6 +65,7 @@
     "cuisine": "Cocina",
     "vegan": "Vegano",
     "reservations": "Reservas",
+    "favorites": "Favoritos",
     "specialOffers": "Ofertas Especiales",
     "loadingDeals": "Cargando ofertas especiales...",
     "noDealsAvailable": "No hay ofertas disponibles en este momento",
@@ -110,7 +111,11 @@
   "services": {
     "specialOffers": "Ofertas Especiales",
     "loadingOffers": "Cargando ofertas...",
-    "noOffersAvailable": "No hay ofertas disponibles en este momento"
+    "noOffersAvailable": "No hay ofertas disponibles en este momento",
+    "noServicesFound": "No se encontraron servicios",
+    "favorites": "Favoritos",
+    "verified": "Verificado",
+    "verifiedProvider": "Proveedor Verificado"
   },
   "events": {
     "upcoming": "Próximos Eventos",

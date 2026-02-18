@@ -67,6 +67,7 @@
     "cuisine": "Cuisine",
     "vegan": "Vegan",
     "reservations": "Reservations",
+    "favorites": "Favorites",
     "specialOffers": "Special Offers",
     "loadingDeals": "Loading special deals...",
     "noDealsAvailable": "No deals available at the moment",
@@ -112,7 +113,11 @@
   "services": {
     "specialOffers": "Special Offers",
     "loadingOffers": "Loading special offers...",
-    "noOffersAvailable": "No offers available at the moment"
+    "noOffersAvailable": "No offers available at the moment",
+    "noServicesFound": "No services found",
+    "favorites": "Favorites",
+    "verified": "Verified",
+    "verifiedProvider": "Verified Provider"
   },
   "events": {
     "upcoming": "Upcoming Events",

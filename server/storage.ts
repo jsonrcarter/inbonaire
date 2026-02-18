@@ -197,6 +197,7 @@ export interface IStorage {
 
   // Business methods
   getBusiness(id: number): Promise<Business | undefined>;
+  getBusinessById(id: number): Promise<Business | undefined>;
   getBusinessesByType(type: string, limit?: number): Promise<Business[]>;
   getBusinessesByOwner(ownerId: number): Promise<Business[]>;
   getBusinessCategories(businessId: number): Promise<BusinessCategory[]>;
@@ -1544,6 +1545,10 @@ export class MemStorage implements IStorage {
   // Business methods
   async getBusiness(id: number): Promise<Business | undefined> {
     return this.businesses.get(id);
+  }
+
+  async getBusinessById(id: number): Promise<Business | undefined> {
+    return this.getBusiness(id);
   }
 
   // Added getBusinessByOwnerId based on the error
@@ -5640,6 +5645,10 @@ export class DatabaseStorage implements IStorage {
   async getBusiness(id: number): Promise<Business | undefined> {
     const [business] = await db.select().from(businesses).where(eq(businesses.id, id));
     return business || undefined;
+  }
+
+  async getBusinessById(id: number): Promise<Business | undefined> {
+    return this.getBusiness(id);
   }
 
   async getBusinesses(): Promise<Business[]> {

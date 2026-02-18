@@ -65,6 +65,7 @@
     "cuisine": "Keuken",
     "vegan": "Veganistisch",
     "reservations": "Reserveringen",
+    "favorites": "Favorieten",
     "specialOffers": "Speciale Aanbiedingen",
     "loadingDeals": "Speciale aanbiedingen laden...",
     "noDealsAvailable": "Momenteel geen aanbiedingen beschikbaar",
@@ -110,7 +111,11 @@
   "services": {
     "specialOffers": "Speciale Aanbiedingen",
     "loadingOffers": "Aanbiedingen laden...",
-    "noOffersAvailable": "Momenteel geen aanbiedingen beschikbaar"
+    "noOffersAvailable": "Momenteel geen aanbiedingen beschikbaar",
+    "noServicesFound": "Geen diensten gevonden",
+    "favorites": "Favorieten",
+    "verified": "Geverifieerd",
+    "verifiedProvider": "Geverifieerde Aanbieder"
   },
   "events": {
     "upcoming": "Aankomende Evenementen",
