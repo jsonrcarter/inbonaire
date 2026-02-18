@@ -1351,8 +1351,11 @@ export function RestaurantLayout({
                 <ChefHat className="h-5 w-5" />
                 <CardTitle>Our Menu</CardTitle>
               </div>
-              {ownerVerified && onAddListing && (
-                <Button size="sm" onClick={onAddListing} data-testid="add-menu-item-btn">
+              {ownerVerified && (
+                <Button size="sm" onClick={() => {
+                  setEditingMenuItem(null);
+                  setShowEditMenuItemDialog(true);
+                }} data-testid="add-menu-item-btn">
                   <Plus className="h-4 w-4 mr-1" />
                   Add Item
                 </Button>
@@ -1614,9 +1617,10 @@ export function RestaurantLayout({
         <Dialog open={showEditMenuItemDialog} onOpenChange={setShowEditMenuItemDialog}>
           <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
             <DialogHeader>
-              <DialogTitle>Edit Menu Item</DialogTitle>
+              <DialogTitle>{editingMenuItem ? "Edit Menu Item" : "Add Menu Item"}</DialogTitle>
             </DialogHeader>
             <MenuItemUploadForm
+              key={editingMenuItem ? `edit-${editingMenuItem.id}` : 'add-new'}
               businessId={business.id}
               editItem={editingMenuItem}
               onSuccess={() => {
