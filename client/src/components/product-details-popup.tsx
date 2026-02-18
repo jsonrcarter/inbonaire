@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -16,7 +16,10 @@ import {
   Star,
   Package,
   Check,
-  X
+  X,
+  ChevronLeft,
+  ChevronRight,
+  AlertTriangle
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useFriends } from "@/hooks/use-friends";
@@ -59,6 +62,18 @@ interface ProductDetailsPopupProps {
   isWishlistPending?: boolean;
 }
 
+const LOW_STOCK_THRESHOLD = 5;
+
+function getStockStatus(size: ProductSize) {
+  if (!size.inStock || (size.stockQuantity !== undefined && size.stockQuantity <= 0)) {
+    return { label: "Out of Stock", color: "bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400", icon: X };
+  }
+  if (size.stockQuantity !== undefined && size.stockQuantity <= LOW_STOCK_THRESHOLD) {
+    return { label: `Only ${size.stockQuantity} left`, color: "bg-orange-100 text-orange-800 dark:bg-orange-900/30 dark:text-orange-400", icon: AlertTriangle };
+  }
+  return { label: "In Stock", color: "bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400", icon: Check };
+}
+
 export function ProductDetailsPopup({ 
   isOpen, 
   onClose, 
@@ -89,19 +104,40 @@ export function ProductDetailsPopup({
     }
   }, [product, selectedSize]);
 
+  useEffect(() => {
+    if (isOpen) {
+      setCurrentImageIndex(0);
+    }
+  }, [isOpen]);
+
   if (!product) return null;
   
   const isLoggedIn = !!user;
+  const images = product.images && product.images.length > 0 
+    ? product.images 
+    : ['https://images.unsplash.com/photo-1441986300917-64674bd600d8?w=500&h=500&fit=crop&auto=format&q=80'];
 
   const currentPrice = selectedSize 
     ? (product.sizes?.find(s => s.name === selectedSize)?.price ?? product.basePrice ?? 0)
     : (product.basePrice ?? 0);
 
+  const selectedSizeData = selectedSize ? product.sizes?.find(s => s.name === selectedSize) : null;
+
   const isInStock = selectedSize 
-    ? product.sizes?.find(s => s.name === selectedSize)?.inStock || false
+    ? selectedSizeData?.inStock || false
     : product.inStock;
 
+  const currentStockQuantity = selectedSizeData?.stockQuantity ?? product.stockQuantity ?? 0;
+
   const totalPrice = (currentPrice || 0) * quantity;
+
+  const handlePrevImage = () => {
+    setCurrentImageIndex((prev) => (prev > 0 ? prev - 1 : images.length - 1));
+  };
+
+  const handleNextImage = () => {
+    setCurrentImageIndex((prev) => (prev < images.length - 1 ? prev + 1 : 0));
+  };
 
   const handleAddToCart = () => {
     if (product.sizes && product.sizes.length > 0 && !selectedSize) {
@@ -153,11 +189,11 @@ export function ProductDetailsPopup({
         </DialogHeader>
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          {/* Product Images */}
+          {/* Product Images with Navigation */}
           <div className="space-y-4">
-            <div className="aspect-square relative bg-gray-100 rounded-lg overflow-hidden">
+            <div className="aspect-square relative bg-gray-100 dark:bg-gray-800 rounded-lg overflow-hidden group">
               <img 
-                src={product.images?.[currentImageIndex] || product.images?.[0] || 'https://images.unsplash.com/photo-1441986300917-64674bd600d8?w=500&h=500&fit=crop&auto=format&q=80'}
+                src={images[currentImageIndex]}
                 alt={product.name}
                 className="w-full h-full object-cover"
               />
@@ -166,16 +202,42 @@ export function ProductDetailsPopup({
                   <Badge variant="destructive" className="text-lg">Out of Stock</Badge>
                 </div>
               )}
+              
+              {images.length > 1 && (
+                <>
+                  <Button
+                    variant="secondary"
+                    size="icon"
+                    className="absolute left-2 top-1/2 -translate-y-1/2 h-10 w-10 rounded-full bg-white/80 dark:bg-gray-900/80 shadow-lg opacity-0 group-hover:opacity-100 transition-opacity"
+                    onClick={handlePrevImage}
+                  >
+                    <ChevronLeft className="h-5 w-5" />
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    size="icon"
+                    className="absolute right-2 top-1/2 -translate-y-1/2 h-10 w-10 rounded-full bg-white/80 dark:bg-gray-900/80 shadow-lg opacity-0 group-hover:opacity-100 transition-opacity"
+                    onClick={handleNextImage}
+                  >
+                    <ChevronRight className="h-5 w-5" />
+                  </Button>
+                  <div className="absolute bottom-3 left-1/2 -translate-x-1/2 bg-black/60 text-white text-xs px-3 py-1 rounded-full">
+                    {currentImageIndex + 1} / {images.length}
+                  </div>
+                </>
+              )}
             </div>
             
-            {product.images && product.images.length > 1 && (
-              <div className="flex gap-2 overflow-x-auto">
-                {product.images.map((image, index) => (
+            {images.length > 1 && (
+              <div className="flex gap-2 overflow-x-auto pb-1">
+                {images.map((image, index) => (
                   <button
                     key={index}
                     onClick={() => setCurrentImageIndex(index)}
-                    className={`w-16 h-16 rounded border-2 overflow-hidden flex-shrink-0 ${
-                      index === currentImageIndex ? 'border-primary' : 'border-gray-200'
+                    className={`w-16 h-16 rounded-lg border-2 overflow-hidden flex-shrink-0 transition-all ${
+                      index === currentImageIndex 
+                        ? 'border-primary ring-2 ring-primary/30' 
+                        : 'border-gray-200 dark:border-gray-700 hover:border-primary/50'
                     }`}
                   >
                     <img 
@@ -220,17 +282,31 @@ export function ProductDetailsPopup({
                 )}
               </div>
 
+              {/* Stock status - show per-size when sizes are selected, otherwise show general */}
               <div className="flex items-center gap-2 mb-4">
-                {isInStock ? (
-                  <Badge className="bg-green-100 text-green-800">
-                    <Check className="h-3 w-3 mr-1" />
-                    In Stock ({product.stockQuantity || 0} available)
-                  </Badge>
+                {selectedSizeData ? (
+                  (() => {
+                    const status = getStockStatus(selectedSizeData);
+                    const StatusIcon = status.icon;
+                    return (
+                      <Badge className={status.color}>
+                        <StatusIcon className="h-3 w-3 mr-1" />
+                        {status.label}
+                      </Badge>
+                    );
+                  })()
                 ) : (
-                  <Badge variant="destructive">
-                    <X className="h-3 w-3 mr-1" />
-                    Out of Stock
-                  </Badge>
+                  isInStock ? (
+                    <Badge className="bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400">
+                      <Check className="h-3 w-3 mr-1" />
+                      In Stock
+                    </Badge>
+                  ) : (
+                    <Badge variant="destructive">
+                      <X className="h-3 w-3 mr-1" />
+                      Out of Stock
+                    </Badge>
+                  )
                 )}
                 
                 {product.category && (
@@ -253,26 +329,36 @@ export function ProductDetailsPopup({
 
             <Separator />
 
-            {/* Size Selection */}
+            {/* Size Selection with Stock Indicators */}
             {product.sizes && product.sizes.length > 0 && (
               <div className="space-y-3">
-                <Label className="text-base font-medium">Size</Label>
-                <div className="grid grid-cols-3 gap-3">
-                  {product.sizes.map((size) => (
-                    <Button
-                      key={size.name}
-                      variant={selectedSize === size.name ? "default" : "outline"}
-                      onClick={() => setSelectedSize(size.name)}
-                      disabled={!size.inStock}
-                      className="flex flex-col h-auto py-3"
-                    >
-                      <span className="font-medium">{size.name}</span>
-                      <span className="text-sm">
-                        ${size.price.toFixed(2)}
-                        {!size.inStock && " (Out)"}
-                      </span>
-                    </Button>
-                  ))}
+                <Label className="text-base font-medium">Select Size</Label>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                  {product.sizes.map((size) => {
+                    const status = getStockStatus(size);
+                    const isSelected = selectedSize === size.name;
+                    const isDisabled = !size.inStock || (size.stockQuantity !== undefined && size.stockQuantity <= 0);
+                    return (
+                      <Button
+                        key={size.name}
+                        variant={isSelected ? "default" : "outline"}
+                        onClick={() => setSelectedSize(size.name)}
+                        disabled={isDisabled}
+                        className={`flex flex-col h-auto py-2.5 px-3 relative ${isDisabled ? 'opacity-50' : ''}`}
+                      >
+                        <span className="font-semibold text-sm">{size.name}</span>
+                        <span className="text-xs mt-0.5">${size.price.toFixed(2)}</span>
+                        {!isDisabled && size.stockQuantity !== undefined && size.stockQuantity <= LOW_STOCK_THRESHOLD && (
+                          <span className="text-[10px] mt-0.5 text-orange-500 dark:text-orange-400 font-medium">
+                            {size.stockQuantity} left
+                          </span>
+                        )}
+                        {isDisabled && (
+                          <span className="text-[10px] mt-0.5 line-through">Sold Out</span>
+                        )}
+                      </Button>
+                    );
+                  })}
                 </div>
               </div>
             )}
@@ -352,7 +438,7 @@ export function ProductDetailsPopup({
                     variant="ghost"
                     size="sm"
                     onClick={() => setQuantity(quantity + 1)}
-                    disabled={quantity >= (product.stockQuantity || 0)}
+                    disabled={quantity >= currentStockQuantity}
                   >
                     <Plus className="h-4 w-4" />
                   </Button>

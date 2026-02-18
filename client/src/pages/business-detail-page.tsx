@@ -490,23 +490,41 @@ export default function BusinessDetailPage() {
                 isPopular: item.isPopular || false,
                 tags: item.dietaryTags || []
               })) : [];
-              const productsMapped = businessProducts.map((p: any) => ({
-                id: p.id,
-                businessId: businessId,
-                name: p.name,
-                description: p.description || '',
-                basePrice: Number(p.price) || 0,
-                price: p.price?.toString() || '0',
-                images: [p.imageUrl || 'https://images.unsplash.com/photo-1441986300917-64674bd600d8?w=400&h=400&fit=crop&auto=format&q=80'],
-                image: p.imageUrl,
-                category: p.category || 'Products',
-                productCategoryId: null,
-                inStock: p.inStock !== false,
-                stockQuantity: p.stockQuantity || 0,
-                isSpecial: p.isSpecial || false,
-                isPopular: p.isPopular || false,
-                tags: p.tags || []
-              }));
+              const productsMapped = businessProducts.map((p: any) => {
+                const variants = (p.variants && typeof p.variants === 'object' && !Array.isArray(p.variants)) ? p.variants : {};
+                const variantImages = variants.imageUrls || [];
+                const allImages = variantImages.length > 0 
+                  ? variantImages 
+                  : [p.imageUrl || 'https://images.unsplash.com/photo-1441986300917-64674bd600d8?w=400&h=400&fit=crop&auto=format&q=80'];
+                
+                const sizes = p.enableSizeOptions && p.availableSizes && Array.isArray(p.availableSizes)
+                  ? p.availableSizes.map((s: any) => ({
+                      name: typeof s === 'string' ? s : s.name,
+                      price: typeof s === 'string' ? Number(p.price) || 0 : Number(s.price) || Number(p.price) || 0,
+                      inStock: typeof s === 'string' ? true : (s.quantity || 0) > 0,
+                      stockQuantity: typeof s === 'string' ? undefined : (s.quantity || 0),
+                    }))
+                  : undefined;
+
+                return {
+                  id: p.id,
+                  businessId: businessId,
+                  name: p.name,
+                  description: p.description || '',
+                  basePrice: Number(p.price) || 0,
+                  price: p.price?.toString() || '0',
+                  images: allImages,
+                  image: p.imageUrl,
+                  category: p.category || 'Products',
+                  productCategoryId: null,
+                  inStock: p.inStock !== false,
+                  stockQuantity: p.stockQuantity || 0,
+                  isSpecial: p.isSpecial || false,
+                  isPopular: p.isPopular || false,
+                  tags: p.tags || [],
+                  sizes,
+                };
+              });
               const merged = [...menuMapped, ...productsMapped.filter(p => !menuMapped.some(m => m.name === p.name))];
               return merged;
             })()}

@@ -15,6 +15,13 @@ const productCategorySchema = z.object({
 // Max categories per business
 const MAX_CATEGORIES_PER_BUSINESS = 4;
 
+// Size variant schema for products with size options
+const sizeVariantSchema = z.object({
+  name: z.string(),
+  price: z.number().min(0),
+  quantity: z.number().int().min(0).default(0),
+});
+
 // Product validation schema
 const productSchema = z.object({
   businessId: z.number(),
@@ -22,19 +29,23 @@ const productSchema = z.object({
   description: z.string().optional(),
   price: z.string().refine((val) => !isNaN(Number(val)) && Number(val) >= 0, "Price must be a valid non-negative number"),
   imageUrl: z.string().optional().nullable(),
+  imageUrls: z.array(z.string()).max(4).optional(),
   category: z.string().optional(),
-  productCategoryId: z.number().int().optional().nullable(), // Custom product category ID
+  productCategoryId: z.number().int().optional().nullable(),
   sku: z.string().optional().nullable(),
   stockQuantity: z.number().int().optional().default(0),
   lowStockThreshold: z.number().int().optional().default(5),
   inStock: z.boolean().default(true),
   tags: z.array(z.string()).optional(),
-  variants: z.array(z.any()).optional(),
+  variants: z.any().optional(),
   enableSizeOptions: z.boolean().default(false),
-  availableSizes: z.array(z.string()).optional(),
+  availableSizes: z.union([
+    z.array(z.string()),
+    z.array(sizeVariantSchema),
+  ]).optional(),
   isActive: z.boolean().default(true),
   displayOrder: z.number().int().optional().default(999),
-  createInventoryItem: z.boolean().optional().default(false) // Signal to auto-create inventory item
+  createInventoryItem: z.boolean().optional().default(false)
 });
 
 // Product update schema (partial)
@@ -100,7 +111,16 @@ export const createProduct = async (req: Request, res: Response): Promise<void> 
     }
     
     const productData = validationResult.data;
-    const { createInventoryItem: shouldCreateInventory, ...productFields } = productData;
+    const { createInventoryItem: shouldCreateInventory, imageUrls, ...productFields } = productData;
+    
+    // Handle imageUrls: store in variants object, use first as primary imageUrl
+    if (imageUrls && imageUrls.length > 0) {
+      productFields.imageUrl = productFields.imageUrl || imageUrls[0];
+      const existingVariants = (productFields.variants && typeof productFields.variants === 'object' && !Array.isArray(productFields.variants)) 
+        ? productFields.variants 
+        : {};
+      productFields.variants = { ...existingVariants, imageUrls: imageUrls.slice(0, 4) } as any;
+    }
     
     // Verify business exists and user has permission
     const business = await storage.getBusiness(productFields.businessId);
@@ -183,10 +203,21 @@ export const updateProduct = async (req: Request, res: Response): Promise<void> 
       return;
     }
     
-    const updateData = validationResult.data;
+    const { imageUrls: updateImageUrls, ...updateFields } = validationResult.data;
+    
+    // Handle imageUrls for update
+    if (updateImageUrls && updateImageUrls.length > 0) {
+      updateFields.imageUrl = updateFields.imageUrl || updateImageUrls[0];
+      const existingVariants = (updateFields.variants && typeof updateFields.variants === 'object' && !Array.isArray(updateFields.variants)) 
+        ? updateFields.variants 
+        : ((existingProduct as any).variants && typeof (existingProduct as any).variants === 'object' && !Array.isArray((existingProduct as any).variants))
+          ? (existingProduct as any).variants
+          : {};
+      updateFields.variants = { ...existingVariants, imageUrls: updateImageUrls.slice(0, 4) } as any;
+    }
     
     // Update the product
-    const updatedProduct = await storage.updateProduct(productId, updateData);
+    const updatedProduct = await storage.updateProduct(productId, updateFields);
     
     logger.info(`Product updated: ${updatedProduct.name} (ID: ${productId})`);
     

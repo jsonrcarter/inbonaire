@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import {
   Dialog,
@@ -16,8 +16,10 @@ import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import { Loader2, Upload, Plus } from "lucide-react";
+import { Loader2, Upload, Plus, X, Trash2 } from "lucide-react";
 import { useLanguage } from "@/hooks/use-language";
+
+const PREDEFINED_SIZES = ['Baby', 'Toddler', 'Kids', 'XS', 'S', 'M', 'L', 'XL', 'XXL', 'XXXL'];
 
 interface ProductCategory {
   id: number;
@@ -36,8 +38,8 @@ interface AddListingModalProps {
 export function AddListingModal({ isOpen, onClose, businessId, businessType }: AddListingModalProps) {
   const { toast } = useToast();
   const { t } = useLanguage();
+  const fileInputRef = useRef<HTMLInputElement>(null);
   
-  // Fetch product categories for SHOP businesses
   const { data: productCategories = [] } = useQuery<ProductCategory[]>({
     queryKey: ['/api/business', businessId, 'product-categories'],
     queryFn: async () => {
@@ -54,7 +56,7 @@ export function AddListingModal({ isOpen, onClose, businessId, businessType }: A
     price: "",
     category: "",
     productCategoryId: "" as string,
-    imageUrl: "",
+    imageUrls: [] as string[],
     isAvailable: true,
     duration: "",
     isVegan: false,
@@ -63,7 +65,9 @@ export function AddListingModal({ isOpen, onClose, businessId, businessType }: A
     inStock: true,
     stockQuantity: "10",
     lowStockThreshold: "5",
-    sku: ""
+    sku: "",
+    enableSizeOptions: false,
+    sizeVariants: [] as { name: string; price: string; quantity: string }[]
   });
 
   const getEndpoint = () => {
@@ -119,7 +123,7 @@ export function AddListingModal({ isOpen, onClose, businessId, businessType }: A
       price: "",
       category: "",
       productCategoryId: "",
-      imageUrl: "",
+      imageUrls: [],
       isAvailable: true,
       duration: "",
       isVegan: false,
@@ -128,8 +132,73 @@ export function AddListingModal({ isOpen, onClose, businessId, businessType }: A
       inStock: true,
       stockQuantity: "10",
       lowStockThreshold: "5",
-      sku: ""
+      sku: "",
+      enableSizeOptions: false,
+      sizeVariants: []
     });
+  };
+
+  const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    if (!files) return;
+
+    const remaining = 4 - formData.imageUrls.length;
+    if (remaining <= 0) {
+      toast({ title: "Maximum 4 photos allowed", variant: "destructive" });
+      return;
+    }
+
+    const filesToProcess = Array.from(files).slice(0, remaining);
+    filesToProcess.forEach((file) => {
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        setFormData((prev) => ({
+          ...prev,
+          imageUrls: [...prev.imageUrls, reader.result as string]
+        }));
+      };
+      reader.readAsDataURL(file);
+    });
+
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+    }
+  };
+
+  const removePhoto = (index: number) => {
+    setFormData((prev) => ({
+      ...prev,
+      imageUrls: prev.imageUrls.filter((_, i) => i !== index)
+    }));
+  };
+
+  const toggleSize = (sizeName: string) => {
+    setFormData((prev) => {
+      const exists = prev.sizeVariants.find((sv) => sv.name === sizeName);
+      if (exists) {
+        return {
+          ...prev,
+          sizeVariants: prev.sizeVariants.filter((sv) => sv.name !== sizeName)
+        };
+      } else {
+        return {
+          ...prev,
+          sizeVariants: [
+            ...prev.sizeVariants,
+            { name: sizeName, price: prev.price, quantity: "0" }
+          ]
+        };
+      }
+    });
+  };
+
+  const updateSizeVariant = (sizeName: string, field: 'price' | 'quantity', value: string) => {
+    setFormData((prev) => ({
+      ...prev,
+      sizeVariants: prev.sizeVariants.map((sv) =>
+        sv.name === sizeName ? { ...sv, [field]: value } : sv
+      )
+    }));
   };
 
   const handleSubmit = () => {
@@ -148,7 +217,8 @@ export function AddListingModal({ isOpen, onClose, businessId, businessType }: A
       description: formData.description.trim(),
       price: formData.price,
       category: formData.category || "General",
-      imageUrl: formData.imageUrl || null,
+      imageUrl: formData.imageUrls.length > 0 ? formData.imageUrls[0] : null,
+      imageUrls: formData.imageUrls,
       isAvailable: formData.isAvailable
     };
 
@@ -164,10 +234,17 @@ export function AddListingModal({ isOpen, onClose, businessId, businessType }: A
       payload.stockQuantity = parseInt(formData.stockQuantity) || 0;
       payload.lowStockThreshold = parseInt(formData.lowStockThreshold) || 5;
       payload.sku = formData.sku.trim() || null;
-      payload.createInventoryItem = true; // Signal to auto-create linked inventory item
-      // Add productCategoryId if a custom category is selected
+      payload.createInventoryItem = true;
       if (formData.productCategoryId) {
         payload.productCategoryId = parseInt(formData.productCategoryId);
+      }
+      if (formData.enableSizeOptions) {
+        payload.enableSizeOptions = true;
+        payload.availableSizes = formData.sizeVariants.map(sv => ({
+          name: sv.name,
+          price: parseFloat(sv.price) || parseFloat(formData.price) || 0,
+          quantity: parseInt(sv.quantity) || 0
+        }));
       }
     }
 
@@ -272,26 +349,47 @@ export function AddListingModal({ isOpen, onClose, businessId, businessType }: A
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="imageUpload">Photo</Label>
-            <Input
-              id="imageUpload"
-              type="file"
-              accept="image/*"
-              onChange={(e) => {
-                const file = e.target.files?.[0];
-                if (file) {
-                  const reader = new FileReader();
-                  reader.onloadend = () => {
-                    setFormData({ ...formData, imageUrl: reader.result as string });
-                  };
-                  reader.readAsDataURL(file);
-                }
-              }}
-              className="cursor-pointer"
-            />
-            {formData.imageUrl && (
-              <div className="relative w-20 h-20 rounded-md overflow-hidden">
-                <img src={formData.imageUrl} alt="Preview" className="w-full h-full object-cover" />
+            <div className="flex items-center justify-between">
+              <Label>Photos</Label>
+              <span className="text-xs text-muted-foreground">{formData.imageUrls.length}/4 photos</span>
+            </div>
+            {formData.imageUrls.length > 0 && (
+              <div className="flex gap-2 flex-wrap">
+                {formData.imageUrls.map((url, index) => (
+                  <div key={index} className="relative w-20 h-20 rounded-md overflow-hidden group border">
+                    <img src={url} alt={`Preview ${index + 1}`} className="w-full h-full object-cover" />
+                    <button
+                      type="button"
+                      onClick={() => removePhoto(index)}
+                      className="absolute top-0.5 right-0.5 bg-black/60 text-white rounded-full p-0.5 opacity-0 group-hover:opacity-100 transition-opacity"
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+            {formData.imageUrls.length < 4 && (
+              <div>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  onChange={handlePhotoUpload}
+                  className="hidden"
+                  id="multiPhotoUpload"
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="w-full"
+                  onClick={() => fileInputRef.current?.click()}
+                >
+                  <Upload className="h-4 w-4 mr-2" />
+                  Add Photo{formData.imageUrls.length > 0 ? "s" : ""}
+                </Button>
               </div>
             )}
           </div>
@@ -310,7 +408,6 @@ export function AddListingModal({ isOpen, onClose, businessId, businessType }: A
 
           {businessType === 'SHOP' && (
             <div className="space-y-4">
-              {/* Product Category dropdown for custom categories */}
               {productCategories.length > 0 && (
                 <div className="space-y-2">
                   <Label htmlFor="productCategory">Product Category</Label>
@@ -363,6 +460,81 @@ export function AddListingModal({ isOpen, onClose, businessId, businessType }: A
                     placeholder="Alert when below this"
                   />
                 </div>
+              </div>
+
+              <div className="space-y-3 border-t pt-4">
+                <div className="flex items-center justify-between">
+                  <Label htmlFor="enableSizeOptions">Enable Size Options</Label>
+                  <Switch
+                    id="enableSizeOptions"
+                    checked={formData.enableSizeOptions}
+                    onCheckedChange={(checked) => setFormData({ ...formData, enableSizeOptions: checked, sizeVariants: checked ? formData.sizeVariants : [] })}
+                  />
+                </div>
+
+                {formData.enableSizeOptions && (
+                  <div className="space-y-3">
+                    <div className="flex flex-wrap gap-1.5">
+                      {PREDEFINED_SIZES.map((size) => {
+                        const isActive = formData.sizeVariants.some((sv) => sv.name === size);
+                        return (
+                          <Button
+                            key={size}
+                            type="button"
+                            variant={isActive ? "default" : "outline"}
+                            size="sm"
+                            className="h-7 text-xs px-2"
+                            onClick={() => toggleSize(size)}
+                          >
+                            {size}
+                          </Button>
+                        );
+                      })}
+                    </div>
+
+                    {formData.sizeVariants.length > 0 && (
+                      <div className="space-y-2">
+                        {formData.sizeVariants.map((sv) => (
+                          <div key={sv.name} className="flex items-center gap-2">
+                            <span className="text-sm font-medium w-16 shrink-0">{sv.name}</span>
+                            <div className="flex items-center gap-1 flex-1">
+                              <span className="text-xs text-muted-foreground">$</span>
+                              <Input
+                                type="number"
+                                step="0.01"
+                                min="0"
+                                value={sv.price}
+                                onChange={(e) => updateSizeVariant(sv.name, 'price', e.target.value)}
+                                className="h-8 text-sm"
+                                placeholder="Price"
+                              />
+                            </div>
+                            <div className="flex items-center gap-1 flex-1">
+                              <span className="text-xs text-muted-foreground">Qty</span>
+                              <Input
+                                type="number"
+                                min="0"
+                                value={sv.quantity}
+                                onChange={(e) => updateSizeVariant(sv.name, 'quantity', e.target.value)}
+                                className="h-8 text-sm"
+                                placeholder="Qty"
+                              />
+                            </div>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              className="h-8 w-8 p-0 shrink-0"
+                              onClick={() => toggleSize(sv.name)}
+                            >
+                              <Trash2 className="h-3.5 w-3.5 text-destructive" />
+                            </Button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
             </div>
           )}
