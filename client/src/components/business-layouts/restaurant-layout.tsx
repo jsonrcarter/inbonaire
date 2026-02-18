@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useMemo } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useCartStore } from "@/lib/cart-store";
@@ -265,7 +265,7 @@ export function RestaurantLayout({
     mutationFn: (review: { businessId: number; rating: number; comment: string }) => 
       apiRequest('POST', '/api/reviews', review),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['/api/reviews', business.id] });
+      queryClient.invalidateQueries({ queryKey: ['/api/businesses', business.id, 'reviews'] });
       toast({
         title: "Review Submitted!",
         description: "Thank you for sharing your experience.",
@@ -282,6 +282,29 @@ export function RestaurantLayout({
       });
     }
   });
+
+  const { data: businessReviews = [] } = useQuery<any[]>({
+    queryKey: ['/api/businesses', business.id, 'reviews'],
+    queryFn: async () => {
+      const res = await fetch(`/api/businesses/${business.id}/reviews`);
+      if (!res.ok) return [];
+      return res.json();
+    },
+    enabled: !!business.id,
+  });
+
+  const reviewStats = useMemo(() => {
+    const total = businessReviews.length;
+    const counts: Record<number, number> = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+    let sum = 0;
+    businessReviews.forEach((r: any) => {
+      const rating = Math.min(5, Math.max(1, r.rating));
+      counts[rating] = (counts[rating] || 0) + 1;
+      sum += rating;
+    });
+    const avg = total > 0 ? (sum / total) : 0;
+    return { total, counts, avg };
+  }, [businessReviews]);
 
   // Query for favorite status using react-query
   const { data: favoriteData } = useQuery<{ isFavorite: boolean }>({
@@ -840,36 +863,20 @@ export function RestaurantLayout({
           </CardContent>
         </Card>
 
-        {/* Location & Reviews */}
+        {/* Location */}
         <Card>
           <CardHeader>
             <div className="flex items-center justify-between">
-              <div>
-                <CardTitle>Location & Reviews</CardTitle>
-                <CardDescription>What our guests are saying</CardDescription>
-              </div>
-              <div className="flex items-center gap-2">
-                {user && (
-                  <Button 
-                    size="sm" 
-                    onClick={() => setShowReviewForm(true)}
-                    data-testid="button-write-review-desktop"
-                  >
-                    <Star className="h-4 w-4 mr-2" />
-                    Write a Review
-                  </Button>
-                )}
-                {ownerVerified && onEditContact && (
-                  <Button variant="ghost" size="sm" onClick={onEditContact} data-testid="button-edit-contact">
-                    <Pencil className="h-4 w-4 mr-1" />
-                    <span className="hidden sm:inline">Edit</span>
-                  </Button>
-                )}
-              </div>
+              <CardTitle>Location</CardTitle>
+              {ownerVerified && onEditContact && (
+                <Button variant="ghost" size="sm" onClick={onEditContact} data-testid="button-edit-contact">
+                  <Pencil className="h-4 w-4 mr-1" />
+                  <span className="hidden sm:inline">Edit</span>
+                </Button>
+              )}
             </div>
           </CardHeader>
-          <CardContent className="space-y-6">
-            {/* Location Info */}
+          <CardContent className="space-y-4">
             <div className="flex items-center justify-between p-3 bg-muted/50 rounded-lg">
               <div>
                 <p className="text-sm font-medium">{business.address}</p>
@@ -881,105 +888,6 @@ export function RestaurantLayout({
                 longitude={(business as any).longitude}
                 placeName={business.name}
               />
-            </div>
-
-            {/* Rating Summary with 1-5 Star Breakdown */}
-            <div className="flex gap-6 p-4 bg-muted/30 rounded-lg">
-              {/* Overall Rating */}
-              <div className="text-center pr-6 border-r border-border">
-                <div className="text-4xl font-bold text-primary">4.7</div>
-                <div className="flex justify-center my-1">
-                  {[1,2,3,4,5].map(star => (
-                    <Star key={star} className={`h-4 w-4 ${star <= 4 ? 'fill-yellow-400 text-yellow-400' : 'fill-yellow-400/50 text-yellow-400/50'}`} />
-                  ))}
-                </div>
-                <p className="text-xs text-muted-foreground">3 reviews</p>
-              </div>
-              
-              {/* Star Breakdown Bars */}
-              <div className="flex-1 space-y-1">
-                {[5, 4, 3, 2, 1].map(stars => {
-                  const counts: Record<number, number> = { 5: 2, 4: 1, 3: 0, 2: 0, 1: 0 };
-                  const percentage = (counts[stars] / 3) * 100;
-                  return (
-                    <div key={stars} className="flex items-center gap-2">
-                      <span className="text-xs w-3">{stars}</span>
-                      <Star className="h-3 w-3 fill-yellow-400 text-yellow-400" />
-                      <div className="flex-1 h-2 bg-muted rounded-full overflow-hidden">
-                        <div 
-                          className="h-full bg-yellow-400 rounded-full transition-all"
-                          style={{ width: `${percentage}%` }}
-                        />
-                      </div>
-                      <span className="text-xs text-muted-foreground w-4">{counts[stars]}</span>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Full Customer Reviews */}
-            <div className="space-y-4">
-              <div className="border-b pb-4">
-                <div className="flex items-start gap-3">
-                  <div className="w-10 h-10 bg-primary/10 rounded-full flex items-center justify-center flex-shrink-0">
-                    <span className="text-sm font-medium text-primary">MK</span>
-                  </div>
-                  <div className="flex-1">
-                    <div className="flex items-center gap-2 mb-1">
-                      <span className="font-medium">Maria K.</span>
-                      <div className="flex">
-                        {[1,2,3,4,5].map(star => (
-                          <Star key={star} className="h-4 w-4 fill-yellow-400 text-yellow-400" />
-                        ))}
-                      </div>
-                    </div>
-                    <p className="text-sm text-muted-foreground mb-1">2 days ago</p>
-                    <p className="text-sm">Amazing seafood and great atmosphere! The lobster special was incredible and the service was outstanding. Highly recommend for a special dinner.</p>
-                  </div>
-                </div>
-              </div>
-
-              <div className="border-b pb-4">
-                <div className="flex items-start gap-3">
-                  <div className="w-10 h-10 bg-primary/10 rounded-full flex items-center justify-center flex-shrink-0">
-                    <span className="text-sm font-medium text-primary">JD</span>
-                  </div>
-                  <div className="flex-1">
-                    <div className="flex items-center gap-2 mb-1">
-                      <span className="font-medium">John D.</span>
-                      <div className="flex">
-                        {[1,2,3,4].map(star => (
-                          <Star key={star} className="h-4 w-4 fill-yellow-400 text-yellow-400" />
-                        ))}
-                        <Star className="h-4 w-4 text-gray-300" />
-                      </div>
-                    </div>
-                    <p className="text-sm text-muted-foreground mb-1">1 week ago</p>
-                    <p className="text-sm">Good food and nice location. The paella was delicious but took a bit longer than expected. Overall a pleasant experience.</p>
-                  </div>
-                </div>
-              </div>
-
-              <div className="pb-2">
-                <div className="flex items-start gap-3">
-                  <div className="w-10 h-10 bg-primary/10 rounded-full flex items-center justify-center flex-shrink-0">
-                    <span className="text-sm font-medium text-primary">SL</span>
-                  </div>
-                  <div className="flex-1">
-                    <div className="flex items-center gap-2 mb-1">
-                      <span className="font-medium">Sarah L.</span>
-                      <div className="flex">
-                        {[1,2,3,4,5].map(star => (
-                          <Star key={star} className="h-4 w-4 fill-yellow-400 text-yellow-400" />
-                        ))}
-                      </div>
-                    </div>
-                    <p className="text-sm text-muted-foreground mb-1">2 weeks ago</p>
-                    <p className="text-sm">Perfect for a romantic dinner! The sunset view from the terrace is breathtaking and the fresh catch of the day was perfectly prepared. Will definitely return!</p>
-                  </div>
-                </div>
-              </div>
             </div>
           </CardContent>
         </Card>
@@ -1748,8 +1656,8 @@ export function RestaurantLayout({
       </Card>
 
 
-      {/* Customer Reviews - Mobile Only (hidden on tablet/desktop as it's combined in Location & Reviews) */}
-      <Card className="md:hidden">
+      {/* Customer Reviews - Unified section for all screen sizes */}
+      <Card>
         <CardHeader>
           <div className="flex items-center justify-between">
             <div>
@@ -1770,69 +1678,91 @@ export function RestaurantLayout({
             )}
           </div>
         </CardHeader>
-        <CardContent>
-          <div className="space-y-4">
-            <div className="border-b pb-4 last:border-b-0">
-              <div className="flex items-start gap-3">
-                <div className="w-10 h-10 bg-primary/10 rounded-full flex items-center justify-center flex-shrink-0">
-                  <span className="text-sm font-medium text-primary">MK</span>
+        <CardContent className="space-y-6">
+          {reviewStats.total > 0 && (
+            <div className="flex gap-6 p-4 bg-muted/30 rounded-lg">
+              <div className="text-center pr-6 border-r border-border">
+                <div className="text-4xl font-bold text-primary">{reviewStats.avg.toFixed(1)}</div>
+                <div className="flex justify-center my-1">
+                  {[1,2,3,4,5].map(star => (
+                    <Star key={star} className={`h-4 w-4 ${star <= Math.round(reviewStats.avg) ? 'fill-yellow-400 text-yellow-400' : 'text-gray-300'}`} />
+                  ))}
                 </div>
-                <div className="flex-1">
-                  <div className="flex items-center gap-2 mb-1">
-                    <span className="font-medium">Maria K.</span>
-                    <div className="flex">
-                      {[1,2,3,4,5].map(star => (
-                        <Star key={star} className="h-4 w-4 fill-yellow-400 text-yellow-400" />
-                      ))}
+                <p className="text-xs text-muted-foreground">{reviewStats.total} {reviewStats.total === 1 ? 'review' : 'reviews'}</p>
+              </div>
+              <div className="flex-1 space-y-1">
+                {[5, 4, 3, 2, 1].map(stars => {
+                  const percentage = reviewStats.total > 0 ? (reviewStats.counts[stars] / reviewStats.total) * 100 : 0;
+                  return (
+                    <div key={stars} className="flex items-center gap-2">
+                      <span className="text-xs w-3">{stars}</span>
+                      <Star className="h-3 w-3 fill-yellow-400 text-yellow-400" />
+                      <div className="flex-1 h-2 bg-muted rounded-full overflow-hidden">
+                        <div className="h-full bg-yellow-400 rounded-full transition-all" style={{ width: `${percentage}%` }} />
+                      </div>
+                      <span className="text-xs text-muted-foreground w-4">{reviewStats.counts[stars]}</span>
                     </div>
-                  </div>
-                  <p className="text-sm text-muted-foreground mb-1">2 days ago</p>
-                  <p className="text-sm">Amazing seafood and great atmosphere! The lobster special was incredible and the service was outstanding. Highly recommend for a special dinner.</p>
-                </div>
+                  );
+                })}
               </div>
             </div>
+          )}
 
-            <div className="border-b pb-4 last:border-b-0">
-              <div className="flex items-start gap-3">
-                <div className="w-10 h-10 bg-primary/10 rounded-full flex items-center justify-center flex-shrink-0">
-                  <span className="text-sm font-medium text-primary">JD</span>
-                </div>
-                <div className="flex-1">
-                  <div className="flex items-center gap-2 mb-1">
-                    <span className="font-medium">John D.</span>
-                    <div className="flex">
-                      {[1,2,3,4].map(star => (
-                        <Star key={star} className="h-4 w-4 fill-yellow-400 text-yellow-400" />
-                      ))}
-                      <Star className="h-4 w-4 text-gray-300" />
+          {businessReviews.length > 0 ? (
+            <div className="space-y-4">
+              {businessReviews.map((review: any) => {
+                const timeAgo = review.createdAt ? (() => {
+                  const diff = Date.now() - new Date(review.createdAt).getTime();
+                  const days = Math.floor(diff / (1000 * 60 * 60 * 24));
+                  if (days === 0) return 'Today';
+                  if (days === 1) return '1 day ago';
+                  if (days < 7) return `${days} days ago`;
+                  if (days < 30) return `${Math.floor(days / 7)} week${Math.floor(days / 7) > 1 ? 's' : ''} ago`;
+                  return `${Math.floor(days / 30)} month${Math.floor(days / 30) > 1 ? 's' : ''} ago`;
+                })() : '';
+                const initials = review.author?.initials || '??';
+                const displayName = review.author?.fullName || review.author?.username || 'Anonymous';
+                return (
+                  <div key={review.id} className="border-b pb-4 last:border-b-0">
+                    <div className="flex items-start gap-3">
+                      <div className="w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 overflow-hidden">
+                        {review.author?.profilePicture ? (
+                          <img src={review.author.profilePicture} alt={displayName} className="w-full h-full object-cover" />
+                        ) : (
+                          <div className="w-full h-full bg-primary/10 flex items-center justify-center">
+                            <span className="text-sm font-medium text-primary">{initials}</span>
+                          </div>
+                        )}
+                      </div>
+                      <div className="flex-1">
+                        <div className="flex items-center gap-2 mb-1">
+                          <span className="font-medium">{displayName}</span>
+                          <div className="flex">
+                            {[1,2,3,4,5].map(star => (
+                              <Star key={star} className={`h-4 w-4 ${star <= review.rating ? 'fill-yellow-400 text-yellow-400' : 'text-gray-300'}`} />
+                            ))}
+                          </div>
+                        </div>
+                        {timeAgo && <p className="text-sm text-muted-foreground mb-1">{timeAgo}</p>}
+                        {review.comment && <p className="text-sm">{review.comment}</p>}
+                        {review.ownerResponse && (
+                          <div className="mt-3 p-3 bg-muted/50 rounded-lg border-l-4 border-primary">
+                            <p className="text-xs font-medium text-primary mb-1">Owner Response</p>
+                            <p className="text-sm text-muted-foreground">{review.ownerResponse}</p>
+                          </div>
+                        )}
+                      </div>
                     </div>
                   </div>
-                  <p className="text-sm text-muted-foreground mb-1">1 week ago</p>
-                  <p className="text-sm">Good food and nice location. The paella was delicious but took a bit longer than expected. Overall a pleasant experience.</p>
-                </div>
-              </div>
+                );
+              })}
             </div>
-
-            <div className="border-b pb-4 last:border-b-0">
-              <div className="flex items-start gap-3">
-                <div className="w-10 h-10 bg-primary/10 rounded-full flex items-center justify-center flex-shrink-0">
-                  <span className="text-sm font-medium text-primary">SL</span>
-                </div>
-                <div className="flex-1">
-                  <div className="flex items-center gap-2 mb-1">
-                    <span className="font-medium">Sarah L.</span>
-                    <div className="flex">
-                      {[1,2,3,4,5].map(star => (
-                        <Star key={star} className="h-4 w-4 fill-yellow-400 text-yellow-400" />
-                      ))}
-                    </div>
-                  </div>
-                  <p className="text-sm text-muted-foreground mb-1">2 weeks ago</p>
-                  <p className="text-sm">Perfect for a romantic dinner! The sunset view from the terrace is breathtaking and the fresh catch of the day was perfectly prepared. Will definitely return!</p>
-                </div>
-              </div>
+          ) : (
+            <div className="text-center py-8">
+              <Star className="h-8 w-8 text-muted-foreground/30 mx-auto mb-2" />
+              <p className="text-sm text-muted-foreground">No reviews yet. Be the first to share your experience!</p>
             </div>
-          </div>
+          )}
         </CardContent>
       </Card>
 
