@@ -763,6 +763,8 @@ export function RestaurantLayout({
         </div>
       </div>
 
+      <div className="flex flex-col gap-6">
+      <div className="order-3 md:order-1">
       {/* Action Buttons */}
       <div className="flex flex-wrap gap-3 justify-center">
         {(business as any).bookingsEnabled && (
@@ -785,7 +787,9 @@ export function RestaurantLayout({
           </Button>
         )}
       </div>
+      </div>
 
+      <div className="order-4 md:order-2">
       {/* Restaurant Description + Location & Reviews side by side */}
       <div className="grid md:grid-cols-2 gap-6">
         {/* Restaurant Description */}
@@ -892,7 +896,9 @@ export function RestaurantLayout({
           </CardContent>
         </Card>
       </div>
+      </div>
 
+      <div className="order-5 md:order-3">
       {/* Location Map + Head Chef Profile side by side */}
       <div className="grid md:grid-cols-2 gap-6">
         {/* Location Map */}
@@ -968,7 +974,9 @@ export function RestaurantLayout({
           </CardContent>
         </Card>
       </div>
+      </div>
 
+      <div className="order-2 md:order-4">
       {/* Latest Updates & Deals */}
       <Card>
         <CardHeader>
@@ -994,7 +1002,9 @@ export function RestaurantLayout({
           </div>
         </CardContent>
       </Card>
+      </div>
 
+      <div className="order-6 md:order-5">
       {/* Available Order Types Banner */}
       {(() => {
         const orderTypes: { icon: any; label: string; available: boolean }[] = [
@@ -1040,7 +1050,9 @@ export function RestaurantLayout({
           </Card>
         );
       })()}
+      </div>
 
+      <div className="order-7 md:order-6">
       {/* Features & Amenities Section */}
       {(((business as any).features && (business as any).features.length > 0) || (ownerVerified && onEditFeatures)) && (
         <Card>
@@ -1074,14 +1086,18 @@ export function RestaurantLayout({
           </CardContent>
         </Card>
       )}
+      </div>
 
+      <div className="order-1 md:order-7">
       {/* Special Offers Section */}
       <SpecialOfferSection
         businessId={business.id}
         businessType="RESTAURANT"
         isOwner={isOwner}
       />
+      </div>
 
+      <div className="order-8 md:order-8">
       {/* Menu Section */}
       {(displayMenuItems.length > 0 || isOwner) && (
         <Card>
@@ -1531,54 +1547,9 @@ export function RestaurantLayout({
           </CardContent>
         </Card>
       )}
+      </div>
 
-      {ownerVerified && (
-        <Dialog open={showEditMenuItemDialog} onOpenChange={setShowEditMenuItemDialog}>
-          <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
-            <DialogHeader>
-              <DialogTitle>{editingMenuItem ? "Edit Menu Item" : "Add Menu Item"}</DialogTitle>
-            </DialogHeader>
-            <MenuItemUploadForm
-              key={editingMenuItem ? `edit-${editingMenuItem.id}` : 'add-new'}
-              businessId={business.id}
-              editItem={editingMenuItem}
-              onSuccess={() => {
-                setShowEditMenuItemDialog(false);
-                setEditingMenuItem(null);
-              }}
-            />
-          </DialogContent>
-        </Dialog>
-      )}
-
-      {ownerVerified && (
-        <AlertDialog open={showDeleteConfirm} onOpenChange={setShowDeleteConfirm}>
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>Delete Menu Item</AlertDialogTitle>
-              <AlertDialogDescription>
-                Are you sure you want to delete this menu item? This action cannot be undone.
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel>Cancel</AlertDialogCancel>
-              <AlertDialogAction
-                className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-                onClick={() => {
-                  if (deletingMenuItemId) {
-                    deleteMenuItemMutation.mutate(deletingMenuItemId);
-                  }
-                  setShowDeleteConfirm(false);
-                  setDeletingMenuItemId(null);
-                }}
-              >
-                Delete
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
-      )}
-
+      <div className="order-9 md:order-9">
       {/* Mobile/Tablet Chef/Manager Cards */}
       <div className="md:hidden space-y-6">
         {/* Card 3: Head Chef Profile (Mobile) */}
@@ -1617,7 +1588,9 @@ export function RestaurantLayout({
         </Card>
 
       </div>
+      </div>
 
+      <div className="order-10 md:order-10">
       {/* Photo Gallery */}
       <Card>
         <CardHeader>
@@ -1654,8 +1627,9 @@ export function RestaurantLayout({
           </div>
         </CardContent>
       </Card>
+      </div>
 
-
+      <div className="order-11 md:order-11">
       {/* Customer Reviews - Unified section for all screen sizes */}
       <Card>
         <CardHeader>
@@ -1765,6 +1739,56 @@ export function RestaurantLayout({
           )}
         </CardContent>
       </Card>
+      </div>
+
+      </div>
+
+      {ownerVerified && (
+        <Dialog open={showEditMenuItemDialog} onOpenChange={setShowEditMenuItemDialog}>
+          <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+            <DialogHeader>
+              <DialogTitle>{editingMenuItem ? "Edit Menu Item" : "Add Menu Item"}</DialogTitle>
+            </DialogHeader>
+            <MenuItemUploadForm
+              key={editingMenuItem ? `edit-${editingMenuItem.id}` : 'add-new'}
+              businessId={business.id}
+              editItem={editingMenuItem}
+              onSuccess={() => {
+                setShowEditMenuItemDialog(false);
+                setEditingMenuItem(null);
+              }}
+            />
+          </DialogContent>
+        </Dialog>
+      )}
+
+      {ownerVerified && (
+        <AlertDialog open={showDeleteConfirm} onOpenChange={setShowDeleteConfirm}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Delete Menu Item</AlertDialogTitle>
+              <AlertDialogDescription>
+                Are you sure you want to delete this menu item? This action cannot be undone.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Cancel</AlertDialogCancel>
+              <AlertDialogAction
+                className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                onClick={() => {
+                  if (deletingMenuItemId) {
+                    deleteMenuItemMutation.mutate(deletingMenuItemId);
+                  }
+                  setShowDeleteConfirm(false);
+                  setDeletingMenuItemId(null);
+                }}
+              >
+                Delete
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      )}
 
       {/* Menu Item Details Dialog */}
       <Dialog open={showMenuItemDetails} onOpenChange={setShowMenuItemDetails}>

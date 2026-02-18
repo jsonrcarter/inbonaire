@@ -442,7 +442,11 @@ export function ServiceLayout({
         </div>
       </div>
 
+      {/* Flex container for mobile reordering */}
+      <div className="flex flex-col gap-6">
+
       {/* Action Buttons */}
+      <div className="order-4 md:order-1">
       <div className="flex flex-wrap gap-3 justify-center">
         {business.bookingsEnabled && (
           <Button 
@@ -464,8 +468,10 @@ export function ServiceLayout({
           </Button>
         )}
       </div>
+      </div>
 
       {/* About Us and Business Hours Cards */}
+      <div className="order-5 md:order-2">
       <div className="grid md:grid-cols-2 gap-6">
         {/* About Us (merged with Features & Highlights) */}
         <Card>
@@ -544,8 +550,10 @@ export function ServiceLayout({
           </CardContent>
         </Card>
       </div>
+      </div>
 
       {/* Location & Contact Info - Merged Card */}
+      <div className="order-6 md:order-3">
       <Card>
         <CardHeader>
           <div className="flex items-center justify-between">
@@ -622,7 +630,10 @@ export function ServiceLayout({
           </div>
         </CardContent>
       </Card>
+      </div>
+
       {/* Manager/Owner */}
+      <div className="order-7 md:order-4">
       <Card>
         <CardHeader>
           <div className="flex items-center justify-between">
@@ -656,8 +667,10 @@ export function ServiceLayout({
           </div>
         </CardContent>
       </Card>
+      </div>
 
       {/* Special Offers Section */}
+      <div className="order-1 md:order-5">
       <SpecialOfferSection
         businessId={business.id}
         businessType="SERVICE"
@@ -670,8 +683,31 @@ export function ServiceLayout({
           setShowScheduleWizard(true);
         }}
       />
+      </div>
+
+      {/* Latest Updates & Deals */}
+      <div className="order-2 md:order-6">
+      <Card>
+        <CardHeader>
+          <CardTitle>Latest Updates & Deals</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="p-3 bg-primary/10 rounded-lg border-l-4 border-primary">
+            <h4 className="font-medium text-sm mb-1">New Service Available</h4>
+            <p className="text-xs text-muted-foreground">Check out our latest service offerings and special packages!</p>
+            <p className="text-xs text-primary font-medium mt-1">Available now</p>
+          </div>
+          <div className="p-3 bg-green-50 dark:bg-green-900/20 rounded-lg border-l-4 border-green-500">
+            <h4 className="font-medium text-sm mb-1">Weekly Special</h4>
+            <p className="text-xs text-muted-foreground">Get 15% off on all services booked this week!</p>
+            <p className="text-xs text-green-600 font-medium mt-1">Limited time offer</p>
+          </div>
+        </CardContent>
+      </Card>
+      </div>
 
       {/* New Products/Services Card */}
+      <div className="order-3 md:order-7">
       {displayProducts.length > 0 && (
         <Card>
           <CardHeader>
@@ -725,8 +761,10 @@ export function ServiceLayout({
           </CardContent>
         </Card>
       )}
+      </div>
 
       {/* Available Order Types Banner */}
+      <div className="order-8 md:order-8">
       {(() => {
         const orderTypes: { icon: any; label: string; available: boolean }[] = [
           { icon: Calendar, label: 'Booking', available: (business as any).hasBookingCalendar === true },
@@ -765,8 +803,10 @@ export function ServiceLayout({
           </Card>
         );
       })()}
+      </div>
 
       {/* Services Section */}
+      <div className="order-9 md:order-9">
       {(services.length > 0 || isOwner) && (
         <Card>
           <CardHeader>
@@ -834,8 +874,10 @@ export function ServiceLayout({
           </CardContent>
         </Card>
       )}
+      </div>
 
       {/* Rental Listings Section */}
+      <div className="order-10 md:order-10">
       {availableRentals.length > 0 && (
         <Card>
           <CardHeader>
@@ -1008,8 +1050,10 @@ export function ServiceLayout({
           )}
         </DialogContent>
       </Dialog>
+      </div>
 
       {/* Photo Gallery */}
+      <div className="order-11 md:order-11">
       <Card>
         <CardHeader>
           <div className="flex items-center justify-between">
@@ -1058,6 +1102,10 @@ export function ServiceLayout({
           </CardContent>
         </Card>
       )}
+      </div>
+
+      </div>
+      {/* End of flex container for mobile reordering */}
 
       {/* Service Details Dialog - Large Popup Similar to Community Challenges */}
       <Dialog open={showServiceDetails} onOpenChange={setShowServiceDetails}>
