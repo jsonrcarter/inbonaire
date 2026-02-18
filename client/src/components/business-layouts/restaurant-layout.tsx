@@ -764,7 +764,7 @@ export function RestaurantLayout({
       </div>
 
       <div className="flex flex-col gap-6">
-      <div className="order-3 md:order-1">
+      <div className="order-4 md:order-1">
       {/* Action Buttons */}
       <div className="flex flex-wrap gap-3 justify-center">
         {(business as any).bookingsEnabled && (
@@ -789,7 +789,7 @@ export function RestaurantLayout({
       </div>
       </div>
 
-      <div className="order-4 md:order-2">
+      <div className="order-5 md:order-2">
       {/* Restaurant Description + Location & Reviews side by side */}
       <div className="grid md:grid-cols-2 gap-6">
         {/* Restaurant Description */}
@@ -898,7 +898,7 @@ export function RestaurantLayout({
       </div>
       </div>
 
-      <div className="order-5 md:order-3">
+      <div className="order-6 md:order-3">
       {/* Location Map + Head Chef Profile side by side */}
       <div className="grid md:grid-cols-2 gap-6">
         {/* Location Map */}
@@ -1004,7 +1004,7 @@ export function RestaurantLayout({
       </Card>
       </div>
 
-      <div className="order-6 md:order-5">
+      <div className="order-7 md:order-5">
       {/* Available Order Types Banner */}
       {(() => {
         const orderTypes: { icon: any; label: string; available: boolean }[] = [
@@ -1052,7 +1052,7 @@ export function RestaurantLayout({
       })()}
       </div>
 
-      <div className="order-7 md:order-6">
+      <div className="order-8 md:order-6">
       {/* Features & Amenities Section */}
       {(((business as any).features && (business as any).features.length > 0) || (ownerVerified && onEditFeatures)) && (
         <Card>
@@ -1097,7 +1097,7 @@ export function RestaurantLayout({
       />
       </div>
 
-      <div className="order-8 md:order-8">
+      <div className="order-3 md:order-8">
       {/* Menu Section */}
       {(displayMenuItems.length > 0 || isOwner) && (
         <Card>
