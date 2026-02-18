@@ -3435,18 +3435,6 @@ export class MemStorage implements IStorage {
       .length;
   }
 
-  async createMessage(message: InsertMessage): Promise<Message> {
-    const id = this.messageCurrentId++;
-    const now = new Date();
-    const newMessage: Message = {
-      ...message,
-      id,
-      createdAt: now
-    };
-    this.messages.set(id, newMessage);
-    return newMessage;
-  }
-
   async markMessageAsRead(id: number): Promise<Message> {
     const message = await this.getMessage(id);
     if (!message) throw new Error(`Message not found: ${id}`);
@@ -4968,11 +4956,6 @@ export class MemStorage implements IStorage {
       totalSubscriptions: monthlyCount.reduce((sum, count) => sum + count, 0),
       activeSubscribers: users.length
     };
-  }
-
-  // Permission methods
-  async getAllPermissions(): Promise<Permission[]> {
-    return Array.from(this.permissions.values());
   }
 
   async getTransactionReport(startDate: Date, endDate: Date): Promise<any> {
@@ -6841,236 +6824,35 @@ export class DatabaseStorage implements IStorage {
     await db.delete(accountDeletionRequests).where(eq(accountDeletionRequests.id, id));
   }
 
-  // Booking methods
   async getBooking(id: number): Promise<Booking | undefined> {
-    return this.bookings.get(id);
+    const [booking] = await db.select().from(bookings).where(eq(bookings.id, id));
+    return booking || undefined;
   }
 
   async getBookingsByBusiness(businessId: number): Promise<Booking[]> {
-    return Array.from(this.bookings.values()).filter(b => b.businessId === businessId);
+    return await db.select().from(bookings).where(eq(bookings.businessId, businessId));
   }
 
-  async getBookingsByCustomer(customerId: number): Promise<Booking[]> {
-    return Array.from(this.bookings.values()).filter(b => b.customerId === customerId);
+  async getBookingsByCustomer(userId: number): Promise<Booking[]> {
+    return await db.select().from(bookings).where(eq(bookings.userId, userId));
   }
 
   async createBooking(booking: InsertBooking): Promise<Booking> {
-    const id = this.bookingCurrentId++;
-    const now = new Date();
-
-    const newBooking: Booking = {
-      id,
-      businessId: booking.businessId,
-      customerId: booking.customerId,
-      serviceId: booking.serviceId || null,
-      staffId: booking.staffId || null,
-      bookingDate: booking.bookingDate,
-      startTime: booking.startTime,
-      endTime: booking.endTime,
-      status: booking.status || 'PENDING',
-      totalAmount: booking.totalAmount || '0',
-      paymentStatus: booking.paymentStatus || 'PENDING',
-      notes: booking.notes || null,
-      partySize: booking.partySize || 1,
-      specialRequests: booking.specialRequests || null,
-      cancellationReason: null,
-      reminderSent: false,
-      followUpSent: false,
-      depositRequired: booking.depositRequired || false,
-      depositAmount: booking.depositAmount || null,
-      cancellationDeadline: booking.cancellationDeadline || null,
-      maxGroupSize: booking.maxGroupSize || null,
-      createdAt: now,
-      updatedAt: now
-    };
-
-    this.bookings.set(id, newBooking);
+    const [newBooking] = await db.insert(bookings).values({
+      ...booking,
+      createdAt: new Date(),
+      updatedAt: new Date()
+    }).returning();
     return newBooking;
   }
 
   async updateBookingStatus(id: number, status: string): Promise<Booking> {
-    const booking = this.bookings.get(id);
-    if (!booking) throw new Error("Booking not found");
-
-    const updatedBooking = {
-      ...booking,
-      status: status as any,
-      updatedAt: new Date()
-    };
-
-    this.bookings.set(id, updatedBooking);
-    return updatedBooking;
-  }
-
-  // Dine-in waitlist methods (stub for MemStorage)
-  private waitlistData: Map<number, any> = new Map();
-  private waitlistCurrentId = 1;
-  
-  async getDineInWaitlist(businessId: number): Promise<any[]> {
-    return Array.from(this.waitlistData.values())
-      .filter(w => w.businessId === businessId)
-      .sort((a, b) => (a.position || 0) - (b.position || 0));
-  }
-
-  async addToWaitlist(entry: any): Promise<any> {
-    const id = this.waitlistCurrentId++;
-    const existingEntries = Array.from(this.waitlistData.values())
-      .filter(w => w.businessId === entry.businessId && w.status === 'WAITING');
-    const nextPosition = existingEntries.length + 1;
-    
-    const newEntry = {
-      id,
-      ...entry,
-      position: nextPosition,
-      status: 'WAITING',
-      createdAt: new Date()
-    };
-    this.waitlistData.set(id, newEntry);
-    return newEntry;
-  }
-
-  async updateWaitlistEntry(id: number, data: any): Promise<any> {
-    const entry = this.waitlistData.get(id);
-    if (!entry) throw new Error("Waitlist entry not found");
-    const updated = { ...entry, ...data };
-    this.waitlistData.set(id, updated);
+    const [updated] = await db.update(bookings)
+      .set({ status: status as any, updatedAt: new Date() })
+      .where(eq(bookings.id, id))
+      .returning();
     return updated;
   }
-
-  async removeFromWaitlist(id: number): Promise<void> {
-    this.waitlistData.delete(id);
-  }
-
-  // Floor plan table methods (stub for MemStorage)
-  private floorPlanTableData: Map<number, FloorPlanTable> = new Map();
-  private floorPlanTableCurrentId = 1;
-
-  async getFloorPlanTables(businessId: number): Promise<FloorPlanTable[]> {
-    return Array.from(this.floorPlanTableData.values())
-      .filter(t => t.businessId === businessId)
-      .sort((a, b) => a.tableNumber.localeCompare(b.tableNumber));
-  }
-
-  async getFloorPlanTable(id: number): Promise<FloorPlanTable | undefined> {
-    return this.floorPlanTableData.get(id);
-  }
-
-  async createFloorPlanTable(table: InsertFloorPlanTable): Promise<FloorPlanTable> {
-    const id = this.floorPlanTableCurrentId++;
-    const now = new Date();
-    const newTable: FloorPlanTable = {
-      id,
-      businessId: table.businessId,
-      tableNumber: table.tableNumber,
-      capacity: table.capacity ?? 2,
-      status: table.status ?? 'available',
-      x: table.x ?? 0,
-      y: table.y ?? 0,
-      width: table.width ?? 80,
-      height: table.height ?? 80,
-      shape: table.shape ?? 'square',
-      section: table.section ?? null,
-      rotation: table.rotation ?? 0,
-      createdAt: now,
-      updatedAt: now
-    };
-    this.floorPlanTableData.set(id, newTable);
-    return newTable;
-  }
-
-  async updateFloorPlanTable(id: number, data: Partial<InsertFloorPlanTable>): Promise<FloorPlanTable> {
-    const existing = this.floorPlanTableData.get(id);
-    if (!existing) throw new Error("Floor plan table not found");
-    const updated = { ...existing, ...data, updatedAt: new Date() } as FloorPlanTable;
-    this.floorPlanTableData.set(id, updated);
-    return updated;
-  }
-
-  async deleteFloorPlanTable(id: number): Promise<void> {
-    this.floorPlanTableData.delete(id);
-  }
-
-  async updateFloorPlanTableStatus(id: number, status: string): Promise<FloorPlanTable> {
-    const existing = this.floorPlanTableData.get(id);
-    if (!existing) throw new Error("Floor plan table not found");
-    const updated = { ...existing, status: status as any, updatedAt: new Date() } as FloorPlanTable;
-    this.floorPlanTableData.set(id, updated);
-    return updated;
-  }
-
-  // Business Service methods
-  async getBusinessServices(businessId: number): Promise<BusinessService[]> {
-    return Array.from(this.businessServices.values()).filter(s => s.businessId === businessId);
-  }
-
-  async getBusinessService(id: number): Promise<BusinessService | undefined> {
-    return this.businessServices.get(id);
-  }
-
-  async createBusinessService(service: InsertBusinessService): Promise<BusinessService> {
-    const id = this.businessServiceCurrentId++;
-    const now = new Date();
-
-    const newService: BusinessService = {
-      id,
-      businessId: service.businessId,
-      name: service.name,
-      description: service.description || null,
-      duration: service.duration,
-      price: service.price || null,
-      isActive: service.isActive ?? true,
-      requiresPayment: service.requiresPayment ?? false,
-      isVirtual: service.isVirtual ?? false,
-      maxCapacity: service.maxCapacity ?? 1,
-      createdAt: now,
-      updatedAt: now
-    };
-
-    this.businessServices.set(id, newService);
-    return newService;
-  }
-
-  // Business Staff methods
-  async getBusinessStaff(businessId: number): Promise<BusinessStaff[]> {
-    return Array.from(this.businessStaffMap.values()).filter(s => s.businessId === businessId);
-  }
-
-  async getBusinessStaffMember(id: number): Promise<BusinessStaff | undefined> {
-    return this.businessStaffMap.get(id);
-  }
-
-  async createBusinessStaff(staff: InsertBusinessStaff): Promise<BusinessStaff> {
-    const id = this.businessStaffCurrentId++;
-    const now = new Date();
-
-    const newStaff: BusinessStaff = {
-      id,
-      businessId: staff.businessId,
-      name: staff.name,
-      email: staff.email || null,
-      phone: staff.phone || null,
-      isActive: staff.isActive ?? true,
-      createdAt: now,
-      updatedAt: now
-    };
-
-    this.businessStaffMap.set(id, newStaff);
-    return newStaff;
-  }
-
-  async updateBusinessStaff(id: number, data: Partial<InsertBusinessStaff>): Promise<BusinessStaff> {
-    const staff = this.businessStaffMap.get(id);
-    if (!staff) throw new Error("Staff member not found");
-
-    const updatedStaff = { ...staff, ...data, updatedAt: new Date() };
-    this.businessStaffMap.set(id, updatedStaff);
-    return updatedStaff;
-  }
-
-  async deleteBusinessStaff(id: number): Promise<void> {
-    this.businessStaffMap.delete(id);
-  }
-
 
   // Order processing methods
   async createOrder(orderData: any): Promise<any> {
@@ -7145,64 +6927,6 @@ export class DatabaseStorage implements IStorage {
 
     this.payments.set(id, newPayment);
     return newPayment;
-  }
-
-  // Challenge system methods (missing implementations)
-  async getChallenges(status?: string, type?: string): Promise<CommunityChallenge[]> {
-    // Return empty array for now
-    return [];
-  }
-
-  async getChallenge(id: number): Promise<CommunityChallenge | undefined> {
-    return undefined;
-  }
-
-  async getChallengesByBusiness(businessId: number): Promise<CommunityChallenge[]> {
-    return [];
-  }
-
-  async createChallenge(challenge: InsertCommunityChallenge): Promise<CommunityChallenge> {
-    throw new Error("Challenge creation not implemented in memory storage");
-  }
-
-  async updateChallenge(id: number, data: Partial<InsertCommunityChallenge>): Promise<CommunityChallenge> {
-    throw new Error("Challenge update not implemented in memory storage");
-  }
-
-  async deleteChallenge(id: number): Promise<void> {
-    // Stub implementation
-  }
-
-  async participateInChallenge(participation: InsertChallengeParticipation): Promise<ChallengeParticipation> {
-    throw new Error("Challenge participation not implemented in memory storage");
-  }
-
-  async getChallengeParticipation(challengeId: number, userId: number): Promise<ChallengeParticipation | undefined> {
-    return undefined;
-  }
-
-  async getChallengeParticipants(challengeId: number): Promise<ChallengeParticipation[]> {
-    return [];
-  }
-
-  async updateChallengeParticipation(id: number, data: Partial<InsertChallengeParticipation>): Promise<ChallengeParticipation> {
-    throw new Error("Challenge participation update not implemented in memory storage");
-  }
-
-  async createChallengeStep(step: any): Promise<any> {
-    throw new Error("Challenge step creation not implemented in memory storage");
-  }
-
-  async getChallengeSteps(challengeId: number): Promise<any[]> {
-    return [];
-  }
-
-  async getChallengeParticipations(challengeId: number): Promise<ChallengeParticipation[]> {
-    return [];
-  }
-
-  async getUserChallengeProgress(challengeId: number, userId: number): Promise<any[]> {
-    return [];
   }
 
   // Menu Category methods
@@ -7735,9 +7459,8 @@ export class DatabaseStorage implements IStorage {
     return Number(result[0]?.count) || 0;
   }
 
-  // Permission methods
   async getAllPermissions(): Promise<Permission[]> {
-    return await db.select().from(permissions).orderBy(asc(permissions.id));
+    return await db.select().from(permissions);
   }
 
   async createPermission(permission: InsertPermission): Promise<Permission> {
@@ -7832,10 +7555,6 @@ export class DatabaseStorage implements IStorage {
     }
     
     return await query;
-  }
-
-  async getAllBusinessCredits(): Promise<BusinessCredit[]> {
-    return await db.select().from(businessCredits);
   }
 
   async addBusinessCredit(businessId: number, amount: number, description: string, origin: 'SIGNUP_BONUS' | 'PROMOTION' | 'REFUND' | 'MANUAL' = 'MANUAL'): Promise<BusinessCreditTransaction> {
@@ -8161,15 +7880,6 @@ export class DatabaseStorage implements IStorage {
     return updated;
   }
 
-  // Message methods
-  async createMessage(message: InsertMessage): Promise<Message> {
-    const [newMessage] = await db.insert(messages).values({
-      ...message,
-      createdAt: new Date()
-    }).returning();
-    return newMessage;
-  }
-
   async getMessagesByRecipient(recipientId: number, limit: number = 50): Promise<any[]> {
     // Get messages with sender info
     const messageList = await db.select().from(messages)
@@ -8223,6 +7933,15 @@ export class DatabaseStorage implements IStorage {
       .where(eq(messages.id, id))
       .returning();
     return updated;
+  }
+
+  async createMessage(message: InsertMessage): Promise<Message> {
+    const [newMessage] = await db.insert(messages).values({
+      ...message,
+      createdAt: new Date(),
+      updatedAt: new Date()
+    }).returning();
+    return newMessage;
   }
 
   async getMessage(id: number): Promise<Message | undefined> {
@@ -8428,44 +8147,9 @@ export class DatabaseStorage implements IStorage {
     return newGift;
   }
 
-  // Booking system methods - Real database implementation
-  async getBooking(id: number): Promise<Booking | undefined> {
-    const [booking] = await db.select().from(bookings).where(eq(bookings.id, id));
-    return booking || undefined;
-  }
-
-  async getBookingsByBusiness(businessId: number): Promise<Booking[]> {
-    return await db.select().from(bookings)
-      .where(eq(bookings.businessId, businessId))
-      .orderBy(desc(bookings.startTime));
-  }
-
-  async getBookingsByCustomer(userId: number): Promise<Booking[]> {
-    return await db.select().from(bookings)
-      .where(eq(bookings.userId, userId))
-      .orderBy(desc(bookings.startTime));
-  }
-
-  async createBooking(booking: InsertBooking): Promise<Booking> {
-    const [newBooking] = await db.insert(bookings).values({
-      ...booking,
-      createdAt: new Date(),
-      updatedAt: new Date()
-    }).returning();
-    return newBooking;
-  }
-
   async updateBooking(id: number, data: Partial<InsertBooking>): Promise<Booking> {
     const [updated] = await db.update(bookings)
       .set({ ...data, updatedAt: new Date() })
-      .where(eq(bookings.id, id))
-      .returning();
-    return updated;
-  }
-
-  async updateBookingStatus(id: number, status: string): Promise<Booking> {
-    const [updated] = await db.update(bookings)
-      .set({ status: status as any, updatedAt: new Date() })
       .where(eq(bookings.id, id))
       .returning();
     return updated;
@@ -8666,14 +8350,6 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Migration helper methods - get all records from each table
-  async getAllUsers(): Promise<User[]> {
-    return await db.select().from(users);
-  }
-
-  async getAllBusinesses(): Promise<Business[]> {
-    return await db.select().from(businesses);
-  }
-
   async getAllBusinessAccounts(): Promise<BusinessAccount[]> {
     return await db.select().from(businessAccounts);
   }
