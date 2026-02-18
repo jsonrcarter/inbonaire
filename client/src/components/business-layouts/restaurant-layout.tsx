@@ -39,6 +39,8 @@ import {
   DollarSign,
   PlusCircle,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   Lock,
   Heart,
   Play,
@@ -340,6 +342,9 @@ export function RestaurantLayout({
   const [isOrderPopupOpen, setIsOrderPopupOpen] = useState(false);
   const [selectedMenuItem, setSelectedMenuItem] = useState<MenuItem | null>(null);
   const [showMenuItemDetails, setShowMenuItemDetails] = useState(false);
+  const [menuAllPage, setMenuAllPage] = useState(0);
+  const ITEMS_PER_PAGE = 12;
+  const prevFilteredCountRef = useRef(0);
   const [showPhotoGallery, setShowPhotoGallery] = useState(false);
   const [selectedPhotoIndex, setSelectedPhotoIndex] = useState(0);
   const [fullscreenGalleryOpen, setFullscreenGalleryOpen] = useState(false);
@@ -593,6 +598,13 @@ export function RestaurantLayout({
   });
 
   const STANDARD_CATEGORY_ORDER = ["Appetiser", "Main Course", "Sides", "Desert", "Offers", "Bites", "Beverages"];
+
+  useEffect(() => {
+    if (filteredMenuItems.length !== prevFilteredCountRef.current) {
+      setMenuAllPage(0);
+      prevFilteredCountRef.current = filteredMenuItems.length;
+    }
+  }, [filteredMenuItems.length]);
   const rawCategories = Array.from(new Set(filteredMenuItems.map(item => item.category)));
   const categories = rawCategories.sort((a, b) => {
     const idxA = STANDARD_CATEGORY_ORDER.indexOf(a);
@@ -1314,18 +1326,197 @@ export function RestaurantLayout({
                 />
               </div>
             )}
-            <Tabs defaultValue={categories[0] || "all"} className="w-full">
-              <TabsList className="grid w-full grid-cols-4">
+            <Tabs defaultValue="All" className="w-full" onValueChange={() => setMenuAllPage(0)}>
+              <TabsList className="flex w-full overflow-x-auto">
+                <TabsTrigger value="All" className="capitalize flex-shrink-0">
+                  All
+                </TabsTrigger>
                 {categories.map(category => (
                   <TabsTrigger 
                     key={category} 
                     value={category}
-                    className="capitalize"
+                    className="capitalize flex-shrink-0"
                   >
                     {category}
                   </TabsTrigger>
                 ))}
               </TabsList>
+
+              <TabsContent value="All" className="mt-6">
+                {(() => {
+                  const totalItems = filteredMenuItems.length;
+                  const totalPages = Math.max(1, Math.ceil(totalItems / ITEMS_PER_PAGE));
+                  const safePage = Math.min(menuAllPage, totalPages - 1);
+                  const paginatedItems = filteredMenuItems.slice(safePage * ITEMS_PER_PAGE, (safePage + 1) * ITEMS_PER_PAGE);
+                  return (
+                    <>
+                      <div className="grid gap-4">
+                        {paginatedItems.map(item => (
+                          <div 
+                            key={item.id} 
+                            className="restaurant-item border rounded-lg p-4 hover:shadow-md transition-shadow cursor-pointer"
+                            onClick={() => {
+                              setSelectedMenuItem(item);
+                              setShowMenuItemDetails(true);
+                              setSelectedMenuItemSize("");
+                              setSelectedModifiers([]);
+                              setSpecialRequests("");
+                              setPopupQuantity(1);
+                            }}
+                          >
+                            <div className="flex gap-4">
+                              <img 
+                                src={item.image}
+                                alt={item.name}
+                                className="w-24 h-24 rounded-lg object-cover flex-shrink-0"
+                                loading="lazy"
+                                onError={(e) => {
+                                  const target = e.target as HTMLImageElement;
+                                  target.src = 'https://images.unsplash.com/photo-1414235077428-338989a2e8c0?w=400&h=400&fit=crop&auto=format&q=80';
+                                }}
+                              />
+                              <div className="flex-1 min-w-0">
+                                <div className="flex items-start justify-between">
+                                  <div className="flex-1">
+                                    <div className="flex items-center gap-2 mb-1 flex-wrap">
+                                      <h3 className="font-semibold text-lg">{item.name}</h3>
+                                      {(item.popular || item.isPopular) && (
+                                        <Badge className="text-xs bg-amber-500 hover:bg-amber-600 text-white">Popular</Badge>
+                                      )}
+                                      {item.isSeasonal && (
+                                        <Badge className="text-xs bg-orange-500 hover:bg-orange-600 text-white">Seasonal</Badge>
+                                      )}
+                                      {item.isSpecial && (
+                                        <Badge className="text-xs bg-gradient-to-r from-amber-500 to-yellow-400 hover:from-amber-600 hover:to-yellow-500 text-white">Chef's Special</Badge>
+                                      )}
+                                      {isManualMode(item.quantityMode) && item.availableQuantity !== null && item.availableQuantity !== undefined && item.availableQuantity <= 5 && item.availableQuantity > 0 && (
+                                        <Badge variant="outline" className="text-xs text-orange-600 border-orange-600">Only {item.availableQuantity} left</Badge>
+                                      )}
+                                      {isManualMode(item.quantityMode) && item.availableQuantity === 0 && (
+                                        <Badge variant="destructive" className="text-xs">Sold Out</Badge>
+                                      )}
+                                    </div>
+                                    <p className="text-muted-foreground text-sm mb-2 line-clamp-2">{item.description}</p>
+                                    {(item.sizeKidsAvailable || item.sizeSmallAvailable || item.sizeLargeAvailable) && (
+                                      <div className="flex gap-1 mb-2">
+                                        {item.sizeKidsAvailable && <Badge variant="outline" className="text-xs bg-blue-50 border-blue-200 text-blue-700">Kids</Badge>}
+                                        {item.sizeSmallAvailable && <Badge variant="outline" className="text-xs bg-green-50 border-green-200 text-green-700">Small</Badge>}
+                                        {item.sizeLargeAvailable && <Badge variant="outline" className="text-xs bg-purple-50 border-purple-200 text-purple-700">Large</Badge>}
+                                      </div>
+                                    )}
+                                    {item.dietary && item.dietary.length > 0 && (
+                                      <div className="flex gap-1 mb-2 flex-wrap">
+                                        {item.dietary.map(diet => (
+                                          <Badge key={diet} variant="outline" className="text-xs capitalize">{diet.replace('-', ' ')}</Badge>
+                                        ))}
+                                      </div>
+                                    )}
+                                  </div>
+                                  <div className="text-right flex-shrink-0 ml-4">
+                                    <span className="text-xl font-bold">${item.price}</span>
+                                    <div className="flex items-center gap-2 mt-2">
+                                      {isManualMode(item.quantityMode) && item.availableQuantity === 0 ? (
+                                        <Button size="sm" disabled variant="outline">Sold Out</Button>
+                                      ) : cart[item.id]?.quantity ? (
+                                        <div className="flex items-center gap-2">
+                                          <Button size="sm" variant="outline" onClick={(e) => { e.stopPropagation(); updateCart(item.id, -1); }}>
+                                            <Minus className="h-3 w-3" />
+                                          </Button>
+                                          <span className="w-8 text-center text-sm font-medium">{cart[item.id]?.quantity || 0}</span>
+                                          <Button size="sm" variant="outline"
+                                            onClick={(e) => { e.stopPropagation(); updateCart(item.id, 1); }}
+                                            disabled={isManualMode(item.quantityMode) && item.availableQuantity !== null && item.availableQuantity !== undefined && (cart[item.id]?.quantity || 0) >= item.availableQuantity}
+                                          >
+                                            <Plus className="h-3 w-3" />
+                                          </Button>
+                                        </div>
+                                      ) : (
+                                        <Button size="sm" onClick={(e) => { 
+                                          e.stopPropagation(); 
+                                          setSelectedMenuItem(item);
+                                          setSelectedMenuItemSize("");
+                                          setSelectedModifiers([]);
+                                          setPopupQuantity(1);
+                                          setSpecialRequests("");
+                                          setShowMenuItemDetails(true);
+                                        }}>Add</Button>
+                                      )}
+                                    </div>
+                                  </div>
+                                </div>
+                              </div>
+                            </div>
+                            {ownerVerified && (
+                              <div className="flex items-center justify-between mt-3 pt-3 border-t border-border" onClick={(e) => e.stopPropagation()}>
+                                <div className="flex items-center gap-2">
+                                  <Switch
+                                    checked={(item as any).isAvailable !== false}
+                                    onCheckedChange={(checked) => {
+                                      toggleAvailabilityMutation.mutate({ menuItemId: item.id, isAvailable: checked });
+                                    }}
+                                  />
+                                  <span className="text-xs text-muted-foreground">
+                                    {(item as any).isAvailable !== false ? "Available" : "Unavailable"}
+                                  </span>
+                                </div>
+                                <div className="flex items-center gap-2">
+                                  <Button size="sm" variant="outline" onClick={() => {
+                                    setEditingMenuItem({
+                                      id: item.id, name: item.name, description: item.description,
+                                      price: Number(item.price), category: item.category, imageUrl: item.image,
+                                      isAvailable: (item as any).isAvailable ?? true, dietaryTags: item.dietary || [],
+                                      isSeasonal: item.isSeasonal, isSpecial: item.isSpecial,
+                                      sizeKidsAvailable: item.sizeKidsAvailable, sizeSmallAvailable: item.sizeSmallAvailable,
+                                      sizeLargeAvailable: item.sizeLargeAvailable, budgetEligible: (item as any).budgetEligible,
+                                      itemType: (item as any).itemType, preparationTime: (item as any).preparationTime,
+                                      calories: (item as any).calories, spiceLevel: (item as any).spiceLevel,
+                                      allergens: (item as any).allergens, ingredients: (item as any).ingredients,
+                                    });
+                                    setShowEditMenuItemDialog(true);
+                                  }}>
+                                    <Pencil className="h-3 w-3 mr-1" />Edit
+                                  </Button>
+                                  <Button size="sm" variant="outline" className="text-destructive hover:text-destructive" onClick={() => {
+                                    setDeletingMenuItemId(item.id);
+                                    setShowDeleteConfirm(true);
+                                  }}>
+                                    <Trash2 className="h-3 w-3 mr-1" />Delete
+                                  </Button>
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                      {totalPages > 1 && (
+                        <div className="flex items-center justify-center gap-4 mt-6">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setMenuAllPage(p => Math.max(0, p - 1))}
+                            disabled={menuAllPage === 0}
+                          >
+                            <ChevronLeft className="h-4 w-4 mr-1" />
+                            Previous
+                          </Button>
+                          <span className="text-sm text-muted-foreground">
+                            Page {menuAllPage + 1} of {totalPages}
+                          </span>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setMenuAllPage(p => Math.min(totalPages - 1, p + 1))}
+                            disabled={menuAllPage >= totalPages - 1}
+                          >
+                            Next
+                            <ChevronRight className="h-4 w-4 ml-1" />
+                          </Button>
+                        </div>
+                      )}
+                    </>
+                  );
+                })()}
+              </TabsContent>
 
               {categories.map(category => (
                 <TabsContent key={category} value={category} className="mt-6">
